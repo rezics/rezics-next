@@ -61,9 +61,10 @@ beforeAll(async () => {
   }
   commands = createGrantCommands({ pool: f.pool, access: f.access, managementAction: 'access:grant' });
   await bootstrapGovernance(f.pool, f.actor);
-  effects = registerEffects([
-    { name: 'grant_audit', types: [...eventTypes], run: async (event) => void recorded.push(event) },
-  ]);
+  effects = registerEffects(
+    [{ name: 'grant_audit', types: [...eventTypes], run: async (event) => void recorded.push(event) }],
+    f.pool,
+  );
   systemPool = new Pool({ connectionString: url.toString(), max: 10 });
   workClient = await createWorkClient(url.toString(), systemPool);
   // Preserve native partition concurrency; shorten only the fixture's idle poll.

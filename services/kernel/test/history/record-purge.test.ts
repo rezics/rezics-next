@@ -20,9 +20,10 @@ let f: CustodyFixture;
 let native: Awaited<ReturnType<typeof createDeletionFixture>>;
 let person: Person;
 const context = () => ({ deadline: Date.now() + 30_000 });
-const projectionFreeEffects = registerEffects([]);
+let projectionFreeEffects: ReturnType<typeof registerEffects>;
 beforeAll(async () => {
   f = await custodyFixture();
+  projectionFreeEffects = registerEffects([], f.db.pool);
   native = await createDeletionFixture(f.db);
   await native.setup();
   person = await f.auth.person(`record_${randomUUID().replaceAll('-', '')}`);

@@ -63,7 +63,7 @@ test('board effects feed the existing kernel registerEffects contract', () => {
   const effect = createBoardEffect(db.pool);
   expect(effect.types).toContain(created);
   expect(effect.types).toContain(revised);
-  expect(() => registerEffects([effect])).not.toThrow();
+  expect(() => registerEffects([effect], db.pool)).not.toThrow();
 });
 
 test('real command outbox creation is asynchronously and idempotently projected in the board partition', async () => {

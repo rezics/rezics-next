@@ -15,10 +15,10 @@ import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 test('the author earns one achievement for a published draft even when relay acknowledgement is lost twice', async () => {
   const achievementEffect = createAchievementEffect({});
-  const effects = registerEffects([achievementEffect]);
   const fixture = await postPublicationFixture();
   try {
     const { author, pool, system } = fixture;
+    const effects = registerEffects([achievementEffect], pool);
     const accountId = author.actor.accountId;
     await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:achievements']);
     const definition = {

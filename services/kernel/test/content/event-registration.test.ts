@@ -328,7 +328,10 @@ test('reaction event types retain the closed kinds and nullable transitions', ()
 
 test('native registerEffects accepts every closed content event', () => {
   expect(() =>
-    registerEffects(entries.map(([type], index) => ({ name: `content_${index}`, types: [type], run: async () => {} }))),
+    registerEffects(
+      entries.map(([type], index) => ({ name: `content_${index}`, types: [type], run: async () => {} })),
+      pool,
+    ),
   ).not.toThrow();
 });
 
@@ -343,7 +346,7 @@ test('the ESM catalogue shares the module schema values', async () => {
 
 const unknownTypes = ['com.rezics.content.unknown.v1', 'content.thread.created.v1', 'toString'];
 test.each(unknownTypes)('native registerEffects still refuses %s', (type) => {
-  expect(() => registerEffects([{ name: 'unknown', types: [type], run: async () => {} }])).toThrow(RangeError);
+  expect(() => registerEffects([{ name: 'unknown', types: [type], run: async () => {} }], pool)).toThrow(RangeError);
 });
 
 const poisons: { event: CommandEvent; reason: 'unknown_type' | 'invalid_data' }[] = [

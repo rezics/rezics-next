@@ -84,7 +84,7 @@ test('reaction count effects feed the kernel registerEffects contract', () => {
   const effect = createReactionCountEffect(db.pool);
   expect(effect.name).toBe('content_reaction_count');
   expect(effect.types).toEqual([changed]);
-  expect(() => registerEffects([effect])).not.toThrow();
+  expect(() => registerEffects([effect], db.pool)).not.toThrow();
 });
 
 test('reaction count SQL is partition bound', async () => {

@@ -27,32 +27,35 @@ const recorded: CloudEvent[] = [];
 const attempts = new Map<string, number>();
 const failingAttempts = new Map<string, number>();
 const orderedRecorded: string[] = [];
-const effects = registerEffects([
-  { name: 'record', types: [CREATED], run: async (event) => void recorded.push(event) },
-  {
-    name: 'flaky',
-    types: [CREATED],
-    run: async (event) => {
-      const attempt = (attempts.get(event.subject!) ?? 0) + 1;
-      attempts.set(event.subject!, attempt);
-      if (attempt === 1) throw new Error('the first attempt fails');
+const effects = registerEffects(
+  [
+    { name: 'record', types: [CREATED], run: async (event) => void recorded.push(event) },
+    {
+      name: 'flaky',
+      types: [CREATED],
+      run: async (event) => {
+        const attempt = (attempts.get(event.subject!) ?? 0) + 1;
+        attempts.set(event.subject!, attempt);
+        if (attempt === 1) throw new Error('the first attempt fails');
+      },
     },
-  },
-  {
-    name: 'always_fails',
-    types: [CONTEXT_CREATED],
-    run: async (event) => {
-      const subject = event.subject!;
-      failingAttempts.set(subject, (failingAttempts.get(subject) ?? 0) + 1);
-      throw new Error('this effect always fails');
+    {
+      name: 'always_fails',
+      types: [CONTEXT_CREATED],
+      run: async (event) => {
+        const subject = event.subject!;
+        failingAttempts.set(subject, (failingAttempts.get(subject) ?? 0) + 1);
+        throw new Error('this effect always fails');
+      },
     },
-  },
-  {
-    name: 'ordered_record',
-    types: [CONTEXT_CREATED],
-    run: async (event) => void orderedRecorded.push(event.subject!),
-  },
-]);
+    {
+      name: 'ordered_record',
+      types: [CONTEXT_CREATED],
+      run: async (event) => void orderedRecorded.push(event.subject!),
+    },
+  ],
+  pool,
+);
 
 beforeAll(() => launchWork({ databaseUrl }));
 afterAll(async () => {
@@ -342,14 +345,17 @@ test('a batch that fails after enqueuing is read again and finds the workflows i
 
 test('effects have distinct lowercase names and follow known event types', () => {
   const run = async () => {};
-  expect(() => registerEffects([{ name: 'Record', types: [CREATED], run }])).toThrow(RangeError);
+  expect(() => registerEffects([{ name: 'Record', types: [CREATED], run }], pool)).toThrow(RangeError);
   expect(() =>
-    registerEffects([
-      { name: 'twice', types: [CREATED], run },
-      { name: 'twice', types: [CREATED], run },
-    ]),
+    registerEffects(
+      [
+        { name: 'twice', types: [CREATED], run },
+        { name: 'twice', types: [CREATED], run },
+      ],
+      pool,
+    ),
   ).toThrow(RangeError);
-  expect(() => registerEffects([{ name: 'unknown', types: ['com.rezics.unknown.v1'], run }])).toThrow(RangeError);
+  expect(() => registerEffects([{ name: 'unknown', types: ['com.rezics.unknown.v1'], run }], pool)).toThrow(RangeError);
 });
 
 test('Selected original partitions cannot reallocate spent local capacity or invent absent children', async () => {
