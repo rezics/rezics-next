@@ -44,7 +44,7 @@ test('catalogue Web resolves compact messages and the same locale runtime in bot
   }
 });
 
-test('dev message imports follow generated public exports for aliases and finite templates', () => {
+test('dev message imports follow public exports through aliases, templates and concurrent locale edits', () => {
   const result = Bun.spawnSync({
     cmd: [
       'node',
@@ -56,14 +56,18 @@ test('dev message imports follow generated public exports for aliases and finite
         import { resolve } from 'node:path';
         import { createServer } from 'vite';
         import { messageImports } from './scripts/message-imports.ts';
+        import { catalogueParaglideImports, liveParaglideRuntime } from './scripts/paraglide-vite.ts';
 
         const root = await mkdtemp(resolve('../../.temp/message-import-map-'));
         let server;
-        const write = (path, source) => writeFile(resolve(root, 'src', path), source);
+        const live = resolve(root, liveParaglideRuntime);
+        const write = (path, source) => writeFile(path.startsWith('paraglide/')
+          ? resolve(live, path.slice('paraglide/'.length)) : resolve(root, 'src', path), source);
         const leaf = (id, value) =>
           'export const ' + id + ' = (inputs = {}, options = {}) => ' + JSON.stringify(value) + ' + (options.locale || "en");';
         try {
-          await mkdir(resolve(root, 'src/paraglide/messages'), { recursive: true });
+          await mkdir(resolve(root, 'src'), { recursive: true });
+          await mkdir(resolve(live, 'messages'), { recursive: true });
           await write('paraglide/messages.js', 'throw new Error("the full catalogue was loaded");');
           await write('paraglide/messages/_index.js', [
             "export * from './ordinary.js'",
@@ -96,8 +100,9 @@ test('dev message imports follow generated public exports for aliases and finite
           await write('unresolved.js',
             "import { m } from './paraglide/messages.js'; export const missing = m.not_generated;");
 
+          const imports = messageImports(root, 'serve', liveParaglideRuntime);
           server = await createServer({
-            configFile: false, root, plugins: [messageImports(root)],
+            configFile: false, root, plugins: [catalogueParaglideImports(root, liveParaglideRuntime), imports],
             server: { middlewareMode: true, watch: null, hmr: false },
             optimizeDeps: { noDiscovery: true, include: [] },
           });
@@ -118,6 +123,30 @@ test('dev message imports follow generated public exports for aliases and finite
           assert.ok(namespace.code.includes('paraglide/messages.js'), 'passing the namespace keeps the full barrel');
           const unresolved = await server.environments.ssr.transformRequest('/src/unresolved.js');
           assert.ok(unresolved.code.includes('paraglide/messages.js'), 'unresolved public IDs keep the full barrel');
+
+          // Inserting a key can move an existing export across generated groups. The client can
+          // receive both source changes before the Worker receives either one.
+          const { client, ssr } = server.environments;
+          await client.transformRequest('/src/visit.js');
+          await write('paraglide/messages/ordinary.js', leaf('new_key', 'new:'));
+          await write('paraglide/messages/knowledge_reference_documentid.js',
+            leaf('ordinary_key', 'moved:') + '\\n' + leaf('knowledge_reference_documentid', 'lower:'));
+          const reloads = [];
+          const send = client.hot.send.bind(client.hot);
+          client.hot.send = (payload) => {
+            if (payload.type === 'full-reload') reloads.push(payload.path);
+            send(payload);
+          };
+          const change = (environment, timestamp, language) => imports.hotUpdate.call({ environment }, {
+            server, modules: [], timestamp, file: resolve(root, 'messages', language + '.json').replaceAll('\\\\', '/'),
+          });
+          assert.deepEqual(change(client, 1, 'de'), [], 'avoid a separate refresh for each importing component');
+          change(client, 2, 'fr');
+          change(ssr, 1, 'de');
+          change(ssr, 2, 'fr');
+          assert.deepEqual(reloads, ['*'], 'one browser reload for a remapped catalogue');
+          const after = await server.ssrLoadModule('/src/visit.js');
+          assert.equal(after.ordinary('de'), 'moved:de', 'Worker reimports a moved key after overlapping edits');
         } finally {
           await server?.close();
           await rm(root, { recursive: true, force: true });

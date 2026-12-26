@@ -48,6 +48,13 @@ capability on the ordinary subjectSource; the canonical factory port is `Subject
 The native current inventory checks routing, identity availability and current owner epoch/position. The separate
 fixed-cut compatibility port remains unavailable until its creation/change handover is established.
 
+A restored control group can lack the native birth flag after bootstrap. For this inventory only, the
+source home must prove an open self mapping, an acknowledged dirty revision, the original in the current
+directory generation and a local seal backed by its native commit. Release that home, check global identity
+cutover once for the page, then reopen the owner. Until both seals hold, return the accepted prefix or
+`identity_pending` at the first uncertain key. Leave the birth flag untouched. Listing, authorization and
+current disclosure keep their own checks.
+
 ### Adopted native bootstrap binding
 
 `public-filter-source-binding.ts` declares the existing synchronous
