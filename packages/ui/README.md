@@ -198,7 +198,10 @@ When the need for a reference depends on the surrounding list, call `identityPee
 once for that list. Return each unique record key from `id` and an array of its displayed facts from
 `visible`. For example, use the printed date at the page's precision, without hidden seconds. The map
 provides `peers` only for records with the same visible facts. Reserve a separate fallback for unnamed
-records when someone must recognize a target even in isolation.
+records when someone must recognize a target even in isolation. If a selection outlives its result
+page, retain `identifierPreview(value, peers)` with that choice and pass it as `preview` to preserve
+the same distinguishing characters without retaining the other records. Replace the preview with
+the choice when the reader or the selected ID changes.
 
 The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
 click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.

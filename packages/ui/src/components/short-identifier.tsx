@@ -73,9 +73,15 @@ export function shortenIdentifier(value: string, peers: readonly string[] = [], 
   return distinct.length >= value.length || peers.includes(distinct) ? value : distinct;
 }
 
+/** Keep a selected abbreviation after the other rows leave the reader's observation. */
+export function identifierPreview(value: string, peers: readonly string[]) {
+  return { value, text: shortenIdentifier(value, peers) } as const;
+}
+
 export type ShortIdentifierProps = {
   value: string;
   peers?: readonly string[] | undefined;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
   /** Name the reference when there is more than one kind of ID in reach. */
   label?: string | undefined;
   /** Show the exact value for explicit inspection or verification. */
@@ -90,8 +96,12 @@ export function ShortIdentifier(props: ShortIdentifierProps) {
   return <Identifier key={props.value} {...props} />;
 }
 
-function Identifier({ value, peers, label, full, prefixLength, labels, className }: ShortIdentifierProps) {
-  const displayed = full ? value : shortenIdentifier(value, peers, prefixLength);
+function Identifier({ value, peers, preview, label, full, prefixLength, labels, className }: ShortIdentifierProps) {
+  const displayed = full
+    ? value
+    : preview?.value === value
+      ? preview.text
+      : shortenIdentifier(value, peers, prefixLength);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<'pending' | 'copied' | 'failed' | null>(null);
   const action = label ? labels.copy + ' · ' + label : labels.copy;
@@ -132,7 +142,7 @@ function Identifier({ value, peers, label, full, prefixLength, labels, className
         >
           <code
             dir="ltr"
-            className="min-w-0 font-mono text-xs leading-snug font-normal whitespace-pre-wrap wrap-anywhere"
+            className="min-w-0 text-start font-mono text-xs leading-snug font-normal whitespace-pre-wrap wrap-anywhere"
           >
             {displayed}
           </code>

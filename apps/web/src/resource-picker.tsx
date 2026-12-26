@@ -1,4 +1,4 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -10,7 +10,10 @@ import { ResourceIdentifier } from './resource-identifier';
 type Named = { title: string };
 type WindowPage = { next: string | null };
 type Reference<T> = (row: T) => { id: string; detail: string | null };
-export type ResourceChoice<T> = T & { viewer: string | null; peers?: readonly string[] | undefined };
+export type ResourceChoice<T> = T & {
+  viewer: string | null;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
+};
 export type PickerSource<T, P, Q> = {
   page(viewer: string | null, cursor: string | undefined, signal: AbortSignal): Promise<P>;
   find(viewer: string | null, query: Q, signal: AbortSignal): Promise<T | null>;
@@ -77,10 +80,10 @@ export function PickedName<T extends Named>({
           <bdi>{detail}</bdi>
         </>
       )}
-      {(value.peers || (!value.title && !detail)) && (
+      {(value.preview || (!value.title && !detail)) && (
         <>
           {(value.title || detail) && ' '}
-          <ResourceIdentifier label={fallback} peers={value.peers} value={id} />
+          <ResourceIdentifier label={fallback} preview={value.preview} value={id} />
         </>
       )}
     </>
@@ -259,7 +262,11 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
                 onChange={(event) => {
                   edit('');
                   const row = rows.find((item) => reference(item).id === event.currentTarget.value);
-                  if (row) select({ ...row, viewer, peers: peers.get(reference(row).id) });
+                  if (row) {
+                    const { id } = reference(row);
+                    const matches = peers.get(id);
+                    select({ ...row, viewer, preview: matches && identifierPreview(id, matches) });
+                  }
                 }}
               >
                 <NativeSelectOption value="">{messages.choose}</NativeSelectOption>

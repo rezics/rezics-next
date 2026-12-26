@@ -93,6 +93,8 @@ test('Person review admits merge through keyboard use and follows independent pu
       ),
     );
     expect(canvas().getByRole('heading', { name: m.person_review_title() })).toBeDefined();
+    for (const button of canvas().getAllByRole('button', { name: m.presentation_preview_exact() }))
+      await act(async () => user.click(button));
     const bangumiSubject = host.querySelector('input[name="bangumi-subject"]') as HTMLInputElement;
     const bangumiKey = host.querySelector('input[name="bangumi-key"]') as HTMLInputElement;
     const vndbSubject = host.querySelector('input[name="vndb-subject"]') as HTMLInputElement;
@@ -109,10 +111,11 @@ test('Person review admits merge through keyboard use and follows independent pu
       await user.keyboard('s224');
     });
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_compare() })));
-    await waitFor(() => expect(canvas().getByText('bangumi_cross_media · person:1916')).toBeDefined());
+    await waitFor(() => expect(canvas().getByText('Bangumi · person:1916')).toBeDefined());
     expect(seen).toEqual(['compare:bangumi_cross_media:vndb_cross_media']);
     await act(async () => user.type(canvas().getByLabelText(m.person_review_citation()), 'https://example.org/one'));
     await act(async () => user.click(canvas().getByLabelText(m.person_review_consent())));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_edit() })));
     await act(async () => user.type(vndbKey, '1'));
     expect(canvas().queryByLabelText(m.person_review_consent())).toBeNull();
     await act(async () => user.keyboard('{Backspace}'));
@@ -131,7 +134,11 @@ test('Person review admits merge through keyboard use and follows independent pu
     });
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_confirm() })));
     await waitFor(() => expect(canvas().getByText(m.person_review_admitted())).toBeDefined());
-    expect(seen).toEqual(['compare:bangumi_cross_media:vndb_cross_media', 'compare:bangumi_cross_media:vndb_cross_media', 'merge']);
+    expect(seen).toEqual([
+      'compare:bangumi_cross_media:vndb_cross_media',
+      'compare:bangumi_cross_media:vndb_cross_media',
+      'merge',
+    ]);
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
     await waitFor(() => expect(canvas().getByText(m.person_review_publication_pending())).toBeDefined());
     published = true;

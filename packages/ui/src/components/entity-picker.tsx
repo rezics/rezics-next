@@ -3,7 +3,7 @@
 import type { ComboboxRootActions } from '@base-ui/react/combobox';
 import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
-import { identityPeers, ShortIdentifier, shortenIdentifier } from './short-identifier';
+import { identifierPreview, identityPeers, ShortIdentifier, shortenIdentifier } from './short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
 import { Spinner } from '@rezics/ui/shadcn/spinner';
@@ -176,7 +176,10 @@ export function EntityPicker({
   const selectedKey = selectionKey(selected);
   const selectedTitle = selected[0]?.title ?? '';
   const detailId = useId();
-  const [choice, setChoice] = useState<{ key: string; peers: readonly string[] | undefined } | null>(null);
+  const [choice, setChoice] = useState<{
+    key: string;
+    preview: ReturnType<typeof identifierPreview> | undefined;
+  } | null>(null);
   const isDisabled = !!disabled;
   const [open, setOpen] = useState(false);
   const popup = useRef<ComboboxRootActions>(null);
@@ -391,8 +394,11 @@ export function EntityPicker({
               (item) => item.id,
               (item) => [item.title],
             );
+            const matches = resultPeers.get(value[0].id);
             setChoice(
-              namesakes.has(value[0].id) ? { key: selectionKey(value), peers: resultPeers.get(value[0].id) } : null,
+              namesakes.has(value[0].id)
+                ? { key: selectionKey(value), preview: matches && identifierPreview(value[0].id, matches) }
+                : null,
             );
           }
           replacing.current = null;
@@ -533,8 +539,8 @@ export function EntityPicker({
       {selectedChoice && singleValue && (
         <div id={detailId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
           <MetaLine items={resultFacts(singleValue)} />
-          {selectedChoice.peers && (
-            <ShortIdentifier value={singleValue.id} peers={selectedChoice.peers} labels={t.reference} />
+          {selectedChoice.preview && (
+            <ShortIdentifier value={singleValue.id} preview={selectedChoice.preview} labels={t.reference} />
           )}
         </div>
       )}

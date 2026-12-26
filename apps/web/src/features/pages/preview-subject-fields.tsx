@@ -8,7 +8,7 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { searchSubjectChoices } from '../../subject/choice-search';
 import { contentSubjectPreset } from '../../threads/content-subject-search';
-import { siteLink } from '../../threads/post-link';
+import { pastedReference } from '../../subject/pasted-reference';
 import { presentationMessageOptions } from './curate-view-editor-messages';
 import type { SubjectPageData } from './page-model';
 import { subjectPageTitle } from './subject-page-summary';
@@ -36,15 +36,6 @@ export function previewTargets(locale: string, page?: SubjectPageData): PreviewT
     ...(title ? { entry: contentSubjectPreset(subject, title) } : {}),
     ...(selected ? { population: selected } : {}),
   };
-}
-
-const id = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
-function pastedReference(value: string, kind: 'subject' | 'realm') {
-  const path = siteLink(value, window.location.origin)?.parts;
-  if (!path) return id.test(value.trim()) ? value.toLowerCase() : value;
-  const [route, target] = path;
-  const allowed = kind === 'subject' ? route === 'subjects' || route === 'id' : route === 'realms';
-  return allowed && target && id.test(target) ? target.toLowerCase() : value;
 }
 
 /** Curators can also inspect a precise address absent from the directory, including a refused page. */
