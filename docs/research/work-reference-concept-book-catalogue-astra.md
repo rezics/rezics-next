@@ -107,8 +107,8 @@ Exact repository evidence:
   [native selected source](../../services/kernel/src/semantic/search-source.ts), and
   [current relation source](../../services/kernel/src/semantic/search-relations.ts): current discovery
   consumes native facts and relation evidence rather than an arbitrary graph traversal supplied by the client.
-- [Catalogue editing](../catalogue-editing.md#browser-flow-book-and-book-series-works) and
-  [Concept editing](../catalogue-editing.md#browser-flow-concept-and-scheme-creation): names, bibliography,
+- [Catalogue editing](../catalogue/book-editing.md#book-and-book-series-works) and
+  [Concept editing](../catalogue/relationships.md#concept-and-scheme-creation): names, bibliography,
   authored fields, references and relation corrections are already separate operations.
 - [Content Edition model](../../services/kernel/src/content/edition-model.ts) and
   [fixed authored editions](../../services/kernel/src/content/README.md#fixed-authored-paid-editions):

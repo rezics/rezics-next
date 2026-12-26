@@ -41,7 +41,7 @@ authorization and money contracts. Source, installation, checks, visual review, 
   shared UI/document components provide a usable shell in every launch locale.
 - Every launch vertical has subject pages from shared definitions/composition, search, facets and typeahead, plus
   boards, threads, posting/replies and scoped community, Zone, moderation and notification surfaces.
-- Book, Screen, Game and Software details follow the [subject layout contract](../subject-pages.md#reading-first-overview).
+- Book, Screen, Game and Software details follow the [subject layout contract](../catalogue/overview.md#reading-first-overview).
   Desktop and phone acceptance covers the Book sticky cover handoff to tabs, multiple independently linked contributors,
   compact facts with real destinations and visibly labelled in-place text expansion. Review populated and sparse
   examples and preserve the installed action and return paths.
@@ -146,10 +146,10 @@ producer gaps live with these owners; do not copy historical availability snapsh
 | Commerce reader lifetimes, offer/Edition review, sales and buyer return | [Creator reading](../../apps/web/src/checkout/creator-sale-reading.md), [buyer history](../../apps/web/src/checkout/buyer-history-navigation.md) |
 | Realm members, current bans, claim review and My Realms | [Members](../../apps/web/src/community/members/README.md), [bans](../../apps/web/src/community/realm-ban-lifetime.md), [claims](../../apps/web/src/community/realm-claim-current-review.md), [My Realms](../../apps/web/src/community/my-realms-lifetime.md) |
 | Realm page composition, catalogue/ranking handoff and selected publication | [Page lifetime](../../apps/web/src/community/realm-page-lifetime.md), [catalogue entry](../../apps/web/src/community/realm-catalogue-navigation.md), [publication](../../apps/web/src/community/realm-publication-lifetime.md) |
-| Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue-editing.md) |
+| Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue/corrections.md#specialist-reading-and-correction) |
 | Resource/acting-as/transfer identity and lifecycle fixture reconciliation | [Resource access](../../apps/web/src/accounts/resource-access/README.md#recognizable-and-exact-identity), [lifecycle](../../apps/web/src/accounts/lifecycle-controls/README.md) |
 | Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/README.md#operator-transfer) |
-| Subject ratings, populations and sourced classification/Character identity | [Subject pages](../subject-pages.md#scores-on-pages) |
+| Subject ratings, populations and sourced classification/Character identity | [Subject pages](../catalogue/scores.md#scores-on-pages) |
 | Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
 | Server drafts and current-context post history | [Drafts](../../apps/web/src/threads/own-drafts/README.md), [history](../../apps/web/src/threads/post-history-lifetime.md) |

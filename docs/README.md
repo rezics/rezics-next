@@ -251,10 +251,10 @@ still have permission to see.
 If the club removes Mira from its catalogue, the original entry and the film group's adoption survive.
 The same model works across fields. Two recordings of one composition can credit different performers.
 
-[Characters and credits](catalogue-editing.md#browser-flow-fictional-character-identity-and-credits) ·
-[Why a value appears](catalogue-editing.md#browser-flow-why-this-value) · [Context review](subject-pages.md#context-review) ·
-[Realm views](subject-pages.md#realm-context) ·
-[Creative assets and packages](subject-pages.md#discover-and-reuse-a-creative-asset) ·
+[Characters and credits](catalogue/people.md#fictional-character-identity-and-credits) ·
+[Why a value appears](catalogue/sources.md#why-this-value) · [Context review](catalogue/context.md#context-review) ·
+[Realm views](catalogue/context.md#realm-context) ·
+[Creative assets and packages](catalogue/media.md#discover-and-reuse-a-creative-asset) ·
 [Asset preview tools](../apps/web/src/features/asset-tools/README.md)
 
 ## Reading and publishing
@@ -291,7 +291,7 @@ The workshop's rules determine who can read the reply. Access to the cited mater
 the source's own permissions. A link lets people move between the two without transferring ownership.
 If a source is withdrawn, a saved reference cannot restore access to it.
 
-[Subject discussions](subject-pages.md#subject-discussion-and-questions) ·
+[Subject discussions](catalogue/community.md#subject-discussion-and-questions) ·
 [Knowledge workspaces](knowledge-workspaces.md#product-decision) · [Content identity and publication](architecture.md#content-identity-publication-and-routed-presentation)
 
 ## Playing and extending games
@@ -302,7 +302,7 @@ previews and check the exact revision's terms. A pack lists its contents and the
 release. The [shared package solver](../packages/distribution/README.md) selects compatible releases
 and exposes their files for review across clients. A file may have several locations, including a
 [GitHub Release](../packages/distribution/GITHUB.md).
-[Add an asset](catalogue-editing.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
+[Add an asset](catalogue/create.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
 
 Start from [local files](../packages/distribution/INTAKE.md) or a [Fab listing](../packages/distribution/FAB.md)
 to prepare Catalogue drafts. Keep the exact releases, rights and attribution in a

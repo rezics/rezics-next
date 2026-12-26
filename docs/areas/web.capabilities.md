@@ -97,7 +97,7 @@ paths were unreached because Kernel never became ready. No reached product failu
   single Sources section and return to each value. Open the full list, find a source by fact and compare
   a permitted value. Check that ordinary reading stays free of repeated controls even when signed in.
 
-- **Credits acceptance** — Follow a book byline to [Credits](../subject-pages.md#credits-directory), compare
+- **Credits acceptance** — Follow a book byline to [Credits](../catalogue/credits.md#credits-directory), compare
   the original and alphabetical orders, open a named role and inspect the translation on its own edition.
   Check the game team, software application and release, actor and voice pairings, and the Character return.
   Check that the book's jobs have peer headings and one column of names, without per-name Sources links.

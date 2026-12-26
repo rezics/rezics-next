@@ -312,7 +312,7 @@ they have no candidate ID, and a later selected `schema:name` claim does not era
 Do not infer support from metadata presence or attach every provider record to every field. Source/Content tuple
 and field-group fences must remove stale support before refresh, including term and related-value projections.
 
-Realm reading is a separate **already selected missing binding** in [subject pages](../subject-pages.md#realm-context).
+Realm reading is a separate **already selected missing binding** in [subject pages](../catalogue/context.md#realm-context).
 The proposed `target.realm` selects the actual Community `readRealm` and publication, then the current Context;
 it is not an arbitrary client Context override. Subject and links must use that one selection. Denied Realm/ban
 conceals 404; a readable Realm with genuinely null publication may fall back only to an independently authorized

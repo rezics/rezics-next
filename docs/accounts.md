@@ -550,7 +550,7 @@ step before enabling the selected automated Actor.
 
 Keep software identity in the semantic graph. An automated Actor's `schema:SoftwareApplication`
 Subject can describe the software. A `rezics:clientOf` statement relates a software Subject to
-a [platform](subject-pages.md#browse-a-distribution-platform). A public entry, verified identity,
+a [platform](catalogue/media.md#browse-a-distribution-platform). A public entry, verified identity,
 OAuth client registration or Telegram membership alone grants no publishing authority.
 
 [Give and use access](products/community/posts.md#publish-for-another-account) ·

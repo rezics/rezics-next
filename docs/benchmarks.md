@@ -10,7 +10,7 @@ Arena lets a voter compare two outputs on the same input and reveal their origin
 ## Catalogue and versions
 
 Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/README.md#benchmarks)
-or a specific model release. Contribute [sourced facts](catalogue-editing.md#benchmarks) about the
+or a specific model release. Contribute [sourced facts](catalogue/create.md#benchmarks) about the
 method independently of who runs it. A publication on that Subject identifies a publisher and a version
 label. It does not make the publisher the creator of the method or endorse their measurements.
 

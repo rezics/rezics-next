@@ -77,7 +77,7 @@ return address.
 
 ## Maintaining an editorial review summary
 
-Open the [summary Post](../../../../docs/subject-pages.md#editorial-review-summaries) for editing, resume its
+Open the [summary Post](../../../../docs/catalogue/community.md#editorial-review-summaries) for editing, resume its
 account draft or start a discussion with one Subject. **Check review sources** uses that Subject and the
 actual Global or Realm publication place. It makes no request until opened. Changing the draft body or place
 retires the report. The check works independently of whether the Post appears on the Subject page.
@@ -147,7 +147,7 @@ draft in place. The author can also open this place's full discussion search wit
 the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
 
 A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
-appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/subject-pages.md#subject-discussion-and-questions)
+appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)
 with the current publication place selected for writing. The list still covers the Subject. Its native
 authoring advice determines whether the reader can ask. Answer status filters remain specific to places
 that supply those statuses.

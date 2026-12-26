@@ -246,7 +246,7 @@ The editor checks the proposed parent and the released relation before prefillin
 **Create add-on** opens the existing add-on form for this work. Existing Subjects use their own forward
 relation editor. Membership follows the reviewed catalogue selection.
 
-The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
+The [long introduction](../../../../../../docs/catalogue/text.md#long-introductions) follows the preview.
 A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.
 
 The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
@@ -271,7 +271,7 @@ history traversal. Theme, viewport and locale remain Storybook globals. Interact
 from the canonical story documentation. Preview navigation uses the application router. Open a release, follow its work and return
 using the same controls as a direct visit.
 
-Design sources: [reading-first Overview](../../../../../../docs/subject-pages.md#reading-first-overview),
+Design sources: [reading-first Overview](../../../../../../docs/catalogue/overview.md#reading-first-overview),
 [page composition](../../pages/README.md#reading-first-overview), this reader's admission/recovery contract and
 [Storybook ownership](../../../../README.md#storybook-and-page-recordings).
 

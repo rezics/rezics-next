@@ -423,8 +423,8 @@ controls or claims a confirmed denial. Commands still reauthorize. Selection req
 and independent `context:adopt`; neither acceptance nor queue membership implies selection authority.
 Native candidate reads preserve `abstained` separately from no decision (`null`); both remain pending review,
 and statement/adoption DTOs retain `normal`, `preferred` and `deprecated` ranks without changing write admission.
-The [catalogue editing contract](../../../../docs/catalogue-editing.md) owns ordinary multilingual corrections and
-minimal current-disclosure revision explanations. `correctTerms` is the native command; the mounted PATCH exports
+Catalogue editing owns [ordinary multilingual corrections](../../../../docs/catalogue/names.md#ordinary-multilingual-correction)
+and [revision explanations](../../../../docs/catalogue/changes.md#individual-revision-explanation) under current disclosure. `correctTerms` is the native command; the mounted PATCH exports
 `TermsPatchSchema`/`TermsResultSchema` from `http/subjects.ts`. Native acceptance remains post-integration proof.
 Ordinary authored text reads the mounted `subject.propose` operation on the fixed Global Context alongside the
 separate `subject.accept_candidate`, `subject.reject_candidate` and `subject.adopt` operations on their own current
@@ -545,7 +545,7 @@ The optional one-sentence Summary is the `description` identity term. Subject cr
 An omitted language is unchanged and a null value removes that translation. A Subject may have a Summary,
 an authored `schema:abstract` synopsis and a longer introduction at the same time.
 
-[Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
+[Long introductions](../../../../docs/catalogue/text.md#long-introductions) use the ordinary candidate slot
 for `rezics:aboutPost`. Content owns [living review summaries](../content/README.md#living-review-summaries).
 The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that

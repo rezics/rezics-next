@@ -1,6 +1,6 @@
 # Subject detail page story acceptance
 
-This matrix covers the installed Subject detail pages. It records which existing fixtures exercise each reference pattern and which behaviors still need browser evidence. The [Subject page owner contract](../subject-pages.md#reading-first-overview) governs the content the page can publish.
+This matrix covers the installed Subject detail pages. It records which existing fixtures exercise each reference pattern and which behaviors still need browser evidence. The [Subject page owner contract](../catalogue/overview.md#reading-first-overview) governs the content the page can publish.
 
 Use authored fictional Subjects and original or locally authored artwork in the showcase. Give each populated fixture enough admitted data to reach every supported section. Keep sparse, signed-out, multiple-contributor, short and long text, and independent unavailable or withheld examples discernible. A fixture should exercise existing admission and recovery semantics. Keep data absent when the installed read has no field or authorized link.
 

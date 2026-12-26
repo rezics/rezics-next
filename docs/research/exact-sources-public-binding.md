@@ -5,7 +5,7 @@ Compare the original admitted selection on the server; return its redacted fact 
 This is research for adoption, not an enabled capability or a new authority layer. Exact receiving remains unsupported;
 “Visit general Sources” continues to read current facts independently and proves no selected synopsis binding.
 Proposed owner decision: prefer a bounded server comparison over disclosing document binding metadata in Sources.
-Adoption belongs in [Subject pages](../subject-pages.md#choose-a-supplied-work-synopsis), with the Sources correction
+Adoption belongs in [Subject pages](../catalogue/sources.md#choose-a-supplied-work-synopsis), with the Sources correction
 owner linking it; this report makes no owner-document, registry, endpoint, package or product change.
 
 ## Established call graph and boundary
