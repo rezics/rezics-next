@@ -417,16 +417,18 @@ export function createFacetDiscoveryStorage(
     );
     const state = rows[0];
     if (!state) {
-      const current = await sql<{ state: string }>(
+      const [current] = await sql<{ state: string; live: boolean }>(
         context,
         pool,
         meter,
-        `SELECT state FROM search.facet_generation
-        WHERE partition_no=$1 AND definition=$2 AND generation=$3 AND expires_at>$4`,
+        `SELECT state,expires_at>$4 AS live FROM search.facet_generation
+        WHERE partition_no=$1 AND definition=$2 AND generation=$3`,
         [...key, now],
       );
-      if (preparation && current[0]?.state === 'retired') return 'changed' as const;
-      return current[0]?.state === 'ready';
+      // A prior worker may have retired this generation and missed the
+      // descriptor close. Keep its exact tombstone visible to that retry.
+      if (preparation && current?.state === 'retired') return 'changed' as const;
+      return current?.state === 'ready' && current.live;
     }
     const changed = async () => {
       await sql(

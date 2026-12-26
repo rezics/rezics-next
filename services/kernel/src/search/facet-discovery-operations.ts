@@ -153,6 +153,7 @@ export function createFacetNativeOperations(
     if (read.plan.textField === 'credited_creator') {
       const proof = await storage.verifyCreditedCandidate(read, contributor.id, context);
       add(meter, proof.cost);
+      if (proof.status === 'unready') return;
       if (proof.status !== 'match') return null;
     }
     if (read.plan.valueKind !== 'item') return { labels: {} as Record<string, string> };
@@ -301,8 +302,10 @@ export function createFacetNativeOperations(
           if (charged.frontierWrites) record(charged);
           else add(meter, charged);
           if (published === 'changed') {
-            if (property) await config.retireFacet?.(prepared.queried, context);
-            break;
+            if (!property) break;
+            executions.delete(observation);
+            await config.retireFacet?.(prepared.queried, context);
+            return { status: 'unready' as const, reason: 'observation_lost' as const, ...breakdown, cost: meter };
           }
           if (unavailableText || (!published && !charged.frontierWrites)) break;
           if (published === true)
@@ -380,10 +383,14 @@ export function createFacetNativeOperations(
               // An owner outage cannot prove a change or retire another reader's capture.
               return { status: 'preparing' as const, cost: meter };
             }
+            if (disclosed === undefined) return { status: 'preparing' as const, cost: meter };
             if (!disclosed) {
               const invalidated = await storage.retireFacetCandidates(read, context);
               add(meter, invalidated.cost);
-              if (!read.plan.scope && read.plan.valueKind !== 'type') await config.retireFacet?.(read.queried, context);
+              if (!read.plan.scope && read.plan.valueKind !== 'type') {
+                await config.retireFacet?.(read.queried, context);
+                return { status: 'unready' as const, reason: 'observation_lost' as const, cost: meter };
+              }
               return { status: 'preparing' as const, cost: meter };
             }
             support.push({ original: row.contributor_original, terminal: row.contributor_terminal });
@@ -451,7 +458,7 @@ export function createFacetNativeOperations(
                 const final = await confirm(retained);
                 add(finalCost, final.cost);
                 if (final.status === 'changed') return retire(read);
-                if (final.status !== 'current') return { status: 'changed' as const, cost: finalCost };
+                if (final.status !== 'current') return { status: 'preparing' as const, cost: finalCost };
                 continue;
               }
               const final = await observe(read.queried, retained, context);
@@ -459,7 +466,7 @@ export function createFacetNativeOperations(
               if (final.status !== 'observed' || !cleanForExecution(final, retained)) {
                 if (final.status === 'observed' && final.blocking.some((head) => head.phase === 'changed'))
                   return retire(read);
-                return { status: 'changed' as const, cost: finalCost };
+                return { status: 'preparing' as const, cost: finalCost };
               }
             }
             checked.clear();
