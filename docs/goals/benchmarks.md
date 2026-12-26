@@ -2,28 +2,36 @@
 
 ## Outcome
 
-Find a Benchmark Subject, publish versioned tasks, run models, inspect evidence, compare providers and participate in blind comparisons. Start with REZICS Judgment on a specific work revision. [Product contract](../benchmarks.md)
+Find a method, compare independent measurements and trace a difference to the original evidence.
+[Benchmarks](../benchmarks.md) also supports task-based evaluation, Arena and Judgment.
 
 ## Done when
 
-A contributor can publish a benchmark and a participant can submit or run one case independently. A reader can trace rankings back to comparable evidence. Blind voting conceals assignments until the decision. Private inputs and reader responses stay out of public results.
+A paper reporting a single score can be recorded without a task response, provider or rerun.
+A reader can distinguish an unmeasured case, an incompatible unit and conflicting reports.
+Running a model remains optional. Blind assignments and private responses stay protected.
 
 ## Scope
 
-Catalogue identity, native execution, Judgment, comparison and Arena. [Public scope](../scope.md) still governs dependencies.
+The index covers repeatable methods in any field. The current evaluation tools target AI model
+releases. [Public scope](../scope.md) governs availability.
 
 ## Ownership
 
-Semantic owns catalogue definitions and entry points. Content owns evaluation records and disclosure. Web owns participation and analysis. The integration owner reviews the combined journey.
+Semantic owns catalogue definitions and entry points. Content owns reports, task versions, runs
+and disclosure. Web owns contribution and comparison. The worker can supply additional measurements.
 
 ## Dependencies
 
-Subject disclosure, authenticated commands, model releases, provider configuration and publishing rights.
+Current Subject visibility, authenticated contributions and rights to share evidence. Only provider
+execution needs a configured provider and spending authority.
 
 ## Acceptance
 
-Trace publication, version separation, replay, withdrawal, private task access, delayed reader feedback, deduplication and blind voting through Kernel and Web. Qualify on a pinned release under [delivery](../development/delivery.md).
+Compare two reports without a provider, then withdraw one. Check visibility from both the method
+and the release. Separately trace task publishing, replay, private inputs, delayed reader feedback,
+deduplication and blind voting through Kernel and Web.
 
 ## External conditions
 
-Provider agreements, licensed material and genuine reader observations determine available coverage.
+Source access, licences, provider agreements and genuine reader observations determine coverage.

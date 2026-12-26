@@ -4,6 +4,11 @@ REZICS uses a [shared index](README.md#the-shared-index) for all knowledge. A ne
 vertical normally adds definitions and presentation. Each experience can choose its own projection,
 consistency window, storage and serving budget. Preserve one authority for each decision.
 
+Use the [product model](product-model.md) to separate index identity, domain records, analytics,
+delivery, client and deployment. Every field can derive useful answers from admitted records.
+Follow [Index & Analytics](entity-analysis.md) for provenance, grouping and coverage. A published
+observation must be usable without reconstructing a private workflow or starting a runner.
+
 Choose the simplest design that meets the requirement. Prefer mature engines, extensions, libraries and standards.
 A custom mechanism needs evidence of the gap it fills and a comparison with the existing alternatives.
 

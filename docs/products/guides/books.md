@@ -1,0 +1,46 @@
+---
+title: "Books"
+description: "Find the right book, compare editions, read or follow a serial and publish your own work."
+---
+
+A paperback, an online serial and a translation can tell the same story.
+Start with the **work** to explore it, the **edition** to cite it, or a **published
+chapter** to read the text. You can contribute even if you only have a paper copy.
+
+## Find the translation you remember
+
+1. Open **Books** and [search by title or ISBN](../knowledge/search.md). An ISBN can take
+   you directly to an edition. A series lists the works in order.
+2. Open the [Catalogue entry](../knowledge/catalogue.md). Compare languages, publication
+   dates, translators and the contents of each edition. A credit can use a pen name.
+   Follow the person to find their other work.
+3. If a credit disagrees with your copy, check [Sources](../knowledge/sources.md).
+   Compare the printings before you [suggest a correction](../knowledge/wiki.md).
+
+A missing chapter in one table of contents can mean an incomplete entry. Check the book
+before concluding that the publisher cut it. [Compare the evidence](../knowledge/analytics.md)
+to see what supports a difference.
+
+## Read or follow a serial
+
+Open the reading link for the edition and language you want. In [Reader](../applications/reader.md)
+use the contents, bookmark a passage or follow a choice in a Gamebook. A chapter can have
+its own entry long before a readable version appears. Without the text you can still follow
+the chapter’s credits, cite the page in your print edition and [discuss it](../community/posts.md).
+
+Save the edition in [Library](../personal/library.md). Record a borrowed paperback and a
+digital copy separately. Use [Continue](../personal/progress.md) to return to your reading
+session. For new posts from an author, [follow them](../community/follows.md) and open
+[Feeds](../community/feeds.md). A reading group can share a suggested order in a
+[Collection](../personal/collections.md) without sharing anyone’s progress.
+
+## Write or publish
+
+Start a manuscript in [Studio](../creation/studio.md) even if the work has no Catalogue entry.
+Choose the [saved text and order to publish](../creation/publishing.md). A chapter can use
+an original manuscript or an exact revision of a Post. The same essay could be a preface in
+one book and chapter four in another. Correcting one release leaves the other choice intact.
+
+If permission to read a reused Post ends, access to that text can end too. The chapter’s
+bibliographic identity, citations and a reader’s own records can still matter. When writing
+about it, [cite the edition and passage](research.md) so another reader can check a print copy.

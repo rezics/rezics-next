@@ -1,9 +1,49 @@
-# Entity analysis
+# Index & Analytics
 
-Analysis is a separately addressable view of an existing entity or authorized scope, not another
-entity. An index answers **which records**; analysis answers **what they contain, who interacts, or
-what changed**, with named populations and time windows. Keep the normal reading or participation
-entry lightweight. Do not add a universal database table, API or event stream just to share the UI.
+Every [indexed domain](product-model.md) should support a useful question about the records
+REZICS already holds. A contributor can cite a paper, import evidence, submit a measurement or
+identify a connection. Native execution and delivery add observations when available. The source
+of an observation determines its interpretation. It does not determine whether we can learn from it.
+
+## From an index to an answer
+
+Start with an admitted set of records and an operation the domain can justify.
+
+- **Compare.** Align editions by Chapter identity, recordings by performance or reports by
+  target release and method. Display differences and unmatched entries. Preserve the original
+  position, scale and precision. A pair can be informative even when a numerical difference is invalid.
+- **Trace.** Follow a selected value to the supporting reference and the publication it cites.
+  A second locator within one source helps a reader check a claim. It cannot establish independence.
+- **Summarize.** Name the population, unit and denominator. Three list positions pointing to two works
+  and three completed reading sessions answer different questions. A relationship can be counted
+  by occurrence or by distinct target. Label the choice.
+- **Track changes.** Compare compatible observations with known dates or revisions. Keep publication,
+  measurement, import and correction times distinct. A current total alone cannot show past growth.
+
+The [Catalogue](subject-pages.md#selected-fact-sources) owns which facts a viewer can inspect.
+[Benchmarks](benchmarks.md) owns measurement conditions and evidence. [Library](library-consumption-statistics.md)
+counts a reader’s completed sessions. [Operational insights](../apps/web/src/insights/README.md)
+applies its own activity windows. Each can expose the same interaction pattern without sharing
+a database, event log or aggregate formula.
+
+## Scope and evidence
+
+1. Identify the target, source, viewer, editorial Context, selected filters and observation time when
+   applicable. Disclose the selected unit and exactly which records contributed. A comparison of a
+   page can describe that page. A catalogue-wide result needs independent coverage from its owner.
+2. Keep the original observation, citation and attribution distinct. A report quoting a paper
+   can point to the same experiment. Preserve disagreements, corrections and unknown conditions.
+   Count independent experiments only with evidence of independence.
+3. Use compatible measures. Match the entity level, scale, direction, unit, sample and conditions.
+   Show incompatible values side by side with an explanation. Exclude missing values from unsupported
+   arithmetic. A withheld observation cannot reveal itself through a total, label, order or drill-down.
+4. Let people inspect an exact contributing record and return to the same comparison. Recheck access
+   on return. Withdrawn evidence can invalidate a conclusion. Keep a published analysis as its own
+   authored work with citations and declared scope, separate from a live view of current data.
+5. Bound each observation and continuation. Prefer a summary over already disclosed records or
+   an owner-provided projection. Follow [filtered lists](filtered-lists.md) for population claims and
+   [bounded work](architecture.md#scaling-the-index) for computation. A universal table or stream
+   would erase the different permission and retention rules.
 
 ## Entry and ownership
 
@@ -49,8 +89,11 @@ A per-target request revalidates its target and current disclosure; don't carry 
 different entity/viewer or through revocation. Analytics events require explicit collection, retention
 and audience rules; operational logs are not automatically product analytics.
 
-First useful production slice: a dedicated private fixture for a list-first Zone, with one qualified
-scoped breakdown and one independently authorized Realm card. Verify both routes and the exact drill-down
-at phone and desktop, with overlapping IDs, hidden sources, permission changes and unavailable summaries.
-Then reuse the same view with native Realm and Post adapters, and only then add private creator portfolio
-aggregation and Commerce lineage. Source-free reader tests and preview fixtures are not production analytics.
+## Verification
+
+Start without content delivery or a provider. Compare records from two sources, including a repeated
+reference, a missing value and an incompatible unit. Open the evidence and return. Repeat after a
+correction and after one source is concealed. Check a second domain with a different unit.
+For a mixed Zone, check independently authorized Realm and catalogue panels, including overlapping
+IDs, unavailable summaries and exact drill-down. [Shared rendering examples](../apps/web/src/stories/content/analysis/entity-analysis.stories.tsx)
+demonstrate observation states. Production claims require the corresponding owner reads.

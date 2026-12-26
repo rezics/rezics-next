@@ -1,0 +1,42 @@
+---
+title: "Index & Analytics"
+description: "Compare indexed works, sources and observations. Check the scope behind a count, a pattern or a disagreement."
+---
+
+The **index** tells you which things a record describes and how they connect.
+**Analytics** helps you answer a question across those records. You can compare
+translations without a digital copy, or check two labs’ scores without running a model.
+
+## Start with the question
+
+| Question | Compare | Watch for |
+| --- | --- | --- |
+| Which edition added a preface? | [Contents and chapter credits](../guides/books.md) in the same work | The same chapter can move. A missing entry may be a gap in the index. |
+| Is that the same performance? | [Recording credits](../guides/music-and-screen.md) and uses in a soundtrack | A shared composition can have many recordings. |
+| How often did this source contribute? | [Sources](sources.md) on a Subject | Several citations may all point to one publication. |
+| Do two labs agree? | [Reports](benchmarks.md) for the same release, method, measure and conditions | Two articles can quote one experiment. |
+| Will the new release work in my project? | [Asset versions](../creation/assets.md) and [dependencies](../creation/distribution.md) | A newer file can require a different runtime. |
+
+## Count the right thing
+
+Suppose a course puts one novel on its [reading list](../personal/collections.md) twice.
+You read it in two languages. That could be **one work**, **two editions**, **two list
+positions** and **two completed sessions**. Choose the unit that answers your question.
+
+For a [rating](../community/reviews.md), look at the exact target, the question and the
+audience. A reading group’s average can differ from the global one. A hidden score or a
+blank field tells you too little to conclude that nobody voted.
+
+For your own history, start with [reading progress](../personal/progress.md) or
+[recorded time](../personal/footprints.md). A total reported by a store could already
+include sessions from your computer. Keep them separate unless you know which overlap.
+
+## Follow a finding back to its source
+
+Open the records behind the comparison. Check the original label, date and scope. A
+filtered page may cover only a few records. A newer report might correct a number or
+describe a different version. Keep both accounts visible when the difference is unresolved.
+
+[Suggest a correction](wiki.md) with evidence, or [write up your comparison](../guides/research.md)
+with links to the exact records. Sharing your conclusion leaves private notes, individual
+responses and restricted material under their own access rules.

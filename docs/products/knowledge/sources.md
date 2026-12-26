@@ -7,6 +7,13 @@ A publisher may correct a page count long after a book is indexed. You can bring
 evidence to the edition it describes. If you want to bring in your own reading history,
 start in [Library](../personal/library.md) instead.
 
+## Check the support for a claim
+
+Open **Sources** on a Subject and choose **Coverage**. Compare fields and follow the
+numbered entries behind each value. A bibliography can include many references even when
+only one supports a particular credit. A field without a visible citation is a good
+place to look for evidence. [Compare related entries](analytics.md) before drawing a conclusion.
+
 ## Check a source against an edition
 
 1. Enter the ISBN or an Open Library ISBN link in **Encyclopedia**. Open **Current facts**

@@ -20,3 +20,5 @@ Use Library history to revisit a reading event and correct a mistake. A diary or
 can help you review completed work. Recording a duration in [Footprints](footprints.md)
 does not advance your page number. A public [review](../community/reviews.md) has its own
 audience. Your exact position and session history stay private.
+
+[Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

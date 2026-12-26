@@ -16,6 +16,22 @@ The same assumption applies to relationships. A film can show a book. An episode
 twice. Several editions can include the same chapter. Name each work once when the evidence identifies
 the same thing. Keep the placement, role and timing on each use. Readers can start from either end.
 
+## Index & Analytics
+
+A catalogue can tell us that two editions include the same chapter. Comparing their contents can
+reveal that one publisher moved it from the story into an appendix. Following the credit to another
+book may show that a different translator worked on that chapter. A reader with the paper editions
+can check the evidence and explain the change before either text is available online.
+
+This is a common path through REZICS. Identify something, connect evidence from different sources,
+compare what it shows and follow the result back to a record someone can correct. A research paper
+with only a table of scores is already useful. A second lab can contribute independent measurements.
+An execution service can add more later. The [same questions about evidence](entity-analysis.md)
+apply to music credits, software releases and readers’ own histories.
+
+[How products fit together](product-model.md) · [Product guide](products/index.md) ·
+[Engineering reference](reference.md) · [First public scope](scope.md)
+
 ## Why REZICS exists
 
 A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
@@ -146,9 +162,9 @@ identifies what people can expect at launch.
 
 ## Find a product
 
-Use the [product guide](products/index.md) to choose an application or follow a task across
-products. The handbook uses those same Markdown pages for [local previews](../apps/handbook/README.md#read-locally)
-and [manual publication](../apps/handbook/README.md#publish-manually).
+Open [Books](products/guides/books.md), [Benchmarks](products/knowledge/benchmarks.md) or the
+[product guide](products/index.md) for complete journeys. The [handbook](../apps/handbook/README.md)
+also publishes the engineering reference from this tree.
 [Release scope](scope.md) governs public availability.
 
 ## Where things belong

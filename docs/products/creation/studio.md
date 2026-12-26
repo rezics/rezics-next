@@ -32,3 +32,5 @@ If your writing is about a published work, **Replies to my writing** in the Stud
 can take you back to your [discussions](../community/posts.md) and
 [reviews](../community/reviews.md). Open [Conversations](../personal/conversations.md) to
 prepare and share a chat transcript.
+
+[Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)
