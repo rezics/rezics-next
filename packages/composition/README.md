@@ -623,7 +623,7 @@ remains available for the byline. Other types and Books without this directory k
 groups. One `relatedWorks` read names the subject, optional context, preview flag and limit.
 The paged directory defaults to twelve titles. The existing node and opaque cursor select one
 directory window or one original directed stream at a time. Native stream addresses remain
-usable when aggregation fails. The [page reader](../../services/kernel/src/presentation/README.md#book-related-works)
+usable when aggregation fails. The [page reader](../../services/kernel/src/presentation/docs/subjects.md#book-related-works)
 owns coverage and continuation.
 
 `types` includes dedicated templates for software applications and software releases, each with

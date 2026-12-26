@@ -130,7 +130,7 @@ After the parent lock, Semantic issues cleanup admission through `admitZoneClean
 through `advanceZoneCleanupGrants`. Terminal grant drain binds the original committed `access.erasure` version and
 time and captured primary-owner evidence. The Zone CAS saves its separate grant cursor in the same transaction
 until both stores complete, independently of
-[History receiving](../history/README.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
+[History receiving](../history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
 record authority remains unchanged. Zone cleanup follows the
 [adopted branch contract](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 Native, growth and browser acceptance for six-surface walks, source publication, privacy repair, withholding,
