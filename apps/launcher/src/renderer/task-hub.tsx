@@ -122,7 +122,12 @@ function TaskRow({
   const save = task.kind === 'backup' || task.kind === 'restore';
   const online = task.kind === 'sync' || task.kind === 'upload' || task.kind === 'download';
   const catalogue = task.kind === 'game-install';
-  const profiles = task.kind === 'mod-setup' || task.kind === 'mod-verify' || task.kind === 'mod-profile';
+  const profiles =
+    task.kind === 'mod-setup' ||
+    task.kind === 'mod-verify' ||
+    task.kind === 'mod-profile' ||
+    task.kind === 'mod-export' ||
+    task.kind === 'mod-recovery';
   const date = new Date(task.updatedAt);
   const review = !active && task.state !== 'completed';
   const progress = task.progress;

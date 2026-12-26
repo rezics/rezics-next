@@ -4,46 +4,17 @@ import {
   thunderstoreRoots,
   type ThunderstoreProfile,
 } from '@rezics/launcher-contract';
-import type { ThunderstoreReview } from '@rezics/launcher-core';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ExternalLink, FolderOpen, Trash2 } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
-import { Failure, useAction } from '../../renderer/actions';
+import { ConfigFiles } from './config-files';
 import { ManualModCollection } from '../../renderer/manual-mod-collection';
-import type { SharedProfile } from '../../shared/thunderstore';
-import { Choice, FileList, Packages, profileId, toggle, type ModApi } from './details';
+import type { ProfilePreview } from '../../shared/thunderstore';
+import { Choice, FileList, Packages, profileId, type ModApi } from './details';
 import { pinFor, type Archive, type Draft, type Workflow } from './workflow';
-
-function ConfigPreview({ api, id, share, path }: { api: ModApi; id: string; share: SharedProfile; path: string }) {
-  const read = useAction();
-  const [text, show] = useState<string>();
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={read.pending}
-        onClick={() =>
-          text === undefined
-            ? void read.run(async () => show(await api.readThunderstoreConfig(id, share.ticket, path)))
-            : show(undefined)
-        }
-      >
-        {text === undefined ? 'Read file' : 'Hide file'}
-      </Button>
-      <Failure error={read.error} />
-      {text !== undefined && (
-        <pre className="max-h-48 w-full min-w-0 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap wrap-anywhere select-text">
-          {text || 'Empty file'}
-        </pre>
-      )}
-    </>
-  );
-}
 
 function inspectSelection(archives: Archive[]) {
   const pins = archives.map(pinFor);
@@ -266,6 +237,8 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
     return (
       <ProfileReview
         key={flow.review.revision}
+        api={api}
+        id={id}
         checked={flow.review}
         busy={busy}
         review={review}
@@ -330,19 +303,14 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
             <div className="grid min-w-0 gap-2">
               <h3>Optional settings</h3>
               <p className="muted">Read each file before importing. Unchecked files use the package defaults.</p>
-              {share.config.map(({ path }) => (
-                <div className="actions min-w-0 text-sm" key={path}>
-                  <label className="flex min-w-0 items-center gap-2 wrap-anywhere">
-                    <Checkbox
-                      disabled={busy}
-                      checked={draft.importConfig.includes(path)}
-                      onCheckedChange={(checked) => update({ importConfig: toggle(draft.importConfig, path, checked) })}
-                    />
-                    {path.slice('BepInEx/config/'.length)}
-                  </label>
-                  <ConfigPreview api={api} id={id} share={share} path={path} />
-                </div>
-              ))}
+              <ConfigFiles
+                api={api}
+                id={id}
+                source={{ kind: 'share', ticket: share.ticket }}
+                files={share.config}
+                selection={{ paths: draft.importConfig, change: (importConfig) => update({ importConfig }) }}
+                busy={busy}
+              />
             </div>
           )}
           {job ? (
@@ -408,13 +376,17 @@ export function ProfileEditor({ api, id, profiles, flow, draft, saved, cancel }:
 }
 
 function ProfileReview({
+  api,
+  id,
   checked,
   busy,
   review,
   back,
   save,
 }: {
-  checked: ThunderstoreReview;
+  api: ModApi;
+  id: string;
+  checked: ProfilePreview;
   busy: boolean;
   review(config: string[]): void;
   back(): void;
@@ -449,18 +421,14 @@ function ProfileReview({
               Choose files to include in this profile’s .r2z archive. Settings can contain private data or keys. Only
               share files you have checked.
             </p>
-            {settings.map(({ path, bytes }) => (
-              <label key={path} className="flex min-w-0 items-start gap-2 wrap-anywhere">
-                <Checkbox
-                  checked={share.includes(path)}
-                  disabled={busy}
-                  onCheckedChange={(checked) => select(toggle(share, path, checked))}
-                />
-                <span>
-                  {path.slice('BepInEx/config/'.length)} · {bytes.toLocaleString()} bytes
-                </span>
-              </label>
-            ))}
+            <ConfigFiles
+              api={api}
+              id={id}
+              source={{ kind: 'review', revision: checked.revision }}
+              files={settings}
+              selection={{ paths: share, change: select }}
+              busy={busy}
+            />
           </div>
         </NativeDisclosure>
       )}

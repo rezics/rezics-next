@@ -179,7 +179,12 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
               busy={busy}
               blocked={blocked}
               confirm={confirm}
-              back={() => patch({ play: null, error: '' })}
+              back={() =>
+                void flow.run('Closing review…', async () => {
+                  await api.discardThunderstoreDraft(id);
+                  patch({ play: null });
+                })
+              }
             />
           ) : (
             <>

@@ -12,6 +12,7 @@ const radar = 'Lookout-NightRadar-0.8.2';
 const community = 'harbor-pilot';
 const sha = 'e017c9cd'.repeat(8);
 const config = 'BepInEx/config/ChartTable.cfg';
+const configText = '[ChartTable]\nDistance = NauticalMiles';
 const byPin = new Map([
   [loader, []],
   [map, [loader]],
@@ -47,7 +48,13 @@ function example(key: ThunderstoreProfile, roots: string[], settings: string[] =
               )
             : []),
         ]
-    ).map((path) => ({ pin, sha256, path, bytes, action: path === config ? ('seed' as const) : ('install' as const) })),
+    ).map((path) => ({
+      pin,
+      sha256,
+      path,
+      bytes: path === config ? configText.length : bytes,
+      action: path === config ? ('seed' as const) : ('install' as const),
+    })),
   );
   return {
     ...key,
@@ -65,7 +72,7 @@ function example(key: ThunderstoreProfile, roots: string[], settings: string[] =
       recipe: 'rezics.thunderstore.bepinex/1',
       inputSha256: sha,
       outputSha256: sha,
-      config: settings.map((path) => ({ path, bytes: 164, sha256: sha })),
+      config: settings.map((path) => ({ path, bytes: configText.length, sha256: sha })),
     },
   };
 }
@@ -114,16 +121,28 @@ export function modProfiles(
     },
     checkThunderstoreProfile: async (_, key) => {
       const profile = find(key);
-      const rebuildable = profile.portable.pins.every((pin) =>
-        jobs.some(({ items }) => items.some((item) => item.id === pin && item.status === 'available')),
-      );
+      const privateFiles = profile.overlaySha256 !== profile.portable.outputSha256;
+      const rebuildable =
+        !privateFiles &&
+        profile.portable.pins.every((pin) =>
+          jobs.some(({ items }) => items.some((item) => item.id === pin && item.status === 'available')),
+        );
       return {
         directory: profile.directory,
-        overlaySha256: sha,
+        overlaySha256: profile.overlaySha256,
         available: true,
         rebuildable,
         externallyConditioned: true,
-        unavailable: rebuildable ? [] : [{ scope: 'rebuild', reason: 'The original ZIPs are missing.' }],
+        unavailable: rebuildable
+          ? []
+          : [
+              {
+                scope: 'rebuild',
+                reason: privateFiles
+                  ? 'The portable profile excludes private settings used in this installation.'
+                  : 'The original ZIPs are missing.',
+              },
+            ],
       };
     },
     async chooseThunderstorePackages() {
@@ -151,7 +170,7 @@ export function modProfiles(
       incoming = find(key);
       return { ...incoming.portable, ticket: 'share' };
     },
-    readThunderstoreConfig: async () => '[ChartTable]\nDistance = NauticalMiles',
+    readThunderstoreConfig: async () => configText,
     async openThunderstorePackage() {
       throw new Error('External links are disabled in this preview.');
     },
@@ -179,6 +198,8 @@ export function modProfiles(
       const key = { community: draft.community, profile: draft.profile };
       saved = example(key, 'share' in draft ? incoming.portable.roots : draft.roots, draft.exportConfig);
       const { portable, files } = saved;
+      const matchesLocal = !('share' in draft) || draft.importConfig.every((path) => draft.exportConfig.includes(path));
+      if (!matchesLocal) saved.overlaySha256 = '2' + sha.slice(1);
       return {
         ...key,
         directory: saved.directory,
@@ -187,14 +208,13 @@ export function modProfiles(
         roots: portable.roots,
         copyConfigFrom: undefined,
         imported: 'share' in draft ? incoming.portable : undefined,
-        importProfile: undefined,
         matchesImported: 'share' in draft ? draft.importConfig.length === incoming.portable.config.length : undefined,
-        overlaySha256: sha,
-        packages: portable.packages.map((pkg) => ({ ...pkg, file: pkg.pin + '.zip', pinned: true })),
+        overlaySha256: saved.overlaySha256,
+        packages: portable.packages.map((pkg) => ({ ...pkg, pinned: true })),
         portable: {
           ...portable,
           config: draft.exportConfig,
-          matchesLocal: !('share' in draft) || draft.importConfig.every((path) => draft.exportConfig.includes(path)),
+          matchesLocal,
         },
       };
     },

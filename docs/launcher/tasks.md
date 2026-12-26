@@ -12,8 +12,9 @@ and any pending online changes alone. The existing `downloads` extension slot re
   Choose **Portable mod list** to [compare or export a game's JSON list](game-profiles.md#collect-missing-files-offline).
   Opening a collection rechecks its saved copies. These local requests have their own storage
   and do not count as running downloads. Removing a collection requires a separate confirmation.
-- The [Mod profiles](thunderstore.md) panel uses this queue to check archives, save profiles and change the Play
-  selection. File counts appear while staging. Completed checks disappear from the queue. Open
+- The [Mod profiles](thunderstore.md) panel uses this queue to check archives, save or export profiles,
+  change the Play selection and recover session files. File counts appear while staging. Completed
+  checks disappear from the queue. Open
   **Mod profiles** from a failed or interrupted task to inspect the game before trying again.
   **Resume profile** on a collection returns to the draft in the current window.
 - [Minecraft preparation](minecraft.md) keeps its own per-instance queue, phase counts, cancellation and

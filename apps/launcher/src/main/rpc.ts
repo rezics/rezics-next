@@ -90,7 +90,7 @@ export function createDesktopRpc(
     const window = getWindow();
     if (!window) return null;
     const result = await dialog.showSaveDialog(window, options);
-    return result.canceled ? null : result.filePath || null;
+    return result.canceled || window !== getWindow() || window.isDestroyed() ? null : result.filePath || null;
   };
 
   function chosen(value: unknown, field: Picker): string {

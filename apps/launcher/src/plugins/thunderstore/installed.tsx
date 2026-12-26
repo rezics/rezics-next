@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import { Failure, Pending, useRemote } from '../../renderer/actions';
 import type { PlayReview, ProfileHealth, SavedProfile } from '../../shared/thunderstore';
 import { FileList, Packages, packageName, profileId, toggle, type ModApi } from './details';
+import { ConfigFiles } from './config-files';
 import { newDraft, type Workflow } from './workflow';
 
 type ProfileProps = {
@@ -131,6 +132,7 @@ export function InstalledProfile(props: ProfileProps) {
   const busy = !!flow.pending;
   if (!data) return pending ? <Pending>Reading profile…</Pending> : <Failure error={error} retry={reload} />;
   const key = { community, profile };
+  const privateSettings = data.portable.outputSha256 !== data.overlaySha256;
   return (
     <div className="stack min-w-0">
       <ModSelection
@@ -185,14 +187,20 @@ export function InstalledProfile(props: ProfileProps) {
         <div role="status" className="grid gap-1 text-sm wrap-anywhere">
           <strong>
             {health.available ? 'Profile files verified' : 'Profile files changed'} ·{' '}
-            {health.rebuildable ? 'Rebuild files verified' : 'Cannot rebuild from local files'}
+            {health.rebuildable
+              ? 'Rebuild files verified'
+              : privateSettings
+                ? 'Private settings needed for an exact copy'
+                : 'Rebuild files unavailable'}
           </strong>
           {health.unavailable.map((item) => (
             <span key={item.scope}>{item.reason}</span>
           ))}
           {!health.rebuildable && (
             <span className="muted">
-              Use Rebuild a copy to collect the ZIPs again. Only settings included in the export can be recovered.
+              {privateSettings
+                ? 'Keep this profile. To reuse its settings, create a new profile in the same community and choose it under Starting settings.'
+                : 'Use Rebuild a copy to collect the exact ZIPs again.'}
             </span>
           )}
         </div>
@@ -201,15 +209,19 @@ export function InstalledProfile(props: ProfileProps) {
         <div className="grid min-w-0 gap-2 border-l-2 pl-3 text-sm wrap-anywhere">
           <strong>Export {profile}.r2z</strong>
           <p>
-            Includes the saved package list and {data.portable.config.length} settings files. ZIPs, changes from playing
-            and per-game switches stay on this device.
+            {data.portable.config.length
+              ? 'Includes the saved package list and the settings below. Check for private data before sharing.'
+              : 'Includes the saved package list without settings.'}{' '}
+            ZIPs, changes from playing and per-game switches stay on this device.
           </p>
           {data.portable.config.length > 0 && (
-            <ul className="list-inside list-disc">
-              {data.portable.config.map((file) => (
-                <li key={file.path}>{file.path}</li>
-              ))}
-            </ul>
+            <ConfigFiles
+              api={api}
+              id={id}
+              source={{ kind: 'saved', key, digest: data.portable.sha256 }}
+              files={data.portable.config}
+              busy={busy}
+            />
           )}
           <div className="actions">
             <Button
@@ -217,7 +229,7 @@ export function InstalledProfile(props: ProfileProps) {
               disabled={busy}
               onClick={() =>
                 void flow.run('Exporting the profile…', async () => {
-                  if (await api.exportThunderstoreProfile(key, data.portable.sha256)) {
+                  if (await api.exportThunderstoreProfile(id, key, data.portable.sha256)) {
                     setExporting(false);
                     flow.patch({ message: 'Exported ' + profile + '.r2z.' });
                   }

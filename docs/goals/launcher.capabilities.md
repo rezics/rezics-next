@@ -11,7 +11,7 @@ Run [desktop checks](../launcher/native-checks.md) sequentially. They share a bu
 
 | Actor and fixture | Selector | Remaining evidence |
 | --- | --- | --- |
-| A player imports a shared profile, resumes ZIP collection, selects mods for Play, switches to original and recovers an interrupted session. | Library / Mod profiles, Packages / Mod file collections and `packages/launcher-core/test/thunderstore.test.ts` | Real Windows Unity game, ordinary and child tracking, hard links across library configurations and interrupted cleanup. |
+| A player imports a shared profile, resumes ZIP collection, selects mods for Play, switches to original and recovers an interrupted session. | Library / Mod profiles, Packages / Mod file collections, `src/main/thunderstore.test.ts` and `packages/launcher-core/test/thunderstore.test.ts` | Real Windows Unity game, ordinary and child tracking, hard links across library configurations and interrupted cleanup. |
 | A player adds one installation to a chosen Steam account and handles an external shortcut edit. | Library / Installed games / Steam shortcut changed and `src/main/steam-shortcuts.test.ts` | Installed Windows host, real Steam restart and launch, backup restoration. |
 | A player changes the Minecraft source, inspects a rejected file and retries after cancellation. | Minecraft Java / Instance / Download sources and `packages/launcher-core/test/minecraft-preparation.test.ts` | Real mirror and origin requests for a licensed game. |
 | An author inspects provider runtime, filters local errors and copies a diagnostic. | Packages / Local extension / Provider activity and `src/main/marketplace.test.ts` | Installed native clipboard and real failing providers. |

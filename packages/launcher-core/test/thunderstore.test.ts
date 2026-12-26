@@ -10,30 +10,10 @@ import { ManualModAcquisition } from '../src/manual-mod-acquisition.ts';
 import { ThunderstoreProfiles, type ThunderstoreRequest } from '../src/thunderstore.ts';
 import { readZipEntry, withZipFile } from '../src/zip-read.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
+import { writeThunderstoreArchive as archive } from './fixtures/thunderstore.ts';
 
 const directories = fixtureDirectories('thunderstore-');
 afterEach(directories.cleanup);
-
-async function archive(
-  root: string,
-  pin: string,
-  files: Record<string, string>,
-  dependencies: string[] = [],
-  overrides = {},
-) {
-  const file = join(root, pin + '.zip');
-  const name = pin.split('-').at(-2);
-  const version_number = pin.split('-').at(-1);
-  const manifest = { name, version_number, dependencies, description: '', website_url: '', ...overrides };
-  const zip = new ZipFile();
-  zip.addBuffer(Buffer.from(JSON.stringify(manifest)), 'manifest.json');
-  zip.addBuffer(Buffer.from('readme'), 'README.md');
-  zip.addBuffer(Buffer.from('icon'), 'icon.png');
-  for (const [path, content] of Object.entries(files)) zip.addBuffer(Buffer.from(content), path);
-  zip.end();
-  await writeFile(file, await buffer(zip.outputStream));
-  return { pin, file };
-}
 
 function portable(directory: string) {
   return withZipFile(join(directory, 'profile.r2z'), async (zip) => {

@@ -14,7 +14,10 @@ type Draft = {
   archives: Map<string, { file: string; info: LocalPackage }>;
   share?: { ticket: string; file: string; sha256: string; job?: string };
   save?: { revision: string; request: ThunderstoreRequest };
-  change?: { selection: ThunderstoreSelection | null; review: PlayReview };
+  change?: {
+    selection: ThunderstoreSelection | null;
+    review: Pick<PlayReview, 'selection' | 'game' | 'executable' | 'runtime' | 'revision'>;
+  };
 };
 
 const expired = 'The selection changed. Choose the files and review them again.';
@@ -133,11 +136,27 @@ export function thunderstoreDesktop(
       return { ...portable, ticket };
     },
     openThunderstorePackage: (community, pin) => open(thunderstorePage(text(community, 64), optionalText(pin, 320))),
-    async readThunderstoreConfig(value, ticket, path) {
-      const state = draft(text(value));
-      const source = shareFor(state, ticket);
-      const result = await profiles.inspect(source.file, text(path, 240), state.controller.signal);
+    async readThunderstoreConfig(value, input, path) {
+      const id = text(value);
+      const state = draft(id);
+      const ref = record(input);
+      const name = text(path, 240);
+      if (ref.kind === 'review') {
+        const save = state.save;
+        if (!save || ref.revision !== save.revision) throw new Error(expired);
+        return check(id, state, (signal) => profiles.reviewConfig(save.request, save.revision, name, signal));
+      }
+      const { signal } = state.controller;
+      let source: { file: string; sha256: string };
+      if (ref.kind === 'share') source = shareFor(state, ref.ticket);
+      else if (ref.kind === 'saved') {
+        const saved = await profiles.read(profileKey(ref.key), signal);
+        if (saved.portable.sha256 !== ref.digest) throw new Error(expired);
+        source = { file: join(saved.directory, 'profile.r2z'), sha256: saved.portable.sha256 };
+      } else throw new Error(expired);
+      const result = await profiles.inspect(source.file, name, signal);
       if (result.sha256 !== source.sha256 || result.text === undefined) throw new Error(expired);
+      signal.throwIfAborted();
       return result.text;
     },
     async collectThunderstorePackages(value, ticket) {
@@ -155,8 +174,10 @@ export function thunderstoreDesktop(
       const request = requestFor(state, input);
       const review = await check(id, state, (signal) => profiles.review(request, signal));
       if (review.imported && review.imported.sha256 !== state.share?.sha256) throw new Error(expired);
+      state.controller.signal.throwIfAborted();
       state.save = { request, revision: review.revision };
-      return review;
+      const { importProfile: _source, packages, ...details } = review;
+      return { ...details, packages: packages.map(({ file: _path, ...pkg }) => pkg) };
     },
     async saveThunderstoreProfile(value, revision) {
       const instanceId = text(value);
@@ -164,15 +185,18 @@ export function thunderstoreDesktop(
       const save = state.save;
       if (!save || save.revision !== reviewRevision(revision, 'mod profile')) throw new Error(expired);
       delete state.save;
-      const result = await tasks.run({ kind: 'mod-profile', instanceId }, (op) =>
+      const result = await tasks.run({ kind: 'mod-profile', instanceId, signal: state.controller.signal }, (op) =>
         profiles.apply(save.request, save.revision, op.signal, op),
       );
       if (state === drafts.get(instanceId)) discard(instanceId);
       return profileKey(result);
     },
-    async exportThunderstoreProfile(value, digest) {
+    async exportThunderstoreProfile(id, value, digest) {
+      const instanceId = text(id);
+      const { signal } = draft(instanceId).controller;
       const key = profileKey(value);
-      const checked = await profiles.read(key);
+      const checked = await profiles.read(key, signal);
+      signal.throwIfAborted();
       const revision = reviewRevision(digest, 'profile export');
       if (checked.portable.sha256 !== revision) throw new Error(expired);
       const destination = await savePath({
@@ -180,8 +204,10 @@ export function thunderstoreDesktop(
         defaultPath: key.profile + '.r2z',
         filters: shareFilter,
       });
-      if (!destination) return false;
-      await profiles.export(key, revision, destination);
+      if (!destination || signal.aborted) return false;
+      await tasks.run({ kind: 'mod-export', instanceId, signal }, (op) =>
+        profiles.export(key, revision, destination, op),
+      );
       return true;
     },
     async previewThunderstorePlay(value, input) {
@@ -190,7 +216,9 @@ export function thunderstoreDesktop(
       delete state.change;
       const selection = playSelection(input);
       const review = await check(id, state, (signal) => play.review(id, selection, signal));
-      state.change = { review, selection };
+      state.controller.signal.throwIfAborted();
+      const { game, executable, runtime, revision } = review;
+      state.change = { review: { game, executable, runtime, revision, selection: review.selection }, selection };
       return review;
     },
     async selectThunderstoreProfile(value, revision) {
@@ -217,7 +245,7 @@ export function thunderstoreDesktop(
         return null;
       if (state.change !== change || state.controller.signal.aborted) throw new Error(expired);
       delete state.change;
-      const game = await tasks.run({ kind: 'mod-setup', instanceId }, (op) =>
+      const game = await tasks.run({ kind: 'mod-setup', instanceId, signal: state.controller.signal }, (op) =>
         play.apply(instanceId, selection, review.revision, op),
       );
       changed();
@@ -225,7 +253,7 @@ export function thunderstoreDesktop(
     },
     async recoverThunderstore(value) {
       const instanceId = text(value);
-      const recovered = await tasks.run({ kind: 'mod-setup', instanceId }, async (op) => {
+      const recovered = await tasks.run({ kind: 'mod-recovery', instanceId }, async (op) => {
         op.commit();
         return play.recover(instanceId);
       });

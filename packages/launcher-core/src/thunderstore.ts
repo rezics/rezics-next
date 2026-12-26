@@ -283,7 +283,8 @@ export class ThunderstoreProfiles {
     return { ...info, text };
   }
 
-  async export(key: ProfileKey, expected: string, destination: string, signal?: AbortSignal) {
+  async export(key: ProfileKey, expected: string, destination: string, operation?: ProfileOperation) {
+    const signal = operation?.signal;
     if (destination !== resolve(destination) || !/\.r2z$/iu.test(destination) || pathOverlaps(this.root, destination))
       throw new Error('Choose a new .r2z file outside Launcher data.');
     const parent = dirname(destination);
@@ -298,6 +299,7 @@ export class ThunderstoreProfiles {
       if ((await directoryId(parent)) !== folder || (await fileInfo(destination)))
         throw new Error('Choose a new file. The destination changed or already exists.');
       signal?.throwIfAborted();
+      operation?.commit?.();
       await link(stage, destination);
     } finally {
       if ((await directoryId(parent)) === folder) await unlink(stage).catch(() => {});
@@ -349,6 +351,15 @@ export class ThunderstoreProfiles {
       externallyConditioned: true,
       unavailable,
     };
+  }
+
+  async reviewConfig(request: ThunderstoreRequest, revision: string, path: string, signal?: AbortSignal) {
+    if (!path.startsWith('BepInEx/config/')) throw new Error('Choose a profile settings file.');
+    const { review, output } = await plan(this.root, this.queue, request, signal);
+    const file = output.find((item) => item.path === path);
+    if (!file || revision !== review.revision) throw new Error(stale);
+    if (file.data.byteLength > 8 * 1024 ** 2) throw new Error('This settings file exceeds the export limit.');
+    return new TextDecoder('utf-8', { fatal: true }).decode(file.data);
   }
 
   async review(request: ThunderstoreRequest, signal?: AbortSignal) {

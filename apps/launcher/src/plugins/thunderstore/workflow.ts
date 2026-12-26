@@ -1,8 +1,7 @@
 import type { ThunderstoreProfile } from '@rezics/launcher-contract';
-import type { ThunderstoreReview } from '@rezics/launcher-core';
 import { useSyncExternalStore } from 'react';
 import type { ManualModApi } from '../../shared/manual-mods';
-import type { LocalPackage, PlayReview, SharedProfile } from '../../shared/thunderstore';
+import type { LocalPackage, PlayReview, ProfilePreview, SharedProfile } from '../../shared/thunderstore';
 
 export type Archive = LocalPackage & { loaderRoot: string };
 export type Draft = ThunderstoreProfile & {
@@ -30,7 +29,7 @@ export const pinFor = (pkg: LocalPackage) => [pkg.namespace, pkg.name, pkg.versi
 type State = {
   selected: string;
   draft: Draft | null;
-  review: ThunderstoreReview | null;
+  review: ProfilePreview | null;
   play: PlayReview | null;
   choices?: { key: string; roots: string[] } | undefined;
   pending: string;

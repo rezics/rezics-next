@@ -20,13 +20,18 @@ to the computer. A checksum verifies bytes and cannot establish compatibility or
   share and collect again to reuse the files.
 - Choose **Review profile**. Check the files, package versions and hashes. A shared profile can
   differ locally if you leave out a setting. Expand **Settings included in exports** to opt in
-  file by file, then choose **Update review**. Importing a setting leaves it private by default.
+  file by file. Use **Read file** to check the contents for credentials and machine paths. Choose
+  **Update review** after a change. Importing a setting leaves it private by default.
   **Save profile** rechecks all inputs and creates a separate folder. Existing profiles stay intact.
 
 **Check files** reports the installed files and the ability to rebuild independently. A manual
 collection may be missing even when the profile is usable. **Rebuild a copy** starts from the saved
-share under a new name. **Export profile → Save .r2z file** writes a new file with the locked package
-list and selected settings. It excludes the package ZIPs, per-game switches and later session changes.
+share under a new name. If private settings prevent an exact rebuild, keep the installed profile.
+**New profile → Starting settings** can copy those settings within the same community.
+
+Choose **Export profile** and read the selected settings again before sharing. **Save .r2z file**
+writes a new file with the locked package list and selected settings. It excludes the package ZIPs,
+per-game switches and later session changes.
 
 ## Choose what Play loads
 
