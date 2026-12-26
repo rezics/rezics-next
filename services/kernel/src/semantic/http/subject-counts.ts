@@ -22,6 +22,7 @@ import { effectiveRelease } from '../definition-release-read.ts';
 import { subjectReadEligibility } from '../eligibility.ts';
 import { withReadTransaction } from '../read.ts';
 import readState from '../terms-read-state.sql';
+import { bookCountMaintenanceRoute } from './book-count-maintenance.ts';
 
 const [characters, words, chapters] = BOOK_COUNTS;
 const property = t.Union([t.Literal(characters), t.Literal(words), t.Literal(chapters)]);
@@ -47,7 +48,7 @@ export function subjectCountRoute(
   app: ReturnType<typeof createApp>,
   { pool, access, routeKey, clock, nativeCreationEntry, candidateError }: Dependencies,
 ) {
-  return app.patch(
+  return bookCountMaintenanceRoute(app, { pool, routeKey, access, clock, candidateError }).patch(
     path,
     {
       params: t.Object({ id: t.String() }),

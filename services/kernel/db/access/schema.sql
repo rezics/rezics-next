@@ -1413,6 +1413,9 @@ CREATE FUNCTION access.classify_non_context_role_provenance() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF NEW.resource_type = 'content.manuscript' AND NEW.grant_role = 'content.manuscript.title_editor' THEN
+    RETURN NULL;
+  END IF;
   NEW.delivery := 'not-applicable';
   RETURN NEW;
 END;

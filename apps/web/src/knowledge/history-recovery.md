@@ -54,10 +54,19 @@ The exact source revision, digest, reference ID and backlink target stay in an i
 current session, exposure observation and locale. The repair view verifies the saved edge and compares its target
 with a newly inspected exact replacement. Paste a same-site document or citation link, or choose the
 latest public version. Exact links retain their revision, digest, passage and publication checks. Manual
-coordinates remain available. Saving rereads the replacement and the current source, then sends the
-existing conditional revision command with only the selected manifest target changed. The body, role, source
-anchor and other references stay intact. A changed source or HTTP 412 requires selecting the reference again
-from Backlinks. An uncertain command retries the original key and payload.
+coordinates remain available.
+
+Compare the cited locations before saving. The current passage comes from the selected reference in the
+verified source. A document link or an empty target block ID cites the whole document, even if the original
+block ID still exists in the new revision. The review calls out that change beside Save revision. To cite a
+passage, edit the replacement and supply its exact link or block ID. Review shows the visible text of a
+verified paragraph, heading or code block when available.
+
+Saving rereads the replacement and the current source, then sends the existing conditional revision command
+with only the selected manifest target changed. The body, role, source anchor and other references stay intact.
+A changed source or HTTP 412 requires selecting the reference again from Backlinks. An uncertain command
+retries the original key and payload. The receipt identifies the reference by its number in that saved version
+and shows the chosen scope. Open source document returns to the current private document.
 
 ## Private document lifecycle
 

@@ -1,4 +1,9 @@
-import { ArtworkProposal, ArtworkStatementPreview, ArtworkCredit } from '../../subject/artwork-editor';
+import {
+  ArtworkProposal,
+  ArtworkStatementPreview,
+  ArtworkCredit,
+  artworkStatementLabel,
+} from '../../subject/artwork-editor';
 import {
   canSaveCounts,
   countConflict,
@@ -193,7 +198,7 @@ function SelectedFacts({
         <ol className="grid min-w-0 grid-cols-3 gap-3">
           {selected.map((statement, index) => (
             <li key={statement.id} className="min-w-0 space-y-1">
-              <ArtworkStatementPreview statement={statement} locale={locale} compact />
+              <ArtworkStatementPreview statement={statement} locale={locale} variant="tile" />
               {editImage && <div className="flex justify-center">{editImage(statement.id, index)}</div>}
             </li>
           ))}
@@ -676,9 +681,11 @@ function FactField({
                       variant="outline"
                       className={factActionClassName}
                       disabled={!canStage || busy}
-                      aria-label={[m.facts_edit_field({}, o), m.facts_selected_value({ number: index + 1 }, o)].join(
-                        ' · ',
-                      )}
+                      aria-label={[
+                        m.facts_edit_field({}, o),
+                        artworkStatementLabel(selected[index]!, locale),
+                        m.facts_selected_value({ number: index + 1 }, o),
+                      ].join(' · ')}
                       onClick={(event) => stage(event, statement)}
                     >
                       {m.library_collection_edit({}, o)}
@@ -786,9 +793,13 @@ function FactField({
                 <>
                   {' '}
                   ·{' '}
-                  {sourceIndex >= 0
-                    ? m.facts_selected_value({ number: sourceIndex + 1 }, o)
-                    : m.correction_stale({}, o)}
+                  {sourceIndex < 0
+                    ? m.correction_stale({}, o)
+                    : artwork
+                      ? [m.facts_review_current({}, o), artworkStatementLabel(selected[sourceIndex]!, locale)].join(
+                          ' · ',
+                        )
+                      : m.facts_selected_value({ number: sourceIndex + 1 }, o)}
                 </>
               )}
             </ContentItemHeading>
@@ -1075,7 +1086,15 @@ function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
   );
 }
 
+export type CountSuggestion = {
+  draft: FactDraft;
+  verify: (current: FactsCurrent) => Promise<boolean>;
+  note: ReactNode;
+  stale: ReactNode;
+};
+
 function SubjectFactsLive({
+  countSuggestion,
   guestTarget,
   initial,
   locale,
@@ -1097,6 +1116,7 @@ function SubjectFactsLive({
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   initialReview?: ReviewAddress | undefined;
+  countSuggestion?: CountSuggestion | undefined;
   /** A Changes handoff names a property, never a historical assertion to copy. */
   onlyProperty?: string | undefined;
   readRepairAuthority?: CandidateLifecycle['read'];
@@ -1123,7 +1143,11 @@ function SubjectFactsLive({
     setPreviousInitial(initial);
     setRead(initial);
   }
-  const [drafts, setDrafts] = useState<FactDraft[]>([]);
+  const [suggestion] = useState(countSuggestion);
+  const [drafts, setDrafts] = useState<FactDraft[]>(() => (suggestion ? [suggestion.draft] : []));
+  const [sourceChanged, setSourceChanged] = useState(false);
+  const comparison =
+    suggestion && drafts.some((draft) => draft.holder === suggestion.draft.holder) ? suggestion : undefined;
   const [receipts, setReceipts] = useState<CountReceipt[]>([]);
   const [busy, setBusy] = useState(false);
   const feedback = useCatalogueOutcomeFocus(busy);
@@ -1250,11 +1274,13 @@ function SubjectFactsLive({
   const fingerprint = changedSetFingerprint(drafts);
   const proposalAvailability = correctionProposalAvailability(current?.actions);
   const inspectionAvailability = correctionInspectionAvailability(current?.actions);
-  const countBlocked = changed.some(
-    (draft) =>
-      draft.countChange &&
-      (!directField(draft.property) || (!draft.command && current && countConflict(current, draft))),
-  );
+  const countBlocked =
+    (!!comparison && sourceChanged) ||
+    changed.some(
+      (draft) =>
+        draft.countChange &&
+        (!directField(draft.property) || (!draft.command && current && countConflict(current, draft))),
+    );
   const canSubmit =
     !countBlocked && (proposalAvailability === 'allowed' || changed.every((draft) => draft.countChange));
   // Live edits update the open comparison. A new reading replaces the selection it was based on.
@@ -1264,7 +1290,11 @@ function SubjectFactsLive({
   if (changedReading) setComparisonRead(read);
   const needsReview =
     changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
-  const nextReview = advanceChangedSetReview(changedReview, fingerprint, needsReview);
+  // Keep a prefilled estimate with its source until the reader opens the comparison.
+  const nextReview =
+    comparison && changedReview.status === 'closed' && !needsReview
+      ? changedReview
+      : advanceChangedSetReview(changedReview, fingerprint, needsReview);
   if (
     nextReview.status !== changedReview.status ||
     (nextReview.status !== 'closed' &&
@@ -1335,6 +1365,18 @@ function SubjectFactsLive({
     if (factLocked(draft)) openHolder(factHolder(draft));
     else jumpTo(factHolder(draft));
   }
+  function reviewIncluded() {
+    if (!editable() || !changed.length) return;
+    if (comparison && sourceChanged) {
+      feedback.outcome.current?.focus();
+      return;
+    }
+    flushSync(() => setChangedReview({ status: 'current', fingerprint }));
+    if (!lifetime.active()) return;
+    const review = form.current?.querySelector<HTMLElement>('[data-fact-review]');
+    review?.focus();
+    if (comparison) review?.scrollIntoView({ block: 'start' });
+  }
   function returnToReview(draft: FactDraft) {
     if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
     const holder = factHolder(draft);
@@ -1349,6 +1391,7 @@ function SubjectFactsLive({
   }
   function reviewPath(draft: FactDraft) {
     if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
+    if (comparison && changedReview.status !== 'current') return null;
     return (
       <FactReviewPath
         draft={draft}
@@ -1357,8 +1400,10 @@ function SubjectFactsLive({
         locale={locale}
         busy={busy}
         onJump={openResult}
-        comparing={!draft.result && changedReview.status === 'current' && changed.includes(draft)}
-        onReturn={returnToReview}
+        comparing={
+          !draft.result && (comparison ? !sourceChanged : changedReview.status === 'current') && changed.includes(draft)
+        }
+        onReturn={comparison && changed.includes(draft) ? reviewIncluded : returnToReview}
       />
     );
   }
@@ -1482,6 +1527,21 @@ function SubjectFactsLive({
     feedback.expectResult(lifetime.active);
     setBusy(true);
     try {
+      if (comparison) {
+        const valid = await comparison.verify(current).catch(() => false);
+        if (
+          !lifetime.active() ||
+          !lifetime.live() ||
+          !running.current ||
+          discardState.current.current !== current ||
+          discardState.current.drafts !== drafts
+        )
+          return;
+        if (!valid) {
+          setSourceChanged(true);
+          return;
+        }
+      }
       const repairedDraft =
         proposalAvailability === 'allowed'
           ? changed.find((item) => !item.command && factHolder(item) === repaired.current?.holder)
@@ -1596,6 +1656,7 @@ function SubjectFactsLive({
         )}
       </div>
       {profileIntro}
+      {comparison && !sourceChanged && (changedReview.status === 'closed' || !changed.length) && comparison.note}
       {!guestTarget && proposalAvailability === 'unavailable' && (
         <p role="status">{m.correction_actions_unavailable({}, o)}</p>
       )}
@@ -1881,7 +1942,8 @@ function SubjectFactsLive({
                     items={projectChangedSet(drafts)}
                     read={current}
                     locale={locale}
-                    stale={changedReview.status === 'stale'}
+                    countSource={comparison && !sourceChanged && comparison.note}
+                    stale={changedReview.status === 'stale' && !(comparison && sourceChanged)}
                     onJump={jumpTo}
                     returnTargets={indexed}
                   />
@@ -1891,6 +1953,7 @@ function SubjectFactsLive({
                   tabIndex={-1}
                   className="empty:hidden scroll-my-24 focus-visible:outline-2 focus-visible:outline-ring"
                 >
+                  {comparison && sourceChanged && comparison.stale}
                   {receipts.map((receipt) => (
                     <p key={receipt.property} role="status">
                       {pageText(current.release.properties[receipt.property]?.labels, locale).text}
@@ -1914,12 +1977,12 @@ function SubjectFactsLive({
                 </div>
                 {(showSubmission || success > 0 || busy) && (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
-                    {showSubmission && (
+                    {showSubmission && !comparison && (
                       <ContentItemHeading level={2} className="text-lg font-semibold">
                         {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
                       </ContentItemHeading>
                     )}
-                    {changed.length > 0 && changedReview.status === 'closed' && (
+                    {!comparison && changed.length > 0 && changedReview.status === 'closed' && (
                       <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                     )}
                     {!!success && (
@@ -1931,20 +1994,17 @@ function SubjectFactsLive({
                     {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                     {showSubmission && (
                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        <Button
-                          type="button"
-                          variant={changedReview.status === 'stale' ? 'default' : 'outline'}
-                          className={factActionClassName}
-                          disabled={busy || !changed.length}
-                          onClick={() => {
-                            if (!editable()) return;
-                            flushSync(() => setChangedReview({ status: 'current', fingerprint }));
-                            if (lifetime.active())
-                              form.current?.querySelector<HTMLElement>('[data-fact-review]')?.focus();
-                          }}
-                        >
-                          {m.facts_review({}, o)}
-                        </Button>
+                        {(!comparison || changedReview.status !== 'current') && (
+                          <Button
+                            type="button"
+                            variant={comparison || changedReview.status === 'stale' ? 'default' : 'outline'}
+                            className={factActionClassName}
+                            disabled={busy || !changed.length || (!!comparison && sourceChanged)}
+                            onClick={reviewIncluded}
+                          >
+                            {m.facts_review({}, o)}
+                          </Button>
+                        )}
                         <Button
                           type="submit"
                           className={factActionClassName}

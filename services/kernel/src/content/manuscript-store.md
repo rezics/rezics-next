@@ -15,6 +15,12 @@ selection. It copies the observed head to a fresh revision so every decision con
 Publishing selects the copy after checking its media. Withdrawal clears the selection even if an image is
 unavailable. Both preserve the outline, chapter releases and earlier revisions.
 
+A [title edit](manuscript.md#hand-off-the-draft-title) copies the exact opening in SQL and changes only
+the title and its contributor. It checks existing image claims without acquiring any. The author owns
+the document throughout. A later save of the same title carries the contributor forward, including when
+restoring an exact history selection. Both visibility decisions also preserve that origin. See
+[contributor erasure](manuscript-protection.md#title-contributors) for the terminal exception.
+
 The store compares title, body digest, licence, ordered Subject references and image membership. An identical
 save or a discard back to the public version keeps the source revision for comparison and restriction checks.
 A new revision ID alone does not indicate a pending correction. An exact public hold still applies to a
@@ -23,6 +29,46 @@ copy after withdrawal. Hard restrictions also withhold private access to the pro
 Takedown and restoration change eligibility and preserve both selections. Logical erasure is irreversible.
 Only then can cleanup remove each revision's title, bytes, digest, licence and references. The original
 identity and transaction evidence remain available to enforce historical denials.
+
+## Published estimates
+
+For a chapter save, [count the existing validated text](../../../../packages/document/src/text-counts.ts)
+in one pass, bounded by the 2 MiB document limit. Store non-whitespace Unicode code points, including
+punctuation, as `character_count_v1`. Store runs of Unicode letters and numbers joined by internal straight
+or curly apostrophes as `word_count_v1`. When script boundaries require locale segmentation, leave words
+unknown for that revision. A blank chapter has two observed zeros. No opening contributes to either
+count. An unpublished save never changes the selected revision.
+
+[Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted
+canonical selection by document and revision. [Prepared publication](hosted-preparation.md#build-and-seal)
+uses the same grouping on each page of up to 20 placements. Each full selection owns its pins
+by Book and generation. Two candidates and the live Book can reuse the same revision independently.
+Each pin stores the number of canonical uses. The lowest eligible revision UUID contributes
+once per document.
+
+The [candidate calculation](hosted-manuscript-estimate-prepare.sql) starts with the first tree
+write. It updates the sequence, use count, chapter count, two totals and two missing counts in
+the page transaction. For each distinct document on that page, indexed probes find the previous
+winner and the lowest remaining revision. A change reads at most two saved measurement pairs.
+An earlier UUID can replace a winner from another page. A canonical Post breaks coverage for
+the rest of that build. A page replay returns its original receipt before changing any counts.
+
+Candidate pins assume every selected target will pass the independent activation proof. A
+temporary restriction on a live pin therefore cannot poison another generation after restoration.
+Only [activation](hosted-preparation.md#activate-a-candidate) moves complete figures into the
+one current summary. The switch needs no chapter reads. Old full selections can retain one
+inert pin per distinct exact revision alongside retained history. A point publication advances
+the exact predecessor in the same generation and changes at most two multiplicities on one
+document. It drops the last unused pin after reselection. A translation-only update advances
+the publication ID alone.
+
+A document takedown, exact restriction, head hold, restoration or logical erasure reselects
+one document under the current summary lock. Update the active pin, chapter count and both
+measurements in the same transaction. [Physical cleanup](manuscript-redact-page.sql) handles
+up to 25 pins across generations and 25 available revisions per step. It invalidates at most
+25 private summaries touched by those pins. Continue while either page is full. The
+[public read](hosted-reading.md#current-original-estimates) looks up one current summary,
+with no chapter fetch, draft traversal or per-reader recount.
 
 ## Transaction and retry
 

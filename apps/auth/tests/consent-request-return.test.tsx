@@ -101,9 +101,10 @@ test('replacement retires held approval; first unknown and latest reply stay sep
       for (const operand of ['a@example.test', 'actor-a', 'Application a', 'openid', 'client_id'])
         expect(notice.textContent).not.toContain(operand);
     }
-    await flush(() => v.notices()[1]!.querySelector('button')!.click());
+    await v.click('Hide latest notice');
     expect(v.notices()).toHaveLength(1);
-    await v.click('Hide this explanation');
+    expect(document.activeElement).toBe(v.notices()[0]!);
+    await v.click('Hide earlier notice');
     expect(v.notices()).toHaveLength(0);
     expect(window.sessionStorage.getItem(marker('a'))).toBe('pending');
     await v.click('Review current permissions');
@@ -147,8 +148,8 @@ test('same-client scope changes, invalid queries, Back/Forward, locale and cache
     await v.go(query('b'));
     await v.answer(review('b'));
     expect(v.notices()).toHaveLength(2);
-    await v.click('Hide this explanation');
-    await v.click('Hide this explanation');
+    await v.click('Hide latest notice');
+    await v.click('Hide earlier notice');
     expect(v.notices()).toHaveLength(0);
     overwriteGetLocale(() => 'de');
     await flush(() => window.dispatchEvent(new dom.Event('pagehide')));

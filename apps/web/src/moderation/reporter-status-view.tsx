@@ -14,7 +14,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { ArrowLeft, Check, CircleCheck, CircleMinus, Clock3, Copy, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { readWithin } from '../kernel/read-deadline';
 import { CitedRule, ruleReferences } from './cited-rule';
@@ -32,7 +32,8 @@ import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
 import { privateReaderSessionSource } from './private-reader-lifetime';
 import { ModerationReference } from './presentation';
-import { ReportMarker, ReportTime, reportTargetKind, submittedReason } from '../report/submission';
+import { ReportTime, reportTargetKind, submittedReason } from '../report/submission';
+import { ResourceIdentifier } from '../resource-identifier';
 
 type StatusReturn = {
   returnHref?: string;
@@ -391,8 +392,49 @@ export function ReporterStatusReadState({ state }: { state: 'loading' | 'conceal
   );
 }
 
-/** Own-submission presentation has no shadcn equivalent; it composes existing controls.
- * Available is an annotation, never permission or a link to the target. */
+/** Only the current receipt can name a profile. The submitted ID survives a rename or loss of access. */
+function ReportIdentity({ report }: { report: ReporterStatus }) {
+  const heading = useId();
+  const kind = reportTargetKind(report.target.kind);
+  const available = report.targetAvailability === 'available';
+  const account = report.target.kind === 'account';
+  const handle = account && available && report.currentAccountHandle;
+  const availability = account
+    ? available
+      ? m.reporter_status_profile_available()
+      : m.reporter_status_profile_unavailable()
+    : available
+      ? m.reporter_status_available()
+      : m.moderation_target_unavailable();
+  return (
+    <div className="min-w-0 space-y-1 text-start text-sm text-muted-foreground">
+      <section aria-labelledby={heading}>
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <ContentItemHeading id={heading} className="text-base font-semibold text-foreground">
+            {m.reporter_status_target()}
+          </ContentItemHeading>
+          {handle ? (
+            <span>
+              {m.reporter_status_profile_handle()}{' '}
+              <bdi className="text-base font-semibold text-foreground">@{handle}</bdi>
+            </span>
+          ) : (
+            <span>{availability}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="min-w-16">{kind}</span>
+          <ResourceIdentifier full label={kind} value={report.target.id} />
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className="min-w-16">{m.reporter_status_report_id()}</span>
+        <ResourceIdentifier full label={m.reporter_status_report_id()} value={report.id} />
+      </div>
+    </div>
+  );
+}
+
 export function ReporterStatusView({
   report,
   isCurrent,
@@ -418,7 +460,6 @@ export function ReporterStatusView({
             }
           : { label: m.reporter_status_pending(), explanation: m.reporter_status_pending_explanation(), icon: Clock3 };
   const StatusIcon = status.icon;
-  const targetKind = reportTargetKind(report.target.kind);
   return (
     <article
       className="space-y-6 wrap-anywhere"
@@ -446,6 +487,7 @@ export function ReporterStatusView({
             </Badge>
           </div>
           <p className="max-w-prose text-base leading-7">{status.explanation}</p>
+          <ReportIdentity report={report} />
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
@@ -491,21 +533,6 @@ export function ReporterStatusView({
             )}
             <p className="text-sm leading-6 text-muted-foreground">{m.reporter_status_privacy()}</p>
           </section>
-          <section className="space-y-1 border-t pt-4" aria-labelledby="reporter-status-target">
-            <div className="flex flex-wrap items-center gap-2">
-              <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
-                {m.reporter_status_target()}
-              </ContentItemHeading>
-              <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
-                {targetKind}
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {report.targetAvailability === 'unavailable'
-                ? m.moderation_target_unavailable()
-                : m.reporter_status_available()}
-            </p>
-          </section>
         </div>
         <section
           aria-labelledby="reporter-status-timeline"
@@ -514,7 +541,6 @@ export function ReporterStatusView({
           <ContentItemHeading id="reporter-status-timeline" level={2} className="text-base font-semibold">
             {m.reporter_status_timeline()}
           </ContentItemHeading>
-          <ReportMarker id={report.id} />
           <ol aria-label={m.reporter_status_timeline()} className="grid gap-5 sm:grid-cols-2 md:grid-cols-1">
             <li className="flex gap-3">
               <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
@@ -796,6 +822,8 @@ function WithdrawReportControl({
   canAct: () => boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const evidence = open && report.evidence ? Array.from(report.evidence.trim().replace(/\s+/gu, ' ')) : [];
   const { submit, pending, failed } = withdrawal;
   return (
     <div className="space-y-2">
@@ -803,24 +831,40 @@ function WithdrawReportControl({
         <AlertDialogTrigger render={<Button variant="outline" className={statusControl} disabled={pending} />}>
           {m.reporter_status_withdraw()}
         </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
+        <AlertDialogContent
+          initialFocus={cancel}
+          className="max-h-[calc(100dvh-2rem)] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 wrap-anywhere max-sm:p-4"
+        >
+          <AlertDialogHeader className="min-w-0 place-items-start text-start">
             <AlertDialogTitle>{m.reporter_status_withdraw_confirm()}</AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2 wrap-anywhere">
-              <span className="block font-medium text-foreground">
-                {reportTargetKind(report.target.kind)} · {submittedReason(report.reason)}
-              </span>
-              <span className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 sm:justify-start">
-                <ReportMarker id={report.id} />
-                <ReportTime instant={report.createdAt} />
-              </span>
-              <span className="block">{m.reporter_status_withdraw_description()}</span>
-            </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.reporter_status_withdraw_cancel()}</AlertDialogCancel>
+          <AlertDialogDescription
+            render={<div />}
+            className="-mx-1 min-h-0 min-w-0 space-y-3 overflow-y-auto overscroll-contain px-1 text-pretty"
+          >
+            <ReportIdentity report={report} />
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-medium text-foreground">{submittedReason(report.reason)}</span>
+              <ReportTime instant={report.createdAt} />
+            </p>
+            <p>{m.reporter_status_withdraw_description()}</p>
+            {evidence.length > 0 ? (
+              <p className="border-s-2 ps-3">
+                {m.reporter_status_evidence()}
+                <bdi className="line-clamp-2 text-foreground">
+                  {evidence.slice(0, 120).join('')}
+                  {evidence.length > 120 ? '…' : null}
+                </bdi>
+              </p>
+            ) : null}
+          </AlertDialogDescription>
+          <AlertDialogFooter className="min-w-0 sm:flex-wrap">
+            <AlertDialogCancel ref={cancel} className={statusControl}>
+              {m.reporter_status_withdraw_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              className={statusControl}
               onClick={() => {
                 if (!canAct()) return;
                 setOpen(false);

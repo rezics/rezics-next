@@ -66,6 +66,7 @@ type RefinementProps = {
   sort?: 'rating';
   load: Load;
   showSummary?: boolean;
+  fixedProperties?: boolean;
   onNavigate?: (href: string) => void;
   hrefForConditions?: ((conditions: RefinementConditions) => string) | undefined;
   rangeDraftKey?: string;
@@ -114,6 +115,7 @@ function RefinementInstance({
   sort,
   load,
   showSummary = true,
+  fixedProperties = false,
   onNavigate,
   hrefForConditions,
   rangeDraftKey,
@@ -539,21 +541,23 @@ function RefinementInstance({
             </a>
           </>
         )}
-      <PropertyPicker
-        properties={data.properties}
-        locale={locale}
-        onSelect={(property) => {
-          const nextShown = [property, ...shownRef.current.filter((entry) => entry !== property)].slice(
-            0,
-            MAX_CACHED_FACET_PROPERTIES,
-          );
-          shownRef.current = nextShown;
-          setShown(nextShown);
-          setPages((current) => current.filter((page) => nextShown.includes(page.property)));
-          continuations.current.retain(nextShown);
-          if (!pages.some((entry) => entry.property === property)) void read([property]);
-        }}
-      />
+      {!fixedProperties && (
+        <PropertyPicker
+          properties={data.properties}
+          locale={locale}
+          onSelect={(property) => {
+            const nextShown = [property, ...shownRef.current.filter((entry) => entry !== property)].slice(
+              0,
+              MAX_CACHED_FACET_PROPERTIES,
+            );
+            shownRef.current = nextShown;
+            setShown(nextShown);
+            setPages((current) => current.filter((page) => nextShown.includes(page.property)));
+            continuations.current.retain(nextShown);
+            if (!pages.some((entry) => entry.property === property)) void read([property]);
+          }}
+        />
+      )}
       {failed && (
         <div
           ref={(node) => {

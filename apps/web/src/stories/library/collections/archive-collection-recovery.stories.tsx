@@ -1,3 +1,5 @@
+import { lookupFixture } from '../../support/subject-lookup';
+import { encyclopediaEntries } from '../../../kernel/fake/reference-showcase';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -27,7 +29,7 @@ import type {
   RecoveryReview,
   RecoveryStatus,
 } from '../../../library/archive-collection-recovery/contract';
-import type { OccurrenceSelection } from '../../../library/archive-collection-recovery/selection';
+import { makeReviewBody, type OccurrenceSelection } from '../../../library/archive-collection-recovery/selection';
 import { RecoveryPresentationTypesContext } from '../../../library/archive-collection-recovery/presentation';
 import { useState } from 'react';
 import { ArchiveReceivingCollection } from '../../../library/archive-collection-recovery/receiving';
@@ -130,40 +132,6 @@ const status: RecoveryStatus = {
   presentation: { state: 'unattempted', kind: null, source: null, releaseDigest: null, reason: null },
   pin: { state: 'unsupported', reason: null },
   sectionReasons: {},
-};
-const nativeReview: RecoveryReview = {
-  ...status,
-  state: 'reviewed',
-  collectionId: null,
-  review: {
-    reviewId: '00000000-0000-4000-8000-000000000034',
-    digest: 'b'.repeat(64),
-    epoch: 1,
-    presentation: { kind: null, releaseDigest: null, source: 'mixed' },
-    completeOrder: false,
-    completeMembership: true,
-    selectedOccurrences: 2,
-    unavailableOccurrenceIds: [occurrenceRows[1]!.sourceOccurrenceId],
-    mappings: [
-      {
-        sourceSubjectId: occurrenceRows[0]!.sourceSubjectId!,
-        targetSubjectId: subject.id,
-        currentSubjectId: subject.id,
-        state: 'mapped',
-      },
-    ],
-  },
-  mappings: [
-    {
-      sourceSubjectId: occurrenceRows[0]!.sourceSubjectId!,
-      targetSubjectId: subject.id,
-      currentSubjectId: subject.id,
-      state: 'mapped',
-    },
-  ],
-  completeOrder: false,
-  completeMembership: true,
-  pin: { state: 'unsupported', reason: null, reviewedRevision: null },
 };
 const page: RecoveryCollectionsPage = {
   ...status,
@@ -281,25 +249,116 @@ export const ArchiveReadFailed: Story = {
   },
 };
 
+const readPresentationTypes = async () => [
+  { id: 'schema:Book', label: 'Book' },
+  { id: 'schema:Movie', label: 'Film — an alternative current presentation choice' },
+];
+const sealedType = { kind: 'schema:Book', source: 'archived' as const, releaseDigest: 'a'.repeat(64) };
+
+function ReviewStory({
+  initial = 'sealed',
+  available = false,
+  selection = selected,
+  memberCount = collection.memberCount,
+  choices = new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]]),
+}: {
+  initial?: 'edit' | 'preview' | 'sealed';
+  available?: boolean;
+  selection?: OccurrenceSelection;
+  memberCount?: number;
+  choices?: Map<string, EntityPickerSubject>;
+}) {
+  const [kind, setKind] = useState<string | null>(available && initial === 'sealed' ? sealedType.kind : null);
+  const [targets, setTargets] = useState(choices);
+  function result(preview: boolean): RecoveryReview {
+    const body = makeReviewBody({
+      collectionId: collection.id,
+      selected: selection,
+      targets: new Map([...targets].map(([source, work]) => [source, work.id])),
+      presentationKind: kind,
+    });
+    const mappings: RecoveryReview['mappings'] = preview
+      ? []
+      : body.mappings.map((item) => ({
+          ...item,
+          currentSubjectId: item.targetSubjectId,
+          state: item.targetSubjectId ? 'mapped' : 'unresolved',
+        }));
+    const summary = {
+      completeOrder: !preview,
+      completeMembership: !preview && selection.size === memberCount,
+      selectedOccurrences: selection.size,
+      mappings,
+    };
+    return {
+      ...status,
+      ...summary,
+      state: preview ? 'preview' : 'reviewed',
+      collectionId: null,
+      review: preview
+        ? null
+        : {
+            ...summary,
+            reviewId: '00000000-0000-4000-8000-000000000034',
+            digest: 'b'.repeat(64),
+            epoch: 1,
+            presentation: !kind
+              ? { kind: null, source: 'mixed', releaseDigest: null }
+              : available && kind === sealedType.kind
+                ? sealedType
+                : { kind, source: 'alternative', releaseDigest: sealedType.releaseDigest },
+            unavailableOccurrenceIds: [occurrenceRows[1]!.sourceOccurrenceId],
+          },
+      pin: { state: 'unsupported', reason: null, reviewedRevision: null },
+    };
+  }
+  const [review, setReview] = useState(() => (initial === 'edit' ? null : result(initial === 'preview')));
+  return (
+    <RecoveryPresentationTypesContext.Provider value={readPresentationTypes}>
+      <div className="mx-auto max-w-4xl p-4">
+        <ArchiveRecoveryReview
+          collection={{
+            ...collection,
+            memberCount,
+            orderedCount: memberCount,
+            presentationKind: available ? sealedType.kind : collection.presentationKind,
+          }}
+          selected={selection}
+          targets={targets}
+          presentationKind={kind}
+          presentationEvidence={
+            available
+              ? {
+                  ...presentationEvidence,
+                  presentationKind: sealedType.kind,
+                  presentationDisposition: 'available_explicit_choice',
+                  presentationAdmissible: true,
+                }
+              : presentationEvidence
+          }
+          review={review}
+          busy={false}
+          onEdit={() => setReview(null)}
+          onTarget={(source, target) => {
+            const next = new Map(targets);
+            if (target) next.set(source, target);
+            else next.delete(source);
+            setTargets(next);
+          }}
+          onPresentationKind={setKind}
+          onSubmit={() => setReview(result(false))}
+          onApply={() => {
+            if (!review?.review) throw new Error('Missing native review');
+          }}
+        />
+      </div>
+    </RecoveryPresentationTypesContext.Provider>
+  );
+}
+
 export const Review: Story = {
   name: 'Populated review · sealed mixed presentation',
-  render: () => (
-    <div className="mx-auto max-w-4xl p-4">
-      <ArchiveRecoveryReview
-        collection={collection}
-        selected={selected}
-        presentationKind={null}
-        presentationEvidence={presentationEvidence}
-        onPresentationKind={() => undefined}
-        targets={new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]])}
-        review={nativeReview}
-        busy={false}
-        onTarget={() => undefined}
-        onSubmit={() => undefined}
-        onApply={() => undefined}
-      />
-    </div>
-  ),
+  render: () => <ReviewStory />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const apply = canvas.getByRole('button', { name: m.library_archive_recovery_apply_action() });
@@ -319,29 +378,73 @@ export const Review: Story = {
 };
 
 export const UnsealedReview: Story = {
-  render: () => (
-    <ArchiveRecoveryReview
-      collection={collection}
-      selected={selected}
-      presentationKind={null}
-      presentationEvidence={presentationEvidence}
-      onPresentationKind={() => undefined}
-      targets={new Map()}
-      review={{ ...nativeReview, review: null, mappings: [], completeMembership: false }}
-      busy={false}
-      onTarget={() => undefined}
-      onSubmit={() => undefined}
-      onApply={() => {
-        throw new Error('Missing native review');
-      }}
-    />
-  ),
+  render: () => <ReviewStory initial="preview" choices={new Map()} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.rw_portability_preview_only())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeNull();
     await expect(canvas.queryByRole('checkbox', { name: m.library_archive_recovery_confirm_private() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_archive_recovery_review_action() })).toBeEnabled();
+  },
+};
+
+const sourceA = '00000000-0000-7000-8000-000000000019';
+const sourceB = occurrenceRows[0]!.sourceSubjectId!;
+const first = { ...occurrenceRows[0]!, note: 'Compare the opening narration.' };
+const third: RecoveryOccurrence = {
+  ...first,
+  sourceOccurrenceId: '00000000-0000-4000-8000-000000000031',
+  sourceTarget: { family: 'subject', id: sourceA },
+  sourceSubjectId: sourceA,
+  orderKey: 'a2',
+  note: 'Reread the second book before the discussion.',
+};
+const fourth = {
+  ...first,
+  sourceOccurrenceId: '00000000-0000-4000-8000-000000000032',
+  orderKey: 'a3',
+  note: 'Listen to the music over the end credits.',
+};
+
+export const RepeatedNotes: Story = {
+  name: 'Change one match for two notes around a Post and another book',
+  beforeEach: () => lookupFixture(),
+  render: () => (
+    <ReviewStory
+      memberCount={7}
+      selection={new Map([third, fourth, occurrenceRows[1]!, first].map((row) => [row.sourceOccurrenceId, row]))}
+      choices={
+        new Map([
+          [sourceA, { ...subject, title: 'Dune Messiah', year: 1969 }],
+          [sourceB, { ...subject, id: encyclopediaEntries.novel.id, title: 'Dune', year: 1965 }],
+        ])
+      }
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const entry = (note: string) => canvas.getByText(note).closest('li')!;
+    await expect(entry(first.note)).toHaveTextContent('1965');
+    await expect(entry(fourth.note)).toHaveTextContent('1965');
+    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }));
+    await userEvent.click(
+      within(entry(fourth.note)).getByRole('button', { name: new RegExp(m.library_archive_recovery_mapping_edit()) }),
+    );
+    const searches = canvas.getAllByRole('combobox');
+    await expect(searches).toHaveLength(2);
+    await expect(searches[0]).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeNull();
+    await userEvent.type(searches[0]!, 'Dune');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Dune.*1984/ }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_review_action() }));
+    await expect(entry(first.note)).toHaveTextContent('1984');
+    await expect(entry(fourth.note)).toHaveTextContent('1984');
+    await expect(entry(third.note!)).toHaveTextContent('Dune Messiah');
+    await expect(entry(occurrenceRows[1]!.note!)).toHaveTextContent(m.library_subject_unavailable());
+    await expect(
+      canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }),
+    ).not.toBeChecked();
+    await expect(canvas.getByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeDisabled();
   },
 };
 
@@ -525,46 +628,9 @@ export const CompletedResult: Story = {
   },
 };
 
-const readPresentationTypes = async () => [
-  { id: 'schema:Book', label: 'Book' },
-  { id: 'schema:Movie', label: 'Film — an alternative current presentation choice' },
-];
-
-function PresentationChoiceStory({ available }: { available: boolean }) {
-  const [kind, setKind] = useState<string | null>(null);
-  return (
-    <RecoveryPresentationTypesContext.Provider value={readPresentationTypes}>
-      <div className="mx-auto max-w-4xl p-4">
-        <ArchiveRecoveryReview
-          collection={collection}
-          selected={selected}
-          targets={new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]])}
-          presentationKind={kind}
-          presentationEvidence={
-            available
-              ? {
-                  ...presentationEvidence,
-                  presentationKind: 'schema:Book',
-                  presentationDisposition: 'available_explicit_choice',
-                  presentationAdmissible: true,
-                }
-              : presentationEvidence
-          }
-          review={null}
-          busy={false}
-          onTarget={() => undefined}
-          onPresentationKind={setKind}
-          onSubmit={() => undefined}
-          onApply={() => undefined}
-        />
-      </div>
-    </RecoveryPresentationTypesContext.Provider>
-  );
-}
-
 export const ExplicitPresentationChoice: Story = {
   name: 'Available archived Type · explicit current choice required',
-  render: () => <PresentationChoiceStory available />,
+  render: () => <ReviewStory initial="edit" available />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const mixed = await canvas.findByRole('radio', { name: new RegExp(m.library_collection_mixed_label()) });
@@ -580,7 +646,7 @@ export const ExplicitPresentationChoice: Story = {
 
 export const UnsupportedArchivedPresentation: Story = {
   name: 'Unsupported archived meaning · mixed or another current Type',
-  render: () => <PresentationChoiceStory available={false} />,
+  render: () => <ReviewStory initial="edit" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.library_archive_recovery_presentation_archived_unsupported())).toBeVisible();
@@ -589,31 +655,9 @@ export const UnsupportedArchivedPresentation: Story = {
   },
 };
 
-const sealedType = { kind: 'schema:Book', source: 'archived' as const, releaseDigest: 'a'.repeat(64) };
 export const SealedTypeReview: Story = {
   name: 'Explicit archived Type · sealed review and release digest',
-  render: () => (
-    <div className="mx-auto max-w-4xl p-4">
-      <ArchiveRecoveryReview
-        collection={{ ...collection, presentationKind: sealedType.kind }}
-        selected={selected}
-        targets={new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]])}
-        presentationKind={sealedType.kind}
-        presentationEvidence={{
-          ...presentationEvidence,
-          presentationKind: sealedType.kind,
-          presentationDisposition: 'available_explicit_choice',
-          presentationAdmissible: true,
-        }}
-        review={{ ...nativeReview, review: { ...nativeReview.review!, presentation: sealedType } }}
-        busy={false}
-        onTarget={() => undefined}
-        onPresentationKind={() => undefined}
-        onSubmit={() => undefined}
-        onApply={() => undefined}
-      />
-    </div>
-  ),
+  render: () => <ReviewStory available />,
 };
 
 function PresentationResultStory({ stale }: { stale: boolean }) {

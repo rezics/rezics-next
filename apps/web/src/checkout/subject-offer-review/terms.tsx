@@ -20,11 +20,22 @@ export function OfferObservedRevision({
   offer,
   locale,
   peers = [],
+  selectionLabel,
 }: {
   offer: SubjectOffer;
   locale: Locale;
   peers?: readonly SubjectOffer[];
+  selectionLabel?: string | undefined;
 }) {
+  const revision = m.subject_choice_revision({ revision: offer.revision }, { locale });
+  if (selectionLabel) {
+    return (
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
+        <strong className="text-foreground">{selectionLabel}</strong>
+        <span className="text-muted-foreground">{revision}</span>
+      </p>
+    );
+  }
   const scope = offerScope(readableSubjectOffer(offer), peers, locale);
   return (
     <p className="text-sm tabular-nums">
@@ -33,7 +44,7 @@ export function OfferObservedRevision({
           <strong>{scope}</strong> ·{' '}
         </>
       )}
-      {m.subject_choice_revision({ revision: offer.revision }, { locale })}
+      {revision}
     </p>
   );
 }

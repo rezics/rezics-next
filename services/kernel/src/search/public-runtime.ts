@@ -218,7 +218,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
   /** Trusted native facet composition; omitted generation or meaning stays closed. */
-  facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
+  facetProvider(
+    context?: PublicFilterConsumerContext,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ): Promise<FacetDiscoveryProvider | undefined>;
   close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
 
@@ -1274,7 +1277,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
       });
     },
-    facetProvider(context = { deadline: deadlineFor(30_000) }) {
+    facetProvider(context = { deadline: deadlineFor(30_000) }, prepare) {
       return track(async () => {
         // Bound acquisition only; retained operations below receive each later caller's context.
         const acquisition = {
@@ -1293,6 +1296,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           meaning,
           generation,
           operations: createFacetNativeOperations({
+            ...(prepare && { prepare }),
             pool: config.pool,
             routeKey: config.routeKey,
             access: config.access,

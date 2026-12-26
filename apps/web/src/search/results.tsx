@@ -18,6 +18,7 @@ import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
+import { BookLength } from '../subject/book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
@@ -261,7 +262,9 @@ export function resultTitles(
       return [id, { preview, cue, short }] as const;
     }),
   );
-  return { repeated, editions: editionCues(editions), works };
+  const workTitles = new Set(books.map(({ title }) => title));
+  const sharedTitles = new Set(editions.filter(({ title }) => workTitles.has(title)).map(({ title }) => title));
+  return { repeated, editions: editionCues(editions), works, sharedTitles };
 }
 
 /** Supplies localized subject data and destinations to the shared Search result layout. */
@@ -299,9 +302,18 @@ export function ResultRow({
   const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
   const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
   const repeated = titles?.repeated.has(title);
+  const messageOptions = { locale: locale as never };
+  const shelfTarget = titles?.sharedTitles.has(title)
+    ? book
+      ? m.discovery_work_context_kind_work({}, messageOptions)
+      : edition
+        ? m.content_edition_heading({}, messageOptions)
+        : undefined
+    : undefined;
   const rowType = scopeType === hit.type && (!repeated || book) ? { text: '' } : typeName;
   const short = book?.short ?? edition?.short;
-  const distinguish = repeated && Boolean(rowType.text || (!book && (date || short)));
+  const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  const distinguish = !literary && repeated && Boolean(rowType.text || date || short);
   const choice = repeated
     ? metaText([
         title,
@@ -323,7 +335,7 @@ export function ResultRow({
     />
   );
   const cover = coverOf(hit.summary);
-  const { subject, listPresentation, facts } =
+  const { subject, listPresentation, facts, lengths } =
     book?.preview ??
     resultPreview(hit, title, {
       locale,
@@ -332,6 +344,46 @@ export function ResultRow({
       listPresentationFor,
     });
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
+  const hasParent = hit.type === 'bf:Instance' && facts.some((fact) => fact.property === 'schema:exampleOfWork');
+  const factItems = facts.map((fact, index) => (
+    <span
+      key={index}
+      lang={fact.sameWorkTitle ? locale : fact.lang}
+      dir="auto"
+      data-property={fact.property}
+      className={
+        badgeProperties.includes(fact.property) ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums' : undefined
+      }
+    >
+      {!fact.sameWorkTitle &&
+      facts.findIndex((value) => value.property === fact.property) === index &&
+      fact.propertyLabel.text ? (
+        <span lang={fact.propertyLabel.lang} className={hasParent ? 'max-sm:block' : undefined}>
+          {fact.propertyLabel.text}
+          <span className={hasParent ? 'max-sm:hidden' : undefined}>: </span>
+        </span>
+      ) : null}
+      {fact.id ? (
+        <a
+          data-result-subject={hit.id}
+          aria-label={
+            fact.sameWorkTitle
+              ? m.library_entry_reading_open_work_named({ title }, { locale: locale as never })
+              : undefined
+          }
+          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current"
+          href={
+            subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
+            subjectHref({ id: fact.id, label: fact.text }, locale).href
+          }
+        >
+          {fact.sameWorkTitle ? m.library_entry_reading_open_work({}, { locale: locale as never }) : fact.text}
+        </a>
+      ) : (
+        fact.text
+      )}
+    </span>
+  ));
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases.filter((alias) => alias !== title);
@@ -393,7 +445,8 @@ export function ResultRow({
         (!distinguish && (rowType.text || date !== undefined || short)) ||
         details ||
         aliases?.length ||
-        facts.length > 0 ? (
+        facts.length > 0 ||
+        lengths.length > 0 ? (
           <>
             <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
               {!distinguish && identity}
@@ -419,53 +472,16 @@ export function ResultRow({
                 </div>,
               )}
             </div>
-            {facts.length > 0 ? (
+            {factItems.length > 0 ? (
               <p data-slot="member-list-row-facts">
-                <MetaLine
-                  className="flex flex-wrap items-baseline gap-x-1 [&>span]:min-w-0"
-                  items={facts.map((fact, index) => (
-                    <span
-                      key={index}
-                      lang={fact.sameWorkTitle ? locale : fact.lang}
-                      dir="auto"
-                      data-property={fact.property}
-                      className={
-                        badgeProperties.includes(fact.property)
-                          ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
-                          : undefined
-                      }
-                    >
-                      {!fact.sameWorkTitle &&
-                      facts.findIndex((value) => value.property === fact.property) === index &&
-                      fact.propertyLabel.text ? (
-                        <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
-                      ) : null}
-                      {fact.id ? (
-                        <a
-                          data-result-subject={hit.id}
-                          aria-label={
-                            fact.sameWorkTitle
-                              ? m.library_entry_reading_open_work_named({ title }, { locale: locale as never })
-                              : undefined
-                          }
-                          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current"
-                          href={
-                            subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
-                            subjectHref({ id: fact.id, label: fact.text }, locale).href
-                          }
-                        >
-                          {fact.sameWorkTitle
-                            ? m.library_entry_reading_open_work({}, { locale: locale as never })
-                            : fact.text}
-                        </a>
-                      ) : (
-                        fact.text
-                      )}
-                    </span>
-                  ))}
-                />
+                {hasParent ? (
+                  <span className="flex flex-wrap items-baseline gap-x-4 [&>span]:min-w-0">{factItems}</span>
+                ) : (
+                  <MetaLine className="flex flex-wrap items-baseline gap-x-1 [&>span]:min-w-0" items={factItems} />
+                )}
               </p>
             ) : null}
+            <BookLength lengths={lengths} />
             {aliases?.length ? (
               <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
                 {aliases.map((alias, index) => {
@@ -500,6 +516,7 @@ export function ResultRow({
                 locale={locale}
                 signedIn={librarySignedIn}
                 entry={entry}
+                shelf={{ options: m.search_shelf_options({}, messageOptions), target: shelfTarget }}
               />
             ) : null}
           </div>

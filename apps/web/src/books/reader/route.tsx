@@ -58,6 +58,7 @@ import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
+import { contentsEstimate } from './estimates';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import { sameBookAddress, type BookChapterPage, type BookPage } from './source';
 import type { ChapterTurn } from './continuous-reading';
@@ -940,6 +941,7 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        contentsNote={visit.estimates && contentsEstimate(visit.estimates, locale)}
         interactiveReading={
           visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined
         }

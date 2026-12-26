@@ -217,6 +217,11 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindPage?: { limit: number; cursor?: string };
   kindCountLeaf?: number;
 };
+type FeedOpening = Readonly<{
+  after?: string;
+  onFirst?: (address: string) => void;
+}>;
+
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
   /** Local evidence for the optional empty first-page suggestions, never part of a cursor. */
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
@@ -225,17 +230,18 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   /** Content owns this Home-only reader check. A query hint never authorizes a placement. */
   feedIntroductions?: Readonly<{
     scope: 'subjects' | 'mixed';
+    /** Reopen the guest's first page without changing its native Search continuations. */
+    opening?: FeedOpening;
     select(ids: readonly string[]): Promise<ReadonlySet<string>>;
   }>;
   /** Only the owner of an authenticated Feed position supplies a live keyset. */
-  feedWindow?: Readonly<{
-    after?: string;
-    onFirst?: (address: string) => void;
-    onPositions?: (addresses: readonly string[]) => void;
-    candidateLimit?: number;
-    recentObjects?: ReadonlySet<string>;
-    outsideFocus?: true;
-  }>;
+  feedWindow?: FeedOpening &
+    Readonly<{
+      onPositions?: (addresses: readonly string[]) => void;
+      candidateLimit?: number;
+      recentObjects?: ReadonlySet<string>;
+      outsideFocus?: true;
+    }>;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
     session?: import('./public-book-session.ts').BookSessionCapture;

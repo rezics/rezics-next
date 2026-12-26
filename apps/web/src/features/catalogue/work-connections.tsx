@@ -252,6 +252,22 @@ function Reading(props: Scope) {
           new URLSearchParams({ property: selected.property }).toString(),
         )
     : undefined;
+  let heading = selected.label;
+  if (
+    only === 'rezics:gamePart' &&
+    rows?.length &&
+    rows.every(
+      (row) =>
+        spoilerLevel(row.statement) <= (props.spoiler ?? 0) &&
+        (row.type === 'rezics:GameQuest' || row.type === 'rezics:GameLevel'),
+    )
+  ) {
+    heading = rows.every((row) => row.type === 'rezics:GameQuest')
+      ? m.game_quests({}, o)
+      : rows.every((row) => row.type === 'rezics:GameLevel')
+        ? m.game_levels({}, o)
+        : m.game_quests_and_levels({}, o);
+  }
   const order = props.release?.properties[selected.property]?.relation;
   const correction =
     edit && !selected.inbound && order?.order === 'position' && order.slotKey === 'wdt:P642' && rows?.length
@@ -281,9 +297,9 @@ function Reading(props: Scope) {
     <div className="min-w-0 space-y-2" ref={region} tabIndex={-1} aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         {props.preview ? (
-          <OverviewHeading headingId="work-parts" title={selected.label} />
+          <OverviewHeading headingId="work-parts" title={heading} />
         ) : only || choices.length === 1 ? (
-          <h3 className="font-semibold">{selected.label}</h3>
+          <h3 className="font-semibold">{heading}</h3>
         ) : (
           <Select
             value={selected.key}

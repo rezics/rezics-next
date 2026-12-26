@@ -63,7 +63,25 @@ const bunko = {
   volumeCount: 1,
   chaptersPerVolume: 3,
   chapters: [
-    ['帰港', '十年ぶりに帰った港には、古い地図を売る店が一軒だけ残っていた。'],
+    [
+      '帰港',
+      [
+        '十年ぶりに帰った港には、古い地図を売る店が一軒だけ残っていた。',
+        '店の前で、ソラは鞄から小さな鍵を取り出した。父が最後の手紙に同封していたものだ。',
+        '鍵は店の扉には合わなかった。店主は笑って、奥から小さな木箱を持ってきた。',
+        '箱の中には、ソラが子供のころに描いた港の地図が一枚、折りたたんであった。',
+        '桟橋も、魚市場も、坂の上の郵便局も、覚えていた通りに赤い色鉛筆で描いてある。',
+        'ところが、沖に浮かぶ小さな島だけは、細い青い線で縁取られていた。',
+        '「この島、私が描いたんじゃありません」',
+        '店主は黙って窓を開けた。潮の匂いに混じって、遠くから船の汽笛が聞こえてきた。',
+        '「君のお父さんは、帰ってくるたびにここで青い鉛筆を一本買っていったよ」',
+        'ソラは地図を光に透かしてみた。島の輪郭の下に、いくつもの古い線が重なっている。',
+        'いちばん小さい輪のそばに、父の字で、ソラの生まれた日が書いてあった。',
+        '指で線をなぞっていると、店先で自転車のベルが鳴った。郵便屋が封筒を一つ差し出した。',
+        '宛名はソラだった。裏には、青い鉛筆で描かれた島と、今朝の日付があった。',
+        'ソラは封筒を開けずに鞄にしまった。港を出る朝の船には、まだ間に合う。',
+      ].join('\n\n'),
+    ],
     ['番外編 · 余白の手紙', '父の手紙は、地図の余白に小さな字で書かれていた。'],
     ['出発', '出発の朝、ソラは父の手紙を折って舟にした。最初の波がそれを運んでいった。'],
   ],
@@ -302,15 +320,18 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
     const offset = { novel: 0, manga: 2_000, classic: 4_000, tide: 6_000, serial: 8_000, bunko: 9_000 }[series.kind];
-    if (series.kind === 'novel') {
-      const paragraphs = registerChapters[(number - 1) % registerChapters.length]!;
+    if (series.kind === 'novel' || (series.kind === 'bunko' && number === 1)) {
+      const text =
+        series.kind === 'novel'
+          ? registerChapters[(number - 1) % registerChapters.length]!.join('\n\n')
+          : series.chapters[0][1];
       const { exact, exactDocument } = await createIllustrativeBookBody(
-        fromMarkdown(paragraphs.join('\n\n'), 'blocks'),
-        catalogueStressId(10_000 + number),
-        catalogueStressId(20_000 + number),
+        fromMarkdown(text, 'blocks'),
+        catalogueStressId(10_000 + offset + number),
+        catalogueStressId(20_000 + offset + number),
       );
       return {
-        target: { threadId: catalogueStressId(5_000), ...exact },
+        target: { threadId: catalogueStressId(5_000 + offset), ...exact },
         document: exactDocument,
       };
     }

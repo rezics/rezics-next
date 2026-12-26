@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RecentHistoryOwner } from './recent-history';
 
 type HistoryEntry = { id: string };
@@ -25,19 +25,26 @@ function action(list: HTMLUListElement | null, id: string | null): HTMLButtonEle
 export function useHistoryRemovalFocus(
   entries: readonly HistoryEntry[],
   visible: readonly HistoryEntry[],
-  onComplete: (message: string) => void,
   owner?: RecentHistoryOwner,
 ) {
   const regionRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const pending = useRef<Request | null>(null);
   const observedOwner = useRef(owner);
+  const [announcement, setAnnouncement] = useState('');
+
+  // Don't leave the last removed search on screen for the rest of the visit.
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = window.setTimeout(() => setAnnouncement(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
 
   useLayoutEffect(() => {
     if (observedOwner.current !== owner) {
       observedOwner.current = owner;
       pending.current = null;
-      onComplete('');
+      setAnnouncement('');
       return;
     }
     const request = pending.current;
@@ -60,12 +67,13 @@ export function useHistoryRemovalFocus(
           : (action(listRef.current, request.next) ?? action(listRef.current, request.previous) ?? regionRef.current);
       target?.focus();
     }
-    onComplete(request.message);
-  }, [entries, onComplete, owner]);
+    setAnnouncement(request.message);
+  }, [entries, owner]);
 
   return {
     regionRef,
     listRef,
+    announcement,
     requestRemove(id: string, index: number, source: HTMLButtonElement, message: string) {
       if (owner?.() === false) {
         pending.current = null;

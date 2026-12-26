@@ -24,6 +24,24 @@ description carries its own `gamebookEntryId`. A published Post description with
 `kind=publication` can bracket immutable selection with opening metadata alone. Close the
 original observation before returning its title and anchor.
 
+### Current original estimates
+
+Request `includeEstimates=1` on the current publication description. An original can return
+`estimates.chapterCount` with independently optional `estimates.characterCount` and
+`estimates.wordCount`. Count each eligible manuscript document once, independent of placement
+titles, repeated occurrences and alternative language bindings.
+For several canonical pins of one document, the lowest eligible revision UUID wins.
+Zero is an observed value. A missing measurement on any selected chapter omits only that field.
+For example, a mixed Chinese and English release can still report its character count.
+See [snapshot and update costs](manuscript-store.md#published-estimates).
+
+The entire estimate is absent for an explicit revision, a draft, a Post catalogue, no eligible
+chapters, a mixed canonical Post selection or a release without complete coverage. Both direct
+publication and [prepared activation](hosted-preparation.md#activate-a-candidate) can establish
+a complete estimate. A restriction, restoration or erasure can change the numbers at the same
+publication ID. The current opening and publication must still pass the closing read. The
+numbers describe this original alone and never update a referenced Subject or its manual facts.
+
 ### Open an occurrence
 
 Append `/occurrences/{occurrenceId}` to the catalogue path. Use these GET operations.

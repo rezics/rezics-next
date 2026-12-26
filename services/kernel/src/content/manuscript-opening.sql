@@ -1,10 +1,12 @@
 -- Even the author uses the public selection in Reader. Only Studio can
 -- observe an editing revision or that an opening correction is pending.
 SELECT m.author_account_id, m.visibility, m.security_revision::text AS security_revision,
-       r.revision_id, r.title, r.licence, encode(r.body_sha256,'hex') AS sha256,
+       r.revision_id, content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title,
+       r.licence, encode(r.body_sha256,'hex') AS sha256,
        CASE WHEN :owner::boolean THEN m.published_revision_id END AS published_revision_id,
        CASE WHEN :owner::boolean THEN
          coalesce(m.copy_source_revision_id,m.head_revision_id)<>m.published_revision_id
+           OR (r.title='' AND r.revision_id<>m.published_revision_id)
        END AS opening_changed
 FROM content.manuscript m
 JOIN content.hosted_catalogue c ON (c.route,c.catalogue_id,c.manuscript_id)=(m.route,m.catalogue_id,m.document_id)

@@ -513,6 +513,7 @@ export function ConnectedApplicationReviewView({
                       {row.granted.length ? (
                         <ConnectedPermissions
                           overview
+                          granted
                           scopes={row.granted}
                           label={permissionCount(row.granted.length)}
                         />

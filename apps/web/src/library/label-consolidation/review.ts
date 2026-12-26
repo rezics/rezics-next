@@ -47,6 +47,11 @@ export class ConsolidationReview {
     };
   }
 
+  matches(index: number, selected: SelectedAssignment) {
+    const original = this.selection[index];
+    return !!original && exact(original, selected);
+  }
+
   get complete() {
     return !this.retired && this.pages.length > 0 && this.pages.at(-1)?.next === null;
   }

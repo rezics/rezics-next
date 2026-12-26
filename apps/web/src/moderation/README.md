@@ -277,7 +277,7 @@ The public report dialog names the kind of item and includes the supplied discus
 A failed or expired verification offers another challenge in the same form. Retry preserves the draft and never
 submits it. An uncertain delivery opens a separate recovery dialog. Closing it preserves the same request
 for fresh verification in the current visit. Stopping retry drops that option without withdrawing a report.
-The receipt link, history, timeline and withdrawal confirmation show a short copyable report reference.
+The receipt link and history show a short copyable report reference.
 Use the exact report ID for navigation and selection. Compare history references against the admitted page
 to distinguish similar reports. Keep the copy control separate from the link that opens a report.
 A reason code without a known label remains available in the history details.
@@ -298,12 +298,15 @@ references remain inspectable in a native disclosure; available target reference
 Unknown native reason strings remain readable. Rows keep native order and frontier, with no lookup, hydration or
 invented context.
 
-The row outcome describes the history observation. The receipt leads with the fresh outcome, then the submitted
-reason and evidence, followed by current target availability. On phones the timeline follows the submission.
-The timeline contains only observed events. Show the submitted reason, any supplied
-evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
-resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
-unavailable. History offers a separate target action only for a supplied public destination.
+The row outcome describes the history observation. The receipt leads with the fresh outcome. Before withdrawal,
+show the submitted target kind and full ID separately from the full report ID. Repeat both in the confirmation.
+An available account can show its current public @handle only from the same [exact receipt](../../../../services/kernel/src/content/reports-contract.md).
+Otherwise show the current availability and keep the submitted reference, even for a missing target. Never
+reuse a history label, route text or earlier handle. Only history offers a separate target action for a supplied
+public destination.
+
+On phones the timeline follows the submitted reason and evidence. Times use UTC and describe only observed
+events. A missing review time on a resolved receipt is explicitly unavailable.
 
 History maps disclosed Thread, Subject and Realm resources to their localized Web readers. A Post opens
 the exact submitted revision when present. A Post ID alone provides no Web destination. No native API
@@ -320,7 +323,9 @@ manuscript document and submitted revision must all match before Web opens the l
 digest. A fallback language or a changed selection leaves the reporter on the page with a retryable action.
 History exposes neither the native body URL nor an unpinned chapter link.
 
-While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
+While the current exact report is pending, its status page offers a confirmed withdrawal. The dialog includes
+the reason, submission time and a short excerpt when evidence exists. Focus starts on Keep report and dismissal
+returns to the trigger without sending a command. On confirmation Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
 for retry within the visit. A command receipt or refusal triggers a fresh exact report read under the original
 browser and reader binding. Only a matching withdrawal receipt confirms the command. If the exact status

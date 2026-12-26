@@ -1,5 +1,6 @@
 import { knowledgeLiveHref } from './public-read';
-import { referenceAddressLimit, replacementLink } from './reference-paste';
+import { PassagePreview } from './passage-preview';
+import { inspectedPassage, referenceAddressLimit, replacementLink } from './reference-paste';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -12,6 +13,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
+import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { isKnowledgeId, type KnowledgePrivateAddress, type KnowledgeRevisionCommand } from './private-knowledge';
@@ -40,23 +42,31 @@ import {
 } from './reference-repair-selection';
 import type { ReferenceInspection } from './reference-read';
 import { referenceInput } from './reference-view';
-import { KnowledgeDetails, KnowledgeIdentity, knowledgeActionLink, knowledgeControl } from './workspace';
+import {
+  KnowledgeDetails,
+  KnowledgeIdentity,
+  KnowledgeValue,
+  knowledgeActionLink,
+  knowledgeControl,
+} from './workspace';
 
 type Target = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
 type Expected = { viewer: string; csrfToken: string };
 type Intent = Readonly<Omit<KnowledgeRevisionCommand, 'authorization'> & Expected & { credential: string }>;
-type Source = { title: string; reference: KnowledgeReference; label: string };
+type Source = { title: string; reference: KnowledgeReference; label: string; number: number };
 type Review = {
   source: Source;
   target: Target;
   title: string;
+  excerpt: string;
   notebookId: string | null;
   publicationId?: string | undefined;
 };
 type InputName = keyof typeof blank;
 type Issue = { field: InputName; invalidField: boolean; message: string };
 type View =
-  | { state: 'loading' | 'missing' | 'stale' | 'denied' | 'retired' | 'saved' | 'not-found' | 'invalid' }
+  | { state: 'loading' | 'missing' | 'stale' | 'denied' | 'retired' | 'not-found' | 'invalid' }
+  | { state: 'saved'; passage: boolean; number: number }
   | { state: 'editing'; source: Source; issue?: Issue }
   | { state: 'review'; review: Review }
   | { state: 'uncertain'; review: Review; intent: Intent };
@@ -247,7 +257,12 @@ export function ReferenceRepairVisit({
         reference && result.state === 'ready'
           ? {
               state: 'editing',
-              source: { title: result.head.title, reference, label: referenceLabel(result.head.body, reference.id) },
+              source: {
+                title: result.head.title,
+                reference,
+                label: referenceLabel(result.head.body, reference.id),
+                number: result.head.references!.indexOf(reference) + 1,
+              },
             }
           : { state: failure(result) },
       );
@@ -330,13 +345,20 @@ export function ReferenceRepairVisit({
       (target.kind === 'revision' && !sameExactReferenceTarget(target, replacement))
     )
       return correct(source, null, unavailable);
-    if (blockId && !referenceBlock(result.body, blockId))
-      return correct(source, 'blockId', m.rwkbfix_block({}, options));
+    const block = blockId ? referenceBlock(result.body, blockId) : null;
+    if (blockId && !block) return correct(source, 'blockId', m.rwkbfix_block({}, options));
     if (sameExactReferenceTarget(source.reference.target, replacement))
       return correct(source, null, m.rwkbfix_same({}, options));
     setView({
       state: 'review',
-      review: { source, target: replacement, title: result.title, notebookId, publicationId },
+      review: {
+        source,
+        target: replacement,
+        title: result.title,
+        excerpt: inspectedPassage(result.body, block),
+        notebookId,
+        publicationId,
+      },
     });
   }
 
@@ -352,7 +374,7 @@ export function ReferenceRepairVisit({
     ) {
       setInput(blank);
       setLink('');
-      setView({ state: 'saved' });
+      setView({ state: 'saved', passage: review.target.blockId !== undefined, number: review.source.number });
     } else if (result.state === 'conflict') setView({ state: 'stale' });
     else if (result.state === 'retired' || result.state === 'signed-out') setView({ state: 'retired' });
     else if (result.state === 'denied') setView({ state: 'denied' });
@@ -408,6 +430,7 @@ export function ReferenceRepairVisit({
       : view.state === 'review' || view.state === 'uncertain'
         ? view.review.source
         : null;
+  const hints = { documentId: null, notebookId: 'public', blockId: 'scope', revisionId: 'pin', sha256: 'pin' };
   const labels = {
     documentId: copy.documentId,
     revisionId: copy.revisionId,
@@ -439,41 +462,76 @@ export function ReferenceRepairVisit({
   const replacementLabel = m.knowledge_reference_repair_new({}, options);
 
   const compared = review && before?.kind === 'revision' ? [before, review.target] : [];
-  function evidence(target: Target) {
+  const wasPassage = before?.kind === 'revision' && before.blockId !== undefined;
+  const wholeWarning = wasPassage && review && review.target.blockId === undefined ? `${fields}-whole` : undefined;
+  function evidence(target: Target, proposed?: Review) {
+    const location = m.rwkbfix_destination({}, options);
+    const heading = `${fields}-${proposed ? 'new' : 'old'}`;
+    const side = review ? 'row-span-4 grid grid-rows-subgrid sm:row-span-3' : 'space-y-2';
+    const positions = review
+      ? 'row-span-2 grid-rows-subgrid sm:row-span-1 sm:grid-cols-2 sm:grid-rows-1'
+      : 'grid-cols-2';
     return (
-      <>
-        <dl className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
-          <KnowledgeIdentity
-            locale={locale}
-            label={m.rwkbfix_destination({}, options)}
-            value={target.blockId}
-            peers={compared.map((item) => item.blockId ?? '')}
-            fallback={copy.whole}
+      <section
+        className={`min-w-0 ${side} ${proposed ? 'border-s border-border ps-3 sm:ps-4' : ''}`}
+        aria-labelledby={heading}
+      >
+        <h3 id={heading} className="text-sm font-semibold sm:text-base">
+          {proposed ? replacementLabel : currentLabel}
+        </h3>
+        <dl className={`grid min-w-0 gap-x-3 gap-y-1 ${positions}`}>
+          <KnowledgeValue
+            label={location}
+            value={
+              target.blockId === undefined ? (
+                <strong className="font-semibold">{copy.whole}</strong>
+              ) : (
+                <>
+                  <strong className="block font-semibold">{copy.passage}</strong>
+                  <ResourceIdentifier
+                    locale={locale}
+                    label={location}
+                    value={target.blockId}
+                    peers={compared.map((item) => item.blockId ?? '')}
+                  />
+                </>
+              )
+            }
           />
           <KnowledgeIdentity
             locale={locale}
             label={copy.revisionId}
             value={target.revisionId}
-            peers={compared.map((item) => item.revisionId ?? '')}
+            peers={compared.map((item) => item.revisionId)}
           />
         </dl>
-        <KnowledgeDetails label={copy.details}>
-          <dl className="grid min-w-0 gap-2">
-            <KnowledgeIdentity
-              locale={locale}
-              label={copy.documentId}
-              value={target.documentId}
-              peers={compared.map((item) => item.documentId ?? '')}
-            />
-            <KnowledgeIdentity
-              locale={locale}
-              label={copy.digest}
-              value={target.sha256}
-              peers={compared.map((item) => item.sha256 ?? '')}
-            />
-          </dl>
-        </KnowledgeDetails>
-      </>
+        <div className="min-w-0 space-y-2">
+          {proposed && (
+            <>
+              <p className="text-sm font-medium">
+                <bdi>{proposed.title}</bdi>
+              </p>
+              <PassagePreview text={proposed.excerpt} />
+            </>
+          )}
+          <KnowledgeDetails label={copy.details}>
+            <dl className="grid min-w-0 gap-2">
+              <KnowledgeIdentity
+                locale={locale}
+                label={copy.documentId}
+                value={target.documentId}
+                peers={compared.map((item) => item.documentId ?? '')}
+              />
+              <KnowledgeIdentity
+                locale={locale}
+                label={copy.digest}
+                value={target.sha256}
+                peers={compared.map((item) => item.sha256 ?? '')}
+              />
+            </dl>
+          </KnowledgeDetails>
+        </div>
+      </section>
     );
   }
 
@@ -505,12 +563,19 @@ export function ReferenceRepairVisit({
           tabIndex={-1}
           className="scroll-mt-24"
           role={view.state === 'loading' || view.state === 'saved' ? 'status' : 'alert'}
+          aria-describedby={view.state === 'saved' ? `${fields}-saved` : undefined}
         >
+          {view.state === 'saved' && <span className="tabular-nums">[{view.number}] </span>}
           {status}
         </p>
       )}
+      {view.state === 'saved' && (
+        <dl id={`${fields}-saved`}>
+          <KnowledgeValue label={m.rwkbfix_destination({}, options)} value={view.passage ? copy.passage : copy.whole} />
+        </dl>
+      )}
       {view.state === 'review' && (
-        <p ref={feedback} tabIndex={-1} className="scroll-mt-24 text-sm font-medium">
+        <p ref={feedback} tabIndex={-1} aria-describedby={wholeWarning} className="scroll-mt-24 text-sm font-medium">
           {m.rwkbfix_review({}, options)}
         </p>
       )}
@@ -526,6 +591,7 @@ export function ReferenceRepairVisit({
             </p>
           )}
           <p className="text-sm text-muted-foreground">
+            <span className="tabular-nums">[{source.number}] </span>
             <span className="sr-only">{copy.role} </span>
             {copy.roles[source.reference.role]}
           </p>
@@ -548,32 +614,16 @@ export function ReferenceRepairVisit({
           </KnowledgeDetails>
         </section>
       )}
-      {before?.kind === 'revision' &&
-        (review ? (
-          <div className="grid min-w-0 gap-4 border-y border-border py-4 sm:grid-cols-2">
-            <section className="min-w-0 space-y-2" aria-labelledby={`${fields}-old`}>
-              <h3 id={`${fields}-old`} className="font-semibold">
-                {currentLabel}
-              </h3>
-              <p className="text-sm text-muted-foreground">{copy.exact}</p>
-              {evidence(before)}
-            </section>
-            <section
-              className="min-w-0 space-y-2 border-t border-border pt-4 sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0"
-              aria-labelledby={`${fields}-new`}
-            >
-              <h3 id={`${fields}-new`} className="font-semibold">
-                {replacementLabel}
-              </h3>
-              <p className="text-sm font-medium">
-                <bdi>{review.title}</bdi>
-              </p>
-              {evidence(review.target)}
-            </section>
-          </div>
-        ) : (
-          <KnowledgeDetails label={currentLabel}>{evidence(before)}</KnowledgeDetails>
-        ))}
+      {before?.kind === 'revision' && (
+        <div
+          className={
+            review ? 'grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-4 sm:gap-x-4' : 'min-w-0'
+          }
+        >
+          {evidence(before)}
+          {review && evidence(review.target, review)}
+        </div>
+      )}
       {view.state === 'editing' && (
         <form
           ref={form}
@@ -588,8 +638,7 @@ export function ReferenceRepairVisit({
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               {(Object.keys(blank) as InputName[]).map((field) => {
                 const issue = view.issue?.field === field ? view.issue : null;
-                const hint =
-                  field === 'notebookId' ? 'public' : field === 'revisionId' || field === 'sha256' ? 'pin' : null;
+                const hint = hints[field];
                 const id = `${fields}-${field}`;
                 return (
                   <Field key={field} className={field === 'blockId' ? 'col-span-full min-w-0' : 'min-w-0'}>
@@ -626,6 +675,11 @@ export function ReferenceRepairVisit({
                     {issue && (
                       <p id={`${fields}-issue`} role="alert" className="text-sm text-destructive">
                         {issue.message}
+                      </p>
+                    )}
+                    {field === 'blockId' && !issue && (
+                      <p id={`${fields}-scope`} className="text-sm text-muted-foreground">
+                        {m.knowledge_reference_repair_block_scope({}, options)}
                       </p>
                     )}
                     {field === 'documentId' && !input.documentId && (
@@ -666,7 +720,7 @@ export function ReferenceRepairVisit({
                 autoCapitalize="none"
                 disabled={busy}
                 aria-invalid={!!view.issue}
-                aria-describedby={view.issue ? `${fields}-issue` : undefined}
+                aria-describedby={view.issue ? `${fields}-issue` : wasPassage ? `${fields}-scope` : undefined}
                 onChange={(event) => {
                   setLink(event.currentTarget.value);
                   if (view.issue) setView({ state: 'editing', source: view.source });
@@ -675,6 +729,11 @@ export function ReferenceRepairVisit({
               {view.issue && (
                 <p id={`${fields}-issue`} role="alert" className="text-sm text-destructive">
                   {view.issue.message}
+                </p>
+              )}
+              {wasPassage && !view.issue && (
+                <p id={`${fields}-scope`} className="text-sm text-muted-foreground">
+                  {m.knowledge_reference_repair_link_scope({}, options)}
                 </p>
               )}
               {!link && (
@@ -718,12 +777,22 @@ export function ReferenceRepairVisit({
           </div>
         </form>
       )}
+      {wholeWarning && (
+        <p id={wholeWarning} className="border-s-2 border-foreground ps-3 font-medium">
+          {m.knowledge_reference_repair_whole_warning({}, options)}
+        </p>
+      )}
       {view.state === 'review' && (
-        <div className="grid gap-2 sm:flex sm:flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" className={knowledgeControl} disabled={busy} onClick={edit}>
             {m.rwkbfix_edit({}, options)}
           </Button>
-          <Button className={knowledgeControl} disabled={busy} onClick={() => void during(() => save(view.review))}>
+          <Button
+            className={knowledgeControl}
+            disabled={busy}
+            aria-describedby={wholeWarning}
+            onClick={() => void during(() => save(view.review))}
+          >
             {m.knowledge_private_save({}, options)}
           </Button>
         </div>
@@ -736,6 +805,7 @@ export function ReferenceRepairVisit({
           <Button
             className={knowledgeControl}
             disabled={busy}
+            aria-describedby={wholeWarning}
             onClick={() => void during(() => send(view.review, view.intent))}
           >
             {m.knowledge_private_retry_exact({}, options)}

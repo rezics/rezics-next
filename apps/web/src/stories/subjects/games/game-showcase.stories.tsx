@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
 import { revealSubjectView } from '../open-view';
@@ -14,6 +15,7 @@ import {
   gameSubjectMap,
   gameAddon,
   gamePackages,
+  gameContents,
   gameAddOns,
   gameRelated,
   gameReleases,
@@ -264,20 +266,45 @@ export const AdditionalContent: Story = {
     const page = within(canvasElement);
     const name = m.game_additional_content();
     await page.findByRole('list', { name }, { timeout: 15_000 });
-    const last = gameSummary(gameAddOns.at(-1)!.id, getLocale());
+    const last = gameAddOns.at(-1)!;
     const link = await page.findByRole('link', { name });
     await expect(link).toHaveAttribute('href', expect.stringContaining('/contents#game-additional-content'));
     await userEvent.click(link);
     await page.findByRole('link', { name: m.game_create_addon() }, { timeout: 15000 });
-    for (let i = 0; i < 2; i++) {
-      const group = within(page.getByRole('region', { name }));
-      await userEvent.click(await group.findByRole('button', { name: m.work_parts_more() }));
-    }
-    const item = await page.findByRole('link', { name: last.label.value });
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    const jump = await page.findByRole('link', { name: m.game_access_title() });
+    await expect(jump).toBeVisible();
+    const group = () => within(page.getByRole('region', { name }));
+    // A separately fetched relation page can carry the fallback label for the same Subject.
+    const findAddon = (id: string) => {
+      const labels = [gameSummary(id, getLocale()).label.value, gameSummary(id).label.value];
+      return group().findByRole('link', { name: (label) => labels.includes(label) }, { timeout: 15000 });
+    };
+    await userEvent.click(await group().findByRole('button', { name: m.work_parts_more() }));
+    await findAddon(gameAddOns[20]!.id);
+    await userEvent.click(group().getByRole('button', { name: m.work_parts_more() }));
+    const item = await findAddon(last.id);
     const target = new URL(item.getAttribute('href')!, document.baseURI);
-    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: last.label.value }, getLocale()).href);
+    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: item.textContent! }, getLocale()).href);
     await expect(target.searchParams.get('via')).toContain('/contents#game-item-addon-' + last.id);
     await expect(item).not.toHaveAttribute('target');
+    await userEvent.click(jump);
+    const channels = page.getByRole('heading', { name: m.game_access_title() });
+    await expect(channels).toHaveFocus();
+    await userEvent.click(within(channels.parentElement!).getByRole('link', { name: m.subject_contents() }));
+    await expect(jump).toHaveFocus();
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
+    const act = gameSummary(gameContents[1]!.id, getLocale());
+    const arc = page.getByRole('link', { name: act.label.value });
+    const via = new URL(arc.getAttribute('href')!, document.baseURI).searchParams.get('via');
+    await expect(via).toContain('/contents#game-item-arc-' + act.id);
+    await userEvent.click(arc);
+    const back = await page.findByRole('link', { name: m.recording_reader_return() }, { timeout: 15000 });
+    await expect(back).toHaveAttribute('href', via);
+    await userEvent.click(back);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await waitFor(() => expect(page.getByRole('link', { name: act.label.value })).toHaveFocus(), { timeout: 15000 });
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
   },
 };
 export const ReviewExcerpt: Story = {
@@ -471,11 +498,34 @@ export const LightingKitProject: Story = {
     docs: {
       description: {
         story:
-          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. The catalogue and files are fictional.',
+          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. Review credits for one snapshot, check a line and reopen its downloaded credit sheet. The catalogue and files are fictional.',
       },
     },
   },
 };
+
+async function localDownload(button: HTMLElement, suffix: string) {
+  const document = button.ownerDocument;
+  let download: Promise<File> | undefined;
+  const capture = (event: MouseEvent) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith(suffix)) return;
+    event.preventDefault();
+    if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
+    download = fetch(link.href).then(async (response) => {
+      const blob = await response.blob();
+      return new File([blob], link.download, { type: blob.type });
+    });
+  };
+  document.addEventListener('click', capture, true);
+  try {
+    await userEvent.click(button);
+    if (!download) throw new Error('Missing project download.');
+    return await download;
+  } finally {
+    document.removeEventListener('click', capture, true);
+  }
+}
 
 export const LightingKitUpdate: Story = {
   name: 'Retain the previous lighting kit through an incompatible update',
@@ -494,27 +544,8 @@ export const LightingKitUpdate: Story = {
       await userEvent.click(plan.getByRole('combobox', { name: projectKit.labels.en! }));
       await userEvent.click(await within(document.body).findByRole('option', { name: release.labels.en! }));
     };
-    const snapshot = async () => {
-      const save = await plan.findByRole('button', { name: m.package_project_save() });
-      let download: Promise<File> | undefined;
-      const capture = (event: MouseEvent) => {
-        const link = event.target;
-        if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith('.project.json')) return;
-        event.preventDefault();
-        if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
-        download = fetch(link.href).then(
-          async (response) => new File([await response.blob()], link.download, { type: 'application/json' }),
-        );
-      };
-      document.addEventListener('click', capture, true);
-      try {
-        await userEvent.click(save);
-        if (!download) throw new Error('Missing project download.');
-        return await download;
-      } finally {
-        document.removeEventListener('click', capture, true);
-      }
-    };
+    const snapshot = async () =>
+      localDownload(await plan.findByRole('button', { name: m.package_project_save() }), '.project.json');
 
     await userEvent.click(summary);
     await resolve();
@@ -552,6 +583,87 @@ export const LightingKitUpdate: Story = {
   },
 };
 
+export const LightingKitCredits: Story = {
+  name: 'Review credits after only the lens licence changes',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    await userEvent.type(plan.getByRole('textbox', { name: /Beacon runtime/ }), '2.0');
+    await resolve();
+    const file = await localDownload(
+      await plan.findByRole('button', { name: m.package_project_save() }),
+      '.project.json',
+    );
+    const current = await readProject(JSON.parse(await file.text()));
+    const catalogue = structuredClone(current.catalogue!);
+    const texture = catalogue.nodes.find((node) => node.id === gameId(438))!;
+    texture.rights.names = ['CC-BY-4.0'];
+    const earlier = await captureProject({ catalogue });
+    await userEvent.upload(
+      plan.getByLabelText(m.package_project_open()),
+      new File([JSON.stringify(earlier)], 'earlier.project.json', { type: 'application/json' }),
+    );
+
+    const review = async (name: string) => {
+      await userEvent.click(await plan.findByRole('button', { name }));
+      const dialog = within(await page.findByRole('dialog', { name: m.package_credit_title() }));
+      const line = await dialog.findByRole('textbox', { name: m.package_credit_line({ item: texture.label }) });
+      const include = within(line.closest('li')!).getByRole('checkbox');
+      const picker = dialog.getByLabelText(m.package_credit_open());
+      const save = () => localDownload(dialog.getByRole('button', { name: m.package_credit_save() }), '.credits.json');
+      return { dialog, line, include, picker, save };
+    };
+    const previous = await review(m.package_credit_previous());
+    const oldLine = 'Lens by Quay Studio';
+    await userEvent.type(previous.line, oldLine);
+    await userEvent.click(previous.include);
+    const sheet = await previous.save();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_keep() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).toBeChecked();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_replace() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).not.toBeChecked();
+    await userEvent.click(previous.dialog.getByRole('button', { name: m.package_credit_close() }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+
+    const next = await review(m.package_credit_proposed());
+    await expect(next.line).toHaveValue('');
+    const newLine = 'Lens by Quay Studio, revised';
+    await userEvent.type(next.line, newLine);
+    await userEvent.upload(next.picker, sheet);
+    await expect(await next.dialog.findByRole('alert')).toHaveTextContent(m.package_credit_mismatch());
+    await expect(next.line).toHaveValue(newLine);
+    await expect(next.dialog.getByText(m.package_credit_runtime())).toBeVisible();
+    await userEvent.click(next.include);
+    await expect(JSON.parse(await (await next.save()).text())).toEqual({
+      project: current.sha256,
+      credits: [{ ref: 'subject:' + texture.id, line: newLine }],
+    });
+    const draft = await localDownload(
+      next.dialog.getByRole('button', { name: m.package_credit_draft() }),
+      '.credits.txt',
+    );
+    const text = await draft.text();
+    await expect(text).toContain('CC-BY-SA-4.0\n' + newLine);
+    await expect(text).toContain('lens.png\n[Check terms]\n[Check attribution]');
+    await expect(text).not.toContain('Beacon runtime');
+  },
+};
+
 export const ArtworkConsent: Story = { args: { artwork: 'blur' } };
 export const Credits: Story = {
   args: { view: 'credits' },
@@ -567,7 +679,26 @@ export const Credits: Story = {
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
   },
 };
-export const Contents: Story = { name: 'All content and channels', args: { view: 'contents' } };
+export const Contents: Story = {
+  name: 'All content and channels',
+  args: { view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+  },
+};
+export const ContentsWithoutChannels: Story = {
+  name: 'Contents without a usable external link',
+  args: { entry: 'visitor', state: 'invalid-channels', view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+    await expect(page.getByRole('heading', { name: m.arc_reader_title() })).toBeVisible();
+    await expect(page.queryByRole('link', { name: m.game_access_title() })).toBeNull();
+    await expect(page.queryByRole('heading', { name: m.game_access_title() })).toBeNull();
+  },
+};
 export const PlayChannels: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
@@ -665,6 +796,39 @@ export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-
 export const CoverCrops: Story = {
   name: 'Choose artwork for different frames',
   args: { state: 'covers' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The landscape and square covers use one file. Propose another value, choose the landscape file and crop to 4:3. Cite the catalogue and compare with both existing frames. Switching files resets the crop position and zoom while keeping the citation and aspect ratio.',
+      },
+    },
+  },
+};
+export const ChangeCoverFile: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { state: 'covers' },
+  play: async ({ canvas }) => {
+    const square = await canvas.findByRole('button', { name: /1:1/ }, { timeout: 15_000 });
+    await userEvent.click(square);
+    await userEvent.click(await canvas.findByRole('button', { name: '4:3' }));
+    const portrait = await canvas.findByRole('button', {
+      name: (name) => name.startsWith(m.subject_artwork_choose_image({ index: 2 })),
+    });
+    await userEvent.click(portrait);
+    const before = canvas.getByRole('region', { name: m.facts_review_current() });
+    const after = canvas.getByRole('region', { name: m.facts_review_proposed() });
+    await expect(before).toHaveTextContent('1:1');
+    await expect(before).toHaveTextContent('120');
+    await expect(after).toHaveTextContent('4:3');
+    await expect(after).toHaveTextContent(m.subject_gallery_entry({ kind: m.subject_gallery_image(), index: 2 }));
+    await expect(canvas.getAllByRole('slider').map((control) => control.getAttribute('aria-valuenow'))).toEqual([
+      '50',
+      '50',
+      '100',
+    ]);
+    await expect(within(after).getByRole('link', { name: gameSource })).toHaveAttribute('href', gameSource);
+  },
 };
 export const GalleryCorrection: Story = {
   name: 'Correct a late screenshot after a preview failure',
@@ -672,6 +836,20 @@ export const GalleryCorrection: Story = {
     view: 'gallery',
     state: 'gallery-correction',
     media: gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!.at(-1)!.id,
+  },
+  play: async ({ args, canvas }) => {
+    const name = m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: gameGallery.at(-1)!.title });
+    await waitFor(
+      async () => {
+        const gallery = within(canvas.getByRole('region', { name: m.subject_gallery() }));
+        const image = gallery.getByRole<HTMLImageElement>('img', { name });
+        await image.decode();
+        await expect(image).toBeVisible();
+        const link = gallery.getByRole<HTMLAnchorElement>('link', { name: m.correction_title() });
+        await expect(new URL(link.href).searchParams.get('statement')).toBe(args.media);
+      },
+      { timeout: 15_000 },
+    );
   },
   parameters: {
     docs: {

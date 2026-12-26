@@ -24,6 +24,7 @@ export function PublicationReview({
   item,
   profile,
   relation,
+  workDetail,
   terms,
   facts,
   read,
@@ -35,6 +36,7 @@ export function PublicationReview({
   item: PublicationItem;
   profile: PublicationProfile;
   relation: string;
+  workDetail?: string;
   terms: PublicationTerm[];
   facts: PublicationFactRow[];
   read: StatementFieldsRead;
@@ -100,7 +102,13 @@ export function PublicationReview({
           <ContentItemHeading level={3} lang={name(relation).lang ?? undefined} className="text-base font-semibold">
             {m.publication_work_link({}, o)} · {name(relation).text || relation}
           </ContentItemHeading>
-          <StatementSummary labelled statement={workStatement} read={read} locale={locale} />
+          <StatementSummary
+            labelled
+            statement={workStatement}
+            read={read}
+            locale={locale}
+            notice={workDetail && <bdi className="line-clamp-2 wrap-anywhere">{workDetail}</bdi>}
+          />
           <Button
             className={actionClassName}
             type="button"

@@ -10,7 +10,12 @@ accessible page heading and show it visibly if the header holds a different draf
 [filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
 including on an empty page. Elsewhere show the first two filters and one more if both a Subject
 family and an exact kind would hide the next facet. Expand the rest in place.
-Number duplicate labels to match the operands in details. Show the current order above the rows.
+Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
+by its current public label and stable reference. Keep the reference visible if the name disappears.
+Label a whole expression by its outer operator. Its details show exactly what that action removes,
+apart from separately controlled resource scopes, ranges and Book tags.
+
+Show the current order above the rows.
 Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
 a selected Realm population so readiness and recovery stay visible.
 
@@ -43,15 +48,27 @@ keep their own targets. Put type, date and key facts before aliases. Keep qualif
 with the corresponding admitted statement. If details cover the list, repeat the selected title,
 available cover, type and short description.
 
-For Books, show the linked authors disclosed for that result. Typed catalogue cards with
-descriptions receive author and publication facts from one native list read over the selected
-Books. Mixed results already carry their released facts. Keep the original result when a
-credit is unavailable. Never borrow credits from an edition or another search hit.
+Keep the type and date below the title on both Books and Editions, including namesakes.
+Show the linked authors disclosed for that result. Let an Edition's parent link wrap with
+its own label. Typed catalogue cards with descriptions and mixed Search cards use the
+[same native facts](../../../../services/kernel/src/semantic/docs/lists.md) for the selected
+records. Keep the original result when a credit is unavailable.
+
+Compare [recorded lengths](https://storybook.rezics.com/?path=/story/discover-search-result-components--glass-almanac)
+below the credits. Distinguish characters, words and chapters. Preserve exact zero and leave
+missing or conflicting amounts out. The opened Book or Edition shows all its available totals
+under its own credits. Never borrow a count from another record or treat the chapter total
+as a count of chapters available to read.
 
 Compare visible titles in the current window. Include the displayed authors and recorded date
 in the accessible names of same-title links and shelf actions. Use the description if those
 facts leave a tie, then a short reference only for Books that remain indistinguishable.
 Keep the same choice in the sign-in prompt. A named Books scope already supplies the type.
+
+When a Work and an Edition share a displayed title, name the target on each signed-in shelf
+action. Keep **Manage shelf status** for a confirmed entry and **Choose shelf status** for
+confirmed absence. Missing or unavailable entry facts warrant only **Shelf options**.
+Opening these options keeps the exact result’s `slot=collections` destination and writes nothing.
 
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
@@ -166,7 +183,8 @@ the named discovery region. Passive reads never take focus.
 
 [Same-tab return](search-window/result-return.ts) retains one identity and viewport position
 in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
-read focus the unique surviving link once. For linked facts combine the result, property and
+read focus the unique surviving link once. Keep the shelf action distinct from the same Subject’s
+title and visible when personal rows appear. For linked facts combine the result, property and
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.

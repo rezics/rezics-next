@@ -197,6 +197,14 @@ function variantLabel(variant: string, locale: string) {
   return (encoding === 'webp' ? 'WebP' : 'AVIF') + ' · ' + new Intl.NumberFormat(locale).format(Number(width)) + ' px';
 }
 
+function previewHref(destinations: ReturnType<typeof advisedMediaDestinations>) {
+  // Only derivatives are inline images. The original is a separate attachment.
+  const width = (variant: string) => Number(variant.split('-')[1]);
+  return destinations
+    .filter(({ variant }) => variant !== 'original')
+    .sort((a, b) => width(a.variant) - width(b.variant))[0]?.href;
+}
+
 function stateText(state: OwnMediaInventoryEntry['state']): string {
   switch (state) {
     case 'reserved':
@@ -260,6 +268,124 @@ function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['k
   }
 }
 
+function RemovalConfirmation({
+  entry,
+  locale,
+  short,
+  preview,
+  isCurrent,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  entry: OwnMediaInventoryEntry;
+  locale: string;
+  short: string | null;
+  preview: string | undefined;
+  isCurrent: () => boolean;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [state, setState] = useState<'closed' | 'loading' | 'ready' | 'failed'>('closed');
+  const requested = state !== 'closed';
+  const open = requested && state !== 'failed';
+  const description = fileDescription(entry, locale);
+  const target = useId();
+  const review = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    cancel.current?.focus();
+  }, []);
+  useLayoutEffect(() => {
+    // Keep the file and both decisions above the phone navigation when the image opens.
+    review.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [requested]);
+
+  return (
+    <div
+      ref={review}
+      className="grid min-w-0 scroll-mt-20 scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] justify-items-start gap-2"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <div id={target}>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <strong>{m.own_media_confirm_target()}</strong>
+          {short && <bdi className="font-mono text-xs">{short}</bdi>}
+        </div>
+        <p>{description}</p>
+      </div>
+      {preview ? (
+        <Button
+          variant="outline"
+          className="ui-control"
+          aria-expanded={open}
+          aria-controls={open ? target + '-preview' : undefined}
+          aria-describedby={target}
+          onClick={() => {
+            if (isCurrent()) setState(open ? 'closed' : 'loading');
+          }}
+        >
+          <ImageIcon aria-hidden="true" />
+          {open ? m.own_media_preview_hide() : m.own_media_preview_image()}
+        </Button>
+      ) : null}
+      {preview && open ? (
+        <div
+          id={target + '-preview'}
+          className="grid h-[min(12rem,30svh)] w-full max-w-80 grid-cols-1 grid-rows-1 items-center"
+        >
+          {state === 'loading' ? <span role="status">{m.own_media_preview_loading()}</span> : null}
+          <img
+            className="max-h-full max-w-full rounded-lg object-contain"
+            src={preview}
+            alt={short ? description + ' · ' + short : description}
+            hidden={state !== 'ready'}
+            onLoad={() => setState(isCurrent() ? 'ready' : 'closed')}
+            onError={() => setState('failed')}
+          />
+        </div>
+      ) : state === 'failed' || (!preview && entry.state === 'available') ? (
+        // Keep Confirm out of the spot just tapped to check the image, even on a quick failure.
+        <p
+          role="status"
+          className={
+            preview ? 'grid min-h-[min(12rem,30svh)] w-full max-w-80 items-center rounded-lg bg-muted p-3' : undefined
+          }
+        >
+          {m.own_media_preview_unavailable()}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="ui-control"
+          ref={cancel}
+          variant="outline"
+          aria-describedby={target}
+          onClick={onCancel}
+          disabled={busy}
+        >
+          {m.own_media_cancel()}
+        </Button>
+        <Button
+          className="ui-control"
+          variant="destructive"
+          aria-describedby={target}
+          onClick={onConfirm}
+          disabled={!isCurrent() || busy}
+        >
+          {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function OwnMediaInventoryWorkspace({
   state,
   page,
@@ -296,7 +422,6 @@ export function OwnMediaInventoryWorkspace({
   const outcome = useRef<HTMLDivElement>(null);
   const focusOutcome = useRef(false);
   const retryFocus = useRef(false);
-  const cancelRemoval = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const restoreRemove = useRef(false);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -335,8 +460,10 @@ export function OwnMediaInventoryWorkspace({
   );
   const activeEntry = selectedCurrent ? selectedEntry : null;
   useLayoutEffect(() => {
-    if (confirmingId) cancelRemoval.current?.focus();
-    else if (restoreRemove.current) removeButton.current?.focus();
+    if (restoreRemove.current) {
+      removeButton.current?.focus();
+      removeButton.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+    }
     restoreRemove.current = false;
   }, [confirmingId]);
 
@@ -610,6 +737,7 @@ export function OwnMediaInventoryWorkspace({
                 const declaredSize = sizeText(entry.declaredByteCount, locale);
                 const actualSize = sizeText(entry.actualByteCount, locale);
                 const destinations = advisedMediaDestinations(entry);
+                const preview = confirmingId === entry.id ? previewHref(destinations) : undefined;
                 const Icon = fileIcon(entry.purpose);
                 const short = ambiguous.has(entry.id) ? shortenIdentifier(entry.id, ids) : null;
                 const unavailable = entry.collectionPending || entry.takenDown;
@@ -633,7 +761,7 @@ export function OwnMediaInventoryWorkspace({
                   },
                 };
                 return (
-                  <li key={entry.id} className="min-w-0 py-1">
+                  <li key={entry.id} className="min-w-0 scroll-my-20 py-1">
                     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 @min-[42rem]/media:grid-cols-[1fr_7.5rem] @min-[42rem]/media:gap-x-4">
                       <h2 className={linked ? 'min-w-0' : 'col-span-full min-w-0 @min-[42rem]/media:col-auto'}>
                         <Button
@@ -769,46 +897,20 @@ export function OwnMediaInventoryWorkspace({
                         entry.state !== 'erased' &&
                         !entry.collectionPending ? (
                           confirmingId === entry.id ? (
-                            <div
-                              className="flex flex-wrap items-center gap-2"
-                              onKeyDown={(event) => {
-                                if (event.key !== 'Escape') return;
-                                event.preventDefault();
-                                event.stopPropagation();
+                            <RemovalConfirmation
+                              key={preview}
+                              entry={entry}
+                              locale={locale}
+                              short={short}
+                              preview={preview}
+                              isCurrent={() => !episode && isCurrent()}
+                              busy={busy}
+                              onCancel={() => {
                                 restoreRemove.current = true;
                                 setConfirmingId(null);
                               }}
-                            >
-                              <div className="w-full">
-                                <strong>{m.own_media_confirm_target()}</strong>
-                                <p>
-                                  {fileDescription(entry, locale)}{' '}
-                                  {short && (
-                                    <bdi className="inline-block font-mono text-xs text-muted-foreground">{short}</bdi>
-                                  )}
-                                </p>
-                              </div>
-                              <Button
-                                className="ui-control"
-                                variant="destructive"
-                                onClick={() => confirmErase(entry)}
-                                disabled={!isCurrent() || !!episode}
-                              >
-                                {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
-                              </Button>
-                              <Button
-                                className="ui-control"
-                                ref={cancelRemoval}
-                                variant="outline"
-                                onClick={() => {
-                                  restoreRemove.current = true;
-                                  setConfirmingId(null);
-                                }}
-                                disabled={busy}
-                              >
-                                {m.own_media_cancel()}
-                              </Button>
-                            </div>
+                              onConfirm={() => confirmErase(entry)}
+                            />
                           ) : (
                             <Button
                               ref={removeButton}

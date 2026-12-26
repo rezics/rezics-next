@@ -19,7 +19,7 @@ import { FileUp, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import type { MarketplaceApi, MarketplaceRepository } from '../shared/marketplace';
-import { InstalledListing } from './extension-catalogue';
+import { CatalogueVersions, ListingCheck } from './extension-catalogue';
 import { ExtensionActivityPanel } from './extension-activity';
 import { ExtensionRollbackAction, ExtensionTrust } from './extension-trust';
 import { Marketplace, ShareExtension, TargetNotice } from './marketplace';
@@ -153,13 +153,13 @@ function InstalledExtension({
   extension,
   dependencies,
   disable,
-  copy,
+  api,
   favorite,
   locked,
   edit,
   remove,
   update,
-  listing,
+  previewListing,
   openSupport,
   toggleFavorite,
 }: {
@@ -167,23 +167,28 @@ function InstalledExtension({
   extension: WorkbenchExtension;
   dependencies: DependencyActions;
   disable: () => Promise<unknown>;
-  copy: ExtensionApi['copyMarketplaceLink'];
+  api: ExtensionApi;
   favorite: boolean;
   locked: boolean;
   edit: (value: ExtensionEdit) => void;
   remove: () => Promise<unknown>;
   update: (() => void) | undefined;
-  listing: React.ReactNode;
+  previewListing: (selection: CatalogueSelection) => void;
   openSupport: (() => void) | undefined;
   toggleFavorite: () => void;
 }) {
-  const { state } = dependencies;
+  const { state, online } = dependencies;
   const { safeMode } = state;
   const { dependencyPlan } = extension;
   const impact = dependencyImpact(dependencyPlan);
-  const blocked = !!dependencyPlan?.blocked;
   const { manifest, enabled, revision, source, settings, rollback, revocation, revokedBackup } = extension;
   const { id, name, version, contributes } = manifest;
+  const blocked = !!(revocation || dependencyPlan?.blocked);
+  const saved = revokedBackup ?? rollback;
+  const listed = source.kind === 'github' && source.catalogue;
+  const savedListed = saved?.source.kind === 'github' && saved.source.catalogue;
+  const checks = { api, disabled: !online || locked };
+  const title = name + (peers ? ' ' + shortenIdentifier(id, peers) : '');
   const hasGameTools =
     contributes.games?.length ||
     contributes.loaders?.length ||
@@ -191,6 +196,55 @@ function InstalledExtension({
     contributes.views?.some((v) => v.location === 'game') ||
     contributes.commands?.some((c) => c.game) ||
     contributes.surfaces?.some((s) => s.game);
+  const toggle =
+    enabled && impact ? (
+      <ConfirmAction
+        key={'disable-' + revision}
+        label="Disable"
+        title={'Disable ' + name + '?'}
+        description={impact}
+        disabled={locked}
+        confirm={disable}
+      />
+    ) : (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={locked || (!enabled && !!revocation)}
+        onClick={() =>
+          edit({
+            action: enabled ? 'disable' : 'enable',
+            id,
+            revision,
+          })
+        }
+      >
+        {enabled ? 'Disable' : 'Enable'}
+      </Button>
+    );
+  const removeAction = (
+    <ConfirmAction
+      key={'remove-' + revision}
+      label="Remove"
+      title={`Remove ${name}?`}
+      description={[
+        saved
+          ? 'This removes both versions and their settings. Your games and mod files stay on this device.'
+          : 'This removes its settings and contributions. Your games and mod files stay on this device.',
+        impact,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      disabled={locked}
+      destructive
+      confirm={remove}
+    />
+  );
+  const github = source.kind === 'github' && (
+    <Button variant="outline" size="sm" disabled={locked || !update} onClick={update}>
+      {revocation ? 'Look for a replacement on GitHub' : listed ? 'Check GitHub directly' : 'Check for update'}
+    </Button>
+  );
   return (
     <li className="row-item pb-2" id={'provider-' + id} tabIndex={-1}>
       <div className="row-content">
@@ -207,57 +261,20 @@ function InstalledExtension({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={'Favorite ' + name + (peers ? ' ' + shortenIdentifier(id, peers) : '')}
+            aria-label={'Favorite ' + title}
             aria-pressed={favorite}
             disabled={locked}
             onClick={toggleFavorite}
           >
             <Star aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
           </Button>
-          {enabled && impact ? (
-            <ConfirmAction
-              key={'disable-' + revision}
-              label="Disable"
-              title={'Disable ' + name + '?'}
-              description={impact}
-              disabled={locked}
-              confirm={disable}
-            />
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={locked || (!enabled && !!revocation)}
-              onClick={() =>
-                edit({
-                  action: enabled ? 'disable' : 'enable',
-                  id,
-                  revision,
-                })
-              }
-            >
-              {enabled ? 'Disable' : 'Enable'}
-            </Button>
+          {!revocation && (
+            <>
+              {toggle}
+              {github}
+              {removeAction}
+            </>
           )}
-          {source.kind === 'github' && (
-            <Button variant="outline" size="sm" disabled={locked || !update} onClick={update}>
-              {source.catalogue ? 'Check GitHub directly' : 'Check for update'}
-            </Button>
-          )}
-          <ConfirmAction
-            key={'remove-' + revision}
-            label="Remove"
-            title={`Remove ${name}?`}
-            description={[
-              'This removes its settings and contributions. Your games and mod files stay on this device.',
-              impact,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            disabled={locked}
-            destructive
-            confirm={remove}
-          />
         </div>
       </div>
       {openSupport && hasGameTools && enabled && !safeMode && !blocked && (
@@ -265,13 +282,66 @@ function InstalledExtension({
           Check game support
         </Button>
       )}
-      {revocation && (
-        <p role="alert" className="text-sm wrap-anywhere">
-          REZICS revoked this file. {revocation.reason && <bdi>{revocation.reason} </bdi>}
-          Launcher blocked it on this device. Choose a different release or remove the extension.
-        </p>
-      )}
-      {listing}
+      <div className="market-installed grid gap-2 justify-items-start text-sm wrap-anywhere">
+        {revocation && (
+          <>
+            <p role="alert">
+              <strong>{version} blocked on this device</strong>
+              <br />
+              REZICS revoked this file. {revocation.reason && <bdi>{revocation.reason}</bdi>}
+            </p>
+            <div className="actions">
+              <span>Saved preference · {enabled ? 'Enabled' : 'Disabled'}</span>
+              {toggle}
+            </div>
+          </>
+        )}
+        {!online && (listed || savedListed) && (
+          <p className="muted">Offline · Status checks are unavailable. Existing blocks still apply.</p>
+        )}
+        <ListingCheck extension={extension} {...checks} />
+        {saved && (
+          <div className="grid w-full min-w-0 justify-items-start gap-2 border-y border-border py-3">
+            <strong>Saved copy · {saved.version}</strong>
+            {revokedBackup ? (
+              <p role="alert">
+                Rollback unavailable. REZICS revoked this copy.{' '}
+                {revokedBackup.reason && <bdi>{revokedBackup.reason}</bdi>}
+              </p>
+            ) : (
+              <p>Rollback replaces {version} and its settings with this saved copy.</p>
+            )}
+            <ListingCheck extension={extension} {...checks} backup />
+            {!revokedBackup && (
+              <>
+                {hasDependencyDetails(rollback?.dependencyPlan) && (
+                  <NativeDisclosure
+                    label={'Dependencies after rollback to ' + rollback.version}
+                    open={rollback.dependencyPlan.blocked || rollback.dependencyPlan.affected.length > 0}
+                  >
+                    <DependencyReview plan={rollback.dependencyPlan} />
+                  </NativeDisclosure>
+                )}
+                <ExtensionRollbackAction key={extension.revision} extension={extension} disabled={locked} edit={edit} />
+              </>
+            )}
+          </div>
+        )}
+        {listed && (
+          <CatalogueVersions {...checks} title={title} id={id} installed={extension} review={previewListing} />
+        )}
+        {revocation && (
+          <>
+            {github && (
+              <p className="muted">The direct GitHub option downloads a release for review without REZICS proof.</p>
+            )}
+            <div className="actions">
+              {github}
+              {removeAction}
+            </div>
+          </>
+        )}
+      </div>
       {!revocation && <InstalledDependencies plan={dependencyPlan} actions={dependencies} />}
       {manifest.contributes.settings?.map((setting) => (
         <label key={setting.id} className="flex items-center gap-2 py-1 text-sm wrap-anywhere">
@@ -284,29 +354,13 @@ function InstalledExtension({
           {setting.title}
         </label>
       ))}
-      {revokedBackup && (
-        <p role="alert" className="text-sm wrap-anywhere">
-          REZICS revoked the saved copy of {revokedBackup.version}.{' '}
-          {revokedBackup.reason && <bdi>{revokedBackup.reason} </bdi>}
-          Rollback is unavailable.
-        </p>
-      )}
-      {hasDependencyDetails(rollback?.dependencyPlan) && (
-        <NativeDisclosure
-          label={'Dependencies after rollback to ' + rollback.version}
-          open={rollback.dependencyPlan.blocked || rollback.dependencyPlan.affected.length > 0}
-        >
-          <DependencyReview plan={rollback.dependencyPlan} />
-        </NativeDisclosure>
-      )}
-      <ExtensionRollbackAction key={extension.revision} extension={extension} disabled={locked} edit={edit} />
       <NativeDisclosure label="Source and permissions">
         <p>
           Extension <Identifier full value={id} label="Extension" />
         </p>
         <ExtensionTrust review={extension} installed />
         <TargetNotice manifest={manifest} state={state} />
-        <ShareExtension source={source} copy={copy} />
+        <ShareExtension source={source} copy={api.copyMarketplaceLink} />
       </NativeDisclosure>
     </li>
   );
@@ -726,12 +780,10 @@ export function WorkbenchExtensions({
                   key={manifest.id}
                   extension={item}
                   openSupport={openSupport}
-                  listing={
-                    <InstalledListing extension={item} api={api} disabled={!online || locked} review={previewListing} />
-                  }
+                  previewListing={previewListing}
+                  api={api}
                   dependencies={dependencyActions(installed)}
                   disable={() => change({ action: 'disable', id: manifest.id, revision })}
-                  copy={api.copyMarketplaceLink}
                   locked={locked}
                   favorite={favorites.includes(manifest.id)}
                   edit={edit}

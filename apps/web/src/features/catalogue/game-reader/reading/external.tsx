@@ -5,7 +5,7 @@ import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
-import { Check, ChevronDown, Download, ExternalLink, Info, Play, Store } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Download, ExternalLink, Info, Play, Store } from 'lucide-react';
 import { useRef, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { useFeatureSlots } from '../../../../shell/feature-slots';
 import { GameStoreContext, type PurchaseChannel } from '../../../../subject/purchase-channel';
@@ -17,6 +17,8 @@ import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channel
 import { GamePlayContext } from './lead';
 import { action } from './controls';
 import { useReaderFocus } from './focus';
+import { jumpWithinGame } from './navigation';
+import { usePanelAnchor } from '../../../pages/overview-context';
 
 type Props = {
   subject: SubjectRead['subject'];
@@ -83,6 +85,8 @@ export function GameExternalLinks({
   inLead?: boolean;
   contents?: { spoiler: number; related: SubjectRead['related'] };
 }) {
+  const access = usePanelAnchor('game-access');
+  const start = usePanelAnchor('game-contents-start');
   const reading = gameExternalReading(subject, fields);
   const { subjectPurchase } = useFeatureSlots();
   const group = useRef<HTMLDivElement>(null);
@@ -99,42 +103,79 @@ export function GameExternalLinks({
     return false;
   });
   if (contents) {
+    if (!links.length && !subjectPurchase?.publicRegion) return children;
     const channels = subjectPurchaseChannels(
       subject.statements['rezics:distributedOn'] ?? [],
       contents.related,
       locale,
       contents.spoiler,
     );
+    const o = { locale: locale as never };
+    const title = m.game_access_title({}, o);
+    // The public slot may supply a Buy control, an empty state or just recovery actions.
+    const shortcut =
+      'ui-touch-target items-center gap-1 text-sm font-medium text-destination hover:underline focus-visible:underline';
     return (
-      <div
-        className="flex min-w-0 flex-wrap items-start gap-3 border-t border-border pt-4 has-[>h3:only-child]:hidden"
-        data-slot="game-access"
-      >
-        <h3 className="w-full font-semibold">{m.game_access_title({}, { locale: locale as never })}</h3>
-        <GameStoreContext value={{ subjectId: subject.id, stores }}>
-          <SubjectPurchaseSlot
-            region="public"
-            context={{ subjectId: subject.id, subjectType: subject.type, locale, channels }}
-          />
-        </GameStoreContext>
-        {links.length > 0 && (
+      <>
+        <a
+          id={start}
+          href={'#' + access}
+          onClick={jumpWithinGame}
+          className={cn(
+            shortcut,
+            'scroll-mt-32',
+            links.length
+              ? 'inline-flex'
+              : 'hidden group-has-[[data-slot=game-access]_[data-slot=subject-buy]]/game-contents:inline-flex',
+          )}
+        >
+          {title} <ArrowDown className="size-4" aria-hidden />
+        </a>
+        {children}
+        <div
+          className="flex min-w-0 flex-wrap items-start gap-3 border-t border-border pt-4 has-[>[data-slot=subject-purchase]:empty:last-child]:hidden"
+          data-slot="game-access"
+        >
           <div
-            ref={group}
-            data-slot="game-external-links"
-            tabIndex={-1}
-            className="flex min-w-0 max-w-full flex-wrap gap-3 max-sm:w-full"
+            className={cn(
+              'w-full flex-wrap items-center justify-between gap-x-3',
+              links.length
+                ? 'flex'
+                : 'hidden group-has-[[data-slot=game-access]_[data-slot=subject-buy]]/game-contents:flex',
+            )}
           >
-            {(['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl'] as const).map((property) => (
-              <GameChannel
-                key={property}
-                links={links.filter((link) => link.property === property)}
-                locale={locale}
-                navigate={focus.navigate}
-              />
-            ))}
+            <h3 id={access} tabIndex={-1} className="scroll-mt-32 font-semibold">
+              {title}
+            </h3>
+            <a href={'#' + start} onClick={jumpWithinGame} className={cn(shortcut, 'inline-flex')}>
+              <ArrowUp className="size-4" aria-hidden /> {m.subject_contents({}, o)}
+            </a>
           </div>
-        )}
-      </div>
+          <GameStoreContext value={{ subjectId: subject.id, stores }}>
+            <SubjectPurchaseSlot
+              region="public"
+              context={{ subjectId: subject.id, subjectType: subject.type, locale, channels }}
+            />
+          </GameStoreContext>
+          {links.length > 0 && (
+            <div
+              ref={group}
+              data-slot="game-external-links"
+              tabIndex={-1}
+              className="flex min-w-0 max-w-full flex-wrap gap-3 max-sm:w-full"
+            >
+              {(['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl'] as const).map((property) => (
+                <GameChannel
+                  key={property}
+                  links={links.filter((link) => link.property === property)}
+                  locale={locale}
+                  navigate={focus.navigate}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </>
     );
   }
   const actions =

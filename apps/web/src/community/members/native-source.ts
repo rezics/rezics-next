@@ -10,31 +10,30 @@ type NativeReader = (input: RealmMembersReadInput) => Promise<NativeRealmMembers
 
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function browserRealmMembersSource(viewerId: string | null | undefined, csrfToken: string | null) {
-  const source = nativeRealmMembersSource(
+  return nativeRealmMembersSource(
     viewerId,
     async (data) =>
       csrfToken
         ? (await import('./transport')).readRealmMembers({ data, headers: { 'X-CSRF-Token': csrfToken } })
         : { kind: 'denied' },
-    async (intent) => (await import('./commands')).addSelectedRealmMember(intent, csrfToken),
-    async (intent) => {
-      if (!viewerId || !csrfToken) return { kind: 'denied' };
-      return (await import('./transport')).removeRealmMember({
-        data: { ...intent, expectedReader: viewerId, expectedCredential: csrfToken },
-        headers: { 'X-CSRF-Token': csrfToken },
-      });
+    {
+      addMember: async (intent) => (await import('./commands')).addSelectedRealmMember(intent, csrfToken),
+      async removeMember(intent) {
+        if (!viewerId || !csrfToken) return { kind: 'denied' };
+        return (await import('./transport')).removeRealmMember({
+          data: { ...intent, expectedReader: viewerId, expectedCredential: csrfToken },
+          headers: { 'X-CSRF-Token': csrfToken },
+        });
+      },
+      async findAccountId(handle, signal) {
+        if (!viewerId || !csrfToken || signal.aborted) return null;
+        const { findAccountChoice } = await import('../../accounts/account-choice');
+        signal.throwIfAborted();
+        const account = await findAccountChoice({ data: { viewer: viewerId, input: '@' + handle }, signal });
+        return account?.id ?? null;
+      },
     },
   );
-  return {
-    ...source,
-    async findAccountId(handle: string, signal: AbortSignal) {
-      if (!viewerId || !csrfToken || signal.aborted) return null;
-      const { findAccountChoice } = await import('../../accounts/account-choice');
-      signal.throwIfAborted();
-      const account = await findAccountChoice({ data: { viewer: viewerId, input: '@' + handle }, signal });
-      return account?.id ?? null;
-    },
-  } satisfies RealmMembersSource;
 }
 
 function pageFailure(read: Exclude<NativeRealmMembersRead, { kind: 'ready' }>): MemberPageRead {
@@ -90,8 +89,7 @@ function availability(action: NativeRealmMemberAction): 'available' | 'unavailab
 export function nativeRealmMembersSource(
   viewerId: string | null | undefined,
   reader: NativeReader,
-  addMember?: NonNullable<RealmMembersSource['addMember']>,
-  removeMember?: NonNullable<RealmMembersSource['removeMember']>,
+  bindings: Pick<RealmMembersSource, 'addMember' | 'removeMember' | 'findAccountId'> = {},
 ): RealmMembersSource {
   let pageBound = 0;
 
@@ -101,6 +99,7 @@ export function nativeRealmMembersSource(
   }
 
   return {
+    ...bindings,
     get pageBound() {
       return pageBound;
     },
@@ -153,14 +152,18 @@ export function nativeRealmMembersSource(
         membershipEpisode: selected.episode,
         membership: selected.membership === 'member' ? 'current' : 'none',
         advice: {
-          add: availability(selected.actions.addMember),
+          add:
+            selected.accountId === viewerId &&
+            selected.membership === 'none' &&
+            selected.actions.addMember.state === 'prohibited' &&
+            selected.actions.addMember.reason === 'not_authorized'
+              ? 'another-manager'
+              : availability(selected.actions.addMember),
           ban: availability(selected.actions.ban),
           unban: availability(selected.actions.unban),
-          ...(removeMember ? { remove: availability(selected.actions.removeMember) } : {}),
+          ...(bindings.removeMember ? { remove: availability(selected.actions.removeMember) } : {}),
         },
       };
     },
-    ...(addMember ? { addMember } : {}),
-    ...(removeMember ? { removeMember } : {}),
   };
 }

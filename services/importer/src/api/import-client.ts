@@ -54,6 +54,8 @@ import {
 import {
   type ImportSourceRecordMetadataCommand,
   type ImportSourceRecordMetadataResult,
+  type ImportWordCountReceipt,
+  type ImportWordCountRequest,
   type ImportSourceStatisticValue,
   type ImportSourceStatisticClearValue,
   type ImportSourceStatisticFigure,
@@ -824,6 +826,42 @@ export function createImportTransport(options: ImportTransportOptions) {
     ensure(isImportSourceRecordMetadataResult(reply.body));
     return reply.body;
   }
+  async function maintainWordCount(input: ImportWordCountRequest, signal?: AbortSignal): Promise<ImportWordCountReceipt> {
+    ensure(typeof input.subjectId === 'string' && uuid.test(input.subjectId));
+    const body = snapshot(input.value, bodyLimit) as ImportWordCountRequest['value'];
+    const { action, expected, source } = body;
+    ensure(source.field_group === 'facts' && (action === 'start') === (expected === null));
+    ensure((action === 'stop') === (body.statement === null));
+    const reply = await exchange(
+      () =>
+        client.subjects({ id: input.subjectId }).counts.$maintain.post(
+          { ...body, source: { ...source, field_group: 'facts' } },
+          {
+            headers: { 'idempotency-key': idempotencyKey(input.idempotencyKey) },
+            ...fetchOptions(signal),
+          },
+        ),
+      200,
+      signal,
+    );
+    const result = reply.body as ImportWordCountReceipt;
+    ensure(
+      result &&
+        Object.keys(result).sort().join(',') === 'active,candidate,head,property,revision,sourceRevision,subject' &&
+        result.subject === input.subjectId &&
+        result.property === 'schema:wordCount' &&
+        typeof result.candidate === 'string' &&
+        uuid.test(result.candidate) &&
+        (action === 'stop' ? result.candidate === expected?.candidate : result.candidate !== expected?.candidate) &&
+        result.active === (action !== 'stop') &&
+        result.sourceRevision === source.record_revision &&
+        result.head === (expected?.head ?? 0) + 1 &&
+        Number.isSafeInteger(result.revision) &&
+        result.revision > 0,
+    );
+    return result;
+  }
+
   function statisticFigure(
     body: unknown,
     source: 'vndb',
@@ -1588,6 +1626,7 @@ export function createImportTransport(options: ImportTransportOptions) {
     acceptReviewedCandidate,
     adoptReviewedCandidates,
     setSourceRecordMetadata,
+    maintainWordCount,
     batch,
     batches,
     fence,

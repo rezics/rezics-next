@@ -16,6 +16,14 @@ default. Forward up to eight distinct supported language tags in preference orde
 response includes `{feedItems,next,asOf,sources}`.
 The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-inferred wire.
 
+The first signed-in page includes `replay`. Guest Home also includes it on the first page when
+Discovery is ready and has consumed at least one candidate. This opaque Feed cursor preserves
+the initial Discovery keys, inbox boundary and rating question revision where applicable.
+The inclusive start admits the first identifier and its tie-breakers even after several pages of
+newer arrivals. Reopening checks the selection, release and registry and reads under current
+authority. A changed record or withdrawn introduction can remove a card. A normal refresh
+starts at the current head.
+
 ### Explore on signed-in Home
 
 Web chooses `mix=explore` for For You and named Home variants. Accept it only on
@@ -43,12 +51,6 @@ Feed cursor binds the reader, resolved population, mix, focus fingerprint, langu
 page size and other selectors. It encloses the validated index tuple, release and
 registry identity for each active selection. Reopening an older position starts a
 fresh authorized window. Ordinary Search retains its separate execution contract.
-
-A signed first page returns `replay` for reopening the original window. It retains
-the original inbox boundary, rating question revision and the starting discovery keys
-when available. The initial key admits the original first ID and its tie-breakers.
-Changed records or access can change the window. Never return a
-cached private card based on this address. A normal refresh starts at the current head.
 
 ## Public discovery variants
 
@@ -284,7 +286,8 @@ physical generation, Source registration, and PIT retirement as other Discovery 
 frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
 first-page path available. An expired or retired publication requires restart for its continuations. The view expires
 45 seconds after capture, including when an enclosing Feed cursor is still valid. The anonymous `asOf` on this path is
-the published capture time.
+the published capture time. Reopening the first page with `replay` seeks its original key in the currently
+available order. It grants no additional lifetime to the previous publication or its `next` cursor.
 
 The reader consumes rejected raw rows and keeps the rank of surviving rows from that view. Current Subject
 disclosure and the independent check after Content enrichment still own the returned cards and cursor. Expiry and

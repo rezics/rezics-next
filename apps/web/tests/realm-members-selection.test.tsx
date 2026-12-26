@@ -127,6 +127,53 @@ test('selected retry keeps the original account without moving the cursor; conce
   stop();
 });
 
+test('a renamed target, lost management or a delayed confirmation after departure cannot authorize addition', async () => {
+  const intent = {
+    realmId: 'realm',
+    accountId: 'target',
+    authority: 'grant',
+    membershipEpisode: 'absent',
+    membershipInterval: null,
+    idempotencyKey: 'one-review',
+  };
+  const original = {
+    kind: 'ready',
+    realmId: intent.realmId,
+    authority: intent.authority,
+    identity: { accountId: intent.accountId, reference: 'chennotes', label: 'Alex Chen' },
+    membership: 'none',
+    membershipInterval: null,
+    membershipEpisode: intent.membershipEpisode,
+    advice: { add: 'available', ban: 'unavailable', unban: 'unavailable' },
+  } satisfies MemberSelectionRead;
+  for (const change of ['rename', 'denied', 'retired'] as const) {
+    const pending = Promise.withResolvers<MemberSelectionRead>();
+    let reads = 0;
+    const visit = new RealmMembersVisit('realm', {
+      pageBound: 20,
+      readPage: async () => ({ kind: 'ready', page: page([]) }),
+      readSelected: async () => (++reads === 1 ? original : pending.promise),
+    });
+    const disconnect = visit.connect();
+    await settle();
+    await visit.inspectAccount(intent.accountId);
+    const confirmation = visit.confirmAddition(intent);
+    if (change === 'retired') visit.retire();
+    pending.resolve(
+      change === 'denied'
+        ? { kind: 'denied' }
+        : change === 'rename'
+          ? { ...original, identity: { ...original.identity, reference: 'chenbooks' } }
+          : original,
+    );
+    expect(await confirmation).toBe(false);
+    expect(visit.snapshot().read.kind).toBe(change === 'rename' ? 'unavailable' : change);
+    expect(visit.snapshot().addition).toBeUndefined();
+    expect(JSON.stringify(visit.snapshot())).not.toContain('Alex Chen');
+    disconnect();
+  }
+});
+
 test('manual Account inspection does not infer an interval or move the roster cursor', async () => {
   const addresses: unknown[] = [];
   let pages = 0;

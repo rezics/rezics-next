@@ -198,7 +198,7 @@ export function ConnectedAppRow({
             {row.granted.length ? (
               <>
                 {isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
-                <ConnectedPermissions scopes={row.granted} label={label} />
+                <ConnectedPermissions granted scopes={row.granted} label={label} />
                 <PermissionLimits />
               </>
             ) : null}

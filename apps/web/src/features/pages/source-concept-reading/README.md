@@ -19,6 +19,14 @@ Admission uses the existing fact limits: 1 MiB UTF-8, 4,096 statements, 32 quali
 Decision: Works wait behind each required native scheme-assertion reveal because their selectors expose scheme identities; the original filter admission, tuples and route state remain unchanged.
 
 Decision: a returned visit resumes its saved descendant and work filters only when the URL has no replacement.
-The first filter edit materializes the complete effective operand and source scheme, keeps the exact hierarchy
+The first committed filter edit materializes the complete effective operand and source scheme, keeps the exact hierarchy
 position, and retires the saved work selection. Clearing a filter therefore remains cleared on subsequent reads;
 a different Concept's parent-return descriptor stays attached to that parent.
+
+Additional conditions are local to the disclosed works selection. The Book tag picker and advanced editor
+share one draft. Only Apply replaces the submitted condition and clears its results cursor. Cancel discards
+the draft. The URL, results and their return links keep the submitted selection throughout editing.
+Suggestions require the current release digest and its Concept type filter. These types never enter the
+work kinds. A selected tag carries its own scheme and matching mode independently of the source statement.
+The 65,536-byte projection keeps the selected language with its fallback, string constraints and native
+datatype and unit checks. The existing hierarchy address carries focus back to the works controls on Apply.

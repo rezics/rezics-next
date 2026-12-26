@@ -164,6 +164,45 @@ export const SameTitle: Story = {
   },
 };
 
+export const SameTitleShelves: Story = {
+  name: 'Return to shelf options for the work and its edition',
+  render: () => <SearchVisit visitor="Signed In" path="/search?q=lighthouse" />,
+  play: async ({ canvasElement }) => {
+    const {
+      traversalSubjects: { namesake, original },
+    } = await import('../../../kernel/fake/edition-work');
+    await pageReady({ canvasElement });
+    const { router } = searchVisit(canvasElement);
+    const origin = router.state.location.publicHref;
+    const canvas = within(canvasElement);
+    for (const [destination, target, status] of [
+      [original, m.discovery_work_context_kind_work(), m.feed_action_in_library()],
+      [namesake, m.content_edition_heading(), m.search_shelf_options()],
+    ] as const) {
+      const name = (text: string) => text.includes(target) && text.includes(status) && text.includes(destination.label);
+      const link = await canvas.findByRole('link', { name });
+      await expect(link).toHaveTextContent(target);
+      await expect(link).toHaveTextContent(status);
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(await canvas.findByRole('heading', { level: 1, name: destination.label })).toBeVisible();
+      await expect(router.state.location.pathname).toContain('/subjects/' + destination.id + '/');
+      await expect(router.state.location.search.slot).toBe('collections');
+      router.history.back();
+      await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+      // The personal controls can push the focused Edition below the phone bar after the public rows return.
+      await canvas.findByRole('link', { name: (text) => text.includes(m.feed_action_in_library()) });
+      await waitFor(async () => {
+        const returned = canvas.getByRole('link', { name });
+        await expect(returned).toHaveFocus();
+        const { left, top, width, height } = returned.getBoundingClientRect();
+        const center = returned.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+        await expect(center?.closest('a')).toBe(returned);
+      });
+    }
+  },
+};
+
 export const EmptyQuery: Story = {
   name: 'Empty query',
   play: async (context) => {
