@@ -4,8 +4,9 @@ The immutable definition catalogue release format stored by the kernel. This pac
 exports the release types, the JSON Schema 2020-12 document at
 `@rezics/definitions/schema/release.json`, and pure validation and digest functions.
 
-The `schema:image` property admits optional role, focal point and zoom qualifiers. See
-[Subject artwork for Post previews](../../services/kernel/src/semantic/README.md#subject-artwork-for-post-previews)
+A multivalued `schema:image` accepts optional role, aspect ratio, focal point and zoom qualifiers.
+Each statement can describe one crop of a shared file, including several choices for a single role. See
+[Subject artwork and frame selection](../../services/kernel/src/semantic/README.md#subject-artwork-and-frame-selection)
 for selection, disclosure and the conditions for reusing a media reference.
 
 The root export's `browser` condition provides release types, constants, `valueSchema`,

@@ -30,7 +30,9 @@ export function StatementCorrectionLink({
   )
     return null;
   const href = subjectHref({ id, label: title }, locale).href;
-  const edit = href + '/edit?' + new URLSearchParams({ property, statement });
+  // Image properties compares every adopted frame before choosing the specific crop to edit.
+  const edit =
+    href + '/edit?' + new URLSearchParams(property === 'schema:image' ? { property } : { property, statement });
   return (
     <a
       className={

@@ -18,7 +18,7 @@ import {
 } from '../src/index.ts';
 
 const subjectId = '11111111-1111-4111-8111-111111111111';
-const artwork = '22222222-2222-4222-8222-222222222222';
+const artworkStatement = '22222222-2222-4222-8222-222222222222';
 const upload = '33333333-3333-4333-8333-333333333333';
 const board: SubjectBoard = {
   kind: 'tier',
@@ -30,7 +30,7 @@ const board: SubjectBoard = {
   gap: 6,
   style: { ratio: '1:1' },
   items: [
-    { key: 'young', subjectId, cell: 0, style: { artwork, role: 'avatar' } },
+    { key: 'young', subjectId, cell: 0, style: { artworkStatement, role: 'avatar' } },
     { key: 'old', subjectId, cell: -1, style: { upload } },
   ],
 };
@@ -52,7 +52,7 @@ test('distinct forms of one Subject round-trip and only local uploads enter atta
   expect([...documentPhotoAlts(stored.doc, false).keys()]).toEqual([upload]);
   const projected = replacePreviewUploads(block, () => null);
   expect(previewUploads(projected)).toEqual([]);
-  expect(projected.attrs?.payload).toMatchObject({ items: [{ style: { artwork } }, { style: {} }] });
+  expect(projected.attrs?.payload).toMatchObject({ items: [{ style: { artworkStatement } }, { style: {} }] });
   expect(block.attrs?.payload).toEqual(board);
 });
 
@@ -61,7 +61,7 @@ test('reject ambiguous cells, unbounded boards, arbitrary sources and duplicate 
   for (const items of [
     [item, item],
     [{ ...item, cell: 2 }],
-    [{ ...item, style: { upload, artwork } }],
+    [{ ...item, style: { upload, artworkStatement } }],
     Array.from({ length: 201 }, (_, i) => ({ ...item, key: String(i) })),
   ]) {
     expect(isSubjectBoard({ ...board, items })).toBe(false);

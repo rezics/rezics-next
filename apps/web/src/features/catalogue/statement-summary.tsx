@@ -1,3 +1,4 @@
+import { ArtworkStatementPreview } from '../../subject/artwork-editor';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -31,15 +32,15 @@ export function StatementSummary({
 }) {
   const o = { locale: locale as never };
   const property = statementPartLabel(statement, read.release, locale);
+  const value =
+    statement.property.id === 'schema:image' ? (
+      <ArtworkStatementPreview statement={statement} locale={locale} />
+    ) : (
+      <PartValue part={statement} read={read} locale={locale} />
+    );
   return (
     <div className={groupedDetails ? 'min-w-0 space-y-1 text-sm' : 'min-w-0 space-y-3 text-sm'}>
-      {labelled ? (
-        <div className="text-base font-medium">
-          <PartValue part={statement} read={read} locale={locale} />
-        </div>
-      ) : (
-        primary
-      )}
+      {labelled ? <div className="text-base font-medium">{value}</div> : primary}
       <dl className="min-w-0 space-y-2 empty:hidden">
         {!primary && !labelled && (
           <div>
@@ -50,7 +51,7 @@ export function StatementSummary({
               {property.text !== statement.property.id && (
                 <code className="block break-all text-xs text-muted-foreground">{statement.property.id}</code>
               )}
-              <PartValue part={statement} read={read} locale={locale} />
+              {value}
             </dd>
           </div>
         )}

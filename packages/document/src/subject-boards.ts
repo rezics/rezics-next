@@ -36,13 +36,22 @@ const previewStyle = t.Object(
         t.Literal('gallery'),
       ]),
     ),
-    ratio: t.Optional(t.Union([t.Literal('1:1'), t.Literal('5:7'), t.Literal('16:9')])),
+    ratio: t.Optional(
+      t.Union([
+        t.Literal('1:1'),
+        t.Literal('5:7'),
+        t.Literal('2:3'),
+        t.Literal('4:3'),
+        t.Literal('16:9'),
+        t.Literal('3:1'),
+      ]),
+    ),
     size: t.Optional(t.Integer({ minimum: 24, maximum: 240 })),
     fit: t.Optional(t.Union([t.Literal('cover'), t.Literal('contain')])),
     x: position,
     y: position,
     zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
-    artwork: t.Optional(uuid),
+    artworkStatement: t.Optional(uuid),
     upload: t.Optional(uuid),
   },
   closed,
@@ -86,7 +95,7 @@ export type BoardItem = Static<typeof item>;
 export type BoardLayoutKind = SubjectBoard['kind'];
 
 function validSource(style?: PreviewStyle) {
-  return !style?.upload || !style.artwork;
+  return !style?.upload || !style.artworkStatement;
 }
 
 export function isSubjectPreview(value: unknown): value is SubjectPreview {
@@ -96,7 +105,7 @@ export function isSubjectPreview(value: unknown): value is SubjectPreview {
 export function isSubjectBoard(value: unknown): value is SubjectBoard {
   if (!Check(board, value)) return false;
   const b = value as SubjectBoard;
-  if (b.style.artwork || b.style.upload) return false;
+  if (b.style.artworkStatement || b.style.upload) return false;
   const count = b.kind === 'ranking' ? 1 : b.kind === 'tier' ? b.rows.length : b.rows.length * b.columns.length;
   if (!count || new Set(b.items.map((i) => i.key)).size !== b.items.length) return false;
   return b.items.every((i) => i.cell < count && validSource(i.style) && Boolean(i.subjectId || i.label?.trim()));

@@ -163,7 +163,7 @@ export function statementFixture(
     },
     confirm: (command) => selectCandidate(client, 'Bearer fixture', command),
   };
-  return { ...base, client, address, release, source, editor, review, calls };
+  return { ...base, client, address, release, source, editor, review, calls, fetcher };
 }
 
 export const routes: FakeRoute[] = [];
