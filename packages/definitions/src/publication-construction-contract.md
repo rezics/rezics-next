@@ -135,10 +135,6 @@ Delivered fresh processes returned exact body/ETag on GET 200, original-key repl
 mismatch 422, unpublished-cap 400 and revoked-authority 403. Replay and new-key each observed exactly one real
 same-pool existence point. Creation added one release/receipt/outbox/write-basis row; replay, reads and denials
 preserved their snapshots, while new-key added native receipt/outbox/write-basis bookkeeping without another release.
-The earlier scoped receipt printed an existing Commerce `stripe.ts` TS2379 diagnostic; repeated combined acceptance
-passed with the same counts and native compilation without that diagnostic. Current dev's complete Commerce caller
-supersedes the redundant candidate signal variant and is retained verbatim. These receipts do not claim a passing
-root typecheck, whole-kernel check or landing regeneration; the landing batch owns those checks.
 
 ## Original semantic capability binding
 
@@ -171,12 +167,6 @@ encoding (`subject_kind = 'identity'`, empty role); inspection reads that encodi
 The historical receipt again confirms all three original modules, the same 4097-base/257-mapping digest,
 cold GET/ETag, replay/new-key, conflict and revoked-authority/no-effect behavior. These native results do not
 extend the retained pure construction receipts into an aggregate CPU, root or main-promotion claim.
-
-Inspected sources include full Definitions validation/schema/compile, Filter parsing/admission/display and pinned
-TypeBox uniqueItems/hash implementations; actual kernel read/publication/bootstrap and mounted routes; Search
-service/scope/facet callers and web search consumers. The two complete candidate reviews were read by exact path
-under the read-only main checkout's `.temp/goal/{search,semantic}/` because they were absent from this worktree.
-No external reference project or external research was required.
 
 ## Cost
 

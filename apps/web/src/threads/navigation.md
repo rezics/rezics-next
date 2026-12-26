@@ -168,7 +168,7 @@ the editor, another page or private drafts. It makes no network request and writ
 
 ### Search replies in this discussion
 
-The addressed discussion registers Replies in the [shared search field](../search/README.md#page-presets).
+The addressed discussion registers Replies in the [shared search field](../search/header.md#page-presets).
 Keep the search and its current page of matches together over the conversation. Returning from a result
 tab preserves both. Switching to global search opens a separate draft and releases the matches.
 Find in loaded posts still follows branches within the loaded comments.

@@ -32,7 +32,7 @@ checks. An existing opening permits creation receipt lookup only after the owner
 Public reading requires a published, available opening, a live author and the actual viewer's Access decision.
 A hard restriction blocks both paths. A public restriction blocks publication disclosure even to the author
 through the public path. This opening check alone cannot disclose chapter bytes. The reader must also prove
-[exact Book membership](../content/hosted-chapters.md#private-to-public-boundary).
+[exact Book membership](../content/hosted-source-access.md#private-to-public-boundary).
 [Manuscript authority tests](../../test/content/manuscript-authority.test.ts) cover bootstrap, consent,
 current grants, account changes and receipt denial.
 

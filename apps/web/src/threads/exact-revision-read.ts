@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { reportVerificationConfig } from '../report/verification-config';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
@@ -15,9 +16,25 @@ import {
   type HistoricalReadEnvelope,
   type HistoricalReadTarget,
 } from './historical-reader-provenance';
-import { loadExactRevision } from './exact-revision';
+import { loadExactRevision, type ExactProseRead } from './exact-revision';
 
 const contentId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function proseSelection(input: unknown): ExactProseRead | undefined {
+  if (input === undefined || input === true) return input;
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('subjectId' in input) ||
+    typeof input.subjectId !== 'string' ||
+    !contentId.test(input.subjectId) ||
+    !('language' in input) ||
+    typeof input.language !== 'string' ||
+    canonicalLanguageKey(input.language) !== input.language
+  )
+    throw notFound();
+  return { subjectId: input.subjectId, language: input.language };
+}
 
 export const readExactRevision = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {
@@ -47,7 +64,8 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     };
     const binding = validateHistoricalReadBinding('binding' in input ? input.binding : undefined, target);
     if (!binding) throw notFound();
-    return { ...target, binding };
+    const prose = proseSelection('prose' in input ? input.prose : undefined);
+    return { ...target, binding, ...(prose ? { prose } : {}) };
   })
   .handler(async ({ data }): Promise<HistoricalReadEnvelope<Awaited<ReturnType<typeof loadExactRevision>>>> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -68,7 +86,7 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     const binding = data.binding as HistoricalReadBinding;
     const reader = preparedReaderProvenance(authorization, subject);
     const { postId, revisionId } = data;
-    const page = await loadExactRevision(client, { postId, revisionId }, authorization);
+    const page = await loadExactRevision(client, { postId, revisionId }, authorization, data.prose);
     if (page.state === 'unavailable' || page.state === 'problem') setResponseStatus(page.status);
     if (page.state === 'ready' && page.revision.visibility === 'published')
       page.verification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);

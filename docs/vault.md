@@ -375,7 +375,7 @@ to the original account and server before using an RV1 code. Offline recovery re
 profile or portable backup. Verify the archive before saving a new device or password wrapper.
 Keep the archive and code separately. Without a surviving decryption path the data is lost.
 
-An independent device can opt in to [trusted recovery](../apps/vault/README.md#trusted-devices).
+An independent device can opt in to [trusted recovery](../apps/vault/recovery.md#trusted-devices).
 In separate password mode, enrollment requires a master password check and a different approval passphrase. The installation
 keeps two random keys protected by that passphrase. One signs approvals, the other opens a separate
 server-held encrypted copy of the profile key after fresh account pairing on that installation.
@@ -479,7 +479,7 @@ Use a fresh installation for an end-to-end restore. Keep an independent older co
 
 ### Scheduled personal copies
 
-[Automatic backups](../apps/vault/README.md#automatic-encrypted-backups) write the same portable
+[Automatic backups](../apps/vault/backups.md#automatic-encrypted-backups) write the same portable
 archive to a user-selected directory on desktop, Android, iOS and browsers with directory permissions.
 Keep the schedule and folder grant on the installation. Start disabled, save immediately on opt-in
 and catch up once when the visible unlocked manager resumes. Keep older copies on permission or

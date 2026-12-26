@@ -17,6 +17,11 @@ export type CataloguePartEditorProps = {
   realm?: string | undefined;
 };
 
+export type HostedChapterEditorProps = CataloguePartEditorProps & {
+  placement: { label: string; positionLabel: string; statement: string } | undefined;
+  allowUnqualified: boolean;
+};
+
 export type WorkConnectionsProps = CataloguePartEditorProps & {
   release?: Pick<Release, 'types' | 'properties'> | undefined;
   only?: string | undefined;
@@ -168,11 +173,7 @@ export type SemanticRenderPort = {
   components: {
     workConnections: SemanticPageComponent<WorkConnectionsProps>;
     cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
-    hostedChapterEditor: SemanticPageComponent<
-      CataloguePartEditorProps & {
-        placement?: { id: string; label: string; position: string | undefined; statement: string } | undefined;
-      }
-    >;
+    hostedChapterEditor: SemanticPageComponent<HostedChapterEditorProps>;
     subjectQuotes: SemanticPageComponent<SubjectQuotesProps>;
     workTagReading: SemanticPageComponent<WorkTagReadingProps>;
     recipeCurrentVisitReturn: SemanticPageComponent<RecipeCurrentVisitReturnProps>;

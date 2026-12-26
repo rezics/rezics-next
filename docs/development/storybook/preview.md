@@ -49,7 +49,7 @@ A comparison links to the rule, alternatives, public entries and example IDs. A 
 decision in context. A null caller identifies a package example without a product use. A path alone
 finds recorded examples in the same directory. A query that only finds an import identifies a place to
 investigate. Use `bun scripts/storybook/ui-inventory.ts` for the
-[full inventory](../../../packages/ui/README.md#inventory-and-local-review).
+[full inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review).
 A package entry gives the source and a companion file when available. A task gives example IDs, usage and
 the source of Web compositions. Check the target catalogue’s `index.json` for visible IDs, including stories
 without an extracted API. The [Web guide](../../../apps/web/.storybook/README.md#ui-library) explains how to

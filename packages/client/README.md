@@ -38,7 +38,9 @@ Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/cli
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
 for [curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model) and [Feed configuration](../../examples/agents/README.md#edit-private-feeds-and-sidebar-groups).
-The `feed_read` tool projects compact previews from one `client.feedItems.get` result. It omits
+The `feed_read` tool projects compact previews from one `client.feedItems.get` result. A Subject
+recommendation keeps the Subject destination and the selected Post identity, revision and language.
+The preview can contain only images. The agent receives their count. The tool omits
 viewer actions, votes, progress sessions and parent context. Signed-in pages remain private.
 An authenticated first page can return a private `replay` cursor. Signed-in Home accepts
 `mix: 'explore'` with optional, explicitly selected `focus` terms. The local `feed_tuning_preview`

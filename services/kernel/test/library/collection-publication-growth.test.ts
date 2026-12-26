@@ -6,7 +6,7 @@ import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstr
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import type { CollectionView } from '../../src/library/collection-reads.ts';
-import { applySubjectListing, syncSubjectListing } from '../../src/library/listing.ts';
+import { syncSubjectListing } from '../../src/library/listing.ts';
 import { observeListingSource } from '../../src/library/listing-source-observer.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { anchorRoute, routeOf } from '../../src/route/route.ts';
@@ -315,24 +315,30 @@ test('native publication orders released observations across retries, duplicates
   c = await flip(c, 'private');
   const oldPrivate = await observeListingSource(db.pool, { collectionId: c.id, subjectId: s });
   await publish(await notification(c.id));
-  await applySubjectListing({ pool: db.pool }, oldPublic);
+  // A first withdrawal can arrive before the first positive. A delayed observation
+  // identifies the pair but carries no authority to republish the earlier contents.
+  expect(oldPublic.multiplicity).toBe(2);
+  await syncSubjectListing({ pool: db.pool, client }, oldPublic);
   await count(s, 0);
+  const firstWithdrawal = await db.admin.query(
+    'SELECT multiplicity FROM library.subject_collection_version WHERE route=$1 AND subject_id=$2 AND collection_id=$3',
+    [routeOf(s), s, c.id],
+  );
+  expect(firstWithdrawal.rows).toEqual([]);
   c = await flip(c, 'public');
   await publish(await notification(c.id));
-  await applySubjectListing({ pool: db.pool }, oldPrivate);
+  await syncSubjectListing({ pool: db.pool }, oldPrivate);
   const page = await count(s, 1);
   expect(page.collections).toMatchObject([{ id: c.id, multiplicity: 2 }]);
   const current = await observeListingSource(db.pool, { collectionId: c.id, subjectId: s });
-  await expect(applySubjectListing({ pool: db.pool }, { ...current, multiplicity: 1 })).rejects.toThrow('equal-stamp');
-  await count(s, 1);
   await call('DELETE', `/v1/collections/${c.id}/members/${first}`);
   await syncSubjectListing({ pool: db.pool }, { collectionId: c.id, subjectId: s });
   expect((await count(s, 1)).collections[0].multiplicity).toBe(1);
   await call('DELETE', `/v1/collections/${c.id}?revision=${c.revision}`);
   const deleted = await notification(c.id);
   await publish(deleted);
-  await applySubjectListing({ pool: db.pool }, oldPublic);
-  await applySubjectListing({ pool: db.pool }, current);
+  await syncSubjectListing({ pool: db.pool }, oldPublic);
+  await syncSubjectListing({ pool: db.pool }, current);
   await publish(deleted);
   await publish({ ...deleted, id: randomUUID() });
   await count(s, 0);
@@ -400,7 +406,7 @@ test('a collapsed public-private-public cycle advances ordering without publishi
       )
     ).rows,
   ).toEqual([{ source_epoch: current.stamp.epoch, source_position: current.stamp.position.toString() }]);
-  await applySubjectListing({ pool: db.pool, client }, delayedPrivate);
+  await syncSubjectListing({ pool: db.pool, client }, delayedPrivate);
   expect(await publicState()).toEqual(before);
   await count(s, 1);
 }, 120_000);

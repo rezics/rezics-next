@@ -263,11 +263,11 @@ test('introductions require a cited exact revision proposal on an existing Subje
   for (const invalid of [path + '?head=true', path.split('/revisions')[0]!, '/en' + path, path.replace('0193', '-')])
     expect(check(invalid).length).toBeGreaterThan(0);
   expect(check(path, 'zh-hant').length).toBeGreaterThan(0);
-  for (const type of ['schema:Book', 'schema:VideoGame', 'schema:SoftwareApplication']) {
-    expect(bundledRelease.types[type]?.properties).toContain(id);
-    expect(
-      checkSubjectInput({ type, labels: { en: 'Work' }, statements: { [id]: [proposal(path)] } }, bundledRelease)
-        .violations,
-    ).toContainEqual({ pointer: '/statements/rezics:aboutPost', code: 'unsupported' });
-  }
+  for (const type of Object.values(bundledRelease.types)) expect(type.properties).toContain(id);
+  expect(
+    checkSubjectInput(
+      { type: 'schema:Person', labels: { en: 'Alex' }, statements: { [id]: [proposal(path)] } },
+      bundledRelease,
+    ).violations,
+  ).toContainEqual({ pointer: '/statements/rezics:aboutPost', code: 'unsupported' });
 });

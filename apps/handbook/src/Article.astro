@@ -24,8 +24,8 @@ const directory =
     </a>
   )}
   <div
-    class:list={[{ home: Astro.url.pathname === '/' }]}
-    data-pagefind-weight={id.includes('/src/') ? 0.18 : id.startsWith('engineering/') ? 0.35 : undefined}
+    class:list={[{ home: id === 'index' || id === 'products' }]}
+    data-pagefind-weight={id.startsWith('engineering/') ? undefined : 0.45}
   >
     <slot />
   </div>

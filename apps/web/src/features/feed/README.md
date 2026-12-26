@@ -277,75 +277,48 @@ dark, long-string and keyboard variants at 390 and 1280 through the normal verif
 
 ## Content previews
 
-Home and Realm discussion cards use the supplied opening excerpt. `TextContentPreview` shows short excerpts
-directly and keeps keyboard focus on the disclosure while opening or closing longer text. Expanding issues no read.
-The title opens the full conversation.
+Use `TextContentPreview` for a Post in Home, Following, Subject discussions and reviews, Realm discussion
+previews and personal activity. Short text takes its natural height. At most five lines of the author's words
+precede any photos. Use the supplied language, preserve paragraphs and break at a grapheme boundary. Measure
+the translated Expand control in the same column as the text. Shorten the prefix again when fonts or width change.
 
-### Route and owner handoff
+The native summary remains the only toggle. On a phone the open control stays above the bottom navigation
+while the prose extends below the viewport. It returns to the end of the prose before the gallery, then scrolls
+away with that Post. Closing restores the original control position and focus. Each Post can stay open while
+another is read. Keep the gallery mounted across the transition.
 
-| Priority | Mounted caller                                                                                                     | Installed behavior and owner action                                                                                                                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | Home `routes/index.tsx` via `HomeFeed`; Realm Home via `RealmDiscussionFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
-| 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening uses shared vote controls and a targeted reply callback. The reply count owns the jump. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
-| 3        | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx`                | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
-| 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, and retry destination.                                                                                                                                     |
-| 4        | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt.                                                                                                           |
+An already complete opening expands without another request. A truncated Home opening reads the exact authorized
+revision only on demand. A Subject introduction also rechecks its selected language, Global placement and Subject.
+The expanded text retains inline Subject links and spoiler controls. Use the admitted rich body for an embedded
+review. Keep any separate spoiler gate outside both the text and its photos. The full thread retains the author's
+document and the original image positions.
 
 ## Post images
 
-Following threads and Discovery reviews can show photos from their current admitted opening revision. Following
-replies can show their own photos. The native feed supplies optional `summary.photos` in document order, followed by
-other declared attachments, with authorized derivative presentation and document alt text. A single photo opens the
-post. Show two photos side by side, three with a full-height first photo and two stacked on the right,
-and four in a two-by-two grid. Additional photos are counted on the last tile. Each tile opens the post. Rendering the gallery adds no per-card media lookup.
+Use [Post photo previews](../../threads/reading.md#post-photo-previews) after the opening. A photo opens the viewer.
+The card keeps its destination. A structured Subject reference in a Post gives the reader a link to that Subject.
+It never borrows the Subject's cover or gallery. Only the Post's own admitted photos appear in the strip.
 
 ## Reading a mixed Home card
 
-The title and decorative cover or avatar share one stretched link and one keyboard stop.
-Reveal controls and secondary destinations stay above the link. Human kind/source labels describe only disclosed context. Text-only
-discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
-placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
-Compact Subject and Collection covers use a narrow visual column. Account avatars use 64 px on phone and
-80 px on desktop. Work recommendations can use the full text width for a landscape cover.
+`homeFeedItemPresentation` uses one accessible heading and one primary link. A conversation starts with the
+speaker and the creation time, when available. Keep the thread headline accessible. Show an authored question
+when the opening depends on it, or the original title when there is no opening. Replies keep their own words.
+Show admitted reply context, review citations and named curators where they explain the content. Keep removed
+parents generic and reveal concealed excerpts only on request.
 
-`homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
-Put author and creation date above the post title. In mixed Home, show the supplied source beside the kind,
-with Continue for a progress row. Guest discovery and Following already name their single source.
-Use separate links for the Collection, its disclosed preview entries and any public curator destination.
-A work groups its progress and
-current reader’s score beside its title. The action row holds commands and counts that describe those commands.
-The labelled bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
-Keep the author, reviewed Subject and verified identity independently operable.
-Long labels wrap.
+A [Subject introduction](../../../../../services/kernel/src/content/feed-delivery.md#subject-introductions)
+starts with one compact identity line when available. A small image, name and credits share that line.
+Prioritize the name on narrow screens. Without an identity start with the Post and put the Subject link and
+overflow in the action row. The original and credits command always uses the supplied Post revision.
+When an introduction has no presentable text or photos, show this link in the reading area.
+Catalogue descriptions can inform tuning. They never replace the selected opening.
 
-Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
-removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
-
-Show only a valid creation date on conversations. Omit missing dates, feed occurrence and last activity.
-A [work recommendation](../../../../../services/kernel/src/content/feed-delivery.md#work-recommendations) uses the supplied author links,
-work title and selected About Post. Keep the opening paragraph and expanded article in the same text slot,
-with one disclosure before a landscape cover. The native article reader opens only on expansion and renders
-the selected body once. Keep its discussion byline and revision tools on their own destinations. When the
-official body is absent, use the localized Summary once. Continue shows progress in its compact row.
-
-A supplied cover at least 5:4 wide goes below the text. Portraits and square covers sit beside the heading,
-leaving the full width for the body. A recommendation shows up to four title lines and keeps the complete
-title as its link name. Bound extreme art to frames between 1:2 and 3:1. Omit the visual
-column on a recommendation with no usable cover. The page banner stays independent of this choice.
-
-A Subject is labelled Work only when `creativeWork` is supplied. An unreadable destination stays unlinked.
-Keep the supplied title language and localized fallback. A missing author implies no deletion. Preserve
-explicit identity labels, including deleted identities. Never fetch additional details to fill a row.
-
-Other missing covers use the shared placeholder. A suitability-withheld image owns its reveal control.
-Keep [image credits](../../../../../docs/development/feature-design.md#image-credits) on the destination and
-in the image viewer. A card adds no credit text, badges or source links. Previews preserve line breaks and wrap long text.
-
-Projection is O(N) in admitted rows plus supplied image variants: one cover or up to four post
-photos and at most one author avatar per row. A single photo fits within a bounded frame. Pairs sit side by
-side, three photos use a tall leading tile, and four fill a two-by-two grid. The last tile shows the number
-of remaining photos. Each photo links to the supplied post destination. No per-row lookup is needed. Replacing a row with withheld/missing data immediately removes its
-old identity, preview, image and destination. Reader/session/source retirement stays with the existing Home owner.
+Leave generic type and source labels out of the card. The controls already name the selected feed.
+Use progress for Continue, the admitted score and Library controls for eligible works, and the reply count on
+the comments destination. Keep all independent links, photo inspection, votes, Library actions and menu targets
+above the stretched primary link. Preserve the full accessible link name and language. Replacing the reader,
+selection or revision retires the previous disclosure. The reader's saved place belongs to the Home owner.
 
 ### Native handoffs
 

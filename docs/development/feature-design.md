@@ -9,7 +9,7 @@ from future uses. Adopt behaviour and acceptance in the owner document.
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
 
-For work and catalogue journeys, apply the [work check](../README.md#a-simple-check-for-every-work)
+For work and catalogue journeys, apply the [work check](../overview.md#a-simple-check-for-every-work)
 before choosing the first action. Walk through the empty-content case, a later publication, and loss
 of access. Verify where the reader can still contribute and where earlier references lead.
 Select a real title from the ordinary page. Follow it in both directions, including a second appearance
@@ -68,32 +68,19 @@ usable when another is missing.
 
 ## Shared interface components
 
-Start with the whole interaction. A reader wants to compare reviews, narrow them and come back to the
-same result. Run `bun run guide reviews` or use the [Storybook guide](storybook/preview.md#agent-access).
-Follow the working example to its source and a second caller. Search by the action, route and visible
-label as well as the export name. A story can illustrate a control that the application never uses.
+Start with a complete interaction, such as narrowing reviews and returning to a result.
+Run `bun run guide reviews` or open [Storybook](storybook/preview.md#agent-access).
+Search by action, route, label and export. Follow the example to two actual callers.
 
-Ask what changes when the person activates an option. For instance, a feed limit retains a value,
-pinning a feed runs a command and finding a Subject needs a search. These can all look like a dropdown.
-[Compare their contracts](../../packages/ui/README.md#fixed-choices) before borrowing a nearby control.
-Keep the ordinary path easy to copy. If an example needs an exception, show why at its owning boundary.
+[Choose by behavior](../../packages/ui/README.md#fixed-choices). A feed limit stores a value,
+pinning runs a command and finding a Subject needs search. Explain exceptions at their owner.
 
-Use the [component guide](design/components.md) for ownership, controls, identity and link previews.
-Use [list navigation](design/lists.md) for search, sorting, pagination and stale results.
+[Components and identity](design/components.md) · [Search and list navigation](design/lists.md)
 
 ## Research and capacity
 
-- For an established interface, survey about twenty mainstream products, including Chinese and international
-  consumer products. Compare navigation, information architecture, terminology, default and user-created objects,
-  filters, actions and empty states. Explain coverage gaps and use open-source implementations as supplements.
-- Identify needs and recurring patterns for an independent REZICS design. Record sources, inspected revisions or dates,
-  agreements, disagreements and your recommendation. Ground technical claims in primary documentation or source.
-  Record each reference repository's URL, revision and licence. Inspect it as untrusted source without installing,
-  building or executing it during desk research.
-- For expensive-to-reverse decisions, get two independent capable investigations, including one deep investigation.
-  Resolve disagreements against the evidence.
-- Keep a capability matrix with separate specified, backend implemented, interface exposed and tested columns.
-  Classify competitor capabilities as available through configuration, missing generic capability or out of scope.
+Follow [reference selection](reference-audit.md#choose-comparisons) before committing to a structure.
+
 - Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms per person,
   200,000 kinds, thousands of follows, millions of Collection items and every applicable scoring Context. Use scalable
   navigation and ranking in place of a block, tab or section per Realm, kind or Context.

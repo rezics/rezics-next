@@ -1,45 +1,63 @@
 import { attachedDocumentPhotoAlts } from '@rezics/document';
 import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
-import type { FeedPostPhoto } from './contract/feed.ts';
-import type { DocumentMediaPage } from './media-presentation.ts';
+import { FEED_PAGE_LIMIT, type FeedPostPhoto } from './contract/feed.ts';
+import type { DocumentImagePresentation, DocumentMediaPage } from './media-presentation.ts';
 import type { PostEntry } from './reads.ts';
 
 export type FeedPhotoRead = (ids: readonly string[]) => Promise<DocumentMediaPage>;
-type PhotoSelection = { threadId: string; revisionId: string; alts: Map<string, string> };
+type PhotoSource =
+  | Pick<
+      Extract<PostEntry, { availability: 'available' }>,
+      'availability' | 'threadId' | 'revisionId' | 'body' | 'mediaIds'
+    >
+  | { availability: 'withheld' | 'erased' };
+type PhotoSelection = { threadId: string; alts: Map<string, string> };
 
-/** Read each eligible attachment once, keeping captioned images in visible document order. */
-export async function readFeedPostPhotos(posts: Iterable<PostEntry | null | undefined>, read: FeedPhotoRead) {
+/** Share the first read across posts. Reconstruct each gallery in document order from admitted images only. */
+export async function readFeedPostPhotos(posts: Iterable<PhotoSource | null | undefined>, read: FeedPhotoRead) {
   const selected = new Map<string, PhotoSelection>();
-  const ids = new Set<string>();
-  const photos = new Map<string, readonly FeedPostPhoto[]>();
+  const rounds: string[][] = [];
+  let positions = 0;
   for (const post of posts) {
-    if (post?.availability !== 'available' || !post.mediaIds?.length || selected.has(post.id)) continue;
+    if (++positions > FEED_PAGE_LIMIT) break;
+    if (
+      post?.availability !== 'available' ||
+      !post.mediaIds?.length ||
+      post.mediaIds.length > READING_PAGE_DOCUMENT_MEDIA_LIMIT ||
+      selected.has(post.revisionId)
+    )
+      continue;
     const alts = attachedDocumentPhotoAlts(post.body.doc, post.mediaIds, false);
     if (!alts.size) continue;
-    const added = [...alts.keys()].filter((id) => !ids.has(id));
-    // Preserve the entire gallery or leave its text card alone when the page read is full.
-    if (ids.size + added.length > READING_PAGE_DOCUMENT_MEDIA_LIMIT) continue;
-    for (const id of added) ids.add(id);
-    selected.set(post.id, { threadId: post.threadId, revisionId: post.revisionId, alts });
+    let index = 0;
+    for (const id of alts.keys()) (rounds[index++] ??= []).push(id);
+    selected.set(post.revisionId, { threadId: post.threadId, alts });
   }
-  if (!ids.size) return photos;
-  let page: DocumentMediaPage;
-  try {
-    page = await read([...ids]);
-  } catch {
-    // Media is optional. The content owner still performs its final source and disclosure read.
-    return photos;
+
+  const ids = [...new Set(rounds.flat())];
+  const byId = new Map<string, DocumentImagePresentation | null>();
+  for (let offset = 0; offset < ids.length; offset += READING_PAGE_DOCUMENT_MEDIA_LIMIT) {
+    const batch = ids.slice(offset, offset + READING_PAGE_DOCUMENT_MEDIA_LIMIT);
+    let page: DocumentMediaPage;
+    try {
+      page = await read(batch);
+    } catch {
+      // Optional media must not prevent the final source and disclosure read.
+      continue;
+    }
+    for (const image of page.images) {
+      if (batch.includes(image.id)) byId.set(image.id, byId.has(image.id) ? null : image);
+    }
   }
-  const byId = new Map(page.images.map((image) => [image.id, image]));
-  if (byId.size !== page.images.length) return photos;
-  for (const { threadId, revisionId, alts } of selected.values()) {
+
+  const photos = new Map<string, readonly FeedPostPhoto[]>();
+  for (const [revisionId, { threadId, alts }] of selected) {
     const approved: FeedPostPhoto[] = [];
     for (const [id, alt] of alts) {
       const image = byId.get(id);
-      if (!image || image.containerId !== threadId) break;
-      approved.push({ image, alt });
+      if (image?.containerId === threadId) approved.push({ image, alt });
     }
-    if (approved.length === alts.size) photos.set(revisionId, approved);
+    if (approved.length) photos.set(revisionId, approved);
   }
   return photos;
 }

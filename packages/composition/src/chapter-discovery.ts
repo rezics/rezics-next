@@ -90,3 +90,26 @@ export type ChapterFacetQuery = Static<typeof ChapterFacetQuerySchema>;
 export type ChapterSearchPage = Static<typeof ChapterSearchPageSchema>;
 export type ChapterFacetPage = Static<typeof ChapterFacetPageSchema>;
 export type ChapterPreparing = Static<typeof ChapterPreparingSchema>;
+
+/** Pass no placement only for a standalone Chapter. An implicit match needs
+ * unique membership in the reading's scope. A malformed qualifier never
+ * falls through to that rule. */
+export function chapterPlacementMatch(
+  qualifiers: readonly {
+    property: { id: string; data_type: string };
+    value: { type: string; content?: unknown };
+  }[],
+  placement: { statement: string; unique: boolean } | undefined,
+) {
+  const selected = qualifiers.filter(({ property }) => property.id === 'rezics:chapterPlacement');
+  if (!selected.length) return !placement || placement.unique ? 'implicit' : undefined;
+  const [part] = selected;
+  if (
+    placement &&
+    selected.length === 1 &&
+    part?.property.data_type === 'string' &&
+    part.value.type === 'value' &&
+    part.value.content === placement.statement
+  )
+    return 'explicit';
+}

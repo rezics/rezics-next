@@ -31,6 +31,15 @@ translations without a digital copy, or check two labs’ scores without running
 3. Use **Back** to compare another entry. If the two credits rely on one source, check its
    wording before treating them as independent accounts.
 
+## Compare two entries
+
+From a Catalogue overview, choose **Compare with another entry**. Search by name or paste a
+REZICS link or exact ID. A film and its soundtrack can share a performer. Check the role on
+each side. Two namesakes can have different entries, even with identical credits.
+
+Open **Show sources**, then **Why this value** to inspect the statement. Closing it returns
+to the comparison. A value shown on only one side can mean that the other entry is incomplete.
+
 ## Count the right thing
 
 Suppose a course puts one novel on its [reading list](../personal/collections.md) twice.

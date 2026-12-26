@@ -55,6 +55,42 @@ test('public Home refuses private scope and incomplete account configuration bef
   expect(partial.sent).toHaveLength(0);
 });
 
+test('an image-only Subject introduction keeps its exact origin without substituting a catalogue description', async () => {
+  const id = crypto.randomUUID();
+  const revision = { postId: crypto.randomUUID(), revisionId: crypto.randomUUID() };
+  const kind = 'schema:Organization';
+  const row = {
+    id: 'discovery:semantic:' + id,
+    source: 'discovery',
+    key: { owner: 'semantic', kind, id, route: 0 },
+    destination: { kind: 'subject', id, title: null },
+    occurredAt: null,
+    summary: {
+      id,
+      type: kind,
+      label: null,
+      creativeWork: false,
+      description: { value: 'Short description', language: 'en' },
+      about: { language: 'ja', revision, photos: [{ alt: 'A stitched map' }] },
+    },
+  };
+  const { agent } = host([
+    Response.json({
+      asOf,
+      feedItems: [row],
+      next: null,
+      sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+    }),
+  ]);
+  const page = await agent.call('feed_read', { stream: 'home' });
+  expect(page).toMatchObject({
+    items: [
+      { destination: { kind: 'subject', id }, title: null, post: { ...revision, language: 'ja' }, imageCount: 1 },
+    ],
+  });
+  expect(JSON.stringify(page)).not.toContain('Short description');
+});
+
 test('signed-in Home keeps partial source states and strips reading sessions and private votes', async () => {
   const id = crypto.randomUUID();
   const sources = { discovery: 'preparing', following: 'unavailable', continue: 'ready' };

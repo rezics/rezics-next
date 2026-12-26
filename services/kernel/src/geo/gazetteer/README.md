@@ -32,7 +32,7 @@ scope. A write replaces the bounded current keys and parent-key fanout in the sa
 ancestry review follows at most 128 distinct selected ancestors. Lookup discovers at most 100 raw candidates
 and returns at most 100 read-authorized records. The native acceptance scenario is in
 [`gazetteer-storage.test.ts`](../../../test/geo/gazetteer-storage.test.ts). The importer owns the
-[Wikidata acquisition command](../../../../importer/README.md#geographic-place-proposals).
+[Wikidata acquisition command](../../../../importer/docs/contribution.md#geographic-place-proposals).
 
 ## Administrative boundaries
 

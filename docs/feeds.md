@@ -51,14 +51,25 @@ handles the complete follow directories and the reader's own shelves.
 ## Choosing a feed on Home
 
 **For You** combines new discoveries and activity from follows. Signed-in Home uses the
-Search population available to the reader. With catalogue access alone, discoveries come
-from Books, Series and Editions. **Following** reads only the follow inbox. Type and Realm
+Search population available to the reader. With catalogue access alone, Home can introduce
+any visible Subject with a selected About Post. **Following** reads only the follow inbox. Type and Realm
 selections narrow the native request. Open a source directly for older activity.
 
 Use **Edit Home tabs** to add, hide or reorder feeds. The first tab opens on a fresh visit.
 Returning from a work restores the reading you left. Hidden built-ins remain available in
 the editor. **Save as new feed** keeps a separate set of rules on the same base stream.
 A named feed has its own tab, independent of any sidebar pin.
+
+### Subject introductions
+
+A Subject can introduce itself in Home through its selected Global About Post. This applies equally to
+a work, person, organization, software application or other Subject. An introduction needs a readable
+selection. A name, image, author credit and catalogue description are optional. Readers can open the
+Subject from the card and inspect the exact Post and its attribution from More.
+
+An ordinary Post about that Subject remains the writer's Post. A follow event, a saved reading session
+and a catalogue search each keep their own reason to show a Subject. See [admission and publication](../services/kernel/src/content/feed-delivery.md#subject-introductions)
+and [reading a mixed card](../apps/web/src/features/feed/README.md#reading-a-mixed-home-card).
 
 ### Book interests and topic feeds
 
@@ -106,12 +117,24 @@ account IDs, reserved topics, learning history, temporary breaks, item order, pr
 
 ### Keep an interest separate
 
-Save a Home mix called **Animation**. Put “anime” in **Only here** on that tab. Other Home
-recommendations now skip matches, including on a newly created tab. **Following**, explicit
-source feeds, search results and Zone pages remain available as chosen. To see which tab owns
-a phrase, expand **Reserved for other Home feeds**. Remove it from the original tab to release
-it. A copy of a tab starts without its reservations. If an item matches phrases reserved by
-two tabs, both exclude it. The reader can still look it up directly.
+A phrase in **Only here** belongs to one Home recommendation tab. A copy of that tab
+starts without its reservations. Each other recommendation tab skips matches, even when
+the owner is hidden from the tab bar. **Following**, source feeds, Search and Zone pages
+keep their own selections.
+
+Suppose **Screen** reserves “动画” and you add “配乐” to **Music**. An item titled
+“动画配乐” matches both. Screen skips it because of Music, Music skips it because of
+Screen, and **For You** skips it because of both. In **Tune feed**, the warning beside
+**Save** takes you to the matching phrases and their owners. The preview checks only the
+current batch, respects explicit filters and marks overlaps that depend on another tab's
+session trial. If the trial hides a saved reservation, **Edit feed** opens that saved
+rule. Saving ends the owner's trial. Cancelling leaves it running.
+
+Remove “配乐” from the Music draft to leave the item eligible for Screen under these
+reservations. To change Screen instead, choose **Edit feed** beside its phrase. Switching
+discards unsaved changes only after confirmation. You can also reach an owner from
+**Reserved for other Home feeds**. **Cancel** leaves the rules unchanged. **Save** updates
+the tab being edited. Its other filters and percentage limits still apply.
 
 ### How ranking works today
 

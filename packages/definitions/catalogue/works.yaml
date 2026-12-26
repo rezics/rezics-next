@@ -17,7 +17,6 @@ classes:
     abstract: true
     is_a: DistributableWork
     slots:
-      - aboutPost
       - background
       - history
       - culturalImpact
@@ -88,7 +87,6 @@ classes:
     class_uri: schema:MusicComposition
     description: A musical work that can be performed and recorded many times.
     slots:
-      - aboutPost
       - abstract
       - citation
       - alternateName

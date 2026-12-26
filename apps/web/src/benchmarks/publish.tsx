@@ -1,4 +1,4 @@
-import type { BenchmarkDetail } from '@rezics/document/benchmarks';
+import type { BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
