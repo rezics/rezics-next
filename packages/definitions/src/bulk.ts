@@ -308,7 +308,7 @@ export function checkBatchWrite(input: unknown, release?: Release): { pointer: s
       }
     } else if (command.op === 'propose' && Object.hasOwn(command, 'statement')) {
       errors.push(
-        ...checkStatementInput(command.statement, release).violations.map((error) => ({
+        ...checkStatementInput(command.statement, release, { batch: true }).violations.map((error) => ({
           ...error,
           pointer: prefix + error.pointer,
         })),

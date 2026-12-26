@@ -1,3 +1,4 @@
+import type { ConceptMeaningReader } from '../catalogue/source-concept-explorer';
 import { useEffect, useRef, useState } from 'react';
 import {
   applyClassificationRead,
@@ -17,6 +18,7 @@ export type ClassificationReader = {
   csrfToken: string | null;
   transport?: ClassificationAssessmentTransport;
   inventory?: boolean;
+  meaning?: ConceptMeaningReader;
 };
 
 /** Mounted only for the selected occurrence, keyed by its exact reading and reader. */

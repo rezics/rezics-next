@@ -16,7 +16,12 @@ import {
   matchNativeConceptFilter,
   type ConceptFilterExecution,
 } from '../concept-browse-statements.ts';
-import { holdsCurrentStatements, holdsCurrentType } from '../current-leaf.ts';
+import {
+  currentStatementEvidence,
+  holdsCurrentStatements,
+  holdsCurrentType,
+  type CurrentLeafMatch,
+} from '../current-leaf.ts';
 import { RequestSourceLifetime } from '../request-source-lifetime.ts';
 import {
   matchesSourceAnchorPosition,
@@ -473,12 +478,12 @@ export async function checkHits<NativeHit extends Hit>(
           if (evaluations.has(subject.id)) continue;
           const bookScalars =
             bookKeywordValues && subject.type === 'schema:Book'
-              ? plan.leaves.map((clause): RelationFacetMatch =>
+              ? plan.leaves.map((clause): CurrentLeafMatch =>
                   clause === keywordLeaf
                     ? 'not_proven'
                     : clause.facet === 'type'
                       ? holdsCurrentType(subject.type, clause)
-                      : holdsCurrentStatements(subject.statements, clause),
+                      : currentStatementEvidence(subject.statements, clause),
                 )
               : undefined;
           // A definite scalar failure decides this conjunction before any keyword reads.
@@ -512,7 +517,7 @@ export async function checkHits<NativeHit extends Hit>(
             if (leaf !== undefined) order.add(leaf);
           }
           for (const leaf of plan.leaves.keys()) order.add(leaf);
-          const values: (RelationFacetMatch | Point[])[] = new Array(plan.leaves.length);
+          const values: (CurrentLeafMatch | Point[])[] = new Array(plan.leaves.length);
           for (const leaf of order) {
             const clause = plan.leaves[leaf]!;
             if (bookScalars && clause !== keywordLeaf) {
@@ -536,7 +541,7 @@ export async function checkHits<NativeHit extends Hit>(
               values[leaf] =
                 clause.facet === 'type'
                   ? holdsCurrentType(subject.type, clause)
-                  : holdsCurrentStatements(subject.statements, clause);
+                  : currentStatementEvidence(subject.statements, clause);
               continue;
             }
             values[leaf] = operands![leaf]!.map((value) => {

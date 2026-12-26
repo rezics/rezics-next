@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:5c4d06226189f4cf19c26f75e814b454976917745c80fb95883035988cadd511",
+  "digest": "sha256:63802f014b8f50a5b6906ffbcbf95ff8c899e9ec335ed9c14496eb390b45feed",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -347,6 +347,8 @@
           "schema:publisher",
           "schema:datePublished",
           "schema:numberOfPages",
+          "rezics:characterCount",
+          "schema:wordCount",
           "rezics:chapterCount",
           "schema:contributor",
           "schema:inLanguage",
@@ -383,6 +385,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:chapter",
           "rezics:chapterCount",
+          "rezics:characterCount",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:culturalImpact",
@@ -424,6 +427,7 @@
           "schema:sameAs",
           "schema:translator",
           "schema:url",
+          "schema:wordCount",
           "wdt:P155",
           "wdt:P178",
           "wdt:P179",
@@ -464,6 +468,7 @@
           "schema:datePublished",
           "schema:contributor",
           "schema:inLanguage",
+          "rezics:characterCount",
           "schema:wordCount",
           "rezics:chapterCount",
           "wdt:P7937",
@@ -493,6 +498,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:chapter",
           "rezics:chapterCount",
+          "rezics:characterCount",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
           "rezics:culturalImpact",
@@ -5674,7 +5680,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.39" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.40" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
@@ -8571,14 +8577,14 @@
         "qualifiers": [],
         "multivalued": false,
         "descriptions": {
-          "de": "Exakte Wortzahl des Buchwerks als einheitenlose ganze Zahl; weder Zeichenanzahl noch Seitenzahl einer Ausgabe.",
-          "en": "Exact number of words in the book work as a unitless integer; not character count or edition page count.",
-          "es": "Número exacto de palabras de la obra como entero sin unidad; no caracteres ni páginas de una edición.",
-          "fr": "Nombre exact de mots de l’œuvre, entier sans unité ; ni nombre de caractères ni pagination d’une édition.",
-          "ja": "書籍作品の正確な単語数を単位なしの整数で示します。文字数や版のページ数とは区別します。",
-          "ko": "책 작품의 정확한 단어 수를 단위 없는 정수로 기록합니다. 글자 수나 판본의 페이지 수와 구별합니다.",
-          "zh-Hans": "书籍作品的精确单词数，以无单位整数记录；不是字符数，也不是某版页数。",
-          "zh-Hant": "書籍作品的精確單字數，以無單位整數記錄；不是字元數，也不是特定版本的頁數。"
+          "de": "Gib die Anzahl der Wörter in diesem Werk oder dieser Ausgabe an. Eine Schätzung genügt.",
+          "en": "Enter the number of words in this work or edition. An estimate is fine.",
+          "es": "Indica el número de palabras de esta obra o edición. Basta con una estimación.",
+          "fr": "Indiquez le nombre de mots de cette œuvre ou de cette édition. Une estimation suffit.",
+          "ja": "この作品または版の単語数を入力します。おおよその数でも構いません。",
+          "ko": "이 작품이나 판본의 단어 수를 입력하세요. 대략적인 수치도 괜찮습니다.",
+          "zh-Hans": "填写这部作品或这个版本的词数，可以估算。",
+          "zh-Hant": "填寫這部作品或這個版本的詞數，可以估算。"
         }
       },
       "schema:inLanguage": {
@@ -17426,14 +17432,14 @@
       "rezics:chapterCount": {
         "iri": "https://rezics.com/vocab/chapterCount",
         "labels": {
-          "de": "Angegebene Kapitelzahl",
-          "en": "reported chapter count",
-          "es": "Número de capítulos según la fuente",
-          "fr": "Nombre de chapitres selon la source",
-          "ja": "出典に記載された章数",
-          "ko": "출처에 명시된 장 수",
-          "zh-Hans": "收录章数",
-          "zh-Hant": "收錄章數"
+          "de": "Kapitelanzahl",
+          "en": "chapter count",
+          "es": "número de capítulos",
+          "fr": "nombre de chapitres",
+          "ja": "章数",
+          "ko": "장 수",
+          "zh-Hans": "章数",
+          "zh-Hant": "章數"
         },
         "mappings": [],
         "datatype": "quantity",
@@ -17451,14 +17457,52 @@
         "units": ["1"],
         "minimum": 0,
         "descriptions": {
-          "de": "Gib eine Quelle für die Gesamtzahl der veröffentlichten Kapitel dieses Werks oder dieser Ausgabe an. Erfasse jede Ausgabe getrennt.",
-          "en": "Cite the total number of published chapters reported for this work or edition. Keep each edition’s count separate.",
-          "es": "Cita la fuente que indica el total de capítulos publicados de esta obra o edición. Registra cada edición por separado.",
-          "fr": "Citez la source qui indique le nombre total de chapitres publiés pour cette œuvre ou cette édition. Traitez chaque édition séparément.",
-          "ja": "この作品または版で公表済みの章の総数を、出典を添えて記録します。版ごとに区別してください。",
-          "ko": "이 작품 또는 판본에서 지금까지 발표된 전체 장 수와 출처를 기록하세요. 판본별로 따로 기록하세요.",
-          "zh-Hans": "请注明来源，填写该来源明确列出的这部作品或这一版本已发表的总章数。各版本分开记录。",
-          "zh-Hant": "請註明來源，填寫該來源明確列出的這部作品或這個版本已發表的總章數。各版本分開記錄。"
+          "de": "Gib an, wie viele Kapitel dieses Werks oder dieser Ausgabe bisher erschienen sind. Eine Schätzung genügt.",
+          "en": "Enter the number of chapters published so far for this work or edition. An estimate is fine.",
+          "es": "Indica cuántos capítulos se han publicado hasta ahora de esta obra o edición. Basta con una estimación.",
+          "fr": "Indiquez le nombre de chapitres parus à ce jour pour cette œuvre ou cette édition. Une estimation suffit.",
+          "ja": "この作品または版でこれまでに公開された章の数を入力します。おおよその数でも構いません。",
+          "ko": "이 작품이나 판본에서 지금까지 공개된 장의 수를 입력하세요. 대략적인 수치도 괜찮습니다.",
+          "zh-Hans": "填写这部作品或这个版本已发表的章数，可以估算。",
+          "zh-Hant": "填寫這部作品或這個版本已發表的章數，可以估算。"
+        }
+      },
+      "rezics:characterCount": {
+        "iri": "https://rezics.com/vocab/characterCount",
+        "labels": {
+          "de": "Zeichenanzahl",
+          "en": "character count",
+          "es": "número de caracteres",
+          "fr": "nombre de caractères",
+          "ja": "文字数",
+          "ko": "글자 수",
+          "zh-Hans": "字数",
+          "zh-Hant": "字數"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["1"] }
+          }
+        },
+        "units": ["1"],
+        "minimum": 0,
+        "descriptions": {
+          "de": "Gib die Anzahl der Zeichen in diesem Werk oder dieser Ausgabe an. Eine Schätzung genügt.",
+          "en": "Enter the number of characters in this work or edition. An estimate is fine.",
+          "es": "Indica el número de caracteres de esta obra o edición. Basta con una estimación.",
+          "fr": "Indiquez le nombre de caractères de cette œuvre ou de cette édition. Une estimation suffit.",
+          "ja": "この作品または版の文字数を入力します。おおよその数でも構いません。",
+          "ko": "이 작품이나 판본의 글자 수를 입력하세요. 대략적인 수치도 괜찮습니다.",
+          "zh-Hans": "填写这部作品或这个版本的字数，可以估算。",
+          "zh-Hant": "填寫這部作品或這個版本的字數，可以估算。"
         }
       }
     },

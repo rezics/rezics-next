@@ -91,6 +91,7 @@ function fixture() {
       new Promise((resolve) => {
         calls.push({ input, signal, resolve });
       }),
+    queueMicrotask,
   );
   const stop = controller.start();
   return {
@@ -147,9 +148,14 @@ test('viewer and equal-value credential replacement hide old pages synchronously
     f.controller.next(old);
     expect(f.calls).toHaveLength(1);
     f.replace('A');
-    expect(f.controller.getSnapshot().result.state).toBe('loading');
+    await Promise.resolve();
     f.replace('B');
+    await Promise.resolve();
     f.replace('A');
+    expect(f.calls[2]!.signal.aborted).toBe(true);
+    expect(f.controller.getSnapshot().result.state).toBe('loading');
+    expect(f.calls).toHaveLength(3);
+    await Promise.resolve();
     expect(f.calls.map((call) => call.input.viewer)).toEqual(['A', 'A', 'B', 'A']);
     expect(f.calls.slice(0, -1).every((call) => call.signal.aborted)).toBe(true);
     await f.settle(loaded('late same A'), 1);
@@ -160,10 +166,36 @@ test('viewer and equal-value credential replacement hide old pages synchronously
     f.replace(null);
     expect(f.controller.getSnapshot().result).toEqual({ state: 'signed-out' });
     f.controller.refresh(old);
+    await Promise.resolve();
     expect(f.calls).toHaveLength(4);
   } finally {
     f.stop();
   }
+});
+
+test('a queued replacement cannot restart a window after disposal or interrupt its next mount', async () => {
+  const f = fixture();
+  let notifications = 0;
+  const listen = () => notifications++;
+  const unsubscribe = f.controller.subscribe(listen);
+  f.replace('B');
+  expect(notifications).toBe(0);
+  unsubscribe();
+  f.stop();
+  const leave = f.controller.subscribe(listen);
+  const stop = f.controller.start();
+  const fresh = f.calls[1]!;
+  expect(fresh.input.viewer).toBe('B');
+  await Promise.resolve();
+  expect(notifications).toBe(1);
+  expect(fresh.signal.aborted).toBe(false);
+  expect(f.calls).toHaveLength(2);
+  f.replace('A');
+  leave();
+  stop();
+  await Promise.resolve();
+  expect(notifications).toBe(1);
+  expect(f.calls).toHaveLength(2);
 });
 
 test('stale cursors require an explicit first read; denied and signed-out responses remove predecessors', async () => {

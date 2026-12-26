@@ -63,11 +63,16 @@ From Books → Catalogue, submit part of a title and open **Edit search** to cha
 and filters together. A title is ordinary search text. Keep the explicit ISBN lookup and
 Edition choice in Catalogue.
 
-[Book criteria](book-criteria.tsx) use the released facets of the selected record. Both bounds
-are inclusive whole counts in unit `1`. A missing count fails its bound. A Book can have
-`schema:wordCount` and `rezics:chapterCount`. An Edition can have its own chapter total.
-The source reports published chapters, including chapters unavailable for reading here.
-Keep words, chapters and pages separate. Never sum Editions. Two ranges require both facts.
+[Book criteria](book-criteria.tsx) use the released facets of the selected Book or Edition.
+Keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
+words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
+unavailable for reading here. Each total can be an estimate. Never borrow a translation's
+count, sum Editions or convert between characters, words, chapters and pages.
+
+Both bounds are inclusive whole counts in unit `1`. In the character row, entering `1000000`
+or pasting `100 万字` as the minimum sends the same exact lower bound. Only the character
+row accepts that abbreviation. Zero is a value. An unknown count fails its bound. Every
+selected range must match on the same record. Clearing one row keeps all other criteria.
 
 For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
 `schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.

@@ -21,6 +21,7 @@ type ReturnScope =
   | 'screen-series'
   | 'screen-season'
   | 'platform-overview'
+  | 'software-releases'
   | 'platform-copies'
   | 'global-discussions'
   | 'subject-community'

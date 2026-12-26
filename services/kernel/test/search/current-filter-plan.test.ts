@@ -7,6 +7,7 @@ import {
   currentRelationProperties,
   type CurrentFilterPlan,
 } from '../../src/search/current-filter-plan.ts';
+import { currentStatementEvidence } from '../../src/search/current-leaf.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
 import type { RelationFacetMatch } from '../../src/search/source.ts';
 
@@ -87,6 +88,20 @@ test('positive tracks any positive occurrence, including double NOT, regardless 
   }
   expect([...compileCurrentFilter({ not: { or: [a, b] } }).positive]).toEqual([]);
   expect([...compileCurrentFilter({ not: { and: [{ not: a }, b] } }).positive]).toEqual([0]);
+});
+
+test('one unrecorded holder count fails each signed occurrence without blocking independent alternatives', () => {
+  // Internal admitted leaves only. The release decides which properties can be requested.
+  for (const property of ['schema:wordCount', 'rezics:chapterCount', 'rezics:characterCount']) {
+    const range = { unit: '1', gte: 1 };
+    const count = { statement: { property, range } };
+    const absent = currentStatementEvidence([], { facet: 'statement', property, range });
+    const plan = compileCurrentFilter({ or: [count, { not: { or: [count, b] } }, a] });
+    expect(plan.leaves).toHaveLength(3);
+    expect(plan.evaluate([absent, false, false])).toBe(false);
+    expect(plan.evaluate([absent, false, true])).toBe(true);
+    expect(plan.evaluate(['not_proven', false, false])).toBe('not_proven');
+  }
 });
 
 test('equivalent values and qualifier sets have stable keys and share one leaf', () => {
@@ -218,7 +233,7 @@ test('evaluation rejects wrong lengths and invalid runtime results before Boolea
     for (const length of [0, plan.leaves.length - 1, plan.leaves.length + 1]) {
       expect(() => plan.evaluate(Array.from({ length }, () => true))).toThrow();
     }
-    for (const invalid of [undefined, null, 'unknown', 'true', 'false', 0, 1, {}, []]) {
+    for (const invalid of [undefined, null, 'unknown', 'absent_count', 'true', 'false', 0, 1, {}, []]) {
       for (let index = 0; index < plan.leaves.length; index++) {
         for (const valid of [true, false] as const) {
           const malformed: unknown[] = Array.from({ length: plan.leaves.length }, () => valid);

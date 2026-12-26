@@ -1,7 +1,10 @@
 import { useId, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { subjectHref } from '../../../subject/subject-href';
 import { ReadingDate } from '../../pages/reading-date';
 import { OverviewSection } from '../../pages/overview-section';
@@ -9,6 +12,7 @@ import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { contextHref } from '../../pages/context-navigation';
 import { workReadingSectionClass } from '../work-reading-port';
+import { useReleaseHeadingFocus, useReleaseHistoryFocus } from './navigation';
 import type { SoftwareCurrent, SoftwareDestination, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
 
 const textLink = 'font-medium underline underline-offset-4 [overflow-wrap:anywhere]';
@@ -16,21 +20,25 @@ const pageLink = buttonVariants({ variant: 'outline' });
 type Text = SoftwareFacts['labels']['license'];
 type Reading = { locale: string; realm?: string | undefined; returnTo?: string | undefined };
 
+function destinationHref(destination: SoftwareDestination, { locale, realm, returnTo }: Reading) {
+  const href = subjectHref({ id: destination.id, label: destination.label }, locale).href;
+  return withSubjectVisitReturn(contextHref(href, realm), returnTo ?? '', locale);
+}
+
 function SubjectLink({
   destination,
-  row,
-  locale,
-  realm,
-  returnTo,
-}: Reading & { destination: SoftwareDestination; row?: boolean }) {
-  const href = subjectHref({ id: destination.id, label: destination.label }, locale).href;
+  peers,
+  ...reading
+}: Reading & { destination: SoftwareDestination; peers?: readonly string[] | undefined }) {
   return (
     <a
-      className={row ? `ui-touch-target flex items-center py-2 ${textLink}` : textLink}
-      href={withSubjectVisitReturn(contextHref(href, realm), returnTo ?? '', locale)}
-      lang={destination.lang}
+      className={`ui-touch-target inline-flex max-w-full flex-wrap items-center gap-x-2 ${textLink}`}
+      href={destinationHref(destination, reading)}
     >
-      {destination.label}
+      <bdi lang={destination.lang}>{destination.label}</bdi>
+      {peers && (
+        <bdi className="font-mono text-xs text-muted-foreground">{shortenIdentifier(destination.id, peers)}</bdi>
+      )}
     </a>
   );
 }
@@ -75,7 +83,15 @@ function StringValue({ fact, locale }: { fact: SoftwareFact; locale: string }) {
     : m.candidate_value_unavailable({}, o);
 }
 
-function Licenses({ fields, locale }: { fields: SoftwareFacts; locale: string }) {
+function Licenses({
+  fields,
+  locale,
+  sourcesInFooter,
+}: {
+  fields: SoftwareFacts;
+  locale: string;
+  sourcesInFooter?: boolean | undefined;
+}) {
   if (!fields.licenses.length) return null;
   return (
     <SoftwareFactRow label={fields.labels.license}>
@@ -87,7 +103,7 @@ function Licenses({ fields, locale }: { fields: SoftwareFacts; locale: string })
                 <p>
                   <StringValue fact={fact} locale={locale} />
                 </p>
-                <Sources fact={fact} locale={locale} />
+                {!sourcesInFooter && <Sources fact={fact} locale={locale} />}
               </>
             ) : (
               <p className="text-muted-foreground">
@@ -155,7 +171,7 @@ export function SoftwareApplicationFacts({
           )}
           {current?.state === 'unavailable' && (
             <SoftwareFactRow label={fields.labels.current}>
-              <p className="text-muted-foreground">{m.release_fidelity_related_unreadable({}, o)}</p>
+              <p className="text-muted-foreground">{m.software_current_unavailable({}, o)}</p>
             </SoftwareFactRow>
           )}
           <Licenses fields={fields} locale={locale} />
@@ -165,35 +181,86 @@ export function SoftwareApplicationFacts({
   );
 }
 
-export function SoftwareReleaseFacts({ fields, locale, realm, returnTo }: Reading & { fields: SoftwareFacts }) {
-  if (fields.kind !== 'release' || (!fields.application && !fields.version && !fields.date && !fields.licenses.length))
-    return null;
+export function SoftwareReleaseFacts({
+  fields,
+  locale,
+  realm,
+  returnTo,
+  sourcesInFooter,
+}: Reading & { fields: SoftwareFacts; sourcesInFooter?: boolean }) {
+  const facts = useReleaseHeadingFocus(returnTo);
+  if (fields.kind !== 'release') return null;
+  const o = { locale: locale as never };
+  const sparse =
+    !fields.application && !fields.version && !fields.date && !fields.licenses.length && !fields.links.length;
   return (
-    <FactRows data-slot="software-release-facts" className="max-w-3xl">
-      {fields.application && (
-        <SoftwareFactRow label={fields.labels.application}>
-          <SubjectLink destination={fields.application} returnTo={returnTo} locale={locale} realm={realm} />
-        </SoftwareFactRow>
+    <div ref={facts} data-slot="software-release-facts" className="min-w-0 max-w-3xl space-y-2 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground wrap-anywhere">
+        <span className="first-letter:uppercase" lang={fields.typeLabel.lang ?? undefined}>
+          {fields.typeLabel.text}
+        </span>
+        {fields.version && (
+          <span className="font-semibold text-foreground">
+            <span className="sr-only" lang={fields.labels.version.lang ?? undefined}>
+              {fields.labels.version.text}{' '}
+            </span>
+            <bdi>
+              <StringValue fact={fields.version} locale={locale} />
+            </bdi>
+          </span>
+        )}
+        {fields.date && (
+          <span>
+            <span className="sr-only" lang={fields.labels.date.lang ?? undefined}>
+              {fields.labels.date.text}{' '}
+            </span>
+            <ReadingDate value={fields.date.value} locale={locale} />
+          </span>
+        )}
+      </div>
+      {sparse ? (
+        <p className="text-muted-foreground">{m.software_release_sparse({}, o)}</p>
+      ) : (
+        <FactRows className="[&_[data-slot=fact-row]]:grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] [&_[data-slot=fact-row]]:items-baseline [&_[data-slot=fact-row]]:py-1.5">
+          {fields.application && (
+            <SoftwareFactRow label={fields.labels.application}>
+              <SubjectLink destination={fields.application} returnTo={returnTo} locale={locale} realm={realm} />
+            </SoftwareFactRow>
+          )}
+          {fields.links.map(({ property, label, targets, partial }) => {
+            const peers = identityPeers(
+              targets,
+              (target) => target.id,
+              (target) => [target.label],
+            );
+            return (
+              <SoftwareFactRow key={property} label={label}>
+                {targets.length > 0 && (
+                  <ul className="min-w-0">
+                    {targets.map((target) => (
+                      <li key={target.id}>
+                        <SubjectLink
+                          destination={target}
+                          peers={peers.get(target.id)}
+                          returnTo={returnTo}
+                          locale={locale}
+                          realm={realm}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {partial && <p className="text-muted-foreground">{m.release_fidelity_related_unreadable({}, o)}</p>}
+                {property === 'rezics:distributedOn' && targets.length > 0 && (
+                  <p className="text-muted-foreground">{m.software_compatibility_unknown({}, o)}</p>
+                )}
+              </SoftwareFactRow>
+            );
+          })}
+          <Licenses fields={fields} locale={locale} sourcesInFooter={sourcesInFooter} />
+        </FactRows>
       )}
-      {fields.version && (
-        <SoftwareFactRow label={fields.labels.version}>
-          <p>
-            <StringValue fact={fields.version} locale={locale} />
-          </p>
-          <Sources fact={fields.version} locale={locale} />
-        </SoftwareFactRow>
-      )}
-      {fields.date && (
-        <SoftwareFactRow label={fields.labels.date}>
-          <ReadingDate
-            value={fields.date.value.type === 'value' ? fields.date.value.content : fields.date.value}
-            locale={locale}
-          />
-          <Sources fact={fields.date} locale={locale} />
-        </SoftwareFactRow>
-      )}
-      <Licenses fields={fields} locale={locale} />
-    </FactRows>
+    </div>
   );
 }
 
@@ -207,16 +274,31 @@ function historyPageHref(firstHref: string, cursor?: string) {
 /** Render the current native window. Pagination is an ordinary same-context Subject visit. */
 export function SoftwareReleaseHistory({
   history,
+  current,
+  currentLabel,
   firstHref,
   cursor,
   locale,
   realm,
 }: Reading & {
   history: SoftwareHistory;
+  current?: SoftwareCurrent | undefined;
+  currentLabel?: Text | undefined;
   firstHref: string;
   cursor?: string | undefined;
 }) {
   const o = { locale: locale as never };
+  const returnTo = historyPageHref(firstHref, cursor) + '#software-releases';
+  const { list, missing, open, move } = useReleaseHistoryFocus(returnTo);
+  const region = {
+    id: 'software-releases',
+    'data-slot': 'software-release-history',
+    'aria-label': m.subject_releases({}, o),
+    role: 'region',
+    ref: list,
+    tabIndex: -1,
+    className: `${workReadingSectionClass} focus-visible:outline-offset-4`,
+  };
   if (history.state !== 'ready') {
     const message = {
       withheld: m.release_fidelity_related_withheld,
@@ -227,7 +309,7 @@ export function SoftwareReleaseHistory({
     }[history.state];
     const retry = history.state === 'unavailable' || history.state === 'preparing';
     return (
-      <div data-slot="software-release-history" className={workReadingSectionClass}>
+      <div {...region}>
         <p role="status" className="text-sm text-muted-foreground">
           {message({}, o)}
         </p>
@@ -244,39 +326,96 @@ export function SoftwareReleaseHistory({
       </div>
     );
   }
-  const returnTo = historyPageHref(firstHref, cursor) + '#software-releases';
+  const selected = current?.state === 'current' ? current : undefined;
+  const peers = identityPeers(
+    history.rows,
+    (row) => row.release.id,
+    (row) => [
+      row.release.label,
+      row.description?.text,
+      !!currentLabel?.text && selected?.release.id === row.release.id,
+    ],
+  );
   return (
-    <div id="software-releases" data-slot="software-release-history" className={workReadingSectionClass}>
-      {history.partial && (
+    <div {...region}>
+      {current?.state === 'unavailable' && (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.software_history_partial({}, o)}
+          {m.software_current_unavailable({}, o)}
+        </p>
+      )}
+      {(missing || history.partial) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {missing ? m.software_history_changed({}, o) : m.software_history_partial({}, o)}
         </p>
       )}
       {history.rows.length ? (
-        <ul className="divide-y divide-border">
-          {history.rows.map(({ statement, release }) => (
-            <li className="min-w-0" key={statement}>
-              <SubjectLink row destination={release} locale={locale} realm={realm} returnTo={returnTo} />
-            </li>
-          ))}
+        <ul className="min-w-0 divide-y divide-border">
+          {history.rows.map(({ statement, release, description }) => {
+            const marked = selected?.release.id === release.id ? selected : undefined;
+            const siblings = peers.get(release.id);
+            return (
+              <li className="min-w-0" key={statement}>
+                <a
+                  className="ui-touch-target group flex min-w-0 items-center gap-3 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  href={destinationHref(release, { locale, realm, returnTo })}
+                  data-history-return-key={release.id + '/' + statement}
+                  onClick={open}
+                >
+                  <span className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <bdi
+                        lang={release.lang}
+                        className="font-medium text-primary underline-offset-4 group-hover:underline"
+                      >
+                        {release.label}
+                      </bdi>
+                      {siblings && (
+                        <bdi className="font-mono text-xs text-muted-foreground">
+                          {shortenIdentifier(release.id, siblings)}
+                        </bdi>
+                      )}
+                      {marked && currentLabel?.text && (
+                        <span
+                          className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium"
+                          lang={currentLabel.lang ?? undefined}
+                        >
+                          {currentLabel.text}
+                        </span>
+                      )}
+                    </span>
+                    {marked && (marked.version || marked.date) && (
+                      <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                        {marked.version && (
+                          <bdi>
+                            <StringValue fact={marked.version} locale={locale} />
+                          </bdi>
+                        )}
+                        {marked.date && <ReadingDate value={marked.date.value} locale={locale} />}
+                      </span>
+                    )}
+                    {description && (
+                      <bdi className="block text-sm text-muted-foreground" lang={description.lang ?? undefined}>
+                        {description.text}
+                      </bdi>
+                    )}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+                </a>
+              </li>
+            );
+          })}
         </ul>
-      ) : !history.partial ? (
+      ) : !history.partial && !missing ? (
         <p className="text-sm text-muted-foreground">{m.game_reader_editions_empty({}, o)}</p>
       ) : null}
-      {(cursor || history.next) && (
-        <div className="flex flex-wrap gap-2">
-          {cursor && (
-            <a className={pageLink} href={firstHref}>
-              {m.av_first_page({}, o)}
-            </a>
-          )}
-          {history.next && (
-            <a className={pageLink} rel="next" href={historyPageHref(firstHref, history.next)}>
-              {m.release_fidelity_next({}, o)}
-            </a>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        current={cursor}
+        offered={history.next}
+        section={m.subject_releases({}, o)}
+        locale={locale}
+        href={(target) => historyPageHref(firstHref, target)}
+        onMove={move}
+      />
     </div>
   );
 }
