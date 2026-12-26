@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
+import { AccountChoiceLabel, AccountPicker } from '../accounts/account-picker';
 import { lookupIdentity } from '../accounts/resource-access/data';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
@@ -68,21 +69,44 @@ const titleAction = createServerFn({ method: 'POST' })
     if (!v.is(titleTag, etag) || !valid.success || valid.output.catalogueId !== catalogueId)
       return { state: 'unavailable' };
 
+    const identity = async (query: string, signal: AbortSignal) => {
+      const account = await lookupIdentity(client, credential, query, signal);
+      if (
+        account?.state !== 'active' ||
+        account.id === viewer.accountId ||
+        account.automated !== false ||
+        account.operatorId !== null
+      )
+        return null;
+      const { id, kind, displayName, handle } = account;
+      return { id, kind, displayName, handle };
+    };
     if (data.op === 'lookup') {
       // Resolve an exact public handle or ID only in the author's current management view.
       if (data.etag !== etag || !valid.output.title) return { state: 'stale' };
-      const account = await lookupIdentity(client, credential, data.query, request.signal);
-      if (!account || account.id === viewer.accountId || account.automated !== false || account.operatorId !== null)
-        return { state: 'missing' };
-      const label = [account.displayName, account.handle && '@' + account.handle].filter(Boolean).join(' · ');
-      return {
-        state: 'found',
-        candidate: { id: account.id, kind: account.kind === 'organization' ? 'organization' : 'account', label },
-      };
+      const candidate = await identity(data.query, request.signal);
+      return candidate ? { state: 'found', candidate } : { state: 'missing' };
     }
     const { title } = valid.output;
     const recipient = 'recipient' in valid.output ? valid.output.recipient : null;
-    return { state: 'ready', viewer, etag, title, recipient };
+    // One public label for the already authorized recipient. Label loss must never prevent removal.
+    const holder =
+      manage && recipient
+        ? await identity(recipient.id, AbortSignal.any([request.signal, AbortSignal.timeout(2000)])).catch(() => null)
+        : null;
+    return {
+      state: 'ready',
+      viewer,
+      etag,
+      title,
+      recipient,
+      ...(recipient &&
+      holder &&
+      holder.id === recipient.id &&
+      holder.kind === (recipient.kind === 'organization' ? 'organization' : 'actor')
+        ? { identity: holder }
+        : {}),
+    };
   });
 
 export const titleTransport: TitleTransport = {
@@ -96,5 +120,11 @@ export const titleTransport: TitleTransport = {
 };
 
 export default function StudioTitleVisit(props: TitleVisit) {
-  return <ManuscriptTitle {...props} transport={titleTransport} />;
+  return (
+    <ManuscriptTitle
+      {...props}
+      transport={titleTransport}
+      people={{ Picker: AccountPicker, Label: AccountChoiceLabel }}
+    />
+  );
 }
