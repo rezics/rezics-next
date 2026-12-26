@@ -1,6 +1,10 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
+import { fromPlainText } from '@rezics/document';
+import { KnowledgeRestorePanel } from '../../../knowledge/restore-panel';
+import type { KnowledgeRestoreOperations } from '../../../knowledge/restore-visit';
 import { KnowledgeTransferEntry } from '../../../knowledge/transfer-panel';
 import type { KnowledgeTransferOperations } from '../../../knowledge/transfer-visit';
 import { m } from '../../../paraglide/messages.js';
@@ -170,7 +174,7 @@ export const OwnExport: Story = {
     );
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_review() }));
     await userEvent.click(canvas.getByText(m.knowledge_workspace_notebook_details()));
-    await expect(canvas.getByText(notebook.notebookId)).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(notebook.notebookId))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_transfer_cancel() }));
     await expect(await canvas.findByRole('button', { name: m.knowledge_transfer_save_again() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.knowledge_transfer_confirm() })).toBeNull();
@@ -210,5 +214,63 @@ export const Unavailable: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_export() }));
     await expect(await canvas.findByText(m.knowledge_unavailable())).toBeVisible();
+  },
+};
+
+const restoreTitle = 'Notes from the ferry crossing';
+
+function RestoreExample() {
+  const operations = useMemo<KnowledgeRestoreOperations>(() => {
+    let attempts = 0;
+    return {
+      current: () => true,
+      subscribeRetirement: () => () => {},
+      preview: async () => ({
+        state: 'ready',
+        preview: {
+          kind: 'document',
+          title: restoreTitle,
+          language: 'en',
+          licence: 'CC-BY-SA-4.0',
+          snapshot: fromPlainText('The last ferry leaves at dusk.', 'blocks'),
+          structureRevisionId: notebook.structureRevisionId,
+          sha256: 'a'.repeat(64),
+          referenceCount: 0,
+        },
+      }),
+      prepare: async () => ({ state: 'ready', viewer: id(99), csrfToken: 'illustrative', credential: 'illustrative' }),
+      restore: async () =>
+        ++attempts === 1
+          ? { state: 'uncertain' }
+          : { state: 'acknowledged', receipt: { kind: 'document', value: receipt } },
+    };
+  }, []);
+  return (
+    <main className="mx-auto min-w-0 max-w-3xl px-4 py-8 text-foreground sm:px-8">
+      <h1 className="mb-4 text-xl font-semibold">{notebook.title}</h1>
+      <KnowledgeRestorePanel
+        address={{ kind: 'document', notebookId: notebook.notebookId }}
+        locale={getLocale()}
+        operations={operations}
+        canRestore
+        canResume={false}
+      />
+    </main>
+  );
+}
+
+export const RestoreAfterInterruption: Story = {
+  render: () => <RestoreExample />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByText(m.knowledge_restore_document()));
+    const file = new File(['{}'], 'export.json', { type: 'application/json' });
+    await userEvent.upload(canvas.getByLabelText(m.knowledge_restore_choose_document()), file);
+    await expect(await canvas.findByText(restoreTitle)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_restore_confirm_document() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_restore_uncertain());
+    await expect(canvas.getByText(restoreTitle)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_restore_retry() }));
+    await expect(await canvas.findByRole('status')).toHaveTextContent(m.knowledge_restore_done());
+    await expect(canvas.getByText(restoreTitle)).toBeVisible();
   },
 };

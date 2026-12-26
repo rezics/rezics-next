@@ -3,6 +3,7 @@ import { catalogueReturnFocus } from './catalogue-return-focus';
 import { ArrowLeft } from 'lucide-react';
 import { CorrectionChoice } from './correction-context';
 import { ResourceDetails } from '../../resource-details';
+import { DraftTargetLabel } from './draft-target-reading';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PartValue } from './statement-reading';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -1179,8 +1180,14 @@ function MangaCreateReviewView({
                 return (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                     <span className="sr-only">{m.manga_review_target({}, o)}</span>
-                    <bdi>{target?.title || m.subject_value_unlabelled({}, o)}</bdi>
-                    <ResourceIdentifier value={reference} locale={locale} />
+                    {target ? (
+                      <DraftTargetLabel chosen={target} locale={locale} />
+                    ) : (
+                      <>
+                        <bdi>{m.subject_value_unlabelled({}, o)}</bdi>
+                        <ResourceIdentifier label={m.manga_review_target({}, o)} value={reference} locale={locale} />
+                      </>
+                    )}
                   </div>
                 );
               }

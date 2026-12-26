@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { EditorFailure } from './statement-editor-view';
@@ -98,9 +99,6 @@ export function ScreenEpisodeMembership({
             </>
           ) : (
             <>
-              <p className="break-all text-sm">
-                <code>{suggestionId}</code>
-              </p>
               <EditorFailure locale={locale} reason={read.seriesIssue ?? 'unavailable'} />
             </>
           )}
@@ -199,9 +197,7 @@ export function ScreenEpisodeResult({
       {journey.stage === 'unread' && <p>{m.screen_episode_unread({}, o)}</p>}
       {journey.stage === 'unlinked' && <p>{m.screen_episode_unlinked({}, o)}</p>}
       {journey.stage === 'linked' && <p>{m.screen_episode_linked({}, o)}</p>}
-      <p>
-        <code className="break-all text-sm">{journey.id}</code>
-      </p>
+      <ResourceIdentifier value={journey.id} label={m.specialist_identity_subject_id({}, o)} locale={locale} />
       {'reader' in journey && journey.reader.state === 'ready' && (
         <a className={`${actionClassName} inline-flex items-center underline`} href={journey.reader.href}>
           {part === episodeType ? m.screen_episode_open_created({}, o) : m.catalogue_create_open({}, o)}

@@ -1,6 +1,6 @@
 import { SubjectApplicationsEditor } from '../collection-applications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useOperation } from '../../kernel/exposure';
 import type { useSession } from '../../session';
@@ -81,11 +81,16 @@ type PrivateEntryProps = {
 };
 
 export function RichPrivateEntry(props: PrivateEntryProps) {
+  // Bind both grants to one review. A first read issued as the grants arrive must belong to the new visit.
+  const readAllowed = useOperation('library_entry.get');
+  const writeAllowed = useOperation('library_entry.put');
   return (
     <PrivateEntryReview
       key={JSON.stringify([
         props.subject.id,
         props.admitted,
+        readAllowed,
+        writeAllowed,
         props.session.state,
         props.session.state === 'signed-in' ? props.session.subject : null,
         props.session.state === 'signed-in' ? props.session.csrfToken : null,
@@ -93,6 +98,8 @@ export function RichPrivateEntry(props: PrivateEntryProps) {
         props.returnTo,
       ])}
       {...props}
+      admitted={props.admitted && readAllowed}
+      writeAllowed={writeAllowed}
     />
   );
 }
@@ -105,14 +112,13 @@ function PrivateEntryReview({
   entryGuard,
   origin,
   transport = nativeTransport,
-}: PrivateEntryProps) {
-  const readAllowed = useOperation('library_entry.get');
-  const writeAllowed = useOperation('library_entry.put');
+  writeAllowed,
+}: PrivateEntryProps & { writeAllowed: boolean }) {
   const queryClient = useQueryClient();
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const [applicationsOpen, setApplicationsOpen] = useState(false);
-  const enabled = readAllowed && admitted && viewer !== null && csrfToken !== null;
+  const enabled = admitted && viewer !== null && csrfToken !== null;
   const mounted = useRef(true);
   const retired = useRef(false);
   const generation = useRef(0);
@@ -122,9 +128,8 @@ function PrivateEntryReview({
     if (!current.current.origin.isCurrent()) retired.current = true;
     return mounted.current && !retired.current && current.current.enabled;
   };
-  const queryKey = useMemo(
-    () => ['library', 'rich-private-entry', subject.id, viewer, origin.lifetime] as const,
-    [subject.id, viewer, origin.lifetime],
+  const [queryKey] = useState(
+    () => ['library', 'rich-private-entry', subject.id, viewer, origin.lifetime, crypto.randomUUID()] as const,
   );
   const query = useQuery<PrivateEntryReadResult>({
     queryKey,
@@ -189,7 +194,7 @@ function PrivateEntryReview({
   const [sourceSavedObservation, setSourceSavedObservation] = useState<PersonalEntryObservation | null>(null);
   const [sourceConflictRevision, setSourceConflictRevision] = useState<number | null>(null);
   const [privateAuthorityRetired, setPrivateAuthorityRetired] = useState(false);
-  const [retirementKind, setRetirementKind] = useState<'account' | 'entry' | 'exposure' | null>(null);
+  const [retirementKind, setRetirementKind] = useState<'account' | 'entry' | null>(null);
   const sourceBusy = useRef(false);
   const sourceOpener = useRef<HTMLButtonElement | null>(null);
   const sourceHeading = useRef<HTMLHeadingElement>(null);
@@ -284,83 +289,7 @@ function PrivateEntryReview({
     setRetirementKind('account');
   }, [result?.kind]);
 
-  const lastReadExposure = useRef(enabled);
-  useEffect(() => {
-    if (lastReadExposure.current === enabled) return;
-    lastReadExposure.current = enabled;
-    generation.current++;
-    sourceBusy.current = false;
-    setSourceEditor(null);
-    setSourceBaseObservation(null);
-    setSourceCommand(null);
-    setSourceNotice(null);
-    setSourceSavedBody(null);
-    setSourceSavedObservation(null);
-    setSourceConflictRevision(null);
-    setDraft(null);
-    setReview(null);
-    setConfirmation(null);
-    setDeparture(null);
-    setLocalOutcome(null);
-    setSavedAnnotation(null);
-    setAnnotationCommand(null);
-    setAnnotationNotice(null);
-    setRetirementKind('exposure');
-    setPrivateAuthorityRetired(true);
-    if (!enabled) {
-      retired.current = true;
-      queryClient.removeQueries({ queryKey });
-    } else {
-      retired.current = false;
-      void query.refetch().then((fresh) => {
-        if (currentResult() && !fresh.isError && fresh.data?.kind === 'ready') {
-          setPrivateAuthorityRetired(false);
-          setRetirementKind(null);
-        }
-      });
-    }
-  }, [enabled, queryClient, queryKey]);
-
-  const lastWriteExposure = useRef(writeAllowed);
   const sourceOwnerChanged = lastSourceOwner.current !== sourceOwnerKey;
-  const readExposureChanged = lastReadExposure.current !== enabled;
-  const writeExposureChanged = lastWriteExposure.current !== writeAllowed;
-  useEffect(() => {
-    if (lastWriteExposure.current === writeAllowed) return;
-    lastWriteExposure.current = writeAllowed;
-    generation.current++;
-    sourceBusy.current = false;
-    setSourceEditor(null);
-    setSourceBaseObservation(null);
-    setSourceCommand(null);
-    setSourceNotice(null);
-    setSourceSavedBody(null);
-    setSourceSavedObservation(null);
-    setSourceConflictRevision(null);
-    setDraft(null);
-    setReview(null);
-    setConfirmation(null);
-    setDeparture(null);
-    setLocalOutcome(null);
-    setSavedAnnotation(null);
-    setAnnotationCommand(null);
-    setAnnotationNotice(null);
-    setPrivateAuthorityRetired(true);
-    setRetirementKind('exposure');
-    if (!enabled) {
-      retired.current = true;
-      queryClient.removeQueries({ queryKey });
-      return;
-    }
-    retired.current = false;
-    void query.refetch().then((fresh) => {
-      if (currentResult() && !fresh.isError && fresh.data?.kind === 'ready') {
-        setPrivateAuthorityRetired(false);
-        setRetirementKind(null);
-      }
-    });
-  }, [writeAllowed]);
-
   const workingDraft = draft ?? (entry ? draftOf(entry) : { note: '', priority: '' });
   const staleReview = !!(
     entry &&
@@ -787,12 +716,10 @@ function PrivateEntryReview({
   const sourceFactsReady =
     !!entryGuard && !sourceOwnerChanged && !(privateAuthorityRetired && retirementKind === 'entry');
 
-  if ((privateAuthorityRetired && retirementKind !== 'entry') || readExposureChanged || writeExposureChanged) {
+  if (privateAuthorityRetired && retirementKind !== 'entry') {
     return (
       <p role="status" className="mt-4 text-sm text-muted-foreground">
-        {retirementKind === 'exposure' || readExposureChanged || writeExposureChanged
-          ? m.library_rich_entry_source_unavailable()
-          : m.library_rich_entry_signed_out()}
+        {m.library_rich_entry_signed_out()}
       </p>
     );
   }

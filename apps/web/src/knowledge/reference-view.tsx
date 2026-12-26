@@ -1,3 +1,5 @@
+import { privateDocumentLink, referenceAddressLimit } from './reference-paste';
+import { isKnowledgeId } from './private-knowledge';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
 import {
@@ -19,10 +21,16 @@ import { DocumentBody } from '../document-body';
 import { readingHref } from '../conversations/addresses';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
-import { KnowledgeDetails, KnowledgeValue, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeLink } from './workspace';
 import { m } from '../paraglide/messages.js';
 import { referenceCopy } from './reference-copy';
-import { componentReferenceId, visitReferenceNodes, referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
+import {
+  componentReferenceId,
+  visitReferenceNodes,
+  referenceLabel,
+  type KnowledgeReference,
+  type KnowledgeReferenceTarget,
+} from './reference-model';
 import type { ReferenceInspection, ReferenceInspector } from './reference-read';
 import { inspectKnowledgePublicReferenceRequest } from './reference-server';
 import { PrivateSourceComparison } from './public-comparison';
@@ -52,10 +60,7 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
         <dd>{copy.roles[reference.role]}</dd>
       </div>
       {reference.sourceBlockId !== undefined ? (
-        <div>
-          <dt className="font-medium">{copy.sourceBlock}</dt>
-          <dd>{reference.sourceBlockId}</dd>
-        </div>
+        <KnowledgeIdentity locale={locale} label={copy.sourceBlock} value={reference.sourceBlockId} />
       ) : null}
       {target === null ? (
         <div>
@@ -64,9 +69,9 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
       ) : target.kind === 'conversation' ? (
         <>
           <KnowledgeValue label={copy.kind} value={copy.turn} />
-          <KnowledgeValue label={copy.conversationId} value={target.conversationId} exact />
-          <KnowledgeValue label={copy.revisionId} value={target.revisionId} exact />
-          <KnowledgeValue label={copy.messageId} value={target.messageId} exact />
+          <KnowledgeIdentity locale={locale} label={copy.conversationId} value={target.conversationId} />
+          <KnowledgeIdentity locale={locale} label={copy.revisionId} value={target.revisionId} />
+          <KnowledgeIdentity locale={locale} label={copy.messageId} value={target.messageId} />
         </>
       ) : (
         <>
@@ -74,28 +79,20 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
             <dt className="font-medium">{copy.kind}</dt>
             <dd>{target.kind === 'subject' ? copy.subject : target.kind === 'document' ? copy.live : copy.exact}</dd>
           </div>
-          <div>
-            <dt className="font-medium">{target.kind === 'subject' ? copy.subjectId : copy.documentId}</dt>
-            <dd>{target.kind === 'subject' ? target.subjectId : target.documentId}</dd>
-          </div>
-          {target.kind === 'revision' ? (
+          <KnowledgeIdentity
+            locale={locale}
+            label={target.kind === 'subject' ? copy.subjectId : copy.documentId}
+            value={target.kind === 'subject' ? target.subjectId : target.documentId}
+          />
+          {target.kind === 'revision' && (
             <>
-              <div>
-                <dt className="font-medium">{copy.revisionId}</dt>
-                <dd>{target.revisionId}</dd>
-              </div>
-              <div>
-                <dt className="font-medium">{copy.digest}</dt>
-                <dd>{target.sha256}</dd>
-              </div>
-              {target.blockId !== undefined ? (
-                <div>
-                  <dt className="font-medium">{copy.blockId}</dt>
-                  <dd>{target.blockId}</dd>
-                </div>
-              ) : null}
+              <KnowledgeIdentity locale={locale} label={copy.revisionId} value={target.revisionId} />
+              <KnowledgeIdentity locale={locale} label={copy.digest} value={target.sha256} />
+              {target.blockId !== undefined && (
+                <KnowledgeIdentity locale={locale} label={copy.blockId} value={target.blockId} />
+              )}
             </>
-          ) : null}
+          )}
         </>
       )}
     </dl>
@@ -107,7 +104,7 @@ export function KnowledgeReuseProvenance({
   locale,
   openInNewTab = false,
 }: {
-  provenance: KnowledgePublicProvenance;
+  provenance: KnowledgePublicProvenance & { sha256?: string };
   openInNewTab?: boolean;
   locale: string;
 }) {
@@ -122,10 +119,27 @@ export function KnowledgeReuseProvenance({
       <h4 className="text-sm font-medium">{m.knowledge_history_provenance({}, options)}</h4>
       <KnowledgeDetails label={copy.details}>
         <dl className="min-w-0 space-y-2">
-          <KnowledgeValue label={copy.documentId} value={provenance.documentId} exact />
-          <KnowledgeValue label={copy.revisionId} value={provenance.revisionId} exact />
-          <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={provenance.publicationId} exact />
-          <KnowledgeValue label={copy.digest} value={provenance.sourceSha256} exact />
+          <KnowledgeIdentity locale={locale} label={copy.documentId} value={provenance.documentId} />
+          <KnowledgeIdentity locale={locale} label={copy.revisionId} value={provenance.revisionId} />
+          <KnowledgeIdentity
+            locale={locale}
+            label={m.knowledge_publication_identity({}, options)}
+            value={provenance.publicationId}
+          />
+          <KnowledgeIdentity
+            locale={locale}
+            label={m.knowledge_history_source_digest({}, options)}
+            value={provenance.sourceSha256}
+            peers={provenance.sha256 ? [provenance.sha256] : []}
+          />
+          {provenance.sha256 && (
+            <KnowledgeIdentity
+              locale={locale}
+              label={m.knowledge_history_public_digest({}, options)}
+              value={provenance.sha256}
+              peers={[provenance.sourceSha256]}
+            />
+          )}
         </dl>
       </KnowledgeDetails>
       <a
@@ -184,6 +198,7 @@ export function KnowledgeReferenceList({
   locale,
   inspect = publicInspector,
   privateTargets = false,
+  localNotebookId,
   inspectable = true,
   openInNewTab = false,
   embedded = false,
@@ -195,6 +210,7 @@ export function KnowledgeReferenceList({
   locale: string;
   inspect?: ReferenceInspector | undefined;
   privateTargets?: boolean;
+  localNotebookId?: string | undefined;
   inspectable?: boolean;
   openInNewTab?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
@@ -214,7 +230,7 @@ export function KnowledgeReferenceList({
   const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(
     null,
   );
-  const key = JSON.stringify([body, references, locale, privateTargets, inspectable]);
+  const key = JSON.stringify([body, references, locale, privateTargets, localNotebookId, inspectable]);
   const current = useRef({ key: '', generation: 0, active: true, context: null as InspectionContext | null });
   if (current.current.key !== key) {
     current.current.key = key;
@@ -283,6 +299,17 @@ export function KnowledgeReferenceList({
         setWorkspace({ sourceKey: key, context, result: { state: 'unavailable' } });
     }
   }
+  const privateLink =
+    notebookId && typeof window !== 'undefined' ? privateDocumentLink(notebookId.trim(), window.location.origin) : null;
+  const privateAddress =
+    privateLink &&
+    reference?.target &&
+    'documentId' in reference.target &&
+    privateLink.documentId === reference.target.documentId
+      ? privateLink.notebookId
+      : isKnowledgeId(notebookId)
+        ? notebookId
+        : null;
   const blockId = reference?.target?.kind === 'revision' ? reference.target.blockId : undefined;
   function jumpToBlock() {
     const body = inspectedBody.current;
@@ -310,15 +337,20 @@ export function KnowledgeReferenceList({
   );
   return (
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={embedded ? undefined : heading}>
-      {!embedded && <h3 id={heading} className="text-base font-semibold">{copy.title} ({references.length})</h3>}
+      {!embedded && (
+        <h3 id={heading} className="text-base font-semibold">
+          {copy.title} ({references.length})
+        </h3>
+      )}
       <ol className="min-w-0 divide-y divide-border">
         {references.map((item, index) => {
           const href = referenceHref(item, locale);
           const label = referenceLabel(body, item.id);
           const number = index + 1;
-          const marker = places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
-            ? `${places.prefix}-source-${number}`
-            : undefined;
+          const marker =
+            places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
+              ? `${places.prefix}-source-${number}`
+              : undefined;
           return (
             <li
               key={item.id}
@@ -330,14 +362,14 @@ export function KnowledgeReferenceList({
             >
               <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <div id={marker && `${marker}-label`} className="flex items-baseline gap-2">
-                  {(places || privateTargets) && <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">[{number}]</span>}
+                  {(places || privateTargets) && (
+                    <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                      [{number}]
+                    </span>
+                  )}
                   {!href && label && <bdi className="font-medium">{label}</bdi>}
                   {href && (
-                    <a
-                      href={href}
-                      {...linkProps}
-                      className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}
-                    >
+                    <a href={href} {...linkProps} className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}>
                       <bdi>
                         {label || copy.open}
                         {privateTargets && ` · ${m.library_publication_view({}, { locale: locale as never })}`}
@@ -347,11 +379,18 @@ export function KnowledgeReferenceList({
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {copy.roles[item.role]} · {item.target === null ? <span>{copy.unavailable}</span>
-                    : item.target.kind === 'subject' ? copy.subject
-                    : item.target.kind === 'conversation' ? copy.turn
-                    : item.target.kind === 'document' ? copy.live
-                    : copy.exact}
+                  {copy.roles[item.role]} ·{' '}
+                  {item.target === null ? (
+                    <span>{copy.unavailable}</span>
+                  ) : item.target.kind === 'subject' ? (
+                    copy.subject
+                  ) : item.target.kind === 'conversation' ? (
+                    copy.turn
+                  ) : item.target.kind === 'document' ? (
+                    copy.live
+                  ) : (
+                    copy.exact
+                  )}
                 </p>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -410,10 +449,17 @@ export function KnowledgeReferenceList({
             close(event);
           }}
         >
-          <div ref={inspectionHeader} className="sticky top-[var(--shell-rail-top,var(--shell-header-height,0px))] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2">
+          <div
+            ref={inspectionHeader}
+            className="sticky top-[var(--shell-rail-top,var(--shell-header-height,0px))] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2"
+          >
             <span className="text-sm font-medium">
               {(places || privateTargets) && `[${references.findIndex((item) => item.id === reference.id) + 1}] `}
-              {!result ? copy.inspect : activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
+              {!result
+                ? copy.inspect
+                : activeWorkspace?.context.notebookId == null
+                  ? copy.publicMode
+                  : copy.privateMode}
             </span>
             <Button type="button" variant="outline" className={referenceControl} onClick={close}>
               {copy.close}
@@ -423,15 +469,29 @@ export function KnowledgeReferenceList({
             <ReferenceIdentity reference={reference} locale={locale} />
           </KnowledgeDetails>
           {privateTargets && reference.target?.kind !== 'conversation' ? (
-            <KnowledgeDetails label={copy.privateNotebook}>
-              <label htmlFor={notebookField} className="sr-only">
-                {copy.privateNotebook}
+            <KnowledgeDetails label={copy.privateMode}>
+              {localNotebookId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={referenceControl}
+                  onClick={() => {
+                    setNotebookId('');
+                    void read(reference, localNotebookId);
+                  }}
+                >
+                  {m.knowledge_backlinks_current_notebook({}, { locale: locale as never })}
+                </Button>
+              )}
+              <label htmlFor={notebookField} className="block text-sm font-medium">
+                {m.knowledge_reference_privateAddress({}, { locale: locale as never })}
               </label>
               <Input
                 id={notebookField}
                 className={referenceInput}
                 value={notebookId}
-                maxLength={36}
+                maxLength={referenceAddressLimit + 1}
+                autoComplete="off"
                 onChange={(event) => changeNotebook(event.currentTarget.value)}
               />
               <div className="flex flex-wrap gap-3">
@@ -450,8 +510,8 @@ export function KnowledgeReferenceList({
                   type="button"
                   variant="outline"
                   className={referenceControl}
-                  disabled={!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(notebookId)}
-                  onClick={() => void read(reference, notebookId)}
+                  disabled={!privateAddress}
+                  onClick={() => privateAddress && void read(reference, privateAddress)}
                 >
                   {copy.privateMode}
                 </Button>
@@ -545,10 +605,11 @@ export function KnowledgeReferenceList({
 function readingPlaces(document: DocumentSnapshot, references?: readonly KnowledgeReference[]) {
   const markers = new Map<string, number[]>();
   const textBlocks = new Set<string>();
-  if (references?.length) visitReferenceNodes(document.doc, (node) => {
-    if ((node.type === 'paragraph' || node.type === 'heading') && typeof node.attrs?.id === 'string')
-      textBlocks.add(node.attrs.id);
-  });
+  if (references?.length)
+    visitReferenceNodes(document.doc, (node) => {
+      if ((node.type === 'paragraph' || node.type === 'heading') && typeof node.attrs?.id === 'string')
+        textBlocks.add(node.attrs.id);
+    });
   references?.forEach((item, index) => {
     if (!item.sourceBlockId || !textBlocks.has(item.sourceBlockId)) return;
     const group = markers.get(item.sourceBlockId) ?? [];
@@ -570,9 +631,13 @@ function readingPlaces(document: DocumentSnapshot, references?: readonly Knowled
     componentIds.set(id, node.attrs.id);
     end--;
   }
-  const reading = end === content.length ? document : {
-    ...document, doc: { ...doc, content: content.slice(0, end) },
-  };
+  const reading =
+    end === content.length
+      ? document
+      : {
+          ...document,
+          doc: { ...doc, content: content.slice(0, end) },
+        };
   return { markers, componentIds, reading };
 }
 
@@ -609,19 +674,21 @@ export function KnowledgeReferenceBody({
         locale={props.locale}
         {...(visitKey === undefined ? {} : { visitKey })}
         renderImage={renderImage}
-        renderTextBlockEnd={(blockId) => markers.get(blockId)?.map((number) => (
-          <button
-            type="button"
-            key={number}
-            id={`${prefix}-source-${number}`}
-            aria-label={`${copy.title} ${number}`}
-            aria-describedby={`${prefix}-source-${number}-label`}
-            className="ms-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md bg-muted px-1 text-sm font-semibold text-primary tabular-nums hover:underline focus:outline-2 focus:outline-ring"
-            onClick={(event) => moveTo(event.currentTarget.ownerDocument.getElementById(`${prefix}-entry-${number}`))}
-          >
-            [{number}]
-          </button>
-        ))}
+        renderTextBlockEnd={(blockId) =>
+          markers.get(blockId)?.map((number) => (
+            <button
+              type="button"
+              key={number}
+              id={`${prefix}-source-${number}`}
+              aria-label={`${copy.title} ${number}`}
+              aria-describedby={`${prefix}-source-${number}-label`}
+              className="ms-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md bg-muted px-1 text-sm font-semibold text-primary tabular-nums hover:underline focus:outline-2 focus:outline-ring"
+              onClick={(event) => moveTo(event.currentTarget.ownerDocument.getElementById(`${prefix}-entry-${number}`))}
+            >
+              [{number}]
+            </button>
+          ))
+        }
       />
       <KnowledgeReferenceList
         places={{ prefix, markers, componentIds }}

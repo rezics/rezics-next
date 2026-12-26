@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -81,12 +81,7 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
         {m.creator_inspect_references_heading({}, { locale })}
       </NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-4 pb-4 text-sm @min-[30rem]:grid-cols-2 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dt]:font-medium">
-        <div>
-          <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
-          <dd>
-            <ResourceIdentifier value={offer.id} locale={locale} />
-          </dd>
-        </div>
+        <IdentifierDetail label={m.creator_offers_offer_id({}, { locale })} value={offer.id} locale={locale} />
         <div>
           <dt>{m.creator_offers_offer_revision({}, { locale })}</dt>
           <dd>
@@ -121,52 +116,46 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
             <code>{recordedTaxBehavior(offer) ?? m.subject_choice_not_recorded({}, { locale })}</code>
           </dd>
         </div>
-        <div>
-          <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
-          <dd>
-            <ResourceIdentifier value={offer.targetSubjectId} locale={locale} />
-          </dd>
-        </div>
+        <IdentifierDetail
+          label={m.creator_inspect_subject_reference({}, { locale })}
+          value={offer.targetSubjectId}
+          locale={locale}
+        />
         {terms !== null && (
           <>
-            <div>
-              <dt>
-                {terms.delivery === 'fixed-content-edition'
+            <IdentifierDetail
+              label={
+                terms.delivery === 'fixed-content-edition'
                   ? m.creator_offers_edition_locator({}, { locale })
-                  : m.benefit_post_id({}, { locale })}
-              </dt>
-              <dd>
-                <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
-              </dd>
-            </div>
+                  : m.benefit_post_id({}, { locale })
+              }
+              value={[terms.benefit.resource.route, terms.benefit.resource.id].join('/')}
+              locale={locale}
+            />
             {terms.delivery === 'fixed-content-edition' && (
               <>
-                <div>
-                  <dt>{m.creator_inspect_revision_reference({}, { locale })}</dt>
-                  <dd>
-                    <ResourceIdentifier value={terms.benefit.version.revisionId} locale={locale} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.creator_inspect_hash_label({}, { locale })}</dt>
-                  <dd>
-                    <ResourceIdentifier value={terms.benefit.version.sha256} locale={locale} />
-                  </dd>
-                </div>
+                <IdentifierDetail
+                  label={m.creator_inspect_revision_reference({}, { locale })}
+                  value={terms.benefit.version.revisionId}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.creator_inspect_hash_label({}, { locale })}
+                  value={terms.benefit.version.sha256}
+                  locale={locale}
+                />
               </>
             )}
-            <div>
-              <dt>{m.creator_inspect_sale_reference({}, { locale })}</dt>
-              <dd>
-                <ResourceIdentifier value={terms.saleTermsReference} locale={locale} />
-              </dd>
-            </div>
-            <div>
-              <dt>{m.creator_inspect_creator_reference({}, { locale })}</dt>
-              <dd>
-                <ResourceIdentifier value={terms.creatorAccountId} locale={locale} />
-              </dd>
-            </div>
+            <IdentifierDetail
+              label={m.creator_inspect_sale_reference({}, { locale })}
+              value={terms.saleTermsReference}
+              locale={locale}
+            />
+            <IdentifierDetail
+              label={m.creator_inspect_creator_reference({}, { locale })}
+              value={terms.creatorAccountId}
+              locale={locale}
+            />
             <div>
               <dt>{m.creator_inspect_action_reference({}, { locale })}</dt>
               <dd>

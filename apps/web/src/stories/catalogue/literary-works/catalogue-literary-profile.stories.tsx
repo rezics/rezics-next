@@ -178,6 +178,26 @@ export const Create: Story = {
   ),
 };
 export const CurrentBook: Story = { args: { editing: true } };
+export const AddMissingField: Story = {
+  args: { editing: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const property = 'schema:inLanguage';
+    const name = pickText(literaryRelease.properties[property]!.labels, getLocale()).text;
+    const picker = await canvas.findByText(m.facts_add_field(), { selector: 'summary' });
+    await expect(canvas.queryByRole('region', { name })).toBeNull();
+    await userEvent.click(picker);
+    const filter = within(picker.closest('details')!).getByRole('searchbox');
+    await userEvent.type(filter, property + '{Enter}');
+    const language = within(await canvas.findByRole('region', { name }));
+    await expect(language.getByRole('heading', { level: 3, name })).toHaveFocus();
+    await expect(language.getByText(m.facts_private())).toBeVisible();
+    const remove = m.album_remove_draft({ field: name });
+    await userEvent.click(language.getByRole('button', { name: remove }));
+    await userEvent.click(language.getByRole('button', { name: remove }));
+    await expect(language.getByRole('button', { name: m.facts_edit_field() })).toHaveFocus();
+  },
+};
 export const CurrentBookSeries: Story = { args: { editing: true, type: 'schema:BookSeries' } };
 export const CreateOriginalLanguageWork: Story = {
   ...Create,

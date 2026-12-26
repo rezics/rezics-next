@@ -56,6 +56,8 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     statistics: [
       {
         source: 'vndb',
+        sourceRecordId: 'v4',
+        observation: { kind: 'unversioned', digest: 'ab'.repeat(32) },
         mean: 84,
         scale: { min: 1, max: 100 },
         count: 50,
@@ -132,6 +134,8 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       ])
         expect(imported.textContent).toContain(text);
       const rights = await openResourceDetails(imported, m.rating_source_details({}, options));
+      expect(rights.textContent).toContain(m.subject_classification_source_record({ record: 'v4' }, options));
+      expect(rights.querySelector('button code')?.textContent).toBe('ab'.repeat(32));
       expect(rights.textContent).toContain(m.rating_import_licence({ licence: data.statistics[0]!.licence! }, options));
       expect(rights.textContent).toContain(
         m.rating_import_attribution({ attribution: data.statistics[0]!.attribution! }, options),

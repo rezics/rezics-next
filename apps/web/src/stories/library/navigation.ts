@@ -24,3 +24,20 @@ export async function libraryShortcuts(canvas: HTMLElement, current: string) {
     return rail;
   });
 }
+
+export async function openShelfView(canvas: HTMLElement) {
+  const trigger = await within(canvas).findByRole('button', { name: m.library_shelf_tools() });
+  await userEvent.click(trigger);
+  const dialog = await within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_shelf_tools() });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
+}
+
+export async function chooseShelfView(canvas: HTMLElement, label: string) {
+  const view = await openShelfView(canvas);
+  const choice = view.getByRole('button', { name: label });
+  await userEvent.click(choice);
+  await waitFor(() => expect(choice).toHaveAttribute('aria-pressed', 'true'));
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(within(canvas).getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+}

@@ -1,3 +1,4 @@
+import { RevisionReference } from './version-reference';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -286,7 +287,11 @@ export function BookOrganizationCanvas({
       {row ? <p className="studio-help">{rowLabel(row, outline!)}</p> : null}
       {row?.placement.target.kind === 'chapter' ? (
         <p className="studio-help studio-break">
-          {m.studio_book_pinned_version({ revision: row.placement.target.document.revisionId }, { locale })}
+          <RevisionReference
+            message={m.studio_book_pinned_version}
+            value={row.placement.target.document.revisionId}
+            locale={locale}
+          />
         </p>
       ) : null}
       {unavailable ? <p role="alert">{m.studio_book_outline_unavailable({}, { locale })}</p> : null}

@@ -1,5 +1,6 @@
 import type { ShelfPreferences, ShelfPreferenceSort, ShelfPreferenceTab } from './settings-contract';
 import {
+  shelfAddressKeys,
   shelfColumns,
   shelfDisplay,
   shelfSort,
@@ -210,21 +211,8 @@ export function replaceShelfAddress(
   next: ShelfPresentationIntent,
 ): Record<string, unknown> {
   const result = { ...previous };
-  const addressKeys = [
-    'titlePrefix',
-    'type',
-    'state',
-    'label',
-    'orderBy',
-    'direction',
-    'layout',
-    'size',
-    'columns',
-    'cursor',
-    'page',
-  ] as const;
-  for (const key of addressKeys) delete result[key];
-  for (const key of addressKeys) {
+  for (const key of shelfAddressKeys) delete result[key];
+  for (const key of shelfAddressKeys) {
     const value = next[key];
     if (typeof value === 'string') result[key] = value;
   }

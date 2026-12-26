@@ -235,10 +235,11 @@ A Book, a game, a Series, a Post, a Thread, a Realm, a Zone, a public Conversati
 occupy the same list. The [resource contract](architecture.md#reusing-the-common-index) determines the native
 target. A Post can refer to any number of Subjects, including none. Its membership is independent of its topics.
 
-**Save** ensures one private membership in the reader's built-in Favorites for that exact resource. Saving a
-reply and saving its discussion are independent choices. **Saved** indicates membership in Favorites only.
-Repeating a Save keeps its position, audience and note. Selecting **Saved** removes the membership. If it has a
-private note, confirm before deleting both. Curated occurrences stay intact. An owner can share an individual save from Favorites or
+**Save link** ensures one membership in the reader's built-in Favorites for that exact resource. Saving a
+reply and saving its discussion are independent choices. **Link saved** indicates membership in Favorites only.
+New links start private. Saving again keeps the position, audience and note. **Remove saved link** removes
+the membership. If it has a private note, confirm before deleting both. Curated occurrences stay intact.
+An owner can share an individual save from Favorites or
 Record visibility. **Copy link** places the current resource address on the clipboard. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
 controls private membership, disclosure and removal.
 
@@ -1427,11 +1428,17 @@ The consumption diary remains independent.
 
 ## Personal shelf ordering
 
-The private header searches tracked entries by the beginning of the prepared title in the current language.
-Keep state, Type, display and direction. Submit starts the first title-ordered window. During a lookup, the sort control
-reverses title order. Clearing resumes normal shelf defaults within those filters. Browser Back retains the private
-address. Keep terms out of global search, saved rules and sign-in or account-switch destinations. Label assignment
-and asset views have independent populations. See the [prefix contract](../services/kernel/src/library/shelf-contract.md#native-title-order).
+In the private shelf header, **Title contains** finds a remembered fragment anywhere in the selected
+title across all pages of tracked entries. For example, `Cat` finds *I Am a Cat*. Choose **Title starts
+with** for a prefix. Both use the current language selection. A miss keeps the term, matching rule and
+filters visible and describes the scope checked. Unavailable or incomplete title data offers recovery.
+Label assignments and assets have independent populations.
+
+Keep state, Type, display and the current title direction. Changing the term, rule, state or Type starts
+the first matching window. During a lookup the sort control reverses title order. Clearing the term
+resumes normal shelf defaults within those filters. Browser Back retains the private address. Keep terms
+out of global search, saved rules and sign-in or account-switch destinations. See the
+[native title contract](../services/kernel/src/library/shelf-contract.md#native-title-order).
 
 The personal shelf reads one native FULL page of twenty entries. Priority and localized title orders use the native
 sort and opaque continuation; Web preserves the returned row order and never derives title keys from displayed labels.

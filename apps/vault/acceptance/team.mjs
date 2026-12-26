@@ -46,10 +46,12 @@ await fixture(async (ctx) => {
   assert.ok(id);
   await click(a, 'Access and activity');
   async function share(scope, { write, history } = {}) {
-    await field(a, 'Recipient profile ID').fill(id);
+    const known = field(a, 'Recipient');
+    if (await known.isVisible()) await known.selectOption(id);
+    else await field(a, 'Recipient profile ID').fill(id);
     await a
       .locator('select')
-      .filter({ has: a.locator('option', { hasText: 'Entire vault' }) })
+      .filter({ has: a.locator('option', { hasText: /^Entire vault$/ }) })
       .selectOption({ label: scope });
     if (write) await a.getByRole('checkbox', { name: 'Allow editing' }).click();
     if (history) await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();

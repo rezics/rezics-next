@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useState, type ComponentProps } from 'react';
@@ -103,8 +104,8 @@ const captionHistory: QuestionManagementHistoryRead = {
           id: page.viewer.accountId,
           kind: 'actor',
           state: 'active',
-          handle: null,
-          displayName: null,
+          handle: 'mira',
+          displayName: 'Mira Okabe',
           automated: false,
           operatorId: null,
         },
@@ -231,6 +232,8 @@ export const CaptionHistory: Story = {
     const canvas = within(canvasElement);
     const history = within(await canvas.findByRole('region', { name: m.realm_question_caption_history() }));
     await expect(history.getByText('Translation accuracy')).toBeVisible();
+    await expect(history.getByText('Mira Okabe @mira')).toBeVisible();
+    await expect(history.queryByText(page.viewer.accountId)).toBeNull();
     await expect(history.getByText('Translation clarity')).toBeVisible();
     const back = canvas.getByRole('button', { name: m.rwcriteria_back_to_definition() });
     await expect(back).toHaveAccessibleDescription('Translation clarity');
@@ -417,16 +420,21 @@ function DirectoryStory() {
   const router = useRouter();
   const search = useRouterState({ select: (state) => state.location.search as { selectedQuestionId?: string } });
   const selected = search.selectedQuestionId === activeId ? activePage.selected : null;
-  const directory = { ratingQuestions: [...page.directory.ratingQuestions, longQuestion], next: null };
-  const exact =
-    search.selectedQuestionId === longQuestion.id
-      ? {
-          question: longQuestion,
-          readback: `/v1/rating-questions/${longQuestion.id}`,
-          history: `/v1/rating-questions/${longQuestion.id}/labels`,
-          actions: { caption: null, lifecycle: null },
-        }
-      : selected;
+  const alternate = {
+    ...page.directory.ratingQuestions[0]!,
+    id: '019a1b2c-3d4e-7f00-8a00-5ab1ec702104',
+    meaning: 'Judge technical terms against the original.',
+  };
+  const directory = { ratingQuestions: [...page.directory.ratingQuestions, alternate, longQuestion], next: null };
+  const other = [alternate, longQuestion].find((item) => item.id === search.selectedQuestionId);
+  const exact = other
+    ? {
+        question: other,
+        readback: `/v1/rating-questions/${other.id}`,
+        history: `/v1/rating-questions/${other.id}/labels`,
+        actions: { caption: null, lifecycle: null },
+      }
+    : selected;
   return (
     <QuestionManagementContent
       key={exact?.question.id ?? 'directory'}
@@ -454,11 +462,18 @@ export const DirectoryToDefinition: Story = {
     await expect(
       await canvas.findByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_publishing()}` }),
     ).toHaveAttribute('href', expect.stringContaining(`/realms/${realmId}/manage?section=publishing`));
-    const row = await canvas.findByRole('button', { name: /Translation accuracy/ });
+    const rows = await canvas.findAllByRole('button', { name: /Translation accuracy/ });
+    await expect(rows).toHaveLength(2);
+    const row = rows[0]!;
+    await expect(row).toHaveTextContent(shortenIdentifier(activeId));
     row.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { name: 'Translation accuracy' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /Translation accuracy/ })).toHaveAttribute('aria-current', 'page');
+    const heading = await canvas.findByRole('heading', { name: /Translation accuracy/ });
+    await expect(within(heading).getByText(shortenIdentifier(activeId))).toBeVisible();
+    await expect(canvas.getAllByRole('button', { name: /Translation accuracy/ })[0]).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     await expect(canvas.getByRole('button', { name: m.realm_question_retire() })).toBeVisible();
   },
 };

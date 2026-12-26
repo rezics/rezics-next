@@ -18,7 +18,7 @@ test('production browser membership read bounds ignored cancellation and preserv
     const [org, account] = [1, 2].map(n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'));
     const cursor = 'opaque/+cursor=';
     const ready = { kind: 'ready', organizationId: org,
-      viewer: { accountId: account, role: 'owner', leave: 'unavailable' },
+      organization: { handle: 'north-pier', displayName: 'North Pier Press' }, viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'unavailable' },
       members: { state: 'ready', holders: [], next: null } };
     const timer = spyOn(globalThis, 'setTimeout');
     const caller = new AbortController(); caller.abort();
@@ -79,7 +79,7 @@ test('installed roster phases and selected receiving bound native streams before
     const [org, account, reservationId] = [1,2,3].map(n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0'));
     let calls = []; let mode = 'ready'; let cancel;
     const selected = { organizationId: org, memberAccountId: account, membership: { role: 'member', reservationId } };
-    const page = { organizationId: org, viewer: { accountId: account, role: 'owner', leave: 'allowed' },
+    const page = { organizationId: org, organization: { handle: 'north-pier', displayName: 'North Pier Press' }, viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'allowed' },
       members: { state: 'ready', items: [], next: 'é' } };
     globalThis.fetch = async (url, init) => {
       calls.push({ url: String(url), init });

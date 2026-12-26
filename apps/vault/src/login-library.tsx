@@ -1,3 +1,4 @@
+import { ChoiceHint, searchPrefixes } from './references';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, GitMerge, KeyRound, Users } from 'lucide-react';
 import type { Entry, State, View } from '@rezics/vault';
@@ -59,14 +60,26 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
       const login = versions.length === 1 ? website(visible[0]!, methods) : undefined;
       const denied = !!login?.site && blockedSites.has(login.site);
       const missing = login?.missing;
+      const keys = new Set<string>();
       const labels = visible.map(({ value }) => {
         const site = itemAddress(value);
         const path = folderPath(org, org.places.get(item)?.folder)
           .map((row) => row.title)
           .join(' / ');
-        const identity = [value.title, value.username, site, view.name, path, readOnly, audience.readers];
+        const identity = [
+          value.title,
+          value.username,
+          site,
+          view.name,
+          path,
+          readOnly,
+          audience.readers,
+          missing,
+          denied,
+          versions.length > 1,
+        ];
         const key = JSON.stringify(identity);
-        occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+        keys.add(key);
         const words = [
           value.title,
           value.username,
@@ -90,6 +103,7 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           .toLocaleLowerCase();
         return { title: value.title, username: value.username, site, path, words, key };
       });
+      for (const key of keys) occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
       return [
         {
           vault,
@@ -106,7 +120,18 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
       ];
     });
   });
-  return { rows, occurrences, sources, incompleteCount: rows.filter((row) => row.missing).length };
+  const itemPrefixes = searchPrefixes(
+    rows.filter((row) => row.labels.some((label) => (occurrences.get(label.key) ?? 0) > 1)).map((row) => row.item),
+  );
+  const vaultPrefixes = searchPrefixes(vaults.map((view) => view.directory.id));
+  return {
+    rows,
+    occurrences,
+    sources,
+    itemPrefixes,
+    vaultPrefixes,
+    incompleteCount: rows.filter((row) => row.missing).length,
+  };
 }
 
 function WebsiteHelp({ platform }: { platform: 'android' | 'desktop' }) {
@@ -178,7 +203,7 @@ export function LoginLibrary({
   const exceptions = siteControls ? state.siteExceptions : undefined;
   const list = useItemList(24);
   const [review, setReview] = useState(false);
-  const { rows, occurrences, sources, incompleteCount } = useMemo(
+  const { rows, occurrences, sources, itemPrefixes, vaultPrefixes, incompleteCount } = useMemo(
     () => library(state.vaults, profile, exceptions),
     [state.vaults, profile, exceptions],
   );
@@ -341,15 +366,10 @@ export function LoginLibrary({
                             {!!row.methods.length && ' · ' + row.methods.join(' · ')}
                           </span>
                           {(occurrences.get(row.key) ?? 0) > 1 && (
-                            <span>
-                              Item ID · <bdi>{row.item}</bdi>
-                              {(sources.get(row.name) ?? 0) > 1 && (
-                                <>
-                                  {' '}
-                                  · Vault ID <bdi>{row.vault}</bdi>
-                                </>
-                              )}
-                            </span>
+                            <ChoiceHint
+                              item={itemPrefixes.get(row.item)}
+                              vault={(sources.get(row.name) ?? 0) > 1 ? vaultPrefixes.get(row.vault) : undefined}
+                            />
                           )}
                         </span>
                       </span>

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -302,16 +303,16 @@ test('Reports and Appeals compose complete, independently labelled case frames a
     expect(first.querySelector('textarea')?.getAttribute('maxlength')).toBe('1024');
     const reviewForm = first.querySelector('form')!;
     expect(reviewForm).not.toBeNull();
-    expect(reviewForm.textContent).toContain(reportRows[0]!.target.id);
-    expect(reviewForm.textContent).toContain(reportRows[0]!.id);
-    expect(reviewForm.textContent).toContain(reportId(55));
-    expect(reviewForm.textContent).not.toContain(reportRows[0]!.revisionId!);
+    expect(reviewForm.textContent).toContain(shortenIdentifier(reportRows[0]!.target.id));
+    expect(reviewForm.textContent).not.toContain(shortenIdentifier(reportRows[0]!.id));
+    expect(reviewForm.textContent).toContain(shortenIdentifier(reportId(55)));
+    expect(reviewForm.textContent).not.toContain(shortenIdentifier(reportRows[0]!.revisionId!));
     expect(reviewForm.textContent).toContain(m.moderation_queue_reason_hint());
     expect(
       sourceLink!.compareDocumentPosition(reviewForm) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
     const targetOperand = [...reviewForm.querySelectorAll('code')].find(
-      (item) => item.textContent === reportRows[0]!.target.id,
+      (item) => item.textContent === shortenIdentifier(reportRows[0]!.target.id),
     )!;
     expect(
       targetOperand.compareDocumentPosition(reviewForm.querySelector('button[type="submit"]')!) &

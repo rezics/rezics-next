@@ -1,3 +1,4 @@
+import { ReleaseChoices } from '../open-source-market/release-choices';
 import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { projectReleaseHref } from '../open-source-market/project-release-data';
 import { m } from '../paraglide/messages.js';
@@ -50,11 +51,20 @@ export function PathLanding({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <PathLink label={address.path} href={href} />
-          <ResourceIdentifier value={target.id} />
+          <ResourceIdentifier
+            label={familyName(target.family)}
+            full={data.kind === 'plugin' || data.kind === 'package'}
+            value={target.id}
+          />
         </div>
         {data.kind === 'plugin' && (
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            {m.paths_namespace()} <ResourceIdentifier value={binding.namespaceId} />
+            {m.paths_namespace()}{' '}
+            {data.namespace ? (
+              <bdi>{data.namespace}</bdi>
+            ) : (
+              <ResourceIdentifier value={binding.namespaceId} label={m.paths_namespace()} />
+            )}
           </p>
         )}
       </header>
@@ -68,7 +78,7 @@ export function PathLanding({
                   label={item.path}
                   href={root ? pathHref(locale, root + '/' + item.path) : pathHref(locale, item.path, item.namespaceId)}
                 />
-                <TargetIdentity target={item.target} />
+                <TargetIdentity target={item.target} bindings={data.bindings.items} />
               </li>
             ))}
           </ul>
@@ -92,23 +102,16 @@ export function PathLanding({
             </a>
           )}
           <h2 className={headingClass}>{m.feeds_releases()}</h2>
-          <ul className="divide-y">
-            {data.releases.map((release) => (
-              <li key={release.id} className="flex flex-wrap items-center gap-3 py-2">
-                {subject && data.project.kind === 'native-game' ? (
-                  <a
-                    className={linkClass}
-                    href={projectReleaseHref(subject, { packageId: target.id, releaseId: release.id })}
-                  >
-                    {release.version}
-                  </a>
-                ) : (
-                  <span>{release.version}</span>
-                )}
-                <ResourceIdentifier value={release.id} />
-              </li>
-            ))}
-          </ul>
+          <ReleaseChoices
+            items={data.releases.map(({ id, version }) => ({
+              id,
+              version,
+              href:
+                subject && data.project.kind === 'native-game'
+                  ? projectReleaseHref(subject, { packageId: target.id, releaseId: id })
+                  : undefined,
+            }))}
+          />
           {!data.releases.length && <p role="status">{m.paths_no_matches()}</p>}
           <PageLinks after={after} next={data.next} href={pageHref} />
         </section>

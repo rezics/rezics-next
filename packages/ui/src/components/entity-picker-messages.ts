@@ -6,6 +6,7 @@ const en = {
   retry: 'Try again',
   remove: 'Remove {title}',
   selected: 'Selected',
+  reference: { copy: 'Copy full ID', copied: 'Copied', failed: 'Copy failed. Select the ID to copy it manually.' },
 };
 
 export type EntityPickerMessages = typeof en;
@@ -24,6 +25,7 @@ export const entityPickerMessages: Record<
     retry: '重試',
     remove: '移除{title}',
     selected: '已選取',
+    reference: { copy: '複製完整 ID', copied: '已複製', failed: '複製失敗，請選取下方的 ID 手動複製。' },
   },
   'zh-Hans': {
     hint: '输入文字以搜索。',
@@ -33,6 +35,7 @@ export const entityPickerMessages: Record<
     retry: '重试',
     remove: '移除{title}',
     selected: '已选择',
+    reference: { copy: '复制完整 ID', copied: '已复制', failed: '复制失败，请选中下方的 ID 手动复制。' },
   },
   ja: {
     hint: '文字を入力して検索します。',
@@ -42,6 +45,11 @@ export const entityPickerMessages: Record<
     retry: '再試行',
     remove: '{title}を削除',
     selected: '選択済み',
+    reference: {
+      copy: 'ID をすべてコピー',
+      copied: 'コピーしました',
+      failed: 'コピーできませんでした。下の ID を選択してコピーしてください。',
+    },
   },
   ko: {
     hint: '검색어를 입력하세요.',
@@ -51,6 +59,11 @@ export const entityPickerMessages: Record<
     retry: '다시 시도',
     remove: '{title} 삭제',
     selected: '선택됨',
+    reference: {
+      copy: '전체 ID 복사',
+      copied: '복사됨',
+      failed: '복사하지 못했습니다. 아래 ID를 선택해 직접 복사하세요.',
+    },
   },
   de: {
     hint: 'Zum Suchen tippen.',
@@ -60,6 +73,11 @@ export const entityPickerMessages: Record<
     retry: 'Erneut versuchen',
     remove: '{title} entfernen',
     selected: 'Ausgewählt',
+    reference: {
+      copy: 'Vollständige ID kopieren',
+      copied: 'Kopiert',
+      failed: 'Kopieren fehlgeschlagen. Wähle die ID aus, um sie manuell zu kopieren.',
+    },
   },
   fr: {
     hint: 'Saisissez du texte pour chercher.',
@@ -69,6 +87,11 @@ export const entityPickerMessages: Record<
     retry: 'Réessayer',
     remove: 'Retirer {title}',
     selected: 'Sélection',
+    reference: {
+      copy: 'Copier l’identifiant complet',
+      copied: 'Copié',
+      failed: 'Échec de la copie. Sélectionnez l’identifiant pour le copier manuellement.',
+    },
   },
   es: {
     hint: 'Escribe para buscar.',
@@ -78,5 +101,10 @@ export const entityPickerMessages: Record<
     retry: 'Reintentar',
     remove: 'Quitar {title}',
     selected: 'Seleccionados',
+    reference: {
+      copy: 'Copiar ID completo',
+      copied: 'Copiado',
+      failed: 'No se pudo copiar. Selecciona el ID para copiarlo manualmente.',
+    },
   },
 };

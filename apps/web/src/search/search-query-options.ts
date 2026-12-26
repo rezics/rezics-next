@@ -120,3 +120,17 @@ export function searchQueryOptions(
     },
   });
 }
+
+/** One native window of up to three results. Previews never continue or fill gaps. */
+export function searchPreviewOptions(locale: string, request: SearchLoaderDeps, reader?: string) {
+  return {
+    ...searchQueryOptions(
+      locale,
+      request,
+      reader,
+      [...searchApplication.queryKey(locale, request, reader), 'preview'],
+      { panel: 'preview' },
+    ),
+    gcTime: 0,
+  };
+}

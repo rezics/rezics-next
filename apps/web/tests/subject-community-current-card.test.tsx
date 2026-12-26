@@ -212,7 +212,10 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
               m.subject_community_recorded_scale({ min: '0', max: '20', step: '2' }),
             );
             expect(citation.textContent).toContain(m.discussion_provenance_details_rating_units({ units: '0' }));
-            expect(citation.textContent).toContain(original);
+            expect(citation.textContent).toContain('Original subject');
+            const comparison = citation.querySelector('[data-slot="community-original-target"]')!;
+            expect(comparison.textContent).toContain('01a1…000099');
+            expect(comparison.querySelectorAll('button')).toHaveLength(2);
             const summary = citation.querySelector('summary')!;
             summary.click();
             expect(citation.querySelector('details')?.open).toBe(true);

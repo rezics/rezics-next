@@ -33,6 +33,10 @@ export function CorrectionFieldVisit({ children }: { children: ReactNode }) {
   return <FieldVisit.Provider value={visit}>{children}</FieldVisit.Provider>;
 }
 
+export function useCorrectionFieldTarget() {
+  return useContext(FieldVisit)?.id;
+}
+
 export function useCorrectionFieldReturn(row: RefObject<HTMLElement | null>, property: string, visible: boolean) {
   return useCorrectionReturn(row, correctionFieldId(property), visible);
 }

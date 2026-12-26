@@ -14,7 +14,15 @@ import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
 import { LoanControls } from './loan-controls';
-import { LoanFacts, LoanIdentity, LoanReferences, loanButton, loanQuiet, type LoanItem } from './loan-reading';
+import {
+  LoanFacts,
+  LoanIdentity,
+  LoanReferences,
+  loanPeers,
+  loanButton,
+  loanQuiet,
+  type LoanItem,
+} from './loan-reading';
 import { CalendarDayField } from './calendar-day-field';
 export type { LoansOrigin } from './loan-intent';
 
@@ -150,6 +158,7 @@ export function LoansPage({
     originating.isCurrent('copy.create');
   const firstSearch = loansFirstSearch(address);
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
+  const peers = loanPeers(page.items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
   const copyReturnSearch = {
     loanFilter: address.filter,
@@ -248,6 +257,7 @@ export function LoansPage({
                 ) : (
                   <LoanIdentity
                     item={item}
+                    peers={peers.get(item.loan.id)}
                     reviewed={selected?.item === item && selected.expanded && originating.isCurrent('copy.get')}
                     id={`${listId}-identity-${index}`}
                   />

@@ -10,7 +10,7 @@ type NativeReader = (input: RealmMembersReadInput) => Promise<NativeRealmMembers
 
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function browserRealmMembersSource(viewerId: string | null | undefined, csrfToken: string | null) {
-  return nativeRealmMembersSource(
+  const source = nativeRealmMembersSource(
     viewerId,
     async (data) =>
       csrfToken
@@ -25,6 +25,16 @@ export function browserRealmMembersSource(viewerId: string | null | undefined, c
       });
     },
   );
+  return {
+    ...source,
+    async findAccountId(handle: string, signal: AbortSignal) {
+      if (!viewerId || !csrfToken || signal.aborted) return null;
+      const { findAccountChoice } = await import('../../accounts/account-choice');
+      signal.throwIfAborted();
+      const account = await findAccountChoice({ data: { viewer: viewerId, input: '@' + handle }, signal });
+      return account?.id ?? null;
+    },
+  } satisfies RealmMembersSource;
 }
 
 function pageFailure(read: Exclude<NativeRealmMembersRead, { kind: 'ready' }>): MemberPageRead {

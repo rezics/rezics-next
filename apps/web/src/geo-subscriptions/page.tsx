@@ -1,3 +1,6 @@
+import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { ResourceIdentifier } from '../resource-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -10,7 +13,7 @@ import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'luc
 import { hasAreaBoundary, pointForDirections } from '../features/geography/model';
 import { useGeoAdmission } from '../features/geography/admission';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { AreaPicker, CenterPicker, type AreaMatch, type AreaQuery } from './area-picker';
+import { AreaPicker, CenterPicker, type AreaMatch, type AreaLookup, type AreaQuery } from './area-picker';
 import { createGeoReaderPort, readGeoPlacements } from '../features/geography/transport';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
@@ -66,6 +69,34 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
   });
 }
 
+function areaPeers(id: string, matches: Map<string, AreaMatch> | undefined) {
+  return (
+    matches &&
+    identityPeers(
+      [...matches.values()],
+      (area) => area.id,
+      (area) => [area.title],
+    ).get(id)
+  );
+}
+
+function AreaIdentity({
+  id,
+  name,
+  peers,
+}: {
+  id: string;
+  name?: string | undefined;
+  peers?: readonly string[] | undefined;
+}) {
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+      <bdi className="wrap-anywhere">{name || m.geo_subscription_fixed_area()}</bdi>
+      {(!name || peers) && <ResourceIdentifier value={id} peers={peers} label={m.geo_subscription_fixed_area()} />}
+    </span>
+  );
+}
+
 function ConditionSummary({
   condition,
   matches,
@@ -75,10 +106,15 @@ function ConditionSummary({
 }) {
   return (
     <span className="block font-medium text-foreground">
-      {condition.kind === 'area'
-        ? matches?.get(condition.areaSubjectId)?.title || conditionLabel(condition)
-        : conditionLabel(condition)}
-      {condition.kind === 'area' && <code className="block break-all">{condition.areaSubjectId}</code>}
+      {condition.kind === 'area' ? (
+        <AreaIdentity
+          id={condition.areaSubjectId}
+          name={matches?.get(condition.areaSubjectId)?.title}
+          peers={areaPeers(condition.areaSubjectId, matches)}
+        />
+      ) : (
+        conditionLabel(condition)
+      )}
     </span>
   );
 }
@@ -87,23 +123,35 @@ type Draft = { kind: 'create'; area?: string } | { kind: 'edit'; record: GeoSubs
 
 function AreaReturn({
   area,
-  name,
+  matches,
   inline = false,
   original = true,
 }: {
   area: string;
-  name: string;
+  matches: Map<string, AreaMatch> | undefined;
   inline?: boolean;
   original?: boolean;
 }) {
   const description = useId();
+  const name = matches?.get(area)?.title;
+  const peers = areaPeers(area, matches);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <div id={description} className={inline ? 'sr-only' : 'min-w-0 flex-1 basis-48'}>
         <span className="block text-muted-foreground">
           {original ? m.rwgeoorigin_area() : m.geo_subscription_fixed_area()}
         </span>
-        <bdi className="text-base font-semibold">{name}</bdi>
+        <span className="text-base font-semibold">
+          {inline ? (
+            name && !peers ? (
+              name
+            ) : (
+              shortenIdentifier(area, peers)
+            )
+          ) : (
+            <AreaIdentity id={area} name={name} peers={peers} />
+          )}
+        </span>
       </div>
       <Link
         to="/geography"
@@ -122,6 +170,7 @@ function AreaReturn({
 function ConditionEditor({
   draft,
   query,
+  lookup,
   matches,
   rejected,
   onChangeDraft,
@@ -132,6 +181,7 @@ function ConditionEditor({
 }: {
   draft: Draft;
   query: AreaQuery | undefined;
+  lookup: AreaLookup;
   rejected: boolean;
   onChangeDraft: () => void;
   matches: Map<string, AreaMatch> | undefined;
@@ -147,7 +197,7 @@ function ConditionEditor({
   const areaId = draft.kind === 'create' ? draft.area : original?.kind === 'area' ? original.areaSubjectId : undefined;
   const [area, setArea] = useState(areaId ?? '');
   const [choice, setChoice] = useState<AreaMatch>();
-  const [mode, setMode] = useState<'search' | 'id' | 'selected'>(areaId ? 'selected' : 'search');
+  const [mode, setMode] = useState<'search' | 'selected'>(areaId ? 'selected' : 'search');
   const searching = mode === 'search' && !!query;
   const selected = mode === 'selected';
   const areaFields = useRef<HTMLFieldSetElement>(null);
@@ -157,7 +207,8 @@ function ConditionEditor({
     moveFocus.current = false;
     areaFields.current?.querySelector<HTMLElement>('h3, input')?.focus();
   }, [searching, selected]);
-  const match = matches?.get(area.trim()) ?? (query && choice?.id === area.trim() ? choice : undefined);
+  // A newly chosen point cannot be promoted to a boundary by the inventory's earlier placement read.
+  const match = query && choice?.id === area ? choice : matches?.get(area);
   const label = match?.title;
   const unavailable = kind === 'area' && !searching && (rejected || match?.boundary === false);
   const radius = original?.kind === 'radius' ? original : undefined;
@@ -182,10 +233,12 @@ function ConditionEditor({
     onChangeDraft();
   }
 
-  function changeMode(next: 'search' | 'id') {
+  function changeArea() {
     moveFocus.current = true;
     onChangeDraft();
-    setMode(next);
+    setMode('search');
+    setArea('');
+    setChoice(undefined);
     setInvalid(false);
   }
 
@@ -193,9 +246,10 @@ function ConditionEditor({
     event.preventDefault();
     if (disabled || stale || choosing || unavailable) return;
     const values = new FormData(event.currentTarget);
+    const exact = pollSubjectLookup(area, location.origin);
     const condition =
       kind === 'area'
-        ? { kind, areaSubjectId: area.trim() }
+        ? { kind, areaSubjectId: exact.kind === 'exact' ? exact.subjectId : '' }
         : {
             kind,
             center: [Number(values.get('longitude')), Number(values.get('latitude'))],
@@ -236,6 +290,7 @@ function ConditionEditor({
         >
           {searching ? (
             <AreaPicker
+              lookup={lookup}
               query={query}
               disabled={disabled || stale || kind !== 'area'}
               onSelect={(selected) => {
@@ -252,55 +307,34 @@ function ConditionEditor({
               <MapPinIcon aria-hidden="true" className="mt-1 size-5 shrink-0" />
               <div className="min-w-0">
                 <h3 tabIndex={-1} className="scroll-mt-24 text-lg font-semibold wrap-anywhere">
-                  <bdi>{label || m.geo_subscription_fixed_area()}</bdi>
+                  <AreaIdentity id={area} name={label} peers={areaPeers(area, matches)} />
                 </h3>
-                <code className="break-all text-xs text-muted-foreground">{area}</code>
               </div>
             </div>
           ) : (
             <>
-              <Label htmlFor={field('area')}>{m.geo_subscription_area_id()}</Label>
+              <Label htmlFor={field('area')}>{m.geo_subscription_area_link()}</Label>
               <Input
                 id={field('area')}
                 name="area"
                 value={area}
                 onChange={(event) => {
-                  setMode('id');
                   setArea(event.currentTarget.value);
                   setInvalid(false);
                 }}
                 required
-                maxLength={36}
+                maxLength={2048}
                 spellCheck={false}
                 autoComplete="off"
               />
               {label && <bdi className="block font-medium">{label}</bdi>}
             </>
           )}
-          <div className="flex flex-wrap gap-x-4">
-            {!searching && query && (
-              <Button
-                type="button"
-                variant="link"
-                className="ui-control px-0"
-                disabled={stale}
-                onClick={() => changeMode('search')}
-              >
-                {m.geography_search_label()}
-              </Button>
-            )}
-            {(searching || selected) && (
-              <Button
-                type="button"
-                variant="link"
-                className="ui-control px-0"
-                disabled={stale}
-                onClick={() => changeMode('id')}
-              >
-                {m.geo_subscription_area_id()}
-              </Button>
-            )}
-          </div>
+          {selected && (
+            <Button type="button" variant="link" className="ui-control px-0" disabled={stale} onClick={changeArea}>
+              {m.geo_subscription_change_area()}
+            </Button>
+          )}
         </fieldset>
         <fieldset hidden={kind !== 'radius'} disabled={kind !== 'radius'} className="min-w-0">
           {query && (
@@ -733,7 +767,7 @@ export function SubscriptionInventory({
           )}
         </div>
       )}
-      {showOrigin && origin && !disabled && <AreaReturn area={origin} name={matches?.get(origin)?.title || origin} />}
+      {showOrigin && origin && !disabled && <AreaReturn area={origin} matches={matches} />}
       {page.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{page.kind === 'denied' ? m.geo_subscription_denied() : m.geo_subscription_unavailable()}</p>
@@ -752,6 +786,7 @@ export function SubscriptionInventory({
                 key={edit?.id ?? 'create'}
                 draft={draft}
                 query={canReadNames ? areaQuery : undefined}
+                lookup={async (id, signal) => (await port.areas(viewer, locale, [id], signal)).get(id)}
                 matches={matches}
                 rejected={notice === 'area_unavailable'}
                 onChangeDraft={() => {
@@ -820,12 +855,17 @@ export function SubscriptionInventory({
                 ).map((row) => {
                   const id = row.condition.kind === 'area' ? row.condition.areaSubjectId : undefined;
                   const name = id && matches?.get(id)?.title;
-                  const ambiguous = name && areas.some((other) => other !== id && matches?.get(other)?.title === name);
                   return (
                     <ContentItem
                       key={row.id}
                       headingLevel={3}
-                      title={name || conditionLabel(row.condition)}
+                      title={
+                        id ? (
+                          <AreaIdentity id={id} name={name || undefined} peers={areaPeers(id, matches)} />
+                        ) : (
+                          conditionLabel(row.condition)
+                        )
+                      }
                       visual={
                         row.condition.kind === 'area' ? (
                           <MapPinIcon aria-hidden="true" className="mt-1 size-5" />
@@ -839,7 +879,6 @@ export function SubscriptionInventory({
                             {row.state === 'active' ? m.access_active() : m.library_state_paused()}
                           </Badge>
                           {id && id === origin && areas.length > 1 && !editing && <span>{m.rwgeoorigin_area()}</span>}
-                          {id && (!name || ambiguous) && <code className="break-all text-xs">{id}</code>}
                           {id && !disabled && (
                             <a
                               href={subjectHref({ id, label: '' }, locale).href}
@@ -849,7 +888,7 @@ export function SubscriptionInventory({
                             </a>
                           )}
                           {id && !disabled && !editing && (
-                            <AreaReturn inline original={id === origin} area={id} name={name || id} />
+                            <AreaReturn inline original={id === origin} area={id} matches={matches} />
                           )}
                         </>
                       }

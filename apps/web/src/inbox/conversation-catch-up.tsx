@@ -1,4 +1,4 @@
-import { RelativeTime } from '@rezics/ui/relative-time';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { getLocale } from '../paraglide/runtime.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AtSign, ChevronDown } from 'lucide-react';
@@ -120,7 +120,7 @@ export function renderInboxCatchUp(
                   </span>
                   <bdi className="inline-block max-w-full align-top">{summary}</bdi>
                   <span className="ms-2 text-xs">
-                    <RelativeTime value={preview.createdAt} locale={getLocale()} timeZone="UTC" />
+                    <ActivityTime value={preview.createdAt} locale={getLocale()} />
                   </span>
                 </span>
               ) : null}

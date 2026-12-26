@@ -22,7 +22,33 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const PlatformGrants: Story = {};
+export const PlatformGrants: Story = {
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.staff_permissions_local(), { selector: 'summary' });
+  },
+};
+
+export const ChooseResource: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByText(m.staff_permissions_local(), { selector: 'summary' }));
+    await userEvent.click(page.getByRole('button', { name: m.realm_picker_choose() }));
+    await userEvent.selectOptions(
+      await page.findByLabelText(m.realms_heading()),
+      await page.findByRole('option', { name: /River Atlas/ }),
+    );
+    await userEvent.click(await page.findByRole('button', { name: m.home_realm_select() }));
+    await expect(page.getByRole('button', { name: m.access_heading() })).toBeEnabled();
+    await userEvent.selectOptions(page.getByLabelText(m.staff_destination_mode()), 'reference');
+    const input = page.getByLabelText(m.staff_permissions_reference());
+    await userEvent.type(input, 'https://elsewhere.invalid/realms/0192f3a0-6c1e-7b2a-9d4e-000000000100');
+    await expect(page.getByRole('button', { name: m.access_heading() })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, '/en/collections/0192f3a0-6c1e-7b2a-9d4e-000000000100');
+    await expect(page.getByRole('button', { name: m.access_heading() })).toBeEnabled();
+  },
+};
 
 export const AssignAccountDuty: Story = {
   args: { recipient: employee.id },
@@ -38,15 +64,18 @@ export const AssignAccountDuty: Story = {
     await expect(page.queryByRole('button', { name: m.access_permission_account_read_erasure() })).toBeNull();
     await userEvent.click(duty);
     const editor = within(page.getByRole('form', { name: m.access_add_grant() }));
-    await expect(editor.getByLabelText(m.staff_accounts_query())).toHaveValue(employee.id);
+    await expect(editor.getByLabelText(m.staff_accounts_query())).toHaveValue(`@${employee.handle}`);
     await userEvent.click(editor.getByRole('button', { name: m.access_find_account() }));
     await editor.findByText(`${employee.displayName} (@${employee.handle})`);
     await userEvent.click(editor.getByRole('button', { name: m.access_review_title() }));
     const review = within(await editor.findByRole('region', { name: m.access_review_title() }));
+    await expect(review.getByText(employee.displayName)).toBeVisible();
+    await expect(review.getByText(`@${employee.handle}`)).toBeVisible();
+    await userEvent.click(review.getByText(m.access_identity_details()));
     await expect(review.getByText(employee.id)).toBeVisible();
-    await expect(review.getByText('account:suspend')).toBeVisible();
-    await expect(review.getByText('account:reinstate')).toBeVisible();
-    await expect(review.queryByText('access:grant')).toBeNull();
+    await expect(review.getByText('account:suspend, account:reinstate')).toBeVisible();
+    await expect(review.getByText(m.access_permission_account_suspend())).toBeVisible();
+    await expect(review.getByText(m.access_permission_account_reinstate())).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.access_review_confirm() }));
     await page.findByText(m.access_saved());
     const grants = within(await page.findByRole('region', { name: m.access_current_grants() }));

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -29,11 +31,7 @@ type State =
       request: SourceObservationRequest;
     };
 const controlClass = 'ui-control justify-start text-start';
-const linkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  controlClass,
-  'underline',
-);
+const linkClass = cn(buttonVariants({ variant: 'link' }), controlClass, 'underline');
 
 function ObservationDetails({
   item,
@@ -62,41 +60,20 @@ function ObservationDetails({
         )
       : undefined;
   return (
-    <details
-      key={item.digest}
-      open={!compared}
-      data-slot="source-observation-item"
-      className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]"
-    >
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer py-2 font-medium md:pointer-fine:min-h-8">
-        {m.rating_source_details({}, options)} · <bdi>{item.asOf}</bdi>
-      </NativeDisclosureSummary>
-      <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
-        <dt className="font-medium">{m.source_observation_provider({}, options)}</dt>
-        <dd>{source === 'vndb' ? 'VNDB' : 'Bangumi'}</dd>
-        <dt className="font-medium">{m.source_observation_alias({}, options)}</dt>
-        <dd>{item.sourceAlias}</dd>
-        <dt className="font-medium">{m.source_observation_record({}, options)}</dt>
-        <dd>
-          <bdi>{item.sourceRecordId}</bdi>
-        </dd>
-        <dt className="font-medium">{m.rwsourcechange_date({}, options)}</dt>
-        <dd>{item.asOf}</dd>
-        <dt className="font-medium">{m.source_observation_digest({}, options)}</dt>
-        <dd className="break-all font-mono text-xs">{item.digest}</dd>
-        <dt className="font-medium">{m.source_observation_provenance({}, options)}</dt>
-        <dd>{m.source_observation_unversioned({}, options)}</dd>
-        <dt className="font-medium">
-          {m.source_observation_payload_version({ version: item.payloadVersion }, options)}
-        </dt>
-        <dd>{item.legacy ? m.source_observation_legacy({}, options) : m.source_observation_immutable({}, options)}</dd>
-        <dt className="font-medium">{m.source_observation_native_order({}, options)}</dt>
-        <dd>
-          {item.nativeOrder === null
-            ? m.source_observation_legacy_order({}, options)
-            : `${item.nativeOrder} · ${m.source_observation_native_order_note({}, options)}`}
-        </dd>
-      </dl>
+    <div data-slot="source-observation-item" className="min-w-0 space-y-2 text-sm wrap-anywhere">
+      {!compared && (
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {source === 'vndb' ? 'VNDB' : 'Bangumi'}
+          <ResourceIdentifier
+            label={m.source_observation_record({}, options)}
+            value={item.sourceRecordId}
+            locale={locale}
+          />
+          <span className="text-muted-foreground">
+            {m.rwsourcechange_date({}, options)} · <bdi>{item.asOf}</bdi>
+          </span>
+        </p>
+      )}
       {!('scale' in payload) && <p role="status">{m.source_observation_cleared({}, options)}</p>}
       {'scale' in payload && !compared && (
         <>
@@ -134,7 +111,93 @@ function ObservationDetails({
           <p>{m.source_observation_attribution({ attribution: payload.attribution }, options)}</p>
         </>
       )}
-    </details>
+      <details key={item.digest}>
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer py-2 font-medium md:pointer-fine:min-h-8">
+          {m.rating_source_details({}, options)}
+          {compared && (
+            <>
+              {' '}
+              · <bdi>{item.asOf}</bdi>
+            </>
+          )}
+        </NativeDisclosureSummary>
+        <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
+          <dt className="font-medium">{m.source_observation_provider({}, options)}</dt>
+          <dd>{source === 'vndb' ? 'VNDB' : 'Bangumi'}</dd>
+          <dt className="font-medium">{m.source_observation_alias({}, options)}</dt>
+          <dd>{item.sourceAlias}</dd>
+          <dt className="font-medium">{m.source_observation_record({}, options)}</dt>
+          <dd>
+            <ResourceIdentifier
+              full
+              label={m.source_observation_record({}, options)}
+              value={item.sourceRecordId}
+              locale={locale}
+            />
+          </dd>
+          <dt className="font-medium">{m.rwsourcechange_date({}, options)}</dt>
+          <dd>{item.asOf}</dd>
+          <dt className="font-medium">{m.source_observation_provenance({}, options)}</dt>
+          <dd>{m.source_observation_unversioned({}, options)}</dd>
+          <dt className="font-medium">
+            {m.source_observation_payload_version({ version: item.payloadVersion }, options)}
+          </dt>
+          <dd>
+            {item.legacy ? m.source_observation_legacy({}, options) : m.source_observation_immutable({}, options)}
+          </dd>
+          <dt className="font-medium">{m.source_observation_native_order({}, options)}</dt>
+          <dd>
+            {item.nativeOrder === null
+              ? m.source_observation_legacy_order({}, options)
+              : `${item.nativeOrder} · ${m.source_observation_native_order_note({}, options)}`}
+          </dd>
+        </dl>
+        <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="font-medium">{m.source_observation_digest({}, options)}</span>
+          <ResourceIdentifier
+            full
+            label={m.source_observation_digest({}, options)}
+            value={item.digest}
+            locale={locale}
+          />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+// One history choice can match either side of the active comparison.
+function observationLabels(items: readonly SourceObservationItem[], locale: string) {
+  const options = { locale: locale as never };
+  const records = items.map((item) => item.sourceRecordId);
+  const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format;
+  const matches = identityPeers(
+    items,
+    (item) => item.digest,
+    (item) => [item.sourceRecordId, item.asOf],
+  );
+  const choices = items.map((item) => {
+    const title = m.source_observation_select(
+      { record: shortenIdentifier(item.sourceRecordId, records), date: item.asOf },
+      options,
+    );
+    const facts = !matches.has(item.digest)
+      ? ''
+      : 'scale' in item.payload
+        ? [
+            m.source_observation_mean({ mean: number(item.payload.mean) }, options),
+            m.source_observation_count({ count: number(item.payload.count) }, options),
+          ].join(' · ')
+        : m.source_observation_cleared({}, options);
+    return { item, title, facts };
+  });
+  const peers = identityPeers(
+    choices,
+    (choice) => choice.item.digest,
+    (choice) => [choice.title, choice.facts],
+  );
+  return new Map(
+    choices.map(({ item, title, facts }) => [item.digest, { title, facts, peers: peers.get(item.digest) }] as const),
   );
 }
 
@@ -256,7 +319,29 @@ export function SourceObservationReader({
   const current = retained?.inspection?.head.observation;
   const selected = retained?.selected;
   const same = !!selected && current?.digest === selected.digest;
+  const labels = observationLabels(
+    [...(current ? [current] : []), ...(selected ? [selected] : []), ...(retained?.inspection?.history?.items ?? [])],
+    locale,
+  );
   const compared = !!current && !!selected && !same && 'scale' in current.payload && 'scale' in selected.payload;
+  function heading(id: string, label: string, item: SourceObservationItem | null | undefined) {
+    const peers = item && labels.get(item.digest)?.peers;
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+        <h3 id={id} className="text-base font-semibold">
+          {label}
+        </h3>
+        {item && peers && (
+          <ResourceIdentifier
+            label={m.source_observation_digest({}, options)}
+            value={item.digest}
+            peers={peers}
+            locale={locale}
+          />
+        )}
+      </div>
+    );
+  }
   const sourcePath = sourcesHref.split('#', 1)[0]!;
   const selectedHref =
     selected && selected.digest !== digest && sourceObservationHref(sourcePath, source, selected.digest);
@@ -330,17 +415,13 @@ export function SourceObservationReader({
             <div className={cn('grid min-w-0 gap-x-6 gap-y-4', selected && !same && 'sm:grid-cols-2')}>
               {selected && !same && (
                 <section aria-labelledby={`${titleId}-selected`} className="min-w-0 space-y-1">
-                  <h3 id={`${titleId}-selected`} className="text-base font-semibold">
-                    {m.source_observation_selected({}, options)}
-                  </h3>
+                  {heading(`${titleId}-selected`, m.source_observation_selected({}, options), selected)}
                   <ObservationDetails item={selected} source={source} locale={locale} compared={compared} />
                 </section>
               )}
               {retained.inspection && (
                 <section aria-labelledby={`${titleId}-current`} className="min-w-0 space-y-1">
-                  <h3 id={`${titleId}-current`} className="text-base font-semibold">
-                    {m.source_observation_current({}, options)}
-                  </h3>
+                  {heading(`${titleId}-current`, m.source_observation_current({}, options), current)}
                   {retained.inspection.head.state === 'empty' && (
                     <p role="status">{m.source_observation_head_empty({}, options)}</p>
                   )}
@@ -386,21 +467,30 @@ export function SourceObservationReader({
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {retained.inspection.history.items.map((item) => (
-                        <li key={item.digest} className="min-w-0">
-                          <Button
-                            size="sm"
-                            className="ui-control-sm justify-start text-start"
-                            variant={retained.selected?.digest === item.digest ? 'default' : 'outline'}
-                            aria-pressed={retained.selected?.digest === item.digest}
-                            aria-controls={`${titleId}-comparison`}
-                            disabled={state.kind !== 'ready'}
-                            onClick={() => chooseHistory(item)}
-                          >
-                            {m.source_observation_select({ record: item.sourceRecordId, date: item.asOf }, options)}
-                          </Button>
-                        </li>
-                      ))}
+                      {retained.inspection.history.items.map((item) => {
+                        const { title, facts, peers } = labels.get(item.digest)!;
+                        return (
+                          <li key={item.digest} className="min-w-0">
+                            <Button
+                              size="sm"
+                              className="ui-control-sm h-auto max-w-full flex-wrap justify-start gap-x-2 gap-y-0 py-2 text-start whitespace-normal wrap-anywhere"
+                              variant={retained.selected?.digest === item.digest ? 'default' : 'outline'}
+                              aria-pressed={retained.selected?.digest === item.digest}
+                              aria-controls={`${titleId}-comparison`}
+                              disabled={state.kind !== 'ready'}
+                              onClick={() => chooseHistory(item)}
+                            >
+                              <bdi>{title}</bdi>
+                              {facts && <span className="text-xs">{facts}</span>}
+                              {peers && (
+                                <bdi dir="ltr" className="font-mono text-xs">
+                                  {shortenIdentifier(item.digest, peers)}
+                                </bdi>
+                              )}
+                            </Button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                   {retained.inspection.history.nextCursor ? (

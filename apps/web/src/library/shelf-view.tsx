@@ -1,4 +1,9 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { selectionGroups } from './selection-identity';
+import { ResourceIdentifier } from '../resource-identifier';
+import { OperationReference } from './bulk-operation-presentation';
 import { useShelfReturn } from './shelf-return';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
@@ -7,10 +12,10 @@ import { currentShelfWorkContext } from './shelf-work-context/context';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { EntryRemoveForm } from './entry-undo';
 import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { Tombstone } from '@rezics/ui/tombstone';
 import { Menu, MenuTriggerSlot, type MenuEntry } from '@rezics/ui/menu';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { ShelfList, ShelfListRow, type ShelfSelectionProps } from '@rezics/ui/shelf-list';
@@ -27,11 +32,18 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { EllipsisIcon, ListChecksIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  GlobeIcon,
+  ListChecksIcon,
+  LockKeyholeIcon,
+} from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
-import { subjectHref } from '../subject/subject-href';
+import { useShelfDestination } from './shelf-destination';
 import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibraryEntry } from './entries-read';
 import { libraryEntryTitle } from './entry-title';
 import { coverSubject } from './subject-row';
@@ -47,6 +59,7 @@ import {
   type ShelfLayout,
   type ShelfSize,
   type ShelfSort,
+  type ShelfTitleFilter,
   type ShelfSearch,
 } from './shelf-params';
 import { shelfColumnLabel } from './shelf-columns';
@@ -83,7 +96,11 @@ function failureText(reason: ShelfFailure): string {
   if (reason === 'unsupported_library_profile') return m.library_entry_profile_unsupported();
   return m.error_message();
 }
-const densities: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
+const shelfGrid: Record<ShelfSize, { density: CoverDensity; className: string }> = {
+  s: { density: 'small', className: 'grid-cols-4 @md:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] @md:gap-x-3' },
+  m: { density: 'medium', className: 'grid-cols-3 @md:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] @md:gap-x-4' },
+  l: { density: 'large', className: 'grid-cols-2 @md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] @md:gap-x-5' },
+};
 function entryProgress(entry: PersonalLibraryEntry | LabelShelfEntry, locale: string) {
   return shelfProgress(entry.activeProgressSession, locale);
 }
@@ -118,7 +135,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   toggleSelection: () => void;
   correctionAvailable: boolean;
   sort?: ShelfSort;
-  filterSort?: ShelfSort & { titlePrefix?: string };
+  filterSort?: ShelfSort & ShelfTitleFilter;
   type?: string;
   layout: ShelfLayout;
   size: ShelfSize;
@@ -126,67 +143,137 @@ type Controls = ReturnType<typeof useShelfRows> & {
   scoreQuestion?: LibraryScoreQuestion;
   viewerFacts?: LibraryViewerFacts;
   readEntry: (row: ShelfRow) => ReactNode;
+  readEntryMenu: ReturnType<typeof useReceivedEntryReading>['menu'];
+  destination: ReturnType<typeof useShelfDestination>;
 };
-function hrefOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string): string {
-  return entry.subject
-    ? subjectHref({ id: entry.subject.id, label: titleOf(entry, locale).text }, locale).href
-    : `/${locale}/library`;
+function useEntryStatusActions(row: ShelfRow, controls: Controls) {
+  const navigate = useNavigate();
+  const { entry } = row;
+  const { shelfReturn } = controls;
+  const opener = useRef<HTMLButtonElement>(null);
+  const apply = async (value: string) => {
+    await controls.changeState(entry.subjectId, value);
+    // The disabled fieldset cannot receive the menu's usual return focus during a pending write.
+    requestAnimationFrame(() => {
+      if (controls.isCurrent() && document.activeElement === document.body) opener.current?.focus();
+    });
+  };
+  const manage =
+    entry.subject && shelfReturn
+      ? {
+          type: 'item' as const,
+          label:
+            entry.audience === 'public'
+              ? [libraryEntryTitle(entry.subject.type, controls.locale), m.library_visibility_public()].join(' · ')
+              : libraryEntryTitle(entry.subject.type, controls.locale),
+          onSelect: () => {
+            if (!controls.isCurrent()) return;
+            controls.remember(entry.subjectId, true);
+            void navigate({
+              to: '/library/entries/$subjectId',
+              params: { subjectId: entry.subjectId },
+              state: { libraryShelfReturn: { ...shelfReturn, subjectId: entry.subjectId, locale: controls.locale } },
+            });
+          },
+        }
+      : null;
+  const quick =
+    controls.writeAdmitted &&
+    entry.audience === 'private' &&
+    selectableEntry(entry) &&
+    entry.stateOptions &&
+    !row.unknownIntent &&
+    !row.unknownLabelIntent &&
+    !row.unknownRemove
+      ? {
+          type: 'radio' as const,
+          label: [m.library_menu_status(), m.library_visibility_private()].join(' · '),
+          value: entry.state,
+          options: entry.stateOptions
+            .filter(({ id }) => libraryEntryStateWrite(id))
+            .map(({ id, label }) => ({ value: id, label: label.text })),
+          onValueChange: (value: string) => void apply(value),
+        }
+      : null;
+  const statusChoices: MenuEntry[] = quick ? [quick] : [];
+  if (quick && manage) statusChoices.push({ type: 'separator' }, manage);
+  return { manage, quick, statusChoices, opener };
 }
-function stateHref(state: LibraryEntryStateRead, locale: string, controls: Controls) {
-  const writable = libraryEntryStateWrite(state);
-  return writable
-    ? shelfHref(locale, {
-        ...(controls.type ? { type: controls.type } : {}),
-        state: writable,
-        ...controls.filterSort,
-        layout: controls.layout,
-        size: controls.size,
-        ...(controls.columns ? { columns: controls.columns } : {}),
-      })
-    : undefined;
+
+function EntryStatus({ row, controls }: { row: ShelfRow; controls: Controls }) {
+  const { entry } = row;
+  const { manage, quick, statusChoices, opener } = useEntryStatusActions(row, controls);
+  const status = visibleStateLabel(entry);
+  if (!status || (!quick && !manage)) return status;
+  const title = titleOf(entry, controls.locale).text;
+  const trigger = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="ui-control-sm h-auto min-w-0 max-w-full gap-1 px-0.5 text-start text-[13px] whitespace-normal wrap-anywhere"
+      ref={opener}
+      data-shelf-entry-status={entry.state}
+      title={status}
+      aria-label={[
+        title,
+        status,
+        quick || !entry.subject ? m.library_menu_status() : libraryEntryTitle(entry.subject.type, controls.locale),
+      ].join(' · ')}
+      disabled={!controls.hydrated || controls.pending}
+      {...(!quick && manage ? { onClick: manage.onSelect } : {})}
+    >
+      {entry.audience && controls.layout === 'table' ? (
+        <>
+          {entry.audience === 'public' ? (
+            <GlobeIcon aria-hidden className="size-3!" />
+          ) : (
+            <LockKeyholeIcon aria-hidden className="size-3!" />
+          )}
+          {stateLabel(entry.state, entry.stateLabel)}
+        </>
+      ) : (
+        status
+      )}
+      {quick ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden className="rtl:rotate-180" />}
+    </Button>
+  );
+  if (!quick) return trigger;
+  return (
+    <Menu entries={statusChoices} title={title} sheetDescription={quick.label} closeOnNavigation trigger={trigger} />
+  );
 }
 function EntryMenu({
   row,
   controls,
-  trigger,
   triggerSlot,
   children,
 }: {
   row: ShelfRow;
   controls: Controls;
-  trigger: { className?: string; variant: 'secondary' | 'ghost' };
   triggerSlot?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const navigate = useNavigate();
   const deleteAdmitted = useOperation('library_entry.delete');
+  const copiesAdmitted = useOperation('copy.list');
   const progressAdmitted = useOperation('progress_session.list');
   const { entry } = row;
   const title = titleOf(entry, controls.locale).text;
   const subjectId = entry.subject?.id;
+  const { quick, manage, statusChoices, opener } = useEntryStatusActions(row, controls);
   const entries: MenuEntry[] = [];
-  if (
-    controls.writeAdmitted &&
-    entry.audience === 'private' &&
-    entry.stateOptions?.length &&
-    !row.unknownIntent &&
-    !row.unknownLabelIntent &&
-    !row.unknownRemove
-  ) {
-    entries.push({
-      type: 'submenu',
-      label: [m.library_menu_status(), m.library_visibility_private()].join(' · '),
-      entries: [
-        {
-          type: 'radio',
-          label: m.library_menu_status(),
-          value: entry.state,
-          options: entry.stateOptions.map(({ id, label }) => ({ value: id, label: label.text })),
-          onValueChange: (value) => void controls.changeState(entry.subjectId, value),
-        },
-      ],
-    });
+  if (subjectId) {
+    for (const target of controls.destination(entry, controls.locale).alternatives) {
+      entries.push({ type: 'link', ...target });
+    }
   }
+  if (controls.layout !== 'table') {
+    const details = controls.readEntryMenu(row, () => opener.current);
+    if (details) entries.push(details);
+  }
+  if (quick) entries.push({ type: 'submenu', label: quick.label, entries: statusChoices });
+  else if (manage) entries.push(manage);
   if (controls.canRetryState(entry.subjectId)) {
     entries.push({
       type: 'item',
@@ -194,51 +281,20 @@ function EntryMenu({
       onSelect: () => void controls.retryState(entry.subjectId),
     });
   }
-  const { shelfReturn } = controls;
-  if (entry.subject && shelfReturn) {
-    entries.push({
-      type: 'item',
-      label:
-        entry.audience === 'public'
-          ? [libraryEntryTitle(entry.subject.type, controls.locale), m.library_visibility_public()].join(' · ')
-          : libraryEntryTitle(entry.subject.type, controls.locale),
-      onSelect: () => {
-        if (!controls.isCurrent()) return;
-        controls.remember(entry.subjectId, true);
-        void navigate({
-          to: '/library/entries/$subjectId',
-          params: { subjectId: entry.subjectId },
-          state: { libraryShelfReturn: { ...shelfReturn, subjectId: entry.subjectId, locale: controls.locale } },
-        });
-      },
-    });
-  }
   if (subjectId) {
-    entries.push({
-      type: 'item',
-      label: m.library_menu_open(),
-      onSelect: () => {
-        if (!controls.isCurrent() || !entry.subject) return;
-        const href = subjectHref(
-          { id: entry.subject.id, label: displayLibraryTitle(entry.subject.label, controls.locale).text },
-          controls.locale,
-        );
-        controls.remember(entry.subjectId);
-        void navigate({ to: href.to, params: href.params });
-      },
-    });
-    entries.push({
-      type: 'item',
-      label: m.library_entry_copies(),
-      onSelect: () => {
-        if (controls.isCurrent() && controls.copiesAdmitted())
-          void navigate({ to: '/library/copies', search: { subjectId } });
-      },
-    });
+    if (copiesAdmitted)
+      entries.push({
+        type: 'item',
+        label: m.library_entry_copies(),
+        onSelect: () => {
+          if (controls.isCurrent() && controls.copiesAdmitted())
+            void navigate({ to: '/library/copies', search: { subjectId } });
+        },
+      });
     if (progressAdmitted)
       entries.push({
         type: 'item',
-        label: m.library_entry_progress(),
+        label: m.library_progress_index_list_heading(),
         onSelect: () => {
           if (controls.isCurrent() && controls.progressAdmitted())
             void navigate({ to: '/library/progress', search: { subjectId } });
@@ -259,16 +315,21 @@ function EntryMenu({
       entries={entries}
       closeOnNavigation
       title={title}
+      sheetDescription={visibleStateLabel(entry)}
       backLabel={m.library_menu_back()}
       {...(triggerSlot !== undefined ? { triggerSlot } : {})}
       trigger={
         <Button
-          className="ui-touch-target"
-          variant={trigger.variant}
+          ref={opener}
+          className={
+            triggerSlot
+              ? 'ui-touch-target size-9 items-end justify-end rounded-none rounded-ee-lg border-none bg-[radial-gradient(farthest-corner_at_80%_80%,#0009,transparent_74%)] pe-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 aria-expanded:bg-black/40 aria-expanded:text-white [&_svg]:size-4'
+              : 'ui-touch-target'
+          }
+          variant="ghost"
           size={triggerSlot ? 'icon-xs' : 'icon-sm'}
           disabled={!controls.hydrated || controls.pending}
           aria-label={m.library_entry_actions({ title })}
-          {...(trigger.className ? { className: trigger.className } : {})}
         >
           <EllipsisIcon aria-hidden="true" />
         </Button>
@@ -359,12 +420,12 @@ function ShelfSelectionBar({
     : controls.labelWriteAdmitted && controls.labelRemoveAdmitted;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2" data-shelf-selection-launcher>
+      <div className="ms-auto flex flex-wrap items-center gap-2 empty:hidden" data-shelf-selection-launcher>
         {eligible && !count ? (
           <Button
             type="button"
-            className="ui-control-sm"
-            variant="outline"
+            className={controls.selecting ? 'ui-control-sm' : 'ui-touch-target max-md:p-0'}
+            variant={controls.selecting ? 'outline' : 'ghost'}
             size="sm"
             disabled={!controls.hydrated || controls.selectionPending}
             title={controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
@@ -375,13 +436,8 @@ function ShelfSelectionBar({
               m.library_collection_cancel()
             ) : (
               <>
-                <ListChecksIcon
-                  className={controls.layout === 'table' ? 'min-[420px]:hidden' : 'min-[380px]:hidden'}
-                  aria-hidden
-                />
-                <span className={controls.layout === 'table' ? 'max-[420px]:sr-only' : 'max-[380px]:sr-only'}>
-                  {m.library_selection_start()}
-                </span>
+                <ListChecksIcon aria-hidden />
+                <span className="max-md:sr-only">{m.library_selection_start()}</span>
               </>
             )}
           </Button>
@@ -506,9 +562,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       {review.operationId && review.phase === 'complete' && controls.bulkStatusReadAdmitted && !controls.pending ? (
         <OperationDetailsLink id={review.operationId} />
       ) : review.operationId && review.phase !== 'ready' ? (
-        <p className="break-all text-muted-foreground">
-          {m.library_bulk_status_operation_id({ id: review.operationId })}
-        </p>
+        <OperationReference id={review.operationId} />
       ) : null}
       {review.phase === 'ready' ? (
         <p>{m.library_bulk_status_review_summary({ count: review.targets.length, status: review.stateLabel })}</p>
@@ -613,14 +667,11 @@ function TileProgress({ progress }: { progress: ReturnType<typeof entryProgress>
 function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
   const { rows, locale } = controls;
   return (
-    <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
+    <CoverGrid ratio="5:7" {...shelfGrid[size]}>
       {rows.map((row) => {
         const { entry } = row;
-        const status = visibleStateLabel(entry);
-        const statusHref = stateHref(entry.state, locale, controls);
         const progress = entryProgress(entry, locale);
         const title = titleOf(entry, locale);
-        const readEntry = controls.readEntry(row);
         const selection = selectionControl(entry, controls);
         const notes =
           row.conflict || row.failure ? (
@@ -630,32 +681,37 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                 <p role="alert">{row.unknownIntent ? m.library_selection_unknown() : failureText(row.failure)}</p>
               ) : null}
             </div>
+          ) : row.statusSaved && entry.stateLabel ? (
+            <p role="status" className="mt-1 text-xs">
+              {m.library_subject_state_saved({ state: entry.stateLabel })}
+            </p>
           ) : undefined;
         return (
-          <EntryMenu key={entry.subjectId} row={row} controls={controls} triggerSlot trigger={{ variant: 'ghost' }}>
+          <EntryMenu key={entry.subjectId} row={row} controls={controls} triggerSlot>
             <CoverCard
-              {...(entry.subject ? { href: hrefOf(entry, locale) } : {})}
+              {...(entry.subject ? { href: controls.destination(entry, locale).href } : {})}
+              compactTitle
+              coverControls={
+                <>
+                  <ShelfSelectionControl
+                    label={title.text}
+                    selection={selection}
+                    className="absolute top-2 start-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
+                  />
+                  <ListRowControl className="absolute! end-0 bottom-0 z-20">
+                    <MenuTriggerSlot />
+                  </ListRowControl>
+                </>
+              }
               title={title.text}
               {...(title.lang ? { titleLang: title.lang } : {})}
               cover={coverOf(entry)}
               secondary={
                 <>
-                  <ShelfSelectionControl
-                    label={title.text}
-                    selection={selection}
-                    className="absolute top-12 right-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
-                  />
-                  <ShelfEntryIdentity entry={entry} controls={controls} includeType />
+                  <ShelfEntryIdentity entry={entry} controls={controls} />
                   <TileProgress progress={progress} />
                   {notes}
                 </>
-              }
-              {...(status ? { status: { label: status, ...(statusHref ? { href: statusHref } : {}) } } : {})}
-              menuTrigger={
-                <span className="flex max-w-full flex-wrap items-center justify-center">
-                  {readEntry}
-                  <MenuTriggerSlot />
-                </span>
               }
             />
           </EntryMenu>
@@ -673,9 +729,7 @@ function ListView({ controls }: { controls: Controls }) {
         const localizedTitle = titleOf(entry, locale);
         const title = localizedTitle.text;
         const status = visibleStateLabel(entry);
-        const href = stateHref(entry.state, locale, controls);
         const progress = entryProgress(entry, locale);
-        const readEntry = controls.readEntry(row);
         const selection = selectionControl(entry, controls);
         if (!entry.subject)
           return (
@@ -684,9 +738,10 @@ function ListView({ controls }: { controls: Controls }) {
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 {status ? <span>{status}</span> : null}
                 {progress ? <ProgressRow {...progress} /> : null}
-                {readEntry}
-                <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-                  <Updated entry={entry} locale={locale} />
+                <EntryMenu row={row} controls={controls}>
+                  <span className="max-md:hidden">
+                    <Updated entry={entry} locale={locale} />
+                  </span>
                 </EntryMenu>
               </div>
             </li>
@@ -694,7 +749,7 @@ function ListView({ controls }: { controls: Controls }) {
         return (
           <ShelfListRow
             key={entry.subjectId}
-            href={hrefOf(entry, locale)}
+            href={controls.destination(entry, locale).href}
             cover={coverOf(entry)}
             title={title}
             {...(localizedTitle.lang ? { titleLang: localizedTitle.lang } : {})}
@@ -705,26 +760,13 @@ function ListView({ controls }: { controls: Controls }) {
               </>
             }
             {...(progress ? { progress } : {})}
-            {...(status
-              ? {
-                  status: href ? (
-                    <a
-                      href={href}
-                      aria-label={status}
-                      className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground underline"
-                    >
-                      {status}
-                    </a>
-                  ) : (
-                    status
-                  ),
-                }
-              : {})}
+            {...(status ? { status: <EntryStatus row={row} controls={controls} /> } : {})}
             date={
               <span className="inline-flex flex-wrap items-center gap-2">
-                {readEntry}
-                <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-                  <Updated entry={entry} locale={locale} />
+                <EntryMenu row={row} controls={controls}>
+                  <span className="max-md:hidden">
+                    <Updated entry={entry} locale={locale} />
+                  </span>
                 </EntryMenu>
               </span>
             }
@@ -740,7 +782,8 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   const navigate = useNavigate();
   const entries = useOperation('library_entry.list');
   const progress = useOperation('progress_session.list');
-  const sortable = entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix;
+  const sortable =
+    entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix && !controls.filterSort?.titleContains;
   const chosen = (shelfColumns(controls.columns) ?? shelfColumnIds.join(',')).split(',');
   const columns: ShelfColumn[] = shelfColumnIds.map((id) => ({
     id,
@@ -750,14 +793,12 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   }));
   const tableRows: ShelfTableRow[] = rows.map((row) => {
     const { entry } = row;
-    const status = visibleStateLabel(entry);
-    const href = stateHref(entry.state, locale, controls);
     const title = titleOf(entry, locale);
     const selection = selectionControl(entry, controls);
     const progress = entryProgress(entry, locale);
     return {
       id: entry.subjectId,
-      href: entry.subject ? hrefOf(entry, locale) : '',
+      href: entry.subject ? controls.destination(entry, locale).href : '',
       ...selection,
       selectable: !!selection,
       selectLabel: title.text,
@@ -767,14 +808,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       cover: coverOf(entry),
       progress: progress ? <ProgressRow {...progress} /> : null,
       type: entry.subject?.typeLabel,
-      status:
-        status && href ? (
-          <a href={href} className="ui-touch-target inline-flex max-w-full items-center underline">
-            {status}
-          </a>
-        ) : (
-          status
-        ),
+      status: <EntryStatus row={row} controls={controls} />,
       added: <RelativeTime value={entry.createdAt} locale={locale} timeZone="UTC" />,
       finished: entry.finishedAt ? (
         <RelativeTime value={entry.finishedAt} locale={locale} timeZone="UTC" />
@@ -788,15 +822,14 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       actions: (
         <>
           {controls.readEntry(row)}
-          <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-            {null}
-          </EntryMenu>
+          <EntryMenu row={row} controls={controls} />
         </>
       ),
     };
   });
   return (
     <ShelfTable
+      narrowDates={controls.columns ? 'all' : 'current'}
       actionsLabel={m.library_column_actions()}
       selection={{ label: m.library_selection_start(), trigger: 'checkbox' }}
       rows={tableRows}
@@ -850,8 +883,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
 
 type ShelfEntriesProps = {
   filters?: ReactNode;
-  compactSort?: ReactNode;
-  displayControls?: ReactNode;
+  singleTools?: ReactNode;
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
   refreshEntries?: () => Promise<void>;
@@ -864,7 +896,7 @@ type ShelfEntriesProps = {
   layout: ShelfLayout;
   size: ShelfSize;
   sort?: ShelfSort;
-  filterSort?: ShelfSort & { titlePrefix?: string };
+  filterSort?: ShelfSort & ShelfTitleFilter;
   columns?: string;
   cursor?: string;
   pageNumber?: number;
@@ -882,7 +914,15 @@ export function ShelfEntries(props: ShelfEntriesProps) {
   const sourceUrl = new URL(location.href, 'https://shelf.invalid');
   for (const field of ['columns', 'layout', 'size']) sourceUrl.searchParams.delete(field);
   const population = props.isCurrent
-    ? JSON.stringify([props.type, props.state, props.sort, props.cursor, props.pageNumber])
+    ? JSON.stringify([
+        props.type,
+        props.state,
+        props.sort,
+        props.filterSort?.titleContains,
+        props.filterSort?.titlePrefix,
+        props.cursor,
+        props.pageNumber,
+      ])
     : sourceUrl.href;
   const context = `${session.subject ?? session.state}:${props.locale}:${population}`;
   const [source, setSource] = useState({
@@ -953,8 +993,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
 function ShelfEntriesPage({
   entries,
   filters,
-  compactSort,
-  displayControls,
+  singleTools,
   shelfReturn,
   locale,
   layout,
@@ -985,7 +1024,7 @@ function ShelfEntriesPage({
   readingOrigin: object;
 }) {
   const hydrated = useHydrated();
-  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null, pageNumber);
+  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null, pageNumber, state);
   const reading = useReceivedEntryReading({
     originKey: readingOrigin,
     population,
@@ -998,6 +1037,7 @@ function ShelfEntriesPage({
   const [selecting, setSelecting] = useState(false);
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
   const correctionAccess = useSelectedEntryCorrectionAccess();
+  const destination = useShelfDestination();
   const controls: Controls = {
     ...shelfRows,
     remember: back.remember,
@@ -1032,6 +1072,8 @@ function ShelfEntriesPage({
     ...(scoreQuestion ? { scoreQuestion } : {}),
     ...(viewerFacts ? { viewerFacts } : {}),
     readEntry: reading.trigger,
+    readEntryMenu: reading.menu,
+    destination,
   };
   const bulkRemoval = useBulkLibraryRemoval({
     rows: shelfRows.rows,
@@ -1046,6 +1088,15 @@ function ShelfEntriesPage({
     onLanded: onBulkRemovalLanded,
   });
   const leaving = shelfRows.rows.find((row) => row.entry.subjectId === shelfRows.removing)?.entry;
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (shelfRows.statusNotice && document.activeElement === document.body) noticeRef.current?.focus();
+  }, [shelfRows.statusNotice]);
+  const statusNotice = shelfRows.statusNotice && (
+    <p ref={noticeRef} tabIndex={-1} role="status" className="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere">
+      {shelfRows.statusNotice}
+    </p>
+  );
   const notices = layout === 'grid' ? [] : shelfRows.rows.filter((row) => row.conflict || row.failure);
   if (
     !shelfRows.rows.length &&
@@ -1059,28 +1110,28 @@ function ShelfEntriesPage({
       <>
         {filters}
         {pagination}
-        {empty}
+        {statusNotice || empty}
         {paginationEnd}
       </>
     );
   const tools = (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      {compactSort}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
       {filters}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {displayControls}
-        <ShelfSelectionBar
-          controls={controls}
-          bulkRemoval={bulkRemoval}
-          selectionLimitReached={selectionLimitReached}
-        />
-      </div>
+      <ShelfSelectionBar controls={controls} bulkRemoval={bulkRemoval} selectionLimitReached={selectionLimitReached} />
       {pagination}
     </div>
   );
   return (
     <>
-      {compactSort ? <NativeDisclosure label={m.library_shelf_tools()}>{tools}</NativeDisclosure> : tools}
+      {singleTools ? (
+        <NativeDisclosure label={m.library_shelf_tools()}>
+          {tools}
+          {singleTools}
+        </NativeDisclosure>
+      ) : (
+        tools
+      )}
+      {statusNotice}
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
           {m.library_bulk_status_review_required()}
@@ -1303,11 +1354,42 @@ function LabelShelfTiles({
   isCurrent,
   readingTrigger,
 }: LabelShelfEntriesProps & { readingTrigger: (row: LabelShelfEntry) => ReactNode }) {
+  const destination = useShelfDestination();
   const selection = useConsolidationSelection();
+  const choices =
+    selection &&
+    selectionGroups(
+      entries
+        .filter((entry) => entry.subject)
+        .map((entry) => ({
+          subjectId: entry.subjectId,
+          title: titleOf(entry, locale).text,
+          context: currentShelfWorkContext(entry, locale),
+        })),
+    );
+  const selectLabel = (entry: LabelShelfEntry, title: string) => {
+    if (!choices?.names.has(entry.subjectId)) return title;
+    const peers = choices.peers.get(entry.subjectId);
+    const facts =
+      currentShelfWorkContext(entry, locale)
+        ?.facts.slice(0, 2)
+        .map((fact) => fact.text) ?? [];
+    return [title, ...facts, peers && shortenIdentifier(entry.subjectId, peers)].filter(Boolean).join(' · ');
+  };
+  const workContext = (entry: LabelShelfEntry) => {
+    const peers = choices?.peers.get(entry.subjectId);
+    return (
+      <>
+        {peers && <ResourceIdentifier value={entry.subjectId} peers={peers} label={titleOf(entry, locale).text} />}
+        <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+      </>
+    );
+  };
   const removeAdmitted = useOperation('library_label.unassign');
   const display: ShelfDisplay = { layout, size, ...(columns ? { columns } : {}) };
-  const assignmentMenu = (entry: LabelShelfEntry, title: string) =>
-    removeAdmitted ? (
+  const assignmentMenu = (entry: LabelShelfEntry, title: string) => {
+    const { alternatives } = destination(entry, locale);
+    return removeAdmitted || alternatives.length ? (
       <Menu
         title={m.library_entry_actions({ title })}
         backLabel={m.library_menu_back()}
@@ -1322,18 +1404,27 @@ function LabelShelfTiles({
             <EllipsisIcon aria-hidden="true" />
           </Button>
         }
+        closeOnNavigation
         content={
-          <LabelAssignmentRemoveForm
-            display={display}
-            {...(isCurrent ? { isCurrent } : {})}
-            entry={entry}
-            labelName={label.name}
-            locale={locale}
-            csrfToken={csrfToken}
-          />
+          <div className="ui-menu-list">
+            {alternatives.map(({ href, label }) => (
+              <a key={href} href={href} className="ui-menu-row">
+                {label}
+              </a>
+            ))}
+            <LabelAssignmentRemoveForm
+              display={display}
+              {...(isCurrent ? { isCurrent } : {})}
+              entry={entry}
+              labelName={label.name}
+              locale={locale}
+              csrfToken={csrfToken}
+            />
+          </div>
         }
       />
     ) : null;
+  };
   const actions = (entry: LabelShelfEntry, title: string) => {
     const details = readingTrigger(entry);
     const menu = assignmentMenu(entry, title);
@@ -1347,7 +1438,7 @@ function LabelShelfTiles({
   };
   if (layout === 'grid')
     return (
-      <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
+      <CoverGrid ratio="5:7" {...shelfGrid[size]}>
         {entries.map((entry) => {
           const title = titleOf(entry, locale);
           const selectionForEntry = selection?.(entry);
@@ -1355,21 +1446,29 @@ function LabelShelfTiles({
             return (
               <div key={entry.id} className="flex min-w-0 flex-col pb-2">
                 <Tombstone shape="card" className="flex-1" labels={{ unavailable: title.text }} />
-                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
+                <ShelfSelectionControl
+                  label={selectLabel(entry, title.text)}
+                  selection={selectionForEntry}
+                  className="mx-auto w-fit"
+                />
                 {actions(entry, title.text)}
               </div>
             );
           return (
             <CoverCard
               key={entry.id}
-              href={hrefOf(entry, locale)}
+              href={destination(entry, locale).href}
               title={title.text}
               {...(title.lang ? { titleLang: title.lang } : {})}
               cover={shelfCover(entry.subject)}
               secondary={
                 <>
-                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
-                  <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  <ShelfSelectionControl
+                    label={selectLabel(entry, title.text)}
+                    selection={selectionForEntry}
+                    className="mx-auto w-fit"
+                  />
+                  {workContext(entry)}
                   {entry.state ? <div className="mt-1 text-xs">{entry.stateLabel ?? m.library_other()}</div> : null}
                   <TileProgress progress={entryProgress(entry, locale)} />
                 </>
@@ -1390,7 +1489,11 @@ function LabelShelfTiles({
             return (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
                 <Tombstone shape="row" labels={{ unavailable: title.text }} />
-                <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
+                <ShelfSelectionControl
+                  label={selectLabel(entry, title.text)}
+                  selection={selectionForEntry}
+                  className="w-fit"
+                />
                 {actions(entry, title.text)}
               </li>
             );
@@ -1398,15 +1501,19 @@ function LabelShelfTiles({
           return (
             <ShelfListRow
               key={entry.id}
-              href={hrefOf(entry, locale)}
+              href={destination(entry, locale).href}
               cover={shelfCover(entry.subject)}
               title={title.text}
               {...(title.lang ? { titleLang: title.lang } : {})}
               meta={
                 <>
-                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
+                  <ShelfSelectionControl
+                    label={selectLabel(entry, title.text)}
+                    selection={selectionForEntry}
+                    className="w-fit"
+                  />
                   <span>{entry.subject.typeLabel}</span>
-                  <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  {workContext(entry)}
                 </>
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
@@ -1451,11 +1558,11 @@ function LabelShelfTiles({
         <Tombstone shape="row" labels={{ unavailable: m.library_subject_unavailable() }} />
       ),
       ...(entryTitle.lang ? { titleLang: entryTitle.lang } : {}),
-      href: entry.subject ? hrefOf(entry, locale) : '',
+      href: entry.subject ? destination(entry, locale).href : '',
       cover: shelfCover(entry.subject),
       ...selectionForEntry,
-      selectLabel: entryTitle.text,
-      titleContext: entry.subject ? <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} /> : null,
+      selectLabel: selectLabel(entry, entryTitle.text),
+      titleContext: entry.subject ? workContext(entry) : null,
       type: entry.subject?.typeLabel,
       status: (
         <div className="min-w-0 space-y-1">

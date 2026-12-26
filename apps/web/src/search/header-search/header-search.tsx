@@ -796,16 +796,17 @@ export function HeaderSearchView({
                       className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
                       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
-                        {listHint && listHint !== listName && (
-                          <span
-                            className={cn(
-                              'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
-                              results ? 'basis-32' : 'basis-40',
-                            )}
-                          >
-                            {listHint}
-                          </span>
-                        )}
+                        {list?.matchControl ??
+                          (listHint && listHint !== listName && (
+                            <span
+                              className={cn(
+                                'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
+                                results ? 'basis-32' : 'basis-40',
+                              )}
+                            >
+                              {listHint}
+                            </span>
+                          ))}
                         {!hideFilters && (
                           <Button
                             type="button"
@@ -1251,7 +1252,8 @@ function HeaderSearchController({
     ? (!requestScope || scopedPrefix) && admittedSuggestionType(suggestionFields, scopedPrefix) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = (!local || !!local.subjects) && !editorOpen;
+  const localAction = local?.subjects?.localAction?.(requestState.query);
+  const showSuggestions = (!local || !!local.subjects) && !localAction && !editorOpen;
   const currentPages = !local && requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -1490,9 +1492,13 @@ function HeaderSearchController({
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
     setAlternate(undefined);
-    if (local && (reason === 'escape' || local.results)) dispatch({ type: 'sync-query', query: local.query });
+    if (local && (reason === 'escape' || local.results)) {
+      local.onCancelDraft?.();
+      dispatch({ type: 'sync-query', query: local.query });
+    }
     // A global detour must not become the next input target over a still-filtered list.
     if (list && selected === null && presetIsCurrent()) {
+      list.onCancelDraft?.();
       resetListSelection(undefined);
     }
     dispatch({ type: reason });
@@ -1922,7 +1928,7 @@ function HeaderSearchController({
   if (list || local) {
     switchScope = {
       label: local
-        ? m.header_search_global({}, options)
+        ? (localAction ?? m.header_search_global({}, options))
         : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
       resume: Boolean(alternate && (alternate.type || alternate.query !== (alternate.global ? '' : list?.query))),
       select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),

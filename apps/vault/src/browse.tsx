@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ChoiceHint, searchPrefixes } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -135,6 +137,31 @@ export function Browse({
     return duplicates;
   }, [results]);
 
+  const hints = useMemo(() => {
+    const peers = identityPeers(
+      results,
+      (row) => row.item,
+      ({ item, title, entry, label, scope, count }) => {
+        if (!repeated.has(title)) return [title];
+        const where = label ? lib[scope] : personal;
+        const path = folderPath(where, where.places.get(item)?.folder)
+          .map((p) => p.title)
+          .join(' / ');
+        if (label) return [title, label.type, scope, count, path];
+        const value = entry!.value;
+        return [
+          title,
+          lib.conflicts.has(item),
+          value.username || itemAddress(value) || kinds[value.kind],
+          value.username && itemAddress(value),
+          path,
+          value.account && kinds[value.kind],
+          filter === 'trash' && entry!.moment && date(entry!.moment.recorded),
+        ];
+      },
+    );
+    return searchPrefixes([...peers.keys()]);
+  }, [results, lib, personal, filter, repeated]);
   useEffect(() => {
     if (selected) {
       detail.current?.scrollTo(0, 0);
@@ -345,7 +372,8 @@ export function Browse({
                         <Icon className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
-                        <bdi className="block font-semibold">{title}</bdi>
+                        <bdi className="font-semibold">{title}</bdi>{' '}
+                        {hints.has(item) && <ChoiceHint item={hints.get(item)} />}
                         <span className="block text-xs text-muted-foreground">
                           {conflict && (
                             <strong>
@@ -382,12 +410,6 @@ export function Browse({
                               {filter === 'trash' && entry.moment && (
                                 <span className="block">{date(entry.moment.recorded)}</span>
                               )}
-                              {filter === 'trash' &&
-                                (similar || (list.query.length >= 8 && item.startsWith(list.query))) && (
-                                  <span className="block">
-                                    {items.id} · <bdi className="font-mono">{item}</bdi>
-                                  </span>
-                                )}
                             </>
                           )}
                         </span>

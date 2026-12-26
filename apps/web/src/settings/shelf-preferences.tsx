@@ -1,6 +1,7 @@
 import { useId, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { ResourceDetails } from '../resource-details';
+import { SupportReference } from '../resource-identifier';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -10,6 +11,8 @@ import {
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -73,6 +76,7 @@ type ShelfDraft = {
   layout: 'grid' | 'list' | 'table';
   layouts: NonNullable<ShelfPreferences['layouts']>;
   gridSize: 'small' | 'medium' | 'large';
+  bookAction: NonNullable<ShelfPreferences['bookAction']>;
   columns: PersonalShelfColumnId[];
   sorts: Record<ShelfPreferenceTab, string>;
 };
@@ -171,6 +175,7 @@ function draftFrom(shelf: ShelfPreferences): ShelfDraft {
     layout: shelf.layouts?.all ?? 'grid',
     layouts: { ...shelf.layouts },
     gridSize: shelf.gridSize ?? 'medium',
+    bookAction: shelf.bookAction ?? 'read',
     columns: appColumns.filter((column) => selected.has(column)),
     sorts,
   };
@@ -180,6 +185,7 @@ function draftFrom(shelf: ShelfPreferences): ShelfDraft {
 function rebaseDraft(shelf: ShelfPreferences, draft: ShelfDraft, dirty: Set<string>): ShelfDraft {
   const next = draftFrom(shelf);
   if (dirty.has('layout')) next.layout = draft.layout;
+  if (dirty.has('bookAction')) next.bookAction = draft.bookAction;
   if (dirty.has('gridSize')) next.gridSize = draft.gridSize;
   if (dirty.has('columns')) next.columns = draft.columns;
   for (const tab of tabs) if (dirty.has(`sort:${tab}`)) next.sorts[tab] = draft.sorts[tab];
@@ -220,6 +226,7 @@ function patchFor(shelf: ShelfPreferences, draft: ShelfDraft, dirty: Set<string>
     if (shelf.layouts?.[scope] !== draft.layouts[scope]) layouts[scope] = draft.layouts[scope] ?? null;
   }
   if (Object.keys(layouts).length) patch.layouts = layouts;
+  if (dirty.has('bookAction') && (shelf.bookAction ?? 'read') !== draft.bookAction) patch.bookAction = draft.bookAction;
   if (dirty.has('gridSize') && shelf.gridSize !== draft.gridSize) patch.gridSize = draft.gridSize;
   if (dirty.has('columns')) {
     const columns = nativeColumnList(shelf, draft.columns);
@@ -302,24 +309,44 @@ function requestedShelfMatches(requested: ShelfPreferencePatch | null | undefine
   if (requested === null) return !Object.keys(actual).length;
   if (!requested) return true;
   return (
-    (!requested.layouts ||
-      Object.entries(requested.layouts).every(([scope, layout]) =>
-        layout === null ? actual.layouts?.[scope] === undefined : actual.layouts?.[scope] === layout,
-      )) &&
-    (!requested.sorts ||
-      Object.entries(requested.sorts).every(([tab, sort]) =>
-        sort === null
-          ? actual.sorts?.[tab as ShelfPreferenceTab] === undefined
-          : same(actual.sorts?.[tab as ShelfPreferenceTab], sort),
-      )) &&
-    (requested.gridSize === undefined || actual.gridSize === requested.gridSize) &&
-    (requested.tableColumns === undefined || same(actual.tableColumns, requested.tableColumns))
+    (requested.layouts === null
+      ? actual.layouts === undefined
+      : !requested.layouts ||
+        Object.entries(requested.layouts).every(([scope, layout]) =>
+          layout === null ? actual.layouts?.[scope] === undefined : actual.layouts?.[scope] === layout,
+        )) &&
+    (requested.sorts === null
+      ? actual.sorts === undefined
+      : !requested.sorts ||
+        Object.entries(requested.sorts).every(([tab, sort]) =>
+          sort === null
+            ? actual.sorts?.[tab as ShelfPreferenceTab] === undefined
+            : same(actual.sorts?.[tab as ShelfPreferenceTab], sort),
+        )) &&
+    (requested.gridSize === undefined || actual.gridSize === (requested.gridSize ?? undefined)) &&
+    (requested.bookAction === undefined || actual.bookAction === (requested.bookAction ?? undefined)) &&
+    (requested.tableColumns === undefined || same(actual.tableColumns, requested.tableColumns ?? undefined))
   );
+}
+
+function bookActionName(action: ShelfDraft['bookAction']) {
+  switch (action) {
+    case 'read':
+      return m.settings_shelf_book_read();
+    case 'details':
+      return m.settings_shelf_book_details();
+    case 'contents':
+      return m.settings_shelf_book_contents();
+  }
 }
 
 function shelfReadSummary(shelf: ShelfPreferences) {
   return (
     <dl className="space-y-2 text-sm">
+      <div>
+        <dt className="font-medium">{m.settings_shelf_book_action()}</dt>
+        <dd>{bookActionName(shelf.bookAction ?? 'read')}</dd>
+      </div>
       <div>
         <dt className="font-medium">{m.settings_shelf_layout()}</dt>
         <dd>{shelf.layouts?.all ? layoutName(shelf.layouts.all) : m.settings_shelf_inherited()}</dd>
@@ -384,6 +411,12 @@ function choiceAdmitted(
     dirty.has('layout') &&
     (!baseline || baseline.layouts?.all !== draft.layout) &&
     !supported.layouts.includes(draft.layout)
+  )
+    return false;
+  if (
+    dirty.has('bookAction') &&
+    (!baseline || (baseline.bookAction ?? 'read') !== draft.bookAction) &&
+    !supported.bookActions.includes(draft.bookAction)
   )
     return false;
   if (
@@ -489,10 +522,8 @@ export class ShelfPreferenceDraftRecovery {
     !this.state.readBusy &&
     !this.state.writeBusy &&
     !this.waiting(this.state.writeResponse);
-  needsNavigationDecision = () =>
-    this.state.pending !== null ||
-    this.state.comparison !== null ||
-    Object.keys(patchFor(this.state.known.shelf, this.state.draft, this.state.dirty)).length > 0;
+  hasChanges = () => Object.keys(patchFor(this.state.known.shelf, this.state.draft, this.state.dirty)).length > 0;
+  needsNavigationDecision = () => this.state.pending !== null || this.state.comparison !== null || this.hasChanges();
 
   private update(patch: Partial<ShelfState>) {
     if (this.retired) return;
@@ -661,11 +692,9 @@ export class ShelfPreferenceDraftRecovery {
           const tab = key.slice(5) as ShelfPreferenceTab;
           return this.state.draft.sorts[tab] !== pending.draft.sorts[tab];
         }
-        return key === 'layout'
-          ? this.state.draft.layout !== pending.draft.layout
-          : key === 'gridSize'
-            ? this.state.draft.gridSize !== pending.draft.gridSize
-            : key === 'columns' && !same(this.state.draft.columns, pending.draft.columns);
+        if (key === 'layout' || key === 'gridSize' || key === 'bookAction')
+          return this.state.draft[key] !== pending.draft[key];
+        return key === 'columns' && !same(this.state.draft.columns, pending.draft.columns);
       }),
     );
   }
@@ -681,7 +710,7 @@ export class ShelfPreferenceDraftRecovery {
     }
     const shelf = reset
       ? this.state.known.shelf.recordAudiences
-        ? { layouts: null, sorts: null, gridSize: null, tableColumns: null }
+        ? { layouts: null, sorts: null, gridSize: null, bookAction: null, tableColumns: null }
         : null
       : patchFor(this.state.known.shelf, this.state.draft, this.state.dirty);
     if (
@@ -1037,6 +1066,10 @@ export function ShelfPreferencesCard({
     },
   ];
   const offeredLayouts = shelfAdvice?.supported.layouts ?? [];
+  const offeredActions = shelfAdvice?.supported.bookActions ?? [];
+  const bookActions = offeredActions.includes(state.draft.bookAction)
+    ? offeredActions
+    : [state.draft.bookAction, ...offeredActions];
   const offeredSizes = shelfAdvice?.supported.gridSizes ?? [];
   const offeredSorts = executableSorts(shelfAdvice?.supported);
   const maxLayouts = shelfAdvice?.limits.maxLayouts ?? 0;
@@ -1061,7 +1094,13 @@ export function ShelfPreferencesCard({
     <ContentSection>
       <ContentSectionHeader>
         <ContentSectionTitle>
-          <h2 id="settings-shelf-heading">{m.settings_shelf_heading()}</h2>
+          <h2
+            id="settings-shelf-heading"
+            tabIndex={-1}
+            className="w-fit scroll-mt-20 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            {m.settings_shelf_heading()}
+          </h2>
         </ContentSectionTitle>
         <ContentSectionDescription>{m.settings_shelf_text()}</ContentSectionDescription>
       </ContentSectionHeader>
@@ -1088,202 +1127,240 @@ export function ShelfPreferencesCard({
                 <AlertDescription>{m.settings_shelf_read_only_text()}</AlertDescription>
               </Alert>
             )}
-            <fieldset disabled={disabled} className="space-y-5">
-              <Field className="gap-1">
-                <FieldLabel id={`${layoutSelectId}-label`} htmlFor={layoutSelectId} className="grid gap-1 text-sm">
-                  {m.settings_shelf_layout()}
-                  <span className="text-muted-foreground">
-                    {state.current
-                      ? state.known.shelf.layouts?.all
-                        ? m.settings_shelf_saved({ value: layoutName(state.known.shelf.layouts.all) })
-                        : m.settings_shelf_inherited()
-                      : m.settings_shelf_choices_unavailable_text()}
-                  </span>
-                </FieldLabel>
-                <Select<string, false>
-                  items={layoutOptions}
-                  value={state.draft.layout}
+            <fieldset disabled={disabled} className="space-y-4">
+              <fieldset className="space-y-1">
+                <legend id={`${inputId}-book-action`} className="text-sm font-medium">
+                  {m.settings_shelf_book_action()}
+                </legend>
+                <RadioGroup
+                  aria-labelledby={`${inputId}-book-action`}
+                  aria-describedby={`${inputId}-book-hint`}
+                  value={state.draft.bookAction}
+                  disabled={disabled}
+                  className="flex flex-wrap gap-x-5 gap-y-0"
                   onValueChange={(value) => {
-                    if (value !== null) controller.edit({ layout: value as ShelfDraft['layout'] }, 'layout');
+                    const selected = offeredActions.find((action) => action === value);
+                    if (selected) controller.edit({ bookAction: selected }, 'bookAction');
                   }}
                 >
-                  <SelectTrigger id={layoutSelectId} aria-labelledby={`${layoutSelectId}-label`} className="max-w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {layoutOptions.map(({ value, label, ...itemProps }) => (
-                        <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field className="gap-1">
-                <FieldLabel id={`${gridSizeSelectId}-label`} htmlFor={gridSizeSelectId} className="grid gap-1 text-sm">
-                  {m.settings_shelf_size()}
-                  <span className="text-muted-foreground">
-                    {state.current
-                      ? state.known.shelf.gridSize
-                        ? m.settings_shelf_saved({
-                            value:
-                              state.known.shelf.gridSize === 'small'
-                                ? m.library_size_small()
-                                : state.known.shelf.gridSize === 'large'
-                                  ? m.library_size_large()
-                                  : m.library_size_medium(),
-                          })
-                        : m.settings_shelf_inherited()
-                      : m.settings_shelf_choices_unavailable_text()}
-                  </span>
-                </FieldLabel>
-                <Select<string, false>
-                  items={gridSizeOptions}
-                  value={state.draft.gridSize}
-                  onValueChange={(value) => {
-                    if (value !== null) controller.edit({ gridSize: value as ShelfDraft['gridSize'] }, 'gridSize');
-                  }}
-                >
-                  <SelectTrigger
-                    id={gridSizeSelectId}
-                    aria-labelledby={`${gridSizeSelectId}-label`}
-                    className="max-w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {gridSizeOptions.map(({ value, label, ...itemProps }) => (
-                        <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">{m.settings_shelf_columns()}</legend>
-                <p className="text-sm text-muted-foreground">
-                  {state.current
-                    ? state.known.shelf.tableColumns
-                      ? m.settings_shelf_saved_choice()
-                      : m.settings_shelf_inherited()
-                    : m.settings_shelf_choices_unavailable_text()}
+                  {bookActions.map((action) => (
+                    <FieldLabel key={action} htmlFor={`${inputId}-book-${action}`} className="min-h-11 gap-2.5">
+                      <RadioGroupItem
+                        id={`${inputId}-book-${action}`}
+                        value={action}
+                        disabled={!offeredActions.includes(action)}
+                      />
+                      {bookActionName(action)}
+                    </FieldLabel>
+                  ))}
+                </RadioGroup>
+                <p id={`${inputId}-book-hint`} className="text-sm text-muted-foreground">
+                  {m.settings_shelf_book_hint()}
                 </p>
-                {appColumns.map((column) => (
-                  <Field key={column} orientation="horizontal">
-                    <Checkbox
-                      id={`${inputId}-${column}`}
-                      checked={state.draft.columns.includes(column)}
-                      disabled={column === 'title'}
-                      onCheckedChange={(checked) =>
-                        controller.edit(
-                          {
-                            columns: appColumns.filter(
-                              (item) =>
-                                item === 'title' ||
-                                (item === column ? checked === true : state.draft.columns.includes(item)),
-                            ),
-                          },
-                          'columns',
-                        )
-                      }
-                    />
-                    <FieldLabel htmlFor={`${inputId}-${column}`}>
-                      {column === 'lastActivity' ? m.library_sort_activity() : shelfColumnLabel(column)}
-                    </FieldLabel>
-                  </Field>
-                ))}
+                {state.current && state.dirty.has('bookAction') ? (
+                  <p className="text-sm text-muted-foreground">
+                    {m.settings_shelf_saved({ value: bookActionName(state.known.shelf.bookAction ?? 'read') })}
+                  </p>
+                ) : null}
               </fieldset>
-              {tabs.map((tab) => {
-                const current = state.draft.sorts[tab];
-                const sortOptions = [
-                  ...(current.startsWith('unsupported:')
-                    ? [
-                        {
-                          value: current,
-                          label: m.settings_shelf_unavailable_option({
-                            field:
-                              state.known.shelf.sorts?.[tab]?.field === 'rating'
-                                ? `${m.library_score_order()} · ${state.known.shelf.sorts[tab].direction === 'desc' ? m.library_score_highest() : m.library_score_lowest()}`
-                                : current.slice('unsupported:'.length).replaceAll('_', ' '),
-                          }),
-                          disabled: true,
-                        },
-                      ]
-                    : []),
-                  { value: defaultSortChoice, label: m.settings_shelf_order_application_default() },
-                  ...offeredSorts.flatMap((field) =>
-                    (['desc', 'asc'] as const)
-                      .filter((direction) => shelfAdvice.supported.sortDirections.includes(direction))
-                      .map((direction) => {
-                        const choice = `${field}:${direction}`;
-                        return { value: choice, label: sortLabel(field, direction) };
-                      }),
-                  ),
-                ];
-                return (
-                  <Field key={tab} className="gap-1">
-                    <FieldLabel
-                      id={`${sortSelectId}-${tab}-label`}
-                      htmlFor={`${sortSelectId}-${tab}`}
-                      className="grid gap-1 text-sm"
-                    >
-                      {m.settings_shelf_order({ tab: tabLabel(tab) })}
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <Field className="gap-1">
+                  <FieldLabel id={`${layoutSelectId}-label`} htmlFor={layoutSelectId} className="grid gap-1 text-sm">
+                    {m.settings_shelf_layout()}
+                    {state.current && state.dirty.has('layout') ? (
                       <span className="text-muted-foreground">
-                        {state.current
-                          ? state.known.shelf.sorts?.[tab]
-                            ? m.settings_shelf_saved_choice()
-                            : m.settings_shelf_inherited()
-                          : m.settings_shelf_choices_unavailable_text()}
+                        {state.known.shelf.layouts?.all
+                          ? m.settings_shelf_saved({ value: layoutName(state.known.shelf.layouts.all) })
+                          : m.settings_shelf_inherited()}
                       </span>
-                    </FieldLabel>
-                    <Select<string, false>
-                      items={sortOptions}
-                      value={current}
-                      onValueChange={(value) => {
-                        if (value !== null) controller.editSort(tab, value);
-                      }}
+                    ) : null}
+                  </FieldLabel>
+                  <Select<string, false>
+                    items={layoutOptions}
+                    value={state.draft.layout}
+                    onValueChange={(value) => {
+                      if (value !== null) controller.edit({ layout: value as ShelfDraft['layout'] }, 'layout');
+                    }}
+                  >
+                    <SelectTrigger
+                      id={layoutSelectId}
+                      aria-labelledby={`${layoutSelectId}-label`}
+                      className="max-w-full"
                     >
-                      <SelectTrigger
-                        id={`${sortSelectId}-${tab}`}
-                        aria-labelledby={`${sortSelectId}-${tab}-label`}
-                        className="max-w-full"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {sortOptions.map(({ value, label, ...itemProps }) => (
-                            <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                );
-              })}
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {layoutOptions.map(({ value, label, ...itemProps }) => (
+                          <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="gap-1">
+                  <FieldLabel
+                    id={`${gridSizeSelectId}-label`}
+                    htmlFor={gridSizeSelectId}
+                    className="grid gap-1 text-sm"
+                  >
+                    {m.settings_shelf_size()}
+                    {state.current && state.dirty.has('gridSize') ? (
+                      <span className="text-muted-foreground">
+                        {state.known.shelf.gridSize
+                          ? m.settings_shelf_saved({
+                              value:
+                                state.known.shelf.gridSize === 'small'
+                                  ? m.library_size_small()
+                                  : state.known.shelf.gridSize === 'large'
+                                    ? m.library_size_large()
+                                    : m.library_size_medium(),
+                            })
+                          : m.settings_shelf_inherited()}
+                      </span>
+                    ) : null}
+                  </FieldLabel>
+                  <Select<string, false>
+                    items={gridSizeOptions}
+                    value={state.draft.gridSize}
+                    onValueChange={(value) => {
+                      if (value !== null) controller.edit({ gridSize: value as ShelfDraft['gridSize'] }, 'gridSize');
+                    }}
+                  >
+                    <SelectTrigger
+                      id={gridSizeSelectId}
+                      aria-labelledby={`${gridSizeSelectId}-label`}
+                      className="max-w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {gridSizeOptions.map(({ value, label, ...itemProps }) => (
+                          <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <NativeDisclosure label={m.settings_shelf_advanced()}>
+                <fieldset className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <legend className="mb-2 text-sm font-medium">{m.settings_shelf_columns()}</legend>
+
+                  {appColumns.map((column) => (
+                    <Field key={column} orientation="horizontal">
+                      <Checkbox
+                        id={`${inputId}-${column}`}
+                        checked={state.draft.columns.includes(column)}
+                        disabled={column === 'title'}
+                        onCheckedChange={(checked) =>
+                          controller.edit(
+                            {
+                              columns: appColumns.filter(
+                                (item) =>
+                                  item === 'title' ||
+                                  (item === column ? checked === true : state.draft.columns.includes(item)),
+                              ),
+                            },
+                            'columns',
+                          )
+                        }
+                      />
+                      <FieldLabel htmlFor={`${inputId}-${column}`}>
+                        {column === 'lastActivity' ? m.library_sort_activity() : shelfColumnLabel(column)}
+                      </FieldLabel>
+                    </Field>
+                  ))}
+                </fieldset>
+                <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                  {tabs.map((tab) => {
+                    const current = state.draft.sorts[tab];
+                    const sortOptions = [
+                      ...(current.startsWith('unsupported:')
+                        ? [
+                            {
+                              value: current,
+                              label: m.settings_shelf_unavailable_option({
+                                field:
+                                  state.known.shelf.sorts?.[tab]?.field === 'rating'
+                                    ? `${m.library_score_order()} · ${state.known.shelf.sorts[tab].direction === 'desc' ? m.library_score_highest() : m.library_score_lowest()}`
+                                    : current.slice('unsupported:'.length).replaceAll('_', ' '),
+                              }),
+                              disabled: true,
+                            },
+                          ]
+                        : []),
+                      { value: defaultSortChoice, label: m.settings_shelf_order_application_default() },
+                      ...offeredSorts.flatMap((field) =>
+                        (['desc', 'asc'] as const)
+                          .filter((direction) => shelfAdvice.supported.sortDirections.includes(direction))
+                          .map((direction) => {
+                            const choice = `${field}:${direction}`;
+                            return { value: choice, label: sortLabel(field, direction) };
+                          }),
+                      ),
+                    ];
+                    return (
+                      <Field key={tab} className="gap-1">
+                        <FieldLabel
+                          id={`${sortSelectId}-${tab}-label`}
+                          htmlFor={`${sortSelectId}-${tab}`}
+                          className="grid gap-1 text-sm"
+                        >
+                          {m.settings_shelf_order({ tab: tabLabel(tab) })}
+                        </FieldLabel>
+                        <Select<string, false>
+                          items={sortOptions}
+                          value={current}
+                          onValueChange={(value) => {
+                            if (value !== null) controller.editSort(tab, value);
+                          }}
+                        >
+                          <SelectTrigger
+                            id={`${sortSelectId}-${tab}`}
+                            aria-labelledby={`${sortSelectId}-${tab}-label`}
+                            className="max-w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {sortOptions.map(({ value, label, ...itemProps }) => (
+                                <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    );
+                  })}
+                </div>
+              </NativeDisclosure>
             </fieldset>
-            <ShelfTypeDefaults
-              key={JSON.stringify([sessionOwner?.subject, csrfToken, getLocale()])}
-              layouts={{ ...state.draft.layouts, ...(state.dirty.has('layout') ? { all: state.draft.layout } : {}) }}
-              supportedLayouts={shelfAdvice.supported.layouts}
-              layoutLabel={layoutName}
-              globalLayout={state.draft.layout}
-              savedLayouts={state.known.shelf.layouts ?? {}}
-              disabled={disabled}
-              subject={sessionOwner?.subject ?? null}
-              isCurrent={readCurrent}
-              maxLayouts={maxLayouts}
-              scopeMaxLength={shelfAdvice.limits.scopeMaxLength}
-              onChange={(scope, layout) => controller.editTypeLayout(scope, layout)}
-              {...(readTypes ? { readTypes } : {})}
-            />
+            <NativeDisclosure label={m.settings_shelf_types_heading()}>
+              <ShelfTypeDefaults
+                key={JSON.stringify([sessionOwner?.subject, csrfToken, getLocale()])}
+                layouts={{ ...state.draft.layouts, ...(state.dirty.has('layout') ? { all: state.draft.layout } : {}) }}
+                supportedLayouts={shelfAdvice.supported.layouts}
+                layoutLabel={layoutName}
+                globalLayout={state.draft.layout}
+                savedLayouts={state.known.shelf.layouts ?? {}}
+                disabled={disabled}
+                subject={sessionOwner?.subject ?? null}
+                isCurrent={readCurrent}
+                maxLayouts={maxLayouts}
+                scopeMaxLength={shelfAdvice.limits.scopeMaxLength}
+                onChange={(scope, layout) => controller.editTypeLayout(scope, layout)}
+                {...(readTypes ? { readTypes } : {})}
+              />
+            </NativeDisclosure>
           </>
         )}
         {showRecovery ? (
@@ -1323,7 +1400,7 @@ export function ShelfPreferencesCard({
                           <p className="font-mono text-xs">HTTP {response.failure.status ?? 'unknown'}</p>
                         ) : null}
                         {response.failure?.code ? <p className="font-mono text-xs">{response.failure.code}</p> : null}
-                        {response.failure?.requestId ? <p>{response.failure.requestId}</p> : null}
+                        {response.failure?.requestId ? <SupportReference value={response.failure.requestId} /> : null}
                         {response.failure?.retryAfter ? (
                           <p className="font-mono text-xs" data-retry-after={response.failure.retryAfter}>
                             Retry-After: {response.failure.retryAfter}
@@ -1382,7 +1459,7 @@ export function ShelfPreferencesCard({
             <Button
               type="button"
               className="ui-control"
-              disabled={disabled || writeRetryWaiting || !!state.pending || !state.dirty.size || !canWrite}
+              disabled={disabled || writeRetryWaiting || !!state.pending || !controller.hasChanges() || !canWrite}
               onClick={() => void controller.submit()}
             >
               {m.settings_shelf_save()}

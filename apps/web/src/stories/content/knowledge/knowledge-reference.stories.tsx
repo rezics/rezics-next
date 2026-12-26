@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps, type ReactElement } from 'react';
 import {
@@ -88,11 +89,14 @@ const meta = {
   component: Authoring,
   parameters: { viewport: { options: knowledgeViewports }, layout: 'padded' },
   decorators: [
-    (Story, context) => context.parameters.layout === 'fullscreen' ? <Story /> : (
-      <main className="mx-auto min-w-0 max-w-3xl p-4">
+    (Story, context) =>
+      context.parameters.layout === 'fullscreen' ? (
         <Story />
-      </main>
-    ),
+      ) : (
+        <main className="mx-auto min-w-0 max-w-3xl p-4">
+          <Story />
+        </main>
+      ),
   ],
 } satisfies Meta<typeof Authoring>;
 export default meta;
@@ -123,30 +127,47 @@ export const IllustrativeProblem: Story = {
 };
 
 function readingExample(long = false) {
-  const body = structuredClone(fromPlainText(
-    Array.from({ length: 8 }, (_, index) => [
-      'At the landing',
-      `Mara sees the same lighthouse each time the ferry turns. The captain waits until the light returns before leaving the dock. Entry ${index + 1}.`,
-      'The signal lasts only a moment. What changes between crossings is the promise she made to her sister.',
-    ]).flat().join('\n'),
-    'blocks',
-  ));
+  const body = structuredClone(
+    fromPlainText(
+      Array.from({ length: 8 }, (_, index) => [
+        'At the landing',
+        `Mara sees the same lighthouse each time the ferry turns. The captain waits until the light returns before leaving the dock. Entry ${index + 1}.`,
+        'The signal lasts only a moment. What changes between crossings is the promise she made to her sister.',
+      ])
+        .flat()
+        .join('\n'),
+      'blocks',
+    ),
+  );
   const blocks = body.doc.content!;
   blocks.forEach((block, index) => {
     if (index % 3 !== 0) return;
     block.type = 'heading';
     block.attrs = { ...block.attrs, level: 2 };
   });
-  const entries = long ? Array.from({ length: 18 }, (_, i) =>
-    `December ${i + 1}. Three passengers waited for the first light. A north wind delayed the ferry until the fog lifted and the keeper waved us across.`
-  ) : [];
-  const source = fromPlainText([
-    'The logbook', 'Three passengers waited for the first light.', ...entries,
-    'Mara promised to return before winter.' + (long
-      ? entries.slice(0, 7).map((entry) => ' ' + entry).join('')
-      : ''),
-    ...entries.map((entry) => entry.replace('December', 'January')),
-  ].join('\n'), 'blocks');
+  const entries = long
+    ? Array.from(
+        { length: 18 },
+        (_, i) =>
+          `December ${i + 1}. Three passengers waited for the first light. A north wind delayed the ferry until the fog lifted and the keeper waved us across.`,
+      )
+    : [];
+  const source = fromPlainText(
+    [
+      'The logbook',
+      'Three passengers waited for the first light.',
+      ...entries,
+      'Mara promised to return before winter.' +
+        (long
+          ? entries
+              .slice(0, 7)
+              .map((entry) => ' ' + entry)
+              .join('')
+          : ''),
+      ...entries.map((entry) => entry.replace('December', 'January')),
+    ].join('\n'),
+    'blocks',
+  );
   const cited = source.doc.content![entries.length + 2]!;
   const target = {
     kind: 'revision' as const,
@@ -155,34 +176,63 @@ function readingExample(long = false) {
     sha256: 'c'.repeat(64),
     blockId: cited.attrs!.id as string,
   };
-  const first = writeReference({ body, references: [] }, {
-    id: 'promise', role: 'cites', sourceBlockId: blocks[10]!.attrs!.id as string, target,
-  }, 'The keeper’s logbook');
-  const draft = writeReference(first, {
-    id: 'signal', role: 'uses', sourceBlockId: blocks[19]!.attrs!.id as string,
-    target: { ...target, revisionId: knowledgeOtherRevisionId, sha256: 'b'.repeat(64) },
-  }, 'The keeper’s logbook');
+  const first = writeReference(
+    { body, references: [] },
+    {
+      id: 'promise',
+      role: 'cites',
+      sourceBlockId: blocks[10]!.attrs!.id as string,
+      target,
+    },
+    'The keeper’s logbook',
+  );
+  const draft = writeReference(
+    first,
+    {
+      id: 'signal',
+      role: 'uses',
+      sourceBlockId: blocks[19]!.attrs!.id as string,
+      target: { ...target, revisionId: knowledgeOtherRevisionId, sha256: 'b'.repeat(64) },
+    },
+    'The keeper’s logbook',
+  );
   return { draft, source, target };
 }
 
 function ReadingExample({ owner = false, long = false }: { owner?: boolean; long?: boolean }) {
   const [{ draft, source, target }] = useState(() => readingExample(long));
   const inspect: ReferenceInspector = async (request) => {
-    if (request.target.kind !== 'revision' || request.target.revisionId !== target.revisionId) return { state: 'denied' };
+    if (request.target.kind !== 'revision' || request.target.revisionId !== target.revisionId)
+      return { state: 'denied' };
     if (owner && request.notebookId !== '0192f3a0-6c1e-7b2a-9d4e-000000000091') return { state: 'unavailable' };
     const { documentId, revisionId, sha256 } = target;
     return {
-      state: 'ready', documentId, revisionId, sha256, body: source,
+      state: 'ready',
+      documentId,
+      revisionId,
+      sha256,
+      body: source,
       title: 'The keeper’s logbook',
       mediaSelection: owner
         ? { representation: 'authoring', documentId, revisionId, sourceSha256: sha256 }
-        : { representation: 'public', documentId, revisionId, sourceSha256: sha256, publicationId: knowledgePublicationId },
+        : {
+            representation: 'public',
+            documentId,
+            revisionId,
+            sourceSha256: sha256,
+            publicationId: knowledgePublicationId,
+          },
     };
   };
   return owner ? (
     <KnowledgeReferenceList {...draft} locale={getLocale()} privateTargets inspect={inspect} openInNewTab />
   ) : (
-    <KnowledgeReferenceBody document={draft.body} references={draft.references} locale={getLocale()} inspect={inspect} />
+    <KnowledgeReferenceBody
+      document={draft.body}
+      references={draft.references}
+      locale={getLocale()}
+      inspect={inspect}
+    />
   );
 }
 
@@ -203,7 +253,11 @@ function LongInspection() {
     });
     return createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   });
-  return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
 }
 
 export const LongInspectionInShell: Story = {
@@ -246,9 +300,12 @@ function CitingAPassage() {
   }));
   const publicationId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
   const sha256 = 'a'.repeat(64);
-  const [source] = useState(() => fromPlainText(
-    'The crossing was quiet.\nThe foghorn sounded as Mara closed the door behind her.\nThe road was empty.', 'blocks',
-  ));
+  const [source] = useState(() =>
+    fromPlainText(
+      'The crossing was quiet.\nThe foghorn sounded as Mara closed the door behind her.\nThe road was empty.',
+      'blocks',
+    ),
+  );
   const blockId = source.doc.content![1]!.attrs!.id as string;
   return (
     <KnowledgeReferenceAuthoring
@@ -257,7 +314,11 @@ function CitingAPassage() {
       disabled={false}
       onChange={setDraft}
       onEditingChange={() => undefined}
-      citation={knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeRevisionId, { sha256, publicationId, blockId })}
+      citation={knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeRevisionId, {
+        sha256,
+        publicationId,
+        blockId,
+      })}
       inspect={async () => ({
         state: 'ready',
         title: 'The last ferry',
@@ -265,7 +326,10 @@ function CitingAPassage() {
         revisionId: knowledgeRevisionId,
         sha256,
         mediaSelection: {
-          representation: 'public', publicationId, documentId: knowledgeDocumentId, revisionId: knowledgeRevisionId,
+          representation: 'public',
+          publicationId,
+          documentId: knowledgeDocumentId,
+          revisionId: knowledgeRevisionId,
           sourceSha256: sha256,
         },
         body: source,
@@ -284,7 +348,7 @@ export const CitePublishedPassage: Story = {
     await expect(await canvas.findByText('The last ferry')).toBeVisible();
     await expect(canvas.getByText('The foghorn sounded as Mara closed the door behind her.')).toBeVisible();
     await expect(canvas.queryByText('The crossing was quiet.')).toBeNull();
-    await expect(canvas.queryByRole('textbox', { name: copy.digest })).toBeNull();
+    await expect(canvas.getByRole('textbox', { name: copy.digest })).not.toBeVisible();
     await userEvent.type(canvas.getByRole('textbox', { name: copy.label }), 'The sound of the foghorn');
     await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
     await expect(canvas.getByRole('link', { name: /The sound of the foghorn/ })).toBeVisible();
@@ -493,6 +557,18 @@ function RepairExample() {
   return <RouterProvider router={router} />;
 }
 
+export const ReviewLatestPublication: Story = {
+  render: () => <RepairExample />,
+  play: async ({ canvas }) => {
+    const link = await canvas.findByRole('textbox', { name: m.knowledge_reference_replacementLink() });
+    await userEvent.type(link, 'https://foreign.example/knowledge/documents/invalid');
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_reference_repair_preview() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_reference_replacementInvalid());
+    await userEvent.clear(link);
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_reference_useLatest() }));
+    await expect(await canvas.findByText('Boundedness theorem with the corrected hypotheses')).toBeVisible();
+  },
+};
 export const RepairSelectedCitation: Story = {
   render: () => <RepairExample />,
   play: async ({ canvas }) => {
@@ -500,7 +576,8 @@ export const RepairSelectedCitation: Story = {
     const field = (name: string) => canvas.getByRole('textbox', { name });
     const click = (name: string) => userEvent.click(canvas.getByRole('button', { name }));
     const preview = () => click(m.knowledge_reference_repair_preview());
-    await expect(await canvas.findByText('second-theorem-citation')).toBeVisible();
+    await expect(await canvas.findByText('Boundedness in the proof of the converse')).toBeVisible();
+    await click(copy.manual);
     await click(m.rwkbfix_reuse());
     await expect(field(copy.documentId)).toHaveValue(knowledgeDocumentId);
     await userEvent.type(field(copy.blockId), 'theorem-statement');
@@ -527,10 +604,10 @@ export const RepairSelectedCitation: Story = {
     const before = canvas.getByRole('region', { name: m.knowledge_reference_repair_old() });
     const after = canvas.getByRole('region', { name: m.knowledge_reference_repair_new() });
     await expect(before).toHaveTextContent('theorem-statement');
-    await expect(before).toHaveTextContent(knowledgeRevisionId);
+    await expect(before).toHaveTextContent(shortenIdentifier(knowledgeRevisionId));
     await expect(after).toHaveTextContent(copy.whole);
-    await expect(after).toHaveTextContent(knowledgeOtherRevisionId);
-    await expect(after).toHaveTextContent('c'.repeat(64));
+    await expect(after).toHaveTextContent(shortenIdentifier(knowledgeOtherRevisionId));
+    await expect(after).toHaveTextContent(shortenIdentifier('c'.repeat(64)));
     await userEvent.keyboard('{Escape}');
     await expect(field(copy.digest)).toHaveFocus();
     await expect(field(copy.digest)).toHaveValue('c'.repeat(64));

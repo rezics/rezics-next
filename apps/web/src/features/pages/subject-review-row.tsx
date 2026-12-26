@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { FollowSignIn } from '../../library/follow-sign-in';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -17,7 +18,7 @@ import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { CommunityThread } from './subject-community';
 import { SpoilerBlur } from './values';
-import { Byline, fullDateTime, timeText } from '../../threads/byline';
+import { Byline } from '../../threads/byline';
 import type { PageAuthor, PageAuthors } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
@@ -326,13 +327,13 @@ export function SubjectReviewRow({
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <SubjectReviewScore thread={thread} locale={locale} />
-          <time
+          <ActivityTime
             className="ms-auto text-sm text-muted-foreground"
-            dateTime={thread.publishedAt ?? thread.createdAt}
-            title={fullDateTime(thread.publishedAt ?? thread.createdAt, locale)}
-          >
-            {timeText(thread.publishedAt ?? thread.createdAt, now, locale)}
-          </time>
+            value={thread.publishedAt ?? thread.createdAt}
+            now={now}
+            locale={locale}
+            inspect
+          />
         </div>
         {thread.title && (
           <ContentItemHeading

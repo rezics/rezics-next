@@ -18,6 +18,7 @@ async function fixture() {
     kind: 'version',
     id: book,
     title: 'Winter Crossing',
+    createdAt: '2026-11-01T09:30:00Z',
     revisionId: revision,
     withdrawn: true,
     items: [],

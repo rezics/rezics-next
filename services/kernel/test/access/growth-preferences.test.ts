@@ -41,6 +41,7 @@ const maximalShelf = (): Shelf =>
       ]),
     ),
     gridSize: 'large',
+    bookAction: 'contents',
     tableColumns: [
       'cover',
       'title',

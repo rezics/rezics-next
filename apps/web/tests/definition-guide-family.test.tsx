@@ -241,21 +241,21 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
       );
       expect(exactCalls).toEqual(['schema:Book', 'schema:Recipe']);
       const chosen = host.querySelector('button[aria-current="true"]')!;
-      expect(chosen.textContent).toContain('schema:Recipe');
+      expect(chosen.textContent).toBe('Recipe result');
+      expect(host.querySelector('[data-guide-selection] header button code')?.textContent).toBe('schema:Recipe');
       expect(chosen.getAttribute('aria-controls')).toBe(host.querySelector('[data-guide-selection]')!.id);
 
-      const exact = host.querySelectorAll<HTMLInputElement>('input')[1]!;
+      const lookup = host.querySelector<HTMLDetailsElement>('[data-guide-exact]')!;
+      expect(lookup.open).toBe(false);
+      await act(async () => lookup.querySelector('summary')!.click());
+      const exact = lookup.querySelector<HTMLInputElement>('input')!;
       await changeText(exact, 'missing:type');
-      await act(async () =>
-        [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_lookup())!.click(),
-      );
+      await act(async () => lookup.querySelector('button')!.click());
       await render(component);
       expect(host.textContent).toContain(m.guide_no_exact_match());
       expect(document.activeElement).toBe(host.querySelector('[data-guide-selection]'));
       await changeText(exact, 'schema:Book');
-      await act(async () =>
-        [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_lookup())!.click(),
-      );
+      await act(async () => lookup.querySelector('button')!.click());
       await render(component);
       expect(host.querySelector('h2')!.textContent).toBe(
         definitionText(bookRead.descriptor.definition.labels, 'en').text,
@@ -278,79 +278,83 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
 });
 
 test('pinned field rows retain native list order, exact links, missing meaning and language fallback in the shared frame', async () => {
-  await mounted(async ({ host, render, changeText, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
-    const fixture = definitionGuideFixture('pinned');
-    const read = await fixture.transport.read();
-    if (!read.ok || read.pin !== 'pinned') throw new Error('Expected pinned definitions');
-    const release = structuredClone(read.release);
-    release.properties['schema:author']!.labels = { fr: 'Auteur de cette œuvre dans son édition originale' };
-    release.properties['schema:wordCount']!.labels = {};
-    delete release.properties['schema:datePublished'];
-    const back = '/en/subjects/00000000-0000-4000-8000-000000000001/a-book/edit?statement=selected#value';
-    await render(
-      <DefinitionGuideContent
-        address={{ type: 'schema:Book', release: fixture.address.release, returnTo: back }}
-        locale="en"
-        read={{ ...read, release }}
-        retry={() => {
-          throw new Error('Unexpected retry');
-        }}
-      />,
-    );
-    const list = host.querySelector('ul')!;
-    const rows = [...list.children];
-    const order = read.release.types['schema:Book']!.properties;
-    expect(rows).toHaveLength(order.length);
-    for (const [index, id] of order.entries()) {
-      const row = rows[index]!;
-      expect(row.tagName).toBe('LI');
-      expect(row.querySelector('li')).toBeNull();
-      const link = row.querySelector('a');
-      if (id === 'schema:datePublished') {
-        expect(link).toBeNull();
-        expect(row.textContent).toBe(m.guide_missing());
-      } else {
-        expect(link?.getAttribute('href')).toBe(
-          `/en/catalogue/definitions?type=schema%3ABook&property=${encodeURIComponent(id)}&release=${encodeURIComponent(fixture.address.release!)}&returnTo=${encodeURIComponent(back)}`,
-        );
-        expect(link!.querySelector('a, button, summary')).toBeNull();
+  await mounted(
+    async ({ host, render, changeText, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
+      const fixture = definitionGuideFixture('pinned');
+      const read = await fixture.transport.read();
+      if (!read.ok || read.pin !== 'pinned') throw new Error('Expected pinned definitions');
+      const release = structuredClone(read.release);
+      release.properties['schema:author']!.labels = { fr: 'Auteur de cette œuvre dans son édition originale' };
+      release.properties['schema:wordCount']!.labels = {};
+      delete release.properties['schema:datePublished'];
+      const back = '/en/subjects/00000000-0000-4000-8000-000000000001/a-book/edit?statement=selected#value';
+      await render(
+        <DefinitionGuideContent
+          address={{ type: 'schema:Book', release: fixture.address.release, returnTo: back }}
+          locale="en"
+          read={{ ...read, release }}
+          retry={() => {
+            throw new Error('Unexpected retry');
+          }}
+        />,
+      );
+      const list = host.querySelector('ul')!;
+      const rows = [...list.children];
+      const order = read.release.types['schema:Book']!.properties;
+      expect(rows).toHaveLength(order.length);
+      for (const [index, id] of order.entries()) {
+        const row = rows[index]!;
+        expect(row.tagName).toBe('LI');
+        expect(row.querySelector('li')).toBeNull();
+        const link = row.querySelector('a');
+        if (id === 'schema:datePublished') {
+          expect(link).toBeNull();
+          expect(row.textContent).toBe(m.guide_missing());
+        } else {
+          expect(link?.getAttribute('href')).toBe(
+            `/en/catalogue/definitions?type=schema%3ABook&property=${encodeURIComponent(id)}&release=${encodeURIComponent(fixture.address.release!)}&returnTo=${encodeURIComponent(back)}`,
+          );
+          expect(link!.querySelector('a, button, summary')).toBeNull();
+        }
       }
-    }
-    const author = rows[order.indexOf('schema:author')]!.querySelector('a')!;
-    expect(author.querySelector('[lang="fr"]')!.textContent).toBe(release.properties['schema:author']!.labels.fr!);
-    expect(author.querySelector('[lang="en"]')!.textContent).toBe(
-      m.guide_fallback({ language: languageName('fr', 'en') ?? 'fr' }),
-    );
-    expect(rows[order.indexOf('schema:wordCount')]!.querySelector('[lang="en"]')!.textContent).toBe(m.guide_missing());
-    expect(host.querySelector('h3')!.textContent).toBe(m.guide_fields());
-    expect(host.querySelector('h4')).toBeNull();
-    const filter = host.querySelector<HTMLInputElement>('input[type="search"]')!;
-    filter.focus();
-    await changeText(filter, 'auteur de cette œuvre');
-    expect(host.querySelectorAll('ul a')).toHaveLength(1);
-    expect(host.querySelector('ul a')).toBe(author);
-    expect(document.activeElement).toBe(filter);
-    await changeText(filter, 'SCHEMA:WORDCOUNT');
-    expect(host.querySelector('ul a code')?.textContent).toBe('schema:wordCount');
-    await changeText(filter, 'no such released field');
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwguilder_no_match());
-    expect(host.querySelector('ul')).toBeNull();
-    expect(host.querySelector('footer a')?.getAttribute('href')).toBe(back);
-    await changeText(filter, '');
-    expect(host.querySelectorAll('ul li')).toHaveLength(order.length);
-    await render(
-      <DefinitionGuideContent
-        address={{ type: 'schema:Book', release: fixture.address.release, returnTo: 'https://other.test/edit' }}
-        locale="en"
-        read={{ ...read, release }}
-        retry={() => {}}
-      />,
-    );
-    expect(host.querySelector('footer')).toBeNull();
-    expect(host.querySelector('a')?.textContent).toBe(m.catalogue_create_title());
-    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/catalogue/new');
-    expect(fixture.calls).toHaveLength(1);
-  });
+      const author = rows[order.indexOf('schema:author')]!.querySelector('a')!;
+      expect(author.querySelector('[lang="fr"]')!.textContent).toBe(release.properties['schema:author']!.labels.fr!);
+      expect(author.querySelector('[lang="en"]')!.textContent).toBe(
+        m.guide_fallback({ language: languageName('fr', 'en') ?? 'fr' }),
+      );
+      expect(rows[order.indexOf('schema:wordCount')]!.querySelector('[lang="en"]')!.textContent).toBe(
+        m.guide_missing(),
+      );
+      expect(host.querySelector('h3')!.textContent).toBe(m.guide_fields());
+      expect(host.querySelector('h4')).toBeNull();
+      const filter = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+      filter.focus();
+      await changeText(filter, 'auteur de cette œuvre');
+      expect(host.querySelectorAll('ul a')).toHaveLength(1);
+      expect(host.querySelector('ul a')).toBe(author);
+      expect(document.activeElement).toBe(filter);
+      await changeText(filter, 'SCHEMA:WORDCOUNT');
+      expect(host.querySelector('ul a code')?.textContent).toBe('schema:wordCount');
+      await changeText(filter, 'no such released field');
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwguilder_no_match());
+      expect(host.querySelector('ul')).toBeNull();
+      expect(host.querySelector('footer a')?.getAttribute('href')).toBe(back);
+      await changeText(filter, '');
+      expect(host.querySelectorAll('ul li')).toHaveLength(order.length);
+      await render(
+        <DefinitionGuideContent
+          address={{ type: 'schema:Book', release: fixture.address.release, returnTo: 'https://other.test/edit' }}
+          locale="en"
+          read={{ ...read, release }}
+          retry={() => {}}
+        />,
+      );
+      expect(host.querySelector('footer')).toBeNull();
+      expect(host.querySelector('a')?.textContent).toBe(m.catalogue_create_title());
+      expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/catalogue/new');
+      expect(fixture.calls).toHaveLength(1);
+    },
+  );
 });
 
 test('immutable pinned field constraints, ordered qualifiers, consent and exact references survive the family composition', async () => {
@@ -394,8 +398,8 @@ test('immutable pinned field constraints, ordered qualifiers, consent and exact 
         ])
           expect(host.textContent).toContain(meaning);
         expect([...host.querySelectorAll('dt')].map((node) => node.textContent)).toContain(m.guide_minimum());
-        expect([...host.querySelectorAll('code')].map((node) => node.textContent)).toContain(
-          'http://www.wikidata.org/entity/Q7727',
+        expect([...host.querySelectorAll('button code')].some((node) => node.textContent?.endsWith('Q7727'))).toBe(
+          true,
         );
         const current = [...host.querySelectorAll('a')].find((link) => link.textContent === m.guide_active())!;
         expect(current.getAttribute('href')).toBe(
@@ -415,8 +419,8 @@ test('immutable pinned field constraints, ordered qualifiers, consent and exact 
           .closest('section')!;
         const summaries = [...section.querySelectorAll('summary')];
         const qualifiers = read.release.properties['schema:author']!.qualifiers;
-        expect(summaries.map((summary) => summary.textContent)).toEqual(
-          qualifiers.map((id) => definitionText(read.release.properties[id]?.labels, 'en').text ?? m.guide_missing()),
+        expect(summaries.map((summary) => summary.firstElementChild?.textContent)).toEqual(
+          qualifiers.map((id) => definitionText(read.release.properties[id]?.labels, 'en').text || m.guide_missing()),
         );
         for (const summary of summaries) {
           expect(summary.parentElement!.tagName).toBe('DETAILS');
@@ -453,7 +457,7 @@ test('immutable pinned field constraints, ordered qualifiers, consent and exact 
 });
 
 test('pinned long names and exact regex, target, unit and field references remain complete with missing qualifiers distinct', async () => {
-  await mounted(async ({ host, render, DefinitionGuideContent, definitionGuideFixture, m }) => {
+  await mounted(async ({ host, render, act, DefinitionGuideContent, definitionGuideFixture, m }) => {
     const fixture = definitionGuideFixture('pinned');
     const read = await fixture.transport.read();
     if (!read.ok || read.pin !== 'pinned') throw new Error('Expected pinned definitions');
@@ -491,12 +495,25 @@ test('pinned long names and exact regex, target, unit and field references remai
     expect(codes).toContain(pattern);
     expect(codes).toContain(fieldId);
     expect(codes).toContain('missing:qualifier');
-    expect(codes.filter((value) => value === exact)).toHaveLength(2);
+    expect(codes).not.toContain(exact);
+    const copies = [...host.querySelectorAll('button code')].filter((node) => node.textContent?.endsWith('hanged'));
+    expect(copies).toHaveLength(2);
+    const values: string[] = [];
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          values.push(value);
+        },
+      },
+    });
+    for (const code of copies) await act(async () => code.closest('button')!.click());
+    expect(values).toEqual([exact, exact]);
     expect(host.textContent).toContain(m.guide_maximum());
     expect(host.textContent).toContain('999');
-    expect([...host.querySelectorAll('summary')].some((summary) => summary.textContent === m.guide_missing())).toBe(
-      true,
-    );
+    expect(
+      [...host.querySelectorAll('summary')].some((summary) => summary.textContent?.startsWith(m.guide_missing())),
+    ).toBe(true);
     expect(host.querySelector('[title]')).toBeNull();
     expect(fixture.calls).toHaveLength(1);
   });

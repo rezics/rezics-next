@@ -256,6 +256,7 @@ export function ResourceMoreActions({
   commandLease,
   labels: actionLabels,
   favoriteMode,
+  favoriteSource,
   sourceIsCurrent,
   waitingForReader = false,
   canStartReport = true,
@@ -279,6 +280,8 @@ export function ResourceMoreActions({
   commandLease?: OperationLease<'report'>;
   labels?: ReportActionLabels;
   favoriteMode?: 'collection' | 'none';
+  /** The open page can supply its title for save confirmations even when it owns a separate share dialog. */
+  favoriteSource?: string | undefined;
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
   waitingForReader?: boolean;
@@ -352,6 +355,7 @@ export function ResourceMoreActions({
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       favoriteMode={favoriteMode}
+      favoriteSource={favoriteSource}
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -384,6 +388,7 @@ function ReportActionsVisit({
   commandLease,
   actionLabels,
   favoriteMode,
+  favoriteSource,
   sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -399,6 +404,7 @@ function ReportActionsVisit({
   canStartReport: boolean;
   actionLabels: ReportActionLabels | undefined;
   favoriteMode: 'collection' | 'none' | undefined;
+  favoriteSource: string | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -894,7 +900,7 @@ function ReportActionsVisit({
           target={target}
           triggerRef={copyTrigger}
           mode={favoriteMode}
-          source={contentTitle ?? shareTitle}
+          source={favoriteSource ?? contentTitle ?? shareTitle}
           current={currentOwner}
           href={canonicalHref}
           session={currentAuthority.available ? currentAuthority.session?.state : undefined}
@@ -1030,18 +1036,19 @@ function ReportActionsVisit({
         </div>
       ) : null}
       {reportId && currentAuthority.session?.state === 'signed-in' && currentAuthority.session.subject ? (
-        <a
-          ref={receiptLink}
-          className="inline-flex min-h-11 min-w-0 max-w-44 flex-col justify-center text-sm wrap-anywhere"
-          aria-describedby={receiptDescription}
-          aria-label={m.reporter_status_view()}
-          href={localizeHref(`/moderation/reports/${reportId}`)}
-        >
-          <span className="underline underline-offset-4">{m.reporter_status_view()}</span>
+        <div className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2">
+          <a
+            ref={receiptLink}
+            className="ui-control inline-flex items-center text-sm underline underline-offset-4"
+            aria-describedby={receiptDescription}
+            href={localizeHref(`/moderation/reports/${reportId}`)}
+          >
+            {m.reporter_status_view()}
+          </a>
           <span id={receiptDescription}>
             <ReportMarker id={reportId} />
           </span>
-        </a>
+        </div>
       ) : null}
     </>
   );

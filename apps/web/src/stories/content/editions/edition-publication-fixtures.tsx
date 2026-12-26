@@ -24,6 +24,7 @@ import type { ExactRevision } from '../../../threads/exact-revision';
 export const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 export const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 export const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
+export const otherSubjectId = '0192f3a0-6c1e-7b2a-9d4f-000000000020';
 export const editionId = '0192f3a0-6c1e-7b2a-9d4e-000000000080';
 export const creatorId = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
 export const identity = { postId, revisionId };
@@ -32,6 +33,7 @@ export const fixedText =
 export const imageAlt = 'An illustration accompanying the fixed source.';
 export type PublicationExampleState =
   | 'selection'
+  | 'namesakes'
   | 'image-preview-unavailable'
   | 'draft'
   | 'published'
@@ -78,7 +80,7 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
     sha256,
     mediaIds: state === 'image-preview-unavailable' ? [imageId] : [],
     licence: 'CC-BY-SA-4.0',
-    subjectIds: [subjectId],
+    subjectIds: state === 'namesakes' ? [subjectId, otherSubjectId] : [subjectId],
     voteCitation: null,
     body,
   };
@@ -122,7 +124,7 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
                   revisionId,
                   sha256,
                   revisionCreatedAt: editionIdentity().revisionCreatedAt,
-                  subjects: [subjectIdentity],
+                  subjects: revision.subjectIds.map((id) => ({ ...subjectIdentity, id })),
                 },
               }
             : {}),
@@ -155,13 +157,17 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
           ],
         });
       }
-      if (path === `/v1/subjects/${subjectId}`) return Response.json({ subject: { id: subjectId } });
+      const requested = revision.subjectIds.find((id) => path === `/v1/subjects/${id}`);
+      if (requested) return Response.json({ subject: { id: requested } });
       if (path === '/v1/contentEditions' && request.method === 'POST') {
+        const { targetSubjectId } = JSON.parse(call.body!);
+        if (!revision.subjectIds.includes(targetSubjectId)) return Response.json({}, { status: 400 });
+        subjectIdentity = { ...subjectIdentity, id: targetSubjectId };
         edition ??= {
           editionId,
           editionRevision: '1',
           state: 'draft',
-          targetSubjectId: subjectId,
+          targetSubjectId,
           creatorAccountId: creatorId,
           revisionId,
           sha256,
@@ -209,7 +215,7 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
   const api = createNativeEditionCreateApi('https://kernel.example', 'Bearer story-creator', creatorId, fetcher);
   let controller = new EditionPublicationController(api);
   if (state !== 'browse') await controller.select(identity);
-  if (state !== 'browse' && state !== 'selection' && state !== 'image-preview-unavailable') {
+  if (state !== 'browse' && state !== 'selection' && state !== 'namesakes' && state !== 'image-preview-unavailable') {
     controller.chooseSubject(subjectId);
     await controller.create();
     if (state === 'published' || state === 'refused' || state === 'conflict' || state === 'reloaded-published')

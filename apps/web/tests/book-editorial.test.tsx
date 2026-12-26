@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { platformRegistry, type BookEditorialEntry, type BookEditorialSection } from '@rezics/composition';
@@ -12,7 +13,7 @@ import { hostedBookHref } from '../src/books/reader/address';
 const first = { id: 'a', workId: '018f0000-0000-7000-8000-00a000000001', note: { en: 'First.', ja: '最初。' } };
 const second = { id: 'b', workId: '018f0000-0000-7000-8000-00a000000002', note: { en: 'Second.' } };
 
-test('the Zone form exposes only the exact references and localized notes for each editorial choice', () => {
+test('the Zone editor keeps exact references inside a disclosure and exposes a broken chapter pair', () => {
   const config = withBookEditorialEditor(editorConfig(platformRegistry, { locale: 'ja' }), 'ja');
   expect(config.components.BookEditorial?.defaultProps).toEqual({ section: 'featured', entries: [] });
   expect(config.components.BookEditorial?.resolveFields).toBeFunction();
@@ -33,7 +34,8 @@ test('the Zone form exposes only the exact references and localized notes for ea
   expect(featured).toContain('最初。');
   expect(featured).toContain('First.');
   expect(featured).toContain('editorial-a-collectionId');
-  expect(featured).toContain('本を探す');
+  expect(featured).toContain('<details');
+  expect(featured.indexOf('editorial-a-collectionId')).toBeGreaterThan(featured.indexOf('<details'));
   expect(featured).not.toContain('editorial-a-day');
   const day = '2028-02-29';
   const daily = fields('daily', [
@@ -50,7 +52,10 @@ test('the Zone form exposes only the exact references and localized notes for ea
   expect(guide).toContain('editorial-a-chapterId');
 
   const pair = { catalogueId: first.workId, chapterId: second.workId };
-  const partial = fields('guide', [{ ...first, catalogueId: pair.catalogueId }, { ...second, chapterId: pair.chapterId }]);
+  const partial = fields('guide', [
+    { ...first, catalogueId: pair.catalogueId },
+    { ...second, chapterId: pair.chapterId },
+  ]);
   expect(partial).toContain('選んだ章 (1/4)');
   expect(partial).toContain('古典 (1/3)');
   expect(partial).toContain('editorial-a-chapterId-pair');
@@ -80,7 +85,7 @@ test('the private daily plan orders draft notes by UTC day without changing entr
   expect(html).toContain('Second.');
   expect(html.indexOf('最初。')).toBeLessThan(html.indexOf('Second.'));
   expect(html).toContain('2028-02-29 UTC');
-  expect(html).toContain(first.workId);
+  expect(html).toContain(shortenIdentifier(first.workId));
   expect(html).not.toContain('href=');
   expect(entries.map(({ id }) => id)).toEqual(['b', 'a']);
 });

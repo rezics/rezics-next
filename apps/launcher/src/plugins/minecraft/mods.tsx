@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from '../../renderer/identifier';
 import {
   isActiveMinecraftPreparation,
   minecraftLoaderNames,
@@ -48,17 +50,20 @@ export function MinecraftMods({
     const { minecraft, name, id: value } = candidate;
     return [{ value, label: `${name} · ${minecraft.version} · ${build(minecraft)}`, candidate }];
   });
-  const seen = new Set<string>();
-  const repeated = new Set<string>();
-  for (const { label } of entries) {
-    if (seen.has(label)) repeated.add(label);
-    seen.add(label);
-  }
+  const peers = identityPeers(
+    entries,
+    (entry) => entry.value,
+    (entry) => [entry.label],
+  );
   const current = entries.find(({ value }) => value === instance.id);
-  const showId = current && repeated.has(current.label);
-  const target = `${instance.name} · Minecraft ${game.version} · ${build(game)}` + (showId ? ' · ' + instance.id : '');
+  const tied = peers.get(instance.id);
+  const target =
+    `${instance.name} · Minecraft ${game.version} · ${build(game)}` +
+    (tied ? ' · ' + shortenIdentifier(instance.id, tied) : '');
   const choices = entries.map((item) =>
-    repeated.has(item.label) ? { ...item, label: item.label + ' · ' + item.value } : item,
+    peers.has(item.value)
+      ? { ...item, label: item.label + ' · ' + shortenIdentifier(item.value, peers.get(item.value)) }
+      : item,
   );
   const canSwitch = current && choices.length > 1 && openPanel;
 
@@ -73,7 +78,7 @@ export function MinecraftMods({
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
             <Badge variant="outline">Minecraft {game.version}</Badge>
             <Badge variant="outline">{build(game)}</Badge>
-            {showId && <code className="text-xs">{instance.id}</code>}
+            {tied && <Identifier value={instance.id} peers={tied} label="Installation" />}
             {sessionActive && <Badge>Game running</Badge>}
             {preparing && <Badge>Preparing</Badge>}
           </div>

@@ -78,6 +78,7 @@ type ListingRow = Omit<ItemReservation, 'generation'> & {
   tradeId: string | null;
 };
 type HeldItemListingState = Readonly<{
+  itemName: string;
   generation: string;
   marketable: boolean;
   reserved: boolean;
@@ -519,6 +520,8 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
         return Promise.resolve(null);
       return database.read(async (client) => {
         const query = pg`SELECT item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
+                  COALESCE((item.release_source ->> 'packageId') || ' · ' || (item.release_source ->> 'releaseId'),
+                    item.definition_id, item.item_id) AS "itemName",
                   CASE WHEN hold.protected_until IS NOT NULL AND hold.book_id = ${input.bookId}
                     THEN hold.listing_id END AS "listingId"
            FROM economy.market_item item

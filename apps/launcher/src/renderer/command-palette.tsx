@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Identifier } from './identifier';
 import type { Instance, WorkbenchContribution } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -184,7 +186,9 @@ function CommandReview({
           <strong>
             <bdi>{command.title}</bdi>
           </strong>
-          <p className="text-muted-foreground">{command.id}</p>
+          <NativeDisclosure label="Verify command">
+            <Identifier full value={command.id} label="Command" />
+          </NativeDisclosure>
           <p>{game ? 'Game · ' + game.name : 'Library command'}</p>
         </div>
       </div>

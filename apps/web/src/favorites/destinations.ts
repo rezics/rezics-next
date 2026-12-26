@@ -12,21 +12,31 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import type { FavoritesReader } from './current';
+import { collectionTarget } from './contract';
 import { loadSaveDestinationPage } from './destination-page';
 
 const readSaveDestinations = createServerFn({ method: 'GET' })
-  .validator((input: { subject: string; cursor?: string }) => {
+  .validator((input: { subject: string; cursor?: string; subjectId?: string }) => {
     if (typeof input?.subject !== 'string' || !input.subject || input.subject.length > 256)
       throw new Error('Invalid save destination reader');
-    return { subject: input.subject, cursor: collectionCursor(input.cursor) };
+    const subjectId =
+      input.subjectId === undefined ? undefined : collectionTarget({ family: 'subject', id: input.subjectId }).id;
+    return { subject: input.subject, cursor: collectionCursor(input.cursor), subjectId };
   })
   .handler(async ({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    return loadSaveDestinationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data.subject, data.cursor);
+    return loadSaveDestinationPage(
+      kernelClient(),
+      getRequest(),
+      env as Partial<SessionEnv>,
+      data.subject,
+      data.cursor,
+      data.subjectId,
+    );
   });
 
 type Destinations = {
-  destinations: { id: string; title: string; visibility: 'private' | 'public' | 'unlisted' }[];
+  destinations: { id: string; title: string; included?: true; visibility: 'private' | 'public' | 'unlisted' }[];
   loading: boolean;
   failed: boolean;
   retry: () => void;
@@ -34,20 +44,24 @@ type Destinations = {
   next?: string;
   append?: () => void;
 };
-type Visit = { reader: FavoritesReader; locale: string };
+type Visit = { reader: FavoritesReader; locale: string; subjectId: string | undefined };
 type Page = { visit: Visit; cursors: string[]; earlier: Destinations['destinations'] };
 type Result = { page: Page; response: Awaited<ReturnType<typeof loadSaveDestinationPage>> };
 
 /** Keep reviewed list objects stable across appends. Closing or restarting retires every choice. */
-export function useSaveDestinations(reader: FavoritesReader | null, enabled: boolean): Destinations {
+export function useSaveDestinations(
+  reader: FavoritesReader | null,
+  enabled: boolean,
+  subjectId?: string,
+): Destinations {
   const client = useQueryClient();
   const admission = useOperationAdmission('collection.list', undefined, true);
   const locale = getLocale();
   const currentReader = enabled && reader?.csrfToken && reader.current() ? reader : null;
   const active = admission === 'available' ? currentReader : null;
   const first = useMemo<Page | null>(
-    () => (active ? { visit: { reader: active, locale }, cursors: [], earlier: [] } : null),
-    [active, locale],
+    () => (active ? { visit: { reader: active, locale, subjectId }, cursors: [], earlier: [] } : null),
+    [active, locale, subjectId],
   );
   const [position, setPosition] = useState<Page | null>(null);
   const page = first && position?.visit === first.visit ? position : first;
@@ -58,13 +72,13 @@ export function useSaveDestinations(reader: FavoritesReader | null, enabled: boo
     if (page === first) setPosition(null);
     if (!page) return;
     const request = new AbortController();
-    const { reader } = page.visit;
+    const { reader, subjectId } = page.visit;
     const current = () => !request.signal.aborted && reader.current();
     const cursor = page.cursors.at(-1);
     async function load(page: Page) {
       if (!current()) return;
       const response = await readSaveDestinations({
-        data: { subject: reader.subject, ...(cursor ? { cursor } : {}) },
+        data: { subject: reader.subject, ...(subjectId ? { subjectId } : {}), ...(cursor ? { cursor } : {}) },
         signal: request.signal,
       });
       if (!current()) return;

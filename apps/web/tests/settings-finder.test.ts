@@ -10,6 +10,8 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect([...matchingSections(full, '   ', personal).keys()]).toEqual(full.map(({ id }) => id));
   const avatar = m.settings_profile_avatar();
   expect(matchingSections(full, '  ' + avatar.toUpperCase() + '  ', personal).get('profile')).toBe(avatar);
+  expect(matchingSections(full, m.settings_shelf_book_contents(), personal).has('shelf')).toBe(true);
+  expect(matchingSections(full, m.settings_shelf_size(), personal).has('shelf')).toBe(true);
   expect(matchingSections(full, m.shell_contrast(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.editor_preferences_heading(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.settings_muted_discussions_heading(), personal).has('watches')).toBe(true);
@@ -34,7 +36,7 @@ test('unavailable sections and personal-only actions supply no additional search
     expect(matchingSections(limited, label, personal).has(section)).toBe(false);
   const managed = { personal: false, shelf: false };
   expect(matchingSections(limited, m.account_sign_out(), managed).has('account')).toBe(false);
-  expect(matchingSections(limited, m.settings_shelf_heading(), managed).has('display')).toBe(false);
+  expect(matchingSections(limited, m.settings_shelf_book_contents(), managed).has('shelf')).toBe(false);
   expect(matchingSections(limited, m.settings_account_heading(), managed).has('account')).toBe(true);
 });
 

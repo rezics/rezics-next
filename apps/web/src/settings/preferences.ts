@@ -1,6 +1,7 @@
 import {
   decodePreferenceAdvice,
   decodePreferenceValues,
+  PREFERENCE_SHELF_BOOK_ACTIONS,
   PREFERENCE_SHELF_LIMITS,
   type KernelClient,
   type PreferencePage,
@@ -97,6 +98,7 @@ export function shelfAdviceFor(shelf: ShelfPreferences = {}): ShelfAdvice {
       sortFields: [...shelfPreferenceSortFields],
       sortDirections: ['asc', 'desc'],
       gridSizes: ['small', 'medium', 'large'],
+      bookActions: [...PREFERENCE_SHELF_BOOK_ACTIONS],
       tableColumns: [...shelfPreferenceColumns],
     },
     limits: { ...PREFERENCE_SHELF_LIMITS },
@@ -105,6 +107,7 @@ export function shelfAdviceFor(shelf: ShelfPreferences = {}): ShelfAdvice {
       ...(shelf.layouts !== undefined ? { layouts: { ...shelf.layouts } } : {}),
       ...(shelf.sorts !== undefined ? { sorts: structuredClone(shelf.sorts) } : {}),
       ...(shelf.gridSize !== undefined ? { gridSize: shelf.gridSize } : {}),
+      ...(shelf.bookAction !== undefined ? { bookAction: shelf.bookAction } : {}),
       ...(shelf.tableColumns !== undefined ? { tableColumns: [...shelf.tableColumns] } : {}),
     },
     defaults: {},
@@ -442,7 +445,9 @@ function validShelfPatch(value: unknown): value is ShelfPreferencePatch | null {
   if (
     !isRecord(value) ||
     !validRecordAudiences(value.recordAudiences) ||
-    Object.keys(value).some((key) => !['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'].includes(key))
+    Object.keys(value).some(
+      (key) => !['layouts', 'sorts', 'gridSize', 'bookAction', 'tableColumns', 'recordAudiences'].includes(key),
+    )
   )
     return false;
   if (value.layouts !== undefined && value.layouts !== null) {
@@ -470,6 +475,8 @@ function validShelfPatch(value: unknown): value is ShelfPreferencePatch | null {
         return false;
     }
   }
+  if (value.bookAction != null && !PREFERENCE_SHELF_BOOK_ACTIONS.some((entry) => entry === value.bookAction))
+    return false;
   if (value.gridSize != null && !['small', 'medium', 'large'].includes(String(value.gridSize))) return false;
   if (value.tableColumns != null) {
     if (
@@ -530,7 +537,9 @@ function presentShelf(value: unknown): ShelfPreferences | undefined {
   if (
     !isRecord(value) ||
     !validRecordAudiences(value.recordAudiences) ||
-    Object.keys(value).some((key) => !['layouts', 'sorts', 'gridSize', 'tableColumns', 'recordAudiences'].includes(key))
+    Object.keys(value).some(
+      (key) => !['layouts', 'sorts', 'gridSize', 'bookAction', 'tableColumns', 'recordAudiences'].includes(key),
+    )
   )
     return undefined;
   if (value.layouts !== undefined) {
@@ -556,6 +565,8 @@ function presentShelf(value: unknown): ShelfPreferences | undefined {
       )
         return undefined;
   }
+  if (value.bookAction !== undefined && !PREFERENCE_SHELF_BOOK_ACTIONS.some((entry) => entry === value.bookAction))
+    return undefined;
   if (value.gridSize !== undefined && !['small', 'medium', 'large'].includes(String(value.gridSize))) return undefined;
   if (value.tableColumns !== undefined) {
     if (
@@ -578,6 +589,9 @@ function presentShelf(value: unknown): ShelfPreferences | undefined {
       ? { sorts: structuredClone(value.sorts) as NonNullable<ShelfPreferences['sorts']> }
       : {}),
     ...(value.gridSize !== undefined ? { gridSize: value.gridSize as NonNullable<ShelfPreferences['gridSize']> } : {}),
+    ...(value.bookAction !== undefined
+      ? { bookAction: value.bookAction as NonNullable<ShelfPreferences['bookAction']> }
+      : {}),
     ...(value.tableColumns !== undefined
       ? { tableColumns: [...value.tableColumns] as NonNullable<ShelfPreferences['tableColumns']> }
       : {}),

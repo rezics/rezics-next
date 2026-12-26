@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { act } from 'react';
@@ -162,11 +163,11 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(fixture.host.textContent).toContain('Footnote Server-1');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use server-saved body in editor');
-    expect(fixture.host.textContent).toContain(entry.id);
-    expect(fixture.host.textContent).toContain(entry.threadId);
+    expect(fixture.host.textContent).toContain(shortenIdentifier(entry.id));
+    expect(fixture.host.textContent).toContain(shortenIdentifier(entry.threadId));
     expect(fixture.host.textContent).toContain(entry.licence);
-    expect(fixture.host.textContent).toContain(entry.revisionId);
-    expect(fixture.host.textContent).toContain(subjectId);
+    expect(fixture.host.textContent).toContain(shortenIdentifier(entry.revisionId));
+    expect(fixture.host.textContent).toContain(shortenIdentifier(subjectId));
     expect(fixture.host.textContent).toContain('ja');
     await fixture.click('Save changes');
     expect(writes[0]).toMatchObject({

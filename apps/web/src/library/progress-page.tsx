@@ -114,10 +114,7 @@ function stateLabel(state: ProgressIndex['sessions'][number]['state']): string {
   return m.library_progress_state_active();
 }
 
-const buttonClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control text-center',
-);
+const buttonClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control text-center');
 
 const paginationClass = cn(
   buttonVariants({ variant: 'outline' }),
@@ -1305,7 +1302,10 @@ function ProgressIndexPageContent({
                 : m.library_progress_unavailable()}
         </p>
         {viewerState === 'signed_out' ? (
-          <a href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/progress`)}`} className={buttonClass}>
+          <a
+            href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/progress`)}`}
+            className={buttonClass}
+          >
             {m.account_sign_in()}
           </a>
         ) : null}
@@ -1321,7 +1321,7 @@ function ProgressIndexPageContent({
     { value: 'none', label: m.library_progress_discovery_any_filter() },
     { value: 'state', label: m.library_progress_discovery_state_filter() },
     { value: 'mode', label: m.library_progress_discovery_mode_filter() },
-    { value: 'profile', label: m.library_progress_discovery_profile_filter() },
+    { value: 'profile', label: m.library_progress_discovery_profile() },
   ];
   const discoveryStateOptions = [
     { value: '', label: m.library_progress_discovery_any_filter() },
@@ -1400,12 +1400,7 @@ function ProgressIndexPageContent({
                   onValueChange={setFilterSubject}
                 />
                 {filterSubjectId ? (
-                  <Button
-                    type="button"
-                    className="ui-control"
-                    variant="ghost"
-                    onClick={() => setFilterSubject([])}
-                  >
+                  <Button type="button" className="ui-control" variant="ghost" onClick={() => setFilterSubject([])}>
                     {m.library_progress_address_clear()}
                   </Button>
                 ) : null}
@@ -1438,16 +1433,34 @@ function ProgressIndexPageContent({
                   />
                 ) : null}
                 {filterKind === 'profile' ? (
-                  <Field className="gap-2">
-                    <FieldLabel htmlFor="progress-profile-filter">
-                      {m.library_progress_discovery_profile_filter()}
-                    </FieldLabel>
-                    <Input
-                      id="progress-profile-filter"
-                      value={filterValue}
-                      onChange={(event) => setFilterValue(event.currentTarget.value)}
-                    />
-                  </Field>
+                  <div className="min-w-0 space-y-2">
+                    {page.profileChoices?.length ? (
+                      <ProgressChoice
+                        label={m.library_progress_discovery_profile()}
+                        value={page.profileChoices.some((choice) => choice.value === filterValue) ? filterValue : ''}
+                        options={page.profileChoices}
+                        onValueChange={setFilterValue}
+                      />
+                    ) : null}
+                    <details
+                      open={
+                        Boolean(filterValue && !page.profileChoices?.some((choice) => choice.value === filterValue)) ||
+                        !page.profileChoices?.length
+                      }
+                    >
+                      <LibraryDisclosureSummary>{m.library_progress_discovery_historical()}</LibraryDisclosureSummary>
+                      <Field className="gap-2 py-2">
+                        <FieldLabel htmlFor="progress-profile-filter">
+                          {m.library_progress_discovery_profile_filter()}
+                        </FieldLabel>
+                        <Input
+                          id="progress-profile-filter"
+                          value={filterValue}
+                          onChange={(event) => setFilterValue(event.currentTarget.value)}
+                        />
+                      </Field>
+                    </details>
+                  </div>
                 ) : null}
               </div>
               <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
@@ -2063,7 +2076,7 @@ function SessionRow({
       ? [
           {
             type: 'link' as const,
-            label: m.library_progress_open_subject(),
+            label: m.library_menu_open(),
             href: subjectHref(
               {
                 id: session.subject.id,
@@ -2103,12 +2116,14 @@ function SessionRow({
         ? m.library_progress_index_reader_history_unavailable()
         : null;
   const restrictedActions = session.allowedActions
-    ? ([
-        [m.library_progress_discovery_action_open(), session.allowedActions.open],
-        [m.library_progress_discovery_edit(), session.allowedActions.edit],
-        [m.library_progress_complete(), session.allowedActions.complete],
-        [m.library_progress_abandon(), session.allowedActions.abandon],
-      ] as const).filter(([, action]) => !action.allowed)
+    ? (
+        [
+          [m.library_progress_discovery_action_open(), session.allowedActions.open],
+          [m.library_progress_discovery_edit(), session.allowedActions.edit],
+          [m.library_progress_complete(), session.allowedActions.complete],
+          [m.library_progress_abandon(), session.allowedActions.abandon],
+        ] as const
+      ).filter(([, action]) => !action.allowed)
     : [];
   return (
     <ContentItem

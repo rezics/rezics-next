@@ -1,3 +1,6 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { CopyPlatform, copyPlatformPeers } from './copy-platform';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -603,7 +606,7 @@ export function CopyForm({
           <bdi>{copy.note}</bdi>
         </p>
       ) : null}
-      <CopyLabel copyId={copy.id} />
+      <CopyLabel copyId={copy.id} externalItemId={copy.externalItemId} />
     </div>
   );
 
@@ -1069,10 +1072,12 @@ export function CopyRow({
   loan,
   saved,
   onOpenCopy,
-  shortId,
+  peers,
+  platformPeers,
   contextNotice,
 }: {
-  shortId?: boolean;
+  peers?: readonly string[] | undefined;
+  platformPeers?: readonly string[] | undefined;
   contextNotice?: boolean;
   loan?: CopyLoanSummary | null | undefined;
   saved?: boolean;
@@ -1148,28 +1153,19 @@ export function CopyRow({
         </div>
       }
       metadata={
-        <div className="grid w-full min-w-0 gap-1 [overflow-wrap:anywhere]">
+        <div id={identity} className="grid w-full min-w-0 gap-1 [overflow-wrap:anywhere]">
           <InventoryLoan loan={loan} />
           {saved ? (
             <p role="status" className="text-sm font-medium text-foreground">
               {m.library_copy_exact_saved()}
             </p>
           ) : null}
-          {!shortId ? (
-            <div id={identity}>
-              <CopyLabel copyId={copy.id} />
-            </div>
-          ) : null}
           {copy.platformId ? (
             <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
               <p>
-                {m.library_copy_platform()} · {copy.platformLabel ?? copy.platformId}
+                {!copy.platformLabel?.trim() && m.library_copy_platform() + ' '}
+                <CopyPlatform platformId={copy.platformId} platformLabel={copy.platformLabel} peers={platformPeers} />
               </p>
-              {copy.externalItemId ? (
-                <p>
-                  {m.library_copy_item_id()} · {copy.externalItemId}
-                </p>
-              ) : null}
             </div>
           ) : null}
 
@@ -1195,14 +1191,7 @@ export function CopyRow({
             <MetaLine
               items={[
                 kind,
-                shortId ? (
-                  <span id={identity} title={copy.id} className="tabular-nums">
-                    {m.library_loans_copy_id()}{' '}
-                    <bdi dir="ltr" className="font-mono">
-                      …{copy.id.slice(-6)}
-                    </bdi>
-                  </span>
-                ) : null,
+                peers ? <ResourceIdentifier value={copy.id} peers={peers} label={m.library_loans_copy_id()} /> : null,
                 copy.kindLabel ? <span lang={copy.kindLabelLanguage}>{copy.kindLabel}</span> : null,
                 copy.statusLabel ? <span lang={copy.statusLabelLanguage}>{copy.statusLabel}</span> : null,
               ]}
@@ -1247,6 +1236,7 @@ export function CopyRow({
               </p>
             ) : null}
           </div>
+          {detailActions && <CopyLabel copyId={copy.id} externalItemId={copy.externalItemId} />}
           {detailActions ? <CopyInventoryHistory copy={copy} /> : null}
         </div>
       }
@@ -1613,14 +1603,26 @@ function LoadedCopiesPage({
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredName = filteredLabel ? displayLibraryTitle(filteredLabel, locale()) : undefined;
   const filteredTitle = filteredName?.text;
-  const predicateFilters = [
-    ...(page.platformId ? [m.library_copy_platform() + ' · ' + (page.platformLabel ?? page.platformId)] : []),
-    ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
-    ...(page.status ? [`${m.library_copy_status()}: ${page.status}`] : []),
-    ...(page.location !== undefined || page.locationState
-      ? [`${m.library_copy_location()}: ${page.locationState ? m.catalogue_terms_absent() : page.location || '“”'}`]
-      : []),
-  ];
+  const predicateFilters: ReactNode[] = [];
+  if (page.platformId)
+    predicateFilters.push(
+      <>
+        {m.library_copy_platform()} · <CopyPlatform platformId={page.platformId} platformLabel={page.platformLabel} />
+      </>,
+    );
+  if (page.kind) {
+    const kind = page.filterOptions?.kinds.choices.find((item) => item.id === page.kind);
+    predicateFilters.push(m.library_copy_kind() + ': ' + (kind?.label || page.kind));
+  }
+  if (page.status) {
+    const status = page.filterOptions?.statuses.choices.find((item) => item.id === page.status);
+    predicateFilters.push(m.library_copy_status() + ': ' + (status?.label || page.status));
+  }
+  if (page.location !== undefined || page.locationState) {
+    predicateFilters.push(
+      m.library_copy_location() + ': ' + (page.locationState ? m.catalogue_terms_absent() : page.location || '“”'),
+    );
+  }
   const firstPageSearch = {
     ...(page.subjectId ? { subjectId: page.subjectId } : {}),
     ...(page.kind ? { kind: page.kind } : {}),
@@ -1635,13 +1637,28 @@ function LoadedCopiesPage({
   const previousAvailable = windows?.previous !== undefined;
   const commonUnavailable =
     copies.length > 1 && copies.every((copy) => (copy.readingContext?.state ?? 'unavailable') === 'unavailable');
-  const suffixes = new Set<string>();
-  const duplicateSuffixes = new Set<string>();
-  for (const copy of copies) {
-    const suffix = copy.id.slice(-6);
-    if (suffixes.has(suffix)) duplicateSuffixes.add(suffix);
-    suffixes.add(suffix);
-  }
+  const platforms = copyPlatformPeers(copies);
+  const peers = identityPeers(
+    copies,
+    (copy) => copy.id,
+    (copy) => {
+      const loan = loans.forCopy(copy.id);
+      return [
+        copy.subject && displayLibraryTitle(copy.subject.label, locale()).text,
+        copy.subject?.typeLabel,
+        copy.kindLabel,
+        copy.statusLabel,
+        copy.platformId,
+        copy.location,
+        copy.note,
+        copy.source,
+        copy.acquiredOn,
+        copy.disposedOn,
+        loan?.direction,
+        loan?.dueOn,
+      ];
+    },
+  );
   return (
     <div
       ref={root}
@@ -1789,7 +1806,7 @@ function LoadedCopiesPage({
       {predicateFilters.length ? (
         <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <span>
-            {m.library_copy_filters_active()}: {predicateFilters.join(' · ')}
+            {m.library_copy_filters_active()}: <MetaLine items={predicateFilters} />
           </span>
           <Exposure operation="copy.list">
             <Link
@@ -1835,7 +1852,8 @@ function LoadedCopiesPage({
                 key={`${copy.id}:${copy.revision}`}
                 copy={copy}
                 saved={savedId === copy.id}
-                shortId={!!copy.location && !duplicateSuffixes.has(copy.id.slice(-6))}
+                peers={peers.get(copy.id)}
+                platformPeers={copy.platformId ? platforms.get(copy.platformId) : undefined}
                 contextNotice={commonUnavailable}
                 loan={loans.forCopy(copy.id)}
                 onOpenCopy={(event) => {

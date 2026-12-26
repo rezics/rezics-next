@@ -1,12 +1,21 @@
 # Favorites
 
-Each account has one private Favorites Collection with a stable ID even when empty. Save a Zone, Realm,
-Subject, Collection, published Conversation, discussion, review or exact Post. A second Save keeps the same
-member, note, order and audience. **Saved** means this target is in the current reader's Favorites.
+Each account has one private Favorites Collection with a stable ID even when empty. **Save link** adds a
+Zone, Realm, Subject, Collection, published Conversation, discussion, review or exact Post. A second save
+keeps the same member, note, order and audience. **Link saved** means this target is in the current reader’s
+Favorites. Name Favorites in the receipt. A new link starts private, but another device may already have
+shared the link. Show its audience only after the current reader’s refreshed state for this target confirms
+the same save ID as the write. Keep the bookmark for this action and its pressed state.
 
 **Add to collection** places the target in a separate [curated list](../../../../docs/library-and-collections.md#one-collection-abstraction).
 For example, an editor can introduce a reply near the beginning of the list and return to it with a different
-caption at the end. Unsave removes only the reader's Favorite and attached note. Both curated occurrences
+caption at the end. Review the selected title and audience before confirming, and repeat both in the
+receipt. Distinguish same-named destinations. For Subjects, reuse up to three disclosed previews per
+collection to mark an exact match. Keep only the positive hint. A missing preview proves nothing about
+other entries. Separately identify a successful addition on this visit for the same reader and target.
+Either hint can offer another entry. Return focus to the original trigger after confirmation or dismissal.
+
+**Remove saved link** removes only the reader's Favorite and attached note. Both curated occurrences
 survive. Removing either occurrence leaves the other and the reader's Favorite alone. Collection editors
 have no access to another person's private notes.
 
@@ -51,15 +60,16 @@ on exact matches. Missing previews and redirects leave the disclosed link intact
 no preview. When returning from management, restore the selected source after rereading
 the owner page. Keep the management cursor in memory for that history entry and reader only.
 
-Use the header to filter this page by disclosed title, visible post author or private note. Keep kind and order beside the list.
+Use the header to filter loaded favorites by disclosed title, visible post author or private note.
+Keep kind and order beside the list.
 Match private notes even when the source is withheld. Disable the scoped field and switch while editing a
 note or refreshing the list. Switching to global search opens an empty search and discards the draft.
 Back restores the committed filter for the same live reader and exact entry. A standalone list without
 a mounted header keeps its inline field.
 
 Filter by saved page, discussion, exact post or unavailable source. Keep filters through order changes
-and paging. Report matches against the current page only. An empty page or a page with no matches
-keeps its available paging controls. After removing the last entry on the final page, return to the
+and paging. A miss keeps the query and reports the number of loaded favorites checked. Apply the
+same filters to newly loaded entries and keep continuation controls available even after a miss. After removing the last entry on the final page, return to the
 previous known page or restart when its cursor is unknown.
 
 On same-tab Back from a source, restore the filters and up to 20 previous page addresses only for the same

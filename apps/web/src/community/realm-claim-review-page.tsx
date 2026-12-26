@@ -66,13 +66,20 @@ function ReferenceDetails({
       {claimant ? (
         <ManagementField label={m.rw_claims_claimant()}>
           <ClaimantName request={claimant} full />
+          <Reference full label={m.rw_claims_claimant()}>
+            {claimant.claimantAccountId}
+          </Reference>
         </ManagementField>
       ) : null}
       <ManagementField label={m.realm_review_realm()}>
-        <Reference>{realmId}</Reference>
+        <Reference full label={m.realm_resource_label()}>
+          {realmId}
+        </Reference>
       </ManagementField>
       <ManagementField label={m.realm_claim_reference()}>
-        <Reference>{requestId}</Reference>
+        <Reference full label={m.realm_claim_reference()}>
+          {requestId}
+        </Reference>
       </ManagementField>
       {showDates && claimant ? (
         <>
@@ -134,11 +141,13 @@ function RequestDetails({
   request,
   rowDetailsId,
   peers = [],
+  ambiguous = false,
   hideIdentity = false,
 }: {
   request: RealmClaimReviewRequest;
   rowDetailsId?: string;
   peers?: string[];
+  ambiguous?: boolean;
   hideIdentity?: boolean;
 }) {
   const compact = !!rowDetailsId;
@@ -152,18 +161,14 @@ function RequestDetails({
       <dl
         id={rowDetailsId}
         className={
-          compact
-            ? 'grid min-w-0 grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-2 items-center @max-[19rem]:grid-cols-1 [&_dt]:sr-only text-muted-foreground'
-            : 'min-w-0'
+          compact ? 'flex min-w-0 flex-wrap gap-x-2 items-center [&_dt]:sr-only text-muted-foreground' : 'min-w-0'
         }
       >
-        <ManagementField label={m.realm_review_claimant()}>
-          {compact ? (
-            <ResourceIdentifier value={request.claimantAccountId} peers={peers} />
-          ) : (
-            <Reference>{request.claimantAccountId}</Reference>
-          )}
-        </ManagementField>
+        {(!request.claimant?.href || ambiguous) && (
+          <ManagementField label={m.realm_review_claimant()}>
+            <ResourceIdentifier label={m.rw_claims_claimant()} value={request.claimantAccountId} peers={peers} />
+          </ManagementField>
+        )}
         {compact ? (
           <ManagementField label={m.realm_claim_requested_at()}>
             <RealmClaimDate compact className="content-center min-h-9 text-pretty" value={request.requestedAt} />
@@ -529,14 +534,9 @@ function RealmClaimReviewContent({
                     <ClaimantIdentity request={confirming.source} />
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
-                  <dl className="grid gap-2 sm:grid-cols-2">
-                    <ManagementField label={m.realm_claim_reference()}>
-                      <Reference>{confirming.source.requestId}</Reference>
-                    </ManagementField>
-                    <ManagementField label={m.realm_review_realm()}>
-                      <Reference>{confirming.source.realmId}</Reference>
-                    </ManagementField>
-                  </dl>
+                  {!context?.name.trim() && (
+                    <Reference label={m.realm_resource_label()}>{confirming.source.realmId}</Reference>
+                  )}
                   <RequestDetails request={confirming.source} hideIdentity />
                   <div
                     className="flex scroll-my-28 flex-wrap gap-3"
@@ -702,11 +702,9 @@ function RealmClaimReviewContent({
                   <ClaimantIdentity request={state.intent.source} />
                 </p>
               ) : null}
-              <dl>
-                <ManagementField label={m.realm_review_claimant()}>
-                  <ResourceIdentifier value={receipt.claimantAccountId} />
-                </ManagementField>
-              </dl>
+              {!state.intent?.source.claimant?.href && (
+                <ResourceIdentifier label={m.rw_claims_claimant()} value={receipt.claimantAccountId} />
+              )}
               {page ? (
                 returnToQueue
               ) : (
@@ -742,6 +740,11 @@ function RealmClaimReviewContent({
                     <div className="col-span-2 row-start-2 min-w-0 text-sm lg:col-span-1 lg:row-auto">
                       <RequestDetails
                         peers={page.claimRequests.map((item) => item.claimantAccountId)}
+                        ambiguous={page.claimRequests.some(
+                          (other) =>
+                            other.claimantAccountId !== request.claimantAccountId &&
+                            other.claimant?.href === request.claimant?.href,
+                        )}
                         request={request}
                         rowDetailsId={`${id}-details-${request.requestId}`}
                       />
@@ -820,7 +823,10 @@ function RealmClaimReviewContent({
             <p>{m.realm_review_guidance_authority()}</p>
             <p>{m.realm_review_guidance_privacy()}</p>
             <p>
-              {m.realm_review_realm()} <Reference>{realmId}</Reference>
+              {m.realm_review_realm()}{' '}
+              <Reference full label={m.realm_resource_label()}>
+                {realmId}
+              </Reference>
             </p>
           </div>
         </details>

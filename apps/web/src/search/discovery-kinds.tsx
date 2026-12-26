@@ -1,3 +1,5 @@
+import { namedKinds, type KindChoice } from './kind-choice';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
@@ -8,7 +10,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import { localizedLabel } from './results';
 import { discoveryMessage } from './discovery-results';
 import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
@@ -53,58 +54,50 @@ function refusalState(state: DiscoveryKindsState, recovery?: SearchRecoveryState
   }
 }
 
-type KindLabel = Pick<Kinds['values'][number], 'id' | 'labels'>;
-
 /** Keep opaque selections visible even when their directory rows have not been loaded. */
 export function RetainedKindSelections({
-  selected,
-  loaded,
-  known,
+  rows,
   locale,
   hydrated,
   onRemove,
 }: {
-  selected: readonly string[];
-  loaded: readonly string[];
-  known: readonly KindLabel[];
+  rows: readonly KindChoice[];
   locale: string;
   hydrated: boolean;
   onRemove: (id: string, source: HTMLButtonElement) => void;
 }) {
-  const loadedIds = new Set(loaded);
-  const retained = [...new Set(selected)].filter((id) => !loadedIds.has(id));
-  if (retained.length === 0) return null;
-  const labels = new Map<string, KindLabel['labels']>(known.map(({ id, labels }) => [id, labels]));
-  const options = messageOptions(locale);
+  if (!rows.length) return null;
   const copy = filterApplicationCopy(locale);
   return (
     <section aria-label={copy.retainedKinds} className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{copy.retainedKinds}</p>
       <ul role="list" className="divide-y divide-border">
-        {retained.map((id) => {
-          const label = localizedLabel(labels.get(id) ?? {}, locale);
-          return (
-            <li key={id} className="min-w-0 py-2">
-              <input type="hidden" name="kinds" value={id} />
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <span lang={label.lang} className="min-w-0 text-sm wrap-anywhere">
-                  {label.text.trim() || m.search_constraint_identity_kind_unavailable({}, options)}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!hydrated}
-                  aria-label={`${copy.removeKind}: ${id}`}
-                  onClick={(event) => onRemove(id, event.currentTarget)}
-                >
-                  {copy.removeKind}
-                </Button>
-              </div>
-              {!label.text.trim() && <code className="block break-all text-xs text-muted-foreground">{id}</code>}
-            </li>
-          );
-        })}
+        {rows.map(({ id, text, lang, name, matches, short }) => (
+          <li key={id} className="min-w-0 py-2">
+            <input type="hidden" name="kinds" value={id} />
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <span className="min-w-0 text-sm wrap-anywhere">
+                <bdi lang={lang}>{text}</bdi>
+                {short && (
+                  <>
+                    {' '}
+                    <ResourceIdentifier value={id} peers={matches} locale={locale} label={text} />
+                  </>
+                )}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!hydrated}
+                aria-label={`${copy.removeKind} · ${name}`}
+                onClick={(event) => onRemove(id, event.currentTarget)}
+              >
+                {copy.removeKind}
+              </Button>
+            </div>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -203,6 +196,12 @@ export function DiscoveryKinds({
     if (target?.isConnected) target.focus();
   });
   const values = refused || needsRefresh ? [] : [...initial.values, ...(continuation?.values ?? [])];
+  const optionsById = namedKinds(
+    { values, omitted: needsRefresh || refused ? [] : initial.omitted },
+    [...chosen],
+    locale,
+  );
+  const loaded = new Set(values.map((kind) => kind.id));
   const next = continuation ? continuation.next : initial.next;
   const restartable = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
   const canRetryCursor =
@@ -326,22 +325,24 @@ export function DiscoveryKinds({
               : undefined;
   return (
     <section ref={recoveryRegion} className="space-y-3" aria-label={m.search_result_kinds({}, options)} tabIndex={-1}>
-      <RetainedKindSelections
-        selected={[...chosen]}
-        loaded={values.map((kind) => kind.id)}
-        known={[...initial.values, ...(continuation?.values ?? []), ...(initial.omitted ?? [])]}
-        locale={locale}
-        hydrated={hydrated}
-        onRemove={(id, source) => {
-          const updated = [...chosen].filter((value) => value !== id);
-          if (onSelectionChange) onSelectionChange(updated);
-          else {
-            const form = source.form;
-            setChosen(new Set(updated));
-            if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
-          }
-        }}
-      />
+      {refused ? (
+        [...chosen].map((id) => <input type="hidden" key={id} name="kinds" value={id} />)
+      ) : (
+        <RetainedKindSelections
+          rows={[...optionsById.values()].filter((kind) => !loaded.has(kind.id))}
+          locale={locale}
+          hydrated={hydrated}
+          onRemove={(id, source) => {
+            const updated = [...chosen].filter((value) => value !== id);
+            if (onSelectionChange) onSelectionChange(updated);
+            else {
+              const form = source.form;
+              setChosen(new Set(updated));
+              if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
+            }
+          }}
+        />
+      )}
       <details open={chosen.size > 0} className="group/kinds">
         <NativeDisclosureSummary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium">
           <span>{m.search_choose_kinds({}, options)}</span>
@@ -354,8 +355,8 @@ export function DiscoveryKinds({
           </p>
         )}
         <ul className="pt-2">
-          {values.map((kind) => {
-            const label = localizedLabel(kind.labels, locale);
+          {values.map(({ id }) => {
+            const kind = optionsById.get(id)!;
             const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
             const count = initial.values.find((value) => value.id === kind.id)?.count;
             const evidence =
@@ -366,7 +367,7 @@ export function DiscoveryKinds({
               <li key={kind.id}>
                 <Label className="ui-touch-target w-full items-center gap-2 text-sm">
                   <NativeCheckbox
-                    aria-label={m.search_kind_choice({ value: label.text || kind.id }, options)}
+                    aria-label={m.search_kind_choice({ value: kind.name }, options)}
                     name="kinds"
                     value={kind.id}
                     checked={chosen.has(kind.id)}
@@ -389,8 +390,13 @@ export function DiscoveryKinds({
                       if (hydrated) event.currentTarget.form?.requestSubmit();
                     }}
                   />
-                  <span lang={label.lang} className="min-w-0 wrap-anywhere">
-                    {label.text || kind.id}
+                  <span className="min-w-0 wrap-anywhere">
+                    <bdi lang={kind.lang}>{kind.text}</bdi>
+                    {kind.short && (
+                      <bdi dir="ltr" className="ms-1 font-mono text-xs text-muted-foreground">
+                        {kind.short}
+                      </bdi>
+                    )}
                   </span>
                   {count && <span className="text-muted-foreground">{evidence}</span>}
                 </Label>

@@ -1,4 +1,4 @@
-import { platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
+import { pickZoneName, platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -401,7 +401,9 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
     try {
       return await withPublicZone(actor, zoneId, deadline, (_client, row) => {
         const { id, route } = publicZonePage(row, target);
-        return { id, route };
+        const zone = zonePublic(row);
+        const title = pickZoneName(zone, zone.primaryLanguage ?? '').text || null;
+        return { id, route, title };
       });
     } catch (error) {
       if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;

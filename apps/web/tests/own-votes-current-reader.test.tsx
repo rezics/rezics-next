@@ -739,14 +739,14 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
     expect(view.host.querySelector('[data-test-route-cursor]')?.textContent).toBe('route:first');
     pendingCommand.resolve({ kind: 'uncertain' });
     await act(async () => pendingCommand.promise);
-    expect(await waitForText(view.host, m.library_my_ratings_retry_original())).toBe(true);
+    expect(await waitForText(view.host, m.subject_rating_control_retry_save())).toBe(true);
 
     await view.click(findLink(m.library_my_ratings_continue()));
     expect(await waitForBodyText(view, m.library_my_ratings_departure_locked())).toBe(true);
     expect(document.body.textContent).not.toContain(m.library_my_ratings_leave());
     await view.click(bodyButton(view, m.library_my_ratings_stay()));
     expect(view.host.querySelector('[data-test-route-cursor]')?.textContent).toBe('route:first');
-    await view.click(findButton(m.library_my_ratings_retry_original()));
+    await view.click(findButton(m.subject_rating_control_retry_save()));
     await act(async () => Promise.resolve());
     expect(commandCalls).toHaveLength(2);
     expect(commandCalls[1]).toBe(commandCalls[0]);

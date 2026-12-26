@@ -1,6 +1,7 @@
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
+import type { CandidateViewerActions } from '../src/subject/candidate-contract';
 import { stageFact, type FactCommand, type FactDraft, type FactResult } from '../src/features/catalogue/subject-facts';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -64,7 +65,11 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
     for (const manga of [false, true]) {
       const ready = await readMangaProfile(mangaFixture().client, mangaVolumeId);
       if (!ready.ok || !ready.public) throw new Error('Expected Manga fixture');
-      const read = { ...ready, public: ready.public, source: null };
+      const actions: CandidateViewerActions = {
+        subject: { state: 'available', actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+        context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+      };
+      const read = { ...ready, public: ready.public, source: null, actions };
       const property = 'schema:numberOfPages';
       const source = read.public.subject.statements[property]![0]!;
       const second = { ...structuredClone(source), id: crypto.randomUUID() };
@@ -109,7 +114,17 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
       await click(button(row, 'Edit this field'));
       await enter(row, '+240');
       const discardedScalar = scalarDelivery(row);
-      for (const id of properties.slice(1, manga ? 2 : 12)) await click(button(field(id), 'Edit this field'));
+      if (manga) await click(button(field(properties[1]!), 'Edit this field'));
+      else {
+        for (const id of properties.slice(1)) {
+          const name = id === properties[12] ? m.facts_other_fields() : m.facts_add_field();
+          const picker = [...host.querySelectorAll<HTMLElement>('summary')].find(
+            (el) => el.textContent?.trim() === name,
+          )!;
+          await click(picker);
+          await click(button(picker.closest('details')!, id));
+        }
+      }
       await enter(field(properties[1]!), 'private-sibling');
       await click(field(properties[1]!).querySelector<HTMLElement>('[data-slot="checkbox"]')!);
       const sibling = values(field(properties[1]!));

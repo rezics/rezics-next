@@ -426,7 +426,7 @@ function LifecycleControlsView({
               <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3">
                 <dt className="text-sm text-muted-foreground">{m.realm_review_realm()}</dt>
                 <dd className="min-w-0">
-                  <ManagementReference>{target.id}</ManagementReference>
+                  <ManagementReference label={m.realm_resource_label()}>{target.id}</ManagementReference>
                 </dd>
               </dl>
             ) : null}
@@ -648,7 +648,7 @@ function LifecycleControlsView({
                 </p>
                 {recovery ? null : (
                   <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                    {m.container_lifecycle_realm()} · <code className="break-all font-mono">{target.id}</code>
+                    <ManagementReference label={m.realm_resource_label()}>{target.id}</ManagementReference>
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

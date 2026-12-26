@@ -38,7 +38,8 @@ export type MembershipPage =
   | {
       kind: 'ready';
       organizationId: string;
-      viewer: { accountId: string; role: 'owner' | 'member'; leave: MembershipActionAdvice };
+      organization: Pick<MembershipIdentity, 'handle' | 'displayName'>;
+      viewer: { accountId: string; handle: string | null; role: 'owner' | 'member'; leave: MembershipActionAdvice };
       members: { state: 'ready'; holders: Holder[]; next: string | null } | { state: 'unavailable' };
     }
   | { kind: 'signed-out' | 'denied' | 'missing' | 'preparing' | 'conflict' | 'unavailable' };
@@ -87,6 +88,9 @@ function text(value: unknown, max = 4096): value is string {
 function role(value: unknown): value is Holder['role'] {
   return value === 'owner' || value === 'member';
 }
+function publicLabel(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= 256);
+}
 function advice(value: unknown): value is MembershipActionAdvice {
   return value === 'allowed' || value === 'last-owner' || value === 'unavailable';
 }
@@ -96,8 +100,8 @@ function identity(value: unknown, accountId: string): value is MembershipIdentit
     closed(value, ['id', 'kind', 'handle', 'displayName']) &&
     value.id === accountId &&
     (value.kind === 'actor' || value.kind === 'organization') &&
-    (value.handle === null || (typeof value.handle === 'string' && value.handle.length <= 256)) &&
-    (value.displayName === null || (typeof value.displayName === 'string' && value.displayName.length <= 256))
+    publicLabel(value.handle) &&
+    publicLabel(value.displayName)
   );
 }
 export function isMembershipOperation(value: unknown): value is MembershipOperation {
@@ -155,10 +159,15 @@ export function parseMembershipPage(body: unknown, organizationId: string, accou
   const unavailable = { kind: 'unavailable' } as const;
   if (
     !record(body) ||
-    !closed(body, ['organizationId', 'viewer', 'members']) ||
+    !closed(body, ['organizationId', 'organization', 'viewer', 'members']) ||
     body.organizationId !== organizationId ||
+    !record(body.organization) ||
+    !closed(body.organization, ['handle', 'displayName']) ||
+    !publicLabel(body.organization.handle) ||
+    !publicLabel(body.organization.displayName) ||
     !record(body.viewer) ||
-    !closed(body.viewer, ['accountId', 'role', 'leave']) ||
+    !publicLabel(body.viewer.handle) ||
+    !closed(body.viewer, ['accountId', 'handle', 'role', 'leave']) ||
     body.viewer.accountId !== accountId ||
     !role(body.viewer.role) ||
     !advice(body.viewer.leave) ||
@@ -172,7 +181,8 @@ export function parseMembershipPage(body: unknown, organizationId: string, accou
     return {
       kind: 'ready',
       organizationId,
-      viewer: { accountId, role: body.viewer.role, leave: body.viewer.leave },
+      organization: { handle: body.organization.handle, displayName: body.organization.displayName },
+      viewer: { handle: body.viewer.handle, accountId, role: body.viewer.role, leave: body.viewer.leave },
       members: { state: 'unavailable' },
     };
   }
@@ -212,7 +222,8 @@ export function parseMembershipPage(body: unknown, organizationId: string, accou
   return {
     kind: 'ready',
     organizationId,
-    viewer: { accountId, role: body.viewer.role, leave: body.viewer.leave },
+    organization: { handle: body.organization.handle, displayName: body.organization.displayName },
+    viewer: { handle: body.viewer.handle, accountId, role: body.viewer.role, leave: body.viewer.leave },
     members: { state: 'ready', holders, next: body.members.next as string | null },
   };
 }

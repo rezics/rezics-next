@@ -1,3 +1,4 @@
+import { pollSubjectLookup } from '../threads/community-poll-subject';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { removeCopy, saveCopy, submitCopy } from './copies-read';
@@ -13,8 +14,11 @@ export async function postCopyForm(client: KernelClient, request: Request, env: 
     if (value === '__clear__') return { [field]: null };
     return { [field]: value };
   };
+  const platform =
+    typeof data.platformId === 'string' ? pollSubjectLookup(data.platformId, new URL(request.url).origin) : null;
   const input = {
     ...data,
+    ...(platform?.kind === 'exact' ? { platformId: platform.subjectId } : {}),
     revision: Number(data.revision),
     location: data.location ?? null,
     source: data.source ?? null,

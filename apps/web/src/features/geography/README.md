@@ -82,18 +82,20 @@ The tools menu opens separate [area subscriptions](../../geo-subscriptions/READM
 review entry. Each destination repeats its own admission. Its Geography link opens a fresh map. Browser Back
 returns to the original address and rechecks the visit. No task requires loading another task's inventory.
 
-For review, replace lookup with the exact Subject and candidate IDs only after the receipt matches both.
-Label the name as proposed place data. Show its cited revision, supplied address and observed version beside
-the choices on desktop and above them on a phone. Offer the Subject reading route by ID without preloading it
-or using the proposed name as a slug. **Review another candidate** keeps only the Subject in the lookup.
+A manager can paste the native proposal receipt, a Web review link or the exact proposal reference with a
+selected catalogue place. An explicit place must match the receipt. A boundary receipt stays in that same
+place and uses its own exact read. Show a proposal only after both references match the native response.
+Always identify its name as proposed data. Keep its cited revision and supplied address beside the choices on
+desktop and above them on a phone. Use the exact Subject reading route without a proposed slug. Reviewing
+another candidate keeps only the place.
 
-Show the offered longitude and latitude in that order, including zero or unknown accuracy. Show claim IDs
-when needed to distinguish identical offers and always include the selected claims in confirmation. Keep
-the same decision visible while saving and awaiting an explicit retry. Confirmation
-identifies the exact Subject, candidate, observed version when present, geometry choice, parent pairs and any
-source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
-Focus the recorded version or failure before the next action. A previous observation cannot represent the
-current version after a decision. Denial removes the proposal, operands and commands together.
+Present coordinates in longitude and latitude order including zero and unknown accuracy. Distinguish equal
+offers with a short claim reference. Select parents and any transfer by name from admitted previews. An
+unfinished search cannot commit a partial adoption. Confirm the coordinates, parent matches and transfer
+by name. Verification details carry the exact place, candidate, observed version, selected claims and
+corresponding Subject references. Cancelling restores the draft. An uncertain result retries only the frozen
+decision and key. Focus the recorded result or failure before the next action. A previous observation cannot
+represent the current version after a decision. Denial removes the proposal, selections and commands together.
 
 A venue's administrative areas offer two separate routes. Open the area to browse it, or follow the named
 area directly while retaining the venue's exact map address in browser history. The subscription link carries

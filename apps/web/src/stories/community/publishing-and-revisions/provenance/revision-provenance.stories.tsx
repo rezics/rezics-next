@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -86,12 +87,8 @@ export const ChangedVote: Story = {
     await expect(summary).toHaveTextContent('0/10');
     const detailsSummary = canvas.getByText(m.discussion_provenance_details_heading());
     await userEvent.click(detailsSummary);
-    await expect(
-      canvas.getByText(m.thread_provenance_vote({ units: '14', questionId: STANDARD_QUESTION_ID, revision: '2' })),
-    ).toBeVisible();
-    await expect(
-      canvas.getByText(m.thread_provenance_vote({ units: '0', questionId: STANDARD_QUESTION_ID, revision: '7' })),
-    ).toBeVisible();
+    await expect(canvas.getByText(m.thread_provenance_vote({ units: '14', revision: '2' }))).toBeVisible();
+    await expect(canvas.getByText(m.thread_provenance_vote({ units: '0', revision: '7' }))).toBeVisible();
   },
 };
 export const MixedScales: Story = {
@@ -114,7 +111,7 @@ export const UnavailableReference: Story = {
     await expect(canvas.queryByRole('link')).toBeNull();
     await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
-    await expect(canvas.getByText(m.thread_provenance_subject_reference({ id: subjectId }))).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(subjectId))).toBeVisible();
   },
 };
 export const Unscored: Story = {
@@ -162,8 +159,8 @@ export const LongLocalizedReferences: Story = {
     await expect(canvas.getByRole('link', { name: longSubjectTitle })).toBeVisible();
     await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
-    await expect(canvas.getByText(m.thread_provenance_subject_reference({ id: longSubjectId }))).toBeVisible();
-    await expect(canvas.getByText((text) => text.includes(longQuestionId))).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(longSubjectId))).toBeVisible();
+    await expect(canvas.getAllByText(shortenIdentifier(longQuestionId))).toHaveLength(2);
     const details = canvasElement.querySelector('details');
     if (!details) throw new Error('The long source example has no native details region.');
     await expect(details.className).toContain('overflow-wrap:anywhere');

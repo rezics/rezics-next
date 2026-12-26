@@ -6,6 +6,7 @@ import { ReadingHome } from './reading-home';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookAuthor, bookCoauthor, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
+import accounts from '../../../kernel/recorded/accounts.json';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
@@ -163,6 +164,40 @@ export const PaginatedInteraction: Story = {
 export const SignedIn: Story = {
   name: 'Member reading and recommendations',
   render: memberHome,
+};
+
+export const SavedBook: Story = {
+  name: 'Open a saved chapter from the reading card',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      credentialMode="session"
+      prepareSessionOnEntry
+      prepareFixture={prepareStoryServerRequests}
+      path={pagePaths.home}
+      homeFeedFixture="reading-saved"
+    />
+  ),
+  play: async ({ canvas }) => {
+    const card = await canvas.findByRole('link', { name: (name) => name.startsWith(m.book_subject_read() + ' · ') });
+    await expect(card).toHaveAttribute('href', expect.stringMatching(/\?open=read$/));
+  },
+};
+
+export const NoOnlineEdition: Story = {
+  name: 'A reading card with a localized title and no online edition opens the work',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'zh-Hans' },
+  render: memberHome,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const title = '小王子';
+    const book = await canvas.findByRole('link', { name: `${m.book_subject_read()} · ${title}` });
+    await userEvent.click(book);
+    await expect(await canvas.findByRole('heading', { name: title, level: 1 })).toBeVisible();
+  },
 };
 
 let discoveryVisit: PageStoryContext | undefined;

@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -327,6 +328,11 @@ export function CollectionMoveChooser({
   }
 
   const visibleChoices = choices.collections.filter((choice) => choice.id !== sourceId);
+  const peers = identityPeers(
+    visibleChoices,
+    (item) => item.id,
+    (item) => [item.title],
+  );
   const destinationUrl = destination ? collectionAddress(destination.id) : '';
 
   return (
@@ -353,7 +359,10 @@ export function CollectionMoveChooser({
                   aria-pressed={destinationId === choice.id}
                   onClick={(event) => chooseBrowseDestination(choice.id, event.currentTarget)}
                 >
-                  {choice.title}
+                  {choice.title === choice.id ? m.subject_value_unlabelled() : choice.title}
+                  {(choice.title === choice.id || peers.has(choice.id)) && (
+                    <bdi className="ms-2 font-mono text-xs">{shortenIdentifier(choice.id, peers.get(choice.id))}</bdi>
+                  )}
                 </Button>
               </li>
             ))}
@@ -481,7 +490,6 @@ export function CollectionMoveChooser({
                     onClick={() => chooseAnchor(member, index)}
                   >
                     <span>{m.library_collection_move_after_page({ position: index + 1, title: member.title })}</span>
-                    <code className="ms-2 text-xs">{member.id}</code>
                   </Button>
                 </li>
               ))}
@@ -501,7 +509,7 @@ export function CollectionMoveChooser({
                   title: selectedAnchor.title,
                 })}
               </p>
-              <code className="break-all">{selectedAnchor.id}</code>
+
               {!selectionReady ? <p>{m.library_collection_move_reselect_anchor()}</p> : null}
             </div>
           ) : null}

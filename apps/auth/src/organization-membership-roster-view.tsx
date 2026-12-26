@@ -1,5 +1,9 @@
+import { developerOrganizationTarget, isDeveloperOrganizationId } from '@rezics/auth-contract';
+import { authFocusClass } from './auth-task-view';
+import { developerMessages } from './developer-messages';
 import { OrganizationIdentity } from './organization-identity';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { AccountIdentifier } from './private-account';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
@@ -7,6 +11,18 @@ import type { MembershipPage, MembershipIdentity } from './organization-membersh
 import type { RosterNavigationState, RosterDirection } from './organization-membership-roster';
 
 type ReadyMembershipPage = Extract<MembershipPage, { kind: 'ready' }>;
+
+export function memberNamePeers(members: ReadyMembershipPage['members']) {
+  return identityPeers(
+    members.state === 'ready' ? members.holders : [],
+    (holder) => holder.accountId,
+    (holder) => [
+      holder.account?.displayName?.trim() || m.auth_members_identity_unavailable(),
+      holder.account?.handle ?? '',
+    ],
+  );
+}
+
 export function MemberName({ account }: { account?: MembershipIdentity | null }) {
   const name = account?.displayName?.trim();
   const handle = account?.handle?.trim();
@@ -37,17 +53,9 @@ export function OrganizationMembershipRoster({
   focusHeading?: boolean;
 }) {
   const members = page.members;
-  const viewer =
-    members.state === 'ready'
-      ? members.holders.find((holder) => holder.accountId === page.viewer.accountId)
-      : undefined;
+  const namesakes = memberNamePeers(members);
   const heading = useRef<HTMLHeadingElement>(null);
-  const rows = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
-    // Disclosure belongs to this observation, including native command readback.
-    rows.current?.querySelectorAll('details').forEach((details) => {
-      details.open = false;
-    });
     if (focusHeading) heading.current?.focus();
   }, [page, focusHeading]);
   const navigate =
@@ -65,7 +73,8 @@ export function OrganizationMembershipRoster({
           {m.auth_members_holders()}
         </h2>
         <OrganizationIdentity
-          handle={viewer?.account?.handle}
+          handle={page.viewer.handle}
+          organization={page.organization}
           accountId={page.viewer.accountId}
           organizationId={page.organizationId}
           label={
@@ -74,6 +83,18 @@ export function OrganizationMembershipRoster({
             (page.viewer.role === 'owner' ? m.auth_members_owner() : m.auth_members_member())
           }
         />
+        {page.viewer.role === 'owner' && !busy && !pending && isDeveloperOrganizationId(page.organizationId) ? (
+          <a
+            href={developerOrganizationTarget(page.organizationId)}
+            className={
+              authFocusClass +
+              ' inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4'
+            }
+          >
+            {developerMessages().organization}
+            {page.organization?.handle ? <span className="sr-only"> · @{page.organization.handle}</span> : null}
+          </a>
+        ) : null}
       </div>
       {page.viewer.role === 'member' ? (
         page.viewer.leave === 'allowed' ? (
@@ -102,13 +123,19 @@ export function OrganizationMembershipRoster({
               {members.next ? m.auth_members_more_offered() : m.auth_members_no_more_offered()}
             </p>
           </div>
-          <ul ref={rows} className="-mt-5 divide-y" aria-label={m.auth_members_holders()}>
+          <ul className="-mt-5 divide-y" aria-label={m.auth_members_holders()}>
             {members.holders.map((holder) => {
               const handle = holder.account?.handle?.trim();
               const { changeRole, remove } = holder.actions;
-              const subject = handle ? `@${handle}` : holder.accountId;
+              const name = holder.account?.displayName?.trim();
+              const peers = namesakes.get(holder.accountId);
+              const ambiguous = !handle && (!name || peers !== undefined);
+              const subject = handle
+                ? `@${handle}`
+                : ambiguous
+                  ? [name, shortenIdentifier(holder.accountId, peers)].filter(Boolean).join(' · ')
+                  : name;
               const restricted = changeRole !== 'allowed' && remove !== 'allowed';
-              const address = <code className="block w-full wrap-anywhere text-sm">{holder.accountId}</code>;
               return (
                 <li
                   key={holder.accountId}
@@ -121,19 +148,7 @@ export function OrganizationMembershipRoster({
                         {holder.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
                       </span>
                     </div>
-                    {handle ? (
-                      <details className="min-w-0 text-sm">
-                        <NativeDisclosureSummary
-                          className="auth-disclosure"
-                          aria-label={`${m.auth_members_account_address()} ${subject}`}
-                        >
-                          {m.auth_members_account_address()}
-                        </NativeDisclosureSummary>
-                        {address}
-                      </details>
-                    ) : (
-                      address
-                    )}
+                    {ambiguous && <AccountIdentifier accountId={holder.accountId} peers={peers} />}
                   </div>
                   {page.viewer.role === 'owner' ? (
                     <div className="flex flex-wrap items-center gap-2 text-sm">

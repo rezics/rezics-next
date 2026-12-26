@@ -354,7 +354,7 @@ export const FindAndResume: Story = {
     await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     await userEvent.clear(restored);
     await userEvent.type(restored, 'translation say why');
-    await expect(view.getByText(m.rwdraftfind_no_match())).toBeVisible();
+    await expect(view.getByText(m.rwdraftfind_no_match({ total: 3 }))).toBeVisible();
     await expect(view.queryByText(m.own_drafts_empty())).not.toBeInTheDocument();
     await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
     await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear() }));
@@ -433,8 +433,11 @@ export const Selected: Story = { play: selectDraft };
 const inspectSubjectByKeyboard: NonNullable<Story['play']> = async (context) => {
   await selectDraft(context);
   const view = within(context.canvasElement);
+  const summary = view.getByText(m.own_drafts_edit_context());
+  summary.focus();
+  await userEvent.keyboard('{Enter}');
   const link = await view.findByRole('link', {
-    name: `${m.own_drafts_inspect_subject()}: ${subjectId}`,
+    name: (name) => name.includes(m.own_drafts_inspect_subject()),
   });
   await expect(link).toHaveAttribute('href', subjectHref({ id: subjectId, label: '' }, getLocale()).href);
   await expect(link).toHaveAttribute('target', '_blank');

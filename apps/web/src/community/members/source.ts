@@ -100,6 +100,8 @@ export interface RealmMembersSource {
   };
   /** Set only from the installed producer's admitted caps, never from UI fixture size. */
   readonly pageBound: number;
+  /** Resolve a public handle only to an address. The selected read owns every displayed identity and action. */
+  readonly findAccountId?: (handle: string, signal: AbortSignal) => Promise<string | null>;
   readonly readPage: (address: MemberAddress) => Promise<MemberPageRead>;
   readonly readSelected: (address: MemberSelectionAddress) => Promise<MemberSelectionRead>;
   /** Installed only after the membership command owner and exact selected readback are available. */

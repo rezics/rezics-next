@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
 import { CoverRating } from './cover-rating';
@@ -297,6 +298,7 @@ export function RatingControlView({
       aria-busy={pending}
       className="min-w-0 space-y-2"
       data-slot="rating-control-reserved"
+      hidden={recovering}
       onKeyDownCapture={clearOnKey}
     >
       <Field.Root
@@ -461,83 +463,6 @@ export function RatingControlView({
   );
 }
 
-export type RatingAnswerRecovery =
-  | { kind: 'idle' | 'loading' | 'unavailable' }
-  | { kind: 'ready'; units: number | null; audience?: RecordAudience };
-
-/** An answer observation is useful independently of the original command's delivery result. */
-export function RatingRecoveryView({
-  original,
-  currentScale,
-  locale,
-  pending,
-  reading,
-  onRetry,
-  onRead,
-}: {
-  original: Pick<QuestionBoundRatingInput, 'units' | 'question' | 'audience'>;
-  currentScale: RatingQuestion['scale'];
-  locale: string;
-  pending: boolean;
-  reading: RatingAnswerRecovery;
-  onRetry: () => void;
-  onRead: () => void;
-}) {
-  const options = { locale: locale as never };
-  const originalDisplay = voteDisplayNumber(locale, original.question);
-  const currentDisplay = voteDisplayNumber(locale, { id: original.question.id, scale: currentScale });
-  const busy = pending || reading.kind === 'loading';
-  return (
-    <div className="min-w-0 space-y-2" data-slot="rating-recovery" aria-busy={busy}>
-      <p className="text-sm" role="status">
-        {m.subject_rating_control_uncertain({}, options)}
-      </p>
-      <p className="text-sm font-medium wrap-anywhere" data-slot="rating-original-request">
-        {original.units === null
-          ? m.subject_rating_control_original_clear({}, options)
-          : m.subject_rating_control_original_save(
-              { score: originalDisplay.value(original.units), max: originalDisplay.max },
-              options,
-            )}
-      </p>
-      {original.audience && (
-        <p>{original.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}</p>
-      )}
-      <p className="text-xs text-muted-foreground wrap-anywhere">{original.question.meaning}</p>
-      <div className="flex flex-wrap gap-5">
-        <Button className={actionClassName} disabled={busy} onClick={onRetry} type="button">
-          {original.units === null
-            ? m.subject_rating_control_retry_clear({}, options)
-            : m.subject_rating_control_retry_save({}, options)}
-        </Button>
-        <Button className={actionClassName} disabled={busy} onClick={onRead} type="button" variant="outline">
-          {m.subject_rating_control_read_current({}, options)}
-        </Button>
-      </div>
-      <div aria-live="polite" className="text-sm" data-slot="rating-current-answer">
-        {reading.kind === 'loading' && m.subject_rating_control_reading({}, options)}
-        {reading.kind === 'unavailable' && m.subject_rating_control_read_failed({}, options)}
-        {reading.kind === 'ready' && (
-          <>
-            <p>
-              {reading.units === null
-                ? m.subject_rating_control_current_clear({}, options)
-                : m.subject_rating_control_current_save(
-                    { score: currentDisplay.value(reading.units), max: currentDisplay.max },
-                    options,
-                  )}
-            </p>
-            {reading.audience && (
-              <p>{reading.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}</p>
-            )}
-            <p className="text-muted-foreground">{m.subject_rating_control_read_separate({}, options)}</p>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function RatingFormIdentity({
   question,
   subjectId,
@@ -672,6 +597,8 @@ function boundRatingCommand(
 
 type PendingRatingCommand = Readonly<{
   request: QuestionBoundRatingInput;
+  // An unchanged audience may be omitted from a write while the saved revision is unavailable.
+  selectedAudience: RecordAudience | undefined;
   sender: RatingWrite;
   binding: SubjectPersonalLease;
 }>;
@@ -805,7 +732,7 @@ function MountedSubjectRatingControl({
           headers: { 'X-CSRF-Token': request.expectedCredential },
         });
       });
-    const original = Object.freeze({ request, sender, binding });
+    const original = Object.freeze({ request, sender, binding, selectedAudience: audience });
     pendingCommand.current = original;
     setRetryable(false);
     setReading({ kind: 'idle' });
@@ -890,7 +817,7 @@ function MountedSubjectRatingControl({
         subjectOwnRatingQuery(original.request.subjectId, locale, original.binding.scope),
       );
       if (!isCurrent()) return;
-      setReading(result.kind === 'ready' ? result : { kind: 'unavailable' });
+      setReading(result.kind === 'ready' && !result.provisional ? result : { kind: 'unavailable' });
     } catch {
       if (isCurrent()) setReading({ kind: 'unavailable' });
     } finally {
@@ -963,7 +890,11 @@ function MountedSubjectRatingControl({
         )}
         {original && (
           <RatingRecoveryView
-            original={original.request}
+            original={{
+              question: original.request.question,
+              units: original.request.units,
+              audience: original.selectedAudience,
+            }}
             currentScale={question.scale}
             locale={locale}
             pending={pending}

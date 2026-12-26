@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MessageCircle, Search, Users, X } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow, type ListRowLinkProps } from '@rezics/ui/list-row';
-import { RelativeTime } from '@rezics/ui/relative-time';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
@@ -175,7 +175,7 @@ export function MessagingDirectory({
         </div>
         <div className="flex max-w-[36%] shrink-0 flex-col items-end gap-1 text-end text-xs text-muted-foreground wrap-anywhere">
           {Number.isFinite(Date.parse(conversation.updatedAt)) ? (
-            <RelativeTime locale={locale} value={conversation.updatedAt} />
+            <ActivityTime locale={locale} value={conversation.updatedAt} />
           ) : null}
           {unread ? (
             <Badge variant="default" aria-hidden>

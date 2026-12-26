@@ -21,7 +21,7 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ArrowDown, AtSign, Ellipsis, Gavel, Info, Settings2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { RelativeTime } from '@rezics/ui/relative-time';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import {
   inboxPageQuery,
   inboxPageQueryKey,
@@ -379,7 +379,7 @@ export function InboxRows({
                       {delegate && <span>{delegate}</span>}
                     </span>
                     <span aria-hidden="true" className="text-xs">
-                      <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />
+                      <ActivityTime value={item.createdAt} locale={locale} />
                       {times.has(item.id) ? <span className="ms-1 whitespace-nowrap">{times.get(item.id)}</span> : null}
                     </span>
                     {!href ? (

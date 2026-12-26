@@ -10,12 +10,7 @@ const operations = [] as const;
 
 export function ConditionPresetName({ id, catalogue }: { id: string; catalogue: ConditionPresetCatalogue }) {
   const name = catalogue.name(id);
-  return (
-    <>
-      <span lang={name.lang}>{presetText(name.text)}</span>
-      {name.text !== id && <> ({id})</>}
-    </>
-  );
+  return <span lang={name.lang}>{catalogue.display(id)}</span>;
 }
 
 /** A synchronous, optional explanation. No entity lookups, result reads or execution permission. */

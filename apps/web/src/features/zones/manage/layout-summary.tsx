@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { m } from '../../../paraglide/messages.js';
 import type { OwnedZone } from './model';
 
@@ -7,11 +8,13 @@ export function LayoutIdentity({
   zone,
   locale,
   identify = false,
+  peers,
   compact = false,
 }: {
   zone: LayoutSummary;
   locale: string;
   identify?: boolean;
+  peers?: readonly string[] | undefined;
   compact?: boolean;
 }) {
   const options = { locale: locale as never };
@@ -31,7 +34,7 @@ export function LayoutIdentity({
         {identify && (
           <>
             {' '}
-            · <bdi>{zone.id}</bdi>
+            <ResourceIdentifier value={zone.id} peers={peers} locale={locale} />
           </>
         )}
       </p>

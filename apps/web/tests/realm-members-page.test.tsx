@@ -456,8 +456,9 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(host.textContent).not.toContain(m.realm_members_more());
   await click(m.realm_members_add_member());
   expect(host.textContent).toContain('Add Exact inspected account to Exact Realm?');
-  expect(host.textContent).toContain(accountId);
-  expect(host.textContent).toContain('realm');
+  expect(host.textContent).toContain('selected-account-reference');
+  expect(host.textContent).not.toContain(accountId);
+  expect(host.querySelector('[data-slot="resource-details"] button')).toBeTruthy();
   await click(m.realm_members_add_member());
   expect(host.textContent).toContain(m.realm_members_unknown_command());
   await click(m.realm_members_retry_command());
@@ -688,7 +689,7 @@ test('selected ban and unban review the exact identity and use the existing nati
   await clickEnabled(m.realm_bans_ban());
   expect(host.textContent).toContain('Exact selected Realm');
   expect(host.textContent).toContain('exact-account-reference');
-  expect(host.textContent).toContain(realmId);
+  expect(host.textContent).not.toContain(realmId);
   expect(host.textContent).toContain('Selected moderation reason');
   writeFinished = Promise.withResolvers<void>();
   refreshFinished = Promise.withResolvers<void>();

@@ -1,6 +1,7 @@
 import { artworkAspectRatio } from '@rezics/composition/display';
 import { usableCoverVariants } from '@rezics/ui/cover';
 import { cn } from '@rezics/ui/utils';
+import { bookReadLink } from '../../books/reader/book-link';
 import { continueProgress } from '../../library/continue-source';
 import { shelfProgress } from '../../library/progress-label';
 import { coverOf } from '../../media/summary';
@@ -41,12 +42,17 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
-  { leadWork, mixed } = { leadWork: false, mixed: true },
+  { leadWork, mixed, now }: { leadWork: boolean; mixed: boolean; now?: string } = { leadWork: false, mixed: true },
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
-  const href = homeFeedDestination(item, locale);
+  const details = homeFeedDestination(item, locale);
   const summary = item.summary;
+  const workId = admittedFeedWorkId(item);
+  // Links shared from the overflow still identify the work. Only this personal action opens the reader.
+  const read =
+    item.source === 'continue' && details && workId && 'type' in summary ? bookReadLink(details, summary) : undefined;
+  const href = read ?? details;
   const activity =
     item.key.owner === 'content' && 'conversationActivity' in summary && summary.conversationActivity !== undefined
       ? feedConversationActivity(summary)
@@ -54,7 +60,6 @@ export function homeFeedItemPresentation(
   const kind = feedCardKind(item);
   const conversation = item.destination.kind === 'thread' || item.destination.kind === 'post';
   const byline = feedPostByline(item, locale);
-  const workId = admittedFeedWorkId(item);
   const recommendation = item.source !== 'continue' && workId !== undefined;
   const cover = recommendation && 'label' in summary ? coverOf(summary) : null;
   const ratio = cover && !cover.withheld ? artworkAspectRatio(cover) : undefined;
@@ -95,7 +100,11 @@ export function homeFeedItemPresentation(
     'data-feed-source': item.source,
     ...(href === undefined ? {} : { href }),
     title,
-    ...(byline ? { primaryLinkLabel: `${title} · ${byline}` } : {}),
+    ...(read
+      ? { primaryLinkLabel: `${m.book_subject_read({}, options)} · ${title}` }
+      : byline
+        ? { primaryLinkLabel: `${title} · ${byline}` }
+        : {}),
     linkPreview,
     ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
@@ -130,7 +139,7 @@ export function homeFeedItemPresentation(
         {recommendation && <WorkByline item={item} locale={locale} />}
         {conversation && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <FeedCardByline item={item} locale={locale} />
+            <FeedCardByline item={item} locale={locale} now={now} />
           </div>
         )}
       </div>

@@ -1,3 +1,7 @@
+import { getLocale } from '../../paraglide/runtime.js';
+import { displayLibraryTitle } from '../title';
+import { selectionIdentity } from '../selection-identity';
+import type { ReactNode } from 'react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { EntryAnnotationCorrectionPage } from '@rezics/client';
@@ -91,6 +95,7 @@ export function SelectedEntryCorrection({
       </Button>
       {visit ? (
         <CorrectionVisit
+          entries={entries}
           selection={visit.selection}
           isCurrent={visit.current}
           originWatch={origin?.watch}
@@ -107,6 +112,7 @@ export function SelectedEntryCorrection({
 }
 
 export function CorrectionVisit({
+  entries,
   selection,
   isCurrent,
   originWatch,
@@ -115,6 +121,7 @@ export function CorrectionVisit({
   onClose,
   makeController,
 }: {
+  entries?: readonly PersonalLibraryEntry[];
   selection: readonly SelectedEntry[];
   isCurrent: () => boolean;
   originWatch?: ((listener: () => void) => () => void) | undefined;
@@ -123,6 +130,16 @@ export function CorrectionVisit({
   onClose: () => void;
   makeController?: ((current: () => boolean) => SelectedCorrection) | undefined;
 }) {
+  const [works] = useState(() =>
+    selection.map(({ subjectId, incarnationId }) => {
+      const entry = entries?.find((item) => item.subjectId === subjectId && item.incarnationId === incarnationId);
+      const title = entry?.subject ? displayLibraryTitle(entry.subject.label, getLocale()).text : '';
+      return { subjectId, title, context: entry?.workContext };
+    }),
+  );
+  const identity = selectionIdentity(works);
+  const work = (subjectId: string) =>
+    identity(works.find((item) => item.subjectId === subjectId) ?? { subjectId, title: '' });
   const [draft, setDraft] = useState(initialDraft);
   const [controller, setController] = useState<SelectedCorrection | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -230,7 +247,7 @@ export function CorrectionVisit({
           </Button>
         </>
       ) : (
-        <CorrectionReview controller={controller} lease={lease} />
+        <CorrectionReview controller={controller} lease={lease} work={work} />
       )}
       <Button
         variant="outline"
@@ -321,7 +338,15 @@ function OperationField({
   );
 }
 
-export function CorrectionReview({ controller, lease }: { controller: SelectedCorrection; lease: ShelfMutationLease }) {
+export function CorrectionReview({
+  controller,
+  lease,
+  work,
+}: {
+  controller: SelectedCorrection;
+  lease: ShelfMutationLease;
+  work?: (subjectId: string) => ReactNode;
+}) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -378,6 +403,10 @@ export function CorrectionReview({ controller, lease }: { controller: SelectedCo
           {page.items.map((item, index) => (
             <Comparison
               key={item.selected.subjectId}
+              title={
+                work?.(item.selected.subjectId) ??
+                selectionIdentity([])({ subjectId: item.selected.subjectId, title: '' })
+              }
               page={page}
               index={index}
               current={state.current[item.selected.subjectId]}
@@ -419,12 +448,14 @@ export function CorrectionReview({ controller, lease }: { controller: SelectedCo
 }
 
 function Comparison({
+  title,
   page,
   index,
   current,
   disabled,
   confirm,
 }: {
+  title: ReactNode;
   page: EntryAnnotationCorrectionPage;
   index: number;
   current: ReturnType<SelectedCorrection['snapshot']>['current'][string] | undefined;
@@ -434,7 +465,7 @@ function Comparison({
   const item = page.items[index]!;
   return (
     <article className="min-w-0 space-y-3 border-t border-border pt-3">
-      <h5 className="break-all font-medium">{item.selected.subjectId}</h5>
+      <h5 className="wrap-anywhere font-medium">{title}</h5>
       <p role="status">
         {item.eligibility} · {item.outcome}
       </p>

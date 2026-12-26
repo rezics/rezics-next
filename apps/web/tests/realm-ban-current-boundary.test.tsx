@@ -94,7 +94,7 @@ async function click(label: string) {
   });
 }
 async function select(accountId = id(999)) {
-  const input = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+  const input = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, accountId);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));

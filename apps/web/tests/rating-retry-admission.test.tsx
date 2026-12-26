@@ -259,7 +259,7 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         },
         beginRatingWrite: operation,
       } satisfies Lease;
-      let own: Own = { reader: 'reader-a', kind: 'ready', units: 8 };
+      let own: Own = { reader: 'reader-a', kind: 'ready', units: 8, audience: 'private' };
       let currentQuestion = structuredClone(question);
       const replacements: Array<ReturnType<typeof deferred> & { request: Request }> = [];
       let replacement: import('../src/features/pages/rating-control').RatingWrite | undefined;
@@ -332,6 +332,11 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         expect(Object.isFrozen(original.question.scale)).toBe(true);
         await flush(() => deliveries[0]!.reject(new Error('response lost')));
         expect(host.textContent).toContain(m.subject_rating_control_uncertain());
+        const request = host.querySelector('[data-slot="rating-original-request"]')!;
+        if (units !== null) {
+          expect(original.audience).toBeUndefined();
+          expect(request.textContent).toContain(m.library_visibility_private());
+        }
         // A newer current observation, including an exact matching clear/zero, is not command proof.
         own = { reader: 'reader-a', kind: 'ready', units };
         await flush(render);
@@ -344,8 +349,12 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         await flush(() => button(m.subject_rating_control_read_current()).click());
         expect(host.textContent).toContain(m.subject_rating_control_read_failed());
         expect(host.querySelector('[data-slot="rating-control-value"]')!.textContent).toBe(draft);
+        // A concurrent writer can supersede the read with an optimistic value from the cache.
+        read.mockResolvedValueOnce({ reader: 'reader-a', kind: 'ready', units, provisional: true });
         await flush(() => button(m.subject_rating_control_read_current()).click());
-        expect(read).toHaveBeenCalledTimes(2);
+        expect(host.textContent).toContain(m.subject_rating_control_read_failed());
+        await flush(() => button(m.subject_rating_control_read_current()).click());
+        expect(read).toHaveBeenCalledTimes(3);
         expect(read.mock.calls[0]![0].queryKey.slice(0, 4)).toEqual(['subject-own-rating', subject, 'en', 'reader-a']);
         expect(host.querySelector('[data-slot="rating-current-answer"]')!.textContent).toContain(
           m.subject_rating_control_read_separate(),

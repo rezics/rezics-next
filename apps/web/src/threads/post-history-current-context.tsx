@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
@@ -33,7 +35,7 @@ export function HistoryCurrentContext({
             ? { key: 'place', label: m.prq_global() }
             : {
                 key: 'place',
-                label: context.place.id,
+                label: m.realm_resource_label() + ' · ' + shortenIdentifier(context.place.id),
                 link: { href: `/${locale}/realms/${encodeURIComponent(context.place.id)}` },
               },
           {
@@ -49,6 +51,7 @@ export function HistoryCurrentContext({
         </NativeDisclosureSummary>
         <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
         <Byline
+          historical
           publishedByDelegate={conversation.publishedByDelegate}
           author={authors?.[conversation.authorId]}
           createdAt={conversation.createdAt}
@@ -67,6 +70,9 @@ export function HistoryCurrentContext({
 export function HistoryNativeProvenance({ native, review }: { native: HistoryRevisionContext; review: boolean }) {
   const locale = getLocale();
   const score = native.score;
+  const peers = native.subjects.flatMap((item) =>
+    item.state === 'available' ? [item.id, item.summary.id] : [item.id],
+  );
   const format = (value: number) => new Intl.NumberFormat(locale).format(value);
   return (
     <aside
@@ -81,20 +87,31 @@ export function HistoryNativeProvenance({ native, review }: { native: HistoryRev
           <ul>
             {native.subjects.map((item) => (
               <li key={item.id} className="space-y-1">
-                <p>{m.post_history_original_target({ id: item.id })}</p>
-                {native.subjectState === 'unavailable' ? null : item.state === 'available' ? (
-                  <p>
-                    {m.post_history_terminal_target()}{' '}
+                {native.subjectState !== 'unavailable' && item.state === 'available' ? (
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    {item.summary.id !== item.id && m.post_history_terminal_target()}
                     <a
                       className={link}
                       href={subjectHref({ id: item.summary.id, label: item.summary.label?.value ?? '' }, locale).href}
                     >
-                      {item.summary.label?.value ?? item.summary.id}
-                    </a>{' '}
-                    <span dir="ltr">{item.summary.id}</span>
-                  </p>
-                ) : (
+                      <bdi>{item.summary.label?.value || m.thread_provenance_subjects()}</bdi>
+                    </a>
+                    <ResourceIdentifier
+                      value={item.summary.id}
+                      peers={peers}
+                      label={m.post_history_terminal_target()}
+                    />
+                  </div>
+                ) : native.subjectState !== 'unavailable' ? (
                   <p>{m.post_history_target_concealed()}</p>
+                ) : null}
+                {(native.subjectState === 'unavailable' ||
+                  item.state !== 'available' ||
+                  item.id !== item.summary.id) && (
+                  <p>
+                    {m.post_history_original_target()}{' '}
+                    <ResourceIdentifier label={m.post_history_original_target()} value={item.id} peers={peers} />
+                  </p>
                 )}
               </li>
             ))}
@@ -131,7 +148,8 @@ export function HistoryNativeProvenance({ native, review }: { native: HistoryRev
                   <div>
                     <dt>{m.post_history_citation_identity()}</dt>
                     <dd dir="ltr">
-                      {score.citation.questionId} / {format(score.citation.revision)}
+                      <ResourceIdentifier label={m.post_history_question()} value={score.citation.questionId} /> /{' '}
+                      {format(score.citation.revision)}
                     </dd>
                   </div>
                   <div>

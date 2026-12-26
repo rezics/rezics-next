@@ -9,8 +9,12 @@ their own approval processes.
 
 ## Offer a release
 
-Select the exact asset revision and its approved files. Specify the licence, price
-and shares. Collect each required creator's consent and submit for review. Review
+Find the product and release by title, link or ID. Choose the matching entries
+and their approved files. Specify the licence and price. Use **Add a creator**
+to look up each partner by handle or account ID. Check the accounts and divide
+the proceeds after fees. All shares together must total 100%.
+
+Collect each required creator's consent and submit for review. Review
 the approved offer before enabling it. A public [Catalogue](../knowledge/catalogue.md)
 entry alone cannot make a release purchasable.
 

@@ -1007,6 +1007,7 @@ export function ThreadReading({
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
+              threadTitle={displayTitle}
               key={`${thread.id}:${composer.current.viewerId}`}
               initialKey={composer.current.initialKey}
               quoteReplyRef={quoteReplyRef}

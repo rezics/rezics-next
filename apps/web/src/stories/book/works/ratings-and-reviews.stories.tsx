@@ -370,7 +370,10 @@ export const CommunityReviewFilter: Story = {
     await userEvent.click(
       controls().getByRole('link', { name: (label) => label.startsWith(m.subject_book_review_any_criterion()) }),
     );
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
+    const spoiler = await canvas.findByRole('link', { name: bookReviewTitles[7]! });
+    await expect(
+      within(spoiler.closest('article')!).getByRole('button', { name: m.subject_spoiler_show() }),
+    ).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('ending room');
   },
 };

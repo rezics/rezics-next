@@ -19,6 +19,7 @@ import {
   readAccountPreferences,
   withPreferencePage,
   withReadingPreferencePage,
+  SHELF_BOOK_ACTIONS,
   SHELF_GRID_SIZES,
   SHELF_LAYOUTS,
   SHELF_MAX_LAYOUTS,
@@ -264,6 +265,7 @@ function shelf() {
           ),
         ),
         gridSize: t.Optional(literals(SHELF_GRID_SIZES)),
+        bookAction: t.Optional(literals(SHELF_BOOK_ACTIONS)),
         tableColumns: t.Optional(shelfColumns()),
       },
       closed,
@@ -422,6 +424,7 @@ function shelfPatch() {
           ),
         ),
         gridSize: t.Optional(nullable(literals(SHELF_GRID_SIZES))),
+        bookAction: t.Optional(nullable(literals(SHELF_BOOK_ACTIONS))),
         tableColumns: t.Optional(nullable(shelfColumns())),
       },
       closed,
@@ -554,6 +557,11 @@ function preferences() {
                 gridSizes: t.Array(literals(SHELF_GRID_SIZES), {
                   minItems: 1,
                   maxItems: SHELF_GRID_SIZES.length,
+                  uniqueItems: true,
+                }),
+                bookActions: t.Array(literals(SHELF_BOOK_ACTIONS), {
+                  minItems: 1,
+                  maxItems: SHELF_BOOK_ACTIONS.length,
                   uniqueItems: true,
                 }),
                 tableColumns: t.Array(literals(SHELF_TABLE_COLUMNS), {

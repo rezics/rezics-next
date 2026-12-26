@@ -1,3 +1,4 @@
+import { pickText, subjectOriginalLanguage } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { isLocale } from '../../paraglide/runtime.js';
 import { concealedPublicSubjectStatus, publicSubjectReading } from './public-subject-reading';
@@ -33,7 +34,26 @@ export async function publicSubjectAdmission(request: Request, anonymousClient: 
     });
     if (loaded.kind === 'redirect' || (loaded.kind === 'page' && loaded.page.account)) return classified(404);
     const outcome = publicSubjectReading(loaded, id);
-    if (outcome.kind === 'ready') return classified(204);
+    if (outcome.kind === 'ready') {
+      // The menu may use only the label from this admitted, anonymous read. State stays ID-only.
+      const { labels, statements } = outcome.reading.subject;
+      const text = pickText(labels, locale, subjectOriginalLanguage(statements)).text;
+      if (typeof text === 'string' && text !== id) {
+        const title = Array.from(
+          text
+            .toWellFormed()
+            .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+            .trim(),
+        );
+        // 48 code points need at most 576 ASCII bytes, including percent escapes.
+        if (title.length)
+          headers.set(
+            'x-rezics-public-title',
+            encodeURIComponent(title.length > 48 ? title.slice(0, 47).join('') + '…' : title.join('')),
+          );
+      }
+      return classified(204);
+    }
     if (outcome.kind === 'missing') return classified(404);
   } catch (error) {
     if (error instanceof PageReadError && concealedPublicSubjectStatus(error.status)) return classified(404);

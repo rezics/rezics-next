@@ -1,3 +1,4 @@
+import { Reference } from './references';
 /// <reference types="chrome" />
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { State, View } from '@rezics/vault';
@@ -688,7 +689,7 @@ export function SiteLogins({
               {ambiguous && (
                 <>
                   {' '}
-                  · Vault ID <bdi>{vault.directory.id}</bdi>
+                  <Reference value={vault.directory.id} label="Vault" peers={state.vaults.map((v) => v.directory.id)} />
                 </>
               )}
               .
@@ -798,7 +799,11 @@ export function SiteLogins({
                 {draft.showVaultId && (
                   <>
                     {' '}
-                    · Vault ID <bdi>{destination.directory.id}</bdi>
+                    <Reference
+                      value={destination.directory.id}
+                      label="Vault"
+                      peers={state.vaults.map((v) => v.directory.id)}
+                    />
                   </>
                 )}
               </>

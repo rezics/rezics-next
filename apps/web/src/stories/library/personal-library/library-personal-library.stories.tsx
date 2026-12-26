@@ -17,7 +17,7 @@ import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pin
 import { m } from '../../../paraglide/messages.js';
 import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { libraryShortcuts, phoneLibrary } from '../navigation';
+import { chooseShelfView, libraryShortcuts, openShelfView, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 import recordedDefinitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateOptions } from '../../../library/profiles';
@@ -66,8 +66,8 @@ export const ContinueAbsent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_heading() })).toBeVisible();
-    await expect(canvas.queryByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeNull();
-    await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { level: 2, name: m.library_progress_index_list_heading() })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
     const empty = await canvas.findByRole('heading', { level: 3, name: m.library_entries_page_empty() });
     const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
@@ -118,7 +118,9 @@ export const ContinuePresent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const session = recordedContinueSessions(getLocale())[0]!;
-    await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+    ).toBeVisible();
     await expect(
       await canvas.findByRole('link', { name: m.home_continue_label({ title: session.subject.label.value }) }),
     ).toHaveAttribute('href', `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}`);
@@ -131,7 +133,9 @@ function uncertain(state: ContinueView, message: () => string): Story {
     ...example(state),
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
-      await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+      await expect(
+        await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+      ).toBeVisible();
       await expect(await canvas.findByText(message(), { exact: true })).toBeVisible();
       await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
     },
@@ -521,20 +525,14 @@ export const SelectedAmbiguousTitles: Story = {
   name: 'Selected entries, missing and repeated titles across review pages',
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);
-    await expect(review.getByText(selectionId(1))).toBeVisible();
     await expect(review.getByText('Min Park')).toBeVisible();
-    await expect(review.getByText(selectionId(3))).toBeVisible();
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
+    await expect(review.queryByText(selectionId(1))).toBeNull();
+    await expect(review.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
-    await expect(review.getByText(selectionId(6))).toBeVisible();
     await expect(review.getByText('Elena Costa')).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_show_ids() }));
-    await expect(review.getByText(selectionId(7))).toBeVisible();
+    await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
     await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
-    await expect(review.getByText(selectionId(2))).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_hide_ids() }));
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
-    await expect(review.getByText(selectionId(1))).toBeVisible();
+    await expect(review.getByText('Min Park')).toBeVisible();
   },
 };
 
@@ -556,11 +554,10 @@ export const ChosenColumns: Story = {
   name: 'Chosen table columns retained',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toBeEnabled());
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_columns() }));
-    const picker = within(await within(document.body).findByRole('dialog', { name: m.library_columns() }));
+    const picker = await openShelfView(canvasElement);
     await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -568,9 +565,9 @@ export const ChosenColumns: Story = {
     await userEvent.click(picker.getByRole('checkbox', { name: m.library_column_cover() }));
     await waitFor(() => expect(picker.getByRole('checkbox', { name: m.library_column_cover() })).toBeChecked());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_table() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+    await chooseShelfView(canvasElement, m.library_layout_list());
+    await chooseShelfView(canvasElement, m.library_layout_table());
     await waitFor(() =>
       expect(canvas.getByRole('columnheader', { name: m.library_column_cover() })).toBeInTheDocument(),
     );

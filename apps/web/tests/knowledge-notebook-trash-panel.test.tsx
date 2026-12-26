@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import english from '../messages/en.json';
@@ -141,13 +142,15 @@ test('opening private trash permits search, sparse paging and exact document rec
     await click(english.knowledge_navigation_more);
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
     expect(host.querySelector('a')?.getAttribute('href')).toBe(href);
-    expect(host.querySelector('a')?.textContent).toBe('Private 100% reading note');
+    expect(host.querySelector('a bdi')?.textContent).toBe('Private 100% reading note');
     expect(host.querySelector('time[datetime="2026-12-30T00:00:00.000Z"]')).not.toBeNull();
     expect(document.activeElement).toBe(host.querySelector('a'));
     expect(host.querySelectorAll('a')).toHaveLength(2);
     for (const link of host.querySelectorAll('a')) {
       const details = document.getElementById(link.getAttribute('aria-describedby')!);
-      expect(details?.querySelector('code')?.textContent).toBe(link.getAttribute('href')!.split('/').at(-1));
+      expect(link.querySelector('code')?.textContent).toBe(
+        shortenIdentifier(link.getAttribute('href')!.split('/').at(-1)!),
+      );
       expect(details?.querySelectorAll('time')).toHaveLength(2);
     }
 

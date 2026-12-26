@@ -545,17 +545,12 @@ installing the score index alone does not enable a successful personal-score pag
 
 ## Title key policy and installation status
 
-The title key uses the same disclosed Semantic label selection as the page (`languageRanges` followed by
-`chooseLabel`, including original-language, English, and deterministic language fallback). The versioned
-`semantic-sort-name-v1` key is the UTF-8 byte sequence of `sortName(label)` truncated to 256 codepoints. It is a
-reproducible key for this policy, not a universal human collation. Missing or empty labels are explicit missing-title
-coverage and sort after labelled rows in both directions; Subject-ID ties follow the selected direction. A change to
-label selection or key normalization requires a new policy version, a rebuilt materialized basis, and cursor retirement.
-
-The native producer, reader and cursor bindings below require an installed complete-input source adapter. Until that
-adapter proves current disclosed source material for the entire selected shelf and preparation installs its generation,
-title ordering returns preparing or unavailable; it must not return a successful empty or date-ordered page. Root client
-publication and the receiving page remain outstanding, so saved preferences cannot select title yet.
+Select the disclosed Semantic label with `languageRanges` and `chooseLabel`, including original-language,
+English and deterministic language fallback. Policy `semantic-sort-name-v2` keeps the complete
+`sortName(label)` for literal matching and its first 256 code points as the UTF-8 ordering key.
+Missing or empty labels have explicit missing coverage. A change to label selection, normalization or
+index representation requires a new policy version, a rebuilt materialized basis and cursor retirement.
+An incomplete or unavailable generation cannot establish an empty result.
 
 ## Native title order
 
@@ -566,11 +561,19 @@ preparation command. No label string or normalized ordering key appears on the w
 labels, use Subject UUID in the selected direction. Selection covers the entire native selected shelf, using separate
 indexed labelled/missing ranges before the bounded Entry/session enrichment.
 
-Optional `titlePrefix` requires title order. Accept up to 128 UTF-16 units without controls or unpaired surrogates.
-Trim and apply Semantic `sortName`. Reject empty keys or expansions beyond 256 code points. Bind this normalized
-predicate to the cursor. Seek only disclosed labelled keys in the half-open byte range from the prefix through
-the exclusive successor obtained by incrementing its final byte. FULL must still resolve every selected row to a
-matching title or refuse the page. State, Type, direction and the Subject tie-breaker apply unchanged.
+Title order accepts at most one of `titleContains` and `titlePrefix`. Each takes up to 128 UTF-16 units
+without controls or unpaired surrogates. Trim and apply Semantic `sortName`. Reject empty keys or
+expansions beyond 256 code points. Bind the matching rule and normalized term to the cursor. Both
+predicates exclude missing labels and apply together with owner, generation, state and Type before
+pagination. A FULL read must still resolve every selected row to a matching disclosed label or refuse the page.
+
+- `titleContains` matches a literal substring, including punctuation and fragments beyond the ordering
+  key. During preparation, index distinct one-, two- and three-code-point fragments and the generation
+  identifier on each labelled key. Probe the GIN index with the generation and the widest available
+  fragments of the term. Check the complete normalized title with `strpos` for exact order and adjacency.
+  Candidate work depends on term frequency. The ordered seek and page limit bound Entry enrichment.
+- `titlePrefix` seeks the half-open byte range from the prefix through the exclusive successor obtained
+  by incrementing its final byte. This remains a direct ordered range.
 
 `POST /v1/libraryShelfTitlePreparation` has no body and uses the existing idempotency header and `library_entry:list`
 authority. Its response is `{installation:'pending'|'installed',prepared:number}` (0 through 100). The caller uses a new
@@ -584,10 +587,8 @@ bounded cleanup/build before the replacement is installed. Pages bind the exact 
 materialized generation and population, account authentication lifetime and effective query. Rename, ownership changes,
 source denial, hidden identities or incomplete maintenance cannot silently fall through to an older index or a date page.
 
-Content publishes the root `KernelClient` route/enum above, its title row coverage DTO and preparation response/method;
-there is no new cursor DTO (the existing opaque `next` remains authoritative). Content also installs `ShelfTitleSource`
-from `shelf-title-source.ts`: its bounded whole-source version must account for all relevant foreign title and disclosure
-changes, and its exact <=100-subject batch must either cover every disclosed identity or report unavailable. A page digest,
-cached summaries or per-Entry Subject requests are insufficient. The native factories fail closed without this port.
-Until that root client is installed, the Web recognizes/preserves title URLs and shows preparation without sending an
-unsupported generated query, and saved title preferences do not replace a working date order.
+The root `KernelClient` exposes the route, row coverage and preparation response. The opaque `next`
+remains authoritative. Content installs `ShelfTitleSource` from `shelf-title-source.ts`. Its bounded
+whole-source version accounts for all relevant foreign title and disclosure changes. Its exact batch of
+up to 100 Subjects must cover every disclosed identity or report unavailable. The native factories fail
+closed without this port.

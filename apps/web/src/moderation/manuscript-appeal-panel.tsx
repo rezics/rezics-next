@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -103,7 +104,11 @@ export default function ManuscriptAppealPanel({
                     <p>
                       {m.moderation_queue_submitted()} <AppealDate value={row.createdAt} />
                     </p>
-                    <code className="break-all text-xs text-muted-foreground">{row.id}</code>
+                    <ResourceIdentifier
+                      label={m.moderation_case_details_appeal_id()}
+                      value={row.id}
+                      peers={page.appeals.map((item) => item.id)}
+                    />
                   </div>
                   <Button
                     {...action}

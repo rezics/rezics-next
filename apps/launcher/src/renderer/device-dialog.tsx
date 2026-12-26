@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Identifier } from './identifier';
 import { DEVICE_NAME_LIMIT } from '@rezics/auth-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -168,9 +170,9 @@ export function DeviceDialog({
               <strong>
                 <bdi>{account.name}</bdi>
               </strong>
-              <span>
-                Account <bdi>{account.id}</bdi>
-              </span>
+              <NativeDisclosure label="Verify account">
+                <Identifier full value={account.id} label="Account" />
+              </NativeDisclosure>
               <p>{account.remembered ? 'Remembered in protected storage' : 'Only until Launcher quits'}</p>
             </div>
             <ul className="list-inside list-disc">

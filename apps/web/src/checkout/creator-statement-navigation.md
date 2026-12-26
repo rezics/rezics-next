@@ -40,7 +40,7 @@ A directory return may focus a row only after the current visit opened that exac
 list admits the same ID at its original cursor. A direct detail URL never names a row to focus. Deliberate focus
 changes while the read is pending take priority.
 
-Show the supplied source order reference and captured royalty rate beside each signed basis. Keep exact basis
-points, transaction and offer in source details. Copying a source order ID does not open a buyer order or infer
+Keep a compact, copyable source order reference beside the line kind for matching sales. Show the captured
+royalty rate with the signed basis. Keep exact basis points, transaction, order and offer in source details. Copying a source order ID does not open a buyer order or infer
 a payout. A corrected payment reference is a fresh request and requires an open statement. If refreshed evidence
 already records a payment, keep the unsent correction available for comparison without offering to submit it.

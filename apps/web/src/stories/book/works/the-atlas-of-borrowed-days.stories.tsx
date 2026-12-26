@@ -268,10 +268,10 @@ export const CreditsAndReviewActions: Story = {
     const author = canvas.getByRole('region', { name: m.subject_about_author() });
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const rows = Array.from(community.querySelectorAll<HTMLElement>('[data-slot="subject-review"]'));
-    await expect(rows).toHaveLength(10);
+    await expect(rows).toHaveLength(3);
     await expect(within(community).queryByRole('searchbox')).toBeNull();
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
-      m.subject_book_review_window({ first: '1', last: '10', count: '181' }),
+      m.subject_book_review_window({ first: '1', last: '3', count: '181' }),
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
@@ -328,11 +328,9 @@ export const CreditsAndReviewActions: Story = {
     }
     collection.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-    const short = within(rows[4]!);
-    await waitFor(() => expect(short.getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
-    await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
+    await expect(within(community).queryByRole('link', { name: bookReviewTitles[3]! })).toBeNull();
     const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
-    await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(rows.at(-1)!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const region of [author, review])
       await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
@@ -343,6 +341,8 @@ export const CreditsAndReviewActions: Story = {
     await userEvent.keyboard('{Enter}');
     await atView(context, 'reviews');
     await expect(await canvas.findByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
+    const short = (await canvas.findByRole('link', { name: bookReviewTitles[4]! })).closest('article')!;
+    await waitFor(() => expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
     const distribution = await waitFor(
       () => {
         const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');

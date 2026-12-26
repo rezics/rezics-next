@@ -1,3 +1,4 @@
+import { Reference } from './references';
 import { useState } from 'react';
 import type { AuditPage, View } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
@@ -104,21 +105,21 @@ function Activity({ vault }: { vault: string }) {
               #{event.seq} · {event.action}
             </strong>
             <p>{date(event.recorded)}</p>
-            <NativeDisclosure label={access.actor}>
+            <NativeDisclosure label="Activity details">
               <p>
-                {access.actor} · {event.actor}
+                {access.actor} <Reference label={access.actor} value={event.actor} full />
               </p>
               <p>
-                {access.device} · {event.device}
+                {access.device} <Reference label={access.device} value={event.device} full />
               </p>
               {event.target && (
                 <p>
-                  {access.target} · {event.target}
+                  {access.target} <Reference label={access.target} value={event.target} full />
                 </p>
               )}
               {event.item && (
                 <p>
-                  {access.item} · {event.item}
+                  {access.item} <Reference label={access.item} value={event.item} full />
                 </p>
               )}
             </NativeDisclosure>

@@ -200,7 +200,7 @@ test('REZICS searches only on request, pins the signed selection, then shows the
     expect(api.listExtensionVersions).not.toHaveBeenCalled();
     await click('Next page');
     expect(api.searchExtensionCatalogue).toHaveBeenLastCalledWith('Gui', 'more');
-    await click('REZICS releases for community.tools');
+    await click('REZICS releases for Guide');
     expect(api.previewListedExtension).not.toHaveBeenCalled();
     await click('Report release');
     expect(text()).toContain('Sign in to REZICS');

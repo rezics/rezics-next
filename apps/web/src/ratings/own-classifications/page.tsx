@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
@@ -88,6 +90,14 @@ export function OwnClassificationsWorkspace({
       : commands && frontier.selected
         ? classificationPair(frontier.selected)
         : null;
+  const peers = identityPeers(
+    admitted?.items.filter((row) => row.state === 'available') ?? [],
+    (row) => row.associationId,
+    (row) => [
+      row.subject.label ?? m.subject_value_unlabelled({}, options),
+      row.target.label ?? m.subject_value_unlabelled({}, options),
+    ],
+  );
   const selected = admitted && selectedKey ? index?.get(selectedKey) : null;
   const opener = useRef<HTMLButtonElement>(null);
   const detailId = useId();
@@ -245,6 +255,17 @@ export function OwnClassificationsWorkspace({
                             </Fragment>
                           ))
                         : m.own_classifications_withheld({}, options)}
+                      {row.state === 'available' && peers.has(row.associationId) && (
+                        <>
+                          {' '}
+                          <ResourceIdentifier
+                            label={m.subject_classification_association({}, options)}
+                            value={row.associationId}
+                            peers={peers.get(row.associationId)}
+                            locale={locale}
+                          />
+                        </>
+                      )}
                     </h2>
                     {expanded ? (
                       <p className="text-xs text-muted-foreground">{m.own_classifications_snapshot({}, options)}</p>

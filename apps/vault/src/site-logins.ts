@@ -1,3 +1,4 @@
+import { searchPrefixes } from './references';
 import type { Entry, State, View } from '@rezics/vault';
 import { passwordItem, folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { group, itemAudience, writable } from './model';
@@ -76,9 +77,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
   const profile = state.profileId;
   if (state.locked || !profile) return [];
   const counts = new Map<string, number>();
-  const prefixes = new Map<string, number>();
-  const names = new Map<string, number>();
-  for (const view of state.vaults) names.set(view.name, (names.get(view.name) ?? 0) + 1);
+  const names = new Map<string, Set<string>>();
   const matches = state.vaults.flatMap((view) => {
     const groups = group(view.heads);
     const org = organization(view);
@@ -122,9 +121,11 @@ function siteEntries(state: State, site: string, deleted: boolean) {
       const audience = itemAudience(view, profile, current.item);
       const readOnly = !!state.delegation || !writable(view, profile, current.item);
       const label = JSON.stringify([title, username, view.name, path, audience.readers, readOnly]);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-      const prefix = current.item.slice(0, 8);
-      prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
+      const visible = deleted ? JSON.stringify([label, current.moment?.recorded?.slice(0, 19)]) : label;
+      counts.set(visible, (counts.get(visible) ?? 0) + 1);
+      const vaults = names.get(view.name) ?? new Set<string>();
+      vaults.add(view.directory.id);
+      names.set(view.name, vaults);
       return [
         {
           // A change to the reviewed location or audience also invalidates the choice.
@@ -138,8 +139,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
           path,
           audience,
           readOnly,
-          label,
-          prefix,
+          label: visible,
           site,
           initial: current.parents.length === 0,
           prior: current.parents.length === 1 ? current.parents[0] : undefined,
@@ -152,11 +152,14 @@ function siteEntries(state: State, site: string, deleted: boolean) {
       ];
     });
   });
-  return matches.map(({ label, prefix, ...login }) => ({
+  const items = searchPrefixes(matches.map((row) => row.item));
+  const vaults = searchPrefixes(matches.map((row) => row.vaultId));
+  return matches.map(({ label, ...login }) => ({
     ...login,
     duplicate: counts.get(label)! > 1,
-    shortId: prefixes.get(prefix) === 1 ? prefix : login.item,
-    repeatedVault: names.get(login.vault)! > 1,
+    shortId: items.get(login.item),
+    shortVault: vaults.get(login.vaultId),
+    repeatedVault: names.get(login.vault)!.size > 1,
   }));
 }
 

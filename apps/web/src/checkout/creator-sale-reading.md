@@ -6,8 +6,9 @@ cursor, including its existing 4096 UTF-16-code-unit bound. The captured title r
 bound. Opening an inspection, copying a reference and preparing destinations add no requests.
 
 The list keeps the recognizable captured title, exact recorded price and currency, tax meaning, settlement and
-ordered time. Only a page with at least two received sales offers local filters and comparison. Filtering down to
-one sale on a longer page keeps those controls and any hidden selections. Inspect sale focuses the reading
+ordered time. When all those facts coincide, add one compact sale reference to the metadata. Use the same
+rule for the selection and comparison. Offer local filters and comparison for two or more received sales.
+Filtering down to one sale keeps those controls and any hidden selections. Inspect sale focuses the reading
 heading and reveals the inspector above phone navigation. The selected reading exposes the full wrapping title,
 exact amount, tax meaning, distinct settlement explanation and labeled sale, offer and work references.
 Use the recorded price, time and references disclosure for exact sale, offer and work identifiers, the
@@ -17,8 +18,9 @@ Unknown money units show the currency and stored integer in the primary reading 
 The charged unit price uses the precision recorded with the sale. Pending, failed and unknown payment
 observations cannot establish earnings.
 
-Escape or Close returns focus to the surviving initiating button without changing the address. Copy includes the
-localized Sale reference label. Missing or refused clipboard access offers selectable text and reports failure.
+Escape or Close returns focus to the surviving initiating button without changing the address. The labeled
+reference action includes the localized Sale reference label. Clicking a displayed identifier copies the
+exact value. Missing or refused clipboard access offers selectable text and reports failure.
 A reference is not an export, receipt or permission to read the buyer's order. Copy success belongs only to the
 still-open selection that initiated it, including when the same sale is closed and reopened.
 
@@ -73,8 +75,8 @@ Review controls match title text, work and offer references, full sale reference
 received page only. A full sale ID copied from a statement or a labeled sale reference copied from inspection
 selects the matching order before any title matches. No search is sent to the service or written to the URL. All active conditions apply together. Reset restores the original rows and native ordering,
 without fetching another page. No-match is separate from native empty and preparing states. Facet counts and currency
-observations describe all received rows, not an account inventory or the currently filtered subset. Work references
-do not gain an inferred work title. Equal offer references and captured titles never collapse sale identities.
+observations cover all received rows. Filters use the first captured offer title as a clue and show compact
+references for namesakes. The work filter names that clue explicitly. A recorded offer title cannot establish a work title. Equal offer references and captured titles never collapse sale identities.
 
 Comparison retains up to three exact order IDs from the same page even when filters hide them, and visibly names
 hidden selections. Each card preserves captured title, work/offer references, original creation observation, charged

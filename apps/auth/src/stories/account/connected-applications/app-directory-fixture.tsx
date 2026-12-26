@@ -42,6 +42,7 @@ export const apps = [
       handle: 'coalition-of-independent-booksellers-and-local-libraries',
     },
   ),
+  listing('322d80a7-e56a-4090-a028-a9376eb1983f', 'Night Train', 'mobile', 'night-train.example.com'),
 ];
 
 type Scenario = 'listings' | 'filtered' | 'empty' | 'unavailable';

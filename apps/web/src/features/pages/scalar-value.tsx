@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { isPostPlacement, aboutPostTarget } from '@rezics/definitions/about-post';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { isGameDestinationProperty } from '@rezics/definitions/contract';
@@ -91,7 +92,7 @@ export function inlineValue(
         {languageName(target.language, options.locale) ?? target.language}
         {' · '}
         {m.exact_revision_heading({}, { locale: options.locale as never })}{' '}
-        <bdi dir="ltr">…{target.revisionId.slice(-8)}</bdi>
+        <bdi dir="ltr">{shortenIdentifier(target.revisionId)}</bdi>
       </Link>
     );
   }

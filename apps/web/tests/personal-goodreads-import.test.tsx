@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, test } from 'bun:test';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { createKernelClient } from '@rezics/client';
 import type { GoodreadsPort } from '../src/library/personal-goodreads-import/port';
 import type { GoodreadsPreview } from '../src/library/personal-goodreads-import/native';
@@ -251,10 +252,10 @@ test('preview and pagination read only, then one exact edition and independently
   expect(review).not.toHaveBeenCalled();
 
   const editions = rows[0].querySelectorAll('input[type="radio"]');
-  expect([...editions].map((option) => option.getAttribute('aria-label'))).toEqual([
-    `Quiet Orbit (${editionOne})`,
-    `Quiet Orbit (${editionTwo})`,
-  ]);
+  const options = [editionOne, editionTwo];
+  expect([...editions].map((option) => option.getAttribute('aria-label'))).toEqual(
+    options.map((id) => 'Quiet Orbit · ' + shortenIdentifier(id, options)),
+  );
   await chooseEdition(rows[0], editionOne);
   await select(rows[0].querySelector('select')!, 'reading');
   await chooseEdition(rows[0], editionTwo);

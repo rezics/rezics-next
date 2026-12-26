@@ -1,3 +1,4 @@
+import { CatalogueName } from '../library-identity-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,6 +13,7 @@ import type { PublicCollectionDirectorySelection } from '../../search/contracts/
 export function PublicCollectionDiscoveryWorkspace({
   locale,
   selection,
+  curator,
   headingRef,
   results,
   refinement,
@@ -21,6 +23,7 @@ export function PublicCollectionDiscoveryWorkspace({
 }: {
   locale: string;
   selection: PublicCollectionDirectorySelection;
+  curator: ReactNode;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   results: ReactNode;
   refinement: ReactNode;
@@ -35,17 +38,22 @@ export function PublicCollectionDiscoveryWorkspace({
     popular: m.collection_discovery_order_popular({}, options),
   };
   const kind = collectionPresentationChoices(locale).find(({ value }) => value === selection.presentationKind)?.label;
-  const applied = [
-    [m.collection_discovery_kind_label({}, options), kind ?? selection.presentationKind],
-    [m.collection_discovery_curator_label({}, options), selection.curator],
-    [m.collection_discovery_subject_label({}, options), selection.subject],
-  ].filter(([, value]) => value);
+  const applied = (
+    [
+      [m.collection_discovery_kind_label({}, options), kind ?? selection.presentationKind],
+      [m.collection_discovery_curator_label({}, options), curator],
+      [
+        m.collection_discovery_subject_label({}, options),
+        selection.subject && <CatalogueName id={selection.subject} />,
+      ],
+    ] as const
+  ).filter(([, value]) => value);
   return (
     <article className="mx-auto w-full min-w-0 max-w-6xl [overflow-wrap:anywhere]">
       <PageHeading ref={headingRef} tabIndex={-1} className="mb-4">
         {m.collection_discovery_heading({}, options)}
       </PageHeading>
-      <div className="grid grid-cols-2 items-center gap-x-2 border-y border-border">
+      <div className="peer grid grid-cols-2 items-center gap-x-2 border-y border-border">
         <details
           ref={filterPanel}
           className="group/filters col-span-full row-start-1"
@@ -80,7 +88,7 @@ export function PublicCollectionDiscoveryWorkspace({
         </div>
       </div>
       {applied.length ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b py-2 text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b py-2 text-sm peer-has-[details[open]]:hidden">
           <dl
             data-slot="public-collection-discovery-applied-context"
             className="flex min-w-0 flex-wrap gap-x-4 gap-y-2"
@@ -88,9 +96,7 @@ export function PublicCollectionDiscoveryWorkspace({
             {applied.map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="font-medium">
-                  <bdi>{value}</bdi>
-                </dd>
+                <dd className="font-medium">{value}</dd>
               </div>
             ))}
           </dl>

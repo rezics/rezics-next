@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { scheduledSale, type ShopPage, type ShopSale } from './asset-shop';
 import type { SubmitShop } from './asset-shop-offers';
+import { economyAmountInput, parseEconomyAmount } from './amount';
 import { EconomyTime } from './frame';
 
 type Offer = ShopPage['offers'][number];
@@ -24,8 +25,19 @@ export function SaleSchedule({ sale, locale }: { sale: ShopSale; locale: string 
   );
 }
 
-export function Listing({ offer, submit }: { offer: Offer; submit: SubmitShop }) {
-  const [price, setPrice] = useState(offer.price);
+export function Listing({
+  offer,
+  submit,
+  locale,
+  currency,
+}: {
+  offer: Offer;
+  submit: SubmitShop;
+  locale: string;
+  currency: Pick<ShopPage, 'assetId' | 'scale'>;
+}) {
+  const [draft, setDraft] = useState(economyAmountInput(locale, offer.price, currency.scale));
+  const price = parseEconomyAmount(locale, draft, currency.scale);
   const [enabled, setEnabled] = useState(!!offer.sale);
   const [percent, setPercent] = useState(offer.sale ? String(offer.sale.bps / 100) : '');
   const [start, setStart] = useState(offer.sale?.startsAt.slice(0, -1) ?? '');
@@ -36,10 +48,11 @@ export function Listing({ offer, submit }: { offer: Offer; submit: SubmitShop })
     sale?.bps !== offer.sale?.bps || sale?.startsAt !== offer.sale?.startsAt || sale?.endsAt !== offer.sale?.endsAt;
   const invalid = enabled && !sale;
   function update(active: boolean) {
+    if (active && (!price || price.length > 15)) return;
     submit({
       kind: 'listing',
       id: offer.id,
-      price: active ? price : offer.price,
+      price: active && price ? price : offer.price,
       stamp: offer.stamp,
       active,
       ...(active && changed ? { sale } : {}),
@@ -49,14 +62,15 @@ export function Listing({ offer, submit }: { offer: Offer; submit: SubmitShop })
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <FieldLabel htmlFor={id}>{m.economy_listing_price()}</FieldLabel>
+        <FieldLabel htmlFor={id}>{m.economy_asking_price({ asset: currency.assetId })}</FieldLabel>
         <Input
           id={id}
           className="w-44"
-          inputMode="numeric"
-          maxLength={15}
-          value={price}
-          onChange={(event) => setPrice(event.currentTarget.value)}
+          inputMode={currency.scale ? 'decimal' : 'numeric'}
+          aria-invalid={!price || price.length > 15}
+          placeholder={economyAmountInput(locale, '1', currency.scale)}
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
         />
         <FieldLabel htmlFor={id + '-sale'}>
           <Checkbox id={id + '-sale'} checked={enabled} onCheckedChange={(next) => setEnabled(next === true)} />
@@ -106,7 +120,7 @@ export function Listing({ offer, submit }: { offer: Offer; submit: SubmitShop })
         <Button
           className="ui-control-sm"
           size="sm"
-          disabled={invalid || !/^[1-9][0-9]{0,14}$/.test(price) || (offer.active && price === offer.price && !changed)}
+          disabled={invalid || !price || price.length > 15 || (offer.active && price === offer.price && !changed)}
           onClick={() => update(true)}
         >
           {!offer.active

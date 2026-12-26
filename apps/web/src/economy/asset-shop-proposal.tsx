@@ -9,7 +9,11 @@ import { useId, type ComponentProps } from 'react';
 import * as v from 'valibot';
 import { localFileDigest } from '../features/catalogue/local-file-digest';
 import { m } from '../paraglide/messages.js';
-import { formatEconomyAmount } from './amount';
+import { formatEconomyAmount, parseEconomyAmount, assetAmount, economyAmountInput } from './amount';
+import { isShopSubject } from './address';
+import { ResourceIdentifier } from '../resource-identifier';
+import { SubjectField } from '../subject/choice-field';
+import { ShopCreatorFields } from './asset-shop-fields';
 import { shopProposal } from './asset-shop';
 import { kinds, Terms } from './asset-shop-offers';
 import type { Progress } from './asset-shop-upload';
@@ -19,24 +23,45 @@ export type Draft = {
   proposal: v.InferOutput<typeof shopProposal>;
   selected: File[];
   assetId: string;
+  scale: number;
+  labels: Record<string, string>;
+  creatorHandles: Record<string, string>;
   feeBps: number;
 };
 
 export async function prepareProposal(
   form: FormData,
   subject: string,
+  locale: string,
+  scale: number,
   signal: AbortSignal,
   progress: Progress,
-): Promise<Pick<Draft, 'selected' | 'proposal' | 'submissionId'>> {
+): Promise<Pick<Draft, 'selected' | 'proposal' | 'submissionId' | 'labels' | 'creatorHandles'>> {
   const selected = form.getAll('files').filter((item): item is File => typeof item !== 'string' && !!item.name);
   const value = (name: string) => String(form.get(name) ?? '').trim();
-  const creators = value('creators')
-    .split(/\r?\n/)
-    .map((line) => {
-      const [accountId, share, ...extra] = line.trim().split(/\s+/);
-      if (!share || extra.length || !/^[0-9]{1,5}$/.test(share)) throw new Error('Invalid share');
-      return { accountId, shareBps: Number(share) };
-    });
+  const price = parseEconomyAmount(locale, value('price'), scale);
+  if (!price || price.length > 15) throw new Error('Check the price');
+  const shares = form.getAll('share');
+  const accounts = [subject, ...form.getAll('creator').map(String)];
+  const handles = ['', ...form.getAll('creatorHandle').map(String)];
+  const creatorHandles: Record<string, string> = {};
+  if (accounts.length > 8 || accounts.length !== shares.length || accounts.length !== handles.length)
+    throw new Error('Check the number of creators');
+  const labels: Record<string, string> = {};
+  for (const field of ['productId', 'targetId']) {
+    const label = value(field + 'Label');
+    const id = value(field);
+    if (!isShopSubject(id)) throw new Error('Select a catalogue entry');
+    if (label) labels[id] = label;
+  }
+  const creators = accounts.map((accountId, index) => {
+    const units = parseEconomyAmount(locale, String(shares[index]), 2);
+    if (!isShopSubject(accountId) || !units || BigInt(units) > 10000n) throw new Error('Check creator share');
+    const handle = handles[index];
+    if (handle) creatorHandles[accountId] = handle;
+    return { accountId, shareBps: Number(units) };
+  });
+  signal.throwIfAborted();
   if (
     creators[0]?.accountId !== subject ||
     !selected.length ||
@@ -54,7 +79,7 @@ export async function prepareProposal(
     id: value('id'),
     title: value('title'),
     kind: value('kind'),
-    price: value('price'),
+    price,
     version: value('version'),
     productId: value('productId'),
     targetId: value('targetId'),
@@ -75,26 +100,61 @@ export async function prepareProposal(
       training: form.has('training'),
     },
   });
-  return { submissionId: crypto.randomUUID(), proposal, selected };
+  return { submissionId: crypto.randomUUID(), proposal, selected, labels, creatorHandles };
 }
 
-type Details = { proposal: ShopProposal; assetId: string; feeBps: number };
+type Details = {
+  proposal: ShopProposal;
+  assetId: string;
+  feeBps: number;
+  labels?: Record<string, string>;
+  creatorHandles?: Record<string, string>;
+};
 
-export function SaleTerms({ value, locale, accepted = [] }: { value: Details; locale: string; accepted?: string[] }) {
+export function SaleTerms({
+  value,
+  locale,
+  accepted = [],
+  subject,
+  scale,
+}: {
+  value: Details;
+  locale: string;
+  accepted?: string[];
+  subject: string;
+  scale: number | undefined;
+}) {
   const { proposal, assetId, feeBps } = value;
+  const peers = proposal.creators.map((creator) => creator.accountId);
   const percentage = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   return (
     <div className="space-y-3 text-sm">
       <h4 className="font-semibold">
         {proposal.title} ·{' '}
-        {m.economy_amount_and_asset({ asset: assetId, amount: formatEconomyAmount(locale, proposal.price) })}
+        {scale === undefined
+          ? m.economy_amount_and_asset({ asset: assetId, amount: formatEconomyAmount(locale, proposal.price) })
+          : assetAmount(locale, { assetId, scale }, proposal.price)}
       </h4>
-      <Terms offer={proposal} locale={locale} />
+      <Terms offer={proposal} locale={locale} labels={value.labels} />
       <p>{m.economy_shop_fee({ rate: percentage.format(feeBps / 10000) })}</p>
       <ul>
         {proposal.creators.map((creator) => (
           <li key={creator.accountId} className="flex flex-wrap items-baseline gap-x-3">
-            <code>{creator.accountId}</code>
+            {creator.accountId === subject ? (
+              m.messaging_chat_self()
+            ) : (
+              <>
+                {value.creatorHandles?.[creator.accountId] && (
+                  <bdi dir="ltr">@{value.creatorHandles[creator.accountId]}</bdi>
+                )}
+                <ResourceIdentifier
+                  value={creator.accountId}
+                  locale={locale}
+                  peers={peers}
+                  label={m.economy_shop_collaborator()}
+                />
+              </>
+            )}
             <span>{percentage.format(creator.shareBps / 10000)}</span>
             {accepted.includes(creator.accountId) && <span>{m.relation_accepted()}</span>}
           </li>
@@ -104,7 +164,17 @@ export function SaleTerms({ value, locale, accepted = [] }: { value: Details; lo
   );
 }
 
-export function ProposalForm({ subject, review }: { subject: string; review: (form: FormData) => void }) {
+export function ProposalForm({
+  subject,
+  locale,
+  currency,
+  review,
+}: {
+  locale: string;
+  subject: string;
+  currency: { assetId: string; scale: number };
+  review: (form: FormData) => void;
+}) {
   const prefix = useId();
   function input(name: string, label: string, props: ComponentProps<typeof Input> = {}) {
     return (
@@ -132,13 +202,13 @@ export function ProposalForm({ subject, review }: { subject: string; review: (fo
     >
       <div className="grid gap-3 @2xl:grid-cols-2">
         {input('title', m.collection_review_title())}
-        {input('id', m.creator_offers_offer_id(), {
+        {input('id', m.economy_shop_code_name(), {
           maxLength: 64,
           placeholder: 'quay-lights-1.0',
           pattern: '[a-z0-9][a-z0-9._\\-]{0,63}',
         })}
-        {input('productId', m.economy_shop_product(), { maxLength: 36 })}
-        {input('targetId', m.economy_shop_target(), { maxLength: 36 })}
+        <SubjectField name="productId" labelName="productIdLabel" label={m.economy_shop_product()} />
+        <SubjectField name="targetId" labelName="targetIdLabel" label={m.economy_shop_target()} />
         {input('version', m.definition_publication_version())}
         <div className="space-y-1">
           <FieldLabel htmlFor={prefix + 'kind'}>{m.home_kind_label()}</FieldLabel>
@@ -150,10 +220,9 @@ export function ProposalForm({ subject, review }: { subject: string; review: (fo
             ))}
           </NativeSelect>
         </div>
-        {input('price', m.economy_listing_price(), {
-          inputMode: 'numeric',
-          pattern: '[1-9][0-9]{0,14}',
-          maxLength: 15,
+        {input('price', m.economy_asking_price({ asset: currency.assetId }), {
+          inputMode: currency.scale ? 'decimal' : 'numeric',
+          placeholder: economyAmountInput(locale, '1', currency.scale),
         })}
         {input('requires', m.economy_shop_prerequisites(), { required: false, maxLength: 520 })}
         {input('license', m.creator_licence())}
@@ -169,15 +238,7 @@ export function ProposalForm({ subject, review }: { subject: string; review: (fo
           </FieldLabel>
         ))}
       </div>
-      <FieldLabel htmlFor={prefix + 'creators'}>{m.economy_shop_shares()}</FieldLabel>
-      <Textarea
-        name="creators"
-        id={prefix + 'creators'}
-        required
-        maxLength={400}
-        spellCheck={false}
-        defaultValue={subject + ' 10000'}
-      />
+      <ShopCreatorFields subject={subject} />
       <FieldLabel htmlFor={prefix + 'files'}>{m.economy_shop_pins()}</FieldLabel>
       <Input type="file" id={prefix + 'files'} name="files" multiple required />
       <Button size="sm" type="submit" className="ui-control-sm">

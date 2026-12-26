@@ -3,21 +3,35 @@ import { FolderPlus } from 'lucide-react';
 import { toast } from '@rezics/ui/toaster';
 import type { CollectionTarget } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { LikeAction } from '../threads/like-action';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { privateReaderFingerprint } from '../moderation/private-reader-origin';
 import { visibilityLabel } from '../library/collection-visibility-field';
 import { useOperationAdmission } from '../kernel/exposure';
-import { useFavoritesReader } from './current';
+import { useFavoritesReader, type FavoritesReader } from './current';
 import { useSaveDestinations } from './destinations';
 import { placeResource } from './transport';
 
 type Page = ReturnType<typeof useSaveDestinations>;
 type List = Page['destinations'][number];
+type Choice = List & { distinction?: string };
+type Placements = {
+  confirmed: ReadonlySet<string> | undefined;
+  added: (list: Choice) => void;
+};
 export const SavedPagesContext = createContext<{
   destinations: List[];
   saved: ReadonlyMap<string, 'private' | 'public'>;
@@ -79,6 +93,35 @@ export function SaveDialog({
   const preview = visit.target.family === 'thread' || visit.target.family === 'post' ? null : fixture;
   const { target, current, onOpenChange } = visit;
   const [busy, setBusy] = useState(false);
+  const reader = useFavoritesReader();
+  const scope = JSON.stringify([reader?.id, target.family, target.id]);
+  const [placed, setPlaced] = useState<{ scope: string; ids: Set<string> }>();
+  const notice = useRef<string | null>(null);
+  useLayoutEffect(
+    () => () => {
+      if (notice.current) toast.close(notice.current);
+      notice.current = null;
+    },
+    [scope],
+  );
+  // Confirm only successful additions in this visit. A receipt cannot establish the total in the collection.
+  const confirmed = placed?.scope === scope ? placed.ids : undefined;
+  function added(list: Choice) {
+    if (!current()) return;
+    setPlaced({ scope, ids: new Set(confirmed).add(list.id) });
+    if (notice.current) toast.close(notice.current);
+    notice.current = toast.add({
+      type: 'success',
+      title: m.library_subject_collection_added(),
+      description: (
+        <>
+          <bdi>{list.title}</bdi>
+          {list.distinction && <bdi> {list.distinction}</bdi>} · {visibilityLabel(list.visibility)}
+        </>
+      ),
+    });
+    onOpenChange(false);
+  }
   const render = (like?: ReactNode, editing = false) => (
     <Dialog
       open={open}
@@ -100,6 +143,7 @@ export function SaveDialog({
           {open &&
             (preview ? (
               <Choices
+                confirmed={confirmed}
                 page={{
                   destinations: preview.destinations,
                   loading: false,
@@ -111,12 +155,20 @@ export function SaveDialog({
                 submit={(list) => {
                   if (current()) {
                     preview.add(list.id, target);
-                    onOpenChange(false);
+                    added(list);
                   }
                 }}
               />
             ) : (
-              <Picker {...visit} busy={busy} setBusy={setBusy} />
+              <Picker
+                key={scope}
+                {...visit}
+                reader={reader}
+                confirmed={confirmed}
+                added={added}
+                busy={busy}
+                setBusy={setBusy}
+              />
             ))}
         </div>
         {!busy && like}
@@ -133,11 +185,13 @@ function Picker({
   onOpenChange,
   busy,
   setBusy,
-}: Visit & { busy: boolean; setBusy: (value: boolean) => void }) {
-  const reader = useFavoritesReader();
+  reader,
+  confirmed,
+  added,
+}: Visit & Placements & { reader: FavoritesReader | null; busy: boolean; setBusy: (value: boolean) => void }) {
   const admitted = useOperationAdmission('collection_member.create', undefined, true) === 'available';
   const canCreate = useOperationAdmission('collection.create', undefined, true) === 'available';
-  const page = useSaveDestinations(reader, admitted);
+  const page = useSaveDestinations(reader, admitted, target.family === 'subject' ? target.id : undefined);
   const creating = useRef(false);
   useEffect(() => {
     function refresh() {
@@ -152,7 +206,7 @@ function Picker({
   const pending = useRef(false);
   const retry = useRef<string | null>(null);
   const [error, setError] = useState<PlacementFailure>();
-  async function submit(list: List) {
+  async function submit(list: Choice) {
     if (pending.current || !admitted || !reader?.csrfToken || !reader.current() || !current()) return;
     pending.current = true;
     setBusy(true);
@@ -173,8 +227,7 @@ function Picker({
       });
       if (!reader.current() || !current()) return;
       if (result === 'added') {
-        toast.add({ title: m.library_subject_collection_added() });
-        onOpenChange(false);
+        added(list);
         return;
       }
       if (result === 'changed' || result === 'closed' || result === 'full') {
@@ -191,6 +244,7 @@ function Picker({
   }
   return (
     <Choices
+      confirmed={confirmed}
       create={
         canCreate
           ? () => {
@@ -217,13 +271,15 @@ function Choices({
   cancel,
   submit,
   create,
+  confirmed,
 }: {
+  confirmed: Placements['confirmed'];
   create?: (() => void) | undefined;
   page: Pick<Page, 'destinations' | 'loading' | 'failed' | 'retry' | 'next' | 'append'>;
   busy: boolean;
   error?: PlacementFailure | undefined;
   cancel: () => void;
-  submit: (list: List) => void;
+  submit: (list: Choice) => void;
 }) {
   const [choice, select] = useState<List>();
   const region = useRef<HTMLDivElement>(null);
@@ -243,16 +299,26 @@ function Choices({
     onNext: append,
     rowAttribute: 'data-list-id',
   });
-  const titles = new Set<string>();
-  const ambiguous = new Set([m.library_archive_recovery_untitled()]);
-  for (const { title } of page.destinations) {
-    if (titles.has(title)) ambiguous.add(title);
-    titles.add(title);
+  const peers = identityPeers(
+    page.destinations,
+    (row) => row.id,
+    (row) => [row.title, row.visibility],
+  );
+  function distinction(list: List) {
+    const matches = peers.get(list.id);
+    return matches || list.title === m.library_archive_recovery_untitled()
+      ? shortenIdentifier(list.id, matches)
+      : undefined;
   }
-  const ids = page.destinations.map((row) => row.id);
   function identifier(list: List) {
-    return ambiguous.has(list.title) ? <bdi className="ms-1 text-xs">{shortenIdentifier(list.id, ids)}</bdi> : null;
+    const label = distinction(list);
+    return label ? (
+      <bdi dir="ltr" className="ms-1 font-mono text-xs text-muted-foreground">
+        {label}
+      </bdi>
+    ) : null;
   }
+  const included = (list: List) => list.included || confirmed?.has(list.id);
   const selected = page.destinations.find((row) => row === choice);
   return (
     <div className="grid min-w-0 gap-3 text-sm">
@@ -275,6 +341,11 @@ function Choices({
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <bdi>{list.title}</bdi>
                 {identifier(list)}
+                {included(list) && (
+                  <span className="block text-xs text-muted-foreground">
+                    {list.included ? m.library_subject_chooser_included() : m.favorites_added_here()}
+                  </span>
+                )}
               </span>
               <span className="text-muted-foreground">{visibilityLabel(list.visibility)}</span>
             </label>
@@ -291,7 +362,7 @@ function Choices({
             </Button>
           </p>
         ) : !page.next && !page.destinations.length ? (
-          <p>{m.library_subject_chooser_empty_page()}</p>
+          <p>{m.favorites_destinations_empty()}</p>
         ) : null}
       </fieldset>
       {selected && (
@@ -305,7 +376,7 @@ function Choices({
             ? m.library_visibility_public_note()
             : selected.visibility === 'unlisted'
               ? m.library_visibility_unlisted_note()
-              : null}
+              : m.library_visibility_private_note()}
         </p>
       )}
       {error && (
@@ -334,8 +405,18 @@ function Choices({
           {m.action_cancel()}
         </Button>
         {selected && (
-          <Button disabled={busy} onClick={() => selected && submit(selected)}>
-            {error === 'uncertain' ? m.library_collection_add_retry_action() : m.library_subject_add_confirm()}
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const label = distinction(selected);
+              submit(label ? { ...selected, distinction: label } : selected);
+            }}
+          >
+            {error === 'uncertain'
+              ? m.library_collection_add_retry_action()
+              : included(selected)
+                ? m.library_subject_chooser_repeat()
+                : m.library_subject_add_confirm()}
           </Button>
         )}
       </div>

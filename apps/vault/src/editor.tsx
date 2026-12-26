@@ -1,3 +1,4 @@
+import { VaultOptions, Reference, choiceLabels } from './references';
 import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
@@ -244,6 +245,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const accounts = canGroup
     ? options.filter((e) => liveItem(e) && e.value.kind === 'login' && groups.get(e.item)?.length === 1)
     : [];
+  const labels = choiceLabels(
+    accounts,
+    (e) => e.item,
+    (e) => [e.value.title, e.value.username, loginFields(e.value.url).site].filter(Boolean).join(' · '),
+  );
   const parent = accounts.find((e) => e.item === value.account);
   const accountChanged = accountEdit && !matchesAccount(draft.value, value);
   const missing = login && missingFields(login);
@@ -409,20 +415,21 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                 chooseVault.choose(destination.directory.id);
               }}
             >
-              {chooseVault.views.map((v) => (
-                <option key={v.directory.id} value={v.directory.id}>
-                  {v.name}
-                </option>
-              ))}
+              <VaultOptions views={chooseVault.views} />
             </NativeSelect>
           </Label>
         ) : (
           <p className="text-sm text-muted-foreground">
             {text.vault} · <bdi className="font-semibold text-foreground">{view.name}</bdi>
             {draft.showVaultId && (
-              <span className="block wrap-anywhere">
-                Vault ID · <bdi>{view.directory.id}</bdi>
-              </span>
+              <>
+                {' '}
+                <Reference
+                  value={view.directory.id}
+                  label={text.vault}
+                  peers={client.snapshot().vaults.map((v) => v.directory.id)}
+                />
+              </>
             )}
             {!compact && !chooseKind && ' · ' + kinds[kind]}
           </p>
@@ -489,7 +496,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                 {value.account && !parent && <option value={value.account}>Account unavailable</option>}
                 {accounts.map((row) => (
                   <option key={row.id} value={row.item}>
-                    {[row.value.title, row.value.username, row.item.slice(0, 8)].filter(Boolean).join(' · ')}
+                    {labels.get(row.item)}
                   </option>
                 ))}
               </NativeSelect>

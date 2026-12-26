@@ -13,7 +13,8 @@ import type { FocusEvent as ReactFocusEvent, KeyboardEvent, MouseEvent } from 'r
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { ShellPathLink } from '../../shell/path-link';
-import { subjectHref } from '../../subject/subject-href';
+import { DraftDetails } from './details';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-departure';
 import type { SavedWriting } from '../local-writing-draft';
 import { threadLocation } from '../thread-href';
@@ -255,13 +256,27 @@ function OwnDraftCommandFeedback({
               : m.own_drafts_browser_source({}, { locale })}
           </dd>
           <dt className="text-muted-foreground">{m.own_drafts_revision({}, { locale })}</dt>
-          <dd>{feedback.submitted.sourceRevision}</dd>
+          <dd>
+            <ResourceIdentifier
+              locale={locale}
+              label={m.own_drafts_revision({}, { locale })}
+              value={feedback.submitted.sourceRevision}
+              peers={[feedback.submitted.sourceRevision, feedback.submitted.revisionId]}
+            />
+          </dd>
           {feedback.submitted.source === 'browser' ? (
             <>
               <dt className="text-muted-foreground">
                 {m.own_drafts_server_source({}, { locale })} · {m.own_drafts_revision({}, { locale })}
               </dt>
-              <dd>{feedback.submitted.revisionId}</dd>
+              <dd>
+                <ResourceIdentifier
+                  locale={locale}
+                  label={m.own_drafts_revision({}, { locale })}
+                  value={feedback.submitted.revisionId}
+                  peers={[feedback.submitted.sourceRevision, feedback.submitted.revisionId]}
+                />
+              </dd>
             </>
           ) : null}
           <dt className="text-muted-foreground">{m.own_drafts_saved_at({}, { locale })}</dt>
@@ -1051,7 +1066,13 @@ function BoundOwnDraftsPage({
         </h2>
         {'intent' in eraseState ? (
           <p className="text-sm [overflow-wrap:anywhere]">
-            {m.own_drafts_revision({}, { locale })}: {eraseState.intent.revisionId}
+            {m.own_drafts_saved_at({}, { locale })}{' '}
+            <time dateTime={eraseState.intent.savedAt}>{timestamp(eraseState.intent.savedAt, locale)}</time> ·{' '}
+            <ResourceIdentifier
+              locale={locale}
+              label={m.own_drafts_revision({}, { locale })}
+              value={eraseState.intent.revisionId}
+            />
           </p>
         ) : null}
         {eraseState.state === 'sending' ? (
@@ -1304,7 +1325,13 @@ function BoundOwnDraftsPage({
                           )}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {m.own_drafts_revision({}, { locale })}: {localWriting.writing.revision}
+                          {m.own_drafts_revision({}, { locale })}{' '}
+                          <ResourceIdentifier
+                            label={m.own_drafts_revision({}, { locale })}
+                            locale={locale}
+                            value={localWriting.writing.revision}
+                            peers={[selection.entry.revisionId]}
+                          />
                         </p>
                       </header>
                       {localWriting.writing.payload.attachmentRepair ? (
@@ -1350,54 +1377,12 @@ function BoundOwnDraftsPage({
                     </section>
                   ) : null}
                 </div>
-                <details
-                  className="min-w-0 border-t border-border text-sm text-muted-foreground"
-                  open={selection.entry.subjectIds.length > 0 || selection.entry.mediaIds.length > 0}
-                >
-                  <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
-                    {m.own_drafts_edit_context({}, { locale })}
-                  </NativeDisclosureSummary>
-                  <div className="space-y-4 py-2">
-                    <p>
-                      {m.own_drafts_revision({}, { locale })} {selection.entry.revisionId}
-                    </p>
-                    {selection.entry.subjectIds.length ? (
-                      <section className="space-y-2" aria-labelledby={`${controlId}-subject-references`}>
-                        <p id={`${controlId}-subject-references`} className="font-medium">
-                          {m.own_drafts_subjects({}, { locale })}
-                        </p>
-                        <ul className="flex flex-wrap gap-2">
-                          {selection.entry.subjectIds.map((id) => (
-                            <li key={id} className="min-w-0 wrap-anywhere">
-                              <a
-                                className="inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1 underline"
-                                href={subjectHref({ id, label: '' }, locale).href}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {m.own_drafts_inspect_subject({}, { locale })}: <code>{id}</code>
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ) : null}
-                    {selection.entry.mediaIds.length ? (
-                      <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
-                        <p id={`${controlId}-media-references`} className="font-medium">
-                          {m.own_drafts_media({}, { locale })}
-                        </p>
-                        <ul className="flex flex-wrap gap-2">
-                          {selection.entry.mediaIds.map((id) => (
-                            <li key={id} className="min-w-0 wrap-anywhere">
-                              <code>{id}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ) : null}
-                  </div>
-                </details>
+                <DraftDetails
+                  subjectIds={selection.entry.subjectIds}
+                  mediaIds={selection.entry.mediaIds}
+                  locale={locale}
+                  revisionId={selection.entry.revisionId}
+                />
               </section>
             )}
             {commands && admittedOwnDraftAction(selection.entry, identity.accountId, 'erase') ? (
@@ -1542,7 +1527,7 @@ function BoundOwnDraftsPage({
           ) : null}
           {page.index.rows.length > 0 && rows.length === 0 ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
-              {m.rwdraftfind_no_match({}, { locale })}
+              {m.rwdraftfind_no_match({ total: page.index.rows.length }, { locale })}
             </p>
           ) : null}
           {rows.length > 1 ? <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p> : null}

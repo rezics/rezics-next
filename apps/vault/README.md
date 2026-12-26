@@ -383,15 +383,19 @@ when your host does not report screen lock.
    In **Settings** name each device, then check the name, ID and last connection before revoking access.
    Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
    can keep its offline copy. To reconnect it, approve a new pairing.
-5. Open **Access and activity** (**Access** on narrow screens). Enter a profile ID from the same
-   server or choose **Use recipient** under **People with access**. This reuses only the profile ID.
-   Check the ID, choose one item or the entire vault and set the permissions for this share.
-   For similar items, check the site, username and folder. If those also match, use **Check item ID**
-   to compare the exact item with **Version details** in **All items**.
-   Choose **Review access** and compare both public keys with the recipient’s **Settings** over a separate
-   channel. Editing and earlier versions are independent choices. If the item changes during review, close
-   and review it again. Check the result under **People with access**. Use **Check recipient ID** before
-   revoking a share. Revocation stops future delivery for that share. A separate share can still provide access.
+5. Open **Access and activity** (**Access** on narrow screens). Pick a previous recipient by the
+   item they can access, or choose **Use recipient** on an existing share. Selecting a recipient
+   clears the scope and permissions. For someone new, ask for their profile ID from **Settings**
+   under **Profile and verification keys** on the same server. Choose **Use another profile**
+   if you already have recipients.
+   Choose one item or the entire vault and set the permissions. For similar items, check the site,
+   username and folder. If those details also match, compare the reference with **Version details**
+   in **All items**. Hover or focus for the full value, or press to copy it.
+   Choose **Review access** and compare the profile and both public keys with the recipient over
+   a separate channel. Editing and earlier versions are independent choices. If the item changes during
+   review, close and review it again. Check the result under **People with access**. Verify the
+   recipient before revoking a share. Revocation stops future delivery for that share.
+   A separate share can still provide access.
    When a grant changes, unrelated edits continue syncing. Choose **Recover unpublished edits**
    to copy blocked edits and their dependent drafts into a new private vault.
 6. Under **Conflicts**, review each version and merge from a selected version or keep a deletion.
