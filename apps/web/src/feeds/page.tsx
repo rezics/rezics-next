@@ -20,6 +20,7 @@ import {
   Radio,
   RefreshCw,
   Rss,
+  Search,
 } from 'lucide-react';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PageSort } from '../features/feed/page-sort';
@@ -38,9 +39,11 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { languageName } from '../subject/language';
 import { FeedEditor, type Edit } from './editor';
 import { FeedNavigation } from './navigation';
+import { ManageSearchFeed } from './search-editor';
+import { SearchReader } from './search-reader';
 import { InterestEditor } from './topic-editor';
 import { TopicReader } from './topic-books';
-import { topicKey, type TopicFeed } from './topics';
+import { topicKey } from './topics';
 import {
   eventLabel,
   feedLimitReached,
@@ -49,16 +52,18 @@ import {
   homeFeedTabLink,
   isPreset,
   preset,
-  saveDefinition,
+  toggleFeedPin,
   sourceLabel,
   type Activity,
   type FeedDefinition,
-  type FeedMix,
+  type PinnableFeed,
   type FeedSource,
 } from './model';
 import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
 import { useFeedTuning } from './use-tuning';
 import { useFeed, type ReadingOrigin } from './use-feed';
+import { useFeedContinuity } from './continuity';
+import { previousPosition } from './feed-trail';
 
 const icons = {
   channels: Radio,
@@ -72,30 +77,11 @@ const icons = {
 };
 const operations = ['follow.list'] as const;
 
-function PinFeed({ feed }: { feed: FeedDefinition | FeedMix | TopicFeed }) {
+function PinFeed({ feed }: { feed: PinnableFeed }) {
   const { busy, settings, save } = useContext(SidebarContext);
   if (!save) return null;
   const label = feed.pinned ? m.feeds_unpin() : m.feeds_pin();
   const full = 'sources' in feed && feedLimitReached(settings) && !settings.feeds?.some((item) => item.id === feed.id);
-  function toggle() {
-    const next =
-      'terms' in feed
-        ? {
-            ...settings,
-            topicFeeds: (settings.topicFeeds ?? []).map((item) =>
-              item.id === feed.id ? { ...item, pinned: !item.pinned } : item,
-            ),
-          }
-        : 'stream' in feed
-          ? {
-              ...settings,
-              feedMixes: (settings.feedMixes ?? []).map((mix) =>
-                mix.id === feed.id ? { ...mix, pinned: !mix.pinned } : mix,
-              ),
-            }
-          : saveDefinition(settings, feed.id, { ...feed, pinned: !feed.pinned });
-    void save?.(next);
-  }
   return (
     <Button
       type="button"
@@ -105,7 +91,7 @@ function PinFeed({ feed }: { feed: FeedDefinition | FeedMix | TopicFeed }) {
       aria-label={label + ' · ' + feed.title}
       aria-pressed={!!feed.pinned}
       disabled={busy || full}
-      onClick={toggle}
+      onClick={() => void save(toggleFeedPin(settings, feed))}
     >
       <Pin aria-hidden className={feed.pinned ? 'fill-current' : 'text-muted-foreground'} />
     </Button>
@@ -153,25 +139,59 @@ function Description({ feed, linkCollection }: { feed: FeedDefinition; linkColle
 }
 
 function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edit) => void }) {
-  const { save, busy, settings } = useContext(SidebarContext);
+  const { save, busy, settings, customize } = useContext(SidebarContext);
   const locale = getLocale();
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading>{m.feeds_title()}</PageHeading>
-        {save && (
-          <Button
-            disabled={busy}
-            onClick={() =>
-              edit({ mode: 'new', feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true } })
-            }
-          >
-            <Plus aria-hidden />
-            {m.feeds_new()}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {customize}
+          {save && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                edit({
+                  mode: 'new',
+                  feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true },
+                })
+              }
+            >
+              <Plus aria-hidden />
+              {m.feeds_new()}
+            </Button>
+          )}
+        </div>
       </header>
       <p className="mt-2 text-sm text-muted-foreground">{m.feeds_intro()}</p>
+      <section className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{m.feeds_search_heading()}</h2>
+          <ShellPathLink
+            path="/search"
+            href={'/' + locale + '/search'}
+            className="ui-control inline-flex items-center gap-2 text-sm underline-offset-4 hover:underline"
+          >
+            <Search aria-hidden className="size-4" />
+            {m.nav_search()}
+          </ShellPathLink>
+        </div>
+        <ul className="divide-y">
+          {settings.searchFeeds?.map((search) => (
+            <li key={search.id} className="flex min-w-0 items-center gap-1">
+              <ShellPathLink
+                path={feedPath(search.id)}
+                href={'/' + locale + feedPath(search.id)}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+              >
+                <Rss aria-hidden className="size-4 shrink-0" />
+                <bdi>{search.title}</bdi>
+              </ShellPathLink>
+              <PinFeed feed={search} />
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{m.feeds_topic_feeds()}</h2>
@@ -319,6 +339,7 @@ function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
   return (
     <li
       data-entry={item.id}
+      tabIndex={-1}
       className={`grid min-w-0 gap-1.5 py-4 wrap-anywhere ${boundary ? 'border-t-4 border-muted' : ''}`}
     >
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
@@ -391,6 +412,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const router = useRouter();
   const list = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
+  const upperEdge = useRef<HTMLButtonElement>(null);
   const recovery = useRef<HTMLButtonElement>(null);
   const tab = sources ? 'sources' : 'activity';
   const [resume] = useState(() => {
@@ -399,11 +421,23 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     const visit = (state as { feedVisit?: string }).feedVisit;
     return entry && (entry.key === state.__TSR_key || entry.key === visit) ? entry : undefined;
   });
-  const { data, query, enabled, unavailable, stale, active, scope, position, next, load, keepPage } = useFeed(
-    feed,
-    sources ? 'sources' : continuous ? 'continuous' : 'pages',
-    resume?.[tab],
-  );
+  const {
+    data,
+    query,
+    enabled,
+    unavailable,
+    stale,
+    active,
+    scope,
+    position,
+    next,
+    load,
+    keepPage,
+    placeScope,
+    denied,
+    readHead,
+    onRefused,
+  } = useFeed(feed, sources ? 'sources' : continuous ? 'continuous' : 'pages', resume?.[tab]);
   const prior = resume?.scope === scope ? resume : undefined;
   const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder | 'default' }>();
   const order = selection?.scope === scope ? selection.order : (prior?.order ?? 'default');
@@ -440,6 +474,9 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const partial = data?.pages.some((page) => page.partial);
   const stalled = stale || (!!last?.next && !next);
   const failed = data?.failed;
+  const previous = data?.pages[0] && previousPosition(data.pages[0].position);
+  const previousFailed = data?.previousFailed;
+  const replaceFailed = data?.replaceFailed;
   const owner = JSON.stringify(['feeds', scope, sources]);
   const busy = query.isFetching;
   const paging = useRef<{ scope: string; trigger: HTMLButtonElement; move: Movement; previous: typeof data } | null>(
@@ -458,12 +495,55 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     edge,
     next,
     rowAttribute: 'data-entry',
+    previous: {
+      edge: upperEdge,
+      enabled:
+        continuous &&
+        wantsContinuous &&
+        enabled &&
+        !!previous &&
+        !previousFailed &&
+        !replaceFailed &&
+        !failed &&
+        !partial &&
+        !!groups[0]?.items.length,
+      retiringKeys: groups.length === windowSize ? groups.at(-1)?.items.map((item) => item.id) : undefined,
+      onPrevious: (guard) => {
+        if (previous && !busy && !paging.current) load({ target: previous, append: false, prepend: true }, guard);
+      },
+    },
     retiringKeys: groups.length === windowSize ? groups[0]?.items.map((item) => item.id) : undefined,
-    enabled: continuous && wantsContinuous && enabled && !failed && !partial && !!groups.at(-1)?.items.length,
+    enabled:
+      continuous &&
+      wantsContinuous &&
+      enabled &&
+      !replaceFailed &&
+      !failed &&
+      !partial &&
+      !!groups.at(-1)?.items.length,
     onNext: (target, guard) => {
       if (target === next && !busy && !paging.current)
         load({ target: targetPosition(position, target, 'next'), append: true }, guard);
     },
+  });
+
+  const reading = useFeedContinuity({
+    scope: placeScope,
+    root: list,
+    position,
+    order,
+    onOrder: (order) => setSelection({ scope, order }),
+    rowAttribute: 'data-entry',
+    ids: entries.map((entry) => entry.id),
+    groups: groups.map(({ page, items }) => ({ position: page.position, ids: items.map((item) => item.id) })),
+    ready: enabled && !!data && !sources && !replaceFailed,
+    busy,
+    denied,
+    paused: !!partial || !!failed || !!previousFailed || !!stalled,
+    returning: !!prior?.[tab],
+    readHead,
+    onRefused,
+    move: (target) => load({ target, append: false }),
   });
 
   useLayoutEffect(() => {
@@ -476,16 +556,20 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     const focused = trigger.ownerDocument.activeElement;
     if (focused !== trigger && (trigger.isConnected || focused !== trigger.ownerDocument.body)) return;
     const seen = new Set(
-      move.append ? request.previous?.pages.flatMap((page) => page.entries.map((item) => item.id)) : [],
+      move.append || move.prepend ? request.previous?.pages.flatMap((page) => page.entries.map((item) => item.id)) : [],
     );
     const added = Array.from(panel.querySelectorAll<HTMLElement>('[data-entry]')).find(
       (row) => !seen.has(row.dataset.entry!),
     );
     const target =
-      (failed ? edge.current : (added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current)) ?? panel;
+      (previousFailed
+        ? upperEdge.current
+        : failed
+          ? edge.current
+          : (added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current)) ?? panel;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
-  }, [busy, data, failed, scope, query.dataUpdatedAt]);
+  }, [busy, data, failed, previousFailed, scope, query.dataUpdatedAt]);
 
   useLayoutEffect(() => {
     const root = list.current;
@@ -622,30 +706,53 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
               onChange={(order) => setSelection({ scope, order })}
             />
           )}
-          <Button
-            disabled={!enabled || busy}
-            variant="ghost"
-            size="icon"
-            aria-label={m.library_progress_index_refresh()}
-            onClick={() => load()}
-          >
-            <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
-          </Button>
+          {sources ? (
+            <Button
+              disabled={!enabled || busy}
+              variant="ghost"
+              size="icon"
+              aria-label={m.library_progress_index_refresh()}
+              onClick={() => load()}
+            >
+              <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
+            </Button>
+          ) : (
+            reading.refresh
+          )}
         </div>
       </div>
-      {startOver && (
-        <Button
-          variant="ghost"
-          className="self-start ui-control"
-          disabled={!enabled || busy}
-          onClick={(event) => select(undefined, 'first', event.currentTarget)}
-        >
-          <ArrowLeft aria-hidden />
-          {m.library_collections_first_page()}
-        </Button>
+      {continuous && previous && !stalled ? (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {previousFailed && (
+            <span role="alert" className="text-sm">
+              {m.feeds_partial()}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            className="ui-control"
+            ref={upperEdge}
+            aria-disabled={!enabled || busy}
+            onClick={(event) => navigate({ target: previous, append: false, prepend: true }, event.currentTarget)}
+          >
+            {previousFailed ? m.library_follow_retry() : m.feeds_reading_previous()}
+          </Button>
+        </div>
+      ) : (
+        startOver && (
+          <Button
+            variant="ghost"
+            className="self-start ui-control"
+            disabled={!enabled || busy}
+            onClick={(event) => select(undefined, 'first', event.currentTarget)}
+          >
+            <ArrowLeft aria-hidden />
+            {m.library_collections_first_page()}
+          </Button>
+        )
       )}
       {(count > 10 || !!position.cursor) && navigation(false)}
-      {!enabled || unavailable || partial || stalled ? (
+      {!enabled || unavailable || partial || stalled || replaceFailed ? (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
           <span>{stalled ? m.home_feed_cursor() : partial ? m.feeds_partial() : m.feeds_unavailable()}</span>
           {enabled && (
@@ -656,6 +763,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
               aria-disabled={busy}
               onClick={(event) => {
                 if (stalled) select(undefined, 'first', event.currentTarget);
+                else if (replaceFailed) load({ target: replaceFailed, append: false });
                 else if (unavailable) navigate({ target: position, append: false }, event.currentTarget);
                 else load();
               }}
@@ -666,6 +774,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
         </div>
       ) : null}
       {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
+      {reading.notice}
       <TabsContent value="activity" aria-busy={busy}>
         {entries.length > 0 && (
           <ol className="divide-y">
@@ -770,6 +879,7 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
   const { settings, busy, save } = useContext(SidebarContext);
   const feeds = feedsFor(settings);
   const feed = feeds.find((candidate) => candidate.id === id);
+  const search = settings.searchFeeds?.find((item) => item.id === id);
   const topic = settings.topicFeeds?.find((item) => item.id === id);
   const [edit, setEdit] = useState<Edit>();
   return (
@@ -790,6 +900,12 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               <ArrowLeft className="size-4" aria-hidden />
               {m.feeds_title()}
             </ShellPathLink>
+            {search && save && (
+              <div className="flex items-center gap-1">
+                <PinFeed feed={search} />
+                <ManageSearchFeed feed={search} locale={locale} />
+              </div>
+            )}
             {feed && save && (
               <div className="flex flex-wrap items-center gap-1">
                 <PinFeed feed={feed} />
@@ -809,7 +925,14 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               </div>
             )}
           </div>
-          {topic ? (
+          {search ? (
+            <div className="min-w-0 px-3 sm:px-0">
+              <PageHeading>
+                <bdi>{search.title}</bdi>
+              </PageHeading>
+              <SearchReader feed={search} />
+            </div>
+          ) : topic ? (
             <>
               <PageHeading>
                 <bdi>{topic.title}</bdi>

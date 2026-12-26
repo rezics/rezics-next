@@ -21,6 +21,7 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
+import { discoveryTuple } from './discovery-query.ts';
 import {
   currentDiscoveryCandidates,
   currentDiscoveryPrimaryCandidates,
@@ -598,6 +599,32 @@ function executeDiscoverySearch(
           ? { collectionQuery: collectionDirectoryQuery(admitted.collectionDirectory) }
           : {}),
       };
+      // A Feed can revisit any previously consumed window. Retained Search cursors, in
+      // contrast, advance only the latest execution. Start each live window at the
+      // original ordered index key, under fresh scope, disclosure and work admission.
+      let feedAfter: (string | number | null)[] | undefined;
+      if (context.feedWindow) {
+        if (request.cursor || request.kindPage || admitted.collectionDirectory || context.publishedHomeOrder)
+          throw invalid('/cursor');
+        if (context.feedWindow.after) {
+          let saved: unknown;
+          try {
+            saved = JSON.parse(context.feedWindow.after);
+          } catch {
+            throw invalid('/cursor');
+          }
+          checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+          if (
+            !Array.isArray(saved) ||
+            saved.length !== 3 ||
+            saved[0] !== digest ||
+            saved[1] !== checkedRegistryDigest ||
+            !discoveryTuple(saved[2], admitted.sort)
+          )
+            throw new ProblemError('search_restart_required');
+          feedAfter = saved[2];
+        }
+      }
       const nativePlan = compileDiscoveryCapture(
         {
           representation: 'discovery-v1',
@@ -607,6 +634,7 @@ function executeDiscoverySearch(
           sort: admitted.sort,
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
+          ...(feedAfter ? { after: feedAfter } : {}),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}
@@ -640,7 +668,8 @@ function executeDiscoverySearch(
       if (context.bookStockRank?.kind === 'borrow' && !terminalBook) throw ready();
       const terminal =
         terminalBook ??
-        (!observationOpened &&
+        (!context.feedWindow &&
+        !observationOpened &&
         kindPhysical === undefined &&
         !realmPopulation &&
         !admitted.collectionDirectory &&
@@ -783,6 +812,7 @@ function executeDiscoverySearch(
         return { selected, current };
       };
       let last: Extract<DiscoveryConsumerQuery, { status: 'queried' }> | undefined;
+      let feedNext: DiscoveryEngineHit['sort'] | undefined;
       let consumed = 0;
       let examined = 0;
       let exhausted = false;
@@ -981,6 +1011,7 @@ function executeDiscoverySearch(
               window.exhausted,
               selectedCandidates === result.hits ? result.bookTerms : undefined,
             );
+            if (context.feedWindow && selected.consumed) feedNext = selectedCandidates[selected.consumed - 1]!.sort;
             consumed =
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined
@@ -1274,32 +1305,35 @@ function executeDiscoverySearch(
           });
           const bookNext = (cursor: BookRankWindowCursor) =>
             encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
+          if (context.feedWindow && !exhausted && !feedNext) throw ready();
           projected.next = exhausted
             ? null
-            : home
-              ? await home.cursor(homeAfter!)
-              : bookCursor
-                ? await bookNext(bookCursor)
-                : await encodeDiscoveryCursor(
-                    config.keys,
-                    binding,
-                    admitted.collectionDirectory
-                      ? {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: directoryNextAfter!,
-                        }
-                      : {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: [],
-                          retained: { execution: execution!.execution, consumed },
-                          ...(repair ? { repair } : {}),
-                        },
-                    now,
-                  );
+            : context.feedWindow
+              ? JSON.stringify([digest, registryDigest(), feedNext])
+              : home
+                ? await home.cursor(homeAfter!)
+                : bookCursor
+                  ? await bookNext(bookCursor)
+                  : await encodeDiscoveryCursor(
+                      config.keys,
+                      binding,
+                      admitted.collectionDirectory
+                        ? {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: directoryNextAfter!,
+                          }
+                        : {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: [],
+                            retained: { execution: execution!.execution, consumed },
+                            ...(repair ? { repair } : {}),
+                          },
+                      now,
+                    );
           const kindsNext = () =>
             home || remaining.length <= selected.length
               ? null
@@ -1361,7 +1395,7 @@ function executeDiscoverySearch(
           context.bookStockRank.retained({ queried, execution });
         }
         if (page.next !== null && (stockRank || terminalBook)) context.bookDisclosure?.continued?.(page.next);
-        retained = page.next !== null && !admitted.collectionDirectory;
+        retained = page.next !== null && !admitted.collectionDirectory && !context.feedWindow;
         return page;
       } catch (error) {
         failed = true;

@@ -17,6 +17,21 @@ of the same work, then return to that exact entry. Check that a contributor can 
 from there with a source in hand and no external URL. Separate access actions from the title. If the
 identity is unknown, preserve the clue with its evidence and avoid asserting an equivalence.
 
+## Advanced customization
+
+Every REZICS product should work well on first use and give people full control over recurring
+choices. Some readers set a few preferences themselves. Others describe the result to an agent
+that can combine many options. Complexity alone is a poor reason to remove a useful choice.
+
+Represent each choice once. Give it an explicit scope, a useful default, a typed value and a way to
+inspect, preview, change and undo the result. Show common decisions at the point of use. Put detailed
+conditions and formulas behind the same action. Expose the same operations to authorized agents.
+Enforce the same permission, resource bounds, conflict handling and data disclosure on every path.
+Someone should be able to review what an agent changed and adjust it in the ordinary interface.
+
+For example, [Feeds](../feeds.md) uses the same selection to open a source directory, read activity
+and arrange a sidebar group. Removing the group should preserve the underlying relationships.
+
 ## Complete a capability
 
 What should still be true on the next visit? Start at the ordinary entry point. Follow the operation to

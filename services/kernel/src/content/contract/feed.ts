@@ -37,7 +37,7 @@ export type FeedAccountActor = Readonly<{
 export type FeedAnonymousActor = Readonly<{ kind: 'anonymous' }>;
 export type FeedActor = FeedAccountActor | FeedAnonymousActor;
 
-export type FeedSelection = Readonly<{ realmId?: string; ratingQuestionId?: string }>;
+export type FeedSelection = Readonly<{ realmId?: string; ratingQuestionId?: string; mix?: 'explore'; focus?: string }>;
 export type FeedReadQuery = Readonly<{
   stream?: FeedStream;
   limit?: number;
@@ -45,6 +45,8 @@ export type FeedReadQuery = Readonly<{
   kind?: string;
   realmId?: string;
   ratingQuestionId?: string;
+  mix?: 'explore';
+  focus?: string;
 }>;
 
 export type FeedPosition = Readonly<{
@@ -346,6 +348,7 @@ export type FeedPage = Readonly<{
   viewerPersonalActions?: ViewerPersonalActionsPage;
   viewerFollows?: FeedViewerFollows;
   next: string | null;
+  replay?: string;
   asOf: string;
   reactionsAsOf?: FeedReactionFreshness | null;
   sources: Readonly<{ discovery: FeedSourceState; following: FeedSourceState; continue: FeedSourceState }>;
@@ -431,6 +434,8 @@ export type FeedDiscoveryPort = Readonly<{
     cursor?: string;
     deadline: number;
     publishedHomeOrder?: true;
+    explore?: true;
+    focus?: string;
   }): Promise<FeedLaneLoad>;
 }>;
 

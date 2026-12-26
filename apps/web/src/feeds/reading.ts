@@ -1,12 +1,19 @@
+import { advanceFeedTrail, type Position } from './feed-trail';
 import { compareDates } from '../features/feed/page-sort';
-import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
+import { startTrail, type PageMove } from '../search/visited-pages';
 import { mergePages, type FeedPage, type Frontier } from './model';
 
 export type ActivityOrder = 'new' | 'oldest' | 'title';
-export type Position = { cursor: string | undefined; trail: PageTrail };
+export type { Position } from './feed-trail';
 export type Batch = FeedPage & { position: Position; stalled?: boolean };
-export type Movement = { target: Position; append: boolean };
-export type Reading = { pages: Batch[]; omitted?: string[]; failed?: Position };
+export type Movement = { target: Position; append: boolean; prepend?: boolean };
+export type Reading = {
+  pages: Batch[];
+  omitted?: string[];
+  failed?: Position;
+  previousFailed?: Position;
+  replaceFailed?: Position;
+};
 export const windowSize = 4;
 
 export function firstPosition(): Position {
@@ -21,13 +28,20 @@ export function address(frontier: Frontier | null) {
 }
 
 export function targetPosition(from: Position, cursor: string | undefined, move: PageMove): Position {
-  return { cursor, trail: advanceTrail(from.trail, from.cursor, cursor, move) };
+  return { cursor, trail: advanceFeedTrail(from.trail, from.cursor, cursor, move) };
 }
 
 export function offered(batch: Batch) {
   if (batch.stalled) return;
   const next = address(batch.next);
   if (next && next !== batch.position.cursor && !batch.position.trail.prior.includes(next)) return next;
+}
+
+export function prependActivity(previous: Reading, page: Batch): Reading {
+  const pages = [page, ...previous.pages.slice(0, windowSize - 1)];
+  const restored = new Set(page.entries.map((item) => item.id));
+  const omitted = previous.omitted?.filter((id) => !restored.has(id)) ?? [];
+  return { pages, omitted };
 }
 
 export function appendActivity(previous: Reading, page: Batch): Reading {

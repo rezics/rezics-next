@@ -40,6 +40,7 @@ export function FeedNavigation({
     { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
     ...(settings.feedMixes ?? []),
     ...(settings.topicFeeds ?? []),
+    ...(settings.searchFeeds ?? []),
     ...feedsFor(settings),
   ];
   // Equal names are allowed, including a personal feed named after a built-in stream.

@@ -262,6 +262,28 @@ uses the local Search action supplied by its caller. The submitted page carries 
 and language fields. Zone labels and local menus stay on the originating page. Realm catalogue entry uses the native Realm predicate
 and current reader admission.
 
+## Correct and save a search
+
+An ordinary title stays literal when the header enables operator parsing. After an empty first page,
+show nearby titles from the same admitted search. Choosing one changes only the text, clears operator
+mode and starts at the first page. A Book family link remains a separate choice. The filtered Book
+fast path offers **Check spelling** to request suggestions with the original criteria on demand.
+A denied search never borrows suggestions from a public search.
+
+The results page can offer one interpretation of an explicit request, such as “books about
+architecture without manga”. **Try this search** shows the proposed terms, exclusions and any new
+Book selector before the reader opens it. Existing operators and ambiguous exclusions keep their
+literal input. This uses the same text grammar as the header. The address and results change only
+when the reader follows the suggestion. Back restores the submitted text.
+
+**Save as feed** stores the executed search with its name in the reader’s private preferences.
+A Feed keeps the ordered languages, predicates, source and sort. Only the continuation is omitted.
+Every visit runs Search again under current access. A retired or unreadable predicate fails closed.
+The reader can add a Home tab, pin the Feed, or reopen the existing Feed from an identical search.
+**Edit search** opens the same criteria in Search. **Update feed** confirms the replacement.
+The edit association stays in the current reader’s visit and never enters a shared link.
+For property rules supported by Library, **Search options** also offers **Save as a Library rule**.
+
 ## Filters and condition authoring
 
 SearchPage owns one Filters draft. Apply submits exact result kinds, Subject type, facets, ranges,
@@ -561,7 +583,7 @@ labels to match the exact operands in filter details. Show the current order abo
 reveals the order and rating selectors, help and Apply. A selected Realm rating basis opens this group
 so readiness and recovery remain visible. Search options holds the executed criteria, refresh and index status.
 Standalone results put Search link beside the current order, even for searches the Library cannot represent.
-Keep the private save action with the applied filters when admitted. A link preview explains who can see the
+Keep the Feed action with the applied filters when admitted. A link preview explains who can see the
 query and when a link is the available way to reuse it. Signed-out readers can sign in and return to that search.
 Keep any catch-up warning visible even while options are closed. Window navigation appears for continuation, history
 or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents

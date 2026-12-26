@@ -25,7 +25,7 @@ import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
-import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts';
+import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
 import { prepareFeedRecommendations } from './feed-recommendations.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
@@ -372,12 +372,15 @@ export function createNativeFeedPorts(
               languages: [...input.languages],
               filter,
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
-              ...(input.cursor ? { cursor: input.cursor } : {}),
+              ...(input.explore && { descriptions: true }),
+              ...(input.focus ? { text: readFeedFocus(input.focus) } : input.explore ? { sort: 'id' as const } : {}),
+              ...(!input.explore && input.cursor ? { cursor: input.cursor } : {}),
             };
             const context = {
               access: deps.access,
               actor,
               deadline: input.deadline,
+              ...(input.explore && { feedWindow: input.cursor ? { after: input.cursor } : {} }),
               ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
               ...(realmPopulation ? { realmPopulation } : {}),
             };
@@ -562,6 +565,8 @@ export function createNativeFeedPorts(
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+            ...(query.mix && { mix: query.mix }),
+            ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           position,
           now,
@@ -574,6 +579,8 @@ export function createNativeFeedPorts(
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+            ...(query.mix && { mix: query.mix }),
+            ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           cursor,
           now,

@@ -1,6 +1,6 @@
 # Following kind navigation
 
-The signed-in sidebar opens All Zones and All Realms at
+The final link in a signed-in [source group](../../../../../docs/feeds.md#sidebar-source-groups) opens its complete personal list. All Zones and All Realms start at
 `/{locale}/library/following?kind=…`. Each starts on Following. Browse opens the configured public
 directory for Zones or Realms, defaulting to `/zones` and `/realms/directory`. The People and
 Organizations filters inside Following share Browse accounts in Search. The [Channels feed](../../../../../docs/feeds.md#personal-feeds)

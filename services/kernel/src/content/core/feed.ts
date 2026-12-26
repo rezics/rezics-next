@@ -27,11 +27,15 @@ export function feedCandidateBound(discovery: number, following: number, continu
   );
 }
 
-export function feedLaneWidths(input: Readonly<{ stream: FeedStream; personal: boolean; limit: number }>): Readonly<{
+export function feedLaneWidths(
+  input: Readonly<{ stream: FeedStream; personal: boolean; limit: number; explore?: boolean }>,
+): Readonly<{
   discovery: number;
   following: number;
   continued: boolean;
 }> {
+  if (input.explore)
+    return { discovery: input.limit, following: Math.min(4, Math.floor(input.limit / 3)), continued: false };
   const discovery = !input.personal ? input.limit : Math.max(1, Math.floor((input.limit - FEED_CONTINUE_WIDTH) / 2));
   const following =
     input.stream === 'following' ? input.limit : Math.max(1, input.limit - FEED_CONTINUE_WIDTH - discovery);
@@ -48,9 +52,12 @@ export function admitFeedCandidateReservation(
     following: number;
     continued: boolean;
     realmSelected: boolean;
+    focused?: boolean;
   }>,
 ): number {
-  const candidateBound = feedCandidateBound(input.discovery, input.following, input.continued);
+  const candidateBound =
+    feedCandidateBound(input.discovery, input.following, input.continued) +
+    (input.focused ? FEED_DISCOVERY_FIXED_CANDIDATES : 0);
   const authorKeys = input.following * FEED_AUTHOR_KEYS_PER_CANDIDATE;
   const realmKeys = input.realmSelected
     ? FEED_REALM_FIXED_KEYS + input.following * FEED_REALM_BOARD_KEYS_PER_CANDIDATE

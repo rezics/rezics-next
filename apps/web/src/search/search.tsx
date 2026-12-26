@@ -1,8 +1,11 @@
 import { useSearchLibraryActionHost } from './library-action-port';
+import { SaveSearchFeed } from '../feeds/search-editor';
+import { websiteSignInHref } from '../session/return-target';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import { languageDisplayName } from './language-display-name';
+import { refineSearch } from './query-refinement';
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
@@ -326,6 +329,7 @@ export function SearchPage({
   realmDiscovery,
   realmDiscoveryRead,
   onRetry,
+  onCheckSpelling,
   locale: localeProp,
   session = null,
   readerOwner,
@@ -349,6 +353,7 @@ export function SearchPage({
   realmDiscovery?: RealmDiscoveryState;
   realmDiscoveryRead?: RealmDiscoveryReader;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
+  onCheckSpelling?: (() => void) | undefined;
   locale?: string;
   session?: string | null;
   readerOwner?: string | undefined;
@@ -1027,14 +1032,21 @@ export function SearchPage({
     ) : (
       <SaveQuery id="catalogue-search" selection={savedQuery} />
     ));
-  const saveByCriteria = standalone && constraints.length > 0 && !filtersOnly;
-  const saveAction =
-    saveByCriteria &&
-    nativeObservation &&
-    data?.queryState &&
-    (!data.recovery || data.recovery.status === 'ready') &&
+  const feedAction = (standalone || fixedResourceScope) &&
+    !filtersOnly &&
     !editing &&
-    save;
+    saveAccess !== 'pending' &&
+    nativeObservation &&
+    data?.recovery?.status === 'ready' && (
+      <SaveSearchFeed
+        locale={locale}
+        state={fixedResourceScope ? committedState : (incoming?.queryState ?? committedState)}
+        title={[query.trim(), ...constraints.slice(0, 2).map((item, index) => chipLabel(item.text, index))]
+          .filter(Boolean)
+          .join(' · ')}
+        signInHref={saveAccess === 'signed-out' && searchHref ? websiteSignInHref(searchHref) : undefined}
+      />
+    );
   const results = (
     <SearchResultsRegion
       subjectRestricted={standalone && hasSubjectType}
@@ -1045,11 +1057,12 @@ export function SearchPage({
       type={type}
       selectedFacets={selectedFacets}
       share={share}
-      save={saveByCriteria ? null : save}
+      save={editing ? null : save}
       saveAccess={saveAccess}
       data={data}
       pendingWindow={pendingWindow}
       onRetry={onRetry}
+      onCheckSpelling={onCheckSpelling}
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}
       onNavigate={navigate}
@@ -1278,7 +1291,7 @@ export function SearchPage({
             </div>
           )}
           <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-1', standalone && 'max-w-[65%]')}>
-            {saveAction}
+            {feedAction}
             {standalone && composer && (
               <Button
                 type="button"
@@ -1303,7 +1316,7 @@ export function SearchPage({
               onClick={filterSurface ? closeFilters : openFilters}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
-              <span className={saveAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
+              <span className={feedAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
             </Button>
           </div>
         </div>
@@ -1949,6 +1962,7 @@ export function SearchPage({
     );
   }
 
+  const suggestion = standalone && !editing && data?.recovery?.status === 'ready' && refineSearch(committedState);
   const browsing = isRealmDiscoverySearch(committedState) && !result && !discovery && !data?.recovery;
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
@@ -2000,6 +2014,15 @@ export function SearchPage({
     >
       {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
       {hasFilterPanel ? filterEntrance : resultHeading}
+      {suggestion && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-md bg-muted px-3 py-1.5 text-sm">
+          {suggestion.type !== committedState.type && <span>{m.work_franchise_kind_book({}, options)}</span>}
+          <SearchTextMeaning query={suggestion.query} locale={locale} />
+          <a className={cn(linkClass, 'underline underline-offset-4')} onClick={follow} href={hrefFor(suggestion)}>
+            {m.search_refine_try({}, options)}
+          </a>
+        </div>
+      )}
       {committedState.syntax && usesQueryTextOperators(committedState.query) && (
         <SearchTextMeaning query={committedState.query} locale={locale} />
       )}

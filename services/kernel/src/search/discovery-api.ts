@@ -222,6 +222,8 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
+  /** Only the owner of an authenticated Feed position supplies a live keyset. */
+  feedWindow?: Readonly<{ after?: string }>;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
     session?: import('./public-book-session.ts').BookSessionCapture;

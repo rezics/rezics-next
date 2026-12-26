@@ -1,7 +1,24 @@
 ---
 title: "Feeds"
-description: "Choose what appears on Home, tune the mix and save a feed for a particular interest."
+description: "Organize the sidebar, choose what appears on Home and save feeds for different interests."
 ---
+
+## Choose your sources
+
+Open **Feeds** and choose **Authors**. **Sources** lists the authors in that feed.
+**Activity** shows their releases. Pin it to the sidebar. You can open the title to read,
+or expand it and go straight to an author.
+
+In **Customize sidebar**, move Authors above Realms or set how many names to show.
+Hiding a group keeps your follows. **All Realms** in the Realms group opens the complete
+list of Realms you follow.
+
+Before signing in, the Zones group offers a selection from the site, including the Zone
+directory, Realm directory and Books. After signing in, it shows the Zones you follow.
+Open a Zone to read its pages. **All Zones** opens your follows. Choose **Browse** there
+to look for more.
+
+## Choose a Home feed
 
 On signed-in **Home**, **For You** mixes public discoveries, recent activity from sources you
 follow and things you can [continue from Library](../personal/progress.md). **Following**
@@ -27,6 +44,3 @@ the feed and save it. You can pin it in the sidebar without adding it to Home.
 
 In **Edit Home tabs**, add or reorder feeds. The first tab becomes the default for a fresh
 visit. To stop following a source across feeds, change your [follows](follows.md).
-
-The first public release targets Home, Following and reader-controlled tuning in the
-browser. Automatic server recommendations are deferred.
