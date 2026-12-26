@@ -1,74 +1,180 @@
-import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
-import { Suspense, useState, type ReactNode } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronUp } from 'lucide-react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import type { ExactRevisionIdentity } from '../../threads/exact-revision';
+import { PostProseText } from '../../threads/post-prose-text';
 
-/** Shows an admitted excerpt or rich body with one native disclosure and a stable keyboard target. */
-export function ContentPreviewDisclosure({
-  preview,
-  children,
-  locale,
-  onOpenChange,
-}: {
-  preview?: ReactNode;
-  children: ReactNode;
-  locale: string;
-  onOpenChange?: ((open: boolean) => void) | undefined;
-}) {
-  const options = { locale: locale as Locale };
-  return (
-    <NativeTextDisclosure
-      data-slot="content-preview-disclosure"
-      preview={preview}
-      onOpenChange={onOpenChange}
-      moreLabel={m.disclosure_show_more({}, options)}
-      lessLabel={m.disclosure_show_less({}, options)}
-    >
-      {children}
-    </NativeTextDisclosure>
-  );
-}
-
-const teaserLimit = 140;
+const ExactPostProse = lazy(() =>
+  import('../../threads/exact-post-prose').then(({ ExactPostProse }) => ({ default: ExactPostProse })),
+);
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-function teaserEnd(text: string) {
-  let end = 0;
-  let lineBreaks = 0;
-  for (const { index, segment } of graphemes.segment(text)) {
-    const next = index + segment.length;
-    if (next > teaserLimit || (segment.includes('\n') && ++lineBreaks === 3)) break;
-    end = next;
+/** Measure with the actual typeface, writing direction, column and localized control. */
+function fitOpening(host: HTMLElement, text: string, more: string, continued: boolean) {
+  const sample = host.ownerDocument.createElement('div');
+  sample.className = 'pointer-events-none invisible absolute inset-x-0 top-0';
+  sample.setAttribute('aria-hidden', 'true');
+  const copy = sample.appendChild(host.ownerDocument.createElement('bdi'));
+  copy.textContent = text;
+  host.append(sample);
+  try {
+    const limit = 5 * parseFloat(getComputedStyle(host).lineHeight) + 1;
+    const fits = () => sample.offsetHeight <= limit;
+    if (!continued && fits()) return text.length;
+    const suffix = sample.appendChild(host.ownerDocument.createElement('span'));
+    suffix.className = 'feed-expand-label';
+    suffix.textContent = more;
+    const ends = [0];
+    for (const { index, segment } of graphemes.segment(text)) ends.push(index + segment.length);
+    let start = 0;
+    let end = ends.length;
+    while (end - start > 1) {
+      const mid = (start + end) >> 1;
+      copy.textContent = text.slice(0, ends[mid]).trimEnd() + '…';
+      if (fits()) start = mid;
+      else end = mid;
+    }
+    return ends[start]!;
+  } finally {
+    sample.remove();
   }
-  return end;
 }
 
-/** A selected rich body is opened only on demand and retired when the reader closes it. */
-export function TextContentPreview({
-  text,
-  locale,
-  className,
-  language,
-  expanded,
-}: {
+type TextContentPreviewProps = {
   text: string;
   locale: string;
-  className: string;
   language?: string | undefined;
-  expanded?: ReactNode;
-}) {
+  subjectId?: string | undefined;
+  revision?: ExactRevisionIdentity | undefined;
+  mentions?: ComponentProps<typeof PostProseText>['mentions'];
+};
+
+/** Keep the same native summary before hydration, while reading and on keyboard return. */
+export function TextContentPreview({ text, locale, language, subjectId, revision, mentions }: TextContentPreviewProps) {
+  const options = { locale: locale as Locale };
+  const more = m.home_card_expand({}, options);
+  const host = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+  const returnTop = useRef<number | null>(null);
+  const [end, setEnd] = useState<number>();
   const [open, setOpen] = useState(false);
-  const end = teaserEnd(text);
-  const paragraph = (value: string) => (
-    <p className={className} data-feed-card-preview lang={language}>
-      <bdi>{value}</bdi>
+  const continued = Boolean(revision);
+
+  useLayoutEffect(() => {
+    const element = host.current!;
+    if (details.current?.open) setOpen(true);
+    const measure = () => {
+      if (element.clientWidth) setEnd(fitOpening(element, text, more, continued));
+    };
+    measure();
+    const fonts = element.ownerDocument.fonts;
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    fonts?.addEventListener('loadingdone', measure);
+    return () => {
+      observer?.disconnect();
+      fonts?.removeEventListener('loadingdone', measure);
+    };
+  }, [text, more, continued]);
+
+  useLayoutEffect(() => {
+    const panel = details.current;
+    const control = panel?.querySelector('summary');
+    if (!panel || !control) return;
+    if (!open) {
+      if (returnTop.current === null) return;
+      const offset = control.getBoundingClientRect().top - returnTop.current;
+      returnTop.current = null;
+      control.focus({ preventScroll: true });
+      window.scrollBy({ top: offset, behavior: 'instant' });
+      return;
+    }
+    // CSS pins the control inside its own prose. Decoration follows its resting position.
+    const place = () => {
+      const bounds = control.getBoundingClientRect();
+      const body = panel.getBoundingClientRect();
+      const floating = bounds.bottom < body.bottom - 1;
+      control.toggleAttribute('data-floating', floating);
+      control.toggleAttribute('data-clipped', floating && bounds.top <= body.top + 1);
+    };
+    place();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    observer?.observe(panel);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place);
+      control.removeAttribute('data-floating');
+      control.removeAttribute('data-clipped');
+    };
+  }, [open]);
+
+  const expandable = open || continued || end !== text.length;
+  const prefix = text.slice(0, end).trimEnd();
+  const prose = (value: string) => <PostProseText text={value} locale={locale} mentions={mentions} />;
+  const paragraph = (value: ReactNode) => (
+    <p lang={language} dir="auto">
+      {value}
     </p>
   );
-  if (!expanded && end === text.length) return paragraph(text);
-  const preview = end > 0 ? paragraph(`${text.slice(0, end).trimEnd()}${end < text.length ? '…' : ''}`) : null;
+  const pending = (
+    <>
+      {text && paragraph(prose(text))}
+      <span role="status" className="text-sm text-muted-foreground">
+        {m.exact_revision_loading({}, options)}
+      </span>
+    </>
+  );
   return (
-    <ContentPreviewDisclosure locale={locale} preview={preview} onOpenChange={expanded ? setOpen : undefined}>
-      {expanded ? open && <Suspense fallback={preview}>{expanded}</Suspense> : paragraph(text)}
-    </ContentPreviewDisclosure>
+    <div
+      ref={host}
+      className="feed-passage relative min-w-0 text-base leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere]"
+      data-slot="content-preview-disclosure"
+      data-measured={end !== undefined || undefined}
+    >
+      {text && (
+        <span data-disclosure-preview data-feed-card-preview lang={language}>
+          <bdi>
+            {prose(prefix)}
+            {expandable && end !== undefined && '…'}
+          </bdi>
+        </span>
+      )}
+      {expandable && (
+        <details ref={details} onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <NativeDisclosureSummary
+            onClick={(event) => {
+              if (!details.current?.open) returnTop.current = event.currentTarget.getBoundingClientRect().top;
+            }}
+          >
+            <span data-disclosure-state="closed" className="feed-expand-label">
+              {more}
+            </span>
+            <span data-disclosure-state="open" className="inline-flex items-center gap-1.5">
+              <ChevronUp className="size-4" aria-hidden />
+              {m.disclosure_show_less({}, options)}
+            </span>
+          </NativeDisclosureSummary>
+          {revision
+            ? open && (
+                <Suspense fallback={pending}>
+                  <ExactPostProse
+                    identity={revision}
+                    locale={locale}
+                    {...(subjectId && language ? { subjectId, language } : {})}
+                    pending={pending}
+                  >
+                    {paragraph}
+                  </ExactPostProse>
+                </Suspense>
+              )
+            : paragraph(prose(text))}
+        </details>
+      )}
+    </div>
   );
 }

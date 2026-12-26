@@ -29,8 +29,6 @@ function render(items: FeedItem[], locale = 'en', now?: string) {
     <ol>
       {items.map((item) => {
         const props = homeFeedItemPresentation(item, locale, undefined, {
-          leadWork: false,
-          mixed: true,
           ...(now ? { now } : {}),
         });
         return (

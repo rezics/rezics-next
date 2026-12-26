@@ -24,7 +24,6 @@ import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../s
 import { ArrowDown } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
-import { admittedFeedWorkId } from '../feed/home-work-library/contract';
 import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -344,7 +343,7 @@ export function HomeFeed({
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
         '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
-        '[data-slot="post-image-gallery"] a, a[data-collection-return-key]',
+        'a[data-slot="feed-open-subject"], [data-feed-work-authors] a, [data-feed-card-preview] a, .feed-passage a, a[data-collection-return-key]',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
@@ -360,7 +359,8 @@ export function HomeFeed({
       : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
-    if (link.dataset.contentItemLink === 'home-activity') tuning.learn(item);
+    if (link.dataset.contentItemLink === 'home-activity' || link.dataset.slot === 'feed-open-subject')
+      tuning.learn(item);
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
       returnReading.set(router, {
@@ -584,7 +584,6 @@ export function HomeFeed({
     page.sources.continue === 'ready';
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
     if (!displayed || !onPage || advancing.current || stale || appending || refreshing || retryBatch) return;
     advancing.current = { button, selection: requestKey, previous: new Set() };
@@ -727,7 +726,6 @@ export function HomeFeed({
               key={requestIdentity(batch.input)}
               batch={batch}
               items={group}
-              lead={lead}
               signedIn={signedIn}
               signedOut={signedOut}
               stale={
