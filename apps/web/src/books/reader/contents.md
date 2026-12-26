@@ -62,18 +62,29 @@ can advance through an empty window. Nothing requires a total or the preceding p
 
 A Chapter places the parent and reading above Collections and ratings. A missing or withheld incoming
 placement leaves the book selector unset and offers no neighbouring chapters. A reader may explicitly
-choose another disclosed placement. The Reader return then carries that choice.
+choose another disclosed placement. The Reader return then carries that choice. A placement selected from
+[edition comparison](../../features/catalogue/literary-reader/README.md#finding-and-comparing-editions)
+uses the same return path and neighbour rules.
 
 Link a reading accepts a public Reader link copied from the exact published chapter. The ordinary correction
 workflow proposes the `rezics:hostedChapter` value with that source. Only an accepted statement and matching
-disclosed metadata can expose Read on the Chapter. The release, occurrence, language and full body selection
-must agree. Matching titles or numbers never create a link. The Reader returns to this Chapter and preserves
-the selected parent. The catalogue identity, discussion and collections survive a withheld or replaced text.
+disclosed metadata can expose Read on the Chapter. The [placement check](../../../../../packages/composition/src/chapter-discovery.ts)
+requires the exact live incoming statement when the reading names a placement. Without a qualifier, a
+standalone Chapter or a single placement after the inverse list ends can show the reading. A partial
+window cannot establish uniqueness. Retry an inverse list that is still updating or repeats a cursor.
+Confirm the selected entry before proposing an ambiguous binding.
+Changing parents rechecks links and prevents an earlier confirmation from binding the new placement.
+
+The release, occurrence, language, Post or manuscript, revision and digest must agree. Matching titles or
+numbers never create a link. The Reader returns to this Chapter and preserves the selected parent. The
+catalogue identity, discussion and collections survive a withheld or replaced text.
 
 See [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for a 120-row
 example with one linked reading. Chapter 2 has the same title as a hosted item and no explicit match.
 In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
 switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
+In Editions, compare the two Post revisions cited at positions 4 and 6. The opening excerpt is unlinked.
+Only the expanded afterword cites a manuscript, even though another Chapter has the same title.
 
 ## Finding chapters
 

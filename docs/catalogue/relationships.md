@@ -188,7 +188,9 @@ separately. The placement list rereads after selection. Drafts and proposals hav
 For an unlinked Web reading, copy its exact link in the reader. Open the matching entry from the chapter
 editor or add it first. On **Edit chapter** choose **Link a reading** and verify the displayed publication
 title. Explicitly select the matching table-of-contents entry to include its statement UUID as
-`rezics:chapterPlacement` on `rezics:hostedChapter`. This distinguishes repeated uses of the Chapter.
+`rezics:chapterPlacement` on `rezics:hostedChapter`. [Link a reading](../../apps/web/src/books/reader/contents.md#chapters-and-online-reading)
+requires confirmation when the Chapter occurs more than once or the available window cannot establish
+a unique placement. Switching entries requires a fresh confirmation.
 Current Content disclosure determines whether the exact reading is available. Publishing it and proposing
 a catalogue correction require separate permissions.
 
