@@ -18,6 +18,7 @@ export async function openManaged(
   host: Platform,
   server: Remote,
   account: string,
+  copyId: string,
   previous: Profile | undefined,
   current: () => boolean,
 ) {
@@ -27,14 +28,14 @@ export async function openManaged(
     ['encrypt', 'decrypt'],
   );
   const recipient = base64(await crypto.subtle.exportKey('spki', pair.publicKey));
-  const destroyKey = await createDestruction(host, server.device);
+  const destroyKey = await createDestruction(host, copyId);
   // Retain the key on an ambiguous failure. A lost reply may follow a committed creation.
   const result = await server.request<ManagedRelease>('/login/managed', 'POST', {
     recipient,
     destroyKey,
     expected: previous?.id,
   });
-  if (!result.created) await forgetDestruction(destroyKey, server.device);
+  if (!result.created) await forgetDestruction(destroyKey, copyId);
   const { account: subject, ...profile } = result.profile;
   if (
     subject !== account ||

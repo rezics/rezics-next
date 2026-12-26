@@ -86,7 +86,10 @@ An occupied account slot stays bound to its original identity until explicitly c
 Show its short ID and any paired account when
 reviewing a login or choosing where to save. Provide the full ID in the unlocked profile menu.
 An optional nickname identifies this local copy only. Seal it under the local index key with its
-own context bound to the profile and device. Compare the prior value and manifest on writes.
+own context bound to the profile and local copy. The copy ID stays on that installation.
+Revoking a sync device rotates its delivery identity while preserving local names, site
+exceptions and custody of separately saved destruction codes. Import creates a new copy ID.
+Compare the prior value and manifest on writes.
 Exclude it from sync, portable backups, tab titles and the locked interface. An unreadable
 nickname falls back to the short ID and can be replaced or removed after unlocking.
 

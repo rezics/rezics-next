@@ -355,6 +355,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     cache = new Map();
     observedSync = undefined;
     if (
+      previous.copyId !== current.copyId ||
       previous.device !== current.device ||
       previous.profile?.id !== current.profile?.id ||
       previous.profile?.protectionId !== current.profile?.protectionId ||
@@ -532,7 +533,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         // A different installation may have created the same private log first.
         // Never discard a local code before committing the server's chosen key.
         if (source.organizationKey && !result.next.organizationKey)
-          await forgetDestruction(source.organizationKey, source.device).catch(() => {});
+          await forgetDestruction(source.organizationKey, source.copyId).catch(() => {});
         await render();
         if (connection !== server) return;
       }
@@ -614,7 +615,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         owner: id,
         epoch: 1,
         head: 0,
-        destroyKey: await createDestruction(host, source.device),
+        destroyKey: await createDestruction(host, source.copyId),
         members: [{ id, publicKey, signingKey, item: null, write: true, history: true }],
       },
       published: false,
@@ -637,7 +638,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       const { pending, append, next } = await history.prepare(cache, batch);
       return { replica: { ...replica, pending }, append, next };
     } catch (error) {
-      if (!existing) await forgetDestruction(replica.directory.destroyKey, source.device).catch(() => {});
+      if (!existing) await forgetDestruction(replica.directory.destroyKey, source.copyId).catch(() => {});
       throw error;
     }
   }
@@ -711,7 +712,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         { rows },
       );
     } catch (error) {
-      if (created) await forgetDestruction(created, source.device).catch(() => {});
+      if (created) await forgetDestruction(created, source.copyId).catch(() => {});
       throw error;
     }
     if (unlocked && store.state === next) for (const u of updates) cache.set(u.replica.pending.key, u.next);
@@ -853,7 +854,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     let prepared: Disk['deviceLock'];
     const valid = () => entered === generation && staged === store.state && attempt === pairing;
     try {
-      const profile = await openManaged(host, server, account, source.profile, valid);
+      const profile = await openManaged(host, server, account, source.copyId, source.profile, valid);
       if (!valid() || (await host.signingKey()) !== profile.signingKey) throw Error('Start sign-in again.');
       for (const r of source.replicas) await verifyDirectory(host, profile, r.directory);
       const next: Disk = { ...source, account, server: server.server, profile };
@@ -1050,7 +1051,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       const started = generation;
       if (!managed()) throw Error('Check the active profile.');
       const key = owned(profile.protectionId).directory.destroyKey;
-      const code = await readDestruction(key, store.state.device);
+      const code = await readDestruction(key, store.state.copyId);
       if (started !== generation || active() !== profile) throw Error('Vault locked.');
       return code;
     },
@@ -1197,8 +1198,8 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       await client.lock();
       const personal = source.replicas.find((r) => r.directory.id === source.profile?.protectionId);
       await persist(source, fresh());
-      if (source.organizationKey) await forgetDestruction(source.organizationKey, source.device).catch(() => {});
-      if (personal) await forgetDestruction(personal.directory.destroyKey, source.device).catch(() => {});
+      if (source.organizationKey) await forgetDestruction(source.organizationKey, source.copyId).catch(() => {});
+      if (personal) await forgetDestruction(personal.directory.destroyKey, source.copyId).catch(() => {});
       if (source.deviceLock && !source.deviceLock.session) await discardDevice(source.deviceLock).catch(() => {});
       observedSync = undefined;
       status = 'local';
@@ -1633,7 +1634,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         throw Error('Use the installation that created your personal organization.');
       if (source.server && !replica.published)
         throw Error('Sync personal organization before saving its destruction code.');
-      const code = await readDestruction(source.organizationKey, source.device);
+      const code = await readDestruction(source.organizationKey, source.copyId);
       if (started !== generation || source !== store.state) throw Error('Vault changed. Try again.');
       return code;
     },
@@ -1795,7 +1796,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       if (published) {
         await remote().request(path(id) + '/destroy', 'POST', { request, signature });
         if (kind === 'vault' && id === source.profile?.protectionId && managed())
-          await forgetDestruction(directory.destroyKey, source.device).catch(() => {});
+          await forgetDestruction(directory.destroyKey, source.copyId).catch(() => {});
         await synchronizeNow();
       } else {
         const next = { ...source, replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r } : r)) };

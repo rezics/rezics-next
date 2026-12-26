@@ -18,6 +18,9 @@ export type Replica = {
 };
 export type Disk = {
   version: 3;
+  // Local-only records survive a revoked sync device. Import and removal
+  // allocate a new copy ID, independent of the session-bearing device ID.
+  copyId: string;
   profile?: Profile;
   archivePassword?: string;
   device: string;
@@ -38,7 +41,12 @@ export type Disk = {
   lastSync?: string;
   passwordChange?: { base: string; review?: string; syncedDeviceOnly?: boolean };
 };
-export const fresh = (): Disk => ({ version: 3, device: crypto.randomUUID(), replicas: [] });
+export const fresh = (): Disk => ({
+  version: 3,
+  copyId: crypto.randomUUID(),
+  device: crypto.randomUUID(),
+  replicas: [],
+});
 export type Download = { directory: Directory; base: number; cursor: number; commits: Log };
 type Header = {
   stamp: string;
@@ -67,6 +75,16 @@ function logs({ disk, incoming, retired }: Header) {
   ];
 }
 
+function objectReferences(l: Log, batch: Batch, at: string) {
+  const keys: string[] = [];
+  for (const version of new Set(batch.revisions.map((rev) => rev.fileVersion))) {
+    if (!version) continue;
+    if (!identifier(version)) throw incomplete();
+    keys.push(root(l) + 'o/' + version + '/' + at);
+  }
+  return keys;
+}
+
 function records(l: Log, batches: Batch[]): Rows {
   const prefix = root(l);
   const rows: Rows = [];
@@ -75,11 +93,7 @@ function records(l: Log, batches: Batch[]): Rows {
     if (!identifier(b.id)) throw incomplete();
     rows.push([prefix + 'b/' + position(++n), JSON.stringify(b)], [prefix + 'q/' + b.id, String(n)]);
     // Keep the earlier reference even while an incoming suffix is invisible.
-    for (const version of new Set(b.revisions.map((rev) => rev.fileVersion))) {
-      if (!version) continue;
-      if (!identifier(version)) throw incomplete();
-      rows.push([prefix + 'o/' + version + '/' + position(n), String(n)]);
-    }
+    for (const key of objectReferences(l, b, position(n))) rows.push([key, String(n)]);
   }
   return rows;
 }
@@ -181,7 +195,13 @@ export class Store {
     const header: Header = raw
       ? JSON.parse(raw)
       : { stamp: crypto.randomUUID(), disk: fresh(), incoming: [], retired: [], staging: [], chunks: 0 };
-    if (!header.stamp || header.disk?.version !== 3) throw incomplete();
+    if (
+      !header.stamp ||
+      header.disk?.version !== 3 ||
+      !identifier(header.disk.copyId) ||
+      !identifier(header.disk.device)
+    )
+      throw incomplete();
     const sizes = new Map<string, number>();
     for (const l of logs(header)) {
       if (!identifier(l.key) || !Number.isSafeInteger(l.length) || l.length < 0) throw incomplete();
@@ -385,7 +405,7 @@ export class Store {
             if (!l || l.length >= part.commits.length) continue;
             for await (const [k, v] of this.reader().scan(root(l) + 'b/', root(l) + 'b/' + position(l.length))) {
               const b = JSON.parse(v) as Batch;
-              remove.push(k, root(l) + 'q/' + b.id, ...b.revisions.map((rev) => root(l) + 'o/' + rev.id));
+              remove.push(k, root(l) + 'q/' + b.id, ...objectReferences(l, b, k.slice(k.lastIndexOf('/') + 1)));
             }
           }
         }

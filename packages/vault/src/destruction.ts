@@ -1,8 +1,8 @@
 import type { Platform } from './ports';
 
-const address = (publicKey: string, device: string) =>
-  JSON.stringify(['rezics-vault-destruction-v1', device, publicKey]);
-const context = (publicKey: string, device: string) => new TextEncoder().encode(address(publicKey, device));
+const address = (publicKey: string, copyId: string) =>
+  JSON.stringify(['rezics-vault-destruction-v1', copyId, publicKey]);
+const context = (publicKey: string, copyId: string) => new TextEncoder().encode(address(publicKey, copyId));
 
 // Keep the default vault's destruction code only on the creating installation.
 // It never travels with the profile, the portable archive or the service keys.
@@ -37,12 +37,12 @@ async function localCode(slot: string, operation?: Local | null) {
   }
 }
 
-export async function readDestruction(publicKey: string, device: string) {
-  const entry = await localCode(address(publicKey, device));
+export async function readDestruction(publicKey: string, copyId: string) {
+  const entry = await localCode(address(publicKey, copyId));
   if (!entry) throw Error('Use the device that created this vault or a saved copy of its destruction code.');
   const { key, iv, sealed } = entry;
   const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv, additionalData: context(publicKey, device) },
+    { name: 'AES-GCM', iv, additionalData: context(publicKey, copyId) },
     key,
     sealed,
   );
@@ -53,17 +53,17 @@ export async function readDestruction(publicKey: string, device: string) {
   }
 }
 
-export const forgetDestruction = (publicKey: string, device: string) => localCode(address(publicKey, device), null);
+export const forgetDestruction = (publicKey: string, copyId: string) => localCode(address(publicKey, copyId), null);
 
-export async function createDestruction(host: Platform, device: string) {
+export async function createDestruction(host: Platform, copyId: string) {
   const { publicKey, code } = await host.destruction();
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: context(publicKey, device) },
+    { name: 'AES-GCM', iv, additionalData: context(publicKey, copyId) },
     key,
     new TextEncoder().encode(code),
   );
-  await localCode(address(publicKey, device), { key, iv, sealed });
+  await localCode(address(publicKey, copyId), { key, iv, sealed });
   return publicKey;
 }

@@ -3,7 +3,7 @@ import type { Disk } from './storage';
 
 // A local nickname is never an account identifier, signed device name or sharing identity.
 function context(disk: Disk) {
-  return JSON.stringify(['rezics-vault-local-profile-name-v1', disk.profile!.id, disk.device]);
+  return JSON.stringify(['rezics-vault-local-profile-name-v1', disk.profile!.id, disk.copyId]);
 }
 
 function valid(name: unknown): name is string {
