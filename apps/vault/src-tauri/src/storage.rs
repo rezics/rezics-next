@@ -14,7 +14,7 @@ pub fn scope(data: &Path) -> Result<String> {
     let value = selector(data)?
         .query_row("SELECT scope FROM selection", [], |row| row.get(0))
         .optional()?;
-    Ok(value.unwrap_or_default())
+    Ok(value.unwrap_or_else(|| "m".to_owned()))
 }
 
 fn database(data: &Path, scope: &str) -> Result<std::path::PathBuf> {

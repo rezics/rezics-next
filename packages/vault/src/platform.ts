@@ -240,7 +240,7 @@ const selection = 'rezics-vault-selection';
 export async function selectedScope() {
   if (isTauri()) return native<string>('vault_scope');
   try {
-    return localStorage.getItem(selection);
+    return localStorage.getItem(selection) ?? (location.protocol === 'chrome-extension:' ? 'm' : null);
   } catch {
     return null;
   }

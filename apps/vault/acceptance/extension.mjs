@@ -9,6 +9,7 @@ await withExtension(async ({ context, url }) => {
   page.setDefaultTimeout(10000);
   await context.setOffline(true);
   await page.goto(url);
+  await click(page, 'Use local profile');
   await onboard(page);
   await click(page, 'New item');
   await field(dialog(page), 'Title').fill('Fixture login');

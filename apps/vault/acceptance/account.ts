@@ -140,6 +140,33 @@ assert.equal((await visit('/auth/' + font[1])).status, 200);
 assert.equal((await visit('/auth/missing.woff2')).status, 404);
 assert.equal((await login()).status, 403);
 grant = secret();
+// A live issuer login can outlast Vault Web. A silent OIDC round trip
+// verifies the exact subject and cannot approve a device or undo sign-out.
+const resume = (subject: string, cookie = '', id = vaultId) =>
+  handle(
+    new Request(origin + '/auth/session', {
+      method: 'POST',
+      body: new URLSearchParams({ account: subject }),
+      headers: { cookie, origin: 'chrome-extension://' + id },
+    }),
+  );
+assert.equal((await resume(account, '', 'other')).status, 403);
+assert.equal((await resume(account, '__Host-vault-signed-out=1')).status, 403);
+for (const subject of [randomUUID(), account]) {
+  const start = await resume(subject);
+  const url = new URL(start.headers.get('location')!);
+  assert.equal(url.origin, issuer);
+  assert.equal(url.searchParams.get('prompt'), 'none');
+  nonce = url.searchParams.get('nonce')!;
+  const result = await visit('/auth/callback?code=granted&state=' + url.searchParams.get('state'), cookie(start));
+  if (subject !== account) assert.equal(result.status, 403);
+  else {
+    assert.equal(result.headers.get('location'), '/auth/session');
+    assert.equal((await resume(randomUUID(), cookie(result))).status, 403);
+    assert.equal((await resume(account, cookie(result))).headers.get('location'), '/auth/session');
+  }
+}
+assert.equal(approvals, 0);
 const signed = await login();
 assert.equal(signed.headers.get('location'), '/auth/vault');
 const session = cookie(signed);

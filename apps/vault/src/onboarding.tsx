@@ -208,13 +208,7 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
             </Button>
           </>
         ) : (
-          <SignIn
-            headingLevel={1}
-            server={state.server}
-            done={() => {
-              if (client.snapshot().locked) run(() => client.switchProfile('local'));
-            }}
-          />
+          <SignIn headingLevel={1} server={state.server} done={() => {}} />
         )}
         {state.deviceLock && (
           <Button variant="outline" disabled={pending} onClick={() => run(() => client.unlockDevice())}>
@@ -237,9 +231,43 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
             </Button>
           </form>
         )}
-        <Button variant="outline" disabled={pending} onClick={() => run(() => client.switchProfile('independent'))}>
-          Open independent vaults
-        </Button>
+        <div className="grid divide-y border-t">
+          {(
+            [
+              [
+                'independent',
+                LockKeyhole,
+                'Open independent vaults',
+                'Only your own unlock methods can open these. REZICS cannot recover them.',
+              ],
+              [
+                'local',
+                Smartphone,
+                'Use local profile',
+                'Work offline, import a backup or connect to your own server.',
+              ],
+            ] as const
+          ).map(([target, Icon, label, help]) => (
+            <Button
+              key={target}
+              variant="ghost"
+              aria-label={label}
+              aria-describedby={'profile-' + target}
+              disabled={pending}
+              className="h-auto w-full justify-start gap-3 px-1 py-4 text-left whitespace-normal"
+              onClick={() => run(() => client.switchProfile(target))}
+            >
+              <Icon aria-hidden />
+              <span className="grid flex-1 gap-1">
+                {label}
+                <span id={'profile-' + target} className="text-sm font-normal text-muted-foreground">
+                  {help}
+                </span>
+              </span>
+              <ChevronRight aria-hidden />
+            </Button>
+          ))}
+        </div>
         <Failure message={error} />
       </Center>
     );

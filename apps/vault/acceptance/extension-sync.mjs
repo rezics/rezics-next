@@ -51,6 +51,7 @@ await withExtension(async ({ context, url, origin, restart }) => {
       const manager = await context.newPage();
       manager.setDefaultTimeout(15000);
       await manager.goto(url);
+      await click(manager, 'Use local profile');
       await pair(manager, ctx, account);
       await unlock(manager);
       await read(manager, { name: title, value: secret });

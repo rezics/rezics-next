@@ -711,7 +711,7 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={gate + '/' + state.profileLocks}
+        key={gate + '/' + state.selection + '/' + state.profileLocks}
         profileId={state.profileId}
         trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}

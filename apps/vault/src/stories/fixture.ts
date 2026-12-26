@@ -59,6 +59,7 @@ export type Scenario =
   | 'locked'
   | 'approved'
   | 'managed'
+  | 'welcome'
   | 'staged'
   | 'empty'
   | 'new';
@@ -728,6 +729,7 @@ function initial(scenario: Scenario): State {
     );
     return state;
   }
+  if (scenario === 'welcome') return { ...initial('new'), managed: true, selection: 'managed' };
   if (scenario === 'managed') {
     const item = codeVaults('codes')[1]!;
     const id = profile.replace('-4000-', '-8000-');

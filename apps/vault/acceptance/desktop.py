@@ -103,6 +103,7 @@ def pair_with_web(vault):
     # The parent owns a synthetic account. Exchange the fixture inputs over private pipes.
     request = json.loads(sys.stdin.readline())
     with running(vault):
+        click("Use local profile")
         click("Connect to a server")
         fill("Vault server URL", request["sync"], "entry")
         click("Continue")
@@ -183,6 +184,7 @@ if __name__ == "__main__":
             sys.exit(0)
         password = secrets.token_hex(12)
         with running(vault):
+            click("Use local profile")
             fill("New master password", password)
             fill("Repeat master password", password)
             click("Create a local profile")

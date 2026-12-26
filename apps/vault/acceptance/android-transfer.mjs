@@ -60,6 +60,8 @@ await fixture(
       for (const phone of [first, second]) phone.adb('shell', 'test', '!', '-e', path);
       const source = await first.open();
       const target = await second.open();
+      await click(source, 'Use local profile');
+      await click(target, 'Use local profile');
       await field(target, 'New master password').waitFor();
       await onboard(source);
       await save(source, 'Original title');

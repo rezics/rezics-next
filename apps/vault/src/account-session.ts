@@ -36,17 +36,23 @@ export function trustedUrl(raw: string) {
   return url.href;
 }
 
-export async function fetchViewer(bundled: boolean, signal = AbortSignal.timeout(6500)) {
-  const response = await fetch((bundled ? vaultWebsite : '') + '/auth/session', {
+export async function fetchViewer(bundled: boolean, signal = AbortSignal.timeout(15000)) {
+  const endpoint = (bundled ? vaultWebsite : '') + '/auth/session';
+  const account = bundled ? await readBrowserAccount(signal) : undefined;
+  if (bundled && !account) throw Error(text.sessionChanged);
+  const response = await fetch(endpoint, {
+    ...(account && { method: 'POST', body: new URLSearchParams({ account }) }),
     credentials: 'include',
     cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+    ...(bundled && { headers: { accept: 'text/html' } }),
+    redirect: bundled ? 'follow' : 'error',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(bundled ? 15000 : 6500)]),
   });
-  if (!response.ok) throw Error(text.sessionChanged);
+  if (!response.ok || (bundled && response.url !== endpoint)) throw Error(text.sessionChanged);
   const info = (await response.json()) as Viewer;
   if (!info.account || !info.csrf) throw Error(text.sessionChanged);
-  if (bundled && (await readBrowserAccount(signal)) !== info.account) throw Error(text.sessionChanged);
+  if (bundled && (account !== info.account || (await readBrowserAccount(signal)) !== info.account))
+    throw Error(text.sessionChanged);
   return info;
 }
 

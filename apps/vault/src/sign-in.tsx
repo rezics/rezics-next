@@ -262,6 +262,7 @@ export function SignIn({
   return (
     <FormSection
       headingLevel={headingLevel}
+      className={headingLevel === 1 ? '[&_h1]:text-2xl [&_header]:gap-2' : undefined}
       title={
         managed
           ? 'Open account vaults'
@@ -281,7 +282,7 @@ export function SignIn({
           : request
             ? undefined
             : managed
-              ? 'Sign in with REZICS Account to open Personal. REZICS can recover these vaults after account verification.'
+              ? 'Use Personal across your devices. After verifying your account, REZICS can recover these vaults.'
               : independent && mode === 'connect'
                 ? 'Connect to open or create a separate profile. You need your own unlock method. Account recovery cannot open these vaults.'
                 : hosted
@@ -397,7 +398,7 @@ export function SignIn({
                 {text.hostedAccount}
               </a>
             </div>
-          ) : (
+          ) : managed && address === browserSync ? null : (
             <Field
               label={text.server}
               name="server"
@@ -418,7 +419,13 @@ export function SignIn({
             </Button>
           )}
           <Button type="submit" disabled={pending || ((hosted || bundled) && !viewer)}>
-            {pending && managed ? 'Opening account vaults…' : hosted ? text.approveBrowser : text.continue}
+            {pending && managed
+              ? 'Opening account vaults…'
+              : hosted
+                ? text.approveBrowser
+                : managed
+                  ? 'Sign in with REZICS Account'
+                  : text.continue}
           </Button>
           {hosted && !managed && !independent && (
             <Button type="button" variant="outline" disabled={pending} onClick={() => setManual(true)}>
@@ -428,15 +435,26 @@ export function SignIn({
         </form>
       )}
       {recovering && <p className="text-sm text-muted-foreground">{text.recoverAccount}</p>}
-      <FormActions>
-        <Button variant="ghost" className="ui-control whitespace-normal" disabled={pending} onClick={done}>
-          {headingLevel === 1 && mode === 'connect' && !request
-            ? managed || independent
-              ? 'Use local profile'
-              : text.returnToSetup
-            : text.cancel}
-        </Button>
-      </FormActions>
+      {(!managed || headingLevel !== 1 || request) && (
+        <FormActions>
+          <Button
+            variant="ghost"
+            className="ui-control whitespace-normal"
+            disabled={pending}
+            onClick={() => {
+              if (!managed || !request) return done();
+              client.cancelLogin();
+              setRequest(undefined);
+            }}
+          >
+            {headingLevel === 1 && mode === 'connect' && !request
+              ? managed || independent
+                ? 'Use local profile'
+                : text.returnToSetup
+              : text.cancel}
+          </Button>
+        </FormActions>
+      )}
     </FormSection>
   );
 }
