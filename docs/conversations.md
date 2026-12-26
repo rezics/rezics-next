@@ -26,7 +26,7 @@ right to republish a conversation.
 ## Identify the answer's model
 
 A participant can switch models between replies. Attach generation evidence to the **individual answer**.
-Use the [Catalogue model identities](../packages/definitions/README.md) and check the provider's name,
+Use the [model identities](../packages/definitions/docs/software.md#ai-models) and check the provider's name,
 version and release relationship against the source. Record the original label as `sourceModelName` even
 when the Catalogue has no match. Leave uncertain identities unlinked. The Kernel checks current Subject
 visibility and the declared model, snapshot and application types. Those checks cannot authenticate an

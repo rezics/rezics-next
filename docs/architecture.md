@@ -80,7 +80,7 @@ when the failure is specific to that page. Representation does not determine sem
 
 Follow an identity [across languages and sources](README.md#one-centre-of-knowledge).
 Keep a matched alias and its recorded language distinct from the display fallback. Bind each
-[listing](../packages/definitions/README.md#platforms-and-distribution) to its actual platform,
+[listing](../packages/definitions/docs/software.md#platforms-and-distribution) to its actual platform,
 holder and qualifiers. An external ID needs its namespace. A common name alone cannot merge two
 records. Withdrawing one source removes its contribution from affected views while independently
 supported facts retain their own evidence and disclosure rules.
@@ -199,7 +199,7 @@ Keep four decisions independent in the data and in the interface.
 4. A service resolves access to a particular reading, recording, video, download or store listing
    when requested. Removing that service cannot be a cascade delete of the catalogue.
 
-The [catalogue parts contract](../packages/definitions/README.md#catalogue-parts) defines the supported
+The [parts guide](../packages/definitions/docs/works.md#catalogue-parts) defines the supported
 relationships. The [page](subject-pages.md#works-and-their-parts) owns navigation and disclosure.
 
 Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).

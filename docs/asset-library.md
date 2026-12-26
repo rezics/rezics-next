@@ -12,7 +12,7 @@ by submitting a fresh search. Opening one scope never imports another person's d
 
 | Question | Where to look |
 | --- | --- |
-| Which work, release or file is this? | [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) |
+| Which work, release or file is this? | [Catalogue](../packages/definitions/docs/software.md#creative-assets-and-packages) |
 | Do I want it, have a copy or keep it on a list? | [Library](library/README.md) |
 | Which issued copies or quantities can this account dispose of? | [Inventory](inventory.md), including reservations and sale restrictions |
 | May the buyer obtain the file from the seller? | [Commerce](commerce.md) and current order or subscription terms |

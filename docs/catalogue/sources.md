@@ -159,7 +159,7 @@ a completion announcement.
 
 ## Sources correction visit
 
-Follow the [released citation properties](../../packages/definitions/README.md#subject-reading-and-citations)
+Follow the [released citation properties](../../packages/definitions/docs/evidence.md#subject-reading-and-citations)
 for work relationships, explanatory notes and reading links. Offer only properties admitted for this Type.
 In the statement editor, keep a source’s work or edition, title, URL, archive, retrieval date and passage
 locators in one reference group. Give each independent source its own group. The work picker uses public

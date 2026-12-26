@@ -69,7 +69,7 @@ the report ID. Retry uncertain commands with the original key and identical payl
 
 ## Catalogue and versions
 
-Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/README.md#benchmarks)
+Start at `/{locale}/benchmarks`, a [Benchmark Subject](../packages/definitions/docs/software.md#benchmarks)
 or a specific model release. Contribute [sourced facts](catalogue/create.md#benchmarks) about the
 method independently of who runs it. A publication on that Subject identifies a publisher and a version
 label. It does not make the publisher the creator of the method or endorse their measurements.

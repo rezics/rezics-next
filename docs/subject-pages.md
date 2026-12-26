@@ -72,7 +72,7 @@ belongs to the identified recording. Later delivery and withdrawal preserve exis
 
 ### Follow a work in either direction
 
-Use the [released catalogue relations](../packages/definitions/README.md#catalogue-parts). The
+Use the [released catalogue relations](../packages/definitions/docs/works.md#catalogue-parts). The
 **Works and parts** section offers the relevant outgoing and incoming lists.
 Prefer the work's contents, its versions or an identified use of a recording. The dedicated book,
 screen, gallery, game and music readers keep their own primary lists. A missing list entry can be

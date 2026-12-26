@@ -37,7 +37,7 @@ relevant schema.org and Wikidata pages. Use `rezics:` for platform mechanisms an
 standard term; the source-specific
 `rezics:spoilerLevel` qualifier records spoiler disclosure because no standard property covers that platform
 mechanism. The narrowly adopted
-[AnimeRelease exception](../README.md#anime-publication-releases) does not broaden
+[AnimeRelease exception](../docs/works.md#anime-publication-releases) does not broaden
 this rule into general permission for local domain vocabulary.
 
 A credit uses its role property as the main value: `schema:author`, `schema:illustrator`, `schema:director`,
@@ -57,7 +57,7 @@ source conditions on the affected columns.
 
 ## Reviewed binding and producer status
 
-The owning [classification and measurement contract](../README.md#public-classification-and-genuine-measurements)
+The owning [classification and measurement contract](../docs/evidence.md#public-classification-and-genuine-measurements)
 is the sole authority for count meanings and word-count discovery eligibility. The
 [mapping report](../../../docs/research/catalogue-filter-data-mappings.md) records
 revision/source evidence. Inventory statuses describe a pinned schema, not released
@@ -111,8 +111,8 @@ QIDs, source URLs, labels and arbitrary fixture numbers prove neither native ide
 nor measured data. Release YAML is not a second Concept authority; personal-library
 import is not expanded.
 
-Anime release identity follows its [owner contract](../README.md#anime-publication-releases),
-and Recipe diet/time follows its [owner contract](../README.md#recipe-diet-and-cooking-time).
+Anime release identity follows its [owner contract](../docs/works.md#anime-publication-releases),
+and Recipe diet/time follows its [owner contract](../docs/evidence.md#recipe-diet-and-cooking-time).
 Their research reports
 supply evidence, not actual source bindings or native data. No anime-release provider,
 QID or Source ID is guessed. VegetarianDiet needs an actual adopted Concept explicitly

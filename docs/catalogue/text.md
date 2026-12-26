@@ -120,7 +120,7 @@ admitted by the active Type, including empty fields, and keeps the synopsis firs
 Returning restores Details and the selected Background, History or Cultural impact section, even if the
 contributor chose another field. A Realm or non-Global reading offers an explicit fresh Global visit
 that keeps the return address. The
-[section definitions](../../packages/definitions/README.md#subject-reading-and-citations) distinguish
+[section definitions](../../packages/definitions/docs/evidence.md#subject-reading-and-citations) distinguish
 these accounts from a synopsis or a personal review.
 
 The authenticated Subject authored visit reads the current public selected document independently from native

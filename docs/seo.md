@@ -199,7 +199,7 @@ and unlisted head policy, and post-hydration curator state under
 [Collection presentation](library/collection-presentation.md) and [library and Collections](library/README.md).
 
 The 24 concrete profile mappings and the explicit `schema_org_type` annotation
-rule are authoritative in the [definitions README](../packages/definitions/README.md#schemaorg-subject-types), with
+rule are authoritative in the [definitions README](../packages/definitions/docs/presentation.md#schemaorg-subject-types), with
 [research evidence](research/catalogue-schema-org-mapping.md). The optional
 `schemaOrgType` release field supplies a full Schema.org IRI. The web consumer
 resolves `@type` from `schemaOrgType`, then its existing `schema:` mapping, then
