@@ -25,7 +25,7 @@ export const NewCommunity: Story = {
     await view.findByRole('heading', { level: 1, name: m.realm_setup_create_realm() });
     await expect(await view.findByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
     await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toHaveAccessibleDescription(
-      m.realm_setup_protected_hint(),
+      m.realm_setup_protected_create_hint(),
     );
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
@@ -163,11 +163,16 @@ export const DiscussionOnly: Story = {
     await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), title);
     await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
     await userEvent.click(view.getByRole('radio', { name: m.realm_setup_protected() }));
-    await expect(view.getByText(m.realm_setup_membership_hint())).toBeVisible();
+    await expect(view.getByText(m.realm_setup_protected_membership_hint())).toBeVisible();
     await expect(view.getByText(m.setup_context_optional())).toBeVisible();
     await expect(view.queryByRole('searchbox')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_setup_create_realm() }));
     await expect(await view.findByRole('heading', { name: title, level: 2 })).toHaveFocus();
+    await expect(view.getByText(m.realm_setup_created_protected())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_members_add_member() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${recording.realm.realmId}/members`,
+    );
     await expect(view.getByRole('link', { name: m.realm_setup_entry() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/${recording.realm.realmId}/manage?section=settings`,
@@ -215,6 +220,11 @@ export const ProtectedCommunity: Story = {
     await expect(view.getByRole('link', { name: title })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/${recording.realm.realmId}`,
+    );
+    await expect(view.getByText(m.realm_setup_created_protected())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_members_add_member() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${recording.realm.realmId}/members`,
     );
     await expect(view.getByRole('link', { name: m.realm_setup_entry() })).toHaveAttribute(
       'href',

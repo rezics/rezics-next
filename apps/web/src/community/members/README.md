@@ -1,6 +1,6 @@
 # Realm member management
 
-`/realms/:id/members` is a private management destination, linked from the existing Realm management region.
+`/realms/:id/members` is a private destination linked from the creation receipt and Manage Realm → Community.
 It takes the Realm anchor, never the containing Space ID. Navigation admission grants no enumeration or command
 authority. The installed route uses the session-scoped native source; `boundedRealmMemberPage` remains an explicit
 unavailable composition fixture with no network calls. An ordinary member receives no roster or commands from this
@@ -50,7 +50,8 @@ cannot substitute another account. Failed selected lookup shows no fallback iden
 removes the former page observation. Back from a concealed or changed account reads the same roster coordinate
 under its original authority, preserving predecessor history. If the selection fails currentness validation, the
 roster offers Retry at that coordinate directly. Neither path reopens the account or repeats a command.
-Returning restores keyboard focus to the still-current account button, otherwise the heading.
+Returning restores keyboard focus to the still-current account button. An entered account with no row
+returns to the lookup input. The roster heading is the fallback.
 
 When a disclosed member has no handle, compare the visible account references on the current page.
 Reuse the resulting short reference for inspection and action review of that exact account.
@@ -63,7 +64,7 @@ A row selection stays bound to its original interval. Refresh and Retry focus th
 heading. If readback removes the inspection, focus returns to the roster heading unless the reader moved away.
 
 Disable Refresh account while an addition, removal or ban has a draft, open review, pending read or command,
-uncertain outcome or outstanding receipt. Check status and its Retry keep the accepted addition intent.
+uncertain outcome or outstanding receipt. Check member status replaces Refresh for an accepted addition.
 A ban receipt stays with its panel until deliberate departure or loss of access.
 
 Realm, caller, session/CSRF epoch, locale, exposure or source replacement retires the old visit and all deferred
@@ -93,10 +94,13 @@ supplies action authority.
 Pending membership does not certify participation.
 
 The add review names the exact Account and Realm. Its frozen intent keeps the Account, Realm, authority observation,
-starting interval and idempotency key together; interval proof stays local and is not sent as a wire field. A definite
+starting interval and idempotency key together. Interval proof stays local. On confirmation, reread the exact Account
+and require the reviewed identity, authority, absence and add advice before sending. A definite
 native non-application reports rejection. An uncertain result can be retried only by explicit activation with the
-same intent and key. Accepted work stays pending until an explicit selected readback reports a current membership
-interval; that readback updates the selection and never advances the roster cursor. Ban and unban continue through
+same intent and key. Keep only the latest accepted address for status checks in the current visit. Back, another
+lookup of that account, an absent membership or a temporary read failure keeps the check available. Fresh identity
+is required to display a name. Only a current interval on the exact account confirms membership. Back then reloads
+the same roster coordinate. Ban and unban continue through
 their existing command owner, reauthorization, immutable command, uncertain retry and readback. Changed selection,
 identity, advice or producer currentness retires the review before it can write.
 
@@ -117,13 +121,14 @@ the result. An admitted confirmation refreshes the roster again. Denial or sessi
 - Touches: one page request per explicit page operation, at most one selected request per deliberate selection,
   account refresh, retry or status check. There is no identity hydration, global scan, hidden refill, client sorting,
   accumulation or polling. Each roster move and page Retry issues one native GET. Selection, exact lookup, account
-  refresh, selected retry or status readback issues one exact-account GET.
-  Back after concealment or change issues one roster GET.
+  refresh, initial addition confirmation, selected retry or status readback issues one exact-account GET.
+  Back after concealment, change or confirmed addition issues one roster GET.
   Other returns reuse the admitted roster. Accepted removal and confirmed removal readback each refresh the cursor-free
   roster with one GET. The unavailable fixture makes zero native requests. The installed route requires the admitted
   browser session and viewer binding.
 - Bound: one native page of at most 20 rows, one O(N) disclosed-row index, one exact selection, at most eight
-  predecessor coordinates, one current coordinate, one staged target and one in-memory removal receipt. Each retained cursor is at most 4,096
+  predecessor coordinates, one current coordinate, one staged target, one accepted addition address and one
+  in-memory removal receipt. Each retained cursor is at most 4,096
   code units under native admission. Prior pages and identities are not retained. The selected observation may stay in component memory
   during an explicit same-address status read so accepted work remains pending after a failed read; it is never shown
   as a fallback identity. Wire string and cursor caps come from the installed schema; media remains unavailable without published grants. Concealed rows carry no identity. The consumer rejects duplicate accounts,

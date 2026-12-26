@@ -739,7 +739,11 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
   const observed: Json = { opened: opened.url, realmId, native: current.status };
   return withOwnerPage(ctx, opened.url, observed, async (page, enter) => {
     enter('Open current community management from the public Realm home');
-    await page.getByRole('button', { name: 'Manage community', exact: true }).click();
+    await page.getByRole('link', { name: 'Manage Realm', exact: true }).click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Community\b/ })
+      .click();
     enter('Follow the owner’s Members link from community management');
     await page.getByRole('link', { name: 'Members', exact: true }).click();
     enter('Confirm the Members route for the exact Realm');
@@ -747,7 +751,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
 
     const { outsider } = ctx.seed;
     observed.selectedAccountId = outsider.accountId;
-    const accountField = page.getByRole('textbox', { name: 'Exact account ID', exact: true });
+    const accountField = page.getByRole('textbox', { name: 'Handle, profile link or account ID', exact: true });
     const selected = page.getByRole('region', { name: 'Selected account', exact: true });
     const nonmember = selected.getByText('Not a current member', { exact: true });
     const addition = selected.getByRole('group', { name: 'Add member', exact: true });
@@ -761,8 +765,12 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
       enter('Open the explicit Add member review');
       await addition.getByRole('button', { name: 'Add member', exact: true }).click();
       enter('Read exact Account and Realm references in the review');
-      await addition.getByText(outsider.accountId, { exact: true }).waitFor({ state: 'visible' });
-      await addition.getByText(realmId, { exact: true }).waitFor({ state: 'visible' });
+      await addition.getByRole('button', { name: 'Reference details', exact: true }).click();
+      const references = page.getByRole('dialog', { name: 'Reference details', exact: true });
+      await references.getByText(outsider.accountId, { exact: true }).waitFor({ state: 'visible' });
+      await references.getByText(realmId, { exact: true }).waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      await references.waitFor({ state: 'hidden' });
     } catch (error) {
       observed.roster = await page
         .evaluate(() => {
@@ -779,7 +787,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
           ]);
           const routeState = document.querySelector('[data-route-state]')?.getAttribute('data-route-state');
           const label = Array.from(document.querySelectorAll<HTMLLabelElement>('main label')).find(
-            (node) => node.textContent?.trim() === 'Exact account ID',
+            (node) => node.textContent?.trim() === 'Handle, profile link or account ID',
           );
           return {
             hydrated: document.documentElement.hasAttribute('data-hydrated'),
@@ -837,14 +845,14 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
       );
 
     enter('Confirm the mounted owner add and wait for its acknowledgement');
-    const accepted = addition.getByText(
-      'The request to add this member was accepted. Membership is still pending confirmation.',
+    const accepted = selected.getByText(
+      'Request accepted. Membership is still unconfirmed. You can check again without resubmitting.',
       { exact: true },
     );
     const unresolved = addition.getByText(
       /^(The request to add this member was rejected\.|The add result is unknown\.)/,
     );
-    await addition.getByRole('button', { name: 'Add member', exact: true }).click();
+    await addition.getByRole('button', { name: 'Confirm addition', exact: true }).click();
     await accepted.or(unresolved).waitFor({ state: 'visible' });
     if (!(await accepted.isVisible())) throw new Error(await unresolved.innerText());
     observed.addAccepted = true;
@@ -870,7 +878,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
 
     enter('Confirm current membership on the owner’s roster');
     try {
-      await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
+      await selected.getByRole('button', { name: 'Check member status', exact: true }).click();
       await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
     } catch (error) {
       observed.nativeSelectedAfterStatus =
