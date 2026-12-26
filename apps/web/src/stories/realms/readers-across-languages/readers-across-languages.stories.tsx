@@ -186,7 +186,7 @@ export const ToggleSavedRealm: Story = {
             step === 'repeat'
               ? m.library_subject_chooser_repeat()
               : confirm
-                ? m.library_subject_add_confirm()
+                ? m.library_subject_add_private()
                 : m.action_cancel(),
         }),
       );

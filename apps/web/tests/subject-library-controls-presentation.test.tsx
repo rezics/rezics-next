@@ -505,7 +505,7 @@ test('Complete Collection names, native order and literal zero survive focus, an
   expect(buttons[1]?.textContent).toContain(m.library_collection_item_count({ count: '0' }));
   await focusOnly(buttons);
   await act(async () => buttons[1]!.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   const original = entries[0]!.data;
   expect(original).toEqual({
     intent: 'member',
@@ -967,7 +967,7 @@ test('Viewer replacement and admission/address ABA retire held choices, remove a
   await openCollections();
   const oldChoice = retained(window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')[1]);
   await act(async () => oldChoice.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await openLabels();
