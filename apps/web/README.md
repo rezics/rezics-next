@@ -75,6 +75,9 @@ The installed live Paraglide plugin validates its own content cache, primed unde
 namespace uses retain the full namespace. Rules-authoring labels call their declared message functions directly;
 an unrestricted fallback lookup had loaded every catalogue module before the integrated stack could listen. Plain property names such as the shelf density key `m` do not
 count as namespace references; passing `{ m }` still retains all exports. Generated SSR catalogues omit redundant source maps; authored maps remain.
+Source archives can include both ignore files without Git metadata. Keep Tailwind's Web scan clear of
+`node_modules`, generated Paraglide files and temporary outputs via the exclusions in `src/styles.css`.
+The startup fixture compiles the real stylesheet and verifies utility generation in Web and shared UI.
 The ordinary app defaults to a 2 GiB V8 heap, retaining an explicit caller limit and other Node options. Its Worker
 optimizer includes the UI's icon and primitive packages and finishes in a disposable process before Cloudflare loads
 the application. Final merged client options keep on-demand discovery and no startup route crawl. The ordinary route scan keeps loaders and components in separate lazy groups. Home and creator edition views
