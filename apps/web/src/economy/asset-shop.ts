@@ -1,7 +1,7 @@
 import {
   SHOP_FILE_BYTES,
   type KernelClient,
-  type ShopPage,
+  type ShopPage as NativeShopPage,
   type ShopQuote,
   type ShopChunk,
   type ShopSubmission,
@@ -11,12 +11,13 @@ import * as v from 'valibot';
 import { isShopSubject } from './address';
 import { retainedCommand } from './commands';
 
-export type { ShopPage, ShopQuote };
+export type { ShopQuote };
+export type ShopPage = NativeShopPage & { scale: number };
 export type ShopOrder = ShopPage['orders'][number];
 export type ShopFile = ShopOrder['offer']['files'][number];
 export type MembershipPage = NonNullable<
   Awaited<ReturnType<KernelClient['assetShop']['subscriptions']['get']>>['data']
->;
+> & { scale: number };
 export type ShopAdmission = Record<
   | 'browse'
   | 'sales'
@@ -244,7 +245,7 @@ export type ShopCommand = v.InferOutput<typeof command>;
 export type ShopRequest = v.InferOutput<typeof shopRequest>;
 export type ShopResult =
   | { kind: 'subscriptions'; page: MembershipPage }
-  | { kind: 'submissions'; page: ShopSubmissionPage }
+  | { kind: 'submissions'; page: ShopSubmissionPage & { currency: { assetId: string; scale: number } | null } }
   | { kind: 'submission'; submission: ShopSubmission }
   | { kind: 'page'; page: ShopPage }
   | { kind: 'quote'; quote: ShopQuote }
@@ -252,13 +253,24 @@ export type ShopResult =
   | { kind: 'accepted'; orders: string[] }
   | { kind: 'denied' | 'unavailable' | 'conflict' | 'uncertain' | 'rejected' };
 
+const shopReview = v.strictObject({
+  title: v.pipe(v.string(), v.maxLength(2048)),
+  assetId: v.pipe(v.string(), v.maxLength(64)),
+  scale: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(18)),
+  total: v.optional(v.pipe(v.string(), v.regex(/^[0-9]{1,19}$/))),
+});
+export type ShopAttempt = ShopCommand & { display?: v.InferOutput<typeof shopReview> };
 export function pendingShopCommand(subject: string, storage?: Storage) {
-  return retainedCommand<ShopCommand>(
+  return retainedCommand<ShopAttempt>(
     subject,
     'asset-shop',
     (value) => {
-      const parsed = v.safeParse(command, value);
-      return parsed.success ? parsed.output : null;
+      if (!value || typeof value !== 'object') return null;
+      const { display, ...fields } = value as Record<string, unknown>;
+      const parsed = v.safeParse(command, fields);
+      if (!parsed.success) return null;
+      const facts = v.safeParse(shopReview, display);
+      return facts.success ? { ...parsed.output, display: facts.output } : parsed.output;
     },
     storage,
   );

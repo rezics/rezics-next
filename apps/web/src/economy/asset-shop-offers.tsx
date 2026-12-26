@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { reviewedLines } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -30,20 +32,32 @@ export const kinds = {
   file: m.economy_shop_file,
 };
 
-function catalogueLink(locale: string, subjectId: string) {
+function catalogueLink(locale: string, subjectId: string, label: string) {
   return (
     <a
       href={`/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}`}
       referrerPolicy="no-referrer"
       className="ui-touch-target underline underline-offset-4"
     >
-      <code>{subjectId}</code>
+      {label}
     </a>
   );
 }
 
-export function Terms({ offer, locale }: { offer: ShopOrder['offer']; locale: string }) {
+export function Terms({
+  offer,
+  locale,
+  labels,
+}: {
+  offer: ShopOrder['offer'];
+  locale: string;
+  labels?: Record<string, string> | undefined;
+}) {
   const { license } = offer;
+  const catalogueEntry = (id: string, fallback: string) => {
+    const label = labels ? (labels[id] ?? shortenIdentifier(id, [offer.productId, offer.targetId])) : fallback;
+    return catalogueLink(locale, id, label);
+  };
   const yesNo = (value: boolean) => (value ? m.economy_yes() : m.economy_no());
   return (
     <div className="grid gap-3 text-sm @3xl:grid-cols-2">
@@ -63,12 +77,13 @@ export function Terms({ offer, locale }: { offer: ShopOrder['offer']; locale: st
       </div>
       <div className="space-y-2">
         <p>
-          <code>{offer.id}</code> · {kinds[offer.kind]()} · {offer.version}
+          {kinds[offer.kind]()} · {offer.version} ·{' '}
+          <ResourceIdentifier value={offer.id} locale={locale} label={m.economy_shop_code_name()} />
         </p>
         <EconomyFacts
           entries={[
-            [m.economy_shop_product(), catalogueLink(locale, offer.productId)],
-            [m.economy_shop_target(), catalogueLink(locale, offer.targetId)],
+            [m.economy_shop_product(), catalogueEntry(offer.productId, offer.title)],
+            [m.economy_shop_target(), catalogueEntry(offer.targetId, offer.version)],
           ]}
         />
         {offer.requires.length > 0 && <p>{m.economy_shop_requires({ items: offer.requires.join(', ') })}</p>}
@@ -77,7 +92,9 @@ export function Terms({ offer, locale }: { offer: ShopOrder['offer']; locale: st
             <p>
               {file.name} · {file.size} B
             </p>
-            <code className="text-xs text-muted-foreground">SHA-256 {file.sha256}</code>
+            <span className="text-xs text-muted-foreground">
+              SHA-256 <ResourceIdentifier label="SHA-256" value={file.sha256} locale={locale} />
+            </span>
             {file.size > shopWebFileLimit && <p>{m.economy_shop_large_file({ file: file.name })}</p>}
           </div>
         ))}
@@ -117,9 +134,9 @@ export function ShopOffers({
   const visible = filterShopOffers(page.offers, filter);
   const [accepted, setAccepted] = useState<ShopQuote | null>(null);
   const id = useId();
-  const units = (value: string) => formatEconomyAmount(locale, value);
+  const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
   if (quote) {
-    const lines = reviewedLines(page, quote, ids);
+    const lines = page.assetId === quote.assetId ? reviewedLines(page, quote, ids) : null;
     return (
       <div className="space-y-4">
         <h3 className="font-semibold">{m.economy_review_purchase()}</h3>
@@ -173,7 +190,7 @@ export function ShopOffers({
             )}
             <p className="font-semibold">
               {m.economy_shop_total({
-                amount: m.economy_amount_and_asset({ asset: quote.assetId, amount: units(quote.total) }),
+                amount: `${units(quote.total)} ${quote.assetId}`,
               })}
             </p>
             {quote.total !== '0' && (
@@ -226,11 +243,7 @@ export function ShopOffers({
   }
   return (
     <>
-      {shopSubject && (
-        <p className="text-sm">
-          {m.economy_shop_origin()} · {catalogueLink(locale, shopSubject)}
-        </p>
-      )}
+      {shopSubject && <p className="text-sm">{catalogueLink(locale, shopSubject, m.economy_shop_origin())}</p>}
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-auto space-y-1">
           <FieldLabel htmlFor={id + '-find'}>{m.economy_shop_search()}</FieldLabel>
@@ -340,7 +353,7 @@ export function ShopOffers({
                 <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
                 <Terms offer={offer} locale={locale} />
               </details>
-              {seller && canEdit && <Listing offer={offer} submit={submit} />}
+              {seller && canEdit && <Listing offer={offer} submit={submit} locale={locale} currency={page} />}
             </li>
           );
         })}

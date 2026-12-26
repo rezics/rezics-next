@@ -1,10 +1,11 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { walletStatementEntryHref } from './address';
-import { formatEconomyAmount } from './amount';
+import { assetAmount } from './amount';
 import { shopWebFileLimit, type MembershipPage, type ShopFile } from './asset-shop';
 import { Terms, type SubmitShop } from './asset-shop-offers';
 import { EconomyLink, EconomyTime } from './frame';
@@ -29,8 +30,7 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
   const [renew, setRenew] = useState(false);
   const [claim, setClaim] = useState<string>();
   const prefix = useId();
-  const units = (amount: string) =>
-    m.economy_amount_and_asset({ asset: page.assetId, amount: formatEconomyAmount(locale, amount) });
+  const units = (amount: string) => assetAmount(locale, page, amount);
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   return (
     <li className="space-y-3 py-4 text-sm">
@@ -51,7 +51,7 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
             {m.economy_membership_recurring()} · {paid.renewing ? m.economy_yes() : m.economy_no()}
           </p>
           <p>
-            <code>{paid.subscriptionId}</code>
+            <ResourceIdentifier value={paid.subscriptionId} locale={locale} />
           </p>
           <EconomyLink href={walletStatementEntryHref(locale, page.assetId, paid.transactionId)}>
             {m.economy_wallet_view_receipt()}
@@ -108,7 +108,8 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
       {plan.discountTargets.length > 0 && (
         <div className="space-y-1">
           <p>
-            {m.economy_membership_eligible()} · <code>{plan.discountTargets.join(', ')}</code>
+            {m.economy_membership_eligible()} ·{' '}
+            {plan.discountTargets.map((id) => contents.find((offer) => offer.id === id)?.title ?? id).join(', ')}
           </p>
           {plan.discountBps > 0 && (
             <p>

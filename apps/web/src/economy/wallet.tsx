@@ -1,9 +1,11 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { economyHref, walletStatementEntryHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyDirectory, EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
+import { EconomyDirectory, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
 import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
@@ -116,11 +118,17 @@ export function WalletView({
                   className="mt-1 size-4 shrink-0 text-muted-foreground rtl:rotate-180"
                 />
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm @3xl/ledger:grid-cols-5 @3xl/ledger:text-end">
+              <dl
+                className={
+                  balanceFields.some(([field]) => row[field].length > 14)
+                    ? 'grid gap-x-4 gap-y-2 text-sm @xl/ledger:grid-cols-2'
+                    : 'grid grid-cols-2 gap-x-4 gap-y-2 text-sm @3xl/ledger:grid-cols-5 @3xl/ledger:text-end'
+                }
+              >
                 {balanceFields.map(([field, label]) => (
                   <div
                     key={field}
-                    className={field === 'available' ? 'col-span-2 min-w-0 @3xl/ledger:col-span-1' : 'min-w-0'}
+                    className={field === 'available' ? 'col-span-full min-w-0 @3xl/ledger:col-span-1' : 'min-w-0'}
                   >
                     <dt className="wrap-anywhere text-muted-foreground">{label()}</dt>
                     <dd
@@ -150,6 +158,7 @@ export function WalletView({
       )}
     </>
   );
+  const available = balance ? formatEconomyAmount(locale, balance.available, balance.asset.scale) : '';
   const activity = balance && statement && (
     <EconomyDirectory
       id={statementId}
@@ -178,9 +187,11 @@ export function WalletView({
     >
       <div className="space-y-2 border-b py-4">
         <p className="text-sm text-muted-foreground">{m.economy_available()}</p>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <strong className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-            {formatEconomyAmount(locale, balance.available, balance.asset.scale)}
+        <p className="@container flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <strong
+            className={`font-semibold tracking-tight tabular-nums ${available.length > 17 ? 'text-[clamp(1rem,6.25cqi,2rem)]' : 'text-3xl sm:text-4xl'}`}
+          >
+            {available}
           </strong>
           <span className="font-medium text-muted-foreground">{balance.asset.id}</span>
         </p>
@@ -200,56 +211,91 @@ export function WalletView({
         </p>
       )}
       {!transaction && search.operation && !statementOperations.has(search.operation) && (
-        <p className="py-3 wrap-anywhere text-sm text-muted-foreground">
-          {m.economy_operation_other_page({ operation: search.operation })}
-        </p>
+        <p className="py-3 wrap-anywhere text-sm text-muted-foreground">{m.economy_operation_other_page()}</p>
       )}
       {statement.entries.length ? (
         <ul className="divide-y">
           {statement.entries.map((entry) => {
             const related = entry.relatedOperationId;
             const selected = !!transaction || search.operation === entry.operationId;
-            const routine = entry.kind === 'deposit' || entry.kind === 'reserve';
-            const explain = !routine || selected || !entry.transactionId ? statementExplanations[entry.kind] : null;
+            const posted = entry.postedDelta !== '0';
+            const held = entry.heldDelta !== '0';
+            const explain = statementExplanations[entry.kind];
+            const time = <EconomyTime time={entry.recordedAt} locale={locale} />;
+            const reference = (
+              <ResourceIdentifier
+                value={entry.operationId}
+                peers={[...statementOperations]}
+                locale={locale}
+                label={m.economy_statement_operation()}
+              />
+            );
+            const delta = (value: string) => (
+              <bdi className="font-semibold tabular-nums">
+                {BigInt(value) > 0n ? '+' : ''}
+                {formatEconomyAmount(locale, value, balance.asset.scale)}
+              </bdi>
+            );
             return (
               <li
                 key={entry.position}
                 aria-current={selected || undefined}
-                className={`grid min-w-0 gap-3 py-4 @xl/ledger:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${selected ? 'border-s-2 border-s-foreground ps-3' : ''}`}
+                className={`min-w-0 space-y-1 py-3 ${selected ? 'border-s-2 border-s-foreground ps-3' : ''}`}
               >
-                <div className="min-w-0 text-sm">
-                  <p className="font-semibold">{statementKinds[entry.kind]()}</p>
-                  <p className="text-muted-foreground">
-                    <EconomyTime time={entry.recordedAt} locale={locale} />
-                  </p>
-                  {explain && <p className="mt-1 text-muted-foreground">{explain()}</p>}
-                  {!transaction && entry.transactionId && (
-                    <p className="mt-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="font-medium">{statementKinds[entry.kind]()}</p>
+                  <dl className="ms-auto space-y-1 text-end">
+                    {(posted || !held) && (
+                      <div>
+                        <dt className="sr-only">{m.economy_posted_change()}</dt>
+                        <dd>{delta(entry.postedDelta)}</dd>
+                      </div>
+                    )}
+                    {held && (
+                      <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+                        <dt className="text-sm text-muted-foreground">{m.economy_held_change()}</dt>
+                        <dd>{delta(entry.heldDelta)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  {selected ? (
+                    <>
+                      {time}
+                      {reference}
+                    </>
+                  ) : entry.transactionId ? (
+                    <>
+                      {time}
                       <EconomyLink
                         href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
                       >
                         {m.economy_wallet_view_receipt()}
                       </EconomyLink>
-                    </p>
+                    </>
+                  ) : (
+                    <details>
+                      <NativeDisclosureSummary>
+                        {time}
+                        <span className="sr-only"> · {m.economy_statement_operation()}</span>
+                      </NativeDisclosureSummary>
+                      <div className="flex flex-wrap items-baseline gap-x-2 pt-1">
+                        <span>{m.economy_statement_operation()}</span>
+                        {reference}
+                      </div>
+                      {explain && <p className="pt-1">{explain()}</p>}
+                    </details>
+                  )}
+                  {related && (
+                    <EconomyLink href={walletStatementEntryHref(locale, balance.asset.id, related, after)}>
+                      {m.economy_related_operation()}
+                    </EconomyLink>
                   )}
                 </div>
-                <EconomyFacts
-                  entries={[
-                    [m.economy_posted_change(), formatEconomyAmount(locale, entry.postedDelta, balance.asset.scale)],
-                    [m.economy_held_change(), formatEconomyAmount(locale, entry.heldDelta, balance.asset.scale)],
-                    [m.economy_statement_operation(), <code>{entry.operationId}</code>],
-                    ...(related
-                      ? ([
-                          [
-                            m.economy_related_operation(),
-                            <EconomyLink href={walletStatementEntryHref(locale, balance.asset.id, related, after)}>
-                              <code>{related}</code>
-                            </EconomyLink>,
-                          ],
-                        ] as const)
-                      : []),
-                  ]}
-                />
+                {(selected || entry.transactionId) && explain && (
+                  <p className="text-sm text-muted-foreground">{explain()}</p>
+                )}
               </li>
             );
           })}
