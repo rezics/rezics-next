@@ -11,9 +11,12 @@ import type { LibraryLabelSummary } from './subject-labels.ts';
 /** A label and its revision come from the same viewer-bound result. Never match a name implicitly. */
 export function ExistingLabelPicker({
   selectedId,
+  selectedLabel,
   onChange,
 }: {
   selectedId: string;
+  /** When the caller keeps its own versioned choice, null explicitly retires the last local result. */
+  selectedLabel?: Pick<LibraryLabelSummary, 'id' | 'name'> | null;
   onChange: (item: LibraryLabelSummary | null) => void;
 }) {
   const id = useId();
@@ -61,11 +64,12 @@ export function ExistingLabelPicker({
       if (!controller.signal.aborted) setLoading(false);
     }
   }
+  const picked = selectedLabel === undefined ? (known ? selection : null) : selectedLabel;
   if (selectedId)
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="wrap-anywhere">
-          {known && selection?.id === selectedId ? selection.name : <ResourceIdentifier value={selectedId} />}
+          {picked?.id === selectedId && picked.name ? picked.name : <ResourceIdentifier value={selectedId} />}
         </span>
         <Button
           type="button"

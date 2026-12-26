@@ -541,7 +541,9 @@ test('preview does not apply, explicit replacement and exact uncertain retry kee
   await click(m.library_anilist_save_review());
   expect(reviews[1]).toMatchObject({ replace: true, fields: ['status'], subjectId: subject });
   await click(m.library_anilist_continue_confirm());
-  expect(host.textContent).toContain(subject);
+  expect(
+    host.querySelector('[data-anilist-stage="confirm"] [data-import-chosen-target] a')?.getAttribute('href'),
+  ).toContain(subject);
   expect(host.textContent).toContain(m.library_anilist_confirm_replace());
   await clickLabel(m.library_import_source_privacy_confirm());
   await clickLabel(m.library_import_source_timestamps_confirm());

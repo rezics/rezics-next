@@ -1,3 +1,4 @@
+import type { LibraryLabelSummary } from '../subject-labels';
 import { ExistingLabelPicker } from '../existing-label-picker';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
@@ -12,17 +13,36 @@ import { useMalImportPort } from './port';
 import { ImportAction } from '../../features/import-review/controls';
 import { Input } from '@rezics/ui/shadcn/input';
 
+export type PickedLabel = Pick<LibraryLabelSummary, 'id' | 'name' | 'revision'>;
+
+function pickedLabel(target: MalLabelSelection['target'], picked: readonly PickedLabel[]) {
+  if ('name' in target) return null;
+  return picked.find((item) => item.id === target.labelId && item.revision === target.revision) ?? null;
+}
+
+/** Keep only names attached to the current draft's exact, revisioned label choices. */
+export function retainedLabelNames(labels: MalLabelSelection[], picked: readonly PickedLabel[]) {
+  const names = new Map<string, PickedLabel>();
+  for (const { target } of labels) {
+    const name = pickedLabel(target, picked);
+    if (name) names.set(name.id, name);
+  }
+  return [...names.values()];
+}
+
 /** Render only the native evidence projection. Never tokenize a display value or XML here. */
 export function MalLabelsReview({
   row,
   labels,
+  picked = [],
   disabled,
   onChange,
 }: {
   row: MalPreviewRow;
   labels: MalLabelSelection[] | undefined;
+  picked?: PickedLabel[] | undefined;
   disabled: boolean;
-  onChange: (labels: MalLabelSelection[]) => void;
+  onChange: (labels: MalLabelSelection[], chosen?: PickedLabel) => void;
 }) {
   const evidence = row.tagEvidence;
   const base = useId();
@@ -69,25 +89,31 @@ export function MalLabelsReview({
             {selected ? (
               <LabelTarget
                 selection={selected}
-                onChange={(selection) =>
-                  onChange((labels ?? []).map((s) => (s.value === selection.value ? selection : s)))
+                picked={pickedLabel(selected.target, picked)}
+                onChange={(selection, chosen) =>
+                  onChange(
+                    (labels ?? []).map((s) => (s.value === selection.value ? selection : s)),
+                    chosen,
+                  )
                 }
               />
             ) : null}
           </div>
         );
       })}
-      <MalReviewedLabels review={row.review?.labels} />
+      <MalReviewedLabels review={row.review?.labels} picked={picked} />
     </fieldset>
   );
 }
 
 function LabelTarget({
   selection,
+  picked,
   onChange,
 }: {
   selection: MalLabelSelection;
-  onChange: (s: MalLabelSelection) => void;
+  picked: PickedLabel | null;
+  onChange: (s: MalLabelSelection, chosen?: PickedLabel) => void;
 }) {
   const id = useId();
   const target = selection.target;
@@ -136,11 +162,15 @@ function LabelTarget({
       ) : (
         <ExistingLabelPicker
           selectedId={target.labelId}
+          selectedLabel={picked}
           onChange={(label) =>
-            onChange({
-              ...selection,
-              target: label ? { labelId: label.id, revision: label.revision } : { labelId: '', revision: 1 },
-            })
+            onChange(
+              {
+                ...selection,
+                target: label ? { labelId: label.id, revision: label.revision } : { labelId: '', revision: 1 },
+              },
+              label ? { id: label.id, name: label.name, revision: label.revision } : undefined,
+            )
           }
         />
       )}
@@ -148,8 +178,17 @@ function LabelTarget({
   );
 }
 
-export function MalReviewedLabels({ review }: { review: MalLabelReview | undefined }) {
+export function MalReviewedLabels({
+  review,
+  picked = [],
+}: {
+  review: MalLabelReview | undefined;
+  picked?: PickedLabel[] | undefined;
+}) {
   if (!review) return null;
+  const peers = review.selections.flatMap(({ target }) =>
+    target && 'labelId' in target && !pickedLabel(target, picked)?.name ? [target.labelId] : [],
+  );
   return (
     <ul className="h-auto space-y-2 [overflow-wrap:anywhere]" aria-label={m.library_mal_label_adoption()}>
       {review.selections.map((selection) => (
@@ -159,11 +198,15 @@ export function MalReviewedLabels({ review }: { review: MalLabelReview | undefin
           {selection.reason ? ` · ${selection.reason}` : null}
           {selection.target ? (
             <p>
-              {'name' in selection.target ? (
-                selection.target.name
-              ) : (
-                <ResourceIdentifier value={selection.target.labelId} />
-              )}
+              {'name' in selection.target
+                ? selection.target.name
+                : pickedLabel(selection.target, picked)?.name || (
+                    <ResourceIdentifier
+                      label={m.library_mal_label_target()}
+                      value={selection.target.labelId}
+                      peers={peers}
+                    />
+                  )}
             </p>
           ) : null}
         </li>
@@ -204,6 +247,7 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
       if (request === epoch.current) setBusy(false);
     }
   }
+  const missingNames = current?.filter((item) => !item.name).map((item) => item.labelId);
   return (
     <section
       className="h-auto mt-3 space-y-2 border-t pt-3 [overflow-wrap:anywhere]"
@@ -221,7 +265,15 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
           {!current.length ? <p>{m.library_mal_label_none()}</p> : null}
           <ul>
             {current.map((assignment) => (
-              <li key={assignment.id}>{assignment.name || <ResourceIdentifier value={assignment.labelId} />}</li>
+              <li key={assignment.id}>
+                {assignment.name || (
+                  <ResourceIdentifier
+                    label={m.library_mal_label_target()}
+                    peers={missingNames}
+                    value={assignment.labelId}
+                  />
+                )}
+              </li>
             ))}
           </ul>
         </>

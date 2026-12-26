@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
@@ -65,7 +66,12 @@ export function BangumiConfirmPage({
             />
             <ImportDetails>
               {row.scoreReview?.native.questionId ? (
-                <p>{m.library_bangumi_score_question_id({ id: row.scoreReview.native.questionId })}</p>
+                <dl>
+                  <IdentifierDetail
+                    label={m.library_bangumi_score_question_id()}
+                    value={row.scoreReview.native.questionId}
+                  />
+                </dl>
               ) : null}
               <ImportSourceEvidence preview={row.sourcePreview} />
             </ImportDetails>

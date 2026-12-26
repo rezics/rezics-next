@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -39,7 +39,7 @@ export function AniListLabelAdoption({
   const id = useId();
   const [query, setQuery] = useState('');
   const [targets, setTargets] = useState<Extract<AniListLabelTargetsResult, { kind: 'label-targets' }> | null>(null);
-  const [labelNames, remember] = useState(new Map<string, string>());
+  const [labelNames, remember] = useState(new Map<string, { name: string; revision: number }>());
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [failedSearch, setFailedSearch] = useState<{ query: string; cursor?: string } | null>(null);
@@ -72,6 +72,18 @@ export function AniListLabelAdoption({
   const evidence = row.labelEvidence!;
   const selections = labels.selections;
   const reviewed = labels.review;
+  function reviewedName(label: { id: string; revision: number }) {
+    const known = labelNames.get(label.id);
+    return known?.revision === label.revision ? known.name : undefined;
+  }
+  const unnamed = [
+    ...selections.flatMap(({ target }) =>
+      'labelId' in target && !labelNames.get(target.labelId)?.name ? [target.labelId] : [],
+    ),
+    ...(reviewed?.items.flatMap(({ target }) =>
+      'label' in target && !reviewedName(target.label) ? [target.label.id] : [],
+    ) ?? []),
+  ];
   const unfinished = Object.values(row.labelWork ?? {}).some(
     (work) =>
       (work.createStarted || work.assignStarted) &&
@@ -111,7 +123,7 @@ export function AniListLabelAdoption({
         setTargets(response);
         remember((previous) => {
           const names = new Map(previous);
-          for (const item of response.labels) names.set(item.id, item.name);
+          for (const item of response.labels) names.set(item.id, { name: item.name, revision: item.revision });
           return names;
         });
         setSearchFailed(false);
@@ -231,7 +243,12 @@ export function AniListLabelAdoption({
               const labelTargetOptions = [
                 { value: 'new', label: m.library_anilist_labels_new() },
                 ...(targetLabelId && !targets?.labels.some((item) => item.id === targetLabelId)
-                  ? [{ value: targetLabelId, label: labelNames.get(targetLabelId) || shortenIdentifier(targetLabelId) }]
+                  ? [
+                      {
+                        value: targetLabelId,
+                        label: labelNames.get(targetLabelId)?.name || shortenIdentifier(targetLabelId, unnamed),
+                      },
+                    ]
                   : []),
                 ...(targets?.labels ?? []).map((label) => ({
                   value: label.id,
@@ -247,8 +264,11 @@ export function AniListLabelAdoption({
                   <p>{value.value}</p>
                   <ImportDetails>
                     <p>
-                      {value.key} · {value.origin} · {String(value.member)}
+                      {value.origin} · {String(value.member)}
                     </p>
+                    <dl>
+                      <IdentifierDetail label={m.library_anilist_labels_membership()} value={value.key} />
+                    </dl>
                   </ImportDetails>
                   {selectable ? (
                     <>
@@ -322,9 +342,10 @@ export function AniListLabelAdoption({
           <h4 className="font-medium">{m.library_anilist_labels_reviewed()}</h4>
           <ImportTarget target={reviewed.subjectId} />
           <ImportDetails>
-            <p>
-              {reviewed.subjectId} · {reviewed.id}
-            </p>
+            <dl className="space-y-2">
+              <IdentifierDetail label={m.library_import_target()} value={reviewed.subjectId} />
+              <IdentifierDetail label={m.library_import_review_reference()} value={reviewed.id} />
+            </dl>
           </ImportDetails>
           <ol className="space-y-2">
             {reviewed.items.map((item) => (
@@ -334,7 +355,13 @@ export function AniListLabelAdoption({
                 </p>
                 <p>
                   {'label' in item.target
-                    ? labelNames.get(item.target.label.id) || <ResourceIdentifier value={item.target.label.id} />
+                    ? reviewedName(item.target.label) || (
+                        <ResourceIdentifier
+                          label={m.library_anilist_labels_native_label()}
+                          value={item.target.label.id}
+                          peers={unnamed}
+                        />
+                      )
                     : item.target.name}
                 </p>
               </li>
