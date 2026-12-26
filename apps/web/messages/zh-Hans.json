@@ -10474,7 +10474,7 @@
   "literary_edition_compare_unavailable": "暂时无法查看此版本的比较资料。",
   "literary_edition_reading": "阅读选项",
   "literary_edition_unconfirmed": "暂时无法确认此版本能否在线阅读。",
-  "literary_grain": "请把各个版本分开。ISBN 和页数属于版本。作品字数是编辑上的主张，并不能证明每个字都已统计。",
+  "literary_grain": "请把各个版本分开。ISBN 和页数属于版本。作品的词数来自编目记录。",
   "literary_grain_direction_forward": "向外",
   "literary_grain_direction_inverse": "向内",
   "literary_grain_editions": "版本关系列表",
