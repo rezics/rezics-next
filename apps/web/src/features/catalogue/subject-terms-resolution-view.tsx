@@ -6,6 +6,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
+import { IdentifierDetail } from '../../resource-identifier';
+import { ResourceDetails } from '../../resource-details';
 import { languageName } from '../../subject/language';
 import type { TermEdit, TermField, TermsPatch } from './subject-terms';
 import {
@@ -307,9 +309,14 @@ export function TermsConflictResolution({
           {patchRows.length === 0 ? (
             <p role="status">{m.rwtermsresolve_unchanged({}, options)}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {m.catalogue_terms_review_help({ revision: String(revision), etag }, options)}
-            </p>
+            <div className="flex min-w-0 items-center gap-x-2 text-sm text-muted-foreground">
+              <p>{m.catalogue_terms_review_help({ revision: String(revision) }, options)}</p>
+              <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
+                <dl>
+                  <IdentifierDetail label="ETag" value={etag} locale={locale} />
+                </dl>
+              </ResourceDetails>
+            </div>
           )}
           <dl className="flex min-w-0 flex-col gap-2 text-sm">
             {patchRows.map((row) => (
@@ -341,9 +348,7 @@ function termPatchRows(patch: TermsPatch, fieldLabel: (field: TermField) => stri
   return (['labels', 'descriptions', 'aliases'] as const).flatMap((field) =>
     Object.entries(patch[field] ?? {}).map(([language, value]) => {
       const presence: TermPresence =
-        value === null || (Array.isArray(value) && value.length === 0)
-          ? { present: false }
-          : { present: true, value };
+        value === null || (Array.isArray(value) && value.length === 0) ? { present: false } : { present: true, value };
       return { key: resolutionKey(language, field), language, field: fieldLabel(field), presence };
     }),
   );

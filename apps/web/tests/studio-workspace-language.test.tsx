@@ -463,8 +463,6 @@ test('native composer completion clears operands even when completion wording di
   try {
     await v.click(workbenchCopy.ja.newDraft);
     const field = (name: string) => getByRole(v.host, 'textbox', { name, exact: true }) as HTMLInputElement;
-    await act(async () => (v.host.querySelector('.studio-native-create details summary') as HTMLElement).click());
-    await v.change(field(m.studio_account_board()), 'board');
     await v.change(field(m.studio_account_title()), 'Created <原稿>');
     await act(async () => {
       const editor = getByRole(v.host, 'textbox', { name: m.studio_account_body() });
@@ -475,19 +473,15 @@ test('native composer completion clears operands even when completion wording di
       (v.host.querySelector('.studio-native-create details:last-of-type summary') as HTMLElement).click();
     });
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
-    await v.change(field(m.own_drafts_subjects()), 'subject');
     await v.change(field(m.own_drafts_media()), 'media');
     await v.click(m.studio_account_create());
     await waitFor(() => expect(v.title().value).toBe('Created <原稿>'));
     expect(v.host.textContent).toContain('Different safe receipt text');
     await v.click(workbenchCopy.ja.newDraft);
-    for (const name of [
-      m.studio_account_board(),
-      m.studio_account_title(),
-      m.own_drafts_subjects(),
-      m.own_drafts_media(),
-    ])
-      expect(field(name).value).toBe('');
+    expect(getByRole(v.host, 'group', { name: m.studio_account_review_destination() }).textContent).toContain(
+      m.ctxw_global(),
+    );
+    for (const name of [m.studio_account_title(), m.own_drafts_media()]) expect(field(name).value).toBe('');
     expect(getByRole(v.host, 'textbox', { name: m.studio_account_body() }).textContent).toBe('');
     expect(f.port.createNativeDraft).toHaveBeenCalledTimes(1);
   } finally {

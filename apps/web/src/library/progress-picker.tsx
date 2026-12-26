@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { searchSubjectChoices } from '../subject/choice-search';
+import { pollSubjectLookup } from '../threads/community-poll-subject';
 import { pickText } from '@rezics/composition';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverOf, coverSubject } from '../media/summary';
@@ -29,6 +31,11 @@ async function search(text: string, signal: AbortSignal, isCurrent: () => boolea
     if (signal.aborted || !isCurrent()) throw new Error('Progress choice search retired');
   };
   check();
+  if (pollSubjectLookup(text, location.origin).kind !== 'name') {
+    const exact = await searchSubjectChoices(text, signal);
+    check();
+    return exact.map((subject) => ({ ...subject, ...(subject.types[0] ? { type: subject.types[0] } : {}) }));
+  }
   const locale = getLocale();
   const response = await fetch(pickerSuggestionHref(text, locale), { signal });
   check();

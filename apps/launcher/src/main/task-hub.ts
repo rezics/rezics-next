@@ -123,30 +123,35 @@ export class TaskHub {
   private record(task: LocalTask) {
     task.updatedAt = Date.now();
     const done = !activeTask(task);
-    if (done) {
-      this.pending.delete(task.id);
+    if (done) this.pending.delete(task.id);
+    // Each picker, review and recheck can produce a read. Keep failures and interruptions
+    // actionable without letting routine reads displace installations and backups.
+    const keep = task.kind !== 'mod-verify' || task.state !== 'completed';
+    if (done && keep) {
       this.history.unshift(task);
       this.history.length = Math.min(this.history.length, maxHistory);
     }
     if (this.persistent) {
       try {
-        this.db
-          ?.prepare('INSERT OR REPLACE INTO tasks VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(
-            task.id,
-            task.kind,
-            task.instanceId ?? null,
-            task.state,
-            task.updatedAt,
-            task.progress?.completed ?? null,
-            task.progress?.total ?? null,
-          );
-        if (done) this.trim();
+        if (!keep) this.db?.prepare('DELETE FROM tasks WHERE id=?').run(task.id);
+        else
+          this.db
+            ?.prepare('INSERT OR REPLACE INTO tasks VALUES (?, ?, ?, ?, ?, ?, ?)')
+            .run(
+              task.id,
+              task.kind,
+              task.instanceId ?? null,
+              task.state,
+              task.updatedAt,
+              task.progress?.completed ?? null,
+              task.progress?.total ?? null,
+            );
+        if (done && keep) this.trim();
       } catch {
         this.persistent = false;
       }
     }
-    this.publish(done ? task : undefined);
+    this.publish(done && keep ? task : undefined);
   }
 
   dismiss(id: string) {

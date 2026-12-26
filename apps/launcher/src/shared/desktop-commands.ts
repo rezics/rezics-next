@@ -1,3 +1,4 @@
+import { manualModCommands } from './manual-mods';
 import { bundledPluginManifests, type BundledPluginId } from '@rezics/launcher-contract';
 import { deviceCommands } from './rezics-device';
 import type { DesktopApi, DesktopRpc } from './desktop';
@@ -13,6 +14,10 @@ export const hostDesktopCommands = [
   'searchInstallPlatforms',
   'scanGameFolder',
   'scanSteamCovers',
+  'readSteamAccounts',
+  'previewSteamShortcut',
+  'applySteamShortcut',
+  'discardSteamShortcut',
   ...deviceCommands,
   'beginRezicsShelf',
   'finishRezicsShelf',
@@ -32,6 +37,7 @@ export const hostDesktopCommands = [
   'listWorkbenchExtensions',
   'listExtensionActivity',
   'clearExtensionActivity',
+  'copyExtensionDiagnostic',
   'chooseWorkbenchExtension',
   'previewGitHubExtension',
   'installWorkbenchExtension',
@@ -69,6 +75,7 @@ export const hostDesktopCommands = [
   'setGameAtlas',
   'openGameAtlas',
   'discoverGameAtlases',
+  ...manualModCommands,
   'readTasks',
   'cancelTask',
   'retryTask',

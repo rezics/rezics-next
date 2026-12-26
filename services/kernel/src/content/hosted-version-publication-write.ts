@@ -491,11 +491,13 @@ async function exactPublicationSnapshot(
   client: CommandTransaction,
   catalogueId: string,
   selection: HostedPointSelection,
+  gamebookEntryId: string | null,
 ): Promise<HostedVersionSnapshot> {
   const resolved = await resolveHostedVersionRevision(client, catalogueId, selection.expectedPublicationId);
   if (
     resolved.kind === 'missing' ||
     resolved.revisionKind !== 'publication' ||
+    resolved.gamebookEntryId !== gamebookEntryId ||
     resolved.snapshot.generationKind !== 'candidate'
   ) {
     throw new HostedVersionPublicationWriteError('stale-publication');
@@ -583,6 +585,7 @@ export type HostedVersionPublicationPointCommitInput = Readonly<{
   recordedTransactionId: string;
   recordedAt: string;
   selection: HostedPointSelection;
+  gamebookEntryId?: string | null;
 }>;
 
 export type HostedVersionPublicationPointCommit = Readonly<{
@@ -598,7 +601,12 @@ export async function commitHostedVersionPublicationPoint(
   const selected = input.selection.kind === 'publishChapter' ? input.selection.chapter : input.selection.draftChapter;
   if (selected.kind !== 'chapter') throw new InvalidHostedStructureError();
   validateHostedTarget(selected.target, input.catalogueId);
-  const snapshot = await exactPublicationSnapshot(client, input.catalogueId, input.selection);
+  const snapshot = await exactPublicationSnapshot(
+    client,
+    input.catalogueId,
+    input.selection,
+    input.gamebookEntryId ?? null,
+  );
   const write = createHostedVersionWrite<StoredPublicationValue>(client, snapshot);
   const port = nativePublicationPort(client, snapshot, input.selection, write);
   const plan = await writeHostedVersionPublicationPoint(input.selection, port);
@@ -616,6 +624,7 @@ export async function commitHostedVersionPublicationPoint(
       },
       expectedDraftRevisionId: input.selection.expectedRevisionId,
       expectedPublicationId: input.selection.expectedPublicationId,
+      gamebookEntryId: input.gamebookEntryId ?? null,
       recordedTransactionId: input.recordedTransactionId,
       recordedAt: input.recordedAt,
     });

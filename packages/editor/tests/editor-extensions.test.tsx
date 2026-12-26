@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { undo } from '@tiptap/pm/history';
-import { TextSelection } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/core';
 import { act, createContext, useContext } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -38,6 +38,7 @@ test('one prepared operation replaces selected text with all reviewed blocks and
   const { editor } = fixture;
   fixture.select(TextSelection.create(editor.state.doc, 3, 11));
   const original = fixture.snapshot();
+  expect(prepareBlockInsertion(editor, current, null, { rootCaret: true })).toBeNull();
   const insert = prepareBlockInsertion(editor, current)!;
   const before = fixture.transactionCount;
   const blocks = fromPlainText('First\nSecond', 'blocks');
@@ -103,6 +104,29 @@ test('insert at the caret, revise only the selected occurrence, and undo each ch
   expect(editor.state.doc.textContent).toBe('AB');
 });
 
+test('moving an unchanged extension keeps the live view editable and undo restores both moves and edits', () => {
+  const fixture = editorStateFixture(fromPlainText('First\nLast', 'blocks').doc);
+  const { editor } = fixture;
+  const lastId = editor.state.doc.lastChild!.attrs.id;
+  expect(insertExtension(editor, board, current)).toBe(true);
+  const initial = fixture.snapshot();
+  const { node } = nodePositions(editor, 'extensionBlock')[0]!;
+  // ProseMirror can move an equal node view, keeping its original node reference.
+  const getPos = () => nodePositions(editor, 'extensionBlock')[0]?.pos;
+  const controls = extensionControls({ editor, node, getPos }, current);
+  expect(controls.update(board.payload, board.fallback, 'removed')).toBe(false);
+  expect(controls.update(board.payload, board.fallback, lastId)).toBe(true);
+  expect(controls.snapshot()?.doc.content!.at(-1)?.attrs?.id).toBe(node.attrs.id);
+  const moved = fixture.snapshot();
+  expect(controls.update({ entries: ['b'] }, 'Revised', null)).toBe(true);
+  expect(fixture.snapshot().doc.content![0]?.attrs).toMatchObject({ id: node.attrs.id, fallback: 'Revised' });
+  expect(controls.remove()).toBe(false);
+  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+  expect(fixture.snapshot()).toEqual(moved);
+  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+  expect(fixture.snapshot()).toEqual(initial);
+});
+
 test('inline atoms in table cells keep their payload and the reader honors context, unknown versions and spoilers', () => {
   const fixture = editorStateFixture({
     type: 'doc',
@@ -139,6 +163,7 @@ test('inline atoms in table cells keep their payload and the reader honors conte
   });
   const { editor } = fixture;
   fixture.select(TextSelection.create(editor.state.doc, 4));
+  expect(prepareBlockInsertion(editor, current, null, { rootCaret: true })).toBeNull();
   expect(insertExtension(editor, item, current)).toBe(true);
   expect(nodePositions(editor, 'extensionInline')[0]!.node.attrs.payload).toEqual(item.payload);
   const before = editor.state.doc;
@@ -197,6 +222,10 @@ test('unfocused compact tools inherit host context and stale node views cannot c
     expect(host.querySelector('[data-hosted]')!.textContent).toBe('Ranking');
     const { editor } = host.querySelector('.tiptap') as HTMLElement & { editor: Editor };
     expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
+    await act(async () => {
+      editor.registerPlugin(new Plugin({}));
+    });
+    expect(controls.snapshot()?.doc.content?.[0]?.attrs?.fallback).toBe('Ranking');
     const stale = controls;
     const staleTools = tools;
     await act(async () => root.render(render('second')));

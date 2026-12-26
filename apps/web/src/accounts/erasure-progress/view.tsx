@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { AccountReference } from '../intervention-identity';
 import { ResourceDetails } from '../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -194,10 +195,7 @@ export function ErasureProgressView({
               </div>
               <ResourceDetails label={m.erasure_details()}>
                 <dl className="mt-4 grid gap-2">
-                  <div className="grid gap-1">
-                    <dt className="font-medium">{m.erasure_account()}</dt>
-                    <dd className="break-all font-mono text-sm">{value.accountId}</dd>
-                  </div>
+                  <IdentifierDetail label={m.erasure_account()} value={value.accountId} />
                   {value.pendingParticipants.length ? (
                     <div className="grid gap-1">
                       <dt className="font-medium">{m.erasure_participant_identifiers()}</dt>

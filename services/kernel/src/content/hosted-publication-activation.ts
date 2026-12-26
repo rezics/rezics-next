@@ -116,6 +116,7 @@ type CandidateRow = QueryResultRow & {
   owner_epoch: string;
   status: string;
   stage_status: string;
+  gamebook_entry_id: string | null;
   stage_expires_at: string;
   stage_expired: boolean;
   language_occurrence_count: string;
@@ -336,7 +337,7 @@ async function readCandidate(
          candidate.placement_count::text,candidate.chapter_count::text,candidate.source_revision_id,
          candidate.expected_head_revision_id,candidate.expected_publication_id,
          candidate.initiator_account_id,candidate.owner_epoch::text,candidate.status,
-         stage.status AS stage_status,stage.language_occurrence_count::text,stage.target_observation_count::text,
+         stage.status AS stage_status,stage.gamebook_entry_id,stage.language_occurrence_count::text,stage.target_observation_count::text,
          to_char(stage.expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stage_expires_at,
          (stage.expires_at<=$4::timestamptz) AS stage_expired
        FROM content.hosted_version_release_candidate candidate
@@ -651,6 +652,7 @@ function sameCandidate(left: CandidateRow, right: CandidateRow): boolean {
     left.owner_epoch === right.owner_epoch &&
     left.status === right.status &&
     left.stage_status === right.stage_status &&
+    left.gamebook_entry_id === right.gamebook_entry_id &&
     left.target_observation_count === right.target_observation_count &&
     left.language_occurrence_count === right.language_occurrence_count &&
     left.stage_expires_at === right.stage_expires_at &&
@@ -1041,6 +1043,7 @@ export function activateHostedPublicationCandidate(
         revisionId: row.activation_revision_id,
         revisionKind: 'publication',
         snapshot: activationSnapshot,
+        gamebookEntryId: candidate.gamebook_entry_id,
         recordedTransactionId: transactionId,
         recordedAt: authoritativeTimeValue(time),
         expectedDraftRevisionId: row.expected_head_revision_id,

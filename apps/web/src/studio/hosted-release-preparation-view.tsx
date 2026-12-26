@@ -6,6 +6,9 @@ import { m } from '../paraglide/messages.js';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseSelectionView } from './hosted-release-selection-view';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
+import { GamebookReleaseError } from './gamebook-release-view';
+import { PreparedGamebookField } from './hosted-release-gamebook';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import type { HostedReleasePreparationVisit } from './hosted-release-preparation';
 import { HostedReleaseActivationEntry, type HostedReleaseActivationBinding } from './hosted-release-activation-entry';
@@ -40,6 +43,17 @@ export function HostedReleasePreparationView({
   }, [visit, phase]);
   if (state.kind === 'ended') return <p role="alert">{state.reason === 'denied' ? copy.denied : copy.ended}</p>;
   const { progress, review, owner } = state;
+  const entryId = progress?.stage.gamebookEntryId;
+  const entryTitle = state.gamebook?.entryId === entryId ? state.gamebook?.title : undefined;
+  const gamebook = entryId ? (
+    <p className="wrap-anywhere">
+      {gamebookReleaseCopy[locale].entry} ·{' '}
+      <strong>
+        <bdi>{entryTitle ?? entryId}</bdi>
+      </strong>
+    </p>
+  ) : null;
+  const startDisabled = state.busy || (!!state.gamebook && !state.gamebook.entryId);
   if (activation && state.phase === 'prepared' && progress)
     return (
       <div className="studio-workspace mx-auto w-full max-w-4xl space-y-8 px-4 py-8">
@@ -49,6 +63,7 @@ export function HostedReleasePreparationView({
             {m.studio_root_append_return({}, { locale })}
           </a>
         </header>
+        {gamebook ?? <p>{gamebookReleaseCopy[locale].ordinary}</p>}
         <HostedReleaseActivationEntry {...activation} owner={owner} prepared={progress} locale={locale} />
       </div>
     );
@@ -160,6 +175,11 @@ export function HostedReleasePreparationView({
           ))}
         </dl>
       ) : null}
+      {state.phase === 'reviewed' && visit.canChooseEntry() ? (
+        <PreparedGamebookField visit={visit} state={state} locale={locale} />
+      ) : (
+        gamebook
+      )}
       <HostedReleaseSelectionView visit={visit} state={state} locale={locale} />
       <section className="space-y-4" aria-busy={state.busy}>
         {reviewing ? (
@@ -173,6 +193,13 @@ export function HostedReleasePreparationView({
             <span role={failure ? 'alert' : 'status'}>{state.busy || state.running ? copy.working : message}</span>
           </h2>
         )}
+        {state.error?.gamebook ? (
+          <GamebookReleaseError
+            locale={locale}
+            problem={state.error.gamebook}
+            title={(id) => (entryId === id ? entryTitle : undefined)}
+          />
+        ) : null}
         {state.error && !failure ? <p role="alert">{copy.unavailable}</p> : null}
         <div className="flex flex-wrap items-start gap-3">
           {state.phase === 'review' ? (
@@ -181,12 +208,12 @@ export function HostedReleasePreparationView({
             </Button>
           ) : null}
           {state.phase === 'reviewed' ? (
-            <Button className={control} disabled={state.busy} onClick={() => void visit.start()}>
+            <Button className={control} disabled={startDisabled} onClick={() => void visit.start()}>
               {copy.start}
             </Button>
           ) : null}
           {state.phase === 'reviewed' ? (
-            <Button className={control} disabled={state.busy} onClick={() => void visit.start('selection')}>
+            <Button className={control} disabled={startDisabled} onClick={() => void visit.start('selection')}>
               {selectionCopy.start}
             </Button>
           ) : null}
@@ -251,6 +278,12 @@ export function HostedReleasePreparationView({
               <>
                 <dt>{copy.catalogue}</dt>
                 <dd>{version.catalogueId}</dd>
+              </>
+            ) : null}
+            {entryId || state.gamebook?.entryId ? (
+              <>
+                <dt>{gamebookReleaseCopy[locale].entry}</dt>
+                <dd>{entryId ?? state.gamebook?.entryId}</dd>
               </>
             ) : null}
             {state.stageId ? (

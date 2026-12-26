@@ -19,6 +19,8 @@ const fixtures = {
   published: prepareManuscript('published'),
   release: prepareManuscript('release'),
   correction: prepareManuscript('correction'),
+  gamebook: prepareManuscript('gamebook'),
+  repeated: prepareManuscript('repeated-entry'),
   replaced: prepareManuscript('replaced'),
   endings: prepareManuscript('endings'),
   changed: prepareManuscript('changed-outline'),
@@ -270,6 +272,16 @@ export const PublishOpening: Story = {
 export const ChapterRelease: Story = {
   name: 'Review or withdraw a chapter release',
   render: () => <ManuscriptPage scenario="release" />,
+};
+
+export const GamebookRelease: Story = {
+  name: 'Choose where the Gamebook starts',
+  render: () => <ManuscriptPage scenario="gamebook" />,
+};
+
+export const RepeatedGamebookEntry: Story = {
+  name: 'Release a Gamebook starting in a reused chapter',
+  render: () => <ManuscriptPage scenario="repeated" />,
 };
 
 export const ChapterCorrection: Story = {

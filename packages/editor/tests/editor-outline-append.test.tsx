@@ -82,25 +82,27 @@ function verifyPlacement() {
     const restored = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
     expect(restored.doc.content).toEqual(beforeAppend.doc.content);
 
-    const choice: DocumentNode = {
+    const component: DocumentNode = {
       type: 'extensionBlock',
       attrs: {
-        id: 'choice-marker',
-        definition: 'narrata-choice',
+        id: 'example-marker',
+        definition: 'example.block',
         version: '1',
-        payload: { choicePointId: 'choice-point:0123456789abcdef0123456789abcdef' },
-        fallback: 'Interactive choice',
+        payload: { item: 'a' },
+        fallback: 'Survey',
       },
     };
-    expect(insert.current!(beforeAppend, [choice], 'original-paragraph')).toBe(false);
-    expect(insert.current!(restored, [choice], 'missing-paragraph')).toBe(false);
-    const inserted = await change(() => expect(insert.current!(restored, [choice], 'original-paragraph')).toBe(true));
+    expect(insert.current!(beforeAppend, [component], 'original-paragraph')).toBe(false);
+    expect(insert.current!(restored, [component], 'missing-paragraph')).toBe(false);
+    const inserted = await change(() =>
+      expect(insert.current!(restored, [component], 'original-paragraph')).toBe(true),
+    );
     expect(inserted.doc.content?.map((block) => block.attrs?.id)).toEqual([
       'original-paragraph',
-      'choice-marker',
+      'example-marker',
       'original-heading',
     ]);
-    expect(inserted.doc.content?.[1]).toMatchObject(choice);
+    expect(inserted.doc.content?.[1]).toMatchObject(component);
     const restoredAgain = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
     expect(restoredAgain.doc.content).toEqual(restored.doc.content);
   });

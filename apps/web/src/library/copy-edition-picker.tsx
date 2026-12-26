@@ -61,10 +61,12 @@ export function CopyEditionPicker({
   onQuery,
   required,
   valid,
+  mustChoose = false,
 }: {
   inputMarker?: `data-${string}` | undefined;
   required?: boolean | undefined;
   valid?: boolean;
+  mustChoose?: boolean;
   onQuery?: (query: string) => boolean;
   value: EntityPickerSubject | null;
   disabled: boolean;
@@ -183,7 +185,9 @@ export function CopyEditionPicker({
           aria-describedby={hintId}
           {...(inputMarker ? { [inputMarker]: true } : {})}
           required={required && !valid}
-          {...(onQuery && !valid ? { pattern: '^$', title: m.library_copy_edition_hint() } : {})}
+          {...((onQuery && !valid) || (mustChoose && !value)
+            ? { pattern: '^$', title: m.library_copy_edition_hint() }
+            : {})}
           {...(platform ? { pattern: '^$', title: m.library_copy_platform_hint() } : {})}
           showTrigger={false}
           className="w-full"

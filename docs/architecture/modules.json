@@ -196,6 +196,11 @@
       ]
     },
     {
+      "path": "packages/narrata/src",
+      "extensions": [".ts"],
+      "exclude": ["**/*.test.*"]
+    },
+    {
       "path": "packages/progress/src",
       "extensions": [".ts"],
       "exclude": ["**/*.test.*"]
@@ -533,6 +538,7 @@
         "kernel-rating",
         "kernel-search",
         "kernel-semantic",
+        "narrata",
         "operations",
         "operations-resource",
         "kernel-search-contract",
@@ -1233,6 +1239,7 @@
         "kernel-work-contract",
         "kernel-work-core",
         "kernel-zones",
+        "narrata",
         "operations",
         "operations-resource"
       ],
@@ -2176,6 +2183,7 @@
         "editor",
         "editor-preferences",
         "filter",
+        "narrata",
         "ui",
         "web-commerce",
         "web-content",
@@ -2581,6 +2589,15 @@
         "definitions"
       ],
       "capabilities": ["semantic-identity-participants", "semantic-domain"]
+    },
+    {
+      "id": "narrata",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["packages/narrata/src/**"],
+      "publicEntries": ["@rezics/narrata"],
+      "allowedDependencies": ["document"],
+      "capabilities": ["gamebook-execution"]
     },
     {
       "id": "progress-contract",

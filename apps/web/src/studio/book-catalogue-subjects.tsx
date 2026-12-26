@@ -1,3 +1,4 @@
+import { searchSubjectChoices } from '../subject/choice-search';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldTitle } from '@rezics/ui/shadcn/field';
@@ -5,7 +6,7 @@ import { useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
+import { contentSubjectPreset } from '../threads/content-subject-search';
 
 const subjectLimit = 128;
 
@@ -26,7 +27,16 @@ export function BookCatalogueSubjects({
   const [overLimit, setOverLimit] = useState(false);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
-  const selected = draft ?? subjectIds.map((id) => knownSubjects.get(id) ?? contentSubjectPreset(id, id));
+  const selected =
+    draft ??
+    subjectIds.map(
+      (id, index) =>
+        knownSubjects.get(id) ??
+        contentSubjectPreset(
+          id,
+          m.arc_author_subject_number({ number: (index + 1).toLocaleString(options.locale) }, options),
+        ),
+    );
   const selectedIds = selected.map((subject) => subject.id);
   const changed = selectedIds.length !== subjectIds.length || selectedIds.some((id, index) => id !== subjectIds[index]);
 
@@ -58,7 +68,7 @@ export function BookCatalogueSubjects({
       <EntityPicker
         multiple
         label={label}
-        search={searchContentSubjects}
+        search={searchSubjectChoices}
         src={coverSrc}
         value={selected}
         disabled={disabled || saving}
@@ -71,7 +81,13 @@ export function BookCatalogueSubjects({
       ) : null}
       {changed || saving ? (
         <div className="studio-action-row">
-          <Button className="ui-control" type="button" variant="outline" disabled={disabled || saving} onClick={() => void submit()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={disabled || saving}
+            onClick={() => void submit()}
+          >
             {saving ? m.studio_workspace_saving({}, options) : m.studio_book_catalogue_subjects_save({}, options)}
           </Button>
           <Button

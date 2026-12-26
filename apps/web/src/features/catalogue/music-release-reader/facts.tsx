@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ComponentProps } from 'react';
@@ -449,27 +450,15 @@ export function MusicReleaseOccurrenceFacts({
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         {stream.direction === 'forward' && origin}
         <dl className="mt-3 space-y-3 text-sm">
-          <div>
-            <dt className="text-muted-foreground">{m.music_release_edition({}, o)}</dt>
-            <dd>{page.identity.id}</dd>
-          </div>
+          <IdentifierDetail label={m.music_release_edition({}, o)} value={page.identity.id} locale={locale} />
           <div>
             <dt className="text-muted-foreground">{m.music_release_context({}, o)}</dt>
             <dd>{page.public.subject.context}</dd>
           </div>
-          <div>
-            <dt className="text-muted-foreground">{m.work_parts_holder({}, o)}</dt>
-            <dd>{row.holder}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{m.album_tracks_membership({}, o)}</dt>
-            <dd>{row.statementId}</dd>
-          </div>
+          <IdentifierDetail label={m.work_parts_holder({}, o)} value={row.holder} locale={locale} />
+          <IdentifierDetail label={m.album_tracks_membership({}, o)} value={row.statementId} locale={locale} />
           {summary ? (
-            <div>
-              <dt className="text-muted-foreground">{m.music_release_destination({}, o)}</dt>
-              <dd>{summary.id}</dd>
-            </div>
+            <IdentifierDetail label={m.music_release_destination({}, o)} value={summary.id} locale={locale} />
           ) : null}
           <div>
             <dt className="text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
@@ -477,15 +466,13 @@ export function MusicReleaseOccurrenceFacts({
           </div>
           {statement ? (
             <>
-              <div>
-                <dt className="text-muted-foreground">{m.music_release_pinned_release({}, o)}</dt>
-                <dd className="break-all">{statement.rezics.release}</dd>
-              </div>
+              <IdentifierDetail
+                label={m.music_release_pinned_release({}, o)}
+                value={statement.rezics.release}
+                locale={locale}
+              />
               {statement.rezics.release !== page.digest && (
-                <div>
-                  <dt className="text-muted-foreground">{m.music_release_current_release({}, o)}</dt>
-                  <dd className="break-all">{page.digest}</dd>
-                </div>
+                <IdentifierDetail label={m.music_release_current_release({}, o)} value={page.digest} locale={locale} />
               )}
               <div>
                 <dt className="text-muted-foreground">{m.music_release_rank({}, o)}</dt>

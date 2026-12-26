@@ -195,7 +195,7 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
       expect(result.document).toBeNull();
     }
 
-    async function prepare(expectedRevisionId: string) {
+    async function prepare(expectedRevisionId: string, gamebookEntryId?: string) {
       const stageId = id();
       const stage = `${path}/publicationPreparations/${stageId}`;
       let progress = await post<HostedPublicationPreparationProgress>(
@@ -205,6 +205,7 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
           expectedRevisionId,
           expectedPublicationId: null,
           mode: 'whole',
+          ...(gamebookEntryId ? { gamebookEntryId } : {}),
         },
         { status: 202 },
       );

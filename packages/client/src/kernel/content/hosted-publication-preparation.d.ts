@@ -30,6 +30,7 @@ export declare function startHostedPublicationPreparation(deps: HostedPublicatio
     expectedRevisionId: string;
     expectedPublicationId: string | null;
     mode: 'whole' | 'selection';
+    gamebookEntryId?: string;
 }>, context: HostedCommandContext): Promise<CommandOutcome<Readonly<{
     catalogueId: string;
     stageId: string;

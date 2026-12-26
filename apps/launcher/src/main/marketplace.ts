@@ -9,7 +9,7 @@ import { marketplaceExamples } from '../shared/marketplace';
 const link =
   /^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/(?!\.{1,2}(?:\/|$))[a-zA-Z0-9_.-]{1,100}(?:\/releases\/download\/v?\d{1,9}\.\d{1,9}\.\d{1,9}\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,191}\.rezext)?$/u;
 
-async function copy(value: string) {
+export async function writeClipboardText(value: string) {
   const { clipboard } = await import('electron');
   clipboard.writeText(value);
 }
@@ -18,7 +18,7 @@ export function marketplaceRpc(
   preview: (source: ExtensionSource, epoch: number) => Promise<ExtensionReview>,
   generation: () => number,
   directory = tmpdir(),
-  writeClipboard = copy,
+  writeClipboard = writeClipboardText,
 ) {
   let current: AbortController | undefined;
   // Keep only the allowlisted examples requested in this window. Installation rereads the reviewed bytes.

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -169,10 +170,14 @@ export const accountIdentityAndSafety: Story = {
           continuation.getBoundingClientRect().top,
         );
         const summary = () =>
-          region.querySelector<HTMLButtonElement>(`[data-details-label="${m.lifecycle_account_id()}"] button`)!;
+          region.querySelector<HTMLButtonElement>(`[data-details-label="${m.lifecycle_identity_details()}"] button`)!;
         await expect(account.queryByDisplayValue(accountId)).toBeNull();
-        const details = await openResourceDetails(region, m.lifecycle_account_id());
-        await expect(details.getByRole('textbox', { name: m.rm_admit_my_account_id() })).toHaveValue(accountId);
+        const details = await openResourceDetails(region, m.lifecycle_identity_details());
+        await expect(
+          details.getByRole('button', {
+            name: (label) => label.startsWith(m.resource_id_copy()) && label.endsWith(accountId),
+          }),
+        ).toBeVisible();
         await userEvent.keyboard('{Escape}');
         await waitFor(() => expect(summary()).toHaveFocus());
 
@@ -253,7 +258,7 @@ export const accountIdentityAndSafety: Story = {
         await expect(security).toBeVisible();
         await expect(signOut).toBeEnabled();
         await expect(region).not.toHaveTextContent(`@${handle}`);
-        await expect(account.getByText(`…${accountId.slice(-8)}`)).toBeVisible();
+        await expect(account.getByText(shortenIdentifier(accountId))).toBeVisible();
         await expect(account.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
         releaseRead!();
         await account.findByText(m.settings_account_rename_failed());

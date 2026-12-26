@@ -167,6 +167,28 @@ async function marketOperations(token: string, accountId: string) {
   return account?.viewerActions?.flatMap((action: { operations: string[] }) => action.operations) ?? [];
 }
 
+test('asset choices are bounded by the market book and transferability, independent of any wallet balance', async () => {
+  const alternate = `choices:${crypto.randomUUID()}`;
+  const terms = createNativeEconomyLedger(db.pool, alternate);
+  const kernel = mount(marketFor({ bookId: alternate, itemHomeId }).port);
+  for (const asset of [
+    { id: 'a-credit', scale: 2, transferable: true },
+    { id: 'b-locked', scale: 1, transferable: false },
+    { id: 'c-points', scale: 0, transferable: true },
+  ])
+    await terms.provisionAsset(asset);
+  const path = `${base}/payment-assets?limit=1`;
+  const reader = await signer(viewer, ['market:read']);
+  expect((await request(path, await signer(viewer, ['market:list']), undefined, kernel)).status).toBe(403);
+  const first = await request(path, reader, undefined, kernel);
+  expect(first.headers.get('cache-control')).toBe('private, no-store');
+  expect(await first.json()).toEqual({ assets: [{ assetId: 'a-credit', scale: 2 }], next: 'a-credit' });
+  expect(await (await request(path + '&after=a-credit', reader, undefined, kernel)).json()).toEqual({
+    assets: [{ assetId: 'c-points', scale: 0 }],
+    next: null,
+  });
+});
+
 test('private market trades a separately eligible published release and recovers its native item delivery', async () => {
   const sellerToken = await signer(seller, marketScope);
   const buyerToken = await signer(buyer, marketScope);
@@ -226,7 +248,10 @@ test('private market trades a separately eligible published release and recovers
   eligibleItem = registration.itemId;
 
   const paths = Object.entries(openApiDocument(app).paths).filter(([path]) => path.startsWith(`${base}/`));
-  expect(paths).toHaveLength(7);
+  expect(openApiDocument(app).paths[`${base}/payment-assets`]?.get).toMatchObject({
+    operationId: 'market.read_payment_assets',
+    'x-action': 'market:read',
+  });
   expect(openApiDocument(app).paths[`${base}/items/{itemId}`]?.get).toMatchObject({
     operationId: 'market.read_owned_item',
     'x-action': 'market:read',
@@ -236,7 +261,15 @@ test('private market trades a separately eligible published release and recovers
       expect(entry).toMatchObject({ 'x-exposure': 'gate:economy', security: [{ bearerAuth: [] }] });
     }
   const ownedPath = itemPath(registration.itemId);
-  const unreserved = { itemId: registration.itemId, generation: '1', marketable: true, reserved: false, listing: null };
+  const itemName = `${release.packageId} · ${release.releaseId}`;
+  const unreserved = {
+    itemId: registration.itemId,
+    itemName,
+    generation: '1',
+    marketable: true,
+    reserved: false,
+    listing: null,
+  };
   const owned = await request(ownedPath, readOnly);
   expect(owned.status).toBe(200);
   expect(owned.headers.get('cache-control')).toBe('private, no-store');
@@ -392,6 +425,9 @@ test('private market trades a separately eligible published release and recovers
   const receipt = {
     tradeId,
     listingId,
+    itemId: registration.itemId,
+    itemName,
+    scale: 0,
     status: 'completed',
     assetId,
     amount: price,
@@ -461,6 +497,7 @@ test('participants page private receipts by exact start time and trade ID within
   ] as const;
   const otherHome = `other-items:${crypto.randomUUID()}`;
   const otherBook = `other-market:${crypto.randomUUID()}`;
+  await createNativeEconomyLedger(db.pool, otherBook).provisionAsset({ id: assetId, scale: 3, transferable: true });
   const seed = (tradeId: string, startedAt: bigint, overrides: Partial<Parameters<typeof retainedTrade>[0]> = {}) =>
     retainedTrade({
       bookId,
@@ -484,6 +521,9 @@ test('participants page private receipts by exact start time and trade ID within
   const expected = fixtures.map(([digit, startedAt, status]) => ({
     tradeId: digit.repeat(64),
     listingId: digit.repeat(64),
+    itemId: `item-${digit.repeat(16)}`,
+    itemName: `item-${digit.repeat(16)}`,
+    scale: 0,
     startedAt: startedAt.toString(),
     status,
     amount: price,
@@ -589,6 +629,7 @@ test('an owner reads exact market eligibility and a hold without learning anothe
   expect(await native.custody.register({ itemId, holderId: seller, marketable: false })).toMatchObject({ kind: 'ok' });
   expect(await (await request(itemPath(itemId), token)).json()).toEqual({
     itemId,
+    itemName: itemId,
     generation: '1',
     marketable: false,
     reserved: false,
@@ -608,7 +649,14 @@ test('an owner reads exact market eligibility and a hold without learning anothe
       protectedUntil: BigInt(Date.now()) + 60_000n,
     }),
   ).toMatchObject({ kind: 'ok' });
-  const owned = { itemId: otherItem, generation: '1', marketable: true, reserved: true, listing: null };
+  const owned = {
+    itemId: otherItem,
+    itemName: otherItem,
+    generation: '1',
+    marketable: true,
+    reserved: true,
+    listing: null,
+  };
   expect(await (await request(itemPath(otherItem), token)).json()).toEqual(owned);
 
   // An expired, unprepared reservation no longer blocks a new listing.

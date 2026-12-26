@@ -1,0 +1,115 @@
+import { parseCanonicalStoredDocument } from '@rezics/document';
+import { compileChapter, sameChoices, type Choice } from '@rezics/narrata';
+import { routeOf } from '../route/route.ts';
+import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
+import { prepareHostedTarget } from './hosted-chapters-disclosure.ts';
+import { HOSTED_PLACEMENT_LIMIT, type HostedChapterTarget, type HostedDependencies } from './hosted-chapters-model.ts';
+import { sameHostedTarget } from './hosted-target.ts';
+import type { ReadContext } from './model.ts';
+import { ContentNotFoundError } from './command-errors.ts';
+
+export type GamebookProblem = Readonly<{
+  reason: 'missing_entry' | 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'translation_mismatch';
+  occurrenceId: string;
+  destinationId?: string;
+  language?: string;
+}>;
+
+export class InvalidGamebookError extends Error {
+  constructor(readonly problem: GamebookProblem) {
+    super('Invalid Gamebook release');
+    this.name = 'InvalidGamebookError';
+  }
+}
+
+export type GamebookChapter = Readonly<{ occurrenceId: string; target: HostedChapterTarget }>;
+export type GamebookMembership = (ids: string[]) => Promise<ReadonlySet<string>>;
+
+async function readChoices(
+  deps: HostedDependencies,
+  context: ReadContext,
+  chapter: GamebookChapter,
+  language?: string,
+): Promise<Choice[]> {
+  // This path is opt-in. Use the author's exact body disclosure, including the closing
+  // native authority check. Never substitute a draft head, a title or a linked Post.
+  const retained = await prepareHostedTarget(deps, chapter.target, context);
+  const body = await retained?.final();
+  if (!body?.canonicalBytes) throw new ContentNotFoundError();
+  const document = parseCanonicalStoredDocument(Buffer.from(body.canonicalBytes, 'base64').toString('utf8'));
+  if (!document) throw new ContentNotFoundError();
+  try {
+    return compileChapter(document).choices;
+  } catch {
+    throw new InvalidGamebookError({
+      reason: 'invalid_choice',
+      occurrenceId: chapter.occurrenceId,
+      ...(language ? { language } : {}),
+    });
+  }
+}
+
+export async function requireGamebookEntry(entryId: string, membership: GamebookMembership) {
+  if (!(await membership([entryId])).has(entryId))
+    throw new InvalidGamebookError({ reason: 'missing_entry', occurrenceId: entryId });
+}
+
+async function checkDestinations(choices: readonly Choice[], occurrenceId: string, membership: GamebookMembership) {
+  const destinations = new Set<string>();
+  for (const choice of choices) {
+    for (const { outcome } of choice.options) {
+      if (outcome.kind !== 'goto' && outcome.kind !== 'call') continue;
+      if (routeOf(outcome.occurrenceId) !== routeOf(occurrenceId))
+        throw new InvalidGamebookError({
+          reason: 'missing_destination',
+          occurrenceId,
+          destinationId: outcome.occurrenceId,
+        });
+      destinations.add(outcome.occurrenceId);
+    }
+  }
+  const ids = [...destinations];
+  for (let offset = 0; offset < ids.length; offset += HOSTED_PLACEMENT_LIMIT) {
+    const batch = ids.slice(offset, offset + HOSTED_PLACEMENT_LIMIT);
+    const admitted = await membership(batch);
+    for (const destinationId of batch)
+      if (!admitted.has(destinationId))
+        throw new InvalidGamebookError({ reason: 'missing_destination', occurrenceId, destinationId });
+  }
+}
+
+/** Keep one canonical program and one alternative in memory. The candidate's
+ * canonical pass owns destination membership. Its language pass must reproduce
+ * every executable choice, in order, even when the default key is on another page. */
+export async function validateGamebookChapters(
+  deps: HostedDependencies,
+  context: ReadContext,
+  chapters: readonly GamebookChapter[],
+  languages: readonly HostedLanguageSnapshotRow[],
+  canonical?: Readonly<{ entryId: string; membership: GamebookMembership }>,
+) {
+  const alternatives = new Map<string, HostedLanguageSnapshotRow[]>();
+  for (const row of languages) {
+    const list = alternatives.get(row.occurrenceId) ?? [];
+    list.push(row);
+    alternatives.set(row.occurrenceId, list);
+  }
+  for (const chapter of chapters) {
+    const { occurrenceId } = chapter;
+    const others = alternatives.get(occurrenceId) ?? [];
+    alternatives.delete(occurrenceId);
+    if (!canonical && !others.length) continue;
+    const choices = await readChoices(deps, context, chapter);
+    if (canonical) {
+      if (occurrenceId === canonical.entryId && !choices.length)
+        throw new InvalidGamebookError({ reason: 'empty_entry', occurrenceId });
+      await checkDestinations(choices, occurrenceId, canonical.membership);
+    }
+    for (const row of others) {
+      if (sameHostedTarget(chapter.target, row.target)) continue;
+      if (!sameChoices(choices, await readChoices(deps, context, row, row.language)))
+        throw new InvalidGamebookError({ reason: 'translation_mismatch', occurrenceId, language: row.language });
+    }
+  }
+  if (alternatives.size) throw new ContentNotFoundError();
+}

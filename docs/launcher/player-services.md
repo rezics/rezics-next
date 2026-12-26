@@ -45,8 +45,8 @@ attempt while the cloud retains the newer state.
 
 Game developers can use the same slot operations for different engines, including a
 [gamebook checkpoint](game-save-sdk.md#a-gamebook-checkpoint). The engine owns serialization and
-compatibility. Narrata keeps its checked executions, publication and cursor semantics. The
-[interactive Book reader](../../apps/web/src/narrata/README.md) remains independently available.
+compatibility. The [interactive Book reader](../../apps/web/src/narrata/README.md) stores its own
+account progress for each Book release.
 
 ## Enroll a browser game
 

@@ -162,6 +162,9 @@ export function ResponsiveDialog({
         if (selection && selection.control === control && control.isConnected) {
           selection.control.setSelectionRange(selection.start, selection.end, selection.direction ?? undefined);
         }
+        // The new scroll container starts at the top. Honor the form's scroll margins around sticky controls.
+        if (control && portalHost.contains(control) && document.activeElement === control)
+          control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }
       textSelection.current = null;
       switching.current = false;

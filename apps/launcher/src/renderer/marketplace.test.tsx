@@ -39,6 +39,7 @@ function fixture() {
   let changed: (() => void) | undefined;
   const api = {
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: (notify: () => void) => {

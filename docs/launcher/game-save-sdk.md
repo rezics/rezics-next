@@ -195,8 +195,7 @@ async function saveReviewedRun(saves, story, current, reviewedRevision) {
 
 Here `story` is the game's own engine. Use the same player gesture and connection handling as in the
 [score example](#example). Keep the local run if parsing, validation or the write fails. A game with
-random choices or generated passages needs its own replay inputs or a validated snapshot. Narrata
-retains its own publication checks, execution state and resume rules.
+random choices or generated passages needs its own replay inputs or a validated snapshot.
 
 ## Data and compatibility
 
@@ -208,4 +207,4 @@ copies. Avoid personal data, credentials and tracking identifiers in names or pa
 The game owns the save format. Include a format version, validate incoming data and preserve unfamiliar
 versions for a compatible build. Never execute a save as code. A grant does not establish ownership,
 license a release or authorize any other REZICS service. Launcher folder backups, native cloud profiles
-and Narrata reader progress remain separate.
+and [Gamebook reader progress](../../apps/web/src/narrata/README.md) remain separate.

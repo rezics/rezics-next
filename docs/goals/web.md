@@ -85,11 +85,11 @@ authorization and money contracts. Source, installation, checks, visual review, 
 
 ## Scope
 
-Owns `apps/web/**`, `apps/auth/**`, `packages/ui/**` and `packages/document/**`: shell, product routes, shared
-UI/documents, Library pages, BFF/media transport and SEO. Follow [public scope](../scope.md),
+Owns `apps/web/**`, `apps/auth/**`, `packages/ui/**`, `packages/narrata/**` and `packages/document/**`. This includes the shell,
+product routes, shared UI and documents, Library pages, BFF/media transport and SEO. Follow [public scope](../scope.md),
 [Subject pages](../subject-pages.md), [catalogue editing](../catalogue-editing.md) and [SEO](../seo.md).
 
-Web owns the shared book/column Studio and reader, including the [interactive Book pilot](../../apps/web/src/narrata/README.md).
+Web owns the shared book/column Studio and reader, including [Gamebook editing and play](../../apps/web/src/narrata/README.md).
 Content owns Book structures, manuscript and Post revisions, publication and large-serial scale.
 Semantic owns Book/Series/Edition bibliography. Commerce owns personal Library.
 [UI](../../packages/ui/README.md) and [document](../../packages/document/README.md) own shared

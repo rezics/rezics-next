@@ -142,9 +142,11 @@ use the author's own manuscript and outline.
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
 keystroke. Write and private preview retain one editor lifetime; pending or invalid snapshots cannot create or preview
-an older body. The destination disclosure names Global by default. Expanding it lets an author specify a different place ID.
-The summary repeats the chosen destination before the first save. A place ID does not establish board permissions. Licence,
-Subject IDs and media IDs keep native admission and live in labelled disclosures. Saving remains private and
+an older body. Global is the initial destination. Choose a Realm from the current account’s memberships or look one
+up by address, site link or exact reference. Choosing a destination pauses the first save until confirmed or canceled.
+The selected title and address stay with the submitted draft during replay. The native write checks publishing rights.
+Open **Licence and optional references** to select Subjects by title, link or reference. The first save includes
+image references from the structured body and any additional supplied media references. Saving remains private and
 publication requires its separate review. The first save and later edits use the same writing width. Actions keep the workspace's wrapping, focus and minimum
 touch-target styles.
 
@@ -449,21 +451,42 @@ original Post. A missing source does not prevent reading the chapter or editing 
 
 ## Interactive chapter choices
 
-An admitted interactive chapter can open Choices in the writing workbench. Studio edits localized option labels,
-destinations, conditions and effects through a Narrata authoring binding. The binding admits the work, chapter
-occurrence, exact native Post revision and selected content language on every request. A write also checks the
-expected author revision. Narrata allocates stable point and option IDs, validates the record and handles retries
-under the same command ID. The Choice Graph service provides access-controlled published graph reads.
+Open an original manuscript chapter or an editable Post chapter in a Book. Put the caret in a top-level
+paragraph and choose **Reader choice** beside Atlas, or type `/choice`. A choice between two sentences
+splits the paragraph. An existing selection, list, quote or table cannot be replaced with a choice.
 
-Studio inserts a version `1` `narrata-choice` extension block after a selected root block or at the chapter end.
-The editing transaction requires the reviewed draft snapshot and preserves native undo. The block keeps a stable
-ID, the Narrata choice-point ID in `payload.choicePointId` and a localized fallback. An author saves its position
-with the ordinary chapter draft. If the chapter changes while the authoring request is pending, the resulting
-record stays staged and the author can place its marker after reopening Choices.
+Write each option in the chapter language. Open the next step under the option to choose what follows.
 
-The production entry requires a durable Narrata authoring binding. Release preparation must check the saved
-markers and required anchors across the exact language variants against the Narrata records before activation.
-[Narrata integration contract](https://github.com/rezics/narrata/blob/main/docs/integrations/rezics.md)
+- **Keep reading** continues in this chapter until the next choice. When all options continue, the author
+  can allow several selections and set a minimum and maximum.
+- **Go to a chapter** jumps to that placement. **Visit a chapter and return** also remembers where to
+  resume. At the end of a visit the reader can return to the remaining text.
+- **Return or finish** resumes the previous visit immediately, or finishes if there is none.
+  **End the story** finishes immediately, including during a visit.
+
+Find a chapter by title or number in the loaded outline. Use **Load more chapters** for later entries.
+The number and part path distinguish two placements of the same source. A destination stores the occurrence
+in the draft outline. Opening the picker reads outline metadata only. An unloaded destination keeps its
+identity when editing the wording.
+
+Open **Reply and rules** to write a response, hide or disable an option until its conditions hold, or change
+named integer counters. Counters begin at zero. Every condition in a group must hold. Changes run in the
+order of the chosen options in the text, then in the order the author added them to each option.
+To reveal a place or event after a decision, copy the option's read-only **Narrata choice key** here
+and paste it into the matching field in [Atlas Studio](../atlas/studio.md). Renaming or translating
+the option keeps that key.
+
+Use **Edit choice** in the text to revise, move or remove a choice. **Place after** offers the chapter start
+and the other top-level blocks. Applying a change adds one step to the editor history. Save the chapter
+draft, review the saved version in the outline, then prepare the Book release. A draft preview shows the
+option wording. The interactive reading session belongs to the Gamebook release.
+
+Each native Blocks [choice](../../../../packages/narrata/src/choice.ts) contains its full set of options.
+To create another body language, copy the source passage into the translated draft with rich text paste.
+Translate the labels, replies and explanations for disabled options. Keep choice and option identities,
+order, selection limits, destinations, conditions and effects aligned across languages. Ordinary block IDs
+and the amount of prose between choices can differ. Insert a fresh choice for a new decision in the same
+chapter, since pasting an existing one there would duplicate its identity.
 
 ## Working preview
 

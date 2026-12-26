@@ -5,6 +5,7 @@ import type { Release } from '@rezics/definitions';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { BookOpen, Check, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { fieldLabel, type Snak, type Stmt } from '../pages/shared';
 import { ReadingOverviewContext } from '../pages/reading-overview';
@@ -187,11 +188,18 @@ export function AssertionReading({
               </p>
             )}
             <p>
-              {m.game_reader_statement({}, o)} <code dir="ltr">{statement.id}</code>
+              {m.game_reader_statement({}, o)}{' '}
+              <ResourceIdentifier full value={statement.id} label={m.game_reader_statement({}, o)} locale={locale} />
             </p>
             {target && (
               <p>
-                {m.specialist_identity_subject_id({}, o)} <code dir="ltr">{target}</code>
+                {m.specialist_identity_subject_id({}, o)}{' '}
+                <ResourceIdentifier
+                  full
+                  value={target}
+                  label={m.specialist_identity_subject_id({}, o)}
+                  locale={locale}
+                />
               </p>
             )}
             {[
@@ -203,7 +211,7 @@ export function AssertionReading({
             ].map((id) => (
               <p key={id}>
                 {label(id).text !== id && <>{label(id).text} · </>}
-                <code dir="ltr">{id}</code>
+                <ResourceIdentifier full value={id} label={label(id).text} locale={locale} />
               </p>
             ))}
           </NativeDisclosure>

@@ -1,10 +1,12 @@
-import { StatementReferenceGroups } from './statement-reference-groups';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { StatementSummary, StatementTechnicalDetails } from './statement-summary';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { PartValue, type StatementFieldsRead } from './statement-editor-view';
+import type { StatementFieldsRead } from './statement-editor-view';
 import type { GameItem, GameRead } from './game-profile';
 import {
   gameCreateGrain,
@@ -13,92 +15,8 @@ import {
   gameCreateUnsupported,
   type GameCreateRow,
 } from './game-create-review-model';
-import type { SnakInput, StatementInput } from './statement-editor';
 
 const wrap = 'ui-control';
-
-function rankLabel(rank: string | undefined, locale: string) {
-  const o = { locale: locale as never };
-  return rank === 'preferred'
-    ? m.candidate_rank_preferred({}, o)
-    : rank === 'deprecated'
-      ? m.changes_rank_deprecated({}, o)
-      : m.candidate_rank_normal({}, o);
-}
-
-function NativePart({ part, read, locale }: { part: SnakInput; read: StatementFieldsRead; locale: string }) {
-  const definition = read.release.properties[part.property.id];
-  const datatype = definition?.datatype;
-  const native = gameCreateNativeContent(part, datatype);
-  const related = datatype === 'wikibase-item' && typeof native === 'string' ? read.public.related[native] : undefined;
-  const relatedName = related ? pickText(related.labels ?? {}, locale) : undefined;
-  return (
-    <div className="min-w-0 space-y-1">
-      {datatype && (
-        <p className="text-sm text-muted-foreground">
-          <code className="break-all">{datatype}</code>
-        </p>
-      )}
-      {native && (
-        <p>
-          <code className="break-all">{native}</code>
-        </p>
-      )}
-      {relatedName?.text && (
-        <p lang={relatedName.lang ?? undefined} className="text-sm text-muted-foreground">
-          {relatedName.text}
-        </p>
-      )}
-      {datatype !== 'wikibase-item' && datatype !== 'time' && datatype !== 'quantity' && (
-        <PartValue part={part} read={read} locale={locale} />
-      )}
-    </div>
-  );
-}
-
-function Assertion({
-  statement,
-  read,
-  locale,
-}: {
-  statement: StatementInput;
-  read: StatementFieldsRead;
-  locale: string;
-}) {
-  const o = { locale: locale as never };
-  return (
-    <div className="min-w-0 space-y-3">
-      <div className="min-w-0 text-base leading-relaxed">
-        <NativePart part={statement} read={read} locale={locale} />
-      </div>
-      <p className="text-sm">
-        {m.candidate_rank({}, o)}: {rankLabel(statement.rank, locale)}
-      </p>
-      <dl className="min-w-0 space-y-2 text-sm">
-        {(statement.qualifiers ?? []).map((part, index) => (
-          <div key={index} className="min-w-0 space-y-1">
-            <dt
-              className="text-muted-foreground"
-              lang={pickText(read.release.properties[part.property.id]?.labels ?? {}, locale).lang ?? undefined}
-            >
-              {pickText(read.release.properties[part.property.id]?.labels ?? {}, locale).text ||
-                m.subject_value_unlabelled({}, o)}
-            </dt>
-            <dd className="min-w-0">
-              <NativePart part={part} read={read} locale={locale} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <StatementReferenceGroups
-        references={statement.references}
-        locale={locale}
-        label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
-        value={(part) => <NativePart part={part} read={read} locale={locale} />}
-      />
-    </div>
-  );
-}
 
 function grainText(grain: ReturnType<typeof gameCreateGrain>, locale: string) {
   const o = { locale: locale as never };
@@ -169,10 +87,6 @@ export function GameCreateReview({
             {m.game_profile_review_type_language({ language: label.lang }, o)}
           </p>
         )}
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
-        {!!bases.length && <p className="text-sm">{m.game_profile_review_bases({ bases: bases.join(', ') }, o)}</p>}
         <Button type="button" variant="outline" className={wrap} onClick={() => onJump('create-type')}>
           {m.game_profile_review_open({}, o)}
         </Button>
@@ -198,7 +112,7 @@ export function GameCreateReview({
                 const row = holders.get(property)?.[index];
                 return (
                   <div key={row?.key ?? `${property}-${index}`} className="min-w-0 space-y-2">
-                    <Assertion statement={statement} read={context} locale={locale} />
+                    <StatementSummary labelled groupedDetails statement={statement} read={context} locale={locale} />
                     <Button
                       type="button"
                       variant="outline"
@@ -214,6 +128,46 @@ export function GameCreateReview({
           );
         })}
       </div>
+      <NativeDisclosure
+        label={m.catalogue_creation_technical_details({}, o)}
+        className="min-w-0 text-sm text-muted-foreground"
+      >
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          {m.game_profile_review_type({}, o)}
+          <ResourceIdentifier full value={item.type} label={m.game_profile_review_type({}, o)} locale={locale} />
+        </div>
+        {!!bases.length && <p>{m.game_profile_review_bases({ bases: bases.join(', ') }, o)}</p>}
+        {Object.values(item.statements)
+          .flat()
+          .map((statement, index) => (
+            <StatementTechnicalDetails
+              key={index}
+              statement={statement}
+              release={read.release}
+              locale={locale}
+              detail={(part) => {
+                const datatype = read.release.properties[part.property.id]?.datatype;
+                const native = gameCreateNativeContent(part, datatype);
+                return (
+                  <>
+                    {datatype && <code>{datatype}</code>}
+                    {native &&
+                      (datatype === 'wikibase-item' ? (
+                        <ResourceIdentifier
+                          full
+                          value={native}
+                          label={m.game_classification_target({}, o)}
+                          locale={locale}
+                        />
+                      ) : (
+                        <code className="wrap-anywhere">{native}</code>
+                      ))}
+                  </>
+                );
+              }}
+            />
+          ))}
+      </NativeDisclosure>
     </section>
   );
 }

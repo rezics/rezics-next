@@ -44,6 +44,7 @@ import {
   type HostedPlacement,
   type HostedSelection,
 } from './hosted-contract';
+import { gamebookFailure } from './gamebook-release';
 import { hostedBookStructure } from './hosted-structure';
 
 type Response = { status: number; data?: unknown; error?: unknown };
@@ -192,6 +193,11 @@ export function createHostedBookNative(
       // The common tree model checks parents, dense sibling positions and depth. Comparing
       // its preorder also rejects a stream that reopens an already completed subtree.
       const structure = hostedBookStructure(book);
+      if (
+        revision.gamebookEntryId &&
+        !placements.some((item) => item.kind === 'chapter' && item.occurrenceId === revision.gamebookEntryId)
+      )
+        return unavailable();
       if (structure.placements.some((item, index) => item.occurrenceId !== placements[index]!.occurrenceId))
         return unavailable();
       return { ok: true, value: book };
@@ -304,6 +310,8 @@ export function createHostedBookNative(
     if (signal.aborted) return unavailable();
     try {
       const response = await send();
+      if (response.status === 400 && kind === 'publication')
+        return gamebookFailure(response.error, locale) ?? failure(response.status, true);
       if (response.error || (response.status !== 200 && response.status !== 201)) return failure(response.status, true);
       const result = v.parse(hostedCommand, response.data);
       if (result.catalogueId !== catalogueId) return uncertain();
@@ -402,6 +410,7 @@ export function createHostedBookNative(
           input.kind === 'publish'
             ? await resource.$publishChapter.post(input.body, commandOptions(signal, input.idempotencyKey))
             : await resource.$replacePublishedChapter.post(input.body, commandOptions(signal, input.idempotencyKey));
+        if (response.status === 400) return gamebookFailure(response.error, locale) ?? failure(response.status, true);
         if (response.error || response.status !== 200) return failure(response.status, true);
         const result = v.safeParse(hostedCommand, response.data);
         if (!result.success || result.output.catalogueId !== input.catalogueId) return uncertain();

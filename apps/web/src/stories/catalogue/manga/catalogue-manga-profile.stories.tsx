@@ -380,7 +380,11 @@ export const ReaderUnavailable: Story = {
     const canvas = within(canvasElement);
     await reviewAndCreate(canvas);
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
-    await expect(canvas.getByText(mangaSeriesId)).toBeVisible();
+    const copy = canvas.getByRole('button', { name: (name) => name.startsWith(m.resource_id_copy()) });
+    await userEvent.hover(copy);
+    const exact = await within(canvasElement.ownerDocument.body).findByText(mangaSeriesId);
+    await waitFor(() => expect(exact).toBeVisible());
+    await userEvent.unhover(copy);
   },
 };
 export const ReaderConcealed: Story = {

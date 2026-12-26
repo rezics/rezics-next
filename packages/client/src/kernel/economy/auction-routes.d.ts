@@ -31,6 +31,7 @@ declare const auctionView: import("typebox").TObject<{
     feeAccountId: import("typebox").TString;
     auctionId: import("typebox").TString;
     itemId: import("typebox").TString;
+    itemName: import("typebox").TString;
     generation: import("typebox").TString;
     closesAt: import("typebox").TString;
     openingAmount: import("typebox").TString;
@@ -161,6 +162,7 @@ export declare function economyAuctionRoutes(app: ReturnType<typeof createApp>, 
                                     feeAccountId: string;
                                     auctionId: string;
                                     itemId: string;
+                                    itemName: string;
                                     generation: string;
                                     closesAt: string;
                                     openingAmount: string;
@@ -294,6 +296,7 @@ export declare function economyAuctionRoutes(app: ReturnType<typeof createApp>, 
                                         feeAccountId: string;
                                         auctionId: string;
                                         itemId: string;
+                                        itemName: string;
                                         generation: string;
                                         closesAt: string;
                                         openingAmount: string;
@@ -638,6 +641,7 @@ export declare function economyAuctionRoutes(app: ReturnType<typeof createApp>, 
                                     feeAccountId: string;
                                     auctionId: string;
                                     itemId: string;
+                                    itemName: string;
                                     generation: string;
                                     closesAt: string;
                                     openingAmount: string;

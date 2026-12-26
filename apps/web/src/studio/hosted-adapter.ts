@@ -246,6 +246,8 @@ export class HostedBookAdapter implements BookOrganizerPort {
     if (
       result.value.revision.catalogueId !== expectedCatalogue ||
       result.value.revision.kind !== expectedKind ||
+      result.value.revision.gamebookEntryId !==
+        (command.kind === 'publish' ? command.body.gamebookEntryId : undefined) ||
       result.value.revision.sourceRevisionId !== (command.kind === 'publish' ? command.body.expectedRevisionId : null)
     )
       return hostedFailure('uncertain', m.studio_book_read_failed({}, { locale: getLocale() }));
@@ -479,6 +481,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
           ids.add(chapter.occurrenceId);
           row.ancestors.forEach((id) => ids.add(id));
         }
+        if (target.gamebookEntryId && !chapters.has(target.gamebookEntryId)) return invalid();
         const native = new Map(book.placements.map((item) => [item.occurrenceId, item]));
         const reviewed = rows
           .filter((row) => ids.has(row.placement.occurrenceId))
@@ -494,6 +497,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
             body: {
               expectedRevisionId: target.structureRevision,
               expectedPublicationId: input.expectedPublicationId,
+              ...(target.gamebookEntryId ? { gamebookEntryId: target.gamebookEntryId } : {}),
               occurrenceIds: reviewed.map((item) => item.occurrenceId),
             },
           },

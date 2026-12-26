@@ -69,6 +69,7 @@ const revision = {
 };
 const revisionSchema = v.strictObject({
   ...revision,
+  gamebookEntryId: v.exactOptional(hostedId),
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
 });
 const pageSchema = v.strictObject({

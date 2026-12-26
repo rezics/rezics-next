@@ -1,13 +1,22 @@
 # Task Hub
 
 Choose **Task Hub** from the top bar or search for **Downloads** in the command palette. The count shows
-work still in progress. A notification links back here when a task ends. A failed or interrupted entry in
+work still in progress. A notification links back here for recorded outcomes. A failed or interrupted entry in
 local history keeps an attention indicator until dismissed. Dismissing a record leaves its files, saves
 and any pending online changes alone. The existing `downloads` extension slot remains available. Choose
 **Restore default** if a replacement view omits the activity list.
 
 ## Follow work and recover
 
+- **Mod file collections** keeps [requests for missing files](manual-mods.md) across restarts.
+  Choose **Portable mod list** to [compare or export a game's JSON list](game-profiles.md#collect-missing-files-offline).
+  Opening a collection rechecks its saved copies. These local requests have their own storage
+  and do not count as running downloads. Removing a collection requires a separate confirmation.
+- The [Mod profiles](thunderstore.md) panel uses this queue to check archives, save or export profiles,
+  change the Play selection and recover session files. File counts appear while staging. Completed
+  checks disappear from the queue. Open
+  **Mod profiles** from a failed or interrupted task to inspect the game before trying again.
+  **Resume profile** on a collection returns to the draft in the current window.
 - [Minecraft preparation](minecraft.md) keeps its own per-instance queue, phase counts, cancellation and
   recovery journal. Open the game from its entry to inspect the current installation, retry a repair or
   review a version change. The host checks whether a preparation already committed before offering recovery.
@@ -38,9 +47,9 @@ window leaves the host running. Reloading a window detaches its subscriptions. O
 renderer review or an account session can stop when that authority ends.
 
 The profile's `tasks.sqlite` stores generated task IDs, operation kinds, optional local instance IDs,
-states, update times and numeric progress. History keeps the 50 most recently finished attempts. Package
-titles, paths, user labels, payloads, credentials and raw exceptions stay out of the journal and task
-notifications. An unavailable journal shows a warning and allows local work with in-memory history.
+states, update times and numeric progress. History keeps the latest 50 outcomes, excluding successful
+Thunderstore checks. Package titles, paths, user labels, payloads, credentials and raw exceptions stay
+out of the journal and task notifications. An unavailable journal shows a warning and allows local work with in-memory history.
 On opening a profile, unfinished records become **Interrupted**. This records an unknown outcome. No
 callback, reviewed mutation or account grant survives in the journal for automatic replay.
 

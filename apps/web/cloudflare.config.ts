@@ -50,17 +50,6 @@ export default {
         ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
         : {}),
       ...(process.env.GAME_SAVE_APPS ? { GAME_SAVE_APPS: fixtureBinding(process.env.GAME_SAVE_APPS) } : {}),
-      ...(process.env.NARRATA_BOOKS
-        ? {
-            NARRATA_BOOKS: fixtureBinding(process.env.NARRATA_BOOKS),
-            NARRATA_READER_ORIGIN: fixtureBinding(process.env.NARRATA_READER_ORIGIN ?? ''),
-            NARRATA_GRAPH_ORIGIN: fixtureBinding(process.env.NARRATA_GRAPH_ORIGIN ?? ''),
-            NARRATA_GRAPH_ISSUER: fixtureBinding(process.env.NARRATA_GRAPH_ISSUER ?? ''),
-            NARRATA_GRAPH_AUDIENCE: fixtureBinding(process.env.NARRATA_GRAPH_AUDIENCE ?? ''),
-            NARRATA_READER_TOKEN: { type: 'secret' },
-            NARRATA_GRAPH_KEY: { type: 'secret' },
-          }
-        : {}),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

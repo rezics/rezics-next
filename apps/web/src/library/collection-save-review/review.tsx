@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { memberTitle } from '../collection-resource';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
@@ -271,9 +272,13 @@ function PlanStep({
           })}
         </h3>
         <p>
-          {step.after === null
-            ? m.collection_review_transfer_start()
-            : m.collection_review_transfer_after({ anchor: step.after })}
+          {step.anchor
+            ? m.library_collection_move_anchor_review({
+                title: step.anchor.title,
+                page: step.anchor.page,
+                position: step.anchor.position,
+              })
+            : m.collection_review_transfer_start()}
         </p>
       </li>
     );
@@ -394,11 +399,6 @@ function OutcomeGroups({
                         {m.collection_save_native_revision({ revision: outcome.revision })}
                       </p>
                     ) : null}
-                    {outcome.targetId ? (
-                      <p className="break-all font-mono text-xs text-muted-foreground" data-native-target>
-                        {m.collection_save_native_target_id({ target: outcome.targetId })}
-                      </p>
-                    ) : null}
                     {outcome.status === 'confirmed' && outcome.revision === undefined ? (
                       <p className="text-sm text-muted-foreground">{m.collection_save_revision_not_returned()}</p>
                     ) : null}
@@ -408,38 +408,48 @@ function OutcomeGroups({
                       </p>
                     ) : null}
                     {outcome.undo?.length ? (
-                      <div className="space-y-1 text-sm text-muted-foreground">
-                        <p>{m.collection_save_undo_available({ count: outcome.undo.length })}</p>
-                        <ul className="space-y-1">
-                          {outcome.undo.map((episode) => {
-                            const entry =
-                              step.kind === 'member'
-                                ? step.operation.operation.memberId === episode.memberId
-                                  ? step.operation
-                                  : undefined
-                                : step.kind === 'remove-batch'
-                                  ? step.operations.find(
-                                      (operation) => operation.operation.memberId === episode.memberId,
-                                    )
-                                  : undefined;
-                            return (
-                              <li
-                                key={episode.deletionId}
-                                data-undo-member={episode.memberId}
-                                className="break-all font-mono text-xs"
-                              >
-                                {m.collection_save_undo_receipt({
-                                  title: entry
-                                    ? occurrence(episode.memberId, entry.beforePosition, initial)
-                                    : m.library_subject_unavailable(),
-                                  receipt: episode.deletionId,
-                                  revision: episode.revision,
-                                })}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
+                      <p>{m.collection_save_undo_available({ count: outcome.undo.length })}</p>
+                    ) : null}
+                    {outcome.targetId || outcome.undo?.length ? (
+                      <details className="text-sm text-muted-foreground">
+                        <summary className="ui-control-sm cursor-pointer">{m.catalogue_technical_details()}</summary>
+                        {outcome.targetId && (
+                          <span data-native-target>
+                            <ResourceIdentifier value={outcome.targetId} full />
+                          </span>
+                        )}
+                        {outcome.undo?.length ? (
+                          <ul className="space-y-1">
+                            {outcome.undo.map((episode) => {
+                              const entry =
+                                step.kind === 'member'
+                                  ? step.operation.operation.memberId === episode.memberId
+                                    ? step.operation
+                                    : undefined
+                                  : step.kind === 'remove-batch'
+                                    ? step.operations.find(
+                                        (operation) => operation.operation.memberId === episode.memberId,
+                                      )
+                                    : undefined;
+                              return (
+                                <li
+                                  key={episode.deletionId}
+                                  data-undo-member={episode.memberId}
+                                  className="break-all font-mono text-xs"
+                                >
+                                  {m.collection_save_undo_receipt({
+                                    title: entry
+                                      ? occurrence(episode.memberId, entry.beforePosition, initial)
+                                      : m.library_subject_unavailable(),
+                                    receipt: episode.deletionId,
+                                    revision: episode.revision,
+                                  })}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </details>
                     ) : null}
                     {outcome.status === 'unknown' ? <p>{m.collection_save_unknown_help()}</p> : null}
                     {outcome.status === 'refused' ? <p>{m.collection_save_refused_help()}</p> : null}

@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { toast } from '@rezics/ui/toaster';
 import { useEffect, useState } from 'react';
+import { ManualModJobs, type CollectionApi } from './manual-mod-jobs';
 import type { DesktopApi } from '../shared/desktop';
 import {
   activeTask,
@@ -38,6 +39,7 @@ function notify(title: string, open: () => void) {
       },
     },
   });
+  return id;
 }
 
 type TaskApi = TaskHubApi & Pick<DesktopApi, 'onMinecraftPreparation'>;
@@ -57,9 +59,18 @@ export function useTaskHub(api: TaskApi, open: () => void) {
       if (finished) notify(taskNames[finished.kind] + ' · ' + states[finished.state], open);
     }
     const stop = api.onTasksChanged(receive);
-    const stopPreparation = api.onMinecraftPreparation(({ state }) => {
+    const notices = new Map<string, string>();
+    const stopPreparation = api.onMinecraftPreparation(({ instanceId, state }) => {
+      const previous = notices.get(instanceId);
+      if (previous) {
+        toast.close(previous);
+        notices.delete(instanceId);
+      }
       if (state === 'ready' || state === 'failed' || state === 'cancelled') {
-        notify('Minecraft preparation · ' + (state === 'ready' ? 'Ready' : states[state]), open);
+        notices.set(
+          instanceId,
+          notify('Minecraft preparation · ' + (state === 'ready' ? 'Ready' : states[state]), open),
+        );
       }
     });
     void api.readTasks().then(receive, () => {
@@ -69,6 +80,7 @@ export function useTaskHub(api: TaskApi, open: () => void) {
       subscribed = false;
       stop();
       stopPreparation();
+      for (const id of notices.values()) toast.close(id);
     };
   }, [api, open, attempt]);
 
@@ -110,6 +122,12 @@ function TaskRow({
   const save = task.kind === 'backup' || task.kind === 'restore';
   const online = task.kind === 'sync' || task.kind === 'upload' || task.kind === 'download';
   const catalogue = task.kind === 'game-install';
+  const profiles =
+    task.kind === 'mod-setup' ||
+    task.kind === 'mod-verify' ||
+    task.kind === 'mod-profile' ||
+    task.kind === 'mod-export' ||
+    task.kind === 'mod-recovery';
   const date = new Date(task.updatedAt);
   const review = !active && task.state !== 'completed';
   const progress = task.progress;
@@ -134,6 +152,7 @@ function TaskRow({
           <span className="text-xs tabular-nums">
             {progress.completed.toLocaleString()} of {progress.total.toLocaleString()}
             {bytes && ' bytes'}
+            {profiles && ' files'}
           </span>
         </Progress>
       )}
@@ -178,10 +197,12 @@ function TaskRow({
             onClick={() =>
               save
                 ? openGame(instance, 'saves', 'saves-heading')
-                : openGame(instance, task.kind === 'mod-install' ? 'mods' : 'overview')
+                : profiles
+                  ? openGame(instance, 'thunderstore', 'mod-profiles')
+                  : openGame(instance, task.kind === 'mod-install' ? 'mods' : 'overview')
             }
           >
-            {save ? 'Save history' : 'Open game'}
+            {save ? 'Save history' : profiles ? 'Mod profiles' : 'Open game'}
           </Button>
         )}
         {task.kind === 'package' && (
@@ -218,6 +239,7 @@ export function TaskHubPanel({
   hasPreparations,
   ...destinations
 }: Destinations & {
+  api: TaskHubApi & CollectionApi;
   hub: ReturnType<typeof useTaskHub>;
   hasPreparations: boolean;
 }) {
@@ -244,8 +266,13 @@ export function TaskHubPanel({
       {hub.snapshot && !hub.snapshot.persistent && (
         <Failure error="Could not save task history. New activity is available only until Launcher closes." />
       )}
-      {hub.snapshot && !tasks.length && !hasPreparations && <p className="muted">No tasks yet.</p>}
       {group('In progress', running)}
+      <ManualModJobs
+        api={destinations.api}
+        games={destinations.instances}
+        openGame={destinations.openGame}
+        empty={!!hub.snapshot && !tasks.length && !hasPreparations}
+      />
       {group('Recent tasks', recent)}
     </div>
   );

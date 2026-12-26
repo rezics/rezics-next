@@ -12,9 +12,12 @@ import { pathOverlaps } from './instances.ts';
 import { fileInfo, Locks, reclaimLocalTree, writeJson } from './storage.ts';
 
 const key = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u));
+const release = v.optional(v.pipe(v.string(), v.regex(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/u)));
 const requirement = v.pipe(
   v.strictObject({
     id: v.pipe(v.string(), v.minLength(1), v.maxLength(512), v.regex(/^[^\p{Cc}\p{Cf}]+$/u)),
+    version: release,
+    releaseId: release,
     algorithm: v.picklist(['sha256', 'sha512']),
     digest: v.pipe(v.string(), v.regex(/^[a-f0-9]+$/u)),
     size: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(maxArtifactSize))),
@@ -34,6 +37,7 @@ const requirement = v.pipe(
   v.check((item) => item.digest.length === (item.algorithm === 'sha256' ? 64 : 128)),
 );
 const request = v.pipe(v.array(requirement), v.minLength(1), v.maxLength(512));
+export class ManualModError extends Error {}
 export type ManualModRequirement = v.InferOutput<typeof requirement>;
 export type ManualModStatus = {
   job: string;
@@ -43,11 +47,11 @@ export type ManualModStatus = {
 
 function manifest(value: unknown) {
   const items = v.parse(request, value).sort((a, b) => (a.id < b.id ? -1 : 1));
-  if (new Set(items.map((item) => item.id)).size !== items.length) throw new Error('Choose distinct mod IDs.');
+  if (new Set(items.map((item) => item.id)).size !== items.length) throw new ManualModError('Choose distinct mod IDs.');
   return { items, job: revisionOf('manual-mods/1', items) };
 }
 
-// The source ID and suggested filename are display data. Neither participates in a filesystem path.
+// Cache paths never use a literal source ID or suggested filename.
 function destination(directory: string, item: ManualModRequirement) {
   return join(directory, revisionOf(item.id) + '.data');
 }
@@ -55,7 +59,7 @@ function destination(directory: string, item: ManualModRequirement) {
 async function folder(path: string, create = false) {
   if (create && !(await fileInfo(path))) await mkdir(path, { mode: 0o700 });
   if (!(await fileInfo(path))?.isDirectory() || relative(path, await realpath(path))) {
-    throw new Error('Choose an existing manual acquisition folder without links.');
+    throw new ManualModError('Choose an existing manual acquisition folder without links.');
   }
 }
 
@@ -89,14 +93,16 @@ async function verifiedCopy(
       info.size > maxArtifactSize ||
       (item.size !== undefined && info.size !== item.size)
     )
-      throw new Error('Choose an unlinked file of the required size.');
+      throw new ManualModError('Check the file size. Choose a complete local file without links.');
     await pipeline(
       source.createReadStream({ end: info.size }),
       createWriteStream(stage, { flags: 'wx', mode: 0o600, flush: true }),
       { signal },
     );
     if (!(await matches(stage, item, signal)))
-      throw new Error('The supplied file does not match the requested digest.');
+      throw new ManualModError(
+        'The file does not match the requested digest. Check the version and choose another copy.',
+      );
     await folder(directory);
     signal?.throwIfAborted();
     await publish(stage);
@@ -108,9 +114,9 @@ async function verifiedCopy(
 
 async function exportTarget(root: string, file: string) {
   if (file !== resolve(file) || !isPortableFilename(basename(file)) || pathOverlaps(root, file))
-    throw new Error('Choose a new absolute export path outside Launcher data.');
+    throw new ManualModError('Choose a new absolute export path outside Launcher data.');
   await folder(dirname(file));
-  if (await fileInfo(file)) throw new Error('Choose a new export path. The destination already exists.');
+  if (await fileInfo(file)) throw new ManualModError('Choose a new export path. The destination already exists.');
   return identityOf(await lstat(dirname(file), { bigint: true }));
 }
 
@@ -149,10 +155,31 @@ export class ManualModAcquisition {
     await folder(this.home);
     await folder(directory);
     const receipt = join(directory, 'requirements.json');
-    if ((await importInfo(receipt))?.links !== 1) throw new Error('Missing or linked acquisition request.');
+    if ((await importInfo(receipt))?.links !== 1) throw new ManualModError('Missing or linked acquisition request.');
     const stored = manifest(JSON.parse((await readBounded(receipt, 4 * 1024 ** 2)).toString()));
-    if (stored.job !== job) throw new Error('The manual acquisition request changed.');
+    if (stored.job !== job) throw new ManualModError('The manual acquisition request changed.');
     return { directory, items: stored.items };
+  }
+
+  // Read the pinned request for a picker or a list entry without hashing every cached archive.
+  async requirements(job: string) {
+    return this.locks.run(job, async () => (await this.load(job)).items);
+  }
+
+  async summary(job: string) {
+    return this.locks.run(job, async () => {
+      const { directory, items } = await this.load(job);
+      const names = new Set(items.map((item) => basename(destination(directory, item))));
+      let saved = 0;
+      for await (const entry of await opendir(directory)) if (entry.isFile() && names.has(entry.name)) saved++;
+      const first = items[0]!;
+      return {
+        job,
+        first: [first.id, first.version, first.releaseId].filter(Boolean).join(' · '),
+        count: items.length,
+        saved,
+      };
+    });
   }
 
   async begin(requirements: ManualModRequirement[], signal?: AbortSignal) {
@@ -182,11 +209,8 @@ export class ManualModAcquisition {
     for (const item of items) {
       signal?.throwIfAborted();
       const path = destination(directory, item);
-      const status = !(await fileInfo(path))
-        ? 'missing'
-        : (await matches(path, item, signal))
-          ? 'available'
-          : 'changed';
+      const info = await fileInfo(path);
+      const status = !info ? 'missing' : info.isFile() && (await matches(path, item, signal)) ? 'available' : 'changed';
       if (status !== 'available') report.state = 'waiting';
       report.items.push({ ...item, status });
     }
@@ -195,9 +219,9 @@ export class ManualModAcquisition {
 
   private async exportPlan(job: string, id: string, file: string, signal?: AbortSignal) {
     const status = await this.scan(job, signal);
-    if (status.state !== 'available') throw new Error('Complete the manual request before exporting.');
+    if (status.state !== 'available') throw new ManualModError('Complete the manual request before exporting.');
     const item = status.items.find((entry) => entry.id === id);
-    if (!item) throw new Error('Choose a requested mod ID.');
+    if (!item) throw new ManualModError('Choose a requested mod ID.');
     const directory = await exportTarget(this.root, file);
     const source = destination(join(this.home, job), item);
     const size = (await importInfo(source))!.bytes;
@@ -215,13 +239,13 @@ export class ManualModAcquisition {
       async () => {
         const { review, directory, source, item } = await this.exportPlan(job, id, file, signal);
         const stale = 'Review the manual mod export again.';
-        if (review.revision !== revision) throw new Error(stale);
+        if (review.revision !== revision) throw new ManualModError(stale);
         await verifiedCopy(
           source,
           dirname(file),
           item,
           async (stage) => {
-            if (directory !== (await exportTarget(this.root, file))) throw new Error(stale);
+            if (directory !== (await exportTarget(this.root, file))) throw new ManualModError(stale);
             signal?.throwIfAborted();
             await link(stage, file);
           },
@@ -239,14 +263,14 @@ export class ManualModAcquisition {
       async () => {
         const { directory, items } = await this.load(job);
         const item = items.find((entry) => entry.id === id);
-        if (!item) throw new Error('Choose a requested mod ID.');
+        if (!item) throw new ManualModError('Choose a requested mod ID.');
         if (
           file !== resolve(file) ||
           pathOverlaps(this.home, file) ||
           relative(file, await realpath(file)) ||
           /\.(?:part|crdownload)$/iu.test(file)
         ) {
-          throw new Error('Choose a completed local file without links.');
+          throw new ManualModError('Choose a completed local file without links.');
         }
         await verifiedCopy(
           file,
@@ -265,7 +289,8 @@ export class ManualModAcquisition {
 
   async files(job: string, signal?: AbortSignal) {
     const status = await this.status(job, signal);
-    if (status.state !== 'available') throw new Error('Supply all missing or changed mod files before rebuilding.');
+    if (status.state !== 'available')
+      throw new ManualModError('Supply all missing or changed mod files before rebuilding.');
     return new Map(status.items.map((item) => [item.id, destination(join(this.home, job), item)]));
   }
 

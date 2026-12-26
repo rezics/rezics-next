@@ -72,6 +72,7 @@ test('players review a pinned GitHub release before installation, manage setting
     const previewGitHubExtension = mock(async (_url: string, _hash?: string) => preview);
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
       listExtensionActivity: async () => [],
+      copyExtensionDiagnostic: async () => {},
       clearExtensionActivity: async () => {},
       listWorkbenchExtensions: async () => state,
       onExtensionsChanged: () => () => {},
@@ -130,6 +131,7 @@ test('offline local review is discarded if extensions change while the file pick
     };
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
       listExtensionActivity: async () => [],
+      copyExtensionDiagnostic: async () => {},
       clearExtensionActivity: async () => {},
       listWorkbenchExtensions: async () => ({
         safeMode: false,

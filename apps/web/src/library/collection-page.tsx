@@ -484,7 +484,7 @@ function CollectionPageLifetime({
           sourceTitle: transfer.sourceTitle,
           destinationTitle: transfer.destination.title,
           memberIds: transfer.memberIds,
-          after: transfer.after,
+          anchor: transfer.anchor,
         }
       : null,
   });
@@ -2518,8 +2518,11 @@ function CollectionPageLifetime({
                               setFailure(m.library_collection_move_read_failed());
                               return;
                             }
+                            const positions = new Map(source.members.map((member, index) => [member.id, index + 1]));
                             const occurrences = selected.map((member) => ({
                               id: member.id,
+                              note: member.note,
+                              position: positions.get(member.id)!,
                               title:
                                 member.subject || member.resource
                                   ? memberTitle(member)
@@ -2580,7 +2583,7 @@ function CollectionPageLifetime({
                   ) : null}
                   {bulkOccurrenceCapture && bulkOccurrenceRemove && isCurrent() ? (
                     <div className="basis-full space-y-3">
-                      <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} />
+                      <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} members={members} />
                       <BulkOccurrenceRemoveJourneyControls
                         state={bulkOccurrenceRemove.state}
                         canWrite={isCurrent('collection_member.batch_remove')}

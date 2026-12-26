@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useMemo, useState, useRef, useLayoutEffect } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { HostedOwnedBook } from './hosted-contract';
+import { GamebookReleaseField, GamebookReleaseError } from './gamebook-release-view';
 import { bookReleaseCopy } from './book-release-copy';
 import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -47,6 +48,19 @@ export function BookPublicationSelection({
   const positions = chapterNumbers(outline.rows);
   const release = state.currentBookPublication;
   const published = releaseChapters(release);
+  const chapterTitle = (id: string) => {
+    const row = outline.byId.get(id);
+    if (!row) return published.get(id)?.title;
+    const number = positions.get(id);
+    return number === undefined ? row.placement.title : number.toLocaleString(locale) + '. ' + row.placement.title;
+  };
+  const chapters = new Map<string, string>();
+  const entry = state.gamebookEntryId;
+  if (owner) {
+    for (const id of positions.keys())
+      if (state.selectedOccurrences.has(id) || id === entry) chapters.set(id, chapterTitle(id)!);
+    if (entry && !chapters.has(entry)) chapters.set(entry, chapterTitle(entry) ?? entry);
+  }
   const selections = bookChapterSelection(outline, state.selectedOccurrences);
   const disabled = Boolean(state.busy) || controller.hasUnresolvedCommand() || !controller.input.canPublish;
   return (
@@ -152,6 +166,19 @@ export function BookPublicationSelection({
           );
         })}
       </ol>
+      {owner ? (
+        <GamebookReleaseField
+          locale={locale}
+          disabled={disabled}
+          entryId={entry}
+          chapters={chapters}
+          unavailable={!!entry && state.selectedOccurrences.size > 0 && !state.selectedOccurrences.has(entry)}
+          onChange={controller.setGamebookEntry}
+        />
+      ) : null}
+      {state.issue?.gamebook ? (
+        <GamebookReleaseError locale={locale} title={chapterTitle} problem={state.issue.gamebook} />
+      ) : null}
     </div>
   );
 }

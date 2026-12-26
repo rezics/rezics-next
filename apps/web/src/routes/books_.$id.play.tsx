@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { PlaybackFrame } from '../narrata/playback-frame';
 import { parsePlaySearch, playReadingLinks } from '../narrata/reading-address';
+import { bookPreferenceFromSearch } from '../books/reader/address';
 import { readHostedBookVisit } from '../books/reader/native-visit';
 import { narrataPlayLabel } from '../narrata/book';
 import { getLocale } from '../paraglide/runtime';
@@ -23,7 +24,8 @@ export const Route = createFileRoute('/books_/$id/play')({
       data: { catalogueId: params.id, locale: getLocale(), search: { release: deps.release } },
       signal: abortController.signal,
     });
-    if (visit.state !== 'ready' || !visit.narrataPlayHref) throw notFound();
+    if (visit.state !== 'ready' || !visit.narrataPlayHref || !visit.gamebookEntryId) throw notFound();
+    return { gamebookEntryId: visit.gamebookEntryId };
   },
   head: ({ match }) =>
     pageHead({ title: narrataPlayLabel(getLocale()), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
@@ -32,7 +34,11 @@ export const Route = createFileRoute('/books_/$id/play')({
 
 function NarrataPlayRoute() {
   const { id } = Route.useParams();
+  const { gamebookEntryId } = Route.useLoaderData();
   const search = Route.useSearch();
+  const preference =
+    bookPreferenceFromSearch(search) ??
+    (search.bodyLanguage ? { language: search.bodyLanguage, preferredLanguages: [] } : undefined);
   const locale = getLocale();
   return (
     <PlaybackFrame links={playReadingLinks(id, locale, search)} locale={locale}>
@@ -43,7 +49,13 @@ function NarrataPlayRoute() {
           </p>
         }
       >
-        <Play catalogueId={id} release={search.release} locale={locale} />
+        <Play
+          catalogueId={id}
+          release={search.release}
+          locale={locale}
+          gamebookEntryId={gamebookEntryId}
+          preference={preference}
+        />
       </Suspense>
     </PlaybackFrame>
   );

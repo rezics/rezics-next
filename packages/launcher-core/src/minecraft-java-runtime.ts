@@ -153,7 +153,7 @@ export async function prepareManagedJava(
   const manifest = join(root, manifestName);
   await removeUnexpectedFileLink(manifest);
   signal.throwIfAborted();
-  await downloads.install(target.manifest, manifest);
+  await downloads.install(target.manifest, manifest, { metadata: true });
   const files = await readRuntimeFiles(root, target.manifest.sha1);
   const { directories, links } = runtimeLayout(files);
   await ensureDirectories(root, directories);

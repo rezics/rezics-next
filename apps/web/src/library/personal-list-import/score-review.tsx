@@ -158,8 +158,6 @@ export function VndbScoreReview({
           </p>
           <p className="h-auto break-words text-muted-foreground">
             {m.library_vndb_score_question_basis({
-              id: question.id,
-              revision: question.revision,
               grain: question.grain,
               min: question.scale.min,
               max: question.scale.max,

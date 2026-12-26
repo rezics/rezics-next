@@ -18,7 +18,8 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
-import { hostedBookNative, hostedDraftPointNative, hostedRootAppendNative } from './hosted-actions';
+import { chapterEditor } from './chapter-editor';
+import { hostedBookNative, hostedDraftPointNative, hostedOutlineWindowNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
   sameHostedViewer,
@@ -145,6 +146,23 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const labels = useMemo(() => workspaceEditorLabels(locale), [locale]);
   const opening = selection.kind !== 'chapter';
   const placement = selection.kind === 'chapter' ? selection.placement : undefined;
+  const language = placement?.language ?? locale;
+  const outlineRevision = placement?.revisionId ?? owner?.item.headRevisionId;
+  const extensions = useMemo(() => {
+    if (selection.kind !== 'chapter' || !outlineRevision) return atlasEditor;
+    return chapterEditor({
+      outline: { catalogueId: selection.catalogueId, revision: outlineRevision, native: hostedOutlineWindowNative },
+      locale,
+      language,
+      current: visit.isCurrent,
+      body() {
+        const draft = visit.snapshot();
+        return draft.phase === 'editing' && draft.snapshot === 'ready' && !draft.uploading && draft.error?.kind !== 'stale'
+          ? draft.working.body
+          : null;
+      },
+    });
+  }, [language, locale, selection, outlineRevision, visit]);
   const title = placementTitle ?? placement?.title ?? saved?.title ?? '';
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';
@@ -512,10 +530,10 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             </Field>
             {opening ? <p className="font-semibold">{copy.opening}</p> : null}
             <PreferredRichTextEditor
-              {...atlasEditor}
+              {...extensions}
               className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
               toolbar="auto"
-              lang={locale}
+              lang={language}
               labels={labels}
               label={opening ? m.studio_account_body({}, options) : copy.chapterText}
               value={working.body}

@@ -26,6 +26,7 @@ test('the bundled catalogue uses the file review and install path, works offline
 
   const workbench = open();
   let changes = 0;
+  const diagnostics: string[] = [];
   const desktop = workbenchRpc(
     workbench,
     offline,
@@ -33,6 +34,10 @@ test('the bundled catalogue uses the file review and install path, works offline
       changes++;
     },
     () => {},
+    undefined,
+    async (value) => {
+      diagnostics.push(value);
+    },
   );
   let generation = 0;
   const sources: ExtensionSource[] = [];
@@ -62,6 +67,12 @@ test('the bundled catalogue uses the file review and install path, works offline
     await writeFile(source.file, JSON.stringify({ ...staged, version: '1.0.1' }));
     await expect(workbench.install(source, shelves.revision)).rejects.toThrow('changed');
     await expect(market.handlers.previewMarketplaceExample('example.shelves')).rejects.toThrow('changed');
+    const failure = (await desktop.handlers.listExtensionActivity()).find((row) => row.outcome === 'failed')!;
+    await desktop.handlers.copyExtensionDiagnostic({ ...failure, input: source.file });
+    expect(JSON.parse(diagnostics[0]!)).toEqual(failure);
+    await desktop.handlers.clearExtensionActivity();
+    await expect(desktop.handlers.copyExtensionDiagnostic(failure)).rejects.toThrow('Refresh activity');
+    expect(diagnostics).toHaveLength(1);
     expect((await workbench.list()).extensions).toHaveLength(0);
 
     const game = await desktop.handlers.previewMarketplaceExample('example.starlight');
