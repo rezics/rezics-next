@@ -6,7 +6,7 @@ hosted novels. Readers can discover a book, read an available chapter in REZICS 
 to the same work from their Library. [Gamebooks](products/applications/reader.md#play-an-interactive-book)
 also support choices, saved routes and free chapter reading within the same Book. Interactive film
 and visual novel production are outside this release.
-The [system inventory](research/system-inventory.md) records the evidence. The [area briefs](areas/README.md)
+The [area briefs](areas/README.md)
 identify the owners and acceptance criteria.
 
 ## What a release promises
@@ -53,12 +53,7 @@ Global grants. Deploying either product does not open Main or qualify the first 
 
 ## Zone and Realm directories
 
-The maintainer retired the combined Explore example from active product development. Keep the
-[historical prototype](research/zone-explore.md) and its review evidence, but do not expand,
-qualify or promote it. This does not retire the book catalogue, ordinary Zone pages and back
-navigation, Realm community pages, or the shared search entry point.
-
-The [catalogue Zone](zones.md#public-directory) and Browse by type link to independent destinations. It carries no combined inventory.
+The [catalogue Zone](zones.md#public-directory) and Browse by type lead to independent destinations.
 A discovery home helps readers choose a destination. Its full catalogue retains filters and page position.
 Use owner-provided data for a **Zone directory** for
 discoverable published Zones, and a **Realm directory** for discoverable Realm communities.

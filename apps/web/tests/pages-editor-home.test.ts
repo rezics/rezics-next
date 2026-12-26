@@ -6,6 +6,23 @@ const config = editorConfig(platformRegistry, { locale: 'en' });
 const fields = (type: string, editor = config) =>
   (editor.components as Record<string, { fields: Record<string, any> }>)[type]!.fields;
 
+test('the editor keeps local section links optional and preserves localized titles', () => {
+  const section = config.components.Section!;
+  expect(section.fields?.title).toBeDefined();
+  expect(section.fields?.moreRoute).toBeDefined();
+  expect(section.defaultProps).not.toHaveProperty('moreRoute');
+  const page = {
+    root: { props: {} },
+    content: [
+      {
+        type: 'Section',
+        props: { id: 'books', title: { en: 'Books', 'zh-Hant': '書籍' }, moreRoute: 'books', children: [] },
+      },
+    ],
+  };
+  expect(toComposition(fromComposition(page))).toEqual(page);
+});
+
 test('the editor edits link lists and type lists', () => {
   const links = fields('LinkGrid').links;
   expect(links).toMatchObject({ type: 'array', min: 1, max: 12 });

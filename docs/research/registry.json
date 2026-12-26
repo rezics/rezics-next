@@ -2313,13 +2313,6 @@
       "state": "open"
     },
     {
-      "path": "docs/research/zone-explore.md",
-      "topic": "zone-explore",
-      "researcher": "unknown",
-      "state": "adopted",
-      "decision": "docs/scope.md#zone-and-realm-directories"
-    },
-    {
       "path": "docs/research/zone-index-views.md",
       "topic": "zone-index-views",
       "researcher": "unknown",
