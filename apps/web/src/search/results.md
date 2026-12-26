@@ -37,6 +37,16 @@ keep their own targets. Put type, date and key facts before aliases. Keep qualif
 with the corresponding admitted statement. If details cover the list, repeat the selected title,
 available cover, type and short description.
 
+For Books, show the linked authors disclosed for that result. Typed catalogue cards with
+descriptions receive author and publication facts from one native list read over the selected
+Books. Mixed results already carry their released facts. Keep the original result when a
+credit is unavailable. Never borrow credits from an edition or another search hit.
+
+Compare visible titles in the current window. Include the displayed authors and recorded date
+in the accessible names of same-title links and shelf actions. Use the description if those
+facts leave a tie, then a short reference only for Books that remain indistinguishable.
+Keep the same choice in the sign-in prompt. A named Books scope already supplies the type.
+
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
 explanations below the summary. [Mixed results](discovery-results.tsx) retain full native
