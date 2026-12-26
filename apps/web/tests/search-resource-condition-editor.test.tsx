@@ -1,4 +1,5 @@
-import { installDomGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -65,26 +66,12 @@ test('tree editing nests, negates and removes resource leaves without dropping c
 test('Search submits only confirmed named resources, retaining an earlier choice while a link is reviewed', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    ...Object.fromEntries(
-      [
-        'document',
-        'navigator',
-        'HTMLElement',
-        'Element',
-        'Node',
-        'Document',
-        'DocumentFragment',
-        'MutationObserver',
-      ].map((key) => [key, Reflect.get(window, key)]),
-    ),
-    window,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const restoreDomGlobals = installDomGlobals(globals);
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { within } = await import('@testing-library/dom');
@@ -146,16 +133,14 @@ test('Search submits only confirmed named resources, retaining an earlier choice
       added.querySelector('button:not(:disabled),input:not([type=hidden]):not(:disabled)'),
     );
     await act(async () => user.click(chooseRealm));
-    await act(async () => user.selectOptions(canvas.getByLabelText(m.realm_picker_browse({}, labelOptions)), realmId));
+    await chooseSelect(canvas.getByLabelText(m.realm_picker_browse({}, labelOptions)), realmId);
     expect(authored).toEqual({ and: [book, { realm: { id: '' } }] });
     await click(m.home_realm_select({}, labelOptions));
     expect(canvas.getByText('Civic Realm')).toBeTruthy();
 
     await click(`${m.condition_add({}, labelOptions)}: ${m.library_following_kind_collection({}, labelOptions)}`);
     await click(m.feeds_choose_collection({}, labelOptions));
-    await act(async () =>
-      user.selectOptions(canvas.getByLabelText(m.collection_discovery_heading({}, labelOptions)), collectionId),
-    );
+    await chooseSelect(canvas.getByLabelText(m.collection_discovery_heading({}, labelOptions)), collectionId);
     await click(m.collection_picker_use({}, labelOptions));
     await act(async () => user.click(chooseRealm));
     const input = canvas.getByLabelText(m.realm_picker_input({}, labelOptions));

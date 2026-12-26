@@ -1,4 +1,10 @@
-import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../../library/record-audience';
+import {
+  audienceLabel,
+  recordAudiences,
+  RecordAudienceField,
+  useRecordDefault,
+  type RecordAudience,
+} from '../../library/record-audience';
 import { Button } from '@rezics/ui/shadcn/button';
 import { StarRating } from '@rezics/ui/star-rating';
 import { Slider } from '@base-ui/react/slider';
@@ -481,6 +487,7 @@ function RatingFormIdentity({
   );
 }
 
+/** The browser submits the rating and optional visibility without any client script. */
 function NoScriptForm({
   question,
   subjectId,
@@ -550,8 +557,11 @@ function NoScriptForm({
           {m.rating_visibility({}, options)}
           <select name="audience" defaultValue="">
             <option value="">{m.rating_keep_visibility({}, options)}</option>
-            <option value="private">{m.library_visibility_private({}, options)}</option>
-            <option value="public">{m.library_visibility_public({}, options)}</option>
+            {recordAudiences.map((value) => (
+              <option key={value} value={value}>
+                {audienceLabel(value, options)}
+              </option>
+            ))}
           </select>
         </label>
         <Button className={actionClassName} name="intent" type="submit" value="save">

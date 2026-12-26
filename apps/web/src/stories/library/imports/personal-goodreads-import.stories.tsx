@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState } from 'react';
@@ -235,8 +236,8 @@ export const MatchingEditions: Story = {
     await expect(codes[0]).not.toBe(codes[1]);
     for (const code of codes) {
       await userEvent.click(first.getByRole('radio', { name: paperback + ' · ' + code }));
-      await expect(first.getByRole('combobox', { name: m.library_goodreads_state() })).toHaveValue('');
-      await userEvent.selectOptions(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
+      await expectSelectValue(first.getByRole('combobox', { name: m.library_goodreads_state() }), '');
+      await chooseSelectValue(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
     }
     await userEvent.click(first.getByRole('button', { name: m.library_goodreads_review_choice() }));
     await expect(await first.findByRole('button', { name: m.library_goodreads_reviewed() })).toBeDisabled();
@@ -260,9 +261,9 @@ async function review(canvasElement: HTMLElement) {
   await userEvent.click(retained.getByRole('button', { name: m.library_goodreads_keep_existing() }));
   await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
   await userEvent.click(first.getByRole('radio', { name: paperback }));
-  await userEvent.selectOptions(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
+  await chooseSelectValue(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
   await jumpToFirstMissingChoice(canvasElement, title);
-  await expect(first.getByRole('combobox', { name: m.library_goodreads_state() })).toHaveValue('completed');
+  await expectSelectValue(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
   await userEvent.click(first.getByRole('button', { name: m.library_goodreads_review_choice() }));
   await expect(await first.findByRole('button', { name: m.library_goodreads_reviewed() })).toBeDisabled();
   await expect(canvas.getByText(m.rw_portability_reviewed({ count: 1 }))).toBeVisible();

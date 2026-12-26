@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ListMetadata, listFilterField } from './list-filter-field';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import { BookReleases } from './book-releases';
-import { editorConfiguration } from '../../pages/editor';
+import { editorConfiguration, PresentationSelect } from '../../pages/editor';
 import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
 
 const BlockRequest = createContext<{ id: string } | null>(null);
@@ -129,7 +129,12 @@ export default function CompositionEditor({
               current.current = toComposition(edited as PageEditorData);
               onChange(current.current);
             }}
-            overrides={{ headerActions: () => <></>, puck: SelectPreviewBlock, fields: PreviewFields }}
+            overrides={{
+              headerActions: () => <></>,
+              puck: SelectPreviewBlock,
+              fields: PreviewFields,
+              fieldTypes: { select: PresentationSelect },
+            }}
           />
         </BlockRequest.Provider>
       </EditorLocale.Provider>

@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import { PatternStory } from '../../page';
 import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -225,7 +226,7 @@ function SavedShelfJourney({
 async function saveLayout(canvasElement: HTMLElement, layout: 'grid' | 'table') {
   const canvas = within(canvasElement);
   const control = await canvas.findByRole('combobox', { name: m.settings_shelf_layout() });
-  await userEvent.selectOptions(control, layout);
+  await chooseSelectValue(control, layout);
   await userEvent.click(canvas.getByRole('button', { name: m.settings_shelf_save() }));
   await canvas.findByRole('status');
   await expect(canvas.getByTestId('library-preview')).toHaveAttribute('data-layout', layout);

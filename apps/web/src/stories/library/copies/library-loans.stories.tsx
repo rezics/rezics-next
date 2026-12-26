@@ -1,3 +1,4 @@
+import { expectSelectValue } from '../../support/select-option';
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -382,7 +383,7 @@ export const FilteredLoanReturn: Story = {
       expect(query.get('direction')).toBe('lent');
       expect(query.get('dueThrough')).toBe('2026-11-14');
       await userEvent.click(back);
-      expect(await main.findByRole('combobox', { name: m.library_loans_direction() })).toHaveValue('lent');
+      await expectSelectValue(await main.findByRole('combobox', { name: m.library_loans_direction() }), 'lent');
       expect(await main.findByText(m.library_loans_overdue())).toBeVisible();
       expect(main.queryByText('Kokoro')).toBeNull();
     }

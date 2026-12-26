@@ -2,7 +2,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../../paraglide/messages.js';
 import { EXPORT_SECTIONS, type ExportManifest, type ExportRecord, type ExportSection } from './contract';
 import { actionClass, ExportAction } from './controls';
@@ -53,23 +53,18 @@ export function ExportRecordPreview({
           <div className="grid items-end gap-3 @lg:grid-cols-[minmax(0,1fr)_8rem]">
             <div className="min-w-0 space-y-1">
               <label htmlFor={sectionId}>{m.library_export_preview_section()}</label>
-              <NativeSelect
+              <ChoiceField<ExportSection>
                 id={sectionId}
-                className="w-full min-w-0"
                 value={section}
-                onChange={(event) => {
-                  const selected = manifest.sections.find((name) => name === event.currentTarget.value);
-                  if (!selected) return;
-                  setSection(selected);
+                onValueChange={(value) => {
+                  setSection(value);
                   setRow('1');
                 }}
-              >
-                {manifest.sections.map((name) => (
-                  <NativeSelectOption key={name} value={name}>
-                    {exportSectionName(name)} ({manifest.sectionTotals[name].rows})
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                items={manifest.sections.map((value) => ({
+                  value,
+                  label: exportSectionName(value) + ' (' + manifest.sectionTotals[value].rows + ')',
+                }))}
+              />
             </div>
             {total.rows > 0 && (
               <div className="space-y-1">

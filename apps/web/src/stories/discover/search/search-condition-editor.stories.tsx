@@ -155,7 +155,7 @@ export const ChangingResources: Story = {
     await expect(condition()).toBe(saved);
     await userEvent.click(collections.getByRole('button', { name: m.catalogue_terms_action() }));
     const list = await canvas.findByRole('combobox', { name: m.collection_discovery_heading() });
-    await userEvent.selectOptions(list, collectionChoices[2]!.id);
+    await chooseSelectValue(list, collectionChoices[2]!.id);
     await userEvent.click(canvas.getByRole('button', { name: m.collection_picker_use() }));
     await expect(apply).toBeEnabled();
     await expect(condition()).toContain(collectionChoices[2]!.id);

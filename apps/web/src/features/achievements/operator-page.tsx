@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { AchievementWindow } from './achievement-date';
 import {
@@ -252,37 +252,30 @@ export function AchievementOperatorPage({
         <form className="mt-7" onSubmit={correct}>
           <fieldset className="grid max-w-md gap-3" disabled={pending}>
             <legend className="mb-3 text-lg font-semibold">Correct an earned achievement</legend>
-            <label className="grid gap-1.5 text-sm font-medium">
-              Achievement
-              <NativeSelect
-                className="w-full"
-                onChange={(event) => {
-                  const key = event.target.value;
-                  const title = correctionKeys.get(key);
-                  setCorrectionTarget(title ? { key, title } : undefined);
-                }}
-                required
-                value={correctionKey}
-              >
-                <NativeSelectOption value="">Choose an achievement</NativeSelectOption>
-                {[...correctionKeys].map(([key, title]) => (
-                  <NativeSelectOption key={key} value={key}>
-                    {title} · {key}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="grid gap-1.5 text-sm font-medium">
-              Correction
-              <NativeSelect
-                className="w-full"
-                onChange={(event) => setCorrectionStatus(event.target.value === 'restored' ? 'restored' : 'revoked')}
-                value={correctionStatus}
-              >
-                <NativeSelectOption value="revoked">Revoke</NativeSelectOption>
-                <NativeSelectOption value="restored">Restore</NativeSelectOption>
-              </NativeSelect>
-            </label>
+            <ChoiceField
+              label="Achievement"
+              required
+              disabled={pending}
+              value={correctionKey}
+              onValueChange={(key) => {
+                const title = correctionKeys.get(key);
+                setCorrectionTarget(title ? { key, title } : undefined);
+              }}
+              items={[
+                { value: '', label: 'Choose an achievement' },
+                ...Array.from(correctionKeys, ([value, title]) => ({ value, label: title + ' · ' + value })),
+              ]}
+            />
+            <ChoiceField<AchievementCorrectionInput['status']>
+              label="Correction"
+              disabled={pending}
+              value={correctionStatus}
+              onValueChange={setCorrectionStatus}
+              items={[
+                { value: 'revoked', label: 'Revoke' },
+                { value: 'restored', label: 'Restore' },
+              ]}
+            />
             <label className="grid gap-1.5 text-sm font-medium">
               Reason shown to the recipient
               <Textarea maxLength={500} onChange={(event) => setReason(event.target.value)} required value={reason} />

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { quantityPresentation } from '../../../subject/quantity-presentation';
@@ -66,14 +66,16 @@ function PlatformFilter({
           <label htmlFor={id} className="text-sm font-medium">
             {m.game_reader_compare_platform_label({}, { locale: locale as never })}
           </label>
-          <NativeSelect id={id} value={current} onChange={(event) => setSelected(event.target.value)}>
-            <NativeSelectOption value="">{allPlatforms}</NativeSelectOption>
-            {platforms.map((platform) => (
-              <NativeSelectOption key={platform.id} value={platform.id} lang={platform.language ?? undefined}>
-                {platform.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <ChoiceField
+            id={id}
+            className="sm:w-fit"
+            value={current}
+            onValueChange={setSelected}
+            items={[
+              { value: '', label: allPlatforms },
+              ...platforms.map(({ id, label, language }) => ({ value: id, label, lang: language ?? undefined })),
+            ]}
+          />
         </div>
       ) : null}
       {children(current)}

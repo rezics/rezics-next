@@ -613,15 +613,16 @@ try {
           const sortPanel = view.locator('[data-search-order]');
           await sortPanel.locator('summary').first().click();
           const order = view.getByRole('combobox', { name: en.search_sort_label, exact: true });
-          await order.selectOption('rating');
+          await order.click();
+          await page.getByRole('option', { name: en.search_sort_rating, exact: true }).click();
           if (page.url() !== `${stack.web}/en/search?${current}`) fail(record, 'sort selection committed before Apply');
           await view.getByRole('button', { name: en.search_sort_submit_button, exact: true }).click();
           const rated = queryFor({ type: bookType, sort: 'rating' });
           await windowAt(record, page, 'en', rated, 'rating-order');
-          await sortPanel.locator('select[name="sort"] option[value="rating"]:checked').waitFor({ state: 'attached' });
+          await sortPanel.locator('input[name="sort"][value="rating"]').waitFor({ state: 'attached' });
           await page.goBack();
           const restored = await windowAt(record, page, 'en', current, 'restored-filter-window');
-          await sortPanel.locator('select[name="sort"] option[value=""]:checked').waitFor({ state: 'attached' });
+          await sortPanel.locator('input[name="sort"][value=""]').waitFor({ state: 'attached' });
           if ((await restored.locator(primary).first().getAttribute('href')) !== retained)
             fail(record, 'Back did not restore the Book window');
         });

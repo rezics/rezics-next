@@ -138,13 +138,16 @@ their own location and cursor. A failed Type List section in a routed Zone retri
 
 ### Catalogue presentation
 
-`CatalogueFilterForm` renders native GET controls from committed field values. The caller supplies the cursor-free
-form action, committed visit key, field labels, options and any admitted criteria that need hidden fields. Changing
+`CatalogueFilterForm` submits a GET from committed field values. Use [GetChoiceField](get-choice-field.tsx) for
+fixed choices in these forms. Its HTML select supports visits without JavaScript. When scripts attach, the
+shared choice trigger inherits the browser's draft and focus. Both paths read the same options. The caller
+supplies the cursor-free action, committed visit key, labels, options and any hidden criteria. Changing
 that key replaces the draft after Apply or history traversal. Use distinct active field names and omit position
 fields such as `page` and `cursor` from the form. The route owns validation, fixed scopes and clear-filter addresses.
-The mounted public Collection directory uses `CatalogueFilterTextField` for presentation kind, curator and Subject.
-It retains the directory's sort control and identity disclosure. Its form hands submitted values to the existing
-directory selection callback, which validates the operands and commits a cursor-free address. Continuation carries
+In the public Collection directory, the presentation picker submits a listed kind. A custom kind uses a
+text field with the same name. Only the hydrated picker can switch between these inputs. The GET always
+contains one kind, the directory order and the admitted curator and Subject criteria. The directory
+selection callback validates those values and commits a cursor-free address. Continuation carries
 that committed selection and order through the existing anonymous Search reader.
 When a reader revisits a public Collection preview with Forward and Back, restore the last opener at its
 previous viewport position on each return to that exact entry. Match the directory row and link together.

@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
@@ -623,7 +624,7 @@ export const MemberLargePaging: Story = {
     const canvas = within(canvasElement);
     const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
     await waitFor(() => expect(jump).toBeEnabled());
-    await userEvent.selectOptions(jump, '20');
+    await chooseSelectValue(jump, '20');
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(373) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
