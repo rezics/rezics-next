@@ -212,6 +212,7 @@ export function ChapterAnnotations({
             return { ...read, public: { ...read.public, related } };
           },
         }}
+        navigation={(state) => <RelationEditorNavigation {...state} dirty={state.dirty || uncertain} />}
         onOpeningFocus={focusReview}
         onClose={() => {
           setInspecting(undefined);
@@ -495,7 +496,7 @@ export function ChapterAnnotations({
                         <Button
                           variant="link"
                           className="ui-touch-target px-0"
-                          disabled={busy || uncertain}
+                          disabled={busy}
                           onClick={() => setInspecting(row)}
                         >
                           {m.work_parts_order_review_candidate({}, o)}
