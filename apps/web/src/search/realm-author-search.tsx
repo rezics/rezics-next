@@ -2,9 +2,9 @@ import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { useCriteriaQuery } from './header-search/criteria-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { captureSearchResultReturn, settleSearchResultReturn } from './search-window/result-return';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from './get-choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
@@ -194,6 +194,7 @@ function RealmAuthorForm({
   title: string | undefined;
 }) {
   const options = { locale };
+  const kindId = useId();
   const committed = fields.author && '@' + fields.author;
   const [author, setAuthor] = useState(committed);
   const { form, inHeader } = useCriteriaQuery({
@@ -256,14 +257,20 @@ function RealmAuthorForm({
             />
           </label>
         )}
-        <label className="min-w-0 text-sm font-medium">
-          {m.search_result_kind({}, options)}
-          <NativeSelect className="mt-1 w-full [&>select]:ui-touch-target" name="kind" defaultValue={fields.kind}>
-            <NativeSelectOption value="discussion">{m.board_directory_discussion({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="review">{m.board_directory_reviews({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="reply">{m.search_realm_author_replies({}, options)}</NativeSelectOption>
-          </NativeSelect>
-        </label>
+        <div className="min-w-0 text-sm font-medium">
+          <label htmlFor={kindId}>{m.search_result_kind({}, options)}</label>
+          <GetChoiceField
+            id={kindId}
+            className="mt-1 ui-touch-target"
+            name="kind"
+            defaultValue={fields.kind}
+            items={[
+              { value: 'discussion', label: m.board_directory_discussion({}, options) },
+              { value: 'review', label: m.board_directory_reviews({}, options) },
+              { value: 'reply', label: m.search_realm_author_replies({}, options) },
+            ]}
+          />
+        </div>
         <Button type="submit" className="ui-touch-target self-end" disabled={editing || !selected}>
           <Search className="size-4" aria-hidden="true" />
           {m.search_submit({}, options)}

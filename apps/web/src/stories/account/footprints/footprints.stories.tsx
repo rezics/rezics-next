@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { footprintStoryBookId, prepareFootprints } from '../../../kernel/fake/footprints';
@@ -194,7 +195,7 @@ export const LocateOlderCorrection: Story = {
     await waitFor(() => expect(edit).toHaveFocus());
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
     await userEvent.keyboard('{Enter}');
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.footprint_time_type() }), 'day');
+    await chooseSelectValue(canvas.getByRole('combobox', { name: m.footprint_time_type() }), 'day');
     await fireEvent.change(canvas.getByLabelText(m.footprint_day()), { target: { value: '2026-11-22' } });
     await userEvent.clear(canvas.getByRole('spinbutton', { name: m.footprint_seconds() }));
     await userEvent.type(canvas.getByRole('spinbutton', { name: m.footprint_seconds() }), '1200');

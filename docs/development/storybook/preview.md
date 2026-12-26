@@ -34,15 +34,22 @@ manual phone/desktop and theme changes.
 
 ## Agent access
 
-To choose a shared component, start in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
-or query the [same inventory](../../../packages/ui/README.md#inventory-and-local-review) from the repository root.
-For example, find the layout control and compare the Web pagers before starting a preview.
+Describe the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
+or search the same choices from the repository root. Start with the task before browsing package exports.
 
 ```sh
-bun scripts/storybook/ui-inventory.ts | jq '.modules[] | select(.names | index("LayoutSelect"))'
-bun scripts/storybook/ui-inventory.ts | jq '.decisions[] | select(.task | contains("pager"))'
+bun run guide
+bun run guide --path apps/web/src/feeds/new-filter.tsx
+bun run guide select --path apps/web/src/feeds/editor.tsx
+bun run guide pager
+bun run guide LayoutSelect
 ```
 
+A comparison links to the rule, alternatives, public entries and example IDs. A caller shows the
+decision in context. A null caller identifies a package example without a product use. A path alone
+finds recorded examples in the same directory. A query that only finds an import identifies a place to
+investigate. Use `bun scripts/storybook/ui-inventory.ts` for the
+[full inventory](../../../packages/ui/README.md#inventory-and-local-review).
 A package entry gives the source and a companion file when available. A task gives example IDs, usage and
 the source of Web compositions. Check the target catalogue’s `index.json` for visible IDs, including stories
 without an extracted API. The [Web guide](../../../apps/web/.storybook/README.md#ui-library) explains how to

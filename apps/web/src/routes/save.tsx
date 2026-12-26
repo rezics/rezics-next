@@ -2,7 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
@@ -13,7 +13,7 @@ import { publicSubjectId, saveLink } from '../library/save-link';
 import { SaveLinkIdentity } from '../library/save-link-identity';
 import { readSaveTarget } from '../library/save-link-target';
 import { m } from '../paraglide/messages.js';
-import { getLocale, isLocale, locales, type Locale } from '../paraglide/runtime.js';
+import { getLocale, locales, type Locale } from '../paraglide/runtime.js';
 import { useSearchComposer } from '../search/header-search/filter-region';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { lookupEntries, subjectSearchHref } from '../search/header-search/subject-lookup';
@@ -201,19 +201,12 @@ function LinkLanguage({ language, setLanguage }: LanguageChoice) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FieldLabel htmlFor="save-language">{m.save_to_rezics_language()}</FieldLabel>
-      <NativeSelect
+      <ChoiceField<Locale>
         id="save-language"
         value={language}
-        onChange={({ currentTarget }) => {
-          if (isLocale(currentTarget.value)) setLanguage(currentTarget.value);
-        }}
-      >
-        {locales.map((option) => (
-          <NativeSelectOption value={option} key={option} lang={option}>
-            {languageName(option, option) ?? option}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        onValueChange={setLanguage}
+        items={locales.map((value) => ({ value, lang: value, label: languageName(value, value) ?? value }))}
+      />
     </div>
   );
 }

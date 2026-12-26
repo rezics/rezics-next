@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { formula, readFormula, terms, type Signals } from './tuning';
@@ -26,6 +26,11 @@ export function readFields({ allOf, anyOf, exclude, caps, score }: Fields) {
     ...(weights && formula(weights) !== formula() ? { weights } : {}),
   };
 }
+
+const percentages = Array.from({ length: 19 }, (_, index) => {
+  const value = String((index + 1) * 5);
+  return { value, label: value + '%' };
+});
 
 export function AdvancedRules({ edit, change }: { edit: Fields; change: (patch: Partial<Fields>) => void }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -67,17 +72,13 @@ export function AdvancedRules({ edit, change }: { edit: Fields; change: (patch: 
                   value={cap.phrase}
                   onChange={(event) => patch({ phrase: event.target.value })}
                 />
-                <NativeSelect
-                  aria-label={m.feeds_tune_caps()}
-                  value={cap.percent}
-                  onChange={(event) => patch({ percent: Number(event.target.value) })}
-                >
-                  {Array.from({ length: 19 }, (_, i) => (i + 1) * 5).map((percent) => (
-                    <NativeSelectOption value={percent} key={percent}>
-                      {percent}%
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                <ChoiceField
+                  className="w-fit shrink-0"
+                  aria-label={[m.feeds_tune_caps(), cap.phrase].filter(Boolean).join(' · ')}
+                  value={String(cap.percent)}
+                  onValueChange={(value) => patch({ percent: Number(value) })}
+                  items={percentages}
+                />
                 <Button
                   type="button"
                   size="icon-sm"

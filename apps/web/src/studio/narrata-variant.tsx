@@ -13,13 +13,12 @@ import {
 } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { authorCopy } from './narrata-author-copy';
 import { choiceAnchors } from './narrata-choice';
 import { choiceCopy } from './narrata-choice-copy';
-import { CopyControl, type ChoiceHost } from './narrata-choice-view';
+import { CopyControl, StoryPlacement, type ChoiceHost } from './narrata-choice-view';
 import { RuleVocabulary, Rules } from './narrata-rules';
 import { independentVariant } from './narrata-translation';
 
@@ -223,19 +222,7 @@ function VariantDialog({
               <Plus aria-hidden />
               {copy.add}
             </Button>
-            {placement ? (
-              <label className="grid min-w-0 gap-1">
-                {labels.after}
-                <NativeSelect className="w-full min-w-0" value={after} onChange={(event) => place(event.target.value)}>
-                  <NativeSelectOption value="">{labels.start}</NativeSelectOption>
-                  {placement.anchors.map((anchor) => (
-                    <NativeSelectOption key={anchor.id} value={anchor.id}>
-                      {anchor.position}. {anchor.text}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </label>
-            ) : null}
+            {placement ? <StoryPlacement locale={locale} placement={placement} after={after} change={place} /> : null}
             {editing ? <CopyControl locale={locale} duplicate={() => apply(true)} /> : null}
             <div className="sticky -bottom-4 z-10 -mb-4 grid min-w-0 gap-2 border-t bg-background pt-2 pb-4 sm:-bottom-6 sm:-mb-6 sm:pb-6">
               {error ? (

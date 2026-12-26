@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -181,7 +182,7 @@ export const BookFormCondition = {
       await userEvent.keyboard('{Enter}');
       return canvas.findByRole('combobox', { name: m.condition_add_statement() });
     };
-    await userEvent.selectOptions(await editList(), 'wdt:P7937');
+    await chooseSelectValue(await editList(), 'wdt:P7937');
     await userEvent.type(await canvas.findByRole('combobox', { name: /form of creative work/i }), 'Light');
     const result = await body.findByRole('option', { name: /Light Novel/ });
     expect(body.queryByRole('option', { name: /Light Novel Guide/ })).toBeNull();

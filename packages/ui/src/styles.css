@@ -669,7 +669,6 @@
     :where(
       [data-slot='input'],
       [data-slot='input-group'],
-      [data-slot='native-select'],
       [data-slot='select-trigger'],
       [data-slot='select-item']
     ) {

@@ -62,7 +62,7 @@ export function choiceLabels<T>(
 }
 
 // Offline creations can have the same name and path, or the same label as a
-// built-in action. The empty ID is reserved for actions in native selects.
+// built-in action. The empty ID keeps built-in choices distinct from saved labels.
 function destinations(rows: [string, string][], actions: string[]) {
   for (const title of actions) rows.push(['', title]);
   const labels = choiceLabels(
@@ -99,15 +99,11 @@ export function labelHints(org: OrganizationView) {
   return new Map([...peers.keys()].map((id) => [id, prefixes.get(id)!]));
 }
 
-export function VaultOptions({ views }: { views: readonly View[] }) {
+export function vaultChoices(views: readonly View[]) {
   const names = choiceLabels(
     views,
     (view) => view.directory.id,
     (view) => view.name,
   );
-  return [...names].map(([id, name]) => (
-    <option key={id} value={id}>
-      {name}
-    </option>
-  ));
+  return [...names].map(([value, label]) => ({ value, label }));
 }

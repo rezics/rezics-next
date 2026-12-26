@@ -330,3 +330,42 @@ export const PersonalSections: Story = {
     expect(rail.getByRole('link', { name: 'Browse this weekend' })).toBeVisible();
   },
 };
+
+export const PinInSidebarDraft: Story = {
+  name: 'Pin feeds without losing the sidebar draft',
+  tags: ['!dev', 'interaction'],
+  render: PersonalSections.render,
+  play: async ({ canvasElement }) => {
+    const sidebar = within(await openSidebar(canvasElement));
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await sidebar.findByRole('button', { name: m.sidebar_customize() }));
+    const panel = within(await screen.findByRole('dialog', { name: m.sidebar_customize() }));
+    await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
+    const pin = () => panel.getByRole('button', { name: m.feeds_pin() });
+    const view = canvasElement.ownerDocument.defaultView!;
+    const sheet = view.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const openMenu = async (name: string) => {
+      await userEvent.click(pin());
+      const item = await screen.findByRole(sheet ? 'button' : 'menuitem', { name });
+      await waitFor(() => expect(view.getComputedStyle(item).pointerEvents).not.toBe('none'));
+      return item;
+    };
+    const first = await openMenu(m.feeds_authors());
+    if (sheet) view.history.back();
+    else await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    await waitFor(() => expect(pin()).toHaveFocus());
+    for (const name of [m.feeds_authors(), m.feeds_game_updates(), m.feeds_studios()]) {
+      const item = await openMenu(name);
+      await userEvent.click(item);
+      await waitFor(() => expect(item).not.toBeInTheDocument());
+      const feed = await panel.findByRole('checkbox', { name });
+      await expect(feed).toBeChecked();
+      await waitFor(() => expect(name === m.feeds_studios() ? feed : pin()).toHaveFocus());
+    }
+    await expect(panel.queryByRole('button', { name: m.feeds_pin() })).toBeNull();
+    await userEvent.click(panel.getByRole('button', { name: m.action_cancel() }));
+    await expect(await sidebar.findByRole('link', { name: 'Book releases' })).toBeVisible();
+    await expect(sidebar.queryByRole('link', { name: m.feeds_authors() })).toBeNull();
+  },
+};

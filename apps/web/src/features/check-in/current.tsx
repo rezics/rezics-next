@@ -2,7 +2,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../../media/cover-src';
 import { searchSubjectChoices } from '../../subject/choice-search';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { Check } from 'lucide-react';
@@ -346,7 +346,7 @@ function CheckInScopes({
 }: RealmSelection & { viewer: Viewer }) {
   const heading = useId();
   const pickerHeading = useRef<HTMLHeadingElement>(null);
-  const picker = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
   const pageFocus = useRef(false);
   const selectId = useId();
   const [realmFirst] = useState(!!preselectedRealmId);
@@ -406,8 +406,7 @@ function CheckInScopes({
     if (!pageFocus.current || query.isPlaceholderData || query.isPending || query.isFetching) return;
     pageFocus.current = false;
     const target = pickerHeading.current;
-    if (target && target.ownerDocument.activeElement === target && page?.realms.length)
-      picker.current?.querySelector('select')?.focus();
+    if (target && target.ownerDocument.activeElement === target && page?.realms.length) picker.current?.focus();
   }, [cursor, page, query.isPlaceholderData, query.isPending, query.isFetching]);
   function selectRealm(realmId: string) {
     if (!viewer.current() || query.isPlaceholderData) return;
@@ -441,7 +440,6 @@ function CheckInScopes({
   const realmPanel = (
     <div className="min-w-0 space-y-4">
       <section
-        ref={picker}
         aria-labelledby={heading}
         aria-busy={query.isPlaceholderData || resolving || undefined}
         className="space-y-3"
@@ -485,22 +483,18 @@ function CheckInScopes({
             <label htmlFor={selectId} className="sr-only">
               {m.checkin_realm_label()}
             </label>
-            <NativeSelect
+            <ChoiceField
               disabled={query.isPlaceholderData}
+              ref={picker}
               id={selectId}
               value={currentRealm?.id ?? ''}
-              onChange={(event) => selectRealm(event.currentTarget.value)}
-              className="w-full min-w-0 max-w-full [&_select]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_select]:truncate"
-            >
-              <NativeSelectOption value="">
-                {resolving ? m.checkin_scope_loading() : m.checkin_realm_choose()}
-              </NativeSelectOption>
-              {realms.map((realm) => (
-                <NativeSelectOption key={realm.id} value={realm.id}>
-                  {realm.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={selectRealm}
+              className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+              items={[
+                { value: '', label: resolving ? m.checkin_scope_loading() : m.checkin_realm_choose() },
+                ...realms.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
           </div>
         ) : null}
         {(!page || (!page.realms.length && !resolving)) && (

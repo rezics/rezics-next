@@ -38,8 +38,8 @@ checks linked curator identity separately from the readable member count and nat
 Decision: interaction acceptance stays in the three canonical comparison story plays, using the mounted
 `CollectionPage` and its shared detail owner. An address change can replace `PatternStory`'s routed subtree;
 acquire controls from the current canvas for each interaction and await the mounted presentation afterwards.
-A native select's value alone is insufficient: establish four actual List rows and four Grid cards, with their
-supplied occurrence identities, before inspection. Inspector references and openers belong only to that mounted
+Before inspection, confirm that the four supplied occurrence identities appear as rows in List and as cards
+in Grid. Inspector references and openers belong only to that mounted
 visit; reacquire them after navigation or replacement. Recovery closes inspection, so a reference departure must
 explicitly open a current occurrence. Follow its supplied `via` address on return, retaining the exact cursor,
 layout, directory return and occurrence fragment; let route replacement retire detail and action presentation.

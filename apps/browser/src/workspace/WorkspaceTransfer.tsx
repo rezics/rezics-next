@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
@@ -222,18 +222,16 @@ export function WorkspaceTransfer({
       ) : incoming ? (
         <>
           <p>Check each destination. Imported links stay in this local browser profile even after Vault access ends.</p>
-          <Label className="grid min-w-0 gap-2 leading-snug">
-            Destination
-            <NativeSelect
-              className="w-full min-w-0"
-              value={target ? 'current' : 'new'}
-              disabled={working}
-              onChange={(e) => setTarget(e.target.value === 'current' ? space : undefined)}
-            >
-              <option value="new">New workspace</option>
-              <option value="current">Add missing links to {target?.name ?? space.name}</option>
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label="Destination"
+            value={target ? 'current' : 'new'}
+            disabled={working}
+            items={[
+              { value: 'new', label: 'New workspace' },
+              { value: 'current', label: 'Add missing links to ' + (target?.name ?? space.name) },
+            ]}
+            onValueChange={(value) => setTarget(value === 'current' ? space : undefined)}
+          />
           {missing && (
             <p>
               {missing.length

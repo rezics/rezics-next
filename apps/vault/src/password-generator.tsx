@@ -1,8 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Field } from './ui';
 import { items } from './messages';
 
@@ -77,14 +76,13 @@ export function PasswordGenerator({
         <NativeDisclosure ref={options} label={`Generator options · ${length} characters`}>
           <div className="grid gap-2">
             <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-end gap-3">
-              <Label className="grid gap-2">
-                Length
-                <NativeSelect disabled={disabled} value={length} onChange={(e) => resize(Number(e.target.value))}>
-                  {Array.from({ length: 53 }, (_, i) => (
-                    <option key={i}>{i + 12}</option>
-                  ))}
-                </NativeSelect>
-              </Label>
+              <ChoiceField
+                label="Length"
+                disabled={disabled}
+                value={String(length)}
+                onValueChange={(value) => resize(Number(value))}
+                items={Array.from({ length: 53 }, (_, i) => ({ value: String(i + 12), label: i + 12 }))}
+              />
               <Field
                 label="Allowed symbols"
                 disabled={disabled}

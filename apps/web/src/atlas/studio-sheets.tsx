@@ -15,7 +15,7 @@ import { MapCanvas } from '../threads/subject-boards/map-canvas';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
-import { ChoiceField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
+import { AtlasKeyField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
 import {
   shareMarkers,
   changeOptional,
@@ -95,7 +95,7 @@ function OtherMarker({
         </label>
       )}
       {options.length ? (
-        <ChoiceField
+        <AtlasKeyField
           label={m.atlas_studio_other_marker()}
           value={active?.value}
           options={options}
@@ -168,7 +168,7 @@ function TargetPicker({
         {open && (
           <div className="grid min-w-0 gap-2 py-1">
             <p className="text-muted-foreground">{m.atlas_studio_share()}</p>
-            <ChoiceField
+            <AtlasKeyField
               label={m.atlas_studio_sheet()}
               value={other?.key}
               options={options}
@@ -216,7 +216,7 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
   return (
     <div className="grid min-w-0 gap-3">
       {destinations.length ? (
-        <ChoiceField
+        <AtlasKeyField
           label={m.atlas_studio_portal()}
           value={binding.to}
           empty={m.book_reader_display_none()}
@@ -292,7 +292,7 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
             </PreviewImages.Provider>
             <div className="grid min-w-0 gap-3">
               {choices.length ? (
-                <ChoiceField
+                <AtlasKeyField
                   label={m.atlas_studio_marker()}
                   value={selected?.key}
                   options={choices}
@@ -400,7 +400,7 @@ function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }
             />
           </label>
           {index ? (
-            <ChoiceField
+            <AtlasKeyField
               label={m.atlas_studio_parent()}
               options={options.filter((option) => parents.has(option.value))}
               value={sheet.parent}

@@ -4,7 +4,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -388,18 +388,16 @@ export function TuneFeed({
               <AdvancedRules edit={edit} change={change} />
               <NativeDisclosure label={m.feeds_tune_options()}>
                 <div className="grid gap-2 py-2">
-                  <label className="grid gap-1">
-                    {m.feeds_tune_learning()}
-                    <NativeSelect
-                      className="w-full"
-                      value={learning}
-                      onChange={(event) => setLearning(event.target.value as Tuning['learning'])}
-                    >
-                      <NativeSelectOption value="off">{m.feeds_tune_off()}</NativeSelectOption>
-                      <NativeSelectOption value="private">{m.feeds_tune_private()}</NativeSelectOption>
-                      <NativeSelectOption value="shared">{m.feeds_tune_shared()}</NativeSelectOption>
-                    </NativeSelect>
-                  </label>
+                  <ChoiceField<Tuning['learning']>
+                    label={m.feeds_tune_learning()}
+                    value={learning}
+                    onValueChange={setLearning}
+                    items={[
+                      { value: 'off', label: m.feeds_tune_off() },
+                      { value: 'private', label: m.feeds_tune_private() },
+                      { value: 'shared', label: m.feeds_tune_shared() },
+                    ]}
+                  />
                   {learning !== 'off' && hasLearning(draft) && (
                     <Button
                       variant="outline"

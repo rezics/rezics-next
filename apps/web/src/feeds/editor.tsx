@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useNavigate } from '@tanstack/react-router';
 import { useContext, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -43,23 +43,21 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
   const fallback = value && !selected ? m.feeds_selected_collection() + ' · ' + shortenIdentifier(value) : undefined;
   return (
     <div className="grid min-w-0 gap-2">
-      <NativeSelect
-        className="w-full min-w-0"
+      <ChoiceField
         required
         aria-invalid={!value}
         aria-label={m.library_collections_heading()}
         value={value}
-        onChange={(event) => change(event.currentTarget.value)}
-      >
-        <NativeSelectOption value="">{m.feeds_choose_collection()}</NativeSelectOption>
-        {fallback && <NativeSelectOption value={value}>{fallback}</NativeSelectOption>}
-        {items.map((item) => (
-          <NativeSelectOption key={item.id} value={item.id}>
-            {item.title}
-            {titles.has(item.id) ? ' · ' + shortenIdentifier(item.id, titles.get(item.id)) : ''}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        onValueChange={change}
+        items={[
+          { value: '', label: m.feeds_choose_collection() },
+          ...(fallback ? [{ value, label: fallback }] : []),
+          ...items.map((item) => ({
+            value: item.id,
+            label: item.title + (titles.has(item.id) ? ' · ' + shortenIdentifier(item.id, titles.get(item.id)) : ''),
+          })),
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-3 text-xs wrap-anywhere">
         {enabled && query.isPending && <span role="status">{m.candidate_loading()}</span>}
         {!enabled || query.isError ? <span role="alert">{m.feeds_unavailable()}</span> : null}

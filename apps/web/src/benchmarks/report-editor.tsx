@@ -22,6 +22,10 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
   const [duplicate, setDuplicate] = useState<number>();
   const serial = useRef(1);
   const observations = useRef<HTMLElement>(null);
+  function edited() {
+    setDirty(true);
+    setDuplicate(undefined);
+  }
   function editRows(next: number[], target: number) {
     setKeys(next);
     setDuplicate(undefined);
@@ -72,14 +76,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
     );
   }
   return (
-    <form
-      onSubmit={save}
-      onChange={() => {
-        setDirty(true);
-        setDuplicate(undefined);
-      }}
-      className="min-w-0 max-w-3xl"
-    >
+    <form onSubmit={save} onChange={edited} className="min-w-0 max-w-3xl">
       <fieldset disabled={locked} className="grid min-w-0 gap-5">
         <PageHeading>{m.benchmark_add_report()}</PageHeading>
         <div>
@@ -103,6 +100,8 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
             <Select
               name="direction"
               label={m.benchmark_direction()}
+              disabled={locked}
+              onValueChange={edited}
               options={{
                 '': m.benchmark_unspecified(),
                 higher: m.benchmark_higher(),
@@ -131,10 +130,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
                 type="rezics:AIModelRelease"
                 name={'release' + key}
                 disabled={locked}
-                onSelect={() => {
-                  setDirty(true);
-                  setDuplicate(undefined);
-                }}
+                onSelect={edited}
                 {...initial(key === 0 ? releaseId : undefined)}
               />
               <div className="grid min-w-0 grid-cols-2 items-end gap-3 @2xl:contents">
@@ -204,6 +200,8 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
             <Select
               name="visibility"
               label={m.collection_review_visibility()}
+              disabled={locked}
+              onValueChange={edited}
               options={{ private: m.library_visibility_private(), public: m.library_visibility_public() }}
             />
           </div>

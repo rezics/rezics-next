@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowLeftRight, ChevronDown, GitCompareArrows, ListFilter } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -243,29 +243,23 @@ function Comparison({
                           <div className="space-y-2">
                             <p className="text-xs text-muted-foreground">{side[index]}</p>
                             {result.choices.length > 2 && (
-                              <NativeSelect
-                                className="w-full max-w-full"
-                                aria-label={side[index]}
+                              <ChoiceField
+                                aria-label={side[index]!}
                                 value={item.id}
                                 disabled={loading}
-                                onChange={(event) =>
+                                onValueChange={(value) =>
                                   void read(
-                                    ids?.map((id, i) => (index === i ? event.currentTarget.value : id)),
+                                    ids?.map((id, i) => (index === i ? value : id)),
                                     cursor,
                                   )
                                 }
-                              >
-                                {result.choices.map((option) => (
-                                  <NativeSelectOption
-                                    key={option.id}
-                                    lang={option.lang}
-                                    value={option.id}
-                                    disabled={option.id === ids?.[1 - index]}
-                                  >
-                                    {option.label}
-                                  </NativeSelectOption>
-                                ))}
-                              </NativeSelect>
+                                items={result.choices.map((option) => ({
+                                  value: option.id,
+                                  lang: option.lang,
+                                  label: option.label,
+                                  disabled: option.id === ids?.[1 - index],
+                                }))}
+                              />
                             )}
                             <div>{visit(item)}</div>
                           </div>

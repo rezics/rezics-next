@@ -18,7 +18,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -336,42 +336,33 @@ export function FavoritesList({
               <label className="sr-only" htmlFor={kindId}>
                 {m.favorites_filter_kind()}
               </label>
-              <NativeSelect
+              <ChoiceField<FavoriteFilters['kind']>
                 id={kindId}
-                className="w-full [&>select]:field-sizing-content"
                 value={filters.kind}
-                onChange={(event) => {
-                  const kind = event.currentTarget.value;
-                  setFilters({
-                    ...filters,
-                    kind:
-                      kind === 'post' || kind === 'resource' || kind === 'discussion' || kind === 'unavailable'
-                        ? kind
-                        : 'all',
-                  });
-                }}
-              >
-                <NativeSelectOption value="all">{m.favorites_filter_all()}</NativeSelectOption>
-                <NativeSelectOption value="resource">{m.favorites_pages()}</NativeSelectOption>
-                <NativeSelectOption value="discussion">{m.favorites_filter_discussions()}</NativeSelectOption>
-                <NativeSelectOption value="post">{m.favorites_filter_posts()}</NativeSelectOption>
-                <NativeSelectOption value="unavailable">{m.favorites_content_unavailable()}</NativeSelectOption>
-              </NativeSelect>
+                onValueChange={(kind) => setFilters({ ...filters, kind })}
+                items={[
+                  { value: 'all', label: m.favorites_filter_all() },
+                  { value: 'resource', label: m.favorites_pages() },
+                  { value: 'discussion', label: m.favorites_filter_discussions() },
+                  { value: 'post', label: m.favorites_filter_posts() },
+                  { value: 'unavailable', label: m.favorites_content_unavailable() },
+                ]}
+              />
             </div>
             <div className="min-w-0 max-w-full max-sm:grow">
               <label className="sr-only" htmlFor={sortId}>
                 {m.favorites_sort()}
               </label>
-              <NativeSelect
+              <ChoiceField
                 id={sortId}
                 value={sort}
-                className="w-full [&>select]:field-sizing-content"
-                onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
-              >
-                <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
-                <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
-                <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
-              </NativeSelect>
+                onValueChange={(value) => onSort(parseFavoriteSort(value))}
+                items={[
+                  { value: 'manual', label: m.favorites_order_manual() },
+                  { value: 'newest', label: m.favorites_order_newest() },
+                  { value: 'oldest', label: m.favorites_order_oldest() },
+                ]}
+              />
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">

@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.mjs';
-import { account, button, click, createProfile, dialog, field, onboard, pair, save, secret, shown } from './actors.mjs';
+import {
+  choiceField,
+  selectChoice,
+  shareWith,
+  account,
+  button,
+  click,
+  createProfile,
+  dialog,
+  field,
+  onboard,
+  pair,
+  save,
+  secret,
+  shown,
+} from './actors.mjs';
 
 const row = (page, name) => page.getByRole('button', { name: new RegExp(name) });
 const recipient = 'writer@example.invalid';
@@ -17,10 +32,7 @@ await fixture(async (ctx) => {
   await onboard(a);
   await save(a, 'Related account');
   await click(a, 'New item');
-  await dialog(a)
-    .locator('select')
-    .filter({ has: a.locator('option[value="password"]') })
-    .selectOption('password');
+  await selectChoice(choiceField(dialog(a), 'Type'), 'Password');
   await field(dialog(a), 'Title').fill('Shared login');
   await field(dialog(a), 'Secret').fill(secret);
   await dialog(a).getByText('Related items · 0', { exact: true }).click();
@@ -46,13 +58,7 @@ await fixture(async (ctx) => {
   assert.ok(id);
   await click(a, 'Access and activity');
   async function share(scope, { write, history } = {}) {
-    const known = field(a, 'Recipient');
-    if (await known.isVisible()) await known.selectOption(id);
-    else await field(a, 'Recipient profile ID').fill(id);
-    await a
-      .locator('select')
-      .filter({ has: a.locator('option', { hasText: /^Entire vault$/ }) })
-      .selectOption({ label: scope });
+    await shareWith(a, id, scope);
     if (write) await a.getByRole('checkbox', { name: 'Allow editing' }).click();
     if (history) await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
     await click(a, 'Review access');
@@ -64,11 +70,9 @@ await fixture(async (ctx) => {
   await share('Entire vault', { write: true, history: true });
   await row(b, 'Changed login').waitFor();
   await click(b, 'History');
-  const commits = b.locator('select').filter({ has: b.locator('option', { hasText: '#3 ·' }) });
-  const third = await commits.locator('option', { hasText: '#3 ·' }).getAttribute('value');
-  assert.equal(await commits.locator('option').count(), 5);
-  if (await commits.isVisible()) await commits.selectOption(third);
-  else await b.getByRole('navigation', { name: 'Saved changes' }).getByRole('button', { name: /#3 ·/ }).click();
+  const commits = b.getByRole('navigation', { name: 'Saved changes' }).getByRole('button');
+  await commits.filter({ hasText: '#3 ·' }).click();
+  assert.equal(await commits.count(), 5);
   const pick = b.getByRole('checkbox', { name: 'Select for restore Shared login' });
   await click(b.getByRole('listitem').filter({ has: pick }), 'Compare versions');
   const column = (label) => b.getByRole('heading', { name: label, exact: true }).locator('..');
@@ -122,9 +126,8 @@ await fixture(async (ctx) => {
   await row(b, 'Shared login').click();
   assert.equal(await button(b, 'Edit').count(), 0);
   await click(b, 'History');
-  const remaining = b.locator('select').filter({ has: b.locator('option', { hasText: '#6 ·' }) });
-  await remaining.waitFor({ state: 'attached' });
-  assert.equal(await remaining.locator('option').count(), 1);
+  await commits.filter({ hasText: '#6 ·' }).waitFor();
+  assert.equal(await commits.count(), 1);
   await recoverPrivately('Private draft');
   assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');
   assert.equal(sql("SELECT count(*) FROM vaults WHERE id<>owner AND owner='" + id + "'"), '1');
@@ -134,7 +137,7 @@ await fixture(async (ctx) => {
 
   // An item-only reader can organize privately without writing a new
   // revision or making that information available to the vault owner.
-  await field(b, 'Vault').selectOption(source);
+  await selectChoice(choiceField(b, 'Vault'), 'Synthetic vault');
   await row(b, 'Shared login').click();
   await click(b, 'Organize');
   await field(dialog(b), 'New tag').fill('Personal filing');
@@ -161,7 +164,7 @@ await fixture(async (ctx) => {
   await share('Entire vault', { write: true, history: true });
   await click(a, 'All items');
   await save(a, 'Second account');
-  await field(b, 'Vault').selectOption(source);
+  await selectChoice(choiceField(b, 'Vault'), 'Synthetic vault');
   await row(b, 'Second account').click();
   // The server accepted the last write before the network dropped. Its receipt never
   // reached the writer and the new grant will hide it from the next history download.

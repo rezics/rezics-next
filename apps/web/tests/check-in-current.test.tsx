@@ -1,4 +1,5 @@
-import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -13,10 +14,11 @@ import type {
 
 test('the mounted Check-in keeps attendance independent and rechecks exact Realm selection for the current viewer', async () => {
   const window = new Window({ url: 'https://site.test/en/check-in' });
-  const restoreDomGlobals = installReactGlobals(window, {
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
   });
 
   const account = 'check-in-recipient';
@@ -108,7 +110,9 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
   const client = new QueryClient();
   const host = window.document.createElement('div');
   window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
+  const mount = host as unknown as HTMLElement;
+  const root = createRoot(mount);
+  const realmOptions = async () => (await selectOptions(selectTrigger(mount))).map((item) => item.dataset.value);
   const setViewer = (subject: string) =>
     client.setQueryData(['session'], { state: 'signed-in', subject, csrfToken: token });
   const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 1));
@@ -133,17 +137,13 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
   try {
     setViewer(account);
     await open();
-    await until(() => !!button('Check in') && !!host.querySelector('select'));
+    await until(() => !!button('Check in') && !!host.querySelector('button[role=combobox]'));
     expect(host.textContent).not.toContain('XP');
     await act(async () => button('Check in')!.click());
     await until(() => host.textContent.includes('Checked in'));
     expect(writes).toEqual([{ scope: { kind: 'global' }, action: { kind: 'check-in' }, subject: account, token }]);
 
-    await act(async () => {
-      const picker = host.querySelector('select')!;
-      picker.value = realm;
-      picker.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(selectTrigger(mount), realm);
     await until(() => host.querySelectorAll('h2')[2]?.textContent === 'Reading club');
     await act(async () => setViewer(otherAccount));
     await until(() => host.textContent.includes('You have no Realms available'));
@@ -193,13 +193,9 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     await act(async () => root.render(null));
     setViewer(linkedAccount);
     await open(lateSpace);
-    await until(
-      () =>
-        !!panel(lateSpaceName) &&
-        !!button('Check in', panel(lateSpaceName)) &&
-        !!host.querySelector('select')?.querySelector(`option[value="${realm}"]`),
-    );
-    expect(host.querySelector('select')?.value).toBe(lateSpace);
+    await until(() => !!panel(lateSpaceName) && !!button('Check in', panel(lateSpaceName)) && !!button('More Realms'));
+    expect(await realmOptions()).toContain(realm);
+    expect(selectValue(selectTrigger(mount))).toBe(lateSpace);
     expect(host.querySelector('h2')?.textContent).toBe('Realm check-in');
     expect(panel(lateSpaceName)?.querySelector('a')?.getAttribute('href')).toBe('/en/realms/' + lateSpace);
     expect(spaceReads).toEqual([{ realmId: lateSpace, subject: linkedAccount }]);
@@ -217,7 +213,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     expect(historyReads.at(-1)).toEqual({ scope: { kind: 'global' }, subject: linkedAccount });
     // Browsing another membership page keeps the exact admitted panel and never steals subsequent focus.
     const chosen = panel(lateSpaceName)!;
-    const picker = host.querySelector('select')!;
+    const picker = selectTrigger(mount);
     const readsBeforePaging = historyReads.length;
     await act(async () => button('More Realms')!.click());
     await until(() => picker.disabled);
@@ -229,12 +225,12 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     });
     await until(() => !picker.disabled && !!button('Previous Realms'));
     expect(window.document.activeElement).toBe(globalControl);
-    expect(picker.value).toBe(lateSpace);
-    expect(picker.querySelectorAll(`option[value="${lateSpace}"]`)).toHaveLength(1);
+    expect(selectValue(picker)).toBe(lateSpace);
+    expect((await realmOptions()).filter((value) => value === lateSpace)).toHaveLength(1);
     await act(async () => button('Previous Realms')!.click());
     await until(() => !picker.disabled && !!button('More Realms'));
     expect(window.document.activeElement).toBe(picker);
-    expect(picker.value).toBe(lateSpace);
+    expect(selectValue(picker)).toBe(lateSpace);
     expect(panel(lateSpaceName)).toBe(chosen);
     expect(button('Recent XP activity', chosen)).toBeUndefined();
     expect(globalPanel.textContent).toContain('Source withdrawn');
@@ -288,9 +284,10 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     await until(
       () =>
         spaceReads.filter(({ subject }) => subject === linkedAccount).length > lastLinkedReadCount &&
-        !!host.querySelector('select')?.querySelector(`option[value="${realm}"]`),
+        !!button('More Realms'),
     );
-    expect(host.querySelector('select')?.value).toBe('');
+    expect(await realmOptions()).toContain(realm);
+    expect(selectValue(selectTrigger(mount))).toBe('');
     expect(host.textContent).not.toContain(lateSpaceName);
     expect(scopeReads.filter(({ scope, subject }) => subject === linkedAccount && scope.kind === 'realm')).toHaveLength(
       lastLinkedSpaceReadCount,

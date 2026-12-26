@@ -1,11 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { FolderOpen, Star, Tags, Users } from 'lucide-react';
-import type { Entry, LabelKind, LibraryFilter, OrganizationChange, Scope, View } from '@rezics/vault';
+import {
+  categories,
+  type Entry,
+  type LabelKind,
+  type LibraryFilter,
+  type OrganizationChange,
+  type Scope,
+  type View,
+} from '@rezics/vault';
 import { organization, type Label as SavedLabel, type OrganizationView } from '@rezics/vault/view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { CancelPrompt, Failure, Field, Prompt, useClient, useTask } from './ui';
 import { items, text } from './messages';
 import { writable } from './model';
@@ -13,7 +21,7 @@ import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useProfileDestination } from './vault-profile';
 import { folderNames, labelHints, Reference, tagNames } from './references';
 
-const categories = {
+const categoryLabels = {
   all: 'All types',
   logins: 'Logins',
   passkeys: 'Passkeys',
@@ -32,24 +40,19 @@ export function Category({
   change: (value: LibraryFilter['category']) => void;
 }) {
   return (
-    <NativeSelect
-      className="min-w-0 flex-1"
+    <ChoiceField
       aria-label="Item type"
+      className="flex-1"
       value={value}
-      onChange={(e) => change(e.target.value as LibraryFilter['category'])}
-    >
-      {Object.entries(categories).map(([id, name]) => (
-        <option key={id} value={id}>
-          {name}
-        </option>
-      ))}
-    </NativeSelect>
+      items={categories.map((value) => ({ value, label: categoryLabels[value] }))}
+      onValueChange={change}
+    />
   );
 }
 
 export function describeFilter(f: LibraryFilter, tags: Map<string, string>) {
   return [
-    categories[f.category],
+    categoryLabels[f.category],
     f.query && '“' + f.query + '”',
     f.tag && (tags.get(f.tag) ?? 'Missing tag'),
     f.favorite && 'Favorites',
@@ -172,18 +175,16 @@ function Location({
           . Choose a location to repair it.
         </p>
       )}
-      <Label className="grid gap-2">
-        {parent ? items.parent : items.folder}
-        <NativeSelect className="w-full" value={folder} onChange={(e) => setFolder(e.target.value)}>
-          <option value="">{items.noFolder}</option>
-          {!parent && <option value="new">New folder…</option>}
-          {[...folders].map(([id, title]) => (
-            <option key={id} value={id}>
-              {title}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label={parent ? items.parent : items.folder}
+        value={folder}
+        onValueChange={setFolder}
+        items={[
+          { value: '', label: items.noFolder },
+          ...(parent ? [] : [{ value: 'new', label: 'New folder…' }]),
+          ...[...folders].map(([value, label]) => ({ value, label })),
+        ]}
+      />
     </div>
   );
 }
@@ -306,22 +307,16 @@ export function LabelEditor({
                   value={filter.query ?? ''}
                   onChange={(e) => setFilter({ ...filter, query: e.target.value })}
                 />
-                <Label className="grid gap-2">
-                  Personal tag
-                  <NativeSelect
-                    value={filter.tag ?? ''}
-                    className="w-full"
-                    onChange={(e) => setFilter({ ...filter, tag: e.target.value || undefined })}
-                  >
-                    <option value="">Any tag</option>
-                    {invalid && <option value={filter.tag}>Missing tag</option>}
-                    {[...tagNames(org)].map(([id, title]) => (
-                      <option value={id} key={id}>
-                        {title}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </Label>
+                <ChoiceField
+                  label="Personal tag"
+                  value={filter.tag ?? ''}
+                  onValueChange={(tag) => setFilter({ ...filter, tag: tag || undefined })}
+                  items={[
+                    { value: '', label: 'Any tag' },
+                    ...(invalid ? [{ value: filter.tag!, label: 'Missing tag' }] : []),
+                    ...[...tagNames(org)].map(([value, label]) => ({ value, label })),
+                  ]}
+                />
                 <Check checked={!!filter.favorite} change={(favorite) => setFilter({ ...filter, favorite })}>
                   Favorites only
                 </Check>

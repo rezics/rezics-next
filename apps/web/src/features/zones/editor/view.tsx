@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import * as Dialog from '@rezics/ui/shadcn/alert-dialog';
@@ -1022,24 +1023,23 @@ export function ZoneConfigurationEditor({
                 )}
                 <Field data-invalid={invalid('zone-header-mode')}>
                   <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
-                  <select
+                  <ChoiceField
                     id="zone-header-mode"
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                     value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
                     disabled={editDisabled}
                     aria-invalid={invalid('zone-header-mode')}
                     aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
                       .filter(Boolean)
                       .join(' ')}
-                    onChange={(event) => {
-                      const headerMode = event.currentTarget.value;
+                    onValueChange={(headerMode) => {
                       if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
                       session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
                     }}
-                  >
-                    <option value="replace">{m.zone_editor_header_replace()}</option>
-                    <option value="auto-hide">{m.zone_editor_header_auto_hide()}</option>
-                  </select>
+                    items={[
+                      { value: 'replace', label: m.zone_editor_header_replace() },
+                      { value: 'auto-hide', label: m.zone_editor_header_auto_hide() },
+                    ]}
+                  />
                   <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
                 </Field>
               </NativeDisclosure>

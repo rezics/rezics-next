@@ -1,12 +1,12 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { CatalogueField } from './library-identity-fields';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type Ref, useEffect, useId, useRef, useState } from 'react';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { followCountsSearch, type FollowCountTarget } from './private-follow-counts';
@@ -59,7 +59,19 @@ async function choices(
     next: page.next,
   };
 }
-function OwnedTarget({ type, viewer, label }: { type: ScopedKind; viewer?: string | undefined; label: string }) {
+function OwnedTarget({
+  type,
+  viewer,
+  label,
+  ref,
+  onEdit,
+}: {
+  type: ScopedKind;
+  viewer?: string | undefined;
+  label: string;
+  ref: Ref<HTMLButtonElement>;
+  onEdit: () => void;
+}) {
   const id = useId();
   const [history, move] = useState<string[]>([]);
   const [current, select] = useState('');
@@ -94,25 +106,26 @@ function OwnedTarget({ type, viewer, label }: { type: ScopedKind; viewer?: strin
       {page && (
         <>
           <label htmlFor={id}>{label}</label>
-          <NativeSelect
+          <ChoiceField
             id={id}
-            className="w-full"
+            ref={ref}
             value={current}
-            onChange={(event) => {
-              select(event.currentTarget.value);
+            onValueChange={(value) => {
+              select(value);
               paste('');
+              onEdit();
             }}
-          >
-            <NativeSelectOption value="">{m.library_follow_count_context_heading()}</NativeSelectOption>
-            {page.items.map((item) => (
-              <NativeSelectOption key={item.id} value={item.id}>
-                {item.name}
-                {peers.has(item.id) || item.name === m.subject_value_unlabelled()
-                  ? ' · ' + shortenIdentifier(item.id, peers.get(item.id))
-                  : ''}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            items={[
+              { value: '', label: m.library_follow_count_context_heading() },
+              ...page.items.map((item) => ({
+                value: item.id,
+                label:
+                  peers.has(item.id) || item.name === m.subject_value_unlabelled()
+                    ? item.name + ' · ' + shortenIdentifier(item.id, peers.get(item.id))
+                    : item.name,
+              })),
+            ]}
+          />
           <div className="flex flex-wrap gap-2">
             {cursor && (
               <Button type="button" variant="outline" onClick={() => changePage(history.slice(0, -1))}>
@@ -161,6 +174,7 @@ export function FollowCountContextRecovery({ viewer }: { viewer?: string | undef
   const destination = `/${getLocale()}/library/follow-counts`;
   const id = useId();
   const typeTrigger = useRef<HTMLButtonElement>(null);
+  const targetTrigger = useRef<HTMLButtonElement>(null);
   const [kind, choose] = useState<Kind | null>(null);
   const [issue, setIssue] = useState<'type' | 'id' | null>(null);
   const contextTypeOptions = [
@@ -181,7 +195,8 @@ export function FollowCountContextRecovery({ viewer }: { viewer?: string | undef
     if (followCountsSearch(Object.fromEntries(fields)).invalidContext) {
       const invalid = form.querySelector<HTMLElement>('input[aria-invalid=true]');
       setIssue(invalid ? null : 'id');
-      const field = invalid ?? form.querySelector<HTMLElement>('select,input[role=combobox],details>summary');
+      const field =
+        invalid ?? targetTrigger.current ?? form.querySelector<HTMLElement>('input[role=combobox],details>summary');
       field?.focus();
       return false;
     }
@@ -257,6 +272,8 @@ export function FollowCountContextRecovery({ viewer }: { viewer?: string | undef
         <CatalogueField label={m.library_copy_edition()} name="targetId" />
       ) : kind ? (
         <OwnedTarget
+          ref={targetTrigger}
+          onEdit={() => setIssue(null)}
           key={kind}
           type={kind}
           label={contextTypeOptions.find((item) => item.value === kind)!.label}

@@ -11,7 +11,7 @@ import { PageStory, PatternStory } from '../../page';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareProviderReview, providerReviewer } from '../../../kernel/fake/provider-review-visit';
 import { ReviewJourney } from './review-journey';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { pickText } from '@rezics/composition';
 import { languageName } from '../../../subject/language';
 
@@ -150,7 +150,7 @@ export const Loaded: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.search_filters() }));
     const status = await canvas.findByRole('combobox', { name: m.prq_status() });
     await expect(status).toHaveTextContent(m.prq_pending());
-    await selectSharedOption(status, m.prq_accepted());
+    await chooseSelectOptionByName(status, m.prq_accepted());
     await expect(status).toHaveAttribute('aria-expanded', 'false');
     await expect(status).toHaveTextContent(m.prq_accepted());
     await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -470,7 +470,7 @@ export const ResumeContext: Story = {
     expect(await canvas.findByText(m.provider_scope_selected({ label }))).toBeVisible();
     expect(canvas.getByText(secondCode)).toBeVisible();
     const status = canvas.getByRole('combobox', { name: m.prq_status() });
-    await selectSharedOption(status, m.prq_accepted());
+    await chooseSelectOptionByName(status, m.prq_accepted());
     await userEvent.click(canvas.getByRole('button', { name: m.rwqueuechoice_change() }));
     const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
     expect(search).toHaveValue('Book');

@@ -1,7 +1,7 @@
 import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
@@ -255,31 +255,31 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
               <label className="text-sm" htmlFor={id}>
                 {messages.directory}
               </label>
-              <NativeSelect
-                className="w-full"
+              <ChoiceField
                 id={id}
                 value={text ? '' : candidate ? reference(candidate).id : ''}
-                onChange={(event) => {
+                onValueChange={(value) => {
                   edit('');
-                  const row = rows.find((item) => reference(item).id === event.currentTarget.value);
+                  const row = rows.find((item) => reference(item).id === value);
                   if (row) {
                     const { id } = reference(row);
                     const matches = peers.get(id);
                     select({ ...row, viewer, preview: matches && identifierPreview(id, matches) });
                   }
                 }}
-              >
-                <NativeSelectOption value="">{messages.choose}</NativeSelectOption>
-                {rows.map((item) => (
-                  <NativeSelectOption key={reference(item).id} value={reference(item).id}>
-                    {item.title || messages.fallback}
-                    {reference(item).detail ? ' · ' + reference(item).detail : ''}
-                    {(!item.title && !reference(item).detail) || peers.has(reference(item).id)
-                      ? ' · ' + shortenIdentifier(reference(item).id, peers.get(reference(item).id))
-                      : ''}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                items={[
+                  { value: '', label: messages.choose },
+                  ...rows.map((item) => {
+                    const { id, detail } = reference(item);
+                    const distinction =
+                      (!item.title && !detail) || peers.has(id) ? shortenIdentifier(id, peers.get(id)) : '';
+                    return {
+                      value: id,
+                      label: [item.title || messages.fallback, detail, distinction].filter(Boolean).join(' · '),
+                    };
+                  }),
+                ]}
+              />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">{next ? messages.emptyPage : messages.empty}</p>

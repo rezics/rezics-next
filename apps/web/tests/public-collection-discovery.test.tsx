@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { publicCollectionDiscoveryQueryOptions } from '../src/library/public-collection-discovery/query';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
@@ -279,6 +280,7 @@ test('an empty native continuation stays open and offers its exact next cursor',
   );
   expect(markup).toContain('name="presentationKind"');
   expect(markup).toContain('value="mixed"');
+  expect(markup).not.toContain('<option value="other"');
   expect(markup).toContain('name="curator"');
   expect(markup).toContain('name="subject"');
   expect(markup).toContain('name="order"');
@@ -444,9 +446,9 @@ test('committing directory filters replaces the cursor and sends the complete se
       '[data-slot="public-collection-discovery-identity-filters"]',
     )!;
     expect(identities.open).toBe(true);
-    const type = form.elements.namedItem('presentationKind') as HTMLSelectElement;
-    expect(type.value).toBe('mixed');
-    type.value = 'schema:Book';
+    const type = selectTrigger(form);
+    expect(selectValue(type)).toBe('mixed');
+    await chooseSelect(type, 'schema:Book');
     expect((form.elements.namedItem('curator') as HTMLInputElement).type).toBe('hidden');
     expect((form.elements.namedItem('subject') as HTMLInputElement).type).toBe('hidden');
     const order = form.elements.namedItem('order') as HTMLInputElement;

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import {
@@ -10,11 +10,12 @@ import {
   type Condition,
   type Effect,
 } from '@rezics/narrata';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { authorCopy } from './narrata-author-copy';
@@ -183,13 +184,18 @@ function RuleFields({
         />
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-1">
-        <NativeSelect
+        <ChoiceField
           data-rule-value
           aria-label={copy.op}
           className="max-w-36"
+          wrap
           value={flag ? String(rule.value) : rule.op}
-          onChange={(event) => {
-            const op = event.target.value;
+          items={[
+            { value: '1', label: effect ? words.recall : linked ? words.chosen : words.yes },
+            { value: '0', label: effect ? words.forget : linked ? words.skipped : words.no },
+            ...(!linked || !flag ? Object.entries(options).map(([value, label]) => ({ value, label })) : []),
+          ]}
+          onValueChange={(op) => {
             const preset = op === '1' || op === '0';
             forceNumeric(!preset);
             change(
@@ -198,17 +204,7 @@ function RuleFields({
                 : { ...rule, op: op as Rule['op'] },
             );
           }}
-        >
-          <NativeSelectOption value="1">{effect ? words.recall : linked ? words.chosen : words.yes}</NativeSelectOption>
-          <NativeSelectOption value="0">{effect ? words.forget : linked ? words.skipped : words.no}</NativeSelectOption>
-          {!linked || !flag
-            ? Object.entries(options).map(([op, label]) => (
-                <NativeSelectOption key={op} value={op}>
-                  {label}
-                </NativeSelectOption>
-              ))
-            : null}
-        </NativeSelect>
+        />
         {!flag ? (
           <Input
             required
@@ -254,14 +250,30 @@ export function Rules<R extends Rule>({
   const title = ruleLabel(locale, name);
   const [picker, pick] = useState<{ kind: 'prior' | 'find'; source: DraftSource; index?: number }>();
   const section = useRef<HTMLFieldSetElement>(null);
+  const pickerTitle = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!picker) return;
+    const frame = requestAnimationFrame(() => pickerTitle.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [picker]);
   const replace = (index: number, rule: Rule) => onChange(rules.map((item, i) => (i === index ? (rule as R) : item)));
+  const focusRule = (index: number) =>
+    requestAnimationFrame(() => section.current?.querySelectorAll<HTMLElement>('[data-rule-key]').item(index)?.focus());
   const add = (kind: string, key = '') => {
     const op = effect ? (kind === 'flag' ? 'set' : 'add') : kind === 'counter' ? 'ge' : 'eq';
     onChange([...rules, { key, op, value: 1 } as R]);
-    requestAnimationFrame(() =>
-      section.current?.querySelectorAll<HTMLInputElement>('input[required][list]').item(rules.length)?.focus(),
-    );
+    focusRule(rules.length);
   };
+  const entries: MenuEntry[] = [
+    { type: 'item', label: words.flag, onSelect: () => add('flag') },
+    { type: 'item', label: copy.key, onSelect: () => add('counter') },
+  ];
+  const draft = host.draft;
+  if (draft) {
+    const open = (kind: 'prior' | 'find') => pick({ kind, source: draft() });
+    if (!effect) entries.push({ type: 'item', label: words.prior, onSelect: () => open('prior') });
+    entries.push({ type: 'item', label: words.find, onSelect: () => open('find') });
+  }
   return (
     <fieldset className="grid min-w-0 gap-1.5" ref={section} data-rule-group={name}>
       <legend className={rules.length ? 'mb-1 font-medium' : 'sr-only'}>{title}</legend>
@@ -282,7 +294,9 @@ export function Rules<R extends Rule>({
       ))}
       {picker ? (
         <div className="grid min-w-0 gap-1 border-y py-2">
-          <p className="font-medium">{picker.kind === 'prior' ? words.prior : words.find}</p>
+          <p tabIndex={-1} ref={pickerTitle} className="font-medium">
+            {picker.kind === 'prior' ? words.prior : words.find}
+          </p>
           <OptionPicker
             source={picker.source}
             locale={locale}
@@ -291,8 +305,10 @@ export function Rules<R extends Rule>({
             names={picker.kind === 'find' ? names : undefined}
             choose={({ key, label, kind }) => {
               if (picker.kind === 'prior') remembered.set(key, label);
-              if (picker.index !== undefined) replace(picker.index, { ...rules[picker.index]!, key });
-              else add(kind ?? 'prior', key);
+              if (picker.index !== undefined) {
+                replace(picker.index, { ...rules[picker.index]!, key });
+                focusRule(picker.index);
+              } else add(kind ?? 'prior', key);
               pick(undefined);
             }}
           />
@@ -301,32 +317,32 @@ export function Rules<R extends Rule>({
             size="sm"
             variant="ghost"
             className="ui-control-sm justify-self-start"
-            onClick={() => pick(undefined)}
+            onClick={() => {
+              pick(undefined);
+              if (picker.index !== undefined) focusRule(picker.index);
+              else requestAnimationFrame(() => section.current?.querySelector<HTMLElement>('[data-add-rule]')?.focus());
+            }}
           >
             {m.editor_cancel({}, { locale })}
           </Button>
         </div>
       ) : (
-        <NativeSelect
-          data-add-rule
-          value=""
-          className="w-full min-w-0"
-          aria-label={title}
-          disabled={rules.length >= choiceLimits.rules}
-          onChange={(event) => {
-            const kind = event.target.value;
-            if ((kind === 'prior' || kind === 'find') && host.draft) pick({ kind, source: host.draft() });
-            else if (kind) add(kind);
-          }}
-        >
-          <NativeSelectOption disabled value="">
-            + {title}
-          </NativeSelectOption>
-          <NativeSelectOption value="flag">{words.flag}</NativeSelectOption>
-          <NativeSelectOption value="counter">{copy.key}</NativeSelectOption>
-          {!effect && host.draft ? <NativeSelectOption value="prior">{words.prior}</NativeSelectOption> : null}
-          {host.draft ? <NativeSelectOption value="find">{words.find}</NativeSelectOption> : null}
-        </NativeSelect>
+        <Menu
+          title={title}
+          trigger={
+            <Button
+              data-add-rule
+              type="button"
+              variant="outline"
+              className="ui-control h-auto w-full whitespace-normal"
+              disabled={rules.length >= choiceLimits.rules}
+            >
+              <Plus aria-hidden />
+              {title}
+            </Button>
+          }
+          entries={entries}
+        />
       )}
     </fieldset>
   );

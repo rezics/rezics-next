@@ -1372,9 +1372,8 @@ async function restoreOwnerLibrary() {
   await entryForm.getByLabel(await message('en', 'library_copy_edition')).fill(prepared.subjectId);
   await entryForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_action') }).click();
   await page.getByRole('option', { name: await message('en', 'library_archive_entry_create'), exact: true }).click();
-  await entryForm
-    .getByLabel(await message('en', 'library_entry_history_current_state'), { exact: true })
-    .selectOption(prepared.stateId);
+  await entryForm.getByLabel(await message('en', 'library_entry_history_current_state'), { exact: true }).click();
+  await page.locator(`[role="option"][data-value="${prepared.stateId}"]`).click();
   await entryForm.locator(entrySelect).click();
   await labelForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_label_choice') }).click();
   await page

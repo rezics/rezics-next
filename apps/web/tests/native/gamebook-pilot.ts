@@ -202,7 +202,10 @@ export async function reviewPilot(page: Page, entry: string) {
   await region.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
   await region.getByRole('checkbox', { name: 'All chapters', exact: true }).check();
   await region.getByText('16 of 16 chapters selected', { exact: true }).waitFor();
-  await region.getByLabel('Gamebook starting chapter', { exact: true }).selectOption(entry);
+  await region.getByRole('combobox', { name: 'Gamebook starting chapter', exact: true }).click();
+  const opening = page.getByRole('option', { name: '1. The seventeenth coat', exact: true });
+  expect(await opening.getAttribute('data-value')).toBe(entry);
+  await opening.click();
   await region.getByRole('button', { name: 'Review publication…', exact: true }).click();
   await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
   return region;

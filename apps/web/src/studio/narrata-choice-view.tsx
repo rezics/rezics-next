@@ -16,7 +16,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { choiceAnchors, choiceValue, newChoice, newOption } from './narrata-choice';
@@ -53,6 +53,35 @@ function changeOutcome(current: Outcome, kind: Outcome['kind']): Outcome {
     return { kind, occurrenceId: 'occurrenceId' in current ? current.occurrenceId : '' };
   }
   return { kind };
+}
+
+export function StoryPlacement({
+  locale,
+  placement,
+  after,
+  change,
+}: {
+  locale: Locale;
+  placement: NonNullable<ReturnType<typeof choiceAnchors>>;
+  after: string;
+  change: (value: string) => void;
+}) {
+  const copy = choiceCopy[locale];
+  return (
+    <ChoiceField
+      label={copy.after}
+      value={after}
+      onValueChange={change}
+      wrap
+      items={[
+        { value: '', label: copy.start },
+        ...placement.anchors.map((anchor) => ({
+          value: anchor.id,
+          label: anchor.position + '. ' + anchor.text,
+        })),
+      ]}
+    />
+  );
 }
 
 function ChoiceDialog({
@@ -131,7 +160,9 @@ function ChoiceDialog({
         setError(copy.missing);
         requestAnimationFrame(() =>
           (
-            detail?.querySelector<HTMLElement>('[role="combobox"]:enabled') ?? detail?.querySelector('summary')
+            detail?.querySelector<HTMLElement>('[data-option-target]:enabled') ??
+            detail?.querySelector<HTMLElement>('[data-outcome]:enabled') ??
+            detail?.querySelector('summary')
           )?.focus(),
         );
         return;
@@ -179,7 +210,7 @@ function ChoiceDialog({
       {target.kind === 'insert' && !insert ? null : (
         <RuleVocabulary host={host}>
           <form
-            className="grid min-w-0 gap-2 text-sm [&_:is(input,textarea,select,summary,button)]:scroll-mb-24"
+            className="grid min-w-0 gap-2 text-sm [&_:is(input,textarea,summary,button)]:scroll-mb-24"
             data-private-writing
             inert={writing}
             aria-busy={writing}
@@ -297,25 +328,17 @@ function ChoiceDialog({
                     }
                   >
                     <div className="grid min-w-0 gap-2">
-                      <label className="grid gap-1">
-                        {copy.outcome}
-                        <NativeSelect
-                          data-outcome
-                          aria-label={copy.outcome}
-                          className="w-full min-w-0"
-                          value={outcome.kind}
-                          disabled={multiple || adding?.option === option.id}
-                          onChange={(event) =>
-                            update({ outcome: changeOutcome(outcome, event.target.value as Outcome['kind']) })
-                          }
-                        >
-                          {(['continue', 'goto', 'call', 'return', 'end'] as const).map((kind) => (
-                            <NativeSelectOption key={kind} value={kind}>
-                              {copy[kind]}
-                            </NativeSelectOption>
-                          ))}
-                        </NativeSelect>
-                      </label>
+                      <ChoiceField
+                        data-outcome
+                        label={copy.outcome}
+                        value={outcome.kind}
+                        disabled={multiple || adding?.option === option.id}
+                        onValueChange={(kind) => update({ outcome: changeOutcome(outcome, kind) })}
+                        items={(['continue', 'goto', 'call', 'return', 'end'] as const).map((value) => ({
+                          value,
+                          label: copy[value],
+                        }))}
+                      />
                       {'occurrenceId' in outcome ? (
                         <>
                           <ChapterDestination
@@ -410,45 +433,22 @@ function ChoiceDialog({
             {multiple ? (
               <div className="grid grid-cols-2 gap-3">
                 {(['min', 'max'] as const).map((field) => (
-                  <label key={field} className="grid min-w-0 gap-1">
-                    {copy[field]}
-                    <NativeSelect
-                      className="w-full"
-                      value={choice[field] ?? 1}
-                      onChange={(event) => setChoice({ ...choice, [field]: Number(event.target.value) })}
-                    >
-                      {options.map((option, index) => (
-                        <NativeSelectOption
-                          key={option.id}
-                          value={index + 1}
-                          disabled={
-                            field === 'max' ? index + 1 < Math.max(choice.min ?? 1, 2) : index + 1 > choice.max!
-                          }
-                        >
-                          {index + 1}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </label>
+                  <ChoiceField
+                    key={field}
+                    label={copy[field]}
+                    value={String(choice[field] ?? 1)}
+                    onValueChange={(value) => setChoice({ ...choice, [field]: Number(value) })}
+                    items={options.map((_, index) => ({
+                      value: String(index + 1),
+                      label: index + 1,
+                      disabled: field === 'max' ? index + 1 < Math.max(choice.min ?? 1, 2) : index + 1 > choice.max!,
+                    }))}
+                  />
                 ))}
               </div>
             ) : null}
             {placement ? (
-              <label className="grid min-w-0 gap-1">
-                {copy.after}
-                <NativeSelect
-                  className="w-full min-w-0"
-                  value={after}
-                  onChange={(event) => setAfter(event.target.value)}
-                >
-                  <NativeSelectOption value="">{copy.start}</NativeSelectOption>
-                  {placement.anchors.map((anchor) => (
-                    <NativeSelectOption key={anchor.id} value={anchor.id}>
-                      {anchor.position}. {anchor.text}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </label>
+              <StoryPlacement locale={locale} placement={placement} after={after} change={setAfter} />
             ) : null}
             {!adding && target.kind === 'edit' ? <CopyControl locale={locale} duplicate={() => apply(true)} /> : null}
             {!adding ? (

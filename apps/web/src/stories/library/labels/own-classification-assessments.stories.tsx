@@ -13,7 +13,7 @@ import type {
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const subjectId = '00000000-0000-8000-8000-000000000010';
 const associationId = '00000000-0000-8000-8000-000000000011';
@@ -356,7 +356,7 @@ export const KeyboardAssessmentChange: StoryType = {
     inspect.focus();
     await userEvent.keyboard('{Enter}');
     const assessment = canvas.getByRole('combobox', { name: m.subject_classification_assessment_select() });
-    await selectSharedOption(assessment, m.subject_classification_assessment_oppose());
+    await chooseSelectOptionByName(assessment, m.subject_classification_assessment_oppose());
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
     await expect(canvas.getByText(m.own_classifications_acknowledged())).toBeVisible();
     await expect(canvas.queryByRole('combobox')).toBeNull();

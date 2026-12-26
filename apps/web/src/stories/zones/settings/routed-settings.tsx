@@ -1,3 +1,4 @@
+import { chooseSelectValue, readSelectValue } from '../../support/select-option';
 import type { StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { readerHref } from '../../../features/zones/editor/model';
@@ -59,9 +60,8 @@ export function savedReaderJourney(
       await expect(view.getByRole('heading', { name: m.zone_editor_pages() })).toHaveFocus();
       await userEvent.click(view.getByText(m.zone_editor_appearance(), { selector: 'summary' }));
       const mode = view.getByRole('combobox', { name: m.zone_editor_header_mode() });
-      const nextMode =
-        mode.querySelector('option:checked')?.getAttribute('value') === 'replace' ? 'auto-hide' : 'replace';
-      await userEvent.selectOptions(mode, nextMode);
+      const nextMode = readSelectValue(mode) === 'replace' ? 'auto-hide' : 'replace';
+      await chooseSelectValue(mode, nextMode);
       await expect(preview).toBeDisabled();
       await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_changes() }));
       await expect(view.getByRole('heading', { name: m.zone_editor_changes() })).toHaveFocus();

@@ -6,7 +6,7 @@ import { ImportDetails } from '../personal-list-import/presentation';
 import { SubjectCover, rowRatio } from '../subject-row';
 import { useId, useState, type ReactNode } from 'react';
 import { ImportAction as Button } from '../../features/import-review/controls';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
@@ -223,25 +223,19 @@ export function GoodreadsReviewRow({
                 {candidate && rowToken && existingState === null ? (
                   <div className="grid min-w-0 gap-1 text-sm">
                     <label htmlFor={id + '-state'}>{m.library_goodreads_state()}</label>
-                    <NativeSelect
+                    <ChoiceField
                       id={id + '-state'}
-                      className="w-full min-w-0 max-w-full"
                       disabled={busy}
                       value={stateId}
-                      onChange={(event) => {
+                      onValueChange={(value) => {
                         onEdit();
-                        setStateId(event.currentTarget.value);
+                        setStateId(value);
                       }}
-                    >
-                      <NativeSelectOption value="" disabled>
-                        {m.library_goodreads_choose_state()}
-                      </NativeSelectOption>
-                      {candidate.states.map((item) => (
-                        <NativeSelectOption key={item.id} value={item.id}>
-                          {item.label}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                      items={[
+                        { value: '', label: m.library_goodreads_choose_state(), disabled: true },
+                        ...candidate.states.map((item) => ({ value: item.id, label: item.label })),
+                      ]}
+                    />
                   </div>
                 ) : null}
               </div>

@@ -10,7 +10,7 @@ import type {
   VisibilityAttempt,
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 type Story = StoryObj;
 
@@ -141,7 +141,7 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(journal).toHaveAttribute('data-current-reads', '0');
     await expect(journal).toHaveAttribute('data-writes', '0');
 
-    await selectSharedOption(select, m.settings_privacy_private());
+    await chooseSelectOptionByName(select, m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await view.findByText(m.settings_privacy_conflict_title());
     await view.findByText(m.settings_privacy_conflict_text());

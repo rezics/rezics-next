@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { EditorExtensionTools } from '@rezics/editor';
 import type { Condition, Effect } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -155,27 +155,22 @@ function Review({
   }
   return (
     <form className="grid min-w-0 gap-3 text-sm [&_textarea]:scroll-mb-24" onSubmit={apply} inert={checking}>
-      <NativeSelect
+      <ChoiceField
         aria-label={copy.sync}
-        className="w-full min-w-0"
-        value={active}
-        onChange={(event) => select(Number(event.target.value))}
-      >
-        {plan.rows.map(({ passage, change, fields }, index) => {
-          const count = fields.filter(missing).length;
-          return (
-            <NativeSelectOption key={passage.id} value={index}>
-              {[
-                index + 1 + ' / ' + plan.rows.length,
-                passage.kind === 'choice' ? choice.title : copy.variant,
-                index === active ? null : count ? copy.missing : change && copy[change],
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </NativeSelectOption>
-          );
-        })}
-      </NativeSelect>
+        value={String(active)}
+        wrap
+        onValueChange={(value) => select(Number(value))}
+        items={plan.rows.map(({ passage, change, fields }, index) => ({
+          value: String(index),
+          label: [
+            index + 1 + ' / ' + plan.rows.length,
+            passage.kind === 'choice' ? choice.title : copy.variant,
+            index === active ? null : fields.some(missing) ? copy.missing : change && copy[change],
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }))}
+      />
       <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-2">
         {current.change ? <span className="font-medium">{copy[current.change]}</span> : null}
         {plan.rows.some((r) => r.fields.some(missing)) ? (

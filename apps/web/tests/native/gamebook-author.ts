@@ -12,6 +12,11 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
   const rules = () => row.locator('summary').filter({ hasText: 'Reply and rules' }).click();
   const enabled = row.locator('[data-rule-group="enabledIf"]');
   const flag = enabled.locator('[data-rule-value]');
+  const choose = async (field: Locator, name: string) => {
+    await field.click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await page.getByRole('listbox').waitFor({ state: 'hidden' });
+  };
   const trial = async (name: 'Play from opening' | 'Replay after edits') => {
     await press('Play draft');
     await page.getByText(name, { exact: true }).last().click();
@@ -28,16 +33,17 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
   for (const [index, value] of [climb, hide].entries())
     await dialog.locator('[data-option-row]').nth(index).locator('textarea').first().fill(value);
   await outcome();
-  await row.locator('[data-outcome]').selectOption('goto');
+  await choose(row.locator('[data-outcome]'), 'Go to a chapter');
   await press('Create a chapter', row);
   await row.getByLabel('Placement title', { exact: true }).fill('The tower');
   await row.getByLabel('Opening text', { exact: true }).fill(reveal);
   await press('Add to Book', row);
   await row.getByText('Chapter added to the draft outline.', { exact: true }).waitFor();
   await rules();
-  await enabled.locator('[data-add-rule]').selectOption('flag');
+  await enabled.locator('[data-add-rule]').click();
+  await page.getByRole('menuitem', { name: 'Flag', exact: true }).click();
   await enabled.locator('[data-rule-key]').fill('curfew');
-  await flag.selectOption('0');
+  await choose(flag, 'No');
   await press('Apply', dialog);
 
   await trial('Play from opening');
@@ -55,14 +61,14 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
   await dialog.locator('summary').filter({ hasText: 'References' }).click();
   await dialog.getByRole('button', { name: /curfew = 0/ }).press('Enter');
   await enabled.locator('[data-rule-key]:focus').waitFor();
-  await flag.selectOption('1');
+  await choose(flag, 'Yes');
   await press('Apply', dialog);
   await trial('Replay after edits');
   await dialog.getByText('Step 1 · Disabled by a condition', { exact: true }).waitFor();
   await press('Go to source', dialog);
   await enabled.locator('[data-rule-value]:focus').waitFor();
-  expect(await flag.inputValue()).toBe('1');
-  await flag.selectOption('0');
+  expect(await flag.innerText()).toBe('Yes');
+  await choose(flag, 'No');
   await press('Apply', dialog);
   await trial('Replay after edits');
   await tower();

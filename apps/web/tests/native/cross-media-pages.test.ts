@@ -24,7 +24,14 @@ type Visit = {
   realms: { anime: string; visualNovel: string };
   destinations: { library: string; collection: string; thread: string; settings: string; creatorSales: string };
   /** Selected statement identities from the real native admission, including incoming directions and qualifiers. */
-  edges: { from: string; property: string; direction: 'in' | 'out'; to: string; qualifiers: string[] }[];
+  edges: {
+    from: string;
+    property: string;
+    direction: 'in' | 'out';
+    filter?: string;
+    to: string;
+    qualifiers: string[];
+  }[];
 };
 
 /** Reuse the live capture's browser/session and authentic producer result; never provision a substitute seed. */
@@ -96,11 +103,33 @@ test('mounted seeded franchises remain connected through Home, both Realms, work
       for (const edge of visit.edges.filter((edge) => edge.from === reading.subject.subject.id)) {
         const key = `${edge.direction}:${edge.property}${edge.filter ? ':qualified' : ''}`;
         if (edge.filter) expect(edge.filter).toBe(reading.subject.subject.id);
-        const option = connections.locator(`option[value="${key}"]`);
-        await visible(option.first()).toBeAttached();
-        const selector = option.first().locator('..');
-        await selector.selectOption(key);
-        const section = selector.locator('xpath=ancestor::section[1]');
+        const groups = connections.locator('section[aria-labelledby^="connections-"]').filter({
+          has: page.getByRole('combobox', { includeHidden: true }),
+        });
+        await visible(groups.first()).toBeAttached();
+        let section;
+        for (const group of await groups.all()) {
+          // A single character relation has a current value but no visible picker.
+          if ((await group.locator('input[aria-hidden="true"]').first().inputValue()) === key) {
+            section = group;
+            break;
+          }
+          const trigger = group.getByRole('combobox', { name: 'Relation', exact: true });
+          if (!(await trigger.isVisible())) continue;
+          await trigger.click();
+          const list = page.getByRole('listbox');
+          await visible(list.getByRole('option').first()).toBeVisible();
+          const target = list.locator(`[role="option"][data-value=${JSON.stringify(key)}]`);
+          const found = await target.count();
+          if (found) await target.click();
+          else await page.keyboard.press('Escape');
+          await visible(list).toHaveCount(0);
+          if (found) {
+            section = group;
+            break;
+          }
+        }
+        if (!section) throw new Error(`No relation for ${key} on ${reading.route}`);
         await visible(section.locator(`a[href*="/subjects/${edge.to}/"]`).first()).toBeVisible();
         for (const qualifier of edge.qualifiers) await visible(section).toContainText(qualifier);
       }

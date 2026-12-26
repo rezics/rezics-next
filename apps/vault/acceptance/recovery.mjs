@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { fixture } from './fixture.mjs';
 import {
+  choiceField,
+  selectChoice,
   account,
   button,
   click,
@@ -125,8 +127,8 @@ await fixture(
     await click(other, 'Invite emergency contact');
     const invite = dialog(other);
     await field(invite, 'Contact profile ID').fill(id);
-    await field(invite, 'Emergency role').selectOption('takeover');
-    await field(invite, 'Waiting period').selectOption('30');
+    await selectChoice(choiceField(invite, 'Emergency role'), 'Take over entire profile');
+    await selectChoice(choiceField(invite, 'Waiting period'), '30 days');
     await click(invite, 'Review invitation');
     await invite.getByRole('checkbox').click();
     await click(invite, 'Send invitation');

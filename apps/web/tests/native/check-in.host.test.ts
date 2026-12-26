@@ -149,7 +149,8 @@ nativeTest(
     const [first, second] = realms;
     if (!first || !second) throw new Error('Two independently admitted Realms are required');
     const picker = page.getByRole('combobox', { name: 'Realm' });
-    await picker.selectOption(first.realmId);
+    await picker.click();
+    await page.getByRole('option', { name: first.name, exact: true }).click();
     await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
     const chosen = page.getByRole('region', { name: first.name, exact: true });
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
@@ -159,7 +160,8 @@ nativeTest(
     await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(chosen.getByText('We couldn’t verify an eligible adoption for that subject.')).toBeVisible();
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    await picker.selectOption(second.realmId);
+    await picker.click();
+    await page.getByRole('option', { name: second.name, exact: true }).click();
     const other = page.getByRole('region', { name: second.name, exact: true });
     await browserExpect(other.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
     await browserExpect(other.getByRole('textbox', { name: 'Subject link or ID' })).toHaveCount(0);
@@ -206,7 +208,8 @@ nativeTest(
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
     const picker = page.getByRole('combobox', { name: 'Realm' });
-    await picker.selectOption(first.realmId);
+    await picker.click();
+    await page.getByRole('option', { name: first.name, exact: true }).click();
     await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
     const chosen = page.getByRole('region', { name: first.name, exact: true });
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
@@ -237,7 +240,8 @@ nativeTest(
     await browserExpect(globalHistory).toHaveCount(0);
     await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(1);
 
-    await picker.selectOption(second.realmId);
+    await picker.click();
+    await page.getByRole('option', { name: second.name, exact: true }).click();
     const other = page.getByRole('region', { name: second.name, exact: true });
     const otherControl = other.getByRole('button', { name: historyLabel });
     await browserExpect(otherControl).toHaveAttribute('aria-expanded', 'false');

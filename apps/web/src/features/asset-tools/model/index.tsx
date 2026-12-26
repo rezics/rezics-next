@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Bone, Camera, Focus, Grid2X2, Pause, Play, Rotate3D, SunMoon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -248,29 +248,23 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
               >
                 {settings.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
               </Button>
-              <NativeSelect
-                className="min-w-0 max-w-52 flex-1 basis-28"
+              <ChoiceField
+                className="max-w-52 flex-1 basis-28"
                 aria-label={m.asset_model_clips({}, o)}
-                value={settings.clip}
-                onChange={(event) => set({ clip: Number(event.target.value) })}
-              >
-                {stats.clips.map(({ name }, i) => (
-                  <NativeSelectOption key={i} value={i}>
-                    {i + 1} · {name || m.asset_model_clip({}, o)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <NativeSelect
+                value={String(settings.clip)}
+                onValueChange={(value) => set({ clip: Number(value) })}
+                items={stats.clips.map(({ name }, i) => ({
+                  value: String(i),
+                  label: i + 1 + ' · ' + (name || m.asset_model_clip({}, o)),
+                }))}
+              />
+              <ChoiceField
+                className="w-fit"
                 aria-label={m.asset_model_speed({}, o)}
-                value={settings.speed}
-                onChange={(event) => set({ speed: Number(event.target.value) })}
-              >
-                {[0.25, 0.5, 1, 1.5, 2].map((n) => (
-                  <NativeSelectOption key={n} value={n}>
-                    {n}×
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                value={String(settings.speed)}
+                onValueChange={(value) => set({ speed: Number(value) })}
+                items={[0.25, 0.5, 1, 1.5, 2].map((n) => ({ value: String(n), label: n + '×' }))}
+              />
               <div className="min-w-0 flex-1 basis-64">
                 <LabeledSlider
                   label={m.asset_model_time({}, o)}
@@ -288,18 +282,13 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
           )}
           <div className="flex flex-wrap items-center gap-2">
             {stats.meshes > 0 && (
-              <NativeSelect
+              <ChoiceField<Options['surface']>
+                className="w-fit"
                 aria-label={m.asset_model_surface({}, o)}
-                className="max-w-full"
                 value={settings.surface}
-                onChange={(event) => set({ surface: event.target.value as Options['surface'] })}
-              >
-                {surfaces.map((style) => (
-                  <NativeSelectOption key={style} value={style}>
-                    {styles[style]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                onValueChange={(surface) => set({ surface })}
+                items={surfaces.map((value) => ({ value, label: styles[value] }))}
+              />
             )}
             {toggles.map(([property, Icon, label]) =>
               property === 'skeleton' && !stats.bones ? null : (

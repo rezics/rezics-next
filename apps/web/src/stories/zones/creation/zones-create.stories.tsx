@@ -10,7 +10,7 @@ import { fixtureZoneId, zonesFixture, type Scenario } from '../../../features/zo
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { ZoneOwnerStory } from '../owner-workspace/owner-visit';
 
 function bookStarterLabel() {
@@ -188,7 +188,7 @@ export const Names: Story = {
     await expect(canvas.getByText('/editions').closest('li')).toHaveTextContent(m.subject_editions());
     await userEvent.type(name, 'Night Train · Reader editions');
     const starter = canvas.getByRole('combobox', { name: m.zones_create_starter() });
-    await selectSharedOption(starter, m.zones_create_choose());
+    await chooseSelectOptionByName(starter, m.zones_create_choose());
     await expect(canvas.getByText(m.rwzonestart_resume())).toBeVisible();
     await expect(canvas.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();

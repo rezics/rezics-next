@@ -150,7 +150,7 @@ export type LabelShelfWindowLink = { href: string; onClick?: MouseEventHandler<H
 export type LabelShelfWindowLinks = {
   number?: number | undefined;
   visited?: (string | null)[];
-  choose?: (position: string | null, control: HTMLSelectElement) => void;
+  choose?: (position: string | null, control: HTMLButtonElement) => void;
   previous?: LabelShelfWindowLink;
   first?: LabelShelfWindowLink;
   next?: LabelShelfWindowLink;

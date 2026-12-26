@@ -4,45 +4,13 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button';
 import { Field, FieldLabel } from '../shadcn/field';
 import { Input } from '../shadcn/input';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../shadcn/select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '../shadcn/textarea';
 import { dismissed, settled } from '../stories/support';
 import { ResponsiveDialog } from './responsive-dialog';
 
 const kindItems = [{ value: 'print', label: 'Print' }];
 const statusItems = [{ value: 'owned', label: 'Owned' }];
-
-function ChoiceField({
-  id,
-  label,
-  items,
-  defaultValue,
-}: {
-  id: string;
-  label: string;
-  items: { value: string; label: string }[];
-  defaultValue: string;
-}) {
-  return (
-    <Field className="min-w-0">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select<string, false> items={items} defaultValue={defaultValue}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  );
-}
 
 type FilterReviewArgs = ComponentProps<typeof ResponsiveDialog> & {
   title: string;

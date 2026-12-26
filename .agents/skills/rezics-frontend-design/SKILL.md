@@ -21,10 +21,11 @@ to keep the journey, evidence and next observation available to the next session
 - Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
   the densest region at reading size. Look for an existing strong example in REZICS and a counterexample.
   Use the [reference guide](../../../docs/development/reference-audit.md) for a substantial redesign.
-- Look up the task in the [shared component guide](../../../docs/development/feature-design.md#shared-interface-components)
-  and [inventory](../../../docs/development/storybook/preview.md#agent-access). Follow a real caller before choosing
-  a control. For example, start at the whole review section to decide where sorting belongs. Change a shared
-  behavior once and revisit a different caller. Link a newly reusable choice to a working example.
+- Describe the effect of the interaction before choosing a control. Run `bun run guide <task>` from the
+  repository root, for example `bun run guide select` or `bun run guide pager`. Follow the
+  [owner's guidance](../../../docs/development/feature-design.md#shared-interface-components) and a real
+  caller. Check what survives dismissal and what happens on activation. Change shared behavior once,
+  revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook/preview.md#agent-access).
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
   gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
   consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.

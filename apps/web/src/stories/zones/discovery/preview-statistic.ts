@@ -1,3 +1,4 @@
+import { readSelectValue } from '../../support/select-option';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { SampleZone } from '../../../zones/previews/sample-page';
@@ -34,7 +35,7 @@ export async function openPreviewCatalogue(canvasElement: HTMLElement, zone: Sam
   await waitFor(() => {
     expect(main.queryByRole('searchbox', { name: 'Search' })).toBeNull();
     expect(catalogueField(canvasElement)).toHaveValue('');
-    expect(main.getByRole('combobox', { name: 'Sort' })).toHaveValue('');
+    expect(readSelectValue(main.getByRole('combobox', { name: 'Sort' }))).toBe('');
     expect(main.queryByRole('link', { name: 'Clear filters' })).toBeNull();
   });
   return count;
