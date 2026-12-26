@@ -176,8 +176,7 @@ function authorizeResource(input: ResourceAuthorizationInput, page?: ResourcePag
           attempt.basis.actorAccountId === null &&
           attempt.basis.clientId === null &&
           attempt.basis.requestedBy === null &&
-          resource.eligibility !== undefined &&
-          (resource.anonymousEligibility === undefined || resource.anonymousEligibility === resource.eligibility)
+          resource.eligibility !== undefined
         : basis !== null &&
           basis.actorAccountId !== ANONYMOUS_PRINCIPAL_ID &&
           !!attempt.basis &&
