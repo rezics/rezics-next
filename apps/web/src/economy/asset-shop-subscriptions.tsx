@@ -43,15 +43,20 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
       </div>
       {paid && (
         <div className="space-y-1">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span>{paid.active ? m.economy_membership_active() : m.economy_membership_expired()}</span>
+            <ResourceIdentifier
+              value={paid.subscriptionId}
+              peers={page.subscriptions.map((row) => row.subscriptionId)}
+              label={plan.title}
+              locale={locale}
+            />
+          </p>
           <p>
-            {paid.active ? m.economy_membership_active() : m.economy_membership_expired()} ·{' '}
             <EconomyTime time={paid.startsAt} locale={locale} /> – <EconomyTime time={paid.endsAt} locale={locale} />
           </p>
           <p>
             {m.economy_membership_recurring()} · {paid.renewing ? m.economy_yes() : m.economy_no()}
-          </p>
-          <p>
-            <ResourceIdentifier value={paid.subscriptionId} locale={locale} />
           </p>
           <EconomyLink href={walletStatementEntryHref(locale, page.assetId, paid.transactionId)}>
             {m.economy_wallet_view_receipt()}

@@ -97,7 +97,13 @@ function FundingProgress({
     <>
       <EconomyFacts
         entries={[
-          [m.economy_status(), <span role="status">{phaseLabels[intent.phase]()}</span>],
+          [
+            m.economy_status(),
+            <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2">
+              <span role="status">{phaseLabels[intent.phase]()}</span>
+              <ResourceIdentifier value={intent.intentId} locale={locale} label={m.economy_funding_reference()} />
+            </span>,
+          ],
           [m.economy_funding_direction(), directionLabels[intent.direction]()],
           [
             m.economy_wallet_transfer_amount({ asset: intent.assetId }),
@@ -111,7 +117,6 @@ function FundingProgress({
                   `${formatEconomyAmount(locale, intent.reversedAmount, asset.scale)} ${asset.id}`,
                 ],
               ] as const)),
-          [m.economy_funding_reference(), <ResourceIdentifier value={intent.intentId} locale={locale} />],
         ]}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

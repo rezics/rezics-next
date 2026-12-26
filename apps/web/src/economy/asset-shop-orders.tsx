@@ -1,5 +1,4 @@
 import { ResourceIdentifier } from '../resource-identifier';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -7,16 +6,17 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { previewTool } from '../features/asset-tools/catalogue';
 import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
-import { walletStatementEntryHref } from './address';
+import { WalletReceiptLink } from './wallet-receipt-link';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
 import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder } from './asset-shop';
 import { Terms, type SubmitShop } from './asset-shop-offers';
-import { EconomyFacts, EconomyLink, EconomyTime } from './frame';
+import { EconomyFacts, EconomyTime } from './frame';
 
 const statuses = { held: m.economy_settlement_pending, settled: m.economy_settled, refunded: m.economy_shop_refunded };
 
 export function ShopReceipt({
   order,
+  peers,
   locale,
   asset,
   scale,
@@ -27,6 +27,7 @@ export function ShopReceipt({
   opening,
 }: {
   order: ShopOrder;
+  peers: readonly string[];
   locale: string;
   asset: string;
   scale: number;
@@ -64,14 +65,24 @@ export function ShopReceipt({
         <div className="space-y-2 text-sm">
           <p>
             <EconomyTime locale={locale} time={order.createdAt} /> ·{' '}
-            <ResourceIdentifier value={orderId} locale={locale} />
+            <ResourceIdentifier value={orderId} peers={peers} label={offer.title} locale={locale} />
           </p>
-          {order.transactions.map((transaction) => (
+          {/* The buyer's charge comes first, followed by refunds. Sellers only receive their payout. */}
+          {order.transactions.map((transaction, index) => (
             <div key={transaction}>
-              <EconomyLink href={walletStatementEntryHref(locale, asset, transaction)}>
-                {m.economy_wallet_view_receipt()}
-                {order.transactions.length > 1 && ' · ' + shortenIdentifier(transaction, order.transactions)}
-              </EconomyLink>
+              <WalletReceiptLink
+                locale={locale}
+                asset={asset}
+                transaction={transaction}
+                peers={order.transactions}
+                label={
+                  seller
+                    ? m.economy_wallet_view_receipt()
+                    : index === 0
+                      ? m.economy_shop_payment_receipt()
+                      : m.economy_shop_refund_receipt()
+                }
+              />
             </div>
           ))}
         </div>
