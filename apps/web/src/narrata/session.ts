@@ -347,6 +347,7 @@ export class GamebookSession {
           : { unavailableStep: origin };
     this.show({ ...prior, busy: 'saving' });
     let acknowledged = false;
+    let verifyingTarget: string | undefined;
     try {
       const preference =
         change.kind === 'import' && change.trial.language
@@ -354,7 +355,11 @@ export class GamebookSession {
           : origin.preference;
       const read = chapterReader(this.source, preference);
       const input: SaveChange = retry?.input ?? { generation, expectedRevision: revision, change };
-      if (!retry && change.kind !== 'marker') {
+      // A lost request may never have reached the server. Recheck live disclosure on
+      // every attempt that could still advance this head. An older import receipt
+      // can only confirm an existing write or report a conflict.
+      const mayAdvance = input.expectedRevision === revision && input.generation === generation;
+      if (mayAdvance && change.kind !== 'marker') {
         if (change.kind === 'erase') throw new ReaderFailure('unavailable');
         const visit =
           change.kind === 'visit'
@@ -364,15 +369,16 @@ export class GamebookSession {
                 ? start(this.scope.gamebookEntryId)
                 : change.trial.visits[change.trial.cursor - 1]!
               : await origin.timeline.at(change.step);
-        const target = await read(visit.position.occurrenceId, this.mode === 'play');
+        verifyingTarget = visit.position.occurrenceId;
+        const target = await read(verifyingTarget, this.mode === 'play');
         const view = decision(target.program, visit);
-        if (change.kind === 'visit' && view.status === 'finished') change.ending = true;
-        if (target.language) input.language = target.language;
+        if (!retry) {
+          if (change.kind === 'visit' && view.status === 'finished') change.ending = true;
+          if (target.language) input.language = target.language;
+        }
+        verifyingTarget = undefined;
       }
-      const expected =
-        retry && (input.expectedRevision !== revision || input.generation !== generation)
-          ? undefined
-          : reviseStory(origin.timeline.page, input).head;
+      const expected = mayAdvance ? reviseStory(origin.timeline.page, input).head : undefined;
       if (this.disposed) return false;
       const command = retry ?? { key: crypto.randomUUID(), input };
       this.pending = command;
@@ -410,7 +416,15 @@ export class GamebookSession {
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
-      if (kind === 'denied' && (acknowledged || this.pending)) {
+      if (retry && verifyingTarget && kind === 'unavailable') {
+        this.pending = retry;
+        this.show({ ...prior, problem: 'uncertain', refresh: true });
+        return false;
+      }
+      if (
+        kind === 'denied' &&
+        (acknowledged || this.pending || (verifyingTarget && verifyingTarget === prior.reading?.chapter.occurrenceId))
+      ) {
         this.pending = undefined;
         this.show({ problem: kind, refresh: true });
         return false;

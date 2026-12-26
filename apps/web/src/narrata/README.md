@@ -69,7 +69,9 @@ program without its prose. The save carries no chapter prose or translated capti
 
 The [session](session.ts) confirms an admitted destination before writing. A transient upstream failure
 invites a retry. A denied chapter supplies no text. Loss of the reader's session retires its private
-view. A lost save response retains its operation ID and exact payload for retry. The Website uses
+view. A lost save response retains its operation ID and exact payload for retry. If the request
+could still advance the save, the reader rechecks access to its destination before retrying.
+The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
 the page only if it still matches that receipt. A conflicting update shows both positions when
 the original save is still readable. Reload follows the current save. Returning to this device's

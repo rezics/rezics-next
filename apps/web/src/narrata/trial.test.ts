@@ -92,3 +92,34 @@ test('a stale writer must opt in to rewind and cannot carry private text through
   expect(denied.snapshot().problem).toBe('denied');
   expect((await source.read()).cursor).toBe(2);
 });
+
+test('an undelivered choice cannot enter a chapter withdrawn while the device was offline', async () => {
+  const { source, scope } = await openStormLedger('en');
+  let failure: 'unavailable' | 'denied' | undefined;
+  const writes: SaveRequest[] = [];
+  const reader = new GamebookSession(scope, {
+    ...source,
+    chapter(id, preference) {
+      if (failure && id !== scope.gamebookEntryId) throw new ReaderFailure(failure);
+      return source.chapter(id, preference);
+    },
+    async save(request) {
+      writes.push(request);
+      if (writes.length === 1) throw new ReaderFailure('uncertain');
+      return source.save(request);
+    },
+  });
+  await reader.open();
+  expect(await pick(reader, 0)).toBe(false);
+  expect(reader.snapshot().problem).toBe('uncertain');
+  failure = 'unavailable';
+  expect(await reader.retry()).toBe(false);
+  expect(reader.pendingKind).toBe('visit');
+  failure = 'denied';
+  expect(await reader.retry()).toBe(false);
+  expect(writes).toHaveLength(1);
+  expect(reader.pendingKind).toBeUndefined();
+  await reader.open();
+  expect(reader.snapshot().reading?.step).toBe(0);
+  expect((await source.read()).count).toBe(0);
+});
