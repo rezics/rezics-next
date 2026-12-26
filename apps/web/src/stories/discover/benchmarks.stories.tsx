@@ -187,23 +187,24 @@ export const SeparateScales: Story = {
 
 const contributions = () => prepareBenchmarks('reports');
 const retryReport = () => prepareBenchmarks('reportRetry');
-export const Reports: Story = {
-  name: 'Find a reported score',
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      accountId={accounts.accounts[0]!.id}
-      path="/benchmarks?view=reports"
-      prepareFixture={contributions}
-    />
-  ),
-};
 const expiredReports = () => prepareBenchmarks('expiredReports');
 const sparseReports = () => prepareBenchmarks('sparseReports');
+const accountReports = (prepareFixture: typeof contributions) => (
+  <PageStory
+    visitor="Signed In"
+    credentialMode="session"
+    accountId={accounts.accounts[0]!.id}
+    path="/benchmarks?view=reports"
+    prepareFixture={prepareFixture}
+  />
+);
+export const Reports: Story = {
+  name: 'Find a reported score',
+  render: () => accountReports(contributions),
+};
 export const ExpiredReports: Story = {
   name: 'Restart a report list after its page expires',
-  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={expiredReports} />,
+  render: () => accountReports(expiredReports),
 };
 export const SparseReports: Story = {
   name: 'Continue past a page with no visible reports',

@@ -342,7 +342,9 @@ test('a fully withheld benchmark window continues without exposing its last cand
         value: { code: 'invalid_cursor' },
       });
     };
-    const before = (await read(reports)).reports[11].id;
+    const lastReport = (await read(reports)).reports[11].id;
+    const lastVersion = (await read(versions)).items[11].id;
+    const lastRun = (await read(entries)).detail.runs[15].id;
     await grantAccountActions(
       f.system.kernel,
       nativeGrantor(f.system),
@@ -354,9 +356,9 @@ test('a fully withheld benchmark window continues without exposing its last cand
 
     const page = await read(reports);
     expect(page.reports).toEqual([]);
-    expect(JSON.stringify(page)).not.toContain(before);
+    expect(JSON.stringify(page)).not.toContain(lastReport);
     expect((await read(reports + '&cursor=' + page.nextCursor)).reports).toMatchObject([{ id: oldest.id }]);
-    await invalid(reports, before);
+    await invalid(reports, lastReport);
     await invalid(versions, page.nextCursor);
     await invalid(reports + '&releaseId=' + visible, page.nextCursor);
     await invalid(reports, page.nextCursor, false);
@@ -368,13 +370,16 @@ test('a fully withheld benchmark window continues without exposing its last cand
 
     const directory = await read(versions);
     expect(directory.items).toEqual([]);
+    expect(JSON.stringify(directory)).not.toContain(lastVersion);
     expect((await read(versions + '&cursor=' + directory.nextCursor)).items).toMatchObject([{ id: version.id }]);
     const evidence = await read(entries);
     expect(evidence.detail.runs).toEqual([]);
+    expect(JSON.stringify(evidence)).not.toContain(lastRun);
     expect((await read(entries + '&cursor=' + evidence.nextCursor)).detail.runs).toMatchObject([
       { releaseId: visible },
     ]);
     await invalid(entries, directory.nextCursor);
+    await invalid(versions + '&id=' + lastVersion, evidence.nextCursor);
     await invalid('/v1/benchmarks?id=' + version.id, evidence.nextCursor);
     await f.command(owner, { kind: 'withdrawReport', id: oldest.id }, 200);
     expect((await read(reports + '&cursor=' + page.nextCursor)).reports).toEqual([]);

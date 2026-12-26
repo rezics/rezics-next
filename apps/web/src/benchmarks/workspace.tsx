@@ -232,6 +232,7 @@ function Workspace({
       </div>
     );
   if (read.isPending) return <Loading />;
+  // Restarting a read keeps an uncertain command and its original retry key.
   const restart = (
     <div className={row}>
       <p role="alert">{failure('cursor')}</p>
@@ -239,7 +240,7 @@ function Workspace({
         ref={page ? undefined : pageStart}
         className="scroll-mt-24"
         variant="outline"
-        disabled={locked}
+        disabled={busy || read.isPlaceholderData}
         onClick={(event) => {
           selection.setPages(new Map());
           selection.setAnswers(new Map());

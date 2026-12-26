@@ -284,7 +284,7 @@ export function prepareBenchmarks(
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
   const positions = new Map<string, { scope: string; start: number; sparse: boolean }>();
-  const canReport = scenario === 'reports' || scenario === 'reportRetry';
+  const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
   const release = scenario === 'submission' || canReport ? prepareStoryServerRequests() : undefined;
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;
