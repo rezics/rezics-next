@@ -875,6 +875,7 @@ async function adoptOwnedKernelAnalysisCache(
 async function startStack(): Promise<
   Omit<NativeWebStack, 'kernel' | 'request' | 'routeAuthPages' | 'kernelRequests' | 'sampleKernelRequests'> & {
     websiteReady: Promise<void>;
+    kernelAuthorization(persona: string): Promise<string>;
     routeAuthPages(origin?: string): Promise<string>;
     takeKernelRequestChanges(): KernelRequestChange[];
   }
@@ -2150,6 +2151,9 @@ async function startStack(): Promise<
         pageOrigin = origin;
         return auth.issuer;
       },
+      async kernelAuthorization(persona) {
+        return `Bearer ${(await getAccount(persona)).bearer}`;
+      },
       async credentials(persona) {
         const { bearer } = await getAccount(persona);
         let cookie = webCookies.get(persona);
@@ -2261,6 +2265,7 @@ type HostCall = {
   id: number;
   method:
     | 'credentials'
+    | 'kernelAuthorization'
     | 'authPersona'
     | 'scopedAuthPersona'
     | 'enableAccountOperations'
@@ -2736,7 +2741,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
       });
     }
     const credentials = (persona: string) => call('credentials', persona) as Promise<NativeCredentials>;
-    const authenticatedHeaders = async (input: HeadersInit | undefined, persona?: string) => {
+    const websiteHeaders = async (input: HeadersInit | undefined, persona?: string) => {
       const headers = new Headers(input);
       if (persona && persona !== 'anonymous') {
         const issued = await credentials(persona);
@@ -2847,7 +2852,11 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         lifecycle.assertOpen('send native kernel request');
         const url = new URL(path, kernelOrigin);
         if (url.origin !== kernelOrigin) throw new Error('Kernel request must use the owned listener');
-        const headers = await authenticatedHeaders(init.headers, persona);
+        // Direct Kernel callers use the persona's issued token. A Website session
+        // belongs to its own origin and must never be acquired or sent for this request.
+        const headers = new Headers(init.headers);
+        if (persona && persona !== 'anonymous')
+          headers.set('authorization', (await call('kernelAuthorization', persona)) as string);
         headers.set('x-native-fixture-request', '1');
         return observe(await fetch(url, { ...init, headers, redirect: 'manual' }));
       },
@@ -2859,7 +2868,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         // document path, never authority to contact a different listener.
         target.pathname = requested.pathname;
         target.search = requested.search;
-        const headers = await authenticatedHeaders(suppliedHeaders, persona);
+        const headers = await websiteHeaders(suppliedHeaders, persona);
         // Keep the HTTP Response itself: observing never reads its body, replaces
         // its headers, changes its status, or follows a Worker redirect.
         return observe(await fetchNativeWebsite(target, { headers, redirect: 'manual' }));
@@ -2974,6 +2983,7 @@ if (process.env.NATIVE_WEB_STACK_HOST === '1' && process.send) {
         if (method === 'sampleKernelRequests') return send({ id, observation: observation() });
         let value: unknown;
         if (method === 'credentials') value = await stack.credentials(argument!);
+        else if (method === 'kernelAuthorization') value = await stack.kernelAuthorization(argument!);
         else if (method === 'authPersona') value = await stack.authPersona(argument!);
         else if (method === 'scopedAuthPersona') {
           const input = JSON.parse(argument!) as { persona: string; scopes: string[] | 'renew' };
