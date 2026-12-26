@@ -399,7 +399,10 @@ export const OpeningRevision: Story = {
       await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.geo_annotations_discussion() }),
     );
     await canvas.findByText(m.rw_geography_opening());
-    await userEvent.type(canvas.getByRole('textbox'), post);
+    await userEvent.type(
+      canvas.getByRole('textbox'),
+      '/en/threads/' + annotation.source.threadId + '?post=' + post + '#post-' + post,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.search_submit() }));
     const revision = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(revision.getAttribute('href')).toContain('/posts/' + post + '/revisions/' + annotation.source.revisionId);
@@ -411,11 +414,13 @@ export const OpeningRevision: Story = {
     fits(canvasElement);
     await userEvent.click(next);
     await canvas.findByText(m.geo_annotations_empty());
-    expect(canvas.getByRole('textbox')).toHaveValue(post);
+    expect(canvas.queryByRole('textbox')).toBeNull();
+    expect(canvas.getByRole('button', { name: m.geo_annotations_change() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: m.av_first_page() }));
     const reopened = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(reopened.getAttribute('href')).toBe(revision.getAttribute('href'));
-    expect(canvas.getByRole('textbox')).toHaveValue(post);
+    expect(canvas.queryByRole('textbox')).toBeNull();
+    expect(canvas.getByRole('button', { name: m.geo_annotations_change() })).toBeVisible();
     fits(canvasElement);
   },
 };
