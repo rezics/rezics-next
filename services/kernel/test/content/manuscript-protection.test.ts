@@ -299,12 +299,21 @@ test('report admission, late report outcomes and reversal bind the exact release
 
 test('only public opening evidence is reportable and a public restriction retains private access', async () => {
   const { opening, address } = await release();
+  const pending = await call<HostedDocumentTarget>('author', api(opening), 200, source('Private correction'), {
+    method: 'PUT',
+    head: opening.revisionId,
+  });
   const report = {
     target: { kind: 'manuscript', id: opening.documentId },
     revisionId: opening.revisionId,
     reason: 'spam',
     manuscript: { catalogueId: opening.catalogueId, sha256: opening.sha256 },
   };
+  await call('other', '/v1/reports', 404, {
+    ...report,
+    revisionId: pending.revisionId,
+    manuscript: { ...report.manuscript, sha256: pending.sha256 },
+  });
   await call('other', '/v1/reports', 404, { ...report, manuscript: { ...report.manuscript, language: 'fr' } });
   await call('other', '/v1/reports', 404, { ...report, manuscript: { ...report.manuscript, sha256: '0'.repeat(64) } });
   const key = crypto.randomUUID();
@@ -321,7 +330,10 @@ test('only public opening evidence is reportable and a public restriction retain
   );
   await call('anonymous', address, 404);
   await call('other', '/v1/reports', 404, report, { key });
-  await call('author', api(opening), 200);
+  expect(await call('author', api(opening), 200)).toMatchObject({
+    revisionId: pending.revisionId,
+    openingChanged: true,
+  });
   await appeal(opening, hold.securityRevision);
   expect(await call('other', '/v1/reports', 201, report, { key })).toEqual(receipt);
   await call('anonymous', address, 200);

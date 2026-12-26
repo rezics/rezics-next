@@ -136,11 +136,19 @@ Labels preserves `q` exactly up to 100 Unicode scalar values; correcting a prefi
 
 **WEB SHELF LABEL SEARCH DECISION:** Assign and unassign keep the raw draft, validate and search with an NFC/Unicode-whitespace-normalized copy, and enforce the server action's existing 4,096 UTF-16-unit transport bound separately from the native 100-scalar limit.
 
+The first shelf search and every continuation check the echoed prefix against the value sent. A single
+explicit radio choice survives paging within that prefix. Editing the raw draft retires the choice and review.
+
 **WEB NAME INPUT DECISION:** Create and rename explain and validate the normalized 100-scalar native bound without rewriting raw drafts or captured commands; the separate 1000 UTF-16-unit input cap remains, and uncertain retries retain their original operands.
 
 **SUBJECT COMMAND STEPS DECISION:** Prepare each native command before dispatch; script-free POST continuations carry encrypted original credentials and operands under the existing private web credential, while enhanced success advances without another confirmation only after the original create returns its ID. Unknown retries replay that step, and creation alone never reports assignment success.
 
 **SUBJECT PICKER INPUT DECISION:** Preserve raw drafts with local normalized-name feedback and a separate 1000 UTF-16-unit transport bound; empty prefixes list labels, while empty names require correction before creation.
+
+An exact name sorts first in the literal prefix order. Retain this one identity alongside the current
+20-result page of the same Subject search. Replacing the page cannot turn that match into a proposal.
+A restart, new draft or reader change retires the match. If preparation resolves a proposed name to
+an existing ID, the enhanced picker returns to search for an explicit review before assigning it.
 
 **SUBJECT LABEL ASSIGNMENT REVIEW DECISION:** Keep review inline in the existing picker; Edit returns to the captured choice or raw name, and Discard returns focus to the originating picker control without closing the picker.
 
@@ -168,6 +176,17 @@ came, using their original cursors. A reset cursor, stale or vanished Entry, or 
 unavailable outcome. Only freshly verified Entries proceed to the existing per-Entry label assignment or exact
 unassignment command. An uncertain result retains its original sender, key and operands for individual retry across
 cursor pages of the same owned Shelf population.
+
+Only explicit review inspects membership. With assignment read access, inspect each eligible Subject
+once in groups of at most four, using its complete page of at most 32 labels. Skip known no-ops, full
+additions and failed reads. Removal uses the assignment ID and revision observed at review. A later
+assignment cannot replace them. Without assignment read access, preserve admitted idempotent additions
+and report no prior membership. The result does not establish which assignments are new.
+
+Keep edition facts or distinguishing identifiers through review, outcomes and recovery. An accepted
+removal can offer individual Undo only from its exact receipt and current authority. Retain uncertain
+restores for original-command retry. A new operation replaces the prior result. An admitted owner can
+open the result label by ID in another tab without replacing the visit that holds the receipt.
 
 Entry status changes and Entry removal use the current page selection. Label consolidation uses its own reviewed
 assignment selection. Browser acceptance is tracked separately.

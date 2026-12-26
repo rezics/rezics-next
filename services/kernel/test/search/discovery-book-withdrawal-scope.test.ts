@@ -852,6 +852,17 @@ async function exerciseMixedCoverage(
         .rows;
     const retainedPartial = [{ bootstrap: parent, complete: false }];
     const changedHome = population === 'home' ? 20 : 11;
+    await q('SAVEPOINT pending_account_fanout');
+    assert.deepEqual(await pendingOriginal(false), []);
+    await q('SELECT semantic.enqueue_account_public_filter($1,1,1)', changedHome);
+    assert.deepEqual(
+      await pendingOriginal(false),
+      [{ bootstrap: parent, complete: true }],
+      'a reader must preserve the settled original while the Account change awaits its receiver',
+    );
+    await q('ROLLBACK TO pending_account_fanout');
+    await q('RELEASE pending_account_fanout');
+    assert.deepEqual(await pendingOriginal(false), []);
     await q(
       `INSERT INTO search.public_filter_coverage_baseline
        (partition_no,registration,bootstrap,source_home,source_epoch,source_position,

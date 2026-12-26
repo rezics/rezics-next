@@ -963,7 +963,8 @@ export function createDefaultDiscoverySearch(
               if (
                 !home ||
                 plan.feedIntroductions !== home.feedIntroductions ||
-                plan.sort !== 'name' ||
+                plan.sort !== home.sort ||
+                plan.descendingId !== home.descendingId ||
                 plan.text ||
                 request.realmId ||
                 request.kindPage ||

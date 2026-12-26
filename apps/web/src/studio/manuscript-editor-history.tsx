@@ -128,6 +128,14 @@ export function ManuscriptReadOnly({
           <IdentifierDetail label={m.studio_revision_id({}, options)} value={view.revisionId} />
           <dt>{m.studio_root_append_digest({}, options)}</dt>
           <dd>{view.sha256}</dd>
+          {view.subjectIds.map((id, index) => (
+            <IdentifierDetail
+              key={id}
+              label={m.arc_author_subject_number({ number: (index + 1).toLocaleString(binding.locale) }, options)}
+              value={id}
+              locale={binding.locale}
+            />
+          ))}
         </dl>
       </ResourceDetails>
     </article>
@@ -373,8 +381,7 @@ export function ManuscriptList(props: Listing) {
           ) : null}
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
           {props.kind === 'history' &&
-          props.head.visibility === 'draft' &&
-          exact.visibility === 'draft' &&
+          props.head.visibility === exact.visibility &&
           exact.revisionId !== props.head.revisionId ? (
             <>
               {stale || exact.headRevisionId !== props.head.revisionId ? (

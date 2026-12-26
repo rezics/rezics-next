@@ -5,6 +5,8 @@ import type { ReceivedZonePage } from '../receive';
 import { isZoneSubjectId } from '../destinations';
 import { validZoneCursor, zonePageSearch, type ZonePageSearch } from '../visit';
 
+export type BooksZone = { kind: 'builtin' } | { kind: 'zone'; id: string } | { kind: 'unavailable' };
+
 export type DirectoryZoneRole = 'zones' | 'realms';
 export type DirectoryZoneEnvironment = {
   BOOKS_ZONE_ID?: unknown;

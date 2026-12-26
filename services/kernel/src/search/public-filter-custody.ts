@@ -69,6 +69,10 @@ import releaseExists from '../semantic/definitions-exists.sql';
 import compositeReference from '../semantic/composite-read.sql';
 import { discardConnection, withConnection, withoutQueryAccounting } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import dueDiscoveryWindows from './discovery-window-due.sql';
+import removeDiscoveryWindow from './discovery-window-remove.sql';
+import { transactionQueries } from '../database/transaction-queries.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileFilter } from './filter.ts';
@@ -395,8 +399,8 @@ function failure(error: unknown, meter: CustodyCost): CustodyFailure {
 async function sql(
   db: Queryable,
   meter: Meter,
-  statement: string | Readonly<{ name: string; text: string }>,
-  values: unknown[] = [],
+  statement: string | NativeReadQueryConfig,
+  values: unknown[] = typeof statement === 'string' ? [] : (statement.values ?? []),
   native?: Readonly<{ points: number; keys: number; writes: number }>,
 ): Promise<QueryResult> {
   const query = typeof statement === 'string' ? statement : statement.text;
@@ -425,8 +429,15 @@ function isReleaseReference(
   return 'authority' in release && release.authority === 'semantic.readRelease';
 }
 async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
-  const db = { query: (query: string, values?: unknown[]) => sql(pool, meter, query, values) } as Queryable;
-  return Boolean((await releaseExists.run(db, { route: 0, digest })) || (await compositeReference.run(db, { digest })));
+  // The metered pool can borrow a different client for each statement. Keep
+  // the complete text-row codec on this query-only transport.
+  const db = {
+    query: ((query: NativeReadQueryConfig) => sql(pool, meter, query)) as PoolClient['query'],
+  };
+  return Boolean(
+    (await nativeSourceQuery(db, releaseExists, { route: 0, digest })) ||
+    (await nativeSourceQuery(db, compositeReference, { digest })),
+  );
 }
 async function requireReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
   if (!(await hasReleaseAuthority(pool, meter, digest))) throw new Failure('definition_missing');
@@ -854,13 +865,14 @@ export async function readPublicFilterRepairSettlement(
         meter,
         async (client) => {
           const db = {
-            query: async (statement: string, values: unknown[] = []) => {
+            ...transactionQueries(client),
+            query: (async (statement: string | NativeReadQueryConfig, values?: unknown[]) => {
               admit();
               const result = await sql(client, meter, statement, values);
               admit();
               return result;
-            },
-          } as Queryable;
+            }) as PoolClient['query'],
+          };
           return work(db, client);
         },
         'BEGIN ISOLATION LEVEL REPEATABLE READ',
@@ -4382,9 +4394,26 @@ export async function cancelUndispatchedServingPitClaim(
   return meter;
 }
 
+/** Opening claims and completed observations have independent due queues.
+ * A backlog or uncertain close on either must not starve the other. */
+export async function drainExpiredServingPits(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  context: PublicFilterConsumerContext,
+): Promise<boolean> {
+  const results = await Promise.allSettled([
+    drainExpiredPitClaims(pool, search, prefix, context),
+    drainExpiredDiscoveryWindows(pool, search, prefix, context),
+  ]);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
+  return results.some((result) => result.status === 'fulfilled' && result.value);
+}
+
 /** Drain the indexed due prefix without one transaction per already-closed or undispatched PIT.
  * All other phases still need their original native cleanup. Nothing here proves a lost OS reply. */
-export async function drainExpiredServingPits(
+async function drainExpiredPitClaims(
   pool: Pool,
   search: OpenSearch,
   prefix: string,
@@ -4463,6 +4492,63 @@ export async function drainExpiredServingPits(
     }
   }
   return true;
+}
+
+// Completing the first window consumes the opening claim. Its retained
+// observation now owns expiry, including any later PIT renewal and cursor.
+async function drainExpiredDiscoveryWindows(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  context: PublicFilterConsumerContext,
+): Promise<boolean> {
+  const now = Date.now();
+  if (now >= context.deadline) return true;
+  const meter = operationCost(pool, context);
+  const due = await sql(
+    pool,
+    meter,
+    dueDiscoveryWindows.sql,
+    nativeQueryValues(dueDiscoveryWindows, {
+      prefix,
+      now_ms: String(now),
+      retry_ms: String(now + 10_000),
+    }),
+    { points: 56, keys: 120, writes: 8 },
+  );
+  for (const row of due.rows) {
+    if (Date.now() >= context.deadline) return true;
+    const q = decode<PublicFilterQueriedObservation>(row.queried);
+    queried(q);
+    if (
+      q.snapshot.kind !== 'pit' ||
+      q.snapshot.observation !== row.observation ||
+      !q.consumer.readDefinition ||
+      q.consumer.readDefinition !== row.definition ||
+      q.consumer.physicalTarget !== row.target ||
+      !q.consumer.physicalTarget.startsWith(prefix) ||
+      !/^discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
+      encode(q.consumer) !== row.registered ||
+      JSON.stringify(tree(q.consumer, 'value')) !== row.source ||
+      encode({ observation: row.observation }) !== row.covered
+    )
+      continue;
+    const copy = {
+      partition: 0,
+      observation: row.observation,
+      registration: row.registration,
+      incarnation: q.consumer.incarnation,
+      expiry: { queriedDigest: digest(q), expiresAt: Number(row.expires_at) },
+    };
+    // Each unit drains at most one original lease, physical PIT or
+    // execution/page. A lost response leaves this same observation due.
+    for (let unit = 0; unit < 16; unit++) {
+      if (Date.now() >= context.deadline) return true;
+      const result = await stepObservationCleanup(pool, copy, search, context, true);
+      if (result.state !== 'more') break;
+    }
+  }
+  return due.rows.length === 8;
 }
 
 /** The worker owns one bounded scan. Quiet prefixes sleep; remaining work schedules the next scan promptly. */
@@ -4647,6 +4733,16 @@ export async function stepRetainedObservationErasure(
   search: OpenSearch | undefined,
   context: PublicFilterConsumerContext,
 ): Promise<RetainedErasureProgress> {
+  return stepObservationCleanup(pool, copy, search, context, false);
+}
+
+async function stepObservationCleanup(
+  pool: Pool,
+  copy: RetainedErasureCopy,
+  search: OpenSearch | undefined,
+  context: PublicFilterConsumerContext,
+  discoveryWindow: boolean,
+): Promise<RetainedErasureProgress> {
   context = requestContext({ deadline: Math.min(context.deadline, Date.now() + 5000) });
   home(copy.partition);
   requireValue(partition(copy.observation) === copy.partition);
@@ -4676,6 +4772,8 @@ export async function stepRetainedObservationErasure(
         row.registration !== copy.registration ||
         q.snapshot.observation !== copy.observation ||
         q.consumer.incarnation !== copy.incarnation ||
+        (discoveryWindow &&
+          (!copy.expiry || copy.partition !== 0 || q.snapshot.kind !== 'pit' || !q.consumer.readDefinition)) ||
         (copy.expiry !== undefined &&
           (String(copy.expiry.expiresAt) !== row.expires_at ||
             copy.expiry.expiresAt > Date.now() ||
@@ -4889,6 +4987,32 @@ export async function stepRetainedObservationErasure(
       q?.snapshot.kind === 'pit' && copy.partition === 0
         ? /^(.*)discovery-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
         : undefined;
+    if (discoveryWindow && copy.expiry) {
+      if (bookPrefix === undefined || !q?.consumer.readDefinition)
+        return { state: 'pending', reason: 'binding-mismatch', cost: meter };
+      const removed = await sql(
+        pool,
+        meter,
+        removeDiscoveryWindow.sql,
+        nativeQueryValues(removeDiscoveryWindow, {
+          bootstrap: copy.observation.slice(2),
+          observation: copy.observation,
+          registration: copy.registration,
+          expires_at: String(copy.expiry.expiresAt),
+          queried: encode(q),
+          covered: encode({ observation: copy.observation }),
+          registered: encode(q.consumer),
+          target: q.consumer.physicalTarget,
+          source: JSON.stringify(tree(q.consumer, 'value')),
+          definition: q.consumer.readDefinition,
+          prefix: bookPrefix,
+        }),
+        { points: 24, keys: 48, writes: 2 },
+      );
+      return removed.rowCount === 1
+        ? { state: 'removed', cost: meter }
+        : { state: 'pending', reason: 'binding-mismatch', cost: meter };
+    }
     const removed = await sql(
       pool,
       meter,

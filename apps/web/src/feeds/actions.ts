@@ -9,7 +9,8 @@ import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
-import { interestKey, type TopicPage, type BookFacet } from './topics';
+import { SEARCH_CURSOR_LIMIT } from '../search/search-window/history';
+import { interestKey, type TopicPage, type BookFacets } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
@@ -180,19 +181,34 @@ export const loadGuestZoneTopic = createServerFn({ method: 'GET' })
 
 export const loadBookFacets = createServerFn({ method: 'GET' })
   .validator(v.parser(v.strictObject({ locale })))
-  .handler(async ({ data }): Promise<BookFacet[] | null> => {
+  .handler(async ({ data }): Promise<BookFacets> => {
     const reader = anonymousBooks(data.locale);
     const { readBookFacets } = await import('./topic-read');
     return readBookFacets(reader);
   });
 
-export const loadCataloguePreview = createServerFn({ method: 'GET' })
+export const loadCataloguePreview = createServerFn({ method: 'POST' })
   .validator(
     v.parser(
       v.strictObject({
         locale,
         language: v.exactOptional(v.pipe(v.string(), v.minLength(2), v.maxLength(35))),
+        cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(SEARCH_CURSOR_LIMIT))),
         selection: v.union([
+          v.strictObject({
+            kind: v.literal('text'),
+            query: v.pipe(
+              v.string(),
+              v.check(
+                (text) =>
+                  text.length > 0 &&
+                  text.trim() === text &&
+                  [...text].length <= 48 &&
+                  text.isWellFormed() &&
+                  !/[\p{Cc}\p{Bidi_Control}]/u.test(text),
+              ),
+            ),
+          }),
           v.strictObject({ kind: v.picklist(['all', 'rating']) }),
           v.strictObject({
             kind: v.literal('facet'),
@@ -205,5 +221,6 @@ export const loadCataloguePreview = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<TopicPage> => {
     const reader = anonymousBooks(data.locale);
     const { readCataloguePreview } = await import('./topic-read');
-    return readCataloguePreview(reader, data.selection, data.language);
+    if (data.cursor && data.selection.kind !== 'all' && data.selection.kind !== 'text') return { state: 'unavailable' };
+    return readCataloguePreview(reader, data.selection, data.language, data.cursor);
   });

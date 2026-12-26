@@ -162,6 +162,7 @@ async function prepareEntry(
         ...address,
         threadId: null,
         documentRevisionId: value.revisionId,
+        ...opening.publication,
         visibility: value.visibility,
         title: value.title,
       };
