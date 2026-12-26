@@ -9,21 +9,13 @@ import { Choice } from '../../subject/artwork-controls';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session';
 import { pollSubjectLookup } from '../community-poll-subject';
-import { searchContentSubjects } from '../content-subject-search';
+import { searchSubjectChoices } from '../../subject/choice-search';
 import { actionSize, UploadButton, type useBoardUpload } from './settings';
-
-async function search(text: string, signal: AbortSignal): Promise<EntityPickerSubject[]> {
-  const exact = pollSubjectLookup(text, location.origin);
-  if (exact.kind === 'name') return searchContentSubjects(text, signal);
-  if (exact.kind === 'invalid') return [];
-  const record = (await lookupSubjectPreviews([exact.subjectId], signal)).get(exact.subjectId);
-  return record ? [{ ...record, id: exact.subjectId, typeLabel: record.typeLabel ?? '' }] : [];
-}
 
 export function PickSubject({ choose }: { choose: (id: string) => void }) {
   return (
     <EntityPicker
-      search={search}
+      search={searchSubjectChoices}
       src={coverSrc}
       label={m.search_label()}
       placeholder={m.board_preview_search()}
@@ -196,7 +188,7 @@ export function AddItems({
       {source === 'subject' || selected.length ? (
         <EntityPicker
           multiple
-          search={search}
+          search={searchSubjectChoices}
           value={selected}
           onValueChange={setSelected}
           src={coverSrc}
