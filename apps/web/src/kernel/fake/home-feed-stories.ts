@@ -18,7 +18,7 @@ import {
   bookSubjects,
   bookSummary,
 } from '../fixtures/book-showcase';
-import { atlasAboutBody, atlasAboutChinese, atlasLandscapeCover } from '../fixtures/atlas-about';
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
@@ -235,8 +235,7 @@ function readingPage(
     };
   };
   function work(id: string): FeedItem {
-    const { cover: portrait, ...summary } = bookSummary(id, locale);
-    const cover = id === book.id && state !== 'portrait-reading' ? atlasLandscapeCover : portrait;
+    const { cover, ...summary } = bookSummary(id, locale, state === 'portrait-reading' ? 5 / 7 : 16 / 9);
     const authors = (id === bookShort.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(({ id }) => ({
       id,
       label: bookSummary(id, locale).label,

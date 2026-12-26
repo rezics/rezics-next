@@ -23,6 +23,7 @@ import { comparisonProperties, editionProperty } from '../../features/catalogue/
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
+  atlasCovers,
   atlasIntroduction,
   atlasIntroductionChinese,
   atlasEditorial,
@@ -872,7 +873,15 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects/previews',
     story: ({ request }) => {
-      if (new URL(request.url).searchParams.get('ids') !== bookAuthor.id) return;
+      const original = new URL(request.url).searchParams.get('ids');
+      if (original === book.id)
+        return {
+          status: 200,
+          previews: [
+            { original, summary: bookSummary(original, language(request)), typeLabel: 'Book', artwork: atlasCovers },
+          ],
+        };
+      if (original !== bookAuthor.id) return;
       return {
         status: 200,
         previews: [
