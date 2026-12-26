@@ -8,29 +8,26 @@ Apply the [admission rules](../filtered-lists.md#admission-and-useful-pages) bef
 
 ### Direct and ready-result pages
 
-- Touches: named catalogue/owner index seeks; actual candidates including duplicate, rejected and lookahead rows;
-  original/terminal, source and viewer Access points; complete disclosure dependencies; summaries; result/control
-  and epoch reads.
-- Bound: derive separately per plan in candidates/keys, native points, examined rows including removed rows,
-  buffers, statements/connections, bytes, backend engine work and output slots. The whole common page stays at most
-  16 distinct reads and 128 TOTAL output slots. Each page or preparation step supplies one INTERNAL cost object
-  with named actual candidates (including duplicates/rejects/lookahead), Access/dependency points, backend engine
-  work and output-slot counters. These are not public fields or private-count disclosure. The shared harness
-  separately captures examined/removed rows, buffers, statements, connections per backend and request/response bytes.
-  No executable counter ABI is selected here; native owner specifications must bind actual counters before acceptance.
-- Growth check: real API/native captures meet [Budgets](#budgets) and [Three-scale checks](#three-scale-checks),
-  including first/deep pages, sparse matches, owner pools, unrelated history/population and alias/duplicate axes.
+Measure the whole plan from the native catalogue or owner seek through final disclosure.
+Record all candidates, Access and dependency points, actual engine work and output slots
+internally for each page and preparation step. Include original and terminal identities,
+source and viewer rights, summary hydration, control reads, duplicates, rejections and
+lookahead. Keep these counters out of the response.
+
+The shared harness captures examined and removed rows, buffers, statements, connections
+per backend and request and response bytes. Apply [the budgets](#budgets) to each actual
+plan and [the growth checks](#three-scale-checks) to the full operation.
 
 ### Preparation and index maintenance
 
-- Touches: bounded input/frontier/result writes on existing owner stores; source changes and current foreign
-  dependencies; shared outbox/durable work; canonical mapping/index maintenance while the identity epoch is pending.
-- Bound: finite total work may follow relevant finite input and changed dependencies. Each step separately admits
-  rows, keys, points, bytes, statements and engine operations and retains progress. Charge failures, discarded work
-  and rereads. Derived results never store reusable permission. No new scheduler or unbounded synchronous fanout.
-- Growth check: [Three-scale checks](#three-scale-checks) enforce the step and total-work limits in
-  [Budgets](#budgets), with interruption/replay, concurrent privacy change and terminal fencing. Verify complete
-  activation/catch-up and useful pages; permanent preparation is failure.
+Charge bounded input, frontier and result writes to their source owners. Include foreign
+dependencies, outbox delivery, durable work and canonical mapping maintenance while an
+identity change is pending. Retain progress between steps. Charge failures, discarded work
+and rereads. Derived rows never supply reusable permission.
+
+Exercise interruption, replay, catch-up, activation, concurrent withdrawal and terminal
+fencing. For finite input, preparation must eventually return a useful page. A maintenance
+change must locate its affected results without synchronous unbounded fanout.
 
 ### Budgets
 
@@ -38,13 +35,13 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
 (`R ≤ 16`, with `Σs ≤ 128`), `c` the candidates a read actually examined, and `ℓ` the admitted filter leaves
 (`ℓ ≤ 32`). Count duplicates, rejected rows and lookahead as candidates, including discarded work and rereads.
 
-1. **Direct plans: direct catalogue index and direct owner index.** Each read within a page has these ceilings:
+1. **Direct catalogue and owner indexes.** Use these ceilings for each read.
 
    | Unit                                             | Per-read ceiling                                                               |
    | ------------------------------------------------ | ------------------------------------------------------------------------------ |
    | Candidates                                       | `min(600, 6s + 3)`                                                             |
-   | Catalogue index reads                            | 6 engine searches, including count-only searches; at most two per refill round |
-   | Owner index reads                                | 3 keyset seeks; at most one per refill round                                   |
+   | Catalogue index reads                            | 6 engine searches, including count-only searches. At most two per refill round |
+   | Owner index reads                                | 3 keyset seeks. At most one per refill round                                   |
    | Access and dependency points                     | `16 + 8c`                                                                      |
    | PostgreSQL examined rows, including removed rows | `64 + 16c`                                                                     |
    | Shared blocks                                    | Six per budgeted examined row                                                  |
@@ -54,29 +51,29 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
    Use at most three refill rounds, each asking for at most `2 × remaining slots + 1`, the existing Search refill
    quota. A read that neither fills its page nor proves exhaustion within these ceilings returns preparation,
    never a short page. Per-candidate points cover original and terminal eligibility, source Access and tuple fence,
-   viewer Access, consent and foreign target; per-read points cover the Zone or Collection, source, epoch and
+   viewer Access, consent and foreign target. Per-read points cover the Zone or Collection, source, epoch and
    safety state. A one-read page uses at most 12 statements per PostgreSQL backend. Each page uses one connection
    per backend, shared by all its reads.
 
-   Catalogue engine work is measured in checks as iterator steps: sum `next_doc_count` and `advance_count` from
+   Measure catalogue engine iterator steps by summing `next_doc_count` and `advance_count` from
    the query profile over the whole query tree and all shards. These are the pinned OpenSearch 3.9.0 breakdown
    field names, as verified in its
    [query timing types](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/query/QueryTimingType.java)
    and [timer serialization](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/Timer.java).
-   This work has a growth bound only: constant or logarithmic in the population and in the number of matching
-   documents for fixed `s` and `ℓ`. Sorting or counting every match fails that bound; such a plan is prepared,
-   not direct.
+   Iterator work must be constant or logarithmic in the population and in the number of matching
+   documents for fixed `s` and `ℓ`. Sorting or counting every match fails that bound and requires
+   preparation.
 
-2. **Ready-result plans: prepared public result and prepared owner result.** Each read within a page examines at
-   most `2s + 2` candidates and performs at most 2 index reads. Ready rows are already filtered and canonical;
-   rejects arise only from disclosure changes since preparation, plus one lookahead. Beyond this budget the read
+2. **Prepared public and owner results.** Each read within a page examines at
+   most `2s + 2` candidates and performs at most 2 index reads. Ready rows are already filtered and canonical.
+   Rejects arise only from disclosure changes since preparation, plus one lookahead. Beyond this budget the read
    returns preparation and the result is repaired, never a short page. Points, examined rows, blocks, bytes,
    statements and connections have the same ceilings as direct plans, using the read's actual `c`.
 
-3. **Composed common page.** Sum the per-read budgets using each read's actual `s`. Share fixed per-page work:
-   epoch and control read, safety observation before execution and revalidation before disclosure, one disclosure
-   batch per round across reads, and one summaries read. Statements per PostgreSQL backend are at most `8 + 4R`.
-   At the limits of 16 reads and 128 slots, all direct, the page ceilings are:
+3. **Composed common page.** Sum the per-read budgets using each read's actual `s`. Read epoch and control once per page.
+   Share the initial and final safety checks, one disclosure batch per round across reads and a single
+   summary read. Statements per PostgreSQL backend are at most `8 + 4R`.
+   Apply these page ceilings for 16 direct reads with 128 slots in all.
 
    | Unit                              | Composed-page ceiling |
    | --------------------------------- | --------------------- |
@@ -87,33 +84,32 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
    | Engine searches                   | 96                    |
    | Connections per backend           | 1                     |
 
-   Reject a page whose summed budget exceeds these ceilings at admission with `422 unsupported_query`, or
-   prepare the reads that put it over. Sixteen reads at 100 slots each are never admitted: slots, not reads,
-   carry the per-slot budgets.
+   Reject a page whose summed budget exceeds these ceilings at admission with `422 unsupported_query`
+   or prepare the reads that put it over. Sixteen reads of 100 slots each exceed the slot budget.
 
-   Charge the query-level privacy observation once per page, shared by all reads: record the privacy-reduction
+   Charge the query-level privacy observation once per page across all reads. Record the privacy-reduction
    heads a public read starts from and revalidate them before disclosure. Coverage includes every home across the
    fixed 4,096 partitions, never only homes of returned candidates. Its ceiling is 2 statements and
    `64 + 2 × (homes with an unacknowledged reduction + homes whose head changed since the start)` examined rows.
    Reading all 4,096 heads at each observation (8,192 rows per page) is not admitted. Complete coverage must use
    an access path proportional to homes that are behind or changed.
 
-   Decision17 capture is inclusive of query plus `readStatus`; report the privacy-coverage subset and whole-page
-   totals. Role SQL starts exactly with `/* semantic.privacy-start */` or `/* semantic.privacy-final */`;
-   separate keyed own-row SQL starts with `/* semantic.own-rows */`. Missing role attribution fails measurement,
-   not zero. If own-row work is merged into final, its full coverage work counts. Keep the existing one-read
+   Include the query and `readStatus` in the same capture. Report privacy coverage and whole-page
+   totals. Role SQL starts exactly with `/* semantic.privacy-start */` or `/* semantic.privacy-final */`.
+   Separate keyed own-row SQL starts with `/* semantic.own-rows */`. Missing role attribution
+   invalidates the measurement. If own-row work is merged into final, its full coverage work counts. Keep the one-read
    12-statement and composed `8 + 4R` limits, with own-row work inside whole-page cost.
 
    If a selected final split reads or probes active XIDs, independently hold 1, 8 and 64 native transactions
    with allocated `pg_current_xact_id()` across the inclusive measured read at fixed data scale. Judge examined
    rows, blocks and statements by series. The adopted bound has no active-XID term, so growth on this axis fails
-   the bound; this is not a new allowance or a concurrency requirement for layouts independent of active XIDs.
+   the bound. This check applies only to layouts that inspect active XIDs.
 
 4. **Preparation.** Each durable step has these ceilings. For Members, approved C3 treats the 16 statements
    as the Members-owned body allowance, with constant History registration/receiving and all executor, Access,
    transfer, retry and cleanup costs charged separately to one finite prepaid parent. See the
    [owning composition](../../services/kernel/src/library/members-preparation-contract.md#approved-c3-composition).
-   This does not grant a refill, second payer or omitted work:
+   Keep every retry and child allocation within the same prepaid parent.
 
    | Unit                                             | Per-step ceiling      |
    | ------------------------------------------------ | --------------------- |
@@ -127,27 +123,27 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
    | Connections per backend                          | 1                     |
    | Response bytes                                   | 4 MiB                 |
 
-   In total, read each relevant input item once per build; replay rereads at most one step's input. A source
+   In total, read each relevant input item once per build. Replay rereads at most one step's input. A source
    change touches only prepared results whose admitted leaves it affects, found through an index, never by
    scanning results or definitions. Admit at most 32 live prepared owner results per owner, evicting the least
    recently read first. An idle prepared result expires after 24 hours. A public prepared result keeps one
    current and one building generation per admitted read definition.
 
-   Members preparation transfers all disjoint child reservations from one finite parent before checkout;
-   each child's unused capacity stays held until the whole group finishes. Missing declarations remain
+   Members preparation transfers all disjoint child reservations from one finite parent before checkout.
+   Each child's unused capacity stays held until the whole group finishes. Missing declarations remain
    unavailable. Its native History adapter consumes registration, receiving and transfer prices from those
    children, with repeated phases charged to the original finite retry child under the unchanged deadline.
-   Accounting completion alone establishes neither current Source authority nor a prepared result; the complete
+   Accounting completion alone establishes neither current Source authority nor a prepared result. The complete
    Source producer and bounded result/readback integration remain required before mounting the runtime.
 
 5. **Authority.** These numbers are ceilings for admission and checks. Performance changes a number only from
-   capture evidence; an owner needing more sends Performance the capture.
+   capture evidence. An owner needing more sends Performance the capture.
 
 ### Three-scale checks
 
-Use three geometric scales, **64, 512 and 4,096** (ratio 8; 4,096 is the growth harness cap). Seed growing relations
-with production-shaped rows as the kernel README's [Growth checks](../../services/kernel/README.md#growth-checks)
-describes. Keep the page's own neighbourhood fixed and write one check per axis:
+Use three geometric scales, **64, 512 and 4,096** (ratio 8, capped at 4,096 by the growth harness). Seed growing relations
+with production-shaped rows from [Growth checks](../../services/kernel/README.md#growth-checks).
+Keep the page's own neighbourhood fixed and check each axis independently.
 
 - Catalogue population.
 - Matching population: matches grow while `s` stays fixed.
@@ -169,10 +165,9 @@ page.
 
 Under the growing privacy-reduction rate, the share of public reads served rather than answered with preparation
 must not fall from one scale to the next. If every unacknowledged reduction anywhere blocks every public read,
-the served share is about `e^(-λτ)` for reduction rate `λ` and acknowledgement time `τ`; it tends toward zero as
+the served share is about `e^(-λτ)` for reduction rate `λ` and acknowledgement time `τ`. It tends toward zero as
 `λ` grows. That is permanent preparation and fails this contract.
 
-Search writes the direct catalogue and prepared public checks; Commerce writes the direct owner and prepared
-owner checks; the owner of `POST /v1/zones/{id}:readPage` writes the composed-page check, each using its native
-plan. Performance owns the harness enforcing these counted-unit ceilings and reviews the checks. The old
-256-proof tests do not count.
+Search writes the direct catalogue and prepared public checks. Commerce writes the direct owner and prepared
+owner checks. The owner of `POST /v1/zones/{id}:readPage` writes the composed-page check, each using its native
+plan. Performance owns the harness enforcing these counted-unit ceilings and reviews the checks.

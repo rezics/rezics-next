@@ -1,22 +1,30 @@
 # Search and discovery
 
-Start at the [user guide](../products/knowledge/search.md) for titles and ISBN lookup.
-Use [Books](../book-discovery.md) for the book-specific journey and
-[Search on the website](../../apps/web/src/search/README.md) for controls, recovery and return.
+A reader trying to find a specific printing needs the Edition, a work in its series and a
+path back to the same results. Start with [finding a book](../products/knowledge/search.md)
+or [the Books catalogue](../book-discovery.md). Use [page analysis](../entity-analysis.md#compare-a-page-of-results)
+to compare the disclosed entries on the current page.
 
 ## Which rule applies?
 
-- [Conditions](conditions.md) defines selection across configured kinds.
-- [Facets](facets.md) describes the adopted interface and the limited exception for kind counts.
-- [Filtered lists](../filtered-lists.md) defines a useful page, access and observation bounds.
-- [Kernel Search](../../services/kernel/src/search/README.md) owns execution and available reads.
-  [Search acceptance](../areas/search.capabilities.md) records coverage.
-- [Analyze a page](../entity-analysis.md#compare-a-page-of-results) explains what the visible entries can support.
+| Question                                                          | Owner                                                                                                                              |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Which results belong together?                                    | [Result types, text, order and continuation](conditions.md)                                                                        |
+| Can a private label, a Zone, a Realm or a map change the matches? | [Conditions and authorized sources](sources.md)                                                                                    |
+| Which values can the reader select? What does a count mean?       | [Facet values and kind counts](facets.md)                                                                                          |
+| Has the reader seen the correct next page?                        | [Filtered lists](../filtered-lists.md) and [work budgets](filtered-list-cost.md#budgets)                                           |
+| What happens while the index changes or a person withdraws data?  | [Publication, privacy and deletion](publication.md)                                                                                |
+| Where is the request handled?                                     | [Web controls and navigation](../../apps/web/src/search/README.md) and [Kernel Search](../../services/kernel/src/search/README.md) |
+| How do I establish that it works?                                 | [Reader journeys](../areas/search.capabilities.md) and [installation evidence](../areas/search/runtime.md)                         |
 
-## Design proposals
+## Availability
 
-These investigations describe proposed changes. Compare their assumptions with the current owners
-before using them. The [composed plan](proposals/composed-closure.md) connects
-[execution](proposals/native-runtime.md), [facets](proposals/facet-runtime.md),
-[mixed kinds](proposals/mixed-kind.md), [page documents](proposals/page-document.md) and
-[index erasure](proposals/index-erasure.md). A proposal alone does not authorize an interface or release.
+The [public scope](../scope.md#public-systems) requires Book, Book series and Edition discovery.
+The [route](../../services/kernel/src/search/http/routes.ts) checks the submitted shape and
+requested features. A wider mixed search, selected source, advanced refinement or rating order
+still needs its own admission. An indexed kind or available picker does not open it.
+
+A valid empty page means the admitted observation is exhausted. Keep the request when a source
+is preparing or unavailable. Restart from the first page after a change of meaning or a lost
+observation. Never drop a filter, broaden a private query or treat a recent indexing timestamp
+as permission to disclose a row.
