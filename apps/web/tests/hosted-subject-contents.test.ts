@@ -87,6 +87,27 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
   expect(paths.at(-1)).toBe(`/v1/subjects/${ids.author}/hostedCatalogues`);
 });
 
+test('the chosen Edition needs an explicit publication on ambiguous or incomplete discovery', async () => {
+  const sameTitle = { ...catalogue, title: 'The Atlas of Borrowed Days' };
+  const other = { ...sameTitle, catalogueId: ids.part };
+  for (const page of [
+    { items: [sameTitle, other], nextCursor: null },
+    { items: [sameTitle], nextCursor: 'more' },
+    { items: [], nextCursor: 'more' },
+  ]) {
+    const paths: string[] = [];
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async (input) => {
+        paths.push(new URL(input instanceof Request ? input.url : String(input)).pathname);
+        return Response.json({ subjectId: ids.author, ...page });
+      },
+    });
+    const choice = await resolveSubjectBookAction(client, null, ids.author, 'en', new AbortController().signal);
+    expect(choice).toEqual({ chapter: null, resume: false });
+    expect(paths).toEqual([`/v1/subjects/${ids.author}/hostedCatalogues`]);
+  }
+});
+
 test('Read offers the story route only for the exact interactive edition and otherwise opens the first chapter', async () => {
   const { catalogueId, revisionId, kind, sourceRevisionId } = catalogue;
   const release = { catalogueId, revisionId, kind, sourceRevisionId };

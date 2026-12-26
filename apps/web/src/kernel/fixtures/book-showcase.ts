@@ -210,6 +210,13 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
   edition.sourceRecords = sources;
   return edition;
 });
+
+/** In the reading example these three Japanese listings share the Work's title. */
+export const atlasEditions = [
+  { id: bookEditions[12]!.id, description: 'Web serial. Two instalments published online.' },
+  { id: bookEditions[1]!.id, description: 'Bunko edition. A different opening and an extra chapter.' },
+  { id: bookEditions[0]!.id, description: 'First printing. Hardcover only.' },
+] as const;
 const interludeTitles = [
   'The Clockmaker’s Window',
   'Postcards from Low Water',
