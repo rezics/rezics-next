@@ -6729,7 +6729,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
         "$publish": {
           "post": { // hosted_catalogue.publish
-            body: { gamebookEntryId?: string; expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; };
+            body: { expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; gamebookEntryId?: string; };
             headers: { "idempotency-key": string; };
             params: { id: string; };
             query: unknown;
@@ -6811,6 +6811,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               429: ProblemDocument<'rate_limited'>;
               500: ProblemDocument<'internal_error'>;
               503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "$reviewGamebook": {
+          "post": { // hosted_catalogue.review_gamebook
+            body: { expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; gamebookEntryId: string; };
+            headers: unknown;
+            params: { id: string; };
+            query: unknown;
+            response: {
+              200: { catalogueId: string; revisionId: string; };
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
             };
             error: never;
           };
