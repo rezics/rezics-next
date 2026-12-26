@@ -211,7 +211,7 @@ scenario name is executable red evidence, and older standalone or 256-proof chec
 
 ## Operational tooling and research handoff
 
-[Scripts](../../scripts/README.md#check-cost-ledger) owns run-ledger/resource accounting and
+[Check cost ledger](../../scripts/docs/measurements.md#check-cost-ledger) owns run-ledger/resource accounting and
 admission. Slot wait is queue time, not a stalled test. Phase timings, check-hours and memory
 GiB-hours support contributor operations; they are not a public product system or asymptotic
 proof. Matched cold/warm comparisons precede savings claims. No host or benchmark was run here.

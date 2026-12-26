@@ -409,8 +409,8 @@ Holding the machine fixed can expose a loss of foreground capacity.
 
 To reproduce B's changed reservation, keep the shared CPU lists and use
 `--slots 3 --memory-gib 12`. The runner reserves 36 GiB across those
-slots compared with 32 GiB across the original four. The configured
-8 GiB [per-run limit](../../../scripts/README.md) still applies.
+slots compared with 32 GiB across the original four. Keep the
+[8 GiB run limit](../../../scripts/docs/hosts.md#compute-capacity).
 Check the effective CPU sets and parent quota in both returns.
 For C, use `--allowed-hosts c`,
 `--slots 1 --memory-gib 8` and `--reserve 0`. Compare the resulting

@@ -310,7 +310,7 @@ container and volume names can be isolated with `KERNEL_DATABASE_CONTAINER`, `KE
 A walk-and-repair task runs the product on a seeded stack as each persona and repairs what it finds. Its worker starts
 one bounded stack with `walk` below. For a task-scoped process the assigned acceptance
 requirements must include `native` or `browser` in `GOAL_ACCEPTANCE_REQUIRES`. Other task-scoped
-workers cannot start local stack containers. Follow the remote placement rules in [scripts/README.md](../../scripts/README.md#check-hosts).
+workers cannot start local stack containers. Follow [remote placement rules](../../scripts/docs/checks.md#check-hosts).
 
 ```sh
 bun services/auth/scripts/dev-stack.ts walk -- <command...>
