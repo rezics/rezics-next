@@ -48,8 +48,12 @@ function observeTransfer(context: BrowserContext, path: string) {
 
 /** A choice can commit and lose its response. Replay is safe only with the same action and precondition. */
 async function loseOneResponse(page: Page, path: string, decision: string) {
+  // Only arm Fetch after the prior choice has committed and exposed the next decision.
+  // A click can finish while the page is still waiting for the previous PUT.
+  const choice = button(page, decision);
+  await choice.waitFor();
   const before = Date.now();
-  const { committed, body } = await interruptSave(page, path, () => press(page, decision));
+  const { committed, body } = await interruptSave(page, path, () => choice.click());
   expect(committed.cursor).toBe(3);
   const replay = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
@@ -164,7 +168,15 @@ export async function readAcrossDevices(
     proof('The same tab offered and saved the anonymous route after sign-in');
     await phone.getByRole('checkbox', { name: 'Copper wire' }).check();
     await phone.getByRole('checkbox', { name: 'The school whistle' }).check();
-    await press(phone, 'Confirm choices');
+    const [kit] = await Promise.all([
+      phone.waitForResponse(
+        (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
+      ),
+      press(phone, 'Confirm choices'),
+    ]);
+    expect(kit.status()).toBe(200);
+    expect(await kit.json()).toMatchObject({ cursor: 2, count: 2 });
+    proof('Saved both tools in one decision after signing in');
     await loseOneResponse(phone, path, 'Read the passenger register');
     await press(phone, 'Sign beside the faint name');
     await press(phone, 'Climb to the signal desk');
