@@ -241,7 +241,7 @@ function fitRows(legend: string, rows: readonly string[], suffix: string, trunca
   return kept + extra;
 }
 
-function ownedModulesForBriefPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
+export function ownedModulesForBriefPaths(manifest: ArchitectureManifest, paths: readonly string[]): ArchitectureModule[] {
   const owned = new Map<string, ArchitectureModule>();
   for (const raw of paths) {
     const path = normalizeBriefPath(raw);

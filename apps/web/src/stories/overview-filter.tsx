@@ -1,11 +1,11 @@
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { decisions } from '../../../../scripts/storybook/component-choices';
+import { decisions, matches } from '../../../../scripts/storybook/component-choices';
 
 // The UI guide and the composed directory lead to the same comparisons.
 export function ComponentChoices() {
-  return decisions.map(({ task, choices, related, example, ui }) => (
-    <div key={task}>
+  return decisions.map(({ task, choices, related, example, ui, terms }) => (
+    <div key={task} data-terms={terms?.join(' ')}>
       <h3>{task}</h3>
       {choices.map(({ name, label, example, use, webSource, webExample }) => (
         <a
@@ -49,9 +49,9 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
         const start = count;
         for (const link of row.querySelectorAll('a')) {
           const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
-          const matches = terms.every((term) => label.includes(term));
-          link.hidden = !matches;
-          if (matches) count++;
+          const found = matches(label + ' ' + (row.dataset.terms ?? ''), terms);
+          link.hidden = !found;
+          if (found) count++;
         }
         row.hidden = count === start;
       }

@@ -54,6 +54,11 @@ cf workers deployments create --worker "$WORKER" --strategy percentage --version
 
 ## Commands
 
+Find the [owning decision](delivery.md#reuse-a-decision) from the repository root before starting a local
+stack. `bun run guide --path <file>` works across packages. Add `--all` for large modules.
+Use `bun run guide` for UI tasks or
+`bun run guide select --path apps/web/src/feeds/editor.tsx` to compare choices at a particular caller.
+
 Follow [local stack setup](local-stack.md), then run `task --list` at the repository root with `node_modules/.bin`
 on `PATH`. [Taskfile.yml](../../Taskfile.yml) wraps scripts that own setup, placement, cleanup and validation.
 Tasks use the pinned Bun and read Goal's private systemd environment file when present.

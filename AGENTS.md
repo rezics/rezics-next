@@ -9,7 +9,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   to affected uses. Keep the simplest solution that holds up. Resolve routine tradeoffs independently
   and escalate decisions that need the maintainer's authority or context.
 - **Design for AI-native development.** Optimize tools, APIs and workflows for agents to discover, change and
-  verify code. Skip separate optimizations solely for human developers.
+  verify code. Find the owner and examples with `bun run guide --path <file>` or `bun run guide <UI task>`.
+  When a mistake recurs, [fix what led agents to it](docs/development/delivery.md#reuse-a-decision).
+  Skip separate optimizations solely for human developers.
 - Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Assign each
   [complete journey](docs/development/delivery.md#parallel-ownership) to one owner. Managers merge manually.
   Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation. Keep local

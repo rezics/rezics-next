@@ -69,9 +69,14 @@ usable when another is missing.
 ## Shared interface components
 
 Start with the whole interaction. A reader wants to compare reviews, narrow them and come back to the
-same result. Look up **reviews** in the [Storybook guide or repository inventory](storybook.md#agent-access).
-Follow the working example to its source and a second caller. Search by the action, the route and the
-visible label as well as the export name. A story can illustrate a control that the application never uses.
+same result. Run `bun run guide reviews` or use the [Storybook guide](storybook.md#agent-access).
+Follow the working example to its source and a second caller. Search by the action, route and visible
+label as well as the export name. A story can illustrate a control that the application never uses.
+
+Ask what changes when the person activates an option. For instance, a feed limit retains a value,
+pinning a feed runs a command and finding a Subject needs a search. These can all look like a dropdown.
+[Compare their contracts](../../packages/ui/README.md#fixed-choices) before borrowing a nearby control.
+Keep the ordinary path easy to copy. If an example needs an exception, show why at its owning boundary.
 
 ### Choose the owner
 

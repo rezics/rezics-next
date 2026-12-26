@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { decisions, type Choice } from '../../../../scripts/storybook/component-choices';
+import { decisions, findDecisions, matches, type Choice } from '../../../../scripts/storybook/component-choices';
 import type { UiModule } from '../../../../scripts/storybook/ui-inventory';
 
 declare const __UI_MODULES__: UiModule[];
@@ -52,13 +52,13 @@ function Decision({ choice }: { choice: Choice }) {
           <span>Source</span>
         </a>
       )}
+      {choice.caller && (
+        <a className="ui-source ui-caller" href={repo + choice.caller} target="_blank" rel="noopener">
+          Used in {choice.caller.split('/').at(-1)}
+        </a>
+      )}
     </div>
   );
-}
-
-function matches(text: string, words: string[]) {
-  const key = text.toLowerCase().replace(/[\s-]/g, '');
-  return words.every((word) => key.includes(word.replaceAll('-', '')));
 }
 
 // Task words like “pager” should surface the underlying Pagination import.
@@ -119,17 +119,13 @@ export function ComponentFinder() {
     return () => request.abort();
   }, []);
 
-  const tasks = decisions.filter(({ task, related, choices, example, ui }) => {
-    const terms = [
-      task,
-      related,
-      ...choices.flatMap(({ name, label, use, webSource }) => [name, label, use, webSource ?? byName.get(name)?.entry]),
-    ];
+  const tasks = findDecisions(words, ({ choices, example, ui }) => {
+    const entries = choices.map(({ name }) => byName.get(name)?.entry ?? '');
     if (ui) {
       const story = index?.find((entry) => entry.id === example);
-      terms.push(modules.find((item) => item.source === story?.componentPath)?.entry);
+      entries.push(modules.find((item) => item.source === story?.componentPath)?.entry ?? '');
     }
-    return matches(terms.join(' '), words);
+    return entries;
   });
   const results = all || words.length ? findModules(index ?? [], tasks, words) : [];
   const counts = [
@@ -163,13 +159,18 @@ export function ComponentFinder() {
       <output>{words.length > 0 && (counts.join(' · ') || 'No matches. Try “pager”, “avatar” or “button”.')}</output>
       {!all && tasks.length > 0 && (
         <div className="ui-tasks">
-          {tasks.map(({ task, related, example, ui, choices }) => (
+          {tasks.map(({ task, related, example, ui, choices, rule }) => (
             <section key={task}>
               <div className="ui-task">
                 <h3>{task}</h3>
                 <a href={(ui ? './' : web) + '?path=/story/' + example} target="_blank" rel="noopener">
                   {related}
                 </a>
+                {rule && (
+                  <a href={repo + rule} target="_blank" rel="noopener">
+                    When to use each
+                  </a>
+                )}
               </div>
               {choices.map((choice) => (
                 <Decision choice={choice} key={choice.name} />

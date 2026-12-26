@@ -5,14 +5,137 @@ export type Choice = {
   use: string;
   example: string;
   webSource?: string;
+  /** A product call site for a reusable control, relative to the repository. */
+  caller?: string;
   /** A UI behavior demonstrated by an actual Web consumer. */
   webExample?: true;
   label?: string;
 };
 
-type Decision = { task: string; related: string; example: string; ui?: boolean; choices: [Choice, Choice] };
+export type Decision = {
+  task: string;
+  terms?: string[];
+  rule?: string;
+  related: string;
+  example: string;
+  ui?: boolean;
+  choices: [Choice, Choice, ...Choice[]];
+};
 
 export const decisions: Decision[] = [
+  {
+    task: 'Select a value or run a command',
+    terms: [
+      'select',
+      'native select',
+      'dropdown',
+      'fixed choice',
+      'form field',
+      'selector',
+      'select field',
+      'options',
+      'choose one',
+      'locale',
+      'language',
+      'listbox',
+      'selecter',
+      '<select>',
+      '@rezics/ui/shadcn/select',
+      '@rezics/ui/shadcn/native-select',
+    ],
+    rule: 'packages/ui/README.md#fixed-choices',
+    related: 'Inspect the Select parts',
+    ui: true,
+    example: 'forms-select--default',
+    choices: [
+      {
+        name: 'ChoiceField',
+        use: 'Keep one value from a fixed list. Supply a label and items. Use an empty string for a clearable choice.',
+        example: 'forms-choice-field--default',
+        caller: 'apps/web/src/feeds/editor.tsx',
+      },
+      {
+        name: 'Menu',
+        use: 'Offer commands or destinations, such as pinning a feed. Keep a single frequent command visible as a button.',
+        example: 'overlays-menu--plain-entries',
+        caller: 'apps/web/src/shell/sidebar-customizer.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Find a choice by typing',
+    terms: [
+      'picker',
+      'search field',
+      'searchable select',
+      'autocomplete',
+      'subject search',
+      'search options',
+      'long list',
+    ],
+    rule: 'packages/ui/README.md#entity-picker',
+    related: 'Compare same-name results',
+    ui: true,
+    example: 'forms-entity-picker--same-title',
+    choices: [
+      {
+        name: 'Combobox',
+        use: 'Filter suggestions or choose an edition by typing. Keep the displayed label separate from the submitted value.',
+        example: 'forms-combobox--default',
+        caller: 'apps/web/src/library/copy-edition-picker.tsx',
+      },
+      {
+        name: 'EntityPicker',
+        use: 'Look up a Subject by identity, distinguish same-name results and discard stale searches.',
+        example: 'forms-entity-picker--search-as-you-type',
+        caller: 'apps/web/src/threads/discussion-subjects.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Toggle a form option',
+    terms: ['checkbox', 'check box', 'before hydration'],
+    rule: 'packages/ui/README.md#choice-controls',
+    related: 'Try long labels',
+    ui: true,
+    example: 'forms-checkbox--long-and-cjk-labels',
+    choices: [
+      {
+        name: 'Checkbox',
+        use: 'Let a person turn a setting on or off or include an item in a set.',
+        example: 'forms-checkbox--default',
+        caller: 'apps/web/src/feeds/editor.tsx',
+      },
+      {
+        name: 'NativeCheckbox',
+        use: 'Keep a server-rendered form operable while scripts load.',
+        example: 'forms-native-checkbox--comparison',
+        caller: 'apps/web/src/search/refinement/refinement.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Edit in a dialog',
+    terms: ['modal', 'sheet', 'mobile form', 'phone dialog', 'overlay'],
+    rule: 'packages/ui/README.md#dialogs-and-sheets',
+    related: 'Try long translated content',
+    ui: true,
+    example: 'overlays-responsive-dialog--long-copy-form',
+    choices: [
+      {
+        name: 'ResponsiveDialog',
+        use: 'Keep one draft and focus as the desktop dialog becomes a phone sheet.',
+        example: 'overlays-responsive-dialog--draft',
+        caller: 'apps/web/src/library/collection-filters.tsx',
+      },
+      {
+        name: 'Dialog',
+        use: 'Keep a centered overlay at both widths when the content needs that placement.',
+        example: 'overlays-dialog--default',
+        caller: 'apps/web/src/threads/wide-document-inspector.tsx',
+      },
+    ],
+  },
   {
     task: 'Choose a list layout',
     related: 'Try in Collections',
@@ -33,6 +156,8 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Choose a pager',
+    terms: ['pagination', 'cursor', 'page jump', 'page navigation'],
+    rule: 'docs/development/feature-design.md#moving-through-a-list',
     related: 'Pagination markup',
     ui: true,
     example: 'navigation-pagination--default',
@@ -151,6 +276,8 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Read or write reviews',
+    terms: ['review', 'reviews', 'review list'],
+    rule: 'docs/development/feature-design.md#shared-interface-components',
     related: 'Inspect the rating distribution',
     example: 'forms-rating--at-threshold-shows-distribution',
     ui: true,
@@ -186,6 +313,8 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Read a feed',
+    terms: ['infinite scroll', 'continuous list', 'feed browsing'],
+    rule: 'docs/development/feature-design.md#moving-through-a-list',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
     choices: [
@@ -206,6 +335,35 @@ export const decisions: Decision[] = [
     ],
   },
 ];
+
+function searchKey(text: string) {
+  return text.toLowerCase().replace(/[\s-]/g, '');
+}
+
+export function matches(text: string, words: string[]) {
+  const key = searchKey(text);
+  return words.every((word) => key.includes(searchKey(word)));
+}
+
+/** An exact task, synonym or component name beats mentions in unrelated examples. */
+export function findDecisions(words: string[], entries?: (decision: Decision) => string[]) {
+  if (!words.length) return decisions;
+  const query = searchKey(words.join(' '));
+  const exact: Decision[] = [];
+  const named: Decision[] = [];
+  const other: Decision[] = [];
+  for (const decision of decisions) {
+    const { task, terms = [], choices, related } = decision;
+    const names = [task, ...terms, ...choices.map(({ name }) => name), ...(entries?.(decision) ?? [])];
+    if (names.some((name) => searchKey(name) === query)) exact.push(decision);
+    else if (matches(names.join(' '), words)) named.push(decision);
+    else {
+      const description = choices.flatMap(({ label, use, webSource }) => [label, use, webSource]);
+      if (matches([...names, related, ...description].join(' '), words)) other.push(decision);
+    }
+  }
+  return exact.length ? exact : [...named, ...other];
+}
 
 // The primary component owns the story. Point secondary exports to the particular
 // example that exercises them, without adding stories or new sidebar tags.

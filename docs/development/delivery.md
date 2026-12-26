@@ -25,9 +25,24 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-Read the owner's rule and its nearest example. Reuse it while its assumptions hold. A different caller,
-a changed contract or evidence of a better outcome can overturn it. Update the rule and affected cases
-together. Distinguish inference from observation.
+Start from the change a caller needs. `bun run guide --path <file>` finds nearby documents, module
+owners and public entries from the [architecture map](../../scripts/architecture-map.ts). For example,
+try `bun run guide --path services/kernel/src/search/discovery.ts`. For an interface, add the task
+or search by it alone, such as `bun run guide pagination`. Read the owning rule, follow the public
+entry to a real caller and check what assumption makes the example fit. A popular pattern can be stale.
+If the rule and the implementation disagree, resolve that difference with the owner.
+
+When agents repeat a mistake, trace the first plausible wrong turn. Search with the words in the brief.
+If the right entry is hard to find, improve its name or the existing guide. If the caller must reconstruct
+the same behavior from parts, move that behavior behind the public API and make the usual case easy to
+express. Keep product decisions with their owners. Put a necessary exception where its constraint applies.
+Remove misleading exports, examples and checks in the same change. Reserve mechanical enforcement for
+boundaries that can be recognized without guessing the user's intent.
+
+For a recurring mistake, try an ordinary case with the original task wording and no solution hints.
+When independent work is warranted, give a fresh owner the outcome and look at the first approach before
+diagnostics or review steer it. If the approach is still wrong, improve the source that directed it there.
+Reuse the result across callers. This is a way to investigate the cause, with no standing review stage.
 
 Keep the smallest useful record. A constraint or [focused behavior test](verification.md#test-value)
 can carry the result. For example, the [Collection test](../../services/kernel/test/library/collections.test.ts)

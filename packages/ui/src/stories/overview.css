@@ -90,6 +90,11 @@
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
 }
 
+.ui-choice .ui-caller {
+  grid-area: auto / 1 / auto / -1;
+  justify-self: start;
+}
+
 .ui-source span:first-child {
   display: none;
 }
@@ -98,6 +103,10 @@
   .ui-tasks section {
     grid-template-columns: 1.15fr 2fr 2fr;
     gap: 24px;
+  }
+
+  .ui-tasks section:has(> .ui-choice:nth-child(4)) {
+    grid-template-columns: 1.15fr repeat(3, 2fr);
   }
 
   .ui-task,
