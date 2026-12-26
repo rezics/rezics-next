@@ -6,8 +6,10 @@ the running revision. Follow [public scope](../scope.md) for feature exposure.
 
 ## Independent product deployment
 
-Promoting source does not change the installed products. Use the [manual release tool](../../tools/release/README.md)
-to build and deploy one component at a time. Leave other products on their recorded artifacts. Each environment
+Promoting source does not change the installed products. Use [product tooling](../../tools/release/README.md)
+to build and rehearse one component at a time. Hand the qualified revision, run ID, digest, migration
+requirements and rollback limits to [production operations](https://github.com/rezics/ops/blob/main/docs/deployment.md).
+Use the private operations checkout for production actions and verification. Leave other products on their recorded artifacts. Each environment
 tracks the installed digest, revision, configuration reference and previous compatible artifact. Validate the
 provider and consumer contracts in both directions before a change. Publish a compatible provider first.
 Keep the previous reader available while any installed client or rollback target can still write its format.
@@ -63,7 +65,7 @@ Build once for matching inputs and publish the qualified artifact. On rebuild, v
 checks. For changes to shared data, queues, indexes, readers or writers, prove supported version coexistence, migration
 and recovery. Split compatible schema changes, resumable backfill, activation and removal when independently shippable.
 Prove recovery before irreversible activation. Use isolated representative data and test affected cold startup, replay or
-growth. Follow the [database restore procedure](database-restore.md) when restoring data.
+growth. Follow the [production recovery procedure](https://github.com/rezics/ops/blob/main/docs/recovery.md) when restoring data.
 
 Record the running artifact or revision and applicable live smoke before closing release verification. Compare
 against the previous release under limited exposure when supported. Close product Goals after proving their adopted

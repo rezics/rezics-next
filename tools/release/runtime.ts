@@ -39,8 +39,12 @@ export type Profile = {
   root: string;
   configRevision: string;
   accountPort: number;
+  checkBuild: (branch: string, revision: string) => void;
+  dockerHost?: string;
+  workerZone?: string;
+  invokeCF?: (args: string[], cwd: string) => void;
 };
-export function profile(environment: Environment, root: string): Profile {
+export function profile(environment: Environment, root: string, checkBuild: Profile['checkBuild']): Profile {
   const { domain, context, configRevision, accountPort = 3100 } = read(join(root, 'config.json'));
   if (
     typeof domain !== 'string' ||
@@ -55,12 +59,12 @@ export function profile(environment: Environment, root: string): Profile {
     throw Error('Use separate production and staging domains');
   if (!Number.isSafeInteger(accountPort) || accountPort < 1024 || accountPort > 55535)
     throw Error('Expected a valid Account origin port');
-  return { environment, domain, context, root, configRevision, accountPort };
+  return { environment, domain, context, root, configRevision, accountPort, checkBuild };
 }
 function project(p: Profile) {
   return 'rezics-' + p.environment;
 }
-const docker = (p: Profile) => ['docker', '--context', p.context];
+const docker = (p: Profile) => (p.dockerHost ? ['docker', '--host', p.dockerHost] : ['docker', '--context', p.context]);
 function image(c: Candidate) {
   return 'ghcr.io/' + repository + '/' + c.component + '@' + c.digest;
 }
@@ -156,7 +160,7 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         name === 'account-api'
           ? ['services/auth/scripts/production.ts', 'migrate']
           : ['scripts/migrations.ts', name === 'platform' ? 'platform' : 'main'];
-      run([...once, ...job], undefined, true);
+      run([...once, ...job]);
     },
     pull() {
       try {
@@ -245,9 +249,9 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
       trigger.pattern = trigger.pattern.replace(/^auth\.rezics\.com\//, 'auth.' + p.domain + '/');
   }
   // Wildcard SSL for SaaS requires explicit zone ownership for every production route.
-  if (p.environment === 'production') {
+  if (p.workerZone) {
     for (const trigger of config.triggers) {
-      if (trigger.type === 'fetch') trigger.zone = p.domain;
+      if (trigger.type === 'fetch') trigger.zone = p.workerZone;
     }
   }
   if (p.environment === 'staging') {
@@ -263,13 +267,15 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   writeFileSync(path, JSON.stringify(config));
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
-  const cli = join(import.meta.dir, '../../node_modules/.bin/cf');
-  const args = ['node', cli, 'deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
-  run([...args, '--dry-run'], dir, true);
+  const cf =
+    p.invokeCF ??
+    ((args: string[], cwd: string) => run(['node', join(import.meta.dir, '../../node_modules/.bin/cf'), ...args], cwd));
+  const args = ['deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
+  cf([...args, '--dry-run'], dir);
   return {
     pull() {},
     activate() {
-      run(args, dir, true);
+      cf(args, dir);
     },
   };
 }

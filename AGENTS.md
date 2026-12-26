@@ -22,7 +22,11 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   Adjust reasoning effort to the task’s complexity, uncertainty and consequences. Reassess as you learn more.
 - Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
   `.temp/.vault/`. Preserve that directory during cleanup and keep its contents out of Git and tool output.
-- Use the Cloudflare CLI (`cf`) for [static Worker releases](docs/development/README.md#static-worker-releases) and Cloudflare resources.
+- Route production work through [rezics/ops](https://github.com/rezics/ops). Read its [instructions](https://github.com/rezics/ops/blob/main/AGENTS.md)
+  before accessing production. This includes inspection, deployment, rollback, migrations, credentials,
+  infrastructure, DNS, mail, backups, recovery, incidents and application channel changes. Add missing
+  operations there before use. Keep builds, staging and development Storybook here.
+- Use the Cloudflare CLI (`cf`) for [static Workers](docs/development/README.md#static-worker-releases) and Cloudflare resources.
 - Use `legacy`, `legacy-final` and `legacy-main-final` as read-only behaviour references outside merges.
   Port only code the new contract needs, cover any missing behavior and cite `legacy-final:<path>` in the commit.
 - REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for

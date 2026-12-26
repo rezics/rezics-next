@@ -1,15 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   channels,
   compare,
   path,
-  releasePage,
   repository,
-  tag,
   validateRelease,
   verifyIndex,
   type ApplicationRelease,
@@ -18,22 +15,18 @@ import {
   type Track,
 } from '../../packages/updater/src/index.ts';
 import { current, download } from '../../packages/updater/src/client.ts';
-import { issue, signed } from './app-sign.ts';
 import { read, repository as sourceRepo, run } from './runtime.ts';
 
 export const applicationUsage = `Installed applications (browser or vault)
 bun run release status <product>
 bun run release build <product>
 bun run release plan <product> <directory> --channel beta|nightly [--preview]
-bun run release publish <product> <directory> --channel beta|nightly [--preview] --approve
-bun run release promote <product> --channel stable --approve
-bun run release withdraw|renew <product> --channel stable|beta|nightly --approve`;
+Publication and channel changes require rezics/ops.`;
 
 const api = 'repos/' + repository;
-const ghRelease = (...args: string[]) => run(['gh', 'release', ...args, '--repo', repository]);
-const same = (a: Envelope, b: Envelope) => a.payload === b.payload && a.signature === b.signature;
+export const same = (a: Envelope, b: Envelope) => a.payload === b.payload && a.signature === b.signature;
 
-async function head(product: Product, channel: Track) {
+export async function head(product: Product, channel: Track) {
   const endpoint = api + '/contents' + path(product, channel);
   const { content, sha } = JSON.parse(run(['gh', 'api', endpoint + '?ref=main']));
   const envelope: Envelope = JSON.parse(Buffer.from(content, 'base64').toString());
@@ -49,10 +42,10 @@ async function head(product: Product, channel: Track) {
   return { prior, endpoint, sha };
 }
 
-function source(product: Product, r: ApplicationRelease, branch: 'main' | 'dev') {
+export function source(product: Product, r: ApplicationRelease, branch: 'main' | 'dev') {
   const state = run(['gh', 'api', 'repos/' + sourceRepo + '/compare/' + r.source + '...' + branch, '--jq', '.status']);
   if (!['identical', 'ahead'].includes(state)) throw Error('Source must have landed on ' + branch);
-  const file = (name: string) => run(['git', 'show', r.source + ':' + name]);
+  const file = (name: string) => run(['git', 'show', r.source + ':' + name], process.env.REZICS_SOURCE);
   const version = JSON.parse(file('apps/' + product + '/package.json')).version;
   if (
     version !== r.version ||
@@ -63,7 +56,7 @@ function source(product: Product, r: ApplicationRelease, branch: 'main' | 'dev')
     throw Error('Chromium revision differs from source');
 }
 
-async function candidate(product: Product, dir: string, preview: boolean): Promise<ApplicationRelease> {
+export async function candidate(product: Product, dir: string, preview: boolean): Promise<ApplicationRelease> {
   const input = read(join(dir, 'candidate.json'));
   if (input.product !== product || input.qualified !== !preview)
     throw Error(
@@ -99,144 +92,6 @@ async function candidate(product: Product, dir: string, preview: boolean): Promi
     ...(product === 'browser' ? { chromium: r.chromium! } : {}),
     assets,
   };
-}
-
-type Remote = {
-  draft: boolean;
-  immutable: boolean;
-  prerelease: boolean;
-  tag_name: string;
-  assets: { name: string; size: number; digest: string; state: string }[];
-};
-function inspect(name: string) {
-  const id = ghRelease('view', name, '--json', 'databaseId', '--jq', '.databaseId');
-  return JSON.parse(run(['gh', 'api', api + '/releases/' + id])) as Remote;
-}
-
-function publishAssets(product: Product, r: ApplicationRelease, dir?: string) {
-  const name = tag(product, r.version);
-  const title =
-    'REZICS ' +
-    product[0]!.toUpperCase() +
-    product.slice(1) +
-    ' ' +
-    r.version +
-    (r.preview ? ' · Testing preview' : '');
-  const manifest =
-    JSON.stringify(signed(product, JSON.stringify({ schema: 'rezics.release.v1', product, release: r }))) + '\n';
-  const files = [
-    ...r.assets,
-    {
-      name: 'manifest.json',
-      bytes: Buffer.byteLength(manifest),
-      sha256: createHash('sha256').update(manifest).digest('hex'),
-    },
-  ];
-  function verify(remote: Remote) {
-    if (
-      remote.tag_name !== name ||
-      remote.assets.length !== files.length ||
-      !files.every((file) =>
-        remote.assets.some(
-          (asset) =>
-            asset.name === file.name &&
-            asset.size === file.bytes &&
-            asset.state === 'uploaded' &&
-            asset.digest === 'sha256:' + file.sha256,
-        ),
-      )
-    )
-      throw Error('Release assets differ. Inspect the draft before retrying.');
-  }
-  let remote: Remote;
-  try {
-    remote = inspect(name);
-  } catch (error) {
-    if (!dir) throw error;
-    const temp = resolve(import.meta.dir, '../../.temp');
-    mkdirSync(temp, { recursive: true });
-    const work = mkdtempSync(join(temp, 'publish-'));
-    try {
-      const file = join(work, 'manifest.json');
-      writeFileSync(file, manifest);
-      ghRelease(
-        'create',
-        name,
-        '--target',
-        'main',
-        '--draft',
-        '--prerelease',
-        '--latest=false',
-        '--title',
-        title,
-        '--notes-file',
-        join(dir, 'notes.md'),
-        file,
-        ...r.assets.map((a) => join(dir, a.name)),
-      );
-    } finally {
-      rmSync(work, { force: true, recursive: true });
-    }
-    remote = inspect(name);
-  }
-  verify(remote);
-  if (dir && remote.draft) {
-    ghRelease(
-      'edit',
-      name,
-      '--title',
-      title,
-      '--notes-file',
-      join(dir, 'notes.md'),
-      '--draft=false',
-      '--prerelease',
-      '--latest=false',
-    );
-    remote = inspect(name);
-    verify(remote);
-  }
-  if (remote.draft || !remote.immutable) throw Error('Require a published immutable GitHub release');
-  if (!dir && remote.prerelease) {
-    ghRelease('edit', name, '--prerelease=false', '--latest=false');
-    remote = inspect(name);
-    verify(remote);
-    if (remote.prerelease || remote.draft || !remote.immutable) throw Error('Promotion incomplete');
-  }
-  console.log(releasePage(product, r.version));
-}
-
-async function deliver(
-  product: Product,
-  channel: Track,
-  action: string,
-  head: { endpoint: string; sha: string },
-  document: Envelope,
-) {
-  const payload = {
-    message:
-      'RELEASE-01 ' + action + ' ' + product + ' ' + channel + ' revision ' + JSON.parse(document.payload).revision,
-    branch: 'main',
-    sha: head.sha,
-    content: Buffer.from(JSON.stringify(document) + '\n').toString('base64'),
-  };
-  try {
-    execFileSync('gh', ['api', '--method', 'PUT', head.endpoint, '--input', '-'], {
-      input: JSON.stringify(payload),
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: 60000,
-    });
-  } catch {
-    throw Error('Channel commit failed. Check distribution write access and concurrent publications.');
-  }
-  for (let tries = 0; tries < 30; tries++) {
-    await Bun.sleep(3000);
-    const live = await download(product, channel).catch(() => null);
-    if (live && same(live, document)) {
-      console.log('Verified', product, channel, 'revision', (await verifyIndex(live, product, channel)).revision);
-      return;
-    }
-  }
-  throw Error('Committed. Check or rerun delivery at https://github.com/' + repository + '/actions');
 }
 
 export async function applications(args: string[]) {
@@ -280,38 +135,18 @@ export async function applications(args: string[]) {
     return;
   }
   const channel = values.channel as Track;
-  const stage = action === 'publish' || action === 'plan';
   if (
-    !action ||
+    action !== 'plan' ||
     !channels.includes(channel) ||
-    (!stage && !['promote', 'renew', 'withdraw'].includes(action)) ||
-    positionals.length !== (stage ? 3 : 2) ||
-    (stage && channel === 'stable') ||
-    (!stage && values.preview) ||
-    (action === 'promote' && channel !== 'stable') ||
-    (action === 'plan' ? values.approve : !values.approve)
+    channel === 'stable' ||
+    values.approve ||
+    positionals.length !== 3
   )
     throw Error(applicationUsage);
   const base = await head(product, channel);
-  let release = base.prior.release;
-  let dir: string | undefined;
-  if (stage) {
-    dir = resolve(directory!);
-    release = await candidate(product, dir, values.preview === true);
-    source(product, release, 'dev');
-  } else if (action === 'promote') {
-    release = (await current(product, 'beta')).release;
-    if (!release) throw Error('No beta to promote');
-    if (release.preview) throw Error('Testing previews cannot be promoted. Qualify a new version first.');
-    source(product, release, 'main');
-  } else if (action === 'withdraw') {
-    if (!release) throw Error('Channel is already empty');
-    release = null;
-  }
-  if (release && action !== 'renew' && base.prior.highest && compare(release.version, base.prior.highest) <= 0)
+  const release = await candidate(product, resolve(directory!), values.preview === true);
+  source(product, release, 'dev');
+  if (base.prior.highest && compare(release.version, base.prior.highest) <= 0)
     throw Error('Advance the version beyond ' + base.prior.highest);
-  if (action === 'plan') return console.log(JSON.stringify({ product, channel, release }, null, 2));
-  const next = await issue(product, channel, base.prior, release);
-  if (release && action !== 'renew') publishAssets(product, release, dir);
-  await deliver(product, channel, action, base, next);
+  console.log(JSON.stringify({ product, channel, release }, null, 2));
 }
