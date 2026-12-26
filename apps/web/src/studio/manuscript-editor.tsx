@@ -19,6 +19,7 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
 import { chapterEditor } from './chapter-editor';
+import { TrialActions, TrialHost } from './narrata-trial-entry';
 import { hostedBookNative, hostedDraftPointNative, hostedOutlineWindowNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
@@ -155,6 +156,10 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       locale,
       language,
       current: visit.isCurrent,
+      viewer: binding.viewer,
+      csrfToken: binding.csrfToken,
+      occurrenceId: selection.placement?.occurrenceId,
+      documentId: () => visit.snapshot().saved?.documentId ?? selection.documentId,
       body() {
         const draft = visit.snapshot();
         return draft.phase === 'editing' && draft.snapshot === 'ready' && !draft.uploading && draft.error?.kind !== 'stale'
@@ -162,7 +167,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           : null;
       },
     });
-  }, [language, locale, selection, outlineRevision, visit]);
+  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, visit]);
   const title = placementTitle ?? placement?.title ?? saved?.title ?? '';
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';
@@ -457,6 +462,20 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
         </div>
       ) : null}
       {editable ? (
+        <TrialHost
+          editor={writing}
+          restore={() => caret.restore({ preventScroll: true })}
+          bookHref={bookHref}
+          disabled={!canPreview || stale}
+          binding={placement && saved && selection.kind === 'chapter' ? {
+            locale, viewer: binding.viewer, current: visit.isCurrent, publicationId: owner?.item.publicationId,
+            outline: { catalogueId: selection.catalogueId, revision: placement.revisionId, native: hostedOutlineWindowNative },
+            local: {
+              occurrenceId: placement.occurrenceId, language: placement.language ?? null, exact: saved,
+              title: working.title, body: working.body, dirty,
+            },
+          } : null}
+        >
         <form
           className="studio-stack"
           ref={form}
@@ -497,6 +516,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
               >
                 {previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
               </Button>
+              {!previewing ? <TrialActions /> : null}
               <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
                 {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
               </Button>
@@ -606,6 +626,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             </div>
           ) : null}
         </form>
+        </TrialHost>
       ) : null}
       {published && !review && !history && !done && saved && phase !== 'failed-read' ? (
         <>
