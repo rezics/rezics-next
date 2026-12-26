@@ -3616,6 +3616,10 @@ records. Each record has its own revision and uses dedicated application permiss
     Queries cover all Books unless `zone` selects a list by Zone UUID (`id`), configured `route`
     (empty for the root), list `node` and optional tab `group`. A source can have only one feed for
     the same set of terms, in either order. A saved location grants no access to the list or its Books.
+  - Each `zoneFeeds` entry stores a UUID, a title, a sidebar pin and one required `zone` locator
+    with the same fields as a scoped topic. A locator identifies one complete live TypeList. It must
+    be distinct among Zone feeds. The Zone owns the current list, order and access decisions. Saving
+    a locator stores no results, cursor, filters or rights. It does not follow the Zone.
   - Each `searchFeeds` entry stores a UUID, title, sidebar pin and serialized Search query of up to
     4096 characters. Queries must be distinct. A continuation cannot be part of the saved predicate.
   - Optional `bookShelfPins` contains up to two distinct saved feed UUIDs in display order. Each
@@ -3624,9 +3628,9 @@ records. Each record has its own revision and uses dedicated application permiss
     rating order or a single tag or genre Concept. A shelf pin is independent of sidebar pins and Home
     tabs. Removing the underlying feed requires removing its reference in the same update.
   - Named Home or Following variants in `feedMixes` have a UUID, a title and an optional sidebar pin.
-    Across `feeds`, `feedMixes`, `topicFeeds` and `searchFeeds`, up to 32 definitions can be saved.
+    Across `feeds`, `feedMixes`, `topicFeeds`, `zoneFeeds` and `searchFeeds`, up to 32 definitions can be saved.
     All IDs must be distinct.
-    `feedTabs` lists visible IDs in order with the default first, including any topic feeds.
+    `feedTabs` lists visible IDs in order with the default first, including topic, Search and Zone feeds.
   - `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
     Optional `allOf`, `anyOf` and `exclude` contain selection phrases. An optional `pause` records
     phrases to demote until an absolute time in Unix milliseconds. Each phrase list holds up to

@@ -164,6 +164,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const topic = { id: Bun.randomUUIDv7(), title: 'History books', terms: [keyword, genre], pinned: false };
   const zone = { id: Bun.randomUUIDv7(), route: '', node: 'recent', group: 'books' };
   const local = { ...topic, id: Bun.randomUUIDv7(), zone };
+  const list = { id: Bun.randomUUIDv7(), title: 'Latest in this Zone', zone, pinned: true };
   const catalogue = {
     id: Bun.randomUUIDv7(),
     title: 'History shelf',
@@ -173,9 +174,10 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const sidebar: SidebarSettings = {
     interests: [keyword, genre],
     topicFeeds: [topic, local],
+    zoneFeeds: [list],
     searchFeeds: [catalogue],
     bookShelfPins: [topic.id, catalogue.id],
-    feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id],
+    feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id, list.id],
     feedMixes: [mix],
     feedTuning: [rule],
     sections: [section],
@@ -195,6 +197,13 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { feedTuning: [{ ...rule, allOf: ['  word'] }] },
     { feedTuning: [{ ...rule, id: catalogue.id }] },
     { searchFeeds: [{ ...catalogue, query: 'cursor=secret&q=architecture' }], bookShelfPins: [] },
+    { zoneFeeds: [list, { ...list, id: Bun.randomUUIDv7(), title: 'Duplicate' }] },
+    { zoneFeeds: [list, { ...list, id: topic.id, zone: { ...zone, node: 'other' } }] },
+    { zoneFeeds: [{ ...list, zone: undefined }] },
+    { zoneFeeds: [{ ...list, zone: { ...zone, route: 'subjects/invalid' } }] },
+    { zoneFeeds: [{ ...list, terms: [] }] },
+    { feedTuning: [{ ...rule, id: list.id }] },
+    { bookShelfPins: [list.id] },
     { bookShelfPins: [feed.id] },
     { bookShelfPins: [mix.id] },
     { bookShelfPins: [topic.id, topic.id] },
@@ -216,7 +225,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { topicFeeds: [{ ...topic, terms: [keyword, genre, { ...keyword, concept: Bun.randomUUIDv7() }] }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, route: 'subjects/history' } }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, group: 'books/top' } }] },
-    { feeds: [feed, ...Array.from({ length: 28 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
+    { feeds: [feed, ...Array.from({ length: 27 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
     { feedTuning: [{ ...rule, id: topic.id }] },
     { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
     { feedTuning: [rule, rule] },
