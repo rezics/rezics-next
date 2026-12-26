@@ -3355,8 +3355,12 @@ owns Source adoption and the publication pin. The held pass can use the remainin
 exact home comparisons after rechecking the held fence and original Source completion. Ordinary keys use the existing
 writer; mixed keys use `createDiscoveryProjection`, its permanent keyed
 deletion high water and native copy inventory. `nativeGenerationActions` supplies native keyed expectations.
-A refreshed physical PIT/composite traversal also examines engine-only keys. Native `after_key`, rather than
-page length, proves engine traversal exhaustion. Keyed search-visible identities and exact external versions
+A refreshed physical PIT/composite traversal also examines engine-only keys. Ordinary Subject buckets use
+`(partition, id)` order so one native read can verify nearby keys. The first request covers the full PIT.
+With a native cursor, the next request may seek the eight homes starting at its partition. An empty range or
+a range without a continuation requires repeating the same cursor over the full PIT. This keeps sparse suffixes
+and misplaced documents visible. Only the unbounded traversal can prove exhaustion by omitting `after_key`.
+Mixed keys keep their existing `(id, owner, kind)` order. Keyed search-visible identities and exact external versions
 must match native observations. Ordinary expectations use the actual writer's supplied native Source/listing,
 including foreign fences, ratings and counts, and the native retained copy's settled external version.
 Both ordinary and mixed comparisons check the complete projected body. Source census and query totals cannot

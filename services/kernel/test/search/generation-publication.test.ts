@@ -304,6 +304,32 @@ test('native keyed visibility rejects omissions, engine extras and stale externa
   );
 });
 
+async function retainFirstEngineKey(job: string, partition: number, id: string) {
+  const { pit } = (await pool.query('SELECT pit FROM search.generation_publication WHERE job=$1', [job])).rows[0];
+  const first = await search.request<{ aggregations: { keys: { after_key: { partition: number; id: string } } } }>(
+    'POST',
+    '/_search',
+    {
+      size: 1,
+      pit: { id: pit, keep_alive: '5m' },
+      aggs: {
+        keys: {
+          composite: {
+            size: 1,
+            sources: [
+              { partition: { terms: { field: 'partition', missing_bucket: true } } },
+              { id: { terms: { field: 'id', missing_bucket: true } } },
+            ],
+          },
+        },
+      },
+    },
+  );
+  const after = first.body.aggregations.keys.after_key;
+  expect(after).toEqual({ partition, id });
+  await pool.query('UPDATE search.generation_publication SET engine_after=$2 WHERE job=$1', [job, after]);
+}
+
 test('wide Subject PIT rows reach current home verification within the native response bound', async () => {
   const home = 64;
   const reads: number[] = [];
@@ -318,9 +344,14 @@ test('wide Subject PIT rows reach current home verification within the native re
     if (prepared.status !== 'preparing') throw new Error(prepared.reason);
     const index = subjectIndexName(f.prefix, 2);
     const descriptions = Array.from({ length: 100 }, () => 'description '.repeat(84));
+    const leading = newId(16);
     const ids = Array.from({ length: 48 }, () => newId(home * 16));
     const contents = await search.bulk<{ errors: boolean }>(
-      ids.flatMap((id) => [{ index: { _index: index, _id: id } }, { id, partition: home, descriptions }]),
+      [
+        { index: { _index: index, _id: leading } },
+        { id: leading, partition: 1 },
+        ...ids.flatMap((id) => [{ index: { _index: index, _id: id } }, { id, partition: home, descriptions }]),
+      ],
       { query: { refresh: 'true' } },
     );
     expect(contents.errors).toBe(false);
@@ -335,6 +366,9 @@ test('wide Subject PIT rows reach current home verification within the native re
     ]);
     const step = () => f.operations.step(prepared.job, context());
     expect(await step()).toMatchObject({ status: 'progress' });
+    // The next occupied home lies beyond the local range. Its absence
+    // from a short seek must never complete the engine scan.
+    await retainFirstEngineKey(prepared.job.job, 1, leading);
     expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
     expect(reads).toEqual([home]);
     expect((await subjectGenerations(search, f.prefix)).active).toBe(1);
@@ -593,26 +627,12 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
       ).rows[0],
     ).toEqual({ position: (await head()).position });
 
-    // A generic command between two ID-ordered pages splits this home.
+    // A generic command between two partition/ID pages splits this home.
     // Reconcile the suffix only after rechecking both original members.
     const split = async () => {
       await pool.query("UPDATE search.generation_publication SET phase='engine',home=0 WHERE job=$1", [job]);
       expect(await step()).toMatchObject({ status: 'progress' });
-      const { pit } = (await pool.query('SELECT pit FROM search.generation_publication WHERE job=$1', [job])).rows[0];
-      const first = await search.request<{ aggregations: { keys: { after_key: { id: string } } } }>(
-        'POST',
-        '/_search',
-        {
-          size: 1,
-          pit: { id: pit, keep_alive: '5m' },
-          aggs: {
-            keys: { composite: { size: 1, sources: [{ id: { terms: { field: 'id', missing_bucket: true } } }] } },
-          },
-        },
-      );
-      const after = first.body.aggregations.keys.after_key;
-      expect(after).toEqual({ id: members[0]! });
-      await pool.query('UPDATE search.generation_publication SET engine_after=$2 WHERE job=$1', [job, after]);
+      await retainFirstEngineKey(job, home, members[0]!);
     };
     await split();
     await advance();
