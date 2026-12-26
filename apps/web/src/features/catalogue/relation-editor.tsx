@@ -12,7 +12,8 @@ import { workRoles } from './work-roles';
 import { chapterAppearance, chapterKind, chapterTag, currentKind, replaceKind } from './chapter-changes';
 import { ChapterKindField, ChapterSpoilerField } from './chapter-kind-field';
 import { partAction } from './catalogue-part-editor';
-import { ResourceIdentifier } from '../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
+import { CandidateSourceIdentity, candidateProviderName } from '../../subject/candidate-source-identity';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -2043,9 +2044,18 @@ function RelationEditorLive({
                                 <bdi>{createdRelatedWork.label}</bdi>
                               </a>
                               <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
-                                <p className="break-all">
-                                  {createdRelatedWork.type} · <code>{createdRelatedWork.id}</code>
-                                </p>
+                                <dl className="grid min-w-0 gap-3 py-3 text-sm">
+                                  <IdentifierDetail
+                                    label={m.specialist_identity_subject_id({}, options)}
+                                    value={createdRelatedWork.id}
+                                    locale={locale}
+                                  />
+                                  <IdentifierDetail
+                                    label={m.specialist_identity_type({}, options)}
+                                    value={createdRelatedWork.type}
+                                    locale={locale}
+                                  />
+                                </dl>
                               </ResourceDetails>
                               <Button
                                 className="ui-control"
@@ -2650,15 +2660,8 @@ function RelationEditorLive({
                               </p>
                               {item.source && 'source' in item.source && (
                                 <>
-                                  <p>
-                                    {item.source.source} · {item.source.external_id}
-                                  </p>
-                                  <p>
-                                    {m.candidate_source_revision({}, options)}: {item.source.record_revision}
-                                  </p>
-                                  <p>
-                                    {m.candidate_converter({}, options)}: {item.source.converter_revision}
-                                  </p>
+                                  <p>{candidateProviderName(item.source.source)}</p>
+                                  <CandidateSourceIdentity source={item.source} locale={locale} />
                                 </>
                               )}
                             </details>

@@ -513,7 +513,8 @@ test('candidate family preserves comparison, private whole selection, independen
         source.record_revision,
         source.converter_revision,
       ]);
-      for (const node of details.querySelectorAll('dd')) expect(node.dir).toBe('ltr');
+      for (const node of details.querySelectorAll('dd'))
+        expect(node.querySelector('button code')?.getAttribute('dir')).toBe('ltr');
       const links = [...panel.querySelectorAll<HTMLAnchorElement>('a')];
       expect(links.map((node) => node.getAttribute('href'))).toEqual([
         'https://www.wikidata.org/wiki/Q25338',

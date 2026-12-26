@@ -1,3 +1,4 @@
+import { CandidateSourceIdentity, candidateProviderName } from './candidate-source-identity';
 import { useCatalogueOutcomeFocus } from '../features/catalogue/catalogue-return-focus';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { introductionChoices } from './introduction-choices';
@@ -1833,16 +1834,10 @@ function CandidateProvenance({
   const options = { locale: locale as never };
   const source = candidate.source;
   const records = candidateSourceRecords(read.public.subject);
-  const names: Record<string, string> = {
-    bangumi: 'Bangumi',
-    vndb: 'VNDB',
-    openlibrary: 'Open Library',
-    wikidata: 'Wikidata',
-  };
   const label = (
     <>
       {m.candidate_source({}, options)}:{' '}
-      {source && 'source' in source ? (names[source.source] ?? source.source) : m.candidate_editorial({}, options)}
+      {source && 'source' in source ? candidateProviderName(source.source) : m.candidate_editorial({}, options)}
     </>
   );
   const evidence = (
@@ -1852,26 +1847,7 @@ function CandidateProvenance({
           <NativeDisclosureSummary className="min-h-7 cursor-pointer whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11 pointer-coarse:min-h-11">
             {m.candidate_provenance({}, options)}
           </NativeDisclosureSummary>
-          <dl className="min-w-0 space-y-2 py-2">
-            <div>
-              <dt>{m.candidate_record({}, options)}</dt>
-              <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="ltr">
-                {source.external_id}
-              </dd>
-            </div>
-            <div>
-              <dt>{m.candidate_source_revision({}, options)}</dt>
-              <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="ltr">
-                {source.record_revision}
-              </dd>
-            </div>
-            <div>
-              <dt>{m.candidate_converter({}, options)}</dt>
-              <dd className="select-text font-mono [overflow-wrap:anywhere]" dir="ltr">
-                {source.converter_revision}
-              </dd>
-            </div>
-          </dl>
+          <CandidateSourceIdentity source={source} locale={locale} />
         </details>
       )}
       <StatementReferences
