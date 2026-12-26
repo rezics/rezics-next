@@ -13,9 +13,9 @@ import { jsonParameter } from '../../database/json.ts';
 import { routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
 import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
+import { benchmarkWindow, type BenchmarkWindow } from './cursor.ts';
 import { references, visible, visibleSet } from './disclosure.ts';
 import {
-  beforeAll,
   choices,
   digest,
   invalid,
@@ -105,6 +105,7 @@ async function loadDetail(
   id: string,
   viewer: string | null,
   filter: BenchmarkQuery,
+  window: BenchmarkWindow,
   deadline: number,
 ) {
   const snapshot = await withReadTransaction(
@@ -116,11 +117,10 @@ async function loadDetail(
       const all = (await query<Entry>(client)(entries, { version: id, viewer })).rows;
       const selected = all.filter(
         (row) =>
-          row.state === 'ready' &&
-          row.id < (filter.cursor ?? beforeAll) &&
-          (!filter.releaseId || row.release_id === filter.releaseId),
+          row.state === 'ready' && row.id < window.before && (!filter.releaseId || row.release_id === filter.releaseId),
       );
-      const page = selected.slice(0, 16).map((e) => e.id);
+      const { candidates, next } = await window.select(client, selected, references(v.info, v.tasks));
+      const page = candidates.map((e) => e.id);
       const loaded = await query<{ id: string; payload: Result }>(client)(load, { version: id, entries: page });
       const answers = (await query<Response>(client)(responses, { version: id, viewer })).rows;
       return {
@@ -128,12 +128,12 @@ async function loadDetail(
         all,
         answers,
         payloads: new Map(loaded.rows.map((row) => [row.id, row.payload])),
-        nextCursor: selected.length > 16 ? page[15]! : null,
+        next,
       };
     },
     deadline,
   );
-  const { v, all, answers, payloads, nextCursor } = snapshot;
+  const { v, all, answers, payloads, next } = snapshot;
   if (!(await visible(deps, references(v.info, v.tasks), deadline))) throw new KnowledgeNotFoundError();
   const releases = [
     ...new Set(all.flatMap((row) => (row.opponent_id ? [row.release_id, row.opponent_id] : [row.release_id]))),
@@ -193,7 +193,7 @@ async function loadDetail(
     }
   }
   detail.rankings = board.results().filter((cohort) => !blind || cohort.samples >= 5);
-  return { detail, nextCursor };
+  return { detail, nextCursor: await next() };
 }
 
 type ReportRow = {
@@ -210,28 +210,27 @@ async function readReports(
   deps: KnowledgeDependencies,
   viewer: string | null,
   filter: BenchmarkQuery,
+  window: BenchmarkWindow,
   deadline: number,
 ): Promise<BenchmarkPage> {
-  const { id, against, cursor, subjectId, releaseId } = filter;
-  if ((against && (!id || against === id)) || (id && (cursor || subjectId || releaseId))) invalid();
+  const { id, against, subjectId, releaseId } = filter;
   const page: BenchmarkPage = { items: [], providers: [], reports: [], nextCursor: null };
-  const filters = [...(subjectId ? [subjectId] : []), ...(releaseId ? [releaseId] : [])];
-  if (filters.length && !(await visible(deps, filters, deadline))) return page;
-  const { rows } = await withReadTransaction(
+  const { candidates, next } = await withReadTransaction(
     deps.pool,
-    (client) =>
-      query<ReportRow>(client)(reports, {
+    async (client) => {
+      const { rows } = await query<ReportRow>(client)(reports, {
         viewer,
         id: id ?? null,
         against: against ?? null,
-        before: cursor ?? beforeAll,
+        before: window.before,
         subject: subjectId ?? null,
         release: releaseId ? jsonParameter([{ releaseId }]) : null,
-      }),
+      });
+      return window.select(client, rows);
+    },
     deadline,
   );
   const refs = (r: ReportRow) => [r.subject_id, ...r.evidence.results.map((v) => v.releaseId)];
-  const candidates = rows.slice(0, 12);
   const disclosed = await visibleSet(deps, candidates.flatMap(refs), deadline);
   // Conditions and citations may identify any release. Disclose a report as a whole or withhold it.
   const available = new Map<string, BenchmarkReport>();
@@ -255,7 +254,7 @@ async function readReports(
     if (second) return { ...page, reports: [first, second], comparison: compareBenchmarkReports(first, second) };
     return { ...page, reports: [first] };
   }
-  return { ...page, reports: [...available.values()], nextCursor: rows.length > 12 ? candidates[11]!.id : null };
+  return { ...page, reports: [...available.values()], nextCursor: await next() };
 }
 
 export async function readBenchmarks(
@@ -275,8 +274,16 @@ export async function readBenchmarks(
     );
     if (await withReadTransaction(deps.pool, (client) => check(client), deadline)) viewer = actor.accountId;
   }
-  if (filter.view === 'reports') return readReports(deps, viewer, filter, deadline);
-  if (filter.against) invalid();
+  const { view, against, id, cursor, subjectId, releaseId } = filter;
+  if (against && (!view || !id || against === id)) invalid();
+  if (view && id && (cursor !== undefined || subjectId || releaseId)) invalid();
+  const window = await benchmarkWindow(deps, actor, viewer, filter, deadline);
+  const filters = [...(subjectId ? [subjectId] : []), ...(releaseId ? [releaseId] : [])];
+  if (filters.length && !(await visible(deps, filters, deadline))) {
+    if (id) throw new KnowledgeNotFoundError();
+    return { items: [], providers: [], nextCursor: null, ...(view && { reports: [] }) };
+  }
+  if (view === 'reports') return readReports(deps, viewer, filter, window, deadline);
   const providers =
     viewer && actor.kind === 'account' && actor.requestedBy === null && canRunBenchmarks(viewer)
       ? listBenchmarkProviders()
@@ -288,28 +295,29 @@ export async function readBenchmarks(
     deadline,
   );
   page.providers = providers.filter((p) => allowed.has(p.releaseId));
-  if (filter.id) return { ...page, ...(await loadDetail(deps, filter.id, viewer, filter, deadline)) };
-  if (filter.releaseId && !(await visible(deps, [filter.releaseId], deadline))) return page;
-  const candidates = await withReadTransaction(
+  if (id) return { ...page, ...(await loadDetail(deps, id, viewer, filter, window, deadline)) };
+  const { candidates, next } = await withReadTransaction(
     deps.pool,
-    (client) =>
-      query<Header & { task_count: number; works: string[] }>(client)(directory, {
+    async (client) => {
+      const { rows } = await query<Header & { task_count: number; works: string[] }>(client)(directory, {
         subject: filter.subjectId ?? null,
         release: filter.releaseId ?? null,
         viewer,
-        before: filter.cursor ?? beforeAll,
-      }),
+        before: window.before,
+      });
+      return window.select(client, rows);
+    },
     deadline,
   );
   const subjects = await visibleSet(
     deps,
-    candidates.rows.flatMap((v) => [...references(v.info), ...v.works]),
+    candidates.flatMap((v) => [...references(v.info), ...v.works]),
     deadline,
   );
-  for (const v of candidates.rows.slice(0, 12)) {
+  for (const v of candidates) {
     if ([...references(v.info), ...v.works].every((id) => subjects.has(id)))
       page.items.push(summary(v, viewer, v.task_count));
   }
-  if (candidates.rows.length > 12) page.nextCursor = candidates.rows[11]!.id;
+  page.nextCursor = await next();
   return page;
 }

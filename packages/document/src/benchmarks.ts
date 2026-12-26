@@ -181,6 +181,8 @@ const battle = t.Object(
   },
   closed,
 );
+const cursor = t.String({ minLength: 1, maxLength: 4096, pattern: '^[A-Za-z0-9_-]+$' });
+
 export const benchmarkQuerySchema = t.Object(
   {
     view: t.Optional(t.Literal('reports')),
@@ -188,7 +190,7 @@ export const benchmarkQuerySchema = t.Object(
     releaseId: t.Optional(id),
     id: t.Optional(id),
     against: t.Optional(id),
-    cursor: t.Optional(id),
+    cursor: t.Optional(cursor),
   },
   closed,
 );
@@ -197,7 +199,7 @@ export const benchmarkPageSchema = t.Object(
     reports: t.Optional(t.Array(report)),
     comparison: t.Optional(reportComparison),
     items: t.Array(t.Object(summary, closed)),
-    nextCursor: t.Union([id, t.Null()]),
+    nextCursor: t.Union([cursor, t.Null()]),
     providers: t.Array(t.Object({ ...model, outputType }, closed)),
     detail: t.Optional(
       t.Object(

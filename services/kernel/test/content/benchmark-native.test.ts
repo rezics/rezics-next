@@ -253,3 +253,139 @@ test('a report compares only disclosed, independent observations without creatin
     await f.close();
   }
 }, 180000);
+
+test('a fully withheld benchmark window continues without exposing its last candidate or accepting a different list', async () => {
+  const f = await postPublicationFixture();
+  try {
+    const subject = async (type: string) =>
+      (await f.command('/v1/subjects', { type, labels: { en: crypto.randomUUID() } })).subject.id as string;
+    const subjectId = await subject('rezics:Benchmark');
+    const visible = await subject('rezics:AIModelRelease');
+    const hidden = await subject('rezics:AIModelRelease');
+    const owner = '/v1/accounts/' + f.author.actor.accountId + '/benchmarks';
+    const report = (releaseId: string) =>
+      f.command(
+        owner,
+        {
+          kind: 'report',
+          visibility: 'public',
+          subjectId,
+          method: 'Validation',
+          metric: 'Accuracy',
+          unit: '%',
+          results: [{ releaseId, score: 72 }],
+        },
+        200,
+      );
+    const publication = {
+      kind: 'publish',
+      visibility: 'public',
+      subjectId,
+      title: 'Station names',
+      category: 'Places',
+      outputType: 'text',
+      permissionConfirmed: true,
+    };
+    const oldest = await report(visible);
+    const version = await f.command(
+      owner,
+      {
+        ...publication,
+        mode: 'exact',
+        version: '1',
+        tasks: [{ input: 'First stop?', expected: 'Birch' }],
+      },
+      200,
+    );
+    const answer = (releaseId: string) =>
+      f.command(
+        owner,
+        {
+          kind: 'submit',
+          id: version.id,
+          task: 0,
+          answer: { releaseId, output: 'Birch', provider: 'Transit Lab' },
+        },
+        200,
+      );
+    await answer(visible);
+    for (let index = 0; index < 16; index++) {
+      await answer(hidden);
+      if (index < 12) {
+        await report(hidden);
+        await f.command(
+          owner,
+          {
+            ...publication,
+            mode: 'rubric',
+            version: String(index + 2),
+            tasks: [{ input: 'First stop?' }],
+            judge: { releaseId: hidden, provider: 'Transit Lab' },
+            rubric: 'Name the first stop',
+          },
+          200,
+        );
+      }
+    }
+
+    const versions = '/v1/benchmarks?subjectId=' + subjectId;
+    const reports = versions + '&view=reports';
+    const entries = versions + '&id=' + version.id;
+    const read = async (path: string, anonymous = true) => {
+      const response = await f.call('GET', path, undefined, { anonymous });
+      expect(response.status, JSON.stringify(response.value)).toBe(200);
+      return response.value;
+    };
+    const invalid = async (path: string, cursor: string, anonymous = true) => {
+      expect(await f.call('GET', path + '&cursor=' + cursor, undefined, { anonymous })).toMatchObject({
+        status: 400,
+        value: { code: 'invalid_cursor' },
+      });
+    };
+    const before = (await read(reports)).reports[11].id;
+    await grantAccountActions(
+      f.system.kernel,
+      nativeGrantor(f.system),
+      { route: 0, id: GLOBAL_CONTEXT },
+      f.author.actor.accountId,
+      ['moderation:hide'],
+    );
+    await f.command('/v1/subjects/' + hidden + ':hide', { reason: 'Withhold the release' }, 200);
+
+    const page = await read(reports);
+    expect(page.reports).toEqual([]);
+    expect(JSON.stringify(page)).not.toContain(before);
+    expect((await read(reports + '&cursor=' + page.nextCursor)).reports).toMatchObject([{ id: oldest.id }]);
+    await invalid(reports, before);
+    await invalid(versions, page.nextCursor);
+    await invalid(reports + '&releaseId=' + visible, page.nextCursor);
+    await invalid(reports, page.nextCursor, false);
+    const personal = (await read(reports, false)).nextCursor;
+    expect(await f.call('GET', reports + '&cursor=' + personal, undefined, { other: true })).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+
+    const directory = await read(versions);
+    expect(directory.items).toEqual([]);
+    expect((await read(versions + '&cursor=' + directory.nextCursor)).items).toMatchObject([{ id: version.id }]);
+    const evidence = await read(entries);
+    expect(evidence.detail.runs).toEqual([]);
+    expect((await read(entries + '&cursor=' + evidence.nextCursor)).detail.runs).toMatchObject([
+      { releaseId: visible },
+    ]);
+    await invalid(entries, directory.nextCursor);
+    await invalid('/v1/benchmarks?id=' + version.id, evidence.nextCursor);
+    await f.command(owner, { kind: 'withdrawReport', id: oldest.id }, 200);
+    expect((await read(reports + '&cursor=' + page.nextCursor)).reports).toEqual([]);
+
+    // Replace the topology witness in the fixture's isolated database, even though its rows did not move.
+    await f.pool.query('SELECT core.refresh_partition_coverage()');
+    expect(await f.call('GET', reports + '&cursor=' + page.nextCursor, undefined, { anonymous: true })).toMatchObject({
+      status: 409,
+      value: { code: 'stale_cursor' },
+    });
+  } finally {
+    await f.close();
+  }
+}, 180000);
