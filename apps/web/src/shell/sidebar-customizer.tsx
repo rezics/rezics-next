@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -100,6 +100,12 @@ export function SidebarCustomizer({
   const [reset, setReset] = useState(false);
   const [error, setError] = useState(false);
   const [original, setOriginal] = useState('');
+  const focusAfterAdd = useRef<string | null>(null);
+  function focusAdded(key: string, node: HTMLElement | null) {
+    if (!node || focusAfterAdd.current !== key) return;
+    focusAfterAdd.current = null;
+    node.focus();
+  }
   const changed = open && original !== JSON.stringify(settings);
   if (!save) return null;
   const feeds = sidebarFeeds(draft);
@@ -159,12 +165,14 @@ export function SidebarCustomizer({
                   {m.feeds_pin()}
                 </Button>
               }
-              entries={unplaced.map(([, feed]) => ({
+              entries={unplaced.map(([id, feed]) => ({
                 type: 'item',
                 label: feed.title,
                 disabled: busy || atCapacity(feed),
                 onSelect: () => {
-                  if (!busy && !feed.pinned && !atCapacity(feed)) changePin(feed);
+                  if (busy || feed.pinned || atCapacity(feed)) return;
+                  if (unplaced.length === 1) focusAfterAdd.current = id;
+                  changePin(feed);
                 },
               }))}
             />
@@ -214,6 +222,7 @@ export function SidebarCustomizer({
                     </span>
                     <label className="flex min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere">
                       <Checkbox
+                        ref={(node) => focusAdded(section.id, node)}
                         checked={section.visible}
                         disabled={feed && atCapacity(feed)}
                         title={feed && atCapacity(feed) ? m.feeds_limit() : undefined}
@@ -292,7 +301,14 @@ export function SidebarCustomizer({
                     )}
                     {section.id === 'recent' && <p className="text-muted-foreground">{m.sidebar_recent_hint()}</p>}
                     {keys.map((key, i) => (
-                      <div role="group" aria-label={label(key)} className="flex min-w-0 items-center" key={key}>
+                      <div
+                        role="group"
+                        aria-label={label(key)}
+                        className="flex min-w-0 items-center"
+                        key={key}
+                        tabIndex={-1}
+                        ref={(node) => focusAdded(`${section.id}/${key}`, node)}
+                      >
                         <span className="min-w-0 flex-1 wrap-anywhere">
                           {label(key)}
                           {personalLink(key) && (
@@ -327,6 +343,7 @@ export function SidebarCustomizer({
                           label: item.title,
                           onSelect: () => {
                             const key = itemKey(item);
+                            if (available.length === 1) focusAfterAdd.current = `${section.id}/${key}`;
                             setDraft({
                               ...draft,
                               hidden: draft.hidden.filter((k) => k !== key),

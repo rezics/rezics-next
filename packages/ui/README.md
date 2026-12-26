@@ -349,7 +349,9 @@ menu defaults to a bottom sheet with a title and rows at least 44 px high. Sideb
 `sheetSide="left"` for a full-height drawer with horizontal dismissal. On wider fine-pointer screens it opens as
 a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
-locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
+locale messages. A submenu becomes a sheet page. Browser Back returns to the previous page and then closes the sheet.
+Closing a nested sheet leaves the outer drawer and its draft open. If a command removes or disables its own
+trigger, the caller moves focus to the result, as in [sidebar customization](../../apps/web/src/shell/sidebar-customizer.tsx).
 An enabled choice closes the sheet even during its opening animation, unless the item requests `keepOpen`.
 Selecting a radio value closes the menu once. Escape closes either form, and focus returns to the trigger.
 A navigation Menu can register a phone opener through `navigationOpener`. Its current button owns focus return
