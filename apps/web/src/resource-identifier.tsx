@@ -20,6 +20,17 @@ export function ResourceIdentifier({
   );
 }
 
+/** Callers must first restrict the diagnostic to an admitted support reference. */
+export function SupportReference({ value }: { value: string }) {
+  const label = m.resource_support_reference();
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-2">
+      {label}
+      <ResourceIdentifier full label={label} value={value} />
+    </p>
+  );
+}
+
 /** One named entry in an explicitly opened list of technical details. */
 export function IdentifierDetail({
   label,

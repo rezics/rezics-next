@@ -1,6 +1,7 @@
 import { useId, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { ResourceDetails } from '../resource-details';
+import { SupportReference } from '../resource-identifier';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -1323,7 +1324,7 @@ export function ShelfPreferencesCard({
                           <p className="font-mono text-xs">HTTP {response.failure.status ?? 'unknown'}</p>
                         ) : null}
                         {response.failure?.code ? <p className="font-mono text-xs">{response.failure.code}</p> : null}
-                        {response.failure?.requestId ? <p>{response.failure.requestId}</p> : null}
+                        {response.failure?.requestId ? <SupportReference value={response.failure.requestId} /> : null}
                         {response.failure?.retryAfter ? (
                           <p className="font-mono text-xs" data-retry-after={response.failure.retryAfter}>
                             Retry-After: {response.failure.retryAfter}
