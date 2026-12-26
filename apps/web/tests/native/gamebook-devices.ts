@@ -1,0 +1,190 @@
+import { expect } from 'bun:test';
+import type { BrowserContext, Page } from 'playwright';
+import type { SavePage } from '@rezics/narrata';
+import type { BookShelfBoundaryFixture } from './book-catalogue-journey-fixture.ts';
+import type { writePilot } from './gamebook-pilot.ts';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
+const press = (page: Page, name: string) => button(page, name).click();
+const proof = (result: string, detail?: unknown) =>
+  console.info('Gamebook journey', result, JSON.stringify(detail ?? {}));
+
+/** A choice can commit and lose its response. Replay is safe only with the same action and precondition. */
+async function loseOneResponse(page: Page, path: string, decision: string) {
+  const before = Date.now();
+  let committed: SavePage | undefined;
+  let body: string | null = null;
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'PUT' || body) return route.continue();
+      body = request.postData();
+      const response = await route.fetch();
+      if (response.status() === 200) committed = (await response.json()) as SavePage;
+      await route.abort('failed');
+    },
+  );
+  await press(page, decision);
+  await button(page, 'Retry and verify save').waitFor();
+  expect(committed?.cursor).toBe(3);
+  const replay = page.waitForResponse(
+    (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
+  );
+  await press(page, 'Retry and verify save');
+  const result = await replay;
+  expect(result.status()).toBe(200);
+  expect(result.request().postData() === body).toBe(true);
+  expect(await result.json()).toMatchObject({ revision: committed!.revision, cursor: 3, count: 3 });
+  proof('One committed detour after a lost response', { ms: Date.now() - before });
+}
+
+export async function readAcrossDevices(
+  { auth, stack }: BookShelfBoundaryFixture,
+  catalogueId: string,
+  pilot: Awaited<ReturnType<typeof writePilot>>,
+  first: string,
+) {
+  const play = (release: string, language = 'en') =>
+    '/en/books/' + catalogueId + '/play?release=' + release + '&language=' + language;
+  const url = (release: string, language = 'en') => new URL(play(release, language), stack.web).href;
+  const path = '/api/narrata/' + catalogueId + '/' + first + '/progress';
+  const contexts: BrowserContext[] = [];
+  const here = async (who: 'alice' | 'bob', phone = false) => {
+    const context = await auth.newContext(
+      who,
+      phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {},
+    );
+    contexts.push(context);
+    return context;
+  };
+  try {
+    // An ordinary anonymous read cannot touch a private save. Continue through the real sign-in callback in this tab.
+    let privateRequests = 0;
+    const visitor = await auth.signIn('bob', {
+      context: await here('bob', true),
+      sessionOnly: true,
+      openSignIn: async (page) => {
+        const watch = (request: import('playwright').Request) => {
+          if (new URL(request.url()).pathname === path) privateRequests++;
+        };
+        page.on('request', watch);
+        const start = performance.now();
+        await page.goto(url(first), { waitUntil: 'domcontentloaded' });
+        await press(page, 'Lend him the lamp');
+        await page.getByRole('checkbox', { name: 'Copper wire' }).waitFor();
+        expect(privateRequests).toBe(0);
+        page.off('request', watch);
+        proof('Unsigned play without a private request', { ms: Math.round(performance.now() - start) });
+        await page.getByRole('link', { name: 'Sign in to save', exact: true }).click();
+      },
+    });
+    const phone = visitor.continueOnPage();
+    await phone.waitForURL(
+      (address) => address.pathname.endsWith('/play') && address.searchParams.get('release') === first,
+    );
+    await press(phone, 'Save trial and continue');
+    await phone.getByRole('checkbox', { name: 'Copper wire' }).check();
+    await phone.getByRole('checkbox', { name: 'The school whistle' }).check();
+    await press(phone, 'Confirm choices');
+    await loseOneResponse(phone, path, 'Read the passenger register');
+    await press(phone, 'Sign beside the faint name');
+    await press(phone, 'Climb to the signal desk');
+    await heading(phone, 'The signal desk at high tide').waitFor();
+    await phone.getByText(/A light answers from the water/).waitFor();
+    expect(await button(phone, 'Inspect the flooded rails').isDisabled()).toBe(true);
+    for (const choose of [
+      'Answer the red light',
+      'Blow the school whistle',
+      'Work the crane',
+      'Turn the wheel together, just once',
+      'Take Lin straight to the stove',
+    ])
+      await press(phone, choose);
+    await heading(phone, 'A pair of boots').waitFor();
+    await press(phone, 'Name this ending');
+    await phone.getByLabel('Name (optional)', { exact: true }).fill('Home by water');
+    await phone.getByLabel('Name (optional)', { exact: true }).press('Enter');
+    await phone.getByText('Home by water', { exact: true }).waitFor();
+    proof('First ending named on the phone');
+
+    // Reading ahead through the ordinary chapter address cannot set a new cursor or reveal an ending in history.
+    await phone.getByRole('link', { name: 'Contents', exact: true }).click();
+    await phone.getByRole('tab', { name: 'Chapters', exact: true }).click();
+    await phone.getByRole('link', { name: 'Fare paid in shells', exact: true }).click();
+    await heading(phone, 'Fare paid in shells').waitFor();
+    await phone.getByRole('link', { name: 'Interactive reading', exact: true }).click();
+    await heading(phone, 'A pair of boots').waitFor();
+    await phone.getByText('Visit 11', { exact: true }).waitFor();
+    const next = await pilot.correct(first);
+    proof('Corrected and translated edition released after rejecting divergent rules');
+
+    // Open the saved edition on a fresh desktop, independently of the new release and the free chapter.
+    const account = await auth.signIn('bob', { context: await here('bob'), returnTo: '/en/library/continue' });
+    const desktop = account.continueOnPage();
+    const saves = desktop.locator('#interactive-reading');
+    await saves.locator('a[href*="' + first + '"]').click();
+    await heading(desktop, 'A pair of boots').waitFor();
+    await desktop.getByText(/which way is home,” she says\.$/).waitFor();
+    await desktop.goto(url(first, 'zh-Hans'), { waitUntil: 'domcontentloaded' });
+    await heading(desktop, '一双靴子').waitFor();
+    await desktop.getByText('Visit 11', { exact: true }).waitFor();
+    await desktop.goto(url(next), { waitUntil: 'domcontentloaded' });
+    await heading(desktop, 'The seventeenth coat').waitFor();
+    await desktop.getByText('Visit 01', { exact: true }).waitFor();
+    await press(desktop, 'Keep it to inspect the rail line');
+    await desktop.getByRole('checkbox', { name: 'Copper wire' }).waitFor();
+    await desktop.goto(url(first), { waitUntil: 'domcontentloaded' });
+    await heading(desktop, 'A pair of boots').waitFor();
+    proof('Shelf, language and new edition leave the first visit intact');
+
+    // One device advances. A stale second device must see both positions before choosing a branch.
+    await press(phone, 'Start again');
+    await heading(phone, 'The seventeenth coat').waitFor();
+    await press(desktop, 'Start again');
+    await desktop.getByText('This device · Visit 11', { exact: true }).waitFor();
+    await desktop.getByText('Account · Visit 1', { exact: true }).waitFor();
+    const returned = desktop.waitForResponse(
+      (response) => new URL(response.url()).pathname === path && response.request().method() === 'PUT',
+    );
+    await press(desktop, 'Return to my step');
+    expect(await (await returned).json()).toMatchObject({ cursor: 10, count: 10 });
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await desktop.getByText('Home by water', { exact: true }).waitFor();
+    await press(desktop, 'Endings');
+    const dialog = desktop.getByRole('dialog');
+    await dialog.getByText('Home by water', { exact: true }).waitFor();
+    expect(await dialog.getByText('Fare paid in shells', { exact: true }).count()).toBe(0);
+    await desktop.keyboard.press('Escape');
+    proof('Revisited the exact ending without promoting an ordinary chapter');
+
+    // An ordinary third release leaves the earlier interactive editions independently playable.
+    const ordinary = await pilot.readingOnly(next);
+    const visitorPage = await (await here('alice')).newPage();
+    await visitorPage.goto(
+      new URL('/en/books/' + catalogueId + '/read?view=contents&release=' + ordinary, stack.web).href,
+      { waitUntil: 'domcontentloaded' },
+    );
+    await visitorPage.getByRole('link', { name: 'The seventeenth coat', exact: true }).waitFor();
+    expect(await visitorPage.getByRole('tab', { name: 'Story route' }).count()).toBe(0);
+    expect(await visitorPage.getByRole('link', { name: 'Interactive reading' }).count()).toBe(0);
+    await desktop.goto(new URL('/en/library/continue', stack.web).href, { waitUntil: 'domcontentloaded' });
+    await saves.locator('a[href*="' + first + '"]').waitFor();
+    await saves.locator('a[href*="' + next + '"]').waitFor();
+    await press(desktop, 'Manage story saves');
+    const old = saves.getByRole('listitem').filter({ has: desktop.locator('a[href*="' + first + '"]') });
+    await old.getByRole('button', { name: /Delete progress/ }).click();
+    await desktop.getByRole('dialog').getByRole('button', { name: 'Delete progress', exact: true }).click();
+    await saves.getByText('Progress deleted.', { exact: true }).waitFor();
+    await saves.locator('a[href*="' + next + '"]').waitFor();
+    expect(await saves.locator('a[href*="' + first + '"]').count()).toBe(0);
+    await press(phone, 'Keep it to inspect the rail line');
+    await button(phone, 'Reload saved progress').waitFor();
+    await press(phone, 'Reload saved progress');
+    await phone.getByText('Visit 01', { exact: true }).waitFor();
+    proof('Erasing one edition rejects a late device and preserves the second edition');
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+}

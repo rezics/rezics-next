@@ -9,6 +9,8 @@ import { createJourneyPost, nativeKernelClient } from './hosted-book-journey-fix
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { checkPublicLink, resumeChapter } from './manuscript-journey-reader.ts';
 import { bundledWebFixtureTimeoutMs } from './stack.ts';
+import { reviewPilot, writePilot } from './gamebook-pilot.ts';
+import { readAcrossDevices } from './gamebook-devices.ts';
 
 // The manuscript journey keeps three distinct decisions observable in the mounted Studio.
 // Saving a document leaves the outline alone. Placing a version leaves the release alone.
@@ -47,7 +49,7 @@ async function expectWithheld(path: string, occurrenceId: string) {
   expect(result.document).toBeNull();
 }
 
-async function createBook(page: Page, title: string) {
+async function createBook(page: Page, title: string, introduction = 'A journal from the tide pools.') {
   const inventory = page.getByRole('region', { name: 'Your books', exact: true });
   await inventory.getByRole('link', { name: 'Manage books', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('books') === '1');
@@ -55,7 +57,7 @@ async function createBook(page: Page, title: string) {
   const start = (await fixture.stack.sampleKernelRequests()).length;
   await button(inventory, 'New book').click();
   await editor(page).getByLabel('Book title', { exact: true }).fill(title);
-  await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill('A journal from the tide pools.');
+  await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill(introduction);
   await button(editor(page), 'Create private book').click();
   await openBook(page).click();
   await button(page, 'New chapter').waitFor();
@@ -71,7 +73,7 @@ async function createBook(page: Page, title: string) {
     subjectIds: [],
     authorId: url.searchParams.get('ownerAccount'),
   });
-  expect(documentText(opening.body)).toContain('A journal from the tide pools.');
+  expect(documentText(opening.body)).toContain(introduction);
   const owner = await read<{ item: unknown }>(`/v1/accounts/${opening.authorId}/hostedCatalogues/${id}`);
   expect(owner.item).toMatchObject({ threadId: null, documentRevisionId: opening.revisionId, publicationId: null });
   return { opening, start };
@@ -302,6 +304,35 @@ nativeTest(
 );
 
 nativeTest(
+  'Gamebook V1 publishes a bilingual story in Studio and keeps the chosen edition across two devices',
+  480_000,
+  async () => {
+    const { stack, auth } = fixture;
+    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+    const page = author.continueOnPage();
+    try {
+      const { opening } = await createBook(
+        page,
+        'The Storm Ledger',
+        'Seventeen raincoats on a rail. Sixteen names in a ledger.',
+      );
+      const { catalogueId } = opening;
+      const pilot = await writePilot(stack, catalogueId);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await publishOpening(page, catalogueId);
+      await publish(await reviewPilot(page, pilot.gamebookEntryId));
+      const first = await pilot.read(true);
+      expect(first.gamebookEntryId).toBe(pilot.gamebookEntryId);
+      await readAcrossDevices(fixture, catalogueId, pilot, first.revisionId);
+    } finally {
+      await author.context.close();
+    }
+  },
+  lifecycle,
+);
+
+nativeTest(
   'Studio can deliberately select a private Post but its bytes require live exact consent',
   240_000,
   async () => {
@@ -353,10 +384,12 @@ nativeTest(
       await button(region, 'Inspect version').click();
       await region.getByText('A note about anemones.', { exact: true }).waitFor();
       expect(await button(region, 'Publish reviewed chapters').isDisabled()).toBe(true);
-      await region.getByRole('checkbox', {
-        name: 'I have reviewed these exact versions and want to publish this release.',
-        exact: true,
-      }).click();
+      await region
+        .getByRole('checkbox', {
+          name: 'I have reviewed these exact versions and want to publish this release.',
+          exact: true,
+        })
+        .click();
       await publish(region);
 
       // Direct publication records a reference. Only the Post author can grant the selected bytes.
