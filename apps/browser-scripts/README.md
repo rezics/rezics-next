@@ -51,7 +51,7 @@ Reopen the manager after changing the toggle. Reload the extension if Chrome sti
    the version. Saved releases, site grants and script storage remain independent. Drafts live in the
    editor tab. **Import** adds the selected file to the catalogue for review without running it.
 5. **Share through the REZICS Catalogue** shows file length and SHA-256 for the exported UTF-8 source.
-   Share the file at an authorized location. Search for the [Package](../../packages/definitions/README.md#creative-assets-and-packages)
+   Share the file at an authorized location. Search for the [Package](../../packages/definitions/docs/software.md#creative-assets-and-packages)
    on Web and create a Package Release linked to it with version and file evidence. These links open
    Web's existing contribution flow. No source upload, sign-in or publication happens in Scripts.
    A local digest helps compare files. Check publisher identity and licensing independently.

@@ -1,7 +1,7 @@
 # Catalogue profiles and Schema.org serialization
 
 Research evidence, inspected 2026-10-27. The reviewed mapping decisions are
-recorded in the owning [catalogue](../../packages/definitions/README.md#schemaorg-subject-types)
+recorded in the owning [catalogue](../../packages/definitions/docs/presentation.md#schemaorg-subject-types)
 and [SEO](../seo.md#structured-data) documents; this report remains supporting
 evidence rather than authority.
 
@@ -10,7 +10,7 @@ evidence rather than authority.
 Annotate each concrete catalogue profile with the narrowest Schema.org class true
 of every subject admitted by that profile. Keep the agreed optional
 `Release.types[type].schemaOrgType` as a full `https://schema.org/Type` IRI.
-The owning [catalogue](../../packages/definitions/README.md#schemaorg-subject-types)
+The owning [catalogue](../../packages/definitions/docs/presentation.md#schemaorg-subject-types)
 and [SEO](../seo.md#structured-data) documents record the reviewed mappings and
 consumer behavior. The web consumer uses explicit metadata for JSON-LD `@type`,
 then its existing `schema:` mapping, then `Thing`; other consumers choose their

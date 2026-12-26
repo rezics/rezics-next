@@ -328,10 +328,9 @@ conversion; subsequent fact production must preserve statement associations.
 
 ## Minimal handoff and acceptance slices
 
-The manager should adopt the mapping/measurement rules in
-`packages/definitions/README.md` before commissioning converters. This evidence
-report remains a report. Existing general authority documents and current first-scope
-decisions stay in force; no personal-space expansion is needed.
+[Definitions](../../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements)
+owns the adopted mapping and measurement rules. This report records the original
+evidence and proposed sequence. Existing authority and personal-space scope remain unchanged.
 
 Exact future definition/source files and responsibilities:
 

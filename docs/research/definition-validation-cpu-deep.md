@@ -52,7 +52,7 @@ publication does not invoke this compiler. [`validate.ts`](../../packages/defini
 has one compiled authored-document validator and a WeakMap of release identity to lazy property validators;
 those content-validation caches are not publication's hotspot or proof of arbitrary input immutability.
 
-The complete [root policy](../../packages/definitions/README.md) and
+The complete [pattern policy](../../packages/definitions/docs/authoring.md#choose-a-value-form) and
 [`pattern-safety.ts`](../../packages/definitions/src/pattern-safety.ts) bound source length 256, nesting 16,
 repeat endpoints 64, repeat sum/expanded units 128, NFA transitions 1,024 and analysis checkpoints 8,192.
 Backreferences, named groups, Unicode properties, lookbehind and nontrivial lookahead are refused. The pinned

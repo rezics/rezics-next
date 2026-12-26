@@ -296,7 +296,7 @@ If a source is withdrawn, a saved reference cannot restore access to it.
 
 ## Playing and extending games
 
-The [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) connects reusable assets
+The [Catalogue](../packages/definitions/docs/software.md#creative-assets-and-packages) connects reusable assets
 to the works that use them. A creator can find the model, effect and UI behind one game item, compare
 previews and check the exact revision's terms. A pack lists its contents and the dependencies of each
 release. The [shared package solver](../packages/distribution/README.md) selects compatible releases

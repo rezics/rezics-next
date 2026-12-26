@@ -387,7 +387,7 @@ The existing [anchored authorization](../../services/kernel/src/semantic/http/su
 
 For properties marked `disclosure: sourceOrConsent`, a reference makes a statement eligible for ordinary public
 review; without a reference, only the account linked to the target agent may assert it and it remains private until
-that account discloses it. This is the existing [definition and disclosure contract](../../packages/definitions/README.md#statement-disclosure),
+that account discloses it. This is the existing [definition and disclosure contract](../../packages/definitions/docs/evidence.md#statement-disclosure),
 implemented through `semantic/statement-disclosure.ts`, not an optional editor preference. A generic form must
 explain that state without exposing the private candidate through public competition, related labels or aggregates.
 

@@ -96,7 +96,7 @@ Sending a Global Book facet query cannot prove which tags occur in this Zone.
 
 These mappings describe the sample labels only. The [Collection showcase](../apps/web/src/kernel/fixtures/collection-showcase.ts)
 also uses “Journeys and discovery” as a genre. A shared label cannot resolve that ambiguity.
-Real content needs cited, selected statements under the [public classification rules](../packages/definitions/README.md#public-classification-and-genuine-measurements).
+Real content needs cited, selected statements under the [classification rules](../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements).
 Reuse a reviewed Concept by identity within a scheme. Preserve source IDs and references on import,
 resolve ambiguous matches through editorial review, and allow renaming, translation, correction and
 withdrawal. A work may have several tags or none. A keyword with no resolved scheme can still be a

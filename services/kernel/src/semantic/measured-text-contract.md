@@ -1,6 +1,6 @@
 # Measured text assertions
 
-The [Definitions owner](../../../../packages/definitions/README.md) adopts next-version
+The [measurement contract](../../../../packages/definitions/docs/evidence.md#verify-the-next-measurement-release) adopts next-version
 multivalued word and distinct character measurements through the existing generic
 selected-candidate mechanism. Historical pinned releases retain their cardinality
 and bytes; old scalar facts remain valid. The current bundled wordCount remains

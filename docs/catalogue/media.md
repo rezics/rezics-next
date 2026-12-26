@@ -139,7 +139,7 @@ files and other revisions confer no rights on this Subject. Details retains stat
 Follow a direct relation to its Subject, or use an inverse Search link to find versions, representations,
 uses and packages. Each Search starts from a released facet and may return no results.
 
-Technical details show the [reported facts](../../packages/definitions/README.md#technical-asset-facts)
+Technical details show the [reported facts](../../packages/definitions/docs/software.md#technical-asset-facts)
 for this Subject. A code or an exact measurement opens the corresponding Search across assets and
 versions in the same scope. Intervals stay as displayed evidence. For a supported format or kind,
 open a [local preview](../../apps/web/src/features/asset-tools/README.md) to inspect a sample or a file

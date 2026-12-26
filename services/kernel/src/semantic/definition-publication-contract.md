@@ -6,8 +6,8 @@ Semantic, Definitions, Core/Accounts, Performance and Root review. The existing 
 2,000 ms. The existing synchronous publication protocol remains. No background publication, 202 response,
 additional DBOS launch, release-format reduction or permanent own-work retry loop is selected.
 
-The [Semantic README](README.md#definition-publish) owns existing storage cost; the
-[Definitions README](../../../../packages/definitions/README.md) owns release validity and pattern policy.
+[Semantic](README.md#definition-publish) owns storage cost.
+[Definitions](../../../../packages/definitions/docs/authoring.md#choose-a-value-form) owns release validity and pattern policy.
 This document adds proposed work admission and its native schedules, not another schema/safety authority.
 The current paired adoption and Performance's candidate review supersede the earlier weighted-meter proposal:
 the proposed runtime meter is pattern checkpoints only; other work needs construction bounds. Root approved the HTTP

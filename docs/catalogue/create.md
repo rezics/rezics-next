@@ -41,7 +41,7 @@ series or private handoff context retain their own navigation.
 
 In More → Browse by type, choose AI models and search by name or alias. Check the developer and linked family
 before using a result for [a conversation](../conversations.md). If the entry is missing, use the
-[AI model Types](../../packages/definitions/README.md#ai-models) in the Create Subject directory.
+[AI model Types](../../packages/definitions/docs/software.md#ai-models) in the Create Subject directory.
 Create the family, model and release separately when the source identifies each one. Cite the
 provider’s records on the family membership and release statements. After adoption, open the
 family’s incoming models and the selected model’s releases to check the exact links.
@@ -53,7 +53,7 @@ In Browse by type, choose **Benchmarks**. Check the credited authors, what the b
 and the procedure and metrics. A suite can include a particular edition of another benchmark. Follow
 the component link and check the edition against the specification before comparing results.
 
-If the [Benchmark](../../packages/definitions/README.md#benchmarks) is missing, choose **Benchmark** in
+If the [Benchmark](../../packages/definitions/docs/software.md#benchmarks) is missing, choose **Benchmark** in
 Create Subject under **AI models and benchmarks**. Use the published name and aliases. Add the scope,
 public method and metrics in the source language, with a reference for each fact. Keep private cases
 and answer keys out of the Catalogue. Review the identity and sources together.
@@ -75,7 +75,7 @@ finite alternatives on the released property. Each localized choice writes its e
 definition cannot silently choose a replacement. A version or release can identify its parent and state its
 own source, licence and format. Both the licence name and licence page require a URL reference on the
 statement. Cite each claim and review the terms and initial facts together. See the
-[model and relationship directions](../../packages/definitions/README.md#creative-assets-and-packages)
+[model and relationship directions](../../packages/definitions/docs/software.md#creative-assets-and-packages)
 and the [lighting kit example](../../examples/assets/README.md#inspect-the-lighting-kit-offline).
 
 ### Choose images for different placements

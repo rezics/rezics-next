@@ -4,7 +4,7 @@ The Website, Launcher and [command-line examples](../../examples/assets/README.m
 [solver](SOLVER.md) and [file transfer](ARTIFACTS.md) library. Other clients can use either part
 independently. The portable entry has no installation directory, user session or platform requirements.
 The optional local folder adapter needs a Node-compatible filesystem.
-[Catalogue](../definitions/README.md#creative-assets-and-packages) owns identity and evidence.
+[Catalogue](../definitions/docs/software.md#creative-assets-and-packages) owns identity and evidence.
 A host decides what it trusts, where it may install and whether it can handle the chosen versions.
 
 Keep a [local library](LOCAL.md) of your own folders, find duplicate files and track which projects

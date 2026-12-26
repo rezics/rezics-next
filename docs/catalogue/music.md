@@ -139,7 +139,7 @@ its separate native relation and position.
 ### Track lists and edition links
 
 Use the [part editor](../../apps/web/src/features/catalogue/catalogue-part-editor.tsx) from the holder
-for a [catalogue placement](../../packages/definitions/README.md#catalogue-parts). Verify the holder
+for a [catalogue placement](../../packages/definitions/docs/works.md#catalogue-parts). Verify the holder
 Type, current definition and target before proposing. Order belongs to each placement. Select an
 occurrence Concept to distinguish a repeated target. A person with a physical copy can cite the work
 and enter the exact source location they checked. A URL is optional. Save a missing identity, choose
@@ -312,7 +312,7 @@ after acknowledgement, recovery reads only the returned UUID. The ordinary subje
 identity. Creating a place, event, area, or instrument proposes no album, performer, venue, occurrence, membership,
 personal ownership, Context, or account-setting relation.
 
-Use the [bundled catalogue](../../packages/definitions/README.md#bundled-catalogue) to identify the
+Use the [place and event definitions](../../packages/definitions/docs/relations.md#use-a-place-or-event) to identify the
 released Types. The place and event Types include music venues and events. An instrument is a
 `wd:Q34379` Subject. The [creator](../../apps/web/src/features/catalogue/music-context-create.ts)
 filters the actual active release, so an older or restricted release can offer fewer choices.
