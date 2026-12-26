@@ -1,6 +1,6 @@
 ---
 name: rezics-subjects
-description: Find and disambiguate REZICS Catalogue Subjects, create a reviewed public identity or propose a cited Wiki fact. Use when linking a benchmark, model, work, person or topic to a real REZICS ID.
+description: Find and disambiguate REZICS Catalogue Subjects, create a reviewed public identity, propose a cited Wiki fact or check its receipt. Use when linking a benchmark, model, work, person or topic to a real REZICS ID.
 ---
 
 # Find the right Subject
@@ -76,3 +76,25 @@ and revision as **proposed**. Editorial acceptance and adoption are separate act
 For both writes keep the exact inputs and key. Retry an uncertain delivery with the same payload
 and key. Stop on confirmed success, refusal or unresolved conflict. Never create a second identity
 or proposal to recover from an unavailable read.
+
+## Check a saved proposal
+
+Save the complete result of `subject_propose`. Pass it unchanged to `subject_proposal_status` on the
+same Kernel. An example receipt for one edition is
+
+```json
+{"subjectId":"018fa200-7f71-7000-8000-000000000042","candidate":"018fa200-7f71-7000-8000-000000000043","revision":7,"state":"proposed"}
+```
+
+Use a separate read-only host session to check what another reader can see. The receipt grants no
+access. Each call reads one proposal revision and at most one current Subject for that session.
+
+- Report the current Global `decision`, `selected` and `rank` separately. Acceptance can precede selection.
+  A change from selected to unselected on the same receipt proves it lost selection. A single unselected
+  reading cannot tell whether it was ever selected.
+- Only `evidence.kind` of `current` supplies the exact statement and its grouped citations. Check the counts
+  for omitted qualifiers, references and parts. The same translator on another edition, or on a replacement
+  statement with the same spelling, cannot supply this evidence.
+- If the status is unavailable, keep the receipt and try the same read later. If only evidence is unavailable,
+  the decision and selection still stand for this read. A partial relation list, a higher rank or a spoiler
+  can prevent display. Never infer a rejection, replacement or Search publication from missing evidence.
