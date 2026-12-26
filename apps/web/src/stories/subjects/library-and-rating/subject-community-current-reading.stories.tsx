@@ -211,12 +211,12 @@ function CurrentCommunityReading({
     };
   }, [scenario, kind, locale, reader, place, client]);
   return (
-    <QueryClientProvider client={client}>
-      <SubjectCommunityContext.Provider value={data}>
-        <SubjectCommunityVerificationContext.Provider
-          value={{ sitekey: '', scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit' }}
-        >
-          <PatternStory>
+    <PatternStory visitor={reader ? 'Signed In' : 'Signed Out'} accountId={reader ?? undefined}>
+      <QueryClientProvider client={client}>
+        <SubjectCommunityContext.Provider value={data}>
+          <SubjectCommunityVerificationContext.Provider
+            value={{ sitekey: '', scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit' }}
+          >
             <div className="mx-auto w-full max-w-4xl p-4 sm:p-8">
               <SubjectCommunityRegion
                 id="community-current"
@@ -233,10 +233,10 @@ function CurrentCommunityReading({
                   : {})}
               />
             </div>
-          </PatternStory>
-        </SubjectCommunityVerificationContext.Provider>
-      </SubjectCommunityContext.Provider>
-    </QueryClientProvider>
+          </SubjectCommunityVerificationContext.Provider>
+        </SubjectCommunityContext.Provider>
+      </QueryClientProvider>
+    </PatternStory>
   );
 }
 const meta = {

@@ -167,21 +167,25 @@ export function CommunityRecordedCitation({
       <p>{m.rating_question_revision({ revision: number(question.revision) }, options)}</p>
       {originalTarget.mergedInto && (
         <div data-slot="community-original-target" className="flex flex-wrap items-baseline gap-x-2">
-          <span>{m.subject_community_original_target({}, options)}</span>
-          <ResourceIdentifier
-            label={m.subject_community_original_target({}, options)}
-            value={originalTarget.id}
-            locale={locale}
-            peers={[originalTarget.mergedInto]}
-          />
-          <span aria-hidden="true">→</span>
-          <span>{m.subject_community_merged_target({}, options)}</span>
-          <ResourceIdentifier
-            label={m.subject_community_merged_target({}, options)}
-            value={originalTarget.mergedInto}
-            locale={locale}
-            peers={[originalTarget.id]}
-          />
+          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+            <span>{m.subject_community_original_target({}, options)}</span>
+            <ResourceIdentifier
+              label={m.subject_community_original_target({}, options)}
+              value={originalTarget.id}
+              locale={locale}
+              peers={[originalTarget.mergedInto]}
+            />
+          </span>
+          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+            <span aria-hidden="true">→</span>
+            <span>{m.subject_community_merged_target({}, options)}</span>
+            <ResourceIdentifier
+              label={m.subject_community_merged_target({}, options)}
+              value={originalTarget.mergedInto}
+              locale={locale}
+              peers={[originalTarget.id]}
+            />
+          </span>
         </div>
       )}
     </aside>
