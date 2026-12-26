@@ -1,6 +1,5 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
-import { ResourceIdentifier } from '../../resource-identifier';
-import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
+import { creditLabel, distinguishTargets, roleFirst, type ScopedTargetSearch } from './credit-fields';
 import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
@@ -1336,9 +1335,6 @@ function AlbumInitialField({
               />
             )}
           </div>
-          {chosen && targetPeers(chosen).length > 0 && (
-            <ResourceIdentifier value={chosen.id} peers={targetPeers(chosen)} locale={locale} />
-          )}
           {definition?.datatype === 'url' && statement.value.type === 'value' && (
             <p
               dir="ltr"

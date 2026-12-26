@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -11,6 +13,7 @@ import {
   reviewIsFiltered,
   settlementStates,
   type ReceivedPageReview,
+  type OfferObservation,
   type ReviewCriteria,
 } from './model';
 
@@ -25,9 +28,30 @@ type Props = {
   current: boolean;
 };
 
+/** The sale records an offer title. It never asserts a current work title. */
+function recordedOptions(observations: readonly OfferObservation[], prefix = '') {
+  const options = observations.map(({ id, titles, count }) => {
+    const title = Array.from(titles[0]!.trim().replace(/\s+/gu, ' '));
+    const name = title.length > 48 ? title.slice(0, 47).join('') + '…' : title.join('');
+    return { id, name, count };
+  });
+  const peers = identityPeers(
+    options,
+    (item) => item.id,
+    (item) => [item.name],
+  );
+  return options.map(({ id, name, count }) => {
+    const matches = peers.get(id);
+    const suffix = matches ? ' · ' + shortenIdentifier(id, matches) : '';
+    return { value: id, label: prefix + name + suffix + ' (' + count + ')' };
+  });
+}
+
 /** Received-page filters keep phone and keyboard reading within the existing page. */
 export function CreatorSalesReviewControls({ review, criteria, visible, change, reset, current }: Props) {
   const filtered = reviewIsFiltered(criteria);
+  const works = recordedOptions(review.works, m.creator_review_captured_title() + ' · ');
+  const offers = recordedOptions(review.offers);
   const inHeader = usePageFind({
     label: m.creator_review_search(),
     query: criteria.text,
@@ -142,10 +166,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
               </FieldLabel>
               <Select
                 disabled={!current}
-                items={[
-                  { value: '', label: m.creator_review_all_works() },
-                  ...review.works.map((work) => ({ value: work.id, label: `${work.id} (${work.count})` })),
-                ]}
+                items={[{ value: '', label: m.creator_review_all_works() }, ...works]}
                 value={criteria.work}
                 onValueChange={(value) => change({ ...criteria, work: value! })}
               >
@@ -155,9 +176,9 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="">{m.creator_review_all_works()}</SelectItem>
-                    {review.works.map((work) => (
-                      <SelectItem key={work.id} value={work.id}>
-                        {work.id} ({work.count})
+                    {works.map(({ value, label }) => (
+                      <SelectItem key={value} value={value} className="whitespace-normal wrap-anywhere">
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -170,10 +191,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
               </FieldLabel>
               <Select
                 disabled={!current}
-                items={[
-                  { value: '', label: m.creator_review_all_offers() },
-                  ...review.offers.map((offer) => ({ value: offer.id, label: `${offer.id} (${offer.count})` })),
-                ]}
+                items={[{ value: '', label: m.creator_review_all_offers() }, ...offers]}
                 value={criteria.offer}
                 onValueChange={(value) => change({ ...criteria, offer: value! })}
               >
@@ -187,9 +205,9 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="">{m.creator_review_all_offers()}</SelectItem>
-                    {review.offers.map((offer) => (
-                      <SelectItem key={offer.id} value={offer.id}>
-                        {offer.id} ({offer.count})
+                    {offers.map(({ value, label }) => (
+                      <SelectItem key={value} value={value} className="whitespace-normal wrap-anywhere">
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -249,8 +267,6 @@ export function CreatorSalesPageObservations({ review }: { review: ReceivedPageR
           <ul className="space-y-4">
             {review.offers.map((offer) => (
               <li key={offer.id} className="space-y-1">
-                <p className="font-mono text-sm [overflow-wrap:anywhere]">{offer.id}</p>
-                <p className="text-sm">{m.creator_review_records({ count: offer.count })}</p>
                 <ul className="space-y-1">
                   {offer.titles.map((title) => (
                     <li key={title} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -258,6 +274,14 @@ export function CreatorSalesPageObservations({ review }: { review: ReceivedPageR
                     </li>
                   ))}
                 </ul>
+                <div className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+                  {m.creator_review_records({ count: offer.count })}
+                  <ResourceIdentifier
+                    label={m.creator_sale_offer_reference()}
+                    value={offer.id}
+                    peers={review.offers.map((row) => row.id)}
+                  />
+                </div>
               </li>
             ))}
           </ul>

@@ -394,6 +394,8 @@ function CollectionPicker() {
           destinations: [
             { id: 'club-autumn', visibility: 'public', title: 'Reading group' },
             { id: 'club-spring', visibility: 'private', title: 'Reading group' },
+            { id: '019bf342-0100-7777-8eee-29ab441298aa', visibility: 'private', title: 'Book club' },
+            { id: '019bf342-0100-7777-8eee-29ab441298ab', visibility: 'private', title: 'Book club' },
             {
               id: 'editions',
               visibility: 'unlisted',

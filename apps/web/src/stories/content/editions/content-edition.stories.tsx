@@ -34,12 +34,8 @@ async function inspectDetails(canvasElement: HTMLElement) {
   const details = await openResourceDetails(canvasElement, m.content_edition_details());
   await expect(details.getByText(metadata.licence)).toBeVisible();
   await expect(details.getByText(m.content_edition_attribution())).toBeVisible();
-  for (const toggle of details.getAllByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }))
-    await userEvent.click(toggle);
   for (const value of [metadata.revisionId, metadata.editionId, metadata.editionRevision, metadata.sha256])
     await expect(details.getByText(value, { exact: true })).toBeVisible();
-  for (const toggle of details.getAllByRole('button', { name: (name) => name.startsWith(m.resource_id_hide()) }))
-    await userEvent.click(toggle);
   await closeEditionDetails(canvasElement, m.content_edition_details());
 }
 

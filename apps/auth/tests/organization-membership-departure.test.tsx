@@ -83,7 +83,8 @@ async function mount() {
   list.mockResolvedValue({
     kind: 'ready',
     organizationId: org,
-    viewer: { accountId: account, role: 'owner', leave: 'unavailable' },
+    organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+    viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'unavailable' },
     members: {
       state: 'ready',
       holders: [
@@ -159,7 +160,7 @@ test('paging Stay retains exact reservation and confirmation; Leave discards uns
   expect(membership.readMembershipCommand()).toEqual(saved);
   const review = host.querySelector('section[aria-labelledby="membership-confirmation"]')!;
   expect(review.textContent).toContain(m.auth_members_owner_effect());
-  expect([...review.querySelectorAll('code')].map((node) => node.textContent)).toEqual([member, org, account]);
+  for (const handle of ['@member', '@north-pier', '@owner']) expect(review.textContent).toContain(handle);
   expect(host.textContent).not.toContain(reservation);
   await click(m.auth_inventory_next());
   await click(m.auth_members_leave());
@@ -190,15 +191,15 @@ test('deliberate Leave retires late execute callbacks and restores only the unre
   expect(membership.readMembershipCommand()).toEqual(saved);
   await navigate('/organizations/members');
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(org);
-  expect(host.textContent).not.toContain(account);
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@owner');
+  expect(host.textContent).not.toContain('@member');
   expect(host.querySelector('#membership-confirmation')).toBeNull();
   expect(membership.readMembershipCommand()).toEqual(saved);
   await click(m.auth_members_recovery_retry());
-  expect(host.textContent).toContain(org);
-  expect(host.textContent).toContain(account);
-  expect(host.textContent).toContain(member);
+  expect(host.textContent).toContain('@north-pier');
+  expect(host.textContent).toContain('@owner');
+  expect(host.textContent).toContain('@member');
   expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
   expect(membership.readMembershipCommand()).toEqual(saved);
 });
@@ -222,8 +223,8 @@ test('authority loss leaves an open unknown-outcome departure choice honest and 
   await click(m.auth_members_recovery_retry());
   expect(host.textContent).toContain(m.auth_members_departure());
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(org);
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@member');
   expect(membership.readMembershipCommand()).toEqual(saved);
   expect(unload()).toBe(true);
 
@@ -235,8 +236,8 @@ test('authority loss leaves an open unknown-outcome departure choice honest and 
   expect(membership.readMembershipCommand()).toEqual(saved);
   await navigate('/organizations/members');
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(org);
-  expect(host.textContent).not.toContain(account);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@owner');
   expect(membership.readMembershipCommand()).toEqual(saved);
 });
 
@@ -256,7 +257,7 @@ test('paging Leave rereads current advice before restoring an unresolved review'
 
   expect(list.mock.calls.at(-1)).toEqual([org, account, 'next', expect.any(AbortSignal)]);
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).toContain(member);
+  expect(host.textContent).toContain('@member');
   expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
   expect(membership.readMembershipCommand()).toEqual(saved);
   expect(requests.filter((path) => path.endsWith('/execute'))).toHaveLength(1);
@@ -284,8 +285,8 @@ test('pagehide removes private DOM in the event turn and a stale selection canno
     transition('pagehide');
     // Assert inside the event turn, before act can flush scheduled updates.
     expect(host.textContent).not.toContain('Current Member');
-    expect(host.textContent).not.toContain(org);
-    expect(host.textContent).not.toContain(member);
+    expect(host.textContent).not.toContain('@north-pier');
+    expect(host.textContent).not.toContain('@member');
     expect(host.querySelector('#membership-confirmation')).toBeNull();
   });
   const reads = list.mock.calls.length;
@@ -323,7 +324,7 @@ test('native acknowledgement survives failed observation and restoration; histor
   await click(m.auth_members_make_owner());
   expect(host.textContent).toContain(m.auth_members_acknowledged());
   expect(host.textContent).not.toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@member');
   const sent = writes().length;
   list.mockResolvedValueOnce({ kind: 'unavailable' });
   await flush(() => transition('pageshow'));
@@ -389,13 +390,14 @@ test('restoration creates a new read generation; released old page never replace
     release({
       kind: 'ready',
       organizationId: org,
-      viewer: { accountId: account, role: 'owner', leave: 'unavailable' },
+      organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+      viewer: { accountId: account, handle: 'owner', role: 'owner', leave: 'unavailable' },
       members: { state: 'ready', holders: [], next: null },
     }),
   );
   expect(list.mock.calls).toHaveLength(reads);
   expect(host.textContent).toContain(m.auth_members_denied());
-  expect(host.textContent).not.toContain(org);
+  expect(host.textContent).not.toContain('@north-pier');
   await click(m.auth_members_recovery_retry());
   expect(host.textContent).toContain('Current Member');
   expect(writes()).toHaveLength(0);
@@ -413,7 +415,7 @@ test('lost continuation closes exact recovery while generic history and presenta
     sent = writes().length;
   await click(m.auth_members_recovery_retry());
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@member');
   expect(list.mock.calls).toHaveLength(reads);
   expect(writes()).toHaveLength(sent);
   await click(m.auth_members_return_dismiss());
@@ -456,7 +458,7 @@ test('pagehide synchronously clears prepared authentication inputs and stale sig
     expect(host.querySelector('#membership-email')).toBeNull();
     expect(host.querySelector('#membership-password')).toBeNull();
     expect(host.textContent).not.toContain(reservation);
-    expect(host.textContent).not.toContain(account);
+    expect(host.textContent).not.toContain('@owner');
   });
   await flush(() => release(Response.json({ account_id: account })));
   expect(list.mock.calls).toHaveLength(reads);
@@ -475,7 +477,7 @@ test.each([403, 503])('a refused exact retry (%s) keeps first unknown and latest
   await click(m.auth_members_retry_exact());
   expect(host.textContent).toContain(m.auth_members_unknown());
   expect(host.textContent).toContain(m.auth_members_return_refused());
-  if (status === 403) expect(host.textContent).not.toContain(member);
+  if (status === 403) expect(host.textContent).not.toContain('@member');
   expect(membership.readMembershipCommand()).toEqual(saved);
   expect(writes().filter((p) => p.endsWith('/approve'))).toHaveLength(1);
   expect(writes().filter((p) => p.endsWith('/execute'))).toHaveLength(2);
@@ -499,7 +501,7 @@ test('an original execution returning after private retirement keeps generic res
   await flush(() => release(Response.json({ accountId: member })));
   expect(host.textContent).toContain(m.auth_members_unknown());
   expect(host.textContent).toContain(m.auth_members_acknowledged());
-  expect(host.textContent).not.toContain(member);
+  expect(host.textContent).not.toContain('@member');
   expect(host.querySelector('#membership-confirmation')).toBeNull();
   expect(membership.readMembershipCommand()).toEqual(replacement);
   expect(requests).toHaveLength(reads);

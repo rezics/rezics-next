@@ -3,7 +3,7 @@ import { FolderPlus } from 'lucide-react';
 import { toast } from '@rezics/ui/toaster';
 import type { CollectionTarget } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { LikeAction } from '../threads/like-action';
@@ -243,15 +243,18 @@ function Choices({
     onNext: append,
     rowAttribute: 'data-list-id',
   });
-  const titles = new Set<string>();
-  const ambiguous = new Set([m.library_archive_recovery_untitled()]);
-  for (const { title } of page.destinations) {
-    if (titles.has(title)) ambiguous.add(title);
-    titles.add(title);
-  }
-  const ids = page.destinations.map((row) => row.id);
+  const peers = identityPeers(
+    page.destinations,
+    (row) => row.id,
+    (row) => [row.title, row.visibility],
+  );
   function identifier(list: List) {
-    return ambiguous.has(list.title) ? <bdi className="ms-1 text-xs">{shortenIdentifier(list.id, ids)}</bdi> : null;
+    const matches = peers.get(list.id);
+    return matches ? (
+      <bdi dir="ltr" className="ms-1 font-mono text-xs text-muted-foreground">
+        {shortenIdentifier(list.id, matches)}
+      </bdi>
+    ) : null;
   }
   const selected = page.destinations.find((row) => row === choice);
   return (

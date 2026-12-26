@@ -1,5 +1,5 @@
 import { showIssues } from '../../../kernel/fake/checkout';
-import { preparePurchasedReader, prepareSimilarPurchases } from './purchased-reader';
+import { preparePurchasedReader, prepareSimilarPurchases, compareSimilarPurchases } from './purchased-reader';
 import { editionText } from '../../content/editions/content-edition-fixtures';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -254,6 +254,7 @@ export const MixedAccessRecords: Story = {
 
 export const SimilarPurchases: Story = {
   beforeEach: prepareSimilarPurchases,
+  play: compareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/entitlements" />,
 };
 
