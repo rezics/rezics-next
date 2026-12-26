@@ -4490,7 +4490,7 @@ same Web response. An obsolete address redirects before the named
 read. The admitted named page and continuation still have their own
 native read and must match the Subject and Context of the Overview.
 Definition release lookup for page composition remains independent.
-[Subject view contract](../../subject-pages.md#views)
+[Subject view contract](../../catalogue/reading.md#views)
 
 B `mxfc6967-0278a619` ran five affected Web files at `13dfce6160353`.
 Thirty of 36 cases passed. The first successful Global subview

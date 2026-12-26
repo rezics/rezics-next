@@ -43,7 +43,7 @@ board destinations, page memberships with the existing cursor and link success t
 Known Global boards use the existing composer. Empty-Global-board discovery is absent: do not invent an endpoint
 or substitute Realm reviews for Global. Dependencies are Content's list/board APIs, Accounts membership pages and
 Semantic's canonical identity/Context metadata. Unbound Realm page producers remain closed under the
-[Context freeze](../subject-pages.md#realm-context). One focused outcome follows a known-board review through subject
+[Context freeze](../catalogue/context.md#realm-context). One focused outcome follows a known-board review through subject
 first/continuation pages to its thread, including a now-unreadable candidate and labelled Realm destination.
 
 **3. Visible citation, private current vote.** Clarify

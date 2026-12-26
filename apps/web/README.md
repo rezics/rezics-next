@@ -817,7 +817,7 @@ Scripted journeys live in explicitly named **Interaction** entries tagged `inter
 Theme and viewport changes preserve the current visit. Locale, entry, viewer, fixture or refreshed source changes
 start a fresh visit. Publication is independent of this source repair and the verifier's later manual checks.
 
-The composition and domain boundaries follow [Read a literary work](../../docs/subject-pages.md#read-a-literary-work)
+The composition and domain boundaries follow [Read a literary work](../../docs/catalogue/books.md#read-a-literary-work)
 and [Subject pages, relations, editions and credits](../../docs/areas/web.capabilities.md#subject-pages-relations-editions-and-credits).
 
 Canonical entries for published Book examples
@@ -3707,7 +3707,7 @@ and acquire fresh authority when followed. Graph exploration remains unavailable
 a Context selector; qualifiers remain on the native relation streams. Imports source gaps and unresolved endpoints
 keep their exact producer identities.
 
-The [Subject owner contract](../../docs/subject-pages.md#mounted-cross-media-visits) defines caps, disclosure,
+The [Subject owner contract](../../docs/catalogue/connections.md#mounted-cross-media-visits) defines caps, disclosure,
 return navigation and the final native capture. Focused boundary tests live in `tests/subject-connections.test.ts`;
 they are response-double coverage, not a native execution claim. Native `tests/native/cross-media-pages.test.ts`
 requires a retained mounted stack and authentic selected full-graph seed via `REZICS_CROSS_MEDIA_VISIT`; it creates

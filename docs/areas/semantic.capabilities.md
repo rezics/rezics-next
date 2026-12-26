@@ -218,7 +218,7 @@ For [AI models](../../packages/definitions/README.md#ai-models), an editor recor
 dated snapshot with cited links. An acceptor adopts each relationship. An anonymous reader can then open
 the exact snapshot through the family and model. A same-named application fails as a model target. The
 [native fixture](../../services/kernel/test/semantic/software-release.test.ts) exercises those paths.
-The [creation matrix](../catalogue-editing.md#creation-regression-matrix) owns the localized shortcuts
+The [creation matrix](../catalogue/create.md#creation-regression-matrix) owns the localized shortcuts
 and exact-target review. [Conversation](../conversations.md) owns how a message identifies its model.
 
 For [benchmarks](../../packages/definitions/README.md#benchmarks), a reader can follow the exact

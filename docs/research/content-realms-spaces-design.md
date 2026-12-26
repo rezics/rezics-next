@@ -76,7 +76,7 @@ Community HTTP/DTO/header authority is
    ([Semantic](../../services/kernel/src/semantic/README.md#request-authorization)); decisions live on the subject
    route in `acceptance_current`/`adoption`, with Global inheritance and asynchronous `semantic_links` projection
    in `semantic/links.ts`. **Gaps:** no publication controls; `SpacePage` links ordinary Global subject URLs and
-   `space.ts` reads summaries without Context. The already-owned [Realm page contract](../subject-pages.md#realm-context)
+   `space.ts` reads summaries without Context. The already-owned [Realm page contract](../catalogue/context.md#realm-context)
    specifies `POST /v1/pages:read` Realm selection, current publication/ban revalidation and truthful Global fallback;
    `presentation/reads.ts` has no Realm binding yet. Reuse that implementation work, including its frozen outcomes.
 6. **Member/moderator → leave or ban.** `DELETE .../membership` returns a leave workflow keyed by the current

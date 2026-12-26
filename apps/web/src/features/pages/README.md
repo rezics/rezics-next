@@ -383,7 +383,7 @@ The connected Current Reading stories cover anonymous/member/writer, admitted ac
 changed current scale, retired/merged original target and concealed context through the native client and this seam.
 Browser review at 390px/1280px, light/dark, keyboard open/action/return remains for the controller's browser check. All eight
 locales share the same layout and localized historical provenance labels; continuation/retry, disclosure and media
-controls retain wrapping. See [Subject pages](../../../../../docs/subject-pages.md#overview).
+controls retain wrapping. See [Subject pages](../../../../../docs/catalogue/overview.md#overview).
 
 ## Recording reader
 
@@ -391,7 +391,7 @@ On a Subject page, keep recording values, credit qualifiers and related destinat
 Use the shared credit labels, show the role first and keep a distinct credited name. Preserve the order
 that distinguishes repeated credits. Album and edition entries use their own disclosed role targets.
 An unavailable label carries no link. Keep native wording and order available in the recording inspector.
-Use the [shared Sources section](../../../../../docs/subject-pages.md#selected-fact-sources) for notes,
+Use the [shared Sources section](../../../../../docs/catalogue/sources.md#selected-fact-sources) for notes,
 evidence and verification. A return to a recording statement locates its row without opening an inspector.
 
 In the standalone Recording reader, keep one inspector immediately after the selected statement’s Evidence
@@ -604,7 +604,7 @@ membership, publication or access authority; the destination performs its ordina
 
 ## Reading-first Overview
 
-The [Subject page owner](../../../../../docs/subject-pages.md#reading-first-overview) defines the shared policy.
+The [Subject page owner](../../../../../docs/catalogue/overview.md#reading-first-overview) defines the shared policy.
 `SubjectDetailLead` shares the cover, identity, description and action layout across ordinary Subject pages.
 `GameLeadLayout` gives landscape media more space. `SubjectDetailTabs` keeps the identity and visited panels
 mounted. TanStack Query loads the selected view using its native request and reader scope. A failed background
@@ -620,7 +620,7 @@ To add reviews to a Subject type, place the existing [`ReviewList`](./overview.t
 The [composition adapter](./subject-community-view.tsx) binds that node's projected request and destination to
 [`ReviewSection`](./review-section.tsx). The same component serves `placement="overview"` and `placement="page"`.
 Use the [routed examples](../../stories/community/reviews/review-section.stories.tsx) to compare a guest
-on a Game with a member reading a Book. The [product contract](../../../../../docs/subject-pages.md#browse-and-narrow-reviews)
+on a Game with a member reading a Book. The [product contract](../../../../../docs/catalogue/community.md#browse-and-narrow-reviews)
 owns what appears and what survives a change.
 
 - The [community window](./subject-community-window.ts) binds reader, occurrence, return address and native cursor.
@@ -655,7 +655,7 @@ to the first page with the same filters on continuation. Keep the Global chart i
 On Back from a review in either Overview or Reviews, restore the matching row's title or untitled link.
 If it disappeared or became ambiguous, return to the section heading.
 
-The [score comparison](../../../../../docs/subject-pages.md#scores-on-pages) reads the standard Work
+The [score comparison](../../../../../docs/catalogue/scores.md#scores-on-pages) reads the standard Work
 question for Global, the configured media Realm and up to three admitted Realm choices. A selected
 figure owns its own distribution. Expanded comparison and personal controls retain their existing providers.
 
@@ -694,7 +694,7 @@ Keep recovery for a failed document read even when a short description is availa
 
 The synopsis picker names the language when the reader can switch languages. It numbers only competing
 versions in the same language. All displayed versions have already passed the same rank selection. Keep the
-selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/subject-pages.md#selected-fact-sources).
+selected citations and exact return bound to that document in the [Sources footer](../../../../../docs/catalogue/sources.md#selected-fact-sources).
 The mounted passage owns disclosure. Its footnote list moves into Notes with the same targets and return focus.
 The general Sources link opens a separate reader. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
 switches between English and Japanese and follows the evidence address.

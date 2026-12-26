@@ -118,12 +118,12 @@ recipe, event, application or model. Reference groups identify the edition and l
 
 ## Subject reading and citations
 
-[Review summaries](../../docs/subject-pages.md#editorial-review-summaries) belong to the Content
+[Review summaries](../../docs/catalogue/community.md#editorial-review-summaries) belong to the Content
 review place and are independent of the Subject Type.
 
 Release 1.0.31 adds `rezics:aboutPost` to Book works and editions, creative work series, launch works
 and software applications. Its monolingual text is the exact path `/posts/{postId}/revisions/{revisionId}`
-with a canonical article language. [Long introductions](../../docs/subject-pages.md#long-introductions)
+with a canonical article language. [Long introductions](../../docs/catalogue/text.md#long-introductions)
 require an existing Subject and a reviewed selection. The path carries no host, display locale or visit state.
 
 Release 1.0.28 adds three independent authored documents to the profiles that admit further reading.
@@ -891,7 +891,7 @@ and `schema:license` require a `schema:url` reference. A licence page, a rights 
 An encoding format qualifier can identify the format at one location. Search uses the selected facts
 on that Subject. No rights propagate from another revision, a package, a preview or a linked file.
 Use existing cover, gallery image and video statements for previews with their own sources and credits.
-See [editing](../../docs/catalogue-editing.md#assets-and-packages) and
+See [editing](../../docs/catalogue/create.md#assets-and-packages) and
 [agent discovery](../../examples/assets/README.md) for the end-to-end example.
 
 ### Technical asset facts

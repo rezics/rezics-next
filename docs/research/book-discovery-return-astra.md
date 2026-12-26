@@ -25,7 +25,7 @@ upper two-column region until the tabs take over. At 390 px, cover, title/byline
 Library state and Collection controls. At `1165b3679a247` each control measured 366 × 44 px on the phone and
 245.75 × 44 px on the 1440 px desktop. The phone Collection drawer returned focus on Escape. Below the tabs the
 overview showed the first author, related works, ratings and community reviews. The Atlas fixture at
-`dad75d0e4d0f4` showed ten opening reviews at both widths. [Subject layout](../subject-pages.md#reading-first-overview)
+`dad75d0e4d0f4` showed ten opening reviews at both widths. [Subject layout](../catalogue/overview.md#reading-first-overview)
 · [Mounted fixture matrix](../development/detail-page-story-acceptance.md#book)
 
 Match the reference at first load, then activate the actual control. The first review page and the expanded review

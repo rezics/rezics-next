@@ -131,7 +131,7 @@ Do not silently change command replay behavior based on this fixture.
 
 - **Membership, adoption and editorial choice.** A [Realm follow](../../services/kernel/src/community/README.md#realm-participation-and-following)
   does not establish membership. A [publication](../../services/kernel/src/community/README.md#related-realms-and-subject-discussion-sources)
-  does not transfer editorial authority. A [Context](../subject-pages.md#realm-context) selects what to show.
+  does not transfer editorial authority. A [Context](../catalogue/context.md#realm-context) selects what to show.
   Preserve those distinctions when the community, language or user changes.
 - **Effective selection and editorial history.** A probe of [two Semantic read paths](../../services/kernel/src/semantic/slots.ts)
   used pinned function bodies with in-memory inputs. After local rejection, the display path retained

@@ -125,7 +125,8 @@ Retry a failed move from the still visible page. A refused read retires its priv
 
 Review or undo a page's edits before moving. A confirmed change updates the marks on the same page.
 Catalogue membership is bounded by the installed 20-row work-parts page (`MEMBERSHIP_PAGE_CAP`).
-[Subject pages](../subject-pages.md) define no separate association byte cap.
+The [screen reader](../catalogue/screen.md#screen-episode-reader-cost) caps retained data at 1 MiB.
+The native association response has no separate byte ceiling.
 
 Decision: call the installed progress client methods directly and admit each HTTP 200 body as one closed native
 response before projection: revision is bounded, rows preserve exact supplied order and admitted redactions keep

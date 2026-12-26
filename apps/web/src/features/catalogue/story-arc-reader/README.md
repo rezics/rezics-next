@@ -3,7 +3,7 @@
 The ordinary Subject overview offers this public reader for `wd:Q2620972` and for works whose current
 composition discloses `rezics:storyArc` slots. It complements the existing narrative Summary and Details;
 those components retain document language, partial precision, source association and spoiler controls.
-The [Subject owner](../../../../../../docs/subject-pages.md#read-a-story-arc) owns composition;
+The [Subject owner](../../../../../../docs/catalogue/book-editing.md#read-a-story-arc) owns composition;
 [native relations](../../../../../../services/kernel/src/semantic/README.md#relations) own stream meaning,
 ordered slots, qualifiers, disclosure, freshness and opaque continuation.
 

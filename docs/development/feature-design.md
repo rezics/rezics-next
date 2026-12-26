@@ -67,7 +67,7 @@ return to see which parts belong together. A component can own a complete sectio
 | --- | --- |
 | A standard control or reusable arrangement works the same with different data | Extend the installed `@rezics/ui` component. Keep markup, keyboard behavior, accessible names, focus and adaptation to available space together. Accept labels, values, links and events from the caller. |
 | Several features make the same product decision | Use the shared product component. For example, [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) combines the menu with the available commands for a disclosed resource on [feed cards](../../apps/web/src/features/feed/thread-card-menu.tsx) and [Subject pages](../../apps/web/src/features/pages/subject-reactions-view.tsx). |
-| The interaction depends on what the records mean | Keep the composition with that feature, even when several types or pages use it. [ReviewSection](../../apps/web/src/features/pages/review-section.tsx) owns how the public distribution, themes, summary, invitation and list fit together. A page requests one [ReviewList](../subject-pages.md#browse-and-narrow-reviews). |
+| The interaction depends on what the records mean | Keep the composition with that feature, even when several types or pages use it. [ReviewSection](../../apps/web/src/features/pages/review-section.tsx) owns how the public distribution, themes, summary, invitation and list fit together. A page requests one [ReviewList](../catalogue/community.md#browse-and-narrow-reviews). |
 | A change affects which data can be read, written, shared or restored | The application route selects the visit and return address. The resource owner supplies permitted reads and commands for that identity. Bind them to the component through existing providers or typed inputs. Check authority again at execution. |
 
 For a [discussion](../../apps/web/src/threads/README.md#post-reading-rhythm), use the whole reading
@@ -376,11 +376,11 @@ check can still contribute one item to another component. Avoid a second section
 Group facts with the content they describe. Place a count or state beside an action when it describes that
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
 from public totals. Keep the numeric score and its maximum in the question’s display units, including
-when [stars select a work rating](../subject-pages.md#scores-on-pages).
+when [stars select a work rating](../catalogue/scores.md#scores-on-pages).
 Give supporting details a destination or disclosure only when readers need them.
 
 Keep reading, verification and contribution distinct. Give a reader the value and the context needed to
-understand it. Collect supporting material in the page’s shared [Sources section](../subject-pages.md#selected-fact-sources).
+understand it. Collect supporting material in the page’s shared [Sources section](../catalogue/sources.md#selected-fact-sources).
 Reserve inline markers for a specific note or a citation to the displayed prose. Avoid repeating reference
 counts, inspection controls or edit links on every row, including icon-only versions. Put comparison and
 correction where readers examine the evidence. Offer contributions through the resource’s own tools.
