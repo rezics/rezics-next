@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Saves } from '../src/saves.ts';
 import { InstalledStore } from '../src/installed.ts';
 import { restoreDirectory, restoreStage, type SaveRestoreJournal } from '../src/save-restore-journal.ts';
+import { hashSaveTree } from '../src/save-tree.ts';
 import { minecraftWorldRoot } from '../src/saved-worlds.ts';
 import { fileInfo, writeJson } from '../src/storage.ts';
 
@@ -21,23 +22,6 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { force: true, recursive: true })));
 });
 
-test('recovers an interrupted save restore with one displaced root', async () => {
-  const folder = await fixture();
-  const target = join(folder, 'live-save');
-  const stage = restoreStage(target, randomUUID(), 0);
-  await mkdir(join(stage, 'previous'), { recursive: true });
-  await mkdir(target);
-  await writeFile(join(target, 'data'), 'snapshot that was being restored');
-  await writeFile(join(stage, 'previous', 'data'), 'live save before restore');
-  await writeFile(
-    join(folder, 'restore-journal.json'),
-    JSON.stringify({ phase: 'moving', items: [{ rootId: 'one', stage, target, existed: true }] }),
-  );
-  await new Saves(folder, async () => [{ id: 'one', path: target }]).recover();
-  expect(await readFile(join(target, 'data'), 'utf8')).toBe('live save before restore');
-  await expect(readFile(join(folder, 'restore-journal.json'))).rejects.toThrow();
-});
-
 test('validates all journal paths before recovering any root', async () => {
   const folder = await fixture();
   const operation = randomUUID();
@@ -46,26 +30,42 @@ test('validates all journal paths before recovering any root', async () => {
   const unowned = join(folder, 'unrelated');
   const stage = restoreStage(first, operation, 0);
   const log = join(folder, 'restore-journal.json');
-  await mkdir(join(stage, 'previous'), { recursive: true });
+  await mkdir(join(stage, 'next'), { recursive: true });
   await Promise.all([mkdir(first), mkdir(second), mkdir(unowned)]);
   await writeFile(join(first, 'current'), 'keep until the operation can be verified');
-  await writeFile(join(stage, 'previous', 'current'), 'recoverable original');
+  await writeFile(join(stage, 'next', 'current'), 'interrupted copy');
+  const staged = {
+    rootId: 'one',
+    target: first,
+    before: await restoreDirectory(first),
+    parent: await restoreDirectory(folder),
+    stagingDirectory: await restoreDirectory(stage),
+  };
   await writeFile(join(unowned, 'current'), 'unrelated');
   const saves = new Saves(folder, async () => [
     { id: 'one', path: first },
     { id: 'two', path: second },
   ]);
   for (const item of [
-    { rootId: 'two', target: unowned, stage: restoreStage(unowned, operation, 1), existed: false },
-    { rootId: 'two', target: second, stage: unowned, existed: false },
+    { rootId: 'two', target: unowned, before: null },
+    { rootId: 'two', target: second, before: null, stage: unowned },
   ]) {
-    await writeJson(log, { phase: 'moving', items: [{ rootId: 'one', target: first, stage, existed: true }, item] });
+    await writeJson(log, {
+      version: 3,
+      operation,
+      phase: 'staging',
+      items: [staged, item],
+    });
     await expect(saves.recoverRestore()).rejects.toThrow('could not be verified');
     expect(await readFile(join(first, 'current'), 'utf8')).toBe('keep until the operation can be verified');
-    expect(await readFile(join(stage, 'previous', 'current'), 'utf8')).toBe('recoverable original');
+    expect(await readFile(join(stage, 'next', 'current'), 'utf8')).toBe('interrupted copy');
     expect(await readFile(join(unowned, 'current'), 'utf8')).toBe('unrelated');
     expect(await fileInfo(log)).toBeDefined();
   }
+  await writeJson(log, { version: 3, operation, phase: 'staging', items: [staged] });
+  await saves.recoverRestore();
+  expect(await readFile(join(stage + '.preserved', 'next', 'current'), 'utf8')).toBe('interrupted copy');
+  expect(await fileInfo(log)).toBeUndefined();
 });
 
 test('preserves a replaced world, then rolls back the original interrupted publication on retry', async () => {
@@ -84,14 +84,16 @@ test('preserves a replaced world, then rolls back the original interrupted publi
   await writeFile(join(stage, 'next', 'level.dat'), 'staged restoration');
   const incoming = await restoreDirectory(join(stage, 'next'));
   const parent = await restoreDirectory(worlds);
-  if (!incoming || !parent) throw new Error('The restore fixture directories were not created.');
+  const stagingDirectory = await restoreDirectory(stage);
+  const incomingSha256 = (await hashSaveTree(join(stage, 'next'))).sha256;
+  if (!incoming || !parent || !stagingDirectory) throw new Error('The restore fixture directories were not created.');
   const log = join(folder, 'restore-journal.json');
   await writeJson(log, {
-    version: 2,
+    version: 3,
     operation,
     phase: 'moving',
     selection,
-    items: [{ rootId: 'world', target, before: null, incoming, parent }],
+    items: [{ rootId: 'world', target, before: null, incoming, parent, stagingDirectory, incomingSha256 }],
   } satisfies SaveRestoreJournal);
   await rename(join(stage, 'next'), target);
   await rename(target, displaced);

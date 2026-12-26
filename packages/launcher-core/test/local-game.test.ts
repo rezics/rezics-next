@@ -315,7 +315,7 @@ test('a pending restore must recover against the previous save location before a
     writeFile(
       journal,
       JSON.stringify({
-        version: 2,
+        version: 3,
         operation,
         phase: 'staging',
         items: [{ rootId: 'local', target, before: null }],

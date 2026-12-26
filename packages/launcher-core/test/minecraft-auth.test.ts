@@ -222,7 +222,13 @@ test('sign-in during a protected store outage stays session-only through selecti
 test('invalid protected envelopes and unsupported account records never become writable empty stores', async () => {
   await temporaryAuth(async (file) => {
     const service = provider();
+    const entry = { profile: service.one, token: 'synthetic-grant', expiresAt: Date.now() + 60_000 };
+    const unsupported = [
+      { clientId: 'test-app', ...entry },
+      { version: 2, clientId: 'test-app', activeId: service.one.id, profiles: [entry, { profile: service.one }] },
+    ];
     for (const contents of [
+      ...unsupported.map((value) => JSON.stringify({ encrypted: protectedFixture.encrypt(JSON.stringify(value)) })),
       '{malformed',
       '{}',
       '{"encrypted":""}',
@@ -396,15 +402,21 @@ test('uses the configured application, checks Java entitlement, and stores only 
   }
 });
 
-test('migrates a protected legacy account, selects exact profiles and permits an unexpired cache offline', async () => {
+test('selects exact profiles and permits an unexpired protected cache offline', async () => {
   await temporaryAuth(async (file) => {
     const service = provider();
     await stored(file, {
+      version: 2,
       clientId: 'test-app',
-      profile: service.one,
-      token: 'cached-secret:primary',
-      refresh: 'refresh-secret:primary',
-      expiresAt: Date.now() + 20_000,
+      activeId: service.one.id,
+      profiles: [
+        {
+          profile: service.one,
+          token: 'cached-secret:primary',
+          refresh: 'refresh-secret:primary',
+          expiresAt: Date.now() + 20_000,
+        },
+      ],
     });
     const auth = new MinecraftAuth('test-app', file, protectedFixture, service.fetch);
     const initial = await auth.accounts();
@@ -413,13 +425,6 @@ test('migrates a protected legacy account, selects exact profiles and permits an
       profiles: [{ ...service.one, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) }],
       persistent: true,
     });
-    const encrypted = JSON.parse(await readFile(file, 'utf8'));
-    expect(Object.keys(encrypted)).toEqual(['encrypted']);
-    expect(JSON.parse(protectedFixture.decrypt(encrypted.encrypted))).toMatchObject({
-      version: 2,
-      activeId: 'primary',
-    });
-
     await auth.begin();
     expect(auth.readSignIn()).toEqual({
       state: 'waiting',
@@ -476,6 +481,9 @@ test('migrates a protected legacy account, selects exact profiles and permits an
       { ...service.two, kind: 'microsoft', state: 'needs-sign-in' },
     ]);
     await expect(changedApp.launchCredentials(service.two.id)).rejects.toThrow('expired');
+    const original = await readFile(file, 'utf8');
+    expect((await changedApp.forget(service.two.id)).persistent).toBe(false);
+    expect(await readFile(file, 'utf8')).toBe(original);
     expect(service.calls).toHaveLength(before);
 
     service.override();
@@ -597,11 +605,17 @@ test('forgetting a profile aborts its online refresh and prevents its return to 
   await temporaryAuth(async (file) => {
     const service = provider();
     await stored(file, {
+      version: 2,
       clientId: 'test-app',
-      profile: service.one,
-      token: 'expired-secret:primary',
-      refresh: 'refresh-secret:primary',
-      expiresAt: Date.now() - 1,
+      activeId: service.one.id,
+      profiles: [
+        {
+          profile: service.one,
+          token: 'expired-secret:primary',
+          refresh: 'refresh-secret:primary',
+          expiresAt: Date.now() - 1,
+        },
+      ],
     });
     const entered = Promise.withResolvers<void>();
     service.override((route, request) =>

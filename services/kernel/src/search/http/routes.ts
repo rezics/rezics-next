@@ -63,12 +63,7 @@ import { admitAnonymousGroups, admitGroup, PlatformClosedError } from '../../acc
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { OpenAPIV3 } from 'openapi-types';
-import {
-  checkSearchFields,
-  searchRequestBody,
-  searchRequestSchema,
-  type SearchRequestFields,
-} from './search-request.ts';
+import { searchRequest, type SearchRequestFields } from './search-request.ts';
 import type { FacetRequest } from '../facets.ts';
 import { systemClock, type KernelClock } from '../../clock.ts';
 import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
@@ -163,6 +158,7 @@ export function searchRoutes<App>(
     tokens?: KeyRing;
   },
 ) {
+  const { searchRequestBody, searchRequestSchema, checkSearchFields } = searchRequest();
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';
   let actionCatalogueApp: Parameters<typeof actionCatalogue>[0] | undefined;

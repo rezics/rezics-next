@@ -186,8 +186,6 @@ test.skipIf(process.platform === 'win32')(
     const instance = await launcher.importInstance({ kind: 'local', name: 'Game without saves', executable });
     const home = join(dataDir, 'instances', instance.id);
     const statusPath = join(home, 'backup-failure.json');
-    const legacy = JSON.stringify({ message: 'No save folder is available for this instance.' });
-    await writeFile(statusPath, legacy);
     expect(await launcher.automaticBackupStatus(instance.id)).toEqual({ state: 'idle' });
 
     await launcher.launch(instance.id);
@@ -198,7 +196,7 @@ test.skipIf(process.platform === 'win32')(
     expect(await readdir(home)).not.toContain('snapshots');
     await expect(launcher.retryAutomaticBackup(instance.id)).rejects.toThrow('No save folder is available');
     await expect(launcher.createSnapshot(instance.id)).rejects.toThrow('No save folder is available');
-    expect(await readFile(statusPath, 'utf8')).toBe(legacy);
+    await expect(readFile(statusPath)).rejects.toMatchObject({ code: 'ENOENT' });
 
     await mkdir(saves);
     await writeFile(join(saves, 'slot'), 'first save');

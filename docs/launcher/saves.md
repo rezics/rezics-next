@@ -48,8 +48,7 @@ backup while it runs and provides a retry in Save history if it fails. Manual ba
 automatic result in place. Play remains available when snapshot storage is obstructed. Launcher recovers
 live restore transactions before starting the game.
 When none of the instance's save folders exists yet, the automatic backup creates no checkpoint. A previous
-storage or read failure remains visible until an automatic backup succeeds. Older records that reported the
-missing-folder message as an automatic failure are read without that warning. An explicit backup or retry
+storage or read failure remains visible until an automatic backup succeeds. An explicit backup or retry
 still reports when it cannot find a save folder. Ludusavi also skips planning a backup when its scan finds
 nothing to process. [Ludusavi backup planning](https://github.com/mtkennerly/ludusavi/blob/c4c2ca9943e841a7c052a59e9757535e77e80e0a/src/scan/layout.rs#L1041-L1059)
 The Host CLI reads automatic backup status for a batch of installed games. A row can report idle, running,
@@ -129,10 +128,10 @@ copies of the live saves, the instance's `restore-journal.json`, the backup hist
 retry when the conflicting changes have been identified, saved separately and resolved. Do not delete
 the journal to dismiss a warning. A changed or incomplete receipt may require manual recovery.
 
-Older journals can lack content digests. When recovery can restore the original locations but cannot
-verify the contents left in staging, it retains those files in a sibling folder ending in
-`.preserved`. An incomplete copy interrupted before its digest was recorded can also leave this
-folder. Inspect it for newer saves before deciding what to keep. The
+Launcher only recovers a version 3 journal. If the journal format is unsupported, Launcher leaves the
+journal and every copy in place for manual recovery. An incomplete copy interrupted before its digest
+was recorded can leave a sibling folder ending in `.preserved`. Inspect that folder for newer saves
+before deciding what to keep. The
 [recovery tests](../../packages/launcher-core/test/save-recovery.test.ts) exercise interrupted
 publication, changed files, multiple save roots and safe retries.
 
