@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../catalogue/statement-reference-groups';
 import { ImportBatchItem, ImportBatchList } from './batch-list';
@@ -158,7 +160,7 @@ export function ProviderStatement({
               <p>
                 {m.candidate_rank({}, o)}: {rank}
               </p>
-              <p className="select-all break-all font-mono text-xs">{statement.id}</p>
+              <ResourceIdentifier full label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
               {[statement, ...statement.qualifiers].map((snak, index) =>
                 snak.property.data_type === 'time' && snak.value.type === 'value' ? (
                   <div key={index}>
@@ -184,7 +186,7 @@ export function ProviderStatement({
             <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
               {m.candidate_rank({}, o)}: {rank}
             </NativeDisclosureSummary>
-            <p className="select-all break-all font-mono">{statement.id}</p>
+            <ResourceIdentifier full label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
           </details>
         </>
       )}
@@ -200,29 +202,30 @@ function ProviderProvenance({ row, locale }: { row: ProviderDecisionRow; locale:
       <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
         {m.candidate_provenance({}, o)}
         {source && 'source' in source && (
-          <span className="ms-2 text-xs text-muted-foreground">
-            {source.external_id} · {source.record_revision} · {source.converter_revision}
-          </span>
+          <span className="ms-2 text-xs text-muted-foreground">{shortenIdentifier(source.external_id)}</span>
         )}
       </NativeDisclosureSummary>
       {source && 'source' in source && (
-        <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm wrap-anywhere [&_dt]:text-muted-foreground">
-          <dt>{m.prq_source({}, o)}</dt>
-          <dd>{source.source}</dd>
-          <dt>{m.prq_record({}, o)}</dt>
-          <dd className="break-words">{source.external_id}</dd>
-          <dt>{m.prq_revision({}, o)}</dt>
-          <dd className="break-words">{source.record_revision}</dd>
-          <dt>{m.prq_converter({}, o)}</dt>
-          <dd className="break-words">{source.converter_revision}</dd>
-          <dt>{m.source_observation_digest({}, o)}</dt>
-          <dd className="select-all font-mono text-xs break-all">{source.digest}</dd>
+        <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">{m.prq_source({}, o)}</dt>
+            <dd>{source.source}</dd>
+          </div>
+          <IdentifierDetail label={m.prq_record({}, o)} value={source.external_id} locale={locale} />
+          <IdentifierDetail label={m.prq_revision({}, o)} value={source.record_revision} locale={locale} />
+          <IdentifierDetail label={m.prq_converter({}, o)} value={source.converter_revision} locale={locale} />
+          <IdentifierDetail label={m.source_observation_digest({}, o)} value={source.digest} locale={locale} />
         </dl>
       )}
-      <p className="mt-2 text-muted-foreground">{m.prq_identifiers({}, o)}</p>
-      <p className="break-all">
-        {row.subject} · {row.candidate.id} · {row.candidate.statement.property.id}
-      </p>
+      <dl className="mt-2 grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-2">
+        <IdentifierDetail label={m.draft_preview_subject_id({}, o)} value={row.subject} locale={locale} />
+        <IdentifierDetail label={m.prq_suggestion({}, o)} value={row.candidate.id} locale={locale} />
+        <IdentifierDetail
+          label={m.ctx_reader_property_key({}, o)}
+          value={row.candidate.statement.property.id}
+          locale={locale}
+        />
+      </dl>
     </details>
   );
 }

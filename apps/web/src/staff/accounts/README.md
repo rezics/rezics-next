@@ -4,8 +4,8 @@ Open User accounts from Staff. In the shared header, enter an exact handle, @han
 keeps this selection for Back and refresh. A bare routed ID selects that ID. Prefix a UUID-shaped handle
 with @ to look it up as a handle. A current native former-handle forward opens the current account.
 Remove the account scope to search REZICS for a display name. The header discards a private draft
-when moving to public search or report lookup. Expand the short ID to check the full account reference
-or copy it directly. Browser Back from a tool can return focus to the same action only for the same
+when moving to public search or report lookup. Focus a short reference to see the full account ID or select it to copy.
+An exact-ID visit keeps the selected account on the page and the search field ready for another lookup. Browser Back from a tool can return focus to the same action only for the same
 reader and target. An explicit return from account access or deletion progress uses the immutable ID.
 The Public profile heading and its links lead to ordinary visitor views.
 

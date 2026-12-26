@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { CreativeTool, WorkspaceKey, Instance, WorkbenchContribution } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from '@rezics/ui/shadcn/command';
@@ -47,13 +48,29 @@ function index(entry: Entry) {
 }
 
 function commandEntries(commands: readonly WorkbenchContribution[], game?: Instance) {
+  const titles = identityPeers(
+    commands,
+    (row) => row.id,
+    (row) => [row.title],
+  );
+  const peers = identityPeers(
+    commands,
+    (row) => row.id,
+    (row) => [row.title, row.extension],
+  );
   return commands.map((command) =>
     index({
       kind: 'Command',
       key: 'command/' + (game?.id ?? '') + '/' + command.id,
       title: command.title,
-      detail: command.id + ' · ' + (game ? 'Game · ' + game.name : 'Library'),
-      keywords: command.extension,
+      detail: [
+        game ? 'Game · ' + game.name : 'Library',
+        titles.has(command.id) && command.extension,
+        peers.has(command.id) && shortenIdentifier(command.id, peers.get(command.id)),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      keywords: command.extension + ' ' + command.id,
       target: { command, game },
     }),
   );

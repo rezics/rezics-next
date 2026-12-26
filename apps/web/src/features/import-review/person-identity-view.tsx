@@ -1,3 +1,7 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { SubjectField } from '../../subject/choice-field';
+import { pastedReference } from '../../subject/pasted-reference';
 import { ImportComparison, ImportComparisonSide } from './comparison';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useId, useRef, useState } from 'react';
@@ -9,6 +13,7 @@ import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { ProviderStatement, providerOutcomeText } from './provider-review-actions-view';
+import { providerSourceLabel } from './provider-context-choice';
 import { useProviderVisit } from './provider-visit';
 import type {
   PersonComparison,
@@ -18,6 +23,52 @@ import type {
   PersonReviewTransport,
   PersonReviewPair,
 } from './person-identity';
+
+function OriginalPerson({ name, disabled, onChange }: { name: string; disabled: boolean; onChange: () => void }) {
+  const [direct, setDirect] = useState(false);
+  const [address, setAddress] = useState('');
+  const id = useId();
+  const label = m.person_review_original();
+  return (
+    <div className="min-w-0">
+      {direct ? (
+        <Field>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Input
+            id={id}
+            name={name}
+            value={address}
+            required
+            disabled={disabled}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={2048}
+            placeholder={m.library_copy_link()}
+            onChange={(event) => setAddress(pastedReference(event.currentTarget.value, 'subject'))}
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+          />
+        </Field>
+      ) : (
+        <SubjectField label={label} name={name} type="schema:Person" disabled={disabled} onSelect={onChange} />
+      )}
+      <Button
+        className="ui-control-sm"
+        type="button"
+        variant="link"
+        size="sm"
+        disabled={disabled}
+        onClick={() => {
+          setAddress('');
+          setDirect(!direct);
+          onChange();
+        }}
+      >
+        {direct ? m.classification_search() : m.presentation_preview_exact()}
+      </Button>
+    </div>
+  );
+}
 
 /** A deliberate identity action has separate consent and never accepts or adopts catalogue statements. */
 export function ProviderPersonReview({
@@ -42,6 +93,8 @@ export function ProviderPersonReview({
   const [busy, setBusy] = useState(false);
   const held = useRef(false);
   const generation = useRef(0);
+  const comparisonArea = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const o = { locale: locale as never };
   // Uncertain delivery retains the original body, endpoints, key and transport until exact replay resolves it.
   const uncertain = !!intent && (!result || (!result.ok && result.reason === 'unavailable'));
@@ -61,9 +114,9 @@ export function ProviderPersonReview({
     held.current = true;
     setBusy(true);
     try {
-      const next = await transport.merge(structuredClone(command)).catch(() =>
-        ({ ok: false, reason: 'unavailable' }) as const,
-      );
+      const next = await transport
+        .merge(structuredClone(command))
+        .catch(() => ({ ok: false, reason: 'unavailable' }) as const);
       if (visit.live()) {
         setResult(next);
         if (!next.ok && next.reason !== 'unavailable') {
@@ -77,15 +130,14 @@ export function ProviderPersonReview({
     }
   }
   return (
-    <section
-      className="w-full min-w-0 space-y-4 wrap-anywhere"
-      aria-labelledby={`${id}-title`}
-    >
+    <section className="w-full min-w-0 space-y-4 wrap-anywhere" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-xl font-semibold">
         {m.person_review_title({}, o)}
       </h2>
       <p className="max-w-prose text-sm text-muted-foreground">{m.person_review_help({}, o)}</p>
       <form
+        ref={form}
+        hidden={comparison?.ok === true}
         onSubmit={async (event) => {
           event.preventDefault();
           if (!visit.live() || held.current || locked) return;
@@ -110,7 +162,10 @@ export function ProviderPersonReview({
           setIntent(undefined);
           try {
             const next = await transport.compare(pair);
-            if (visit.live() && version === generation.current) setComparison(next);
+            if (visit.live() && version === generation.current) {
+              setComparison(next);
+              if (next.ok) requestAnimationFrame(() => comparisonArea.current?.focus());
+            }
           } catch {
             if (visit.live() && version === generation.current) setComparison({ ok: false, reason: 'unavailable' });
           } finally {
@@ -123,9 +178,7 @@ export function ProviderPersonReview({
           <div className="grid gap-6 md:grid-cols-2">
             {(['bangumi', 'vndb'] as const).map((source) => (
               <fieldset key={source} className="min-w-0 space-y-3">
-                <legend className="font-semibold">
-                  {source === 'bangumi' ? 'Bangumi · wdt:P6298' : 'VNDB · wdt:P3180'}
-                </legend>
+                <legend className="font-semibold">{providerSourceLabel(source)}</legend>
                 <Field>
                   <FieldLabel htmlFor={`${id}-${source}-source`}>{m.person_review_claim_source({}, o)}</FieldLabel>
                   <SharedSelect.Select
@@ -133,8 +186,8 @@ export function ProviderPersonReview({
                     onValueChange={changed}
                     defaultValue={`${source}_cross_media`}
                     items={[
-                      { value: `${source}_cross_media`, label: `${source}_cross_media` },
-                      { value: source, label: source },
+                      { value: `${source}_cross_media`, label: m.person_review_cross_media({}, o) },
+                      { value: source, label: providerSourceLabel(source) },
                     ]}
                   >
                     <SharedSelect.SelectTrigger id={`${id}-${source}-source`} className="w-full">
@@ -143,24 +196,14 @@ export function ProviderPersonReview({
                     <SharedSelect.SelectContent>
                       <SharedSelect.SelectGroup>
                         <SharedSelect.SelectItem value={`${source}_cross_media`}>
-                          {source}_cross_media
+                          {m.person_review_cross_media({}, o)}
                         </SharedSelect.SelectItem>
-                        <SharedSelect.SelectItem value={source}>{source}</SharedSelect.SelectItem>
+                        <SharedSelect.SelectItem value={source}>{providerSourceLabel(source)}</SharedSelect.SelectItem>
                       </SharedSelect.SelectGroup>
                     </SharedSelect.SelectContent>
                   </SharedSelect.Select>
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor={`${id}-${source}-subject`}>{m.person_review_original({}, o)}</FieldLabel>
-                  <Input
-                    id={`${id}-${source}-subject`}
-                    name={`${source}-subject`}
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
-                  />
-                </Field>
+                <OriginalPerson name={`${source}-subject`} disabled={locked} onChange={changed} />
                 <Field>
                   <FieldLabel htmlFor={`${id}-${source}-key`}>{m.person_review_source_key({}, o)}</FieldLabel>
                   <Input
@@ -177,7 +220,9 @@ export function ProviderPersonReview({
               </fieldset>
             ))}
           </div>
-          <Button className="ui-control" type="submit">{m.person_review_compare({}, o)}</Button>
+          <Button className="ui-control" type="submit">
+            {m.person_review_compare({}, o)}
+          </Button>
         </fieldset>
       </form>
       {comparison &&
@@ -185,42 +230,78 @@ export function ProviderPersonReview({
           <p role="status">{providerOutcomeText(comparison, locale)}</p>
         ) : (
           <>
-            <ImportComparison>
-              {comparison.reads.map((read, index) => {
-                const original = comparison.originals[index]!;
-                const label = pickText(read.subject.labels, locale);
-                return (
-                  <ImportComparisonSide
-                    key={original.subject}
-                    heading={
-                      <a
-                        className="underline underline-offset-4"
-                        href={subjectHref({ id: read.subject.id, label: label.text }, locale).href}
-                      >
-                        {label.text || read.subject.id}
-                      </a>
-                    }
-                  >
-                    <p>{read.subject.type}</p>
-                    <p>
-                      {original.source} · {original.externalId}
-                    </p>
-                    <p className="select-all font-mono text-xs text-muted-foreground">{original.subject}</p>
-                    {['schema:name', original.source.startsWith('bangumi') ? 'wdt:P6298' : 'wdt:P3180'].flatMap(
-                      (property) =>
-                        (read.subject.statements[property] ?? []).map((statement) => (
-                          <ProviderStatement
-                            key={statement.id}
-                            statement={statement}
-                            row={{ subject: read.subject.id, related: read.related }}
-                            locale={locale}
-                          />
-                        )),
-                    )}
-                  </ImportComparisonSide>
-                );
-              })}
-            </ImportComparison>
+            <div
+              ref={comparisonArea}
+              tabIndex={-1}
+              role="group"
+              aria-label={m.person_review_compare({}, o)}
+              className="scroll-mt-20 space-y-3 outline-none"
+            >
+              {!locked && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  onClick={() => {
+                    changed();
+                    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus());
+                  }}
+                >
+                  {m.person_review_edit({}, o)}
+                </Button>
+              )}
+              <ImportComparison>
+                {comparison.reads.map((read, index) => {
+                  const original = comparison.originals[index]!;
+                  const label = pickText(read.subject.labels, locale);
+                  return (
+                    <ImportComparisonSide
+                      key={original.subject}
+                      heading={
+                        <a
+                          className="underline underline-offset-4"
+                          href={subjectHref({ id: read.subject.id, label: label.text }, locale).href}
+                        >
+                          {label.text ||
+                            shortenIdentifier(
+                              read.subject.id,
+                              comparison.reads.map((other) => other.subject.id),
+                            )}
+                        </a>
+                      }
+                    >
+                      {read.subject.type !== 'schema:Person' && <p>{read.subject.type}</p>}
+                      <p className="flex flex-wrap items-baseline gap-x-2">
+                        <span>
+                          {providerSourceLabel(original.source.replace(/_cross_media$/, ''))} · {original.externalId}
+                        </span>
+                        <ResourceIdentifier
+                          value={original.subject}
+                          label={m.person_review_original({}, o)}
+                          peers={comparison.originals.map(({ subject }) => subject)}
+                          locale={locale}
+                        />
+                      </p>
+                      {['schema:name', original.source.startsWith('bangumi') ? 'wdt:P6298' : 'wdt:P3180'].flatMap(
+                        (property) =>
+                          (read.subject.statements[property] ?? []).map((statement) => (
+                            <div key={statement.id}>
+                              {property !== 'schema:name' && (
+                                <p className="text-sm text-muted-foreground">{m.person_review_claim({}, o)}</p>
+                              )}
+                              <ProviderStatement
+                                statement={statement}
+                                row={{ subject: read.subject.id, related: read.related }}
+                                locale={locale}
+                              />
+                            </div>
+                          )),
+                      )}
+                    </ImportComparisonSide>
+                  );
+                })}
+              </ImportComparison>
+            </div>
             {!comparison.merge && <p role="status">{m.person_review_unavailable({}, o)}</p>}
             <Field>
               <FieldLabel htmlFor={`${id}-citation`}>{m.person_review_citation({}, o)}</FieldLabel>
@@ -244,7 +325,12 @@ export function ProviderPersonReview({
               {!!citation && !hasCitation && <p role="alert">{m.correction_error_url({}, o)}</p>}
             </Field>
             {hasCitation && (
-              <a className="inline-flex ui-touch-target min-h-9 items-center underline underline-offset-4" href={citation} target="_blank" rel="noreferrer">
+              <a
+                className="inline-flex ui-touch-target min-h-9 items-center underline underline-offset-4"
+                href={citation}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {m.person_review_open_evidence({}, o)}
               </a>
             )}
@@ -324,7 +410,8 @@ export function ProviderPersonReview({
                     ).href
                   }
                 >
-                  {pickText(publication.read.subject.labels, locale).text || publication.read.subject.id}
+                  {pickText(publication.read.subject.labels, locale).text ||
+                    shortenIdentifier(publication.read.subject.id)}
                 </a>
               </p>
             ) : (

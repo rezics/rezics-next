@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { routedId } from '../../accounts/resource-access/data';
@@ -19,11 +21,13 @@ function Reference({
   handle,
   href,
   group,
+  peers,
 }: {
   id: string;
   handle: string | null;
   href: string | null;
   group?: boolean;
+  peers: readonly string[];
 }) {
   const label = group
     ? exposureGroupName(id)
@@ -32,7 +36,13 @@ function Reference({
       : id === 'active_accounts'
         ? m.access_active_accounts()
         : id;
-  const text = <bdi className={routedId(label) ? 'font-mono text-xs' : 'font-medium'}>{label}</bdi>;
+  const reference = label === id && (id.startsWith('sha256:') || routedId(id));
+  if (reference && !href) return <ResourceIdentifier value={id} peers={peers} />;
+  const text = (
+    <bdi className={reference ? 'font-mono text-xs' : 'font-medium'}>
+      {reference ? shortenIdentifier(id, peers) : label}
+    </bdi>
+  );
   return href ? (
     <StaffLink className={linkClass} href={href}>
       {text}
@@ -90,18 +100,8 @@ function ChangeDetails({ item, review }: { item: Activity; review: boolean }) {
             <dd>{item.revision}</dd>
           </div>
         )}
-        <div>
-          <dt className="text-muted-foreground">{m.staff_audit_actor_id()}</dt>
-          <dd>
-            <code>{item.actorId}</code>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{m.staff_audit_target_id()}</dt>
-          <dd>
-            <code>{item.targetId}</code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.staff_audit_actor_id()} value={item.actorId} />
+        <IdentifierDetail label={m.staff_audit_target_id()} value={item.targetId} />
         <div>
           <dt className="text-muted-foreground">{m.moderation_workbench_triage_exact_time()}</dt>
           <dd>
@@ -120,6 +120,7 @@ function ChangeDetails({ item, review }: { item: Activity; review: boolean }) {
 
 export function ActivityRows({ items, compact }: { items: Activity[]; compact: boolean }) {
   const { tasks } = useStaffWorkspace();
+  const peers = items.flatMap((item) => [item.actorId, item.targetId]);
   const accounts = useStaffDuty('accounts');
   const verification = useStaffDuty('verification');
   const exposure = useStaffDuty('exposure');
@@ -168,6 +169,7 @@ export function ActivityRows({ items, compact }: { items: Activity[]; compact: b
                 <span>
                   <span className="text-muted-foreground">{m.staff_audit_actor()} </span>
                   <Reference
+                    peers={peers}
                     id={item.actorId}
                     handle={item.actorHandle}
                     href={accounts ? account(item.actorId) : null}
@@ -176,6 +178,7 @@ export function ActivityRows({ items, compact }: { items: Activity[]; compact: b
                 <span>
                   <span className="text-muted-foreground">{m.staff_audit_target()} </span>
                   <Reference
+                    peers={peers}
                     id={item.targetId}
                     group={category === 'exposure'}
                     handle={item.targetHandle}

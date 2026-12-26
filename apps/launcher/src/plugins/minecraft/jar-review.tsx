@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Identifier } from '../../renderer/identifier';
 import { FabricRequirements } from './fabric-requirements';
 import {
   minecraftLoaderNames,
@@ -23,7 +25,7 @@ function JarFacts({ review }: { review: MinecraftJarReview }) {
         <div>
           <dt className="muted">Destination</dt>
           <dd>
-            <bdi>{review.instanceName}</bdi> · <code>{review.instanceId}</code>
+            <bdi>{review.instanceName}</bdi>
           </dd>
           <dd>
             Minecraft {review.gameVersion} · {minecraftLoaderNames[review.loader]} {review.loaderVersion}
@@ -40,9 +42,16 @@ function JarFacts({ review }: { review: MinecraftJarReview }) {
           </dd>
         </div>
         <div>
-          <dt className="muted">SHA-256</dt>
+          <dt className="sr-only">Verification</dt>
           <dd>
-            <code className="select-text text-xs">{review.sha256}</code>
+            <NativeDisclosure label="Verify destination and SHA-256">
+              <p>
+                Installation <Identifier value={review.instanceId} full label="Installation" />
+              </p>
+              <p>
+                SHA-256 <Identifier value={review.sha256} full label="SHA-256" />
+              </p>
+            </NativeDisclosure>
           </dd>
         </div>
         <div>

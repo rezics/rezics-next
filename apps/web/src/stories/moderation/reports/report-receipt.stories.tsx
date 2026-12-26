@@ -1,3 +1,4 @@
+import type { ReporterStatus } from '../../../moderation/reporter-status-model';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -7,7 +8,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 import { prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
 
 // Fixture-derived long references exercise the page presenter without claiming a native report receipt.
@@ -115,10 +116,19 @@ export const CurrentTarget: Story = {
   },
 };
 
+function ReceiptPreview({ report }: { report: ReporterStatus }) {
+  return (
+    <PatternStory visitor="Signed In" path={`/moderation/reports/${receiptId}`}>
+      <AppShell>
+        <ReporterStatusPage report={report} />
+      </AppShell>
+    </PatternStory>
+  );
+}
 export const IllustrativeLongReferences: Story = {
   tags: ['interaction'],
   name: 'Illustrative long references (fixture-derived)',
-  render: () => <ReporterStatusPage report={longReferenceReport} />,
+  render: () => <ReceiptPreview report={longReferenceReport} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
@@ -136,7 +146,7 @@ export const IllustrativeLongReferences: Story = {
 
 export const PendingReview: Story = {
   name: 'Illustrative pending review without extra evidence',
-  render: () => <ReporterStatusPage report={{ ...submittedReport, outcome: null, resolvedAt: null, evidence: null }} />,
+  render: () => <ReceiptPreview report={{ ...submittedReport, outcome: null, resolvedAt: null, evidence: null }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText(m.reporter_status_pending(), { exact: true })).toHaveLength(1);

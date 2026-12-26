@@ -3,6 +3,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { selectVerificationStory } from '../../account/verification/fixtures';
+import { reviewMembership } from '../../support/review-membership';
 import { createAccountResponses } from '../accounts/responses';
 import { auditFixture } from '../platform/audit-fixture';
 import { createModerationResponses } from '../moderation/fixture';
@@ -52,6 +53,8 @@ export function prepareStaffFixture(access: Access = 'operator') {
       if (reply) return reply;
     }
     switch (url.pathname) {
+      case '/v1/me/realms':
+        return operator ? Response.json({ items: [reviewMembership(realm, 'River Atlas')], next: null }) : denied();
       case '/v1/platform/staff/audit':
         return operator ? auditFixture(url) : denied();
       case '/v1/me/moderation-directory':

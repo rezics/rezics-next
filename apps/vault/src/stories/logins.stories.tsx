@@ -330,7 +330,7 @@ export const RecoverLogin: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: 'Review trash (26)' }));
     const picker = within(await body.findByRole('dialog'));
-    const deleted = await picker.findAllByRole('button', { name: /mina@example.invalid.*Archive.*Item ID/ });
+    const deleted = await picker.findAllByRole('button', { name: /mina@example.invalid.*Archive/ });
     await userEvent.click(deleted[1]!);
     await expect(picker.getByText(/Existing logins will be kept/)).toBeVisible();
     await userEvent.click(picker.getByRole('button', { name: 'Restore login' }));
@@ -395,9 +395,14 @@ export const SiteRecovery: Story = {
   },
 };
 
+export const SameNameVaults: Story = {
+  name: 'Choose between identical accounts in same-name vaults',
+  render: () => <Website scenario="identicalAccounts" />,
+};
+
 export const UpdatedLogin: Story = {
   name: 'Return to the updated login in two identically named vaults',
-  render: () => <Website scenario="identicalAccounts" />,
+  render: SameNameVaults.render!,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
@@ -411,8 +416,10 @@ export const UpdatedLogin: Story = {
     await userEvent.click(update.getByRole('button', { name: 'Save password' }));
     await userEvent.click(await body.findByRole('button', { name: 'Review updated login' }));
     const review = within(await body.findByRole('dialog', { name: 'Review login' }));
-    await waitFor(() => expect(review.getByText(/^000001f6-/)).toBeVisible());
-    await expect(review.getByText(/^00000262-/)).toBeVisible();
+    await waitFor(() =>
+      expect(review.getByRole('button', { name: /Copy reference .*Vault .*000001f6/ })).toBeVisible(),
+    );
+    await expect(review.getByRole('button', { name: /Copy reference .*Item ID .*00000262/ })).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill login' })).toBeEnabled();
   },
 };

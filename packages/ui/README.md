@@ -198,7 +198,10 @@ When the need for a reference depends on the surrounding list, call `identityPee
 once for that list. Return each unique record key from `id` and an array of its displayed facts from
 `visible`. For example, use the printed date at the page's precision, without hidden seconds. The map
 provides `peers` only for records with the same visible facts. Reserve a separate fallback for unnamed
-records when someone must recognize a target even in isolation.
+records when someone must recognize a target even in isolation. If a selection outlives its result
+page, retain `identifierPreview(value, peers)` with that choice and pass it as `preview` to preserve
+the same distinguishing characters without retaining the other records. Replace the preview with
+the choice when the reader or the selected ID changes.
 
 The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
 click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.
@@ -206,7 +209,10 @@ Keep this button outside links, labels and other controls. Inside a selection or
 use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
 Short values and readable slugs stay intact. For shared prefixes and suffixes the
 [edition example](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
-shows how differing characters disambiguate records.
+shows how differing characters disambiguate records. Where people search by an established ID prefix,
+set `prefixLength` on the button and pass the same number as the third argument of
+`shortenIdentifier` in the choices. This keeps a contiguous prefix, extending it through the first
+difference among visible peers. Copy still writes the original value.
 
 ## Form fields
 
@@ -826,6 +832,8 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
+- Supply `name` for a form field and `required` when an empty selection must block submission. The form
+  receives each chosen subject's full ID. Search text and display titles stay in the picker.
 - Editing a single selection clears the submitted choice immediately, including when a paste replaces
   the whole name. Keep the draft query so that someone can finish searching. Escape closes the list and
   aborts pending work. A cleared field cannot submit a previously chosen subject.

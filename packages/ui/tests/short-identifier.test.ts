@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { shortenIdentifier } from '../src/components/short-identifier';
+import { identityPeers, shortenIdentifier } from '../src/components/short-identifier';
 
 test('a reader can distinguish IDs with the same prefix, or even the same two ends', () => {
   const first = '00000000-0000-4000-8000-000000000c402';
@@ -14,4 +14,20 @@ test('a reader can distinguish IDs with the same prefix, or even the same two en
   expect(shortenIdentifier(first, [middle, distinct])).not.toBe(distinct);
   expect(shortenIdentifier(first, [short])).not.toBe(short);
   expect(shortenIdentifier('reading-companion-zh-hant')).toBe('reading-companion-zh-hant');
+});
+
+test('a repeated record needs no code until another identity has the same visible facts', () => {
+  const rows = ['a1b2c3d4ffee', 'a1b2c3d4ffee', 'a1b2c3d4ff11'];
+  const group = (items: string[]) =>
+    identityPeers(
+      items,
+      (id) => id,
+      () => ['Shared title'],
+    );
+  expect(group(rows.slice(0, 2)).size).toBe(0);
+  const first = rows[0]!;
+  expect(shortenIdentifier(first, [], 8)).toBe('a1b2c3d4');
+  const matches = group(rows);
+  expect(shortenIdentifier(first, matches.get(first), 8)).toBe('a1b2c3d4ffe');
+  expect(shortenIdentifier(rows[2]!, matches.get(rows[2]!), 8)).toBe('a1b2c3d4ff1');
 });

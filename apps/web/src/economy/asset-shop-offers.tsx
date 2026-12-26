@@ -56,7 +56,15 @@ export function Terms({
   const { license } = offer;
   const catalogueEntry = (id: string, fallback: string) => {
     const label = labels ? (labels[id] ?? shortenIdentifier(id, [offer.productId, offer.targetId])) : fallback;
-    return catalogueLink(locale, id, label);
+    const entry = catalogueLink(locale, id, label);
+    if (!labels || offer.productId === offer.targetId || labels[offer.productId] !== labels[offer.targetId])
+      return entry;
+    return (
+      <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {entry}
+        <ResourceIdentifier value={id} locale={locale} label={label} peers={[offer.productId, offer.targetId]} />
+      </span>
+    );
   };
   const yesNo = (value: boolean) => (value ? m.economy_yes() : m.economy_no());
   return (
@@ -86,7 +94,20 @@ export function Terms({
             [m.economy_shop_target(), catalogueEntry(offer.targetId, offer.version)],
           ]}
         />
-        {offer.requires.length > 0 && <p>{m.economy_shop_requires({ items: offer.requires.join(', ') })}</p>}
+        {offer.requires.length > 0 && (
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            {m.economy_shop_requires()}
+            {offer.requires.map((code) => (
+              <ResourceIdentifier
+                key={code}
+                value={code}
+                peers={offer.requires}
+                label={m.economy_shop_code_name()}
+                locale={locale}
+              />
+            ))}
+          </p>
+        )}
         {offer.files.map((file) => (
           <div key={file.sha256}>
             <p>

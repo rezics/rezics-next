@@ -5,7 +5,10 @@ import { bookEditions } from '../../kernel/fixtures/book-showcase';
 import { classicBook } from '../../kernel/fixtures/classic-books';
 
 const { novel, film, author, concept } = encyclopediaEntries;
-export function lookupFixture(denied = false) {
+export function lookupFixture(
+  denied = false,
+  additional: readonly { id: string; type: string; labels: Record<string, string> }[] = [],
+) {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -23,6 +26,7 @@ export function lookupFixture(denied = false) {
     const classic = classicBook('dream-of-the-red-chamber');
     const more = [{ id: classic.id, labels: classic.title, type: 'schema:Book' }, bookEditions[0]!, bookEditions[2]!];
     const subjects = [
+      ...additional.map((item) => ({ ...item, summary: null })),
       entry(novel, 1965),
       entry(film, 1984),
       entry(author),
