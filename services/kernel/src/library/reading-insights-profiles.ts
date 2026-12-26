@@ -111,7 +111,6 @@ function present(year: number, snapshot: Snapshot | undefined): ReadingInsightsP
   if (!head.ready) return unavailable(year, 'maintenance_unavailable', head);
   const profiles = snapshot.groups.map((group) => {
     const profile = decodeLibraryProfilePin(JSON.parse(group.profile_key));
-    if (!profile) throw new ProblemError('dependency_unavailable');
     return { profile, ...counts(group) };
   });
   const totals = counts(snapshot.year),

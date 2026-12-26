@@ -7,21 +7,13 @@ import type {
   LibraryProfilesDriver,
   LibraryProfilesFixture,
   LibraryProfilesInspection,
-  ProfileMigrationBoundary,
 } from '../../../../../specs/library-profiles-driver.ts';
 import { createLibraryDriver } from './outcome-driver.ts';
 import { compileProfileRelease, profileTypes } from './native-conformance-profiles.ts';
-import { addLabel, json, write, unavailable, grantSubjectRead, deleteAccount } from './native-conformance.ts';
-import { createLibraryProfileMigrationRuntime } from '../../../src/library/profile-migration-runtime.ts';
-import { LifecycleDeniedError } from '../../../src/access/lifecycle-20261025094010-command.ts';
+import { addLabel, json, write, unavailable, grantSubjectRead } from './native-conformance.ts';
 import { costOf } from '../../support/growth.ts';
 import { idempotencyKeyOf } from '../../../src/http/request.ts';
-import {
-  createProfileHistoricalNativeFixture,
-  createProfileReceiptObservations,
-  type StoredProfileReceipt,
-} from './profile-historical-native-fixture.ts';
-import { createProfileMigrationObservation, ProfileMigrationCrash } from './profile-migration-observation.ts';
+import { createProfileReceiptObservations, type StoredProfileReceipt } from './profile-receipts.ts';
 
 export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriver> {
   const world = await createLibraryDriver();
@@ -37,13 +29,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
     const assertFixture = (candidate: LibraryProfilesFixture) => {
       if (candidate !== fixture) throw new Error('Library profiles fixture belongs to another native world');
     };
-    const migration = createProfileMigrationObservation();
-    const runtime = createLibraryProfileMigrationRuntime({
-      pool: world.native.pool,
-      client: world.native.workClient,
-      clock: () => new Date(world.now()),
-      observe: migration.observe,
-    });
     const database = world.native.reader;
     const args = [world.accounts.owner.route, world.accounts.owner.id];
     const receipts = createProfileReceiptObservations(world.native.pool);
@@ -52,18 +37,9 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
       const response = await request(persona, input);
       const key = new Headers(input.headers).get('idempotency-key');
       if (persona === 'owner' && key !== null)
-        receipts.observe(world.accounts.owner.id, idempotencyKeyOf(key), response, undefined, key);
+        receipts.observe(world.accounts.owner.id, idempotencyKeyOf(key), response, key);
       return response;
     };
-    const historical = createProfileHistoricalNativeFixture({
-      pool: world.native.pool,
-      actor: await world.native.accountActor('owner'),
-      clock: () => new Date(world.now()),
-      createSubject: async () => (await world.native.subject('schema:Book')).id,
-      send: (method, path, body, key) =>
-        world.native.request('owner', { method, path, body, headers: { 'Idempotency-Key': JSON.stringify(key) } }),
-      receipts,
-    });
     const driver: LibraryProfilesDriver = {
       async fixture() {
         return fixture;
@@ -107,10 +83,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
         assertFixture(f);
         return world.native.request(persona, { method, path, body, ...(headers ? { headers } : {}) });
       },
-      async seedLegacyFacts(f, rows) {
-        assertFixture(f);
-        await historical.seed(rows);
-      },
       async ensureUnrelatedFacts(f, totalCount) {
         assertFixture(f);
         const { rows } = await database.query<{ count: string }>(
@@ -121,34 +93,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
           const subject = await world.native.subject(profileTypes.game);
           await json(await write(world, 'other', 'PUT', `/v1/libraryEntries/${subject.id}`, { state: 'planned' }), 201);
         }
-      },
-      async migrateOwner(f, digest) {
-        assertFixture(f);
-        try {
-          let state = await runtime.start({ accountId: world.accounts.owner.id, releaseDigest: digest });
-          while (state.phase !== 'ready')
-            state = await migration.capture(
-              () => runtime.resume({ accountId: world.accounts.owner.id }),
-              (operation) => world.native.capture(operation),
-            );
-        } catch (error) {
-          // The injected executor exit leaves the actual rollback/commit and
-          // durable intent intact. Recovery below lets DBOS consume that intent.
-          if (!(error instanceof ProfileMigrationCrash) && !(error instanceof LifecycleDeniedError)) throw error;
-        }
-      },
-      async pauseNextMigration(f, boundary: ProfileMigrationBoundary) {
-        assertFixture(f);
-        return migration.pause(boundary);
-      },
-      async crashNextMigration(f, boundary) {
-        assertFixture(f);
-        migration.crash(boundary);
-      },
-      async recoverMigration(f) {
-        assertFixture(f);
-        await world.settle();
-        await world.native.hold();
       },
       async revoke(f, persona, action, resourceId) {
         assertFixture(f);
@@ -165,11 +109,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
       async revokeSubjectRead(f, id) {
         assertFixture(f);
         await grantSubjectRead(world, id, 'owner', false);
-      },
-      async deleteOwner(f) {
-        assertFixture(f);
-        const response = await deleteAccount(world);
-        await json(response);
       },
       async inspectRelease(f, digest) {
         assertFixture(f);
@@ -244,15 +183,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
             [world.accounts.owner.partition, args[1]],
           )
         ).rows;
-        const checkpoints = (
-          await database.query(
-            'SELECT profile_migration_phase,profile_migration_digest,profile_migration_after FROM library.fact_source_head WHERE route=$1 AND account_id=$2',
-            args,
-          )
-        ).rows;
-        const jobs = (await world.native.workClient.listWorkflows({ limit: 10000 })).filter(
-          (row) => row.workflowName === 'library.profileMigration',
-        );
         return {
           entries,
           sessions,
@@ -268,11 +198,6 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
               args,
             )
           ).rows,
-          migration: {
-            jobs,
-            checkpoints,
-            pages: migration.pages(),
-          },
           importRuns: unavailable('exact native profile-fixture import-run inspection'),
         };
       },

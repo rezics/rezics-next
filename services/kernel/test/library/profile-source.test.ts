@@ -117,7 +117,7 @@ async function mergedPair() {
   return mergePair(a, b);
 }
 
-test('native profile source selects the whole primary-type profile and never an unattached legacy or structural base', async () => {
+test('native profile source selects the whole primary-type profile and never a structural base', async () => {
   const id = await native.createSubject('game');
   const source = await observe(id);
   expect(source?.kind).toBe('supported');
@@ -141,7 +141,6 @@ test('native profile source selects the whole primary-type profile and never an 
     'subjectId',
   ]);
   const person = await native.createSubject('unprofiled');
-  expect(native.original.libraryProfiles!['legacy-fixed-v1']).toBeDefined();
   expect(await observe(person)).toMatchObject({
     kind: 'unsupported',
     subjectId: person,

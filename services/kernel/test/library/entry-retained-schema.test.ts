@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg, { type PoolClient } from 'pg';
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
@@ -83,7 +84,7 @@ test('independent retained entry deletions preserve complete typed snapshots wit
     await code(c, '23505', () => add(20));
     await code(c, '23514', () => add(22, '2026-11-27T12:00:00.000Z'));
     await code(c, '23514', () => add(23, due, 2147483645));
-    await code(c, '23514', () => add(24, due, 4, null, 'playing'));
+    await code(c, '23502', () => add(24, due, 4, null, 'playing'));
     await code(c, '23514', () => add(25, due, 4, { ...pin, extra: true }));
     await code(c, '23514', () =>
       c.query(
@@ -98,7 +99,7 @@ test('independent retained entry deletions preserve complete typed snapshots wit
       ),
     );
     await c.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,'planned',1,$4,$4,$5)`,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,$4,$4,$5)`,
       [route, id(1), id(2), at, id(9)],
     );
     await c.query(`DELETE FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3`, [

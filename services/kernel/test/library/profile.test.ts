@@ -59,15 +59,4 @@ test('profile selection uses the actual compiled reference and stored pins never
   expect(resolveLibraryProfilePin({ digest, release }, { ...pin, profileId: 'fixture.parent' })).toBeNull();
   expect(resolveLibraryProfilePin({ digest: 'sha256:' + '0'.repeat(64), release }, pin)).toBeNull();
   expect(resolveLibraryProfilePin({ digest, release }, { ...pin, acceptingType: 'ex:Person' })).toBeNull();
-  const old = {
-    provenance: 'legacy' as const,
-    releaseDigest: digest,
-    acceptingType: null,
-    profileId: 'legacy-fixed-v1' as const,
-  };
-  expect(resolveLibraryProfilePin({ digest, release }, old)?.id).toBe('legacy-fixed-v1');
-  expect(resolveLibraryProfilePin({ digest, release }, { ...old, acceptingType: 'hidden:historical:type' })?.id).toBe(
-    'legacy-fixed-v1',
-  );
-  expect(selectLibraryProfile(release, 'ex:Person')).toBeNull();
 });

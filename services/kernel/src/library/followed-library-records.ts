@@ -106,9 +106,7 @@ export async function readFollowedLibraryRecords(context: Context, subjectId: st
   const candidates = [...owners].flatMap(([id, target]) => {
     const row = observed.get(id)?.row;
     const pin = row && decodeLibraryProfilePin(row.profilePin);
-    return row && pin?.provenance === 'profile' && pin.acceptingType === work.type
-      ? [{ id, target, pin, state: row.state }]
-      : [];
+    return row && pin?.acceptingType === work.type ? [{ id, target, pin, state: row.state }] : [];
   });
   const readReleases = peekLibraryDomain()?.identityDisclosure?.readBaseReleases;
   if (!candidates.length || !readReleases) return [];

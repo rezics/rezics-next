@@ -319,8 +319,7 @@ accounts for preparation/disclosure, caller seeks, final repeated observations, 
 immediately. The union includes live state, nonempty private annotations, reviewed source observations, effective
 labels, retained sessions/history and holdings; following, curated occurrences and published snapshots alone do not
 create presence. Source privacy never authorizes public disclosure. Fixtures must use accepted subject references
-and actual current authorization. Historical pre-profile data and receipts require the accepted restoration seam;
-current writes cannot manufacture that history.
+and actual current authorization. Exercise historical facts by creating them under an earlier accepted release.
 
 **Native acceptance entries:** specs/library-outcomes.test.ts:492 (exclusive state and CAS), :553 (incarnation
 guards and captured receipts), :646 (one progress mode/intent), :680 (sparse completed-unit changes), :738
@@ -340,7 +339,7 @@ revisions do not become empty success.
 #UndoRestored, #SelectedLabelChoice and #TypeSelected; library-patterns.stories.tsx#EntryPresentations,
 #SmallEntryGrid, #MediumEntryGrid, #LargeEntryGrid, #StateFilterActive and #SelectionMode. /library/copies uses
 library-copies.stories.tsx#ManyCopies, #None, #OneCopy, #LongContent, #NoLongerOffered, #UnsupportedProfile,
-#KnownHistoricalLabels, #UnknownLegacy, #ExactCapturedStatusEdit, #EmptyLaterPage and #DeniedDetail, plus
+#KnownHistoricalLabels, #UnknownFormat, #ExactCapturedStatusEdit, #EmptyLaterPage and #DeniedDetail, plus
 library-copies-patterns.stories.tsx#AddFormOpen, #EditFormOpen, #CreateRefused, #MultipleCopyTypes,
 #HistoricalMeaningUnavailable and #StaleDelete. /library/progress and /library/progress/$id use
 library-progress.stories.tsx#SignedIn, #LaterPageEmpty, #FilteredLaterPageEmpty, #UnknownUnitLongTitles,
@@ -377,21 +376,19 @@ changes and historic reads/Undo. Generic labels and curated edits need no invent
 **User job and fixtures:** A subject accepted by its released definition uses only the declared state/progress/copy
 values. The owner can still read and clear a value pinned to an older accepted release after a type/release change,
 and exact Undo restores its historic meaning. Generic labels and curated membership remain available without an
-invented profile. Native profile inputs compile through Definitions; historic pre-profile DATA and original receipts
-remain a distinct fixture requirement.
+invented profile. Native profiles compile through Definitions. Capture facts and receipts under the original
+release, then activate a changed release before reviewing or replaying them.
 
-**Native acceptance entries:** specs/library-profiles-outcomes.test.ts:158 (pins through migration and replay), :202
-(immutable publication and activation/rollback), :232 and :245 (data-only verticals and inheritance), :286
-(changed/removed values), :452 (all 18 legacy mode/unit pairs), :544 (sparse opaque completion keys), :656
-(historic reads after head change), :674 (private profile pins and accepting types), :777 (legacy unknown values),
-:1012 (removed values remain readable and clearable), and :1057 (profile removal preserves pinned facts).
+**Native acceptance entries:** [Profile outcomes](../../specs/library-profiles-outcomes.test.ts) covers release
+pin retention, activation and rollback, data-only verticals, inheritance, changed or removed values, sparse opaque
+keys, historical reads, private metadata, and clearing or deleting an earlier value after profile removal.
 specs/library-labels-outcomes.test.ts:813 covers readable unprofiled labels and curated membership without
 inventing profiled state; specs/dynamic-collections-outcomes.test.ts:420 and :473 retain compatible profile and
 release identity cases.
 
 **Personas and denial cases:** owner, foreign, anonymous and suspended; hidden subject, revoked subject-read
 authority, missing current profile, old-but-readable value and unsupported fresh write are separate. A denied caller
-does not infer an accepting type, value, profile pin or migration state.
+does not infer an accepting type, value or profile pin.
 
 **Owned routes and story exports:** /library and subject controls use
 library-entries.stories.tsx#TypeSelected, #TypeNoMatch and #TypePickerUnavailable; library-progress.stories.tsx
@@ -404,9 +401,7 @@ and #PickerOpen; and
 collection-editor.stories.tsx#DynamicRule and #Presentation.
 
 **Evidence:** Base 5ff5df48738f205a35b56f18576c101e2c310567; profiles-labels-quality report
-327cf74ccadc20d3c16bbf1a12fb7e17141e77f6. Source inventory only, UNMEASURED. The report identifies an unavailable
-historical DATA/receipt restoration fixture and migration-page observations; these are source gaps, not observed
-test errors.
+327cf74ccadc20d3c16bbf1a12fb7e17141e77f6. Source inventory only, UNMEASURED. The report retains its original source binding.
 
 **Commands:** Use the frozen wrappers in the Native acceptance register. They are evidence entry points only; none
 ran in this inventory.
@@ -555,8 +550,7 @@ workflow history removal are not completion.
 
 **Native acceptance entries:** specs/library-labels-outcomes.test.ts:571 (logical label deletion hides query facts),
 :598 (bounded cleanup recovery), :644 (account-deletion barrier), :1044 (stale reservation and parent Undo cap),
-:1092 (parent hiding and unchanged-claim Undo), and :1134 (retained identity through stale purge). The profile
-specification at :940 covers a deletion fence against paused migration recovery. Existing supporting suites are
+:1092 (parent hiding and unchanged-claim Undo), and :1134 (retained identity through stale purge). Existing supporting suites are
 services/kernel/test/library/entry-lifecycle-command.test.ts, entry-undo-http.test.ts,
 entry-incarnation.test.ts and entry-incarnation-precondition.test.ts; terminal/shared custody suites are
 erasure-participant.test.ts, erasure-owned-graph.test.ts, native-source-custody.test.ts and the existing
@@ -617,7 +611,7 @@ loading, preparation, unavailable and errors remain separate states.
 | Following — apps/web/src/routes/library/following.tsx                                                                  | Commerce journey; Accounts owns account state                                                | library-following.stories.tsx#SignedIn, #UnfollowMenu, #Empty, #InactivePage, #AfterLastUnfollow, #Unavailable, #Error, #HiddenTarget and #UnfollowFailure; following-controls.stories.tsx#FollowAndRemove, #DeleteOnly, #UnavailableTarget, #Pending, #AmbiguousRetry, #Conflict and #Revoked                                                                                                                                                                                                                                                                                                                                                           |
 | Private counts — apps/web/src/routes/library/follow-counts.tsx                                                         | Commerce journey with Accounts management authority                                          | library-private-follow-counts.stories.tsx#ReadyZero, #ReadyNonzero, #ContextualZero, #DeniedContext, #Unavailable, #Loading and #InvalidContext; library-private-follow-counts.stories.tsx#RecoveryToFollowing, #BackToLibrary, #LongCountAndGuidance and #IndependentRecoveryAndWithdrawal                                                                                                                                                                                                                                                                                                                                                                |
 | Private labels — apps/web/src/routes/library/labels.tsx                                                                | Commerce journey; Semantic owns subject type/visibility                                      | library-labels.stories.tsx#SignedIn, #SignedOut, #Empty, #NextPage, #RenameConflict, #Undo, #LiteralPrefix, #SparsePrefix, #EmptyPrefix, #LaterPagePrefix, #UnconfirmedChange, #RetainedUndoAfterStale, #Unavailable, #Preparing, #UnprofiledSubject, #Capacity, #PickerPages, #PickerCancelAndReopen, #CapacityRetainsDraft, #RenameSelected and #DeleteConfirmation; library-label-shelf.stories.tsx#ThreeWorks, #FortyWorks, #Empty, #ShelfActions, #RetainedUndo, #Unavailable, #Preparing and #Hidden                                                                                                                                               |
-| Copies — apps/web/src/routes/library/copies.tsx                                                                        | Commerce journey; Semantic owns profile releases                                             | library-copies.stories.tsx#ManyCopies, #None, #OneCopy, #LongContent, #Unavailable, #Error, #NoLongerOffered, #UnsupportedProfile, #KnownHistoricalLabels, #UnknownLegacy, #RequiredReleaseUnavailable, #DeniedDetail and #ExactCapturedStatusEdit; copy-editor-journey.stories.tsx#Inline, #SheetOrDialog and #HistoricalClose; copy-note-reader.stories.tsx#ExactNote, #SeparatePhysicalCopies, #UnresolvedHistory, #RetiredCurrentKind and #KeyboardReading                                                                                                                                                                                     |
+| Copies — apps/web/src/routes/library/copies.tsx                                                                        | Commerce journey; Semantic owns profile releases                                             | library-copies.stories.tsx#ManyCopies, #None, #OneCopy, #LongContent, #Unavailable, #Error, #NoLongerOffered, #UnsupportedProfile, #KnownHistoricalLabels, #UnknownFormat, #RequiredReleaseUnavailable, #DeniedDetail and #ExactCapturedStatusEdit; copy-editor-journey.stories.tsx#Inline, #SheetOrDialog and #HistoricalClose; copy-note-reader.stories.tsx#ExactNote, #SeparatePhysicalCopies, #UnresolvedHistory, #RetiredCurrentKind and #KeyboardReading                                                                                                                                                                                     |
 | Progress index — apps/web/src/routes/library/progress.index.tsx                                                        | Commerce journey; Semantic owns accepted profiles                                            | library-progress.stories.tsx#SignedIn, #ExposureOpen, #ExposureClosed, #Empty, #LaterPageEmpty, #FilteredLaterPageEmpty, #UnknownUnitLongTitles, #Unavailable, #Error, #UnsupportedProfile and #ExplicitVersionChoice                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Progress session/history — apps/web/src/routes/library/progress.$id.tsx                                                | Commerce journey; retained facts stay with Library                                           | library-progress-session.stories.tsx#SignedIn, #ProfileUnits, #ProfileUnitsRecordingUnavailable, #DeclaredRecordingRefused, #RetiredPair, #EmptyChanges, #LongContent, #OriginalHistoryUnknownMeaning, #CompletedAmountHistory, #Unavailable, #Error, #HistoricScalar, #SparseHistory, #OpaqueCursor, #UnresolvedUnit and #WithheldSummaries; progress-history-reader-recovery.stories.tsx#ShortZeroDuplicatesAndLifecycle, #FirstPageEmpty, #LaterEmptyIndependentRecovery, #SparseFirstPageWithContinuation, #AbsentOperation and #RetiredCurrentAuthority                                                                                             |
 | My logs — apps/web/src/routes/library/logs.tsx                                                                         | Commerce owns Library log history                                                            | library-my-logs.stories.tsx#Owner, #Empty, #LaterEmptyRecovery, #Long, #UnknownSubject, #Denied, #Unavailable, #Preparing, #NewestPage, #Restarted and #SignedOut                                                                                                                                                                                                                                                        |

@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { randomUUID } from 'node:crypto';
@@ -71,8 +72,8 @@ async function vote(id: string, units: number | null) {
 async function entry(id: string, state: string) {
   await fixture.database.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6)`,
+    (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,$4,1,now(),now(),$5,$6)`,
     [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID()],
   );
 }

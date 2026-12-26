@@ -102,14 +102,12 @@ test('real owner history counts distinct occurrences independently of shelf, qua
   expect((await native.send(owner.bearer, 'GET', `${path}?accountId=${other.actor.accountId}`)).status).toBe(400);
 }, 120_000);
 
-test('native corrections, unknown historical profile meaning and retirement update the same snapshot', async () => {
+test('native corrections and retirement update the same snapshot', async () => {
   const historical = await native.identity(sessionScopes);
   const route = routeOf(historical.actor.accountId)!;
   const read = () => summary(historical);
   const before = await read();
   const subjectId = await native.createSubject('game');
-  // A pre-profile owner can retain genuinely unpinned native history. The
-  // installed migration fence forbids stripping a current owner's accepted pin.
   const session = await store.insertSession(
     native.pool,
     route,
@@ -123,6 +121,12 @@ test('native corrections, unknown historical profile meaning and retirement upda
       total: null,
     },
     { time: '2026-10-01T12:00:00Z', transactionId: randomUUID() },
+    {
+      provenance: 'profile',
+      releaseDigest: native.originalDigest,
+      acceptingType: 'ex:Child',
+      profileId: 'fixture.game',
+    },
   );
   const connection = await native.pool.connect();
   try {
@@ -144,7 +148,7 @@ test('native corrections, unknown historical profile meaning and retirement upda
       { time: '2026-10-01T12:00:00Z', transactionId: randomUUID() },
     );
     expect(BigInt((await read()).completedOccurrences)).toBe(BigInt(before.completedOccurrences) + 1n);
-    expect((await read()).completedOccurrencesWithUnknownProfile).toBe('1');
+    expect((await read()).completedOccurrencesWithUnknownProfile).toBe('0');
     await store.updateSession(
       connection,
       route,
@@ -238,6 +242,12 @@ test('unavailable authority, cancellation, bounded reads and terminal fences nev
           total: null,
         },
         { time: '2026-10-03T12:00:00Z', transactionId: randomUUID() },
+        {
+          provenance: 'profile',
+          releaseDigest: native.originalDigest,
+          acceptingType: 'ex:Child',
+          profileId: 'fixture.game',
+        },
       );
     statements.length = 0;
     expect(counts(await tracked.summary(historyOwner.actor, Date.now() + 30_000))).toEqual(['0', '0', '0']);

@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import {afterAll,beforeAll,expect,test} from 'bun:test';
 import {newId} from '../../src/route/route.ts';
 import {openGrowthDatabase,type GrowthDatabase} from '../support/growth.ts';
@@ -19,7 +20,7 @@ test('empty heads serialize entry create and progress raise in two statements',a
 });
 test('head and entry raises roll back together without changing entry identity',async()=>{
  const route=0x6a20,accountId=newId(route),subjectId=newId(0x7b20),transaction=newId(route);
- await db.admin.query("INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at) VALUES($1,$2,$3,'planned',1,'2026-10-20','2026-10-20',$4,'2026-10-20')",[route,accountId,subjectId,transaction]);
+ await db.admin.query(`INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,'2026-10-20','2026-10-20',$4,'2026-10-20')`,[route,accountId,subjectId,transaction]);
  const client=await db.pool.connect();
  try{
   await client.query('BEGIN');

@@ -1218,7 +1218,7 @@ export async function readNativeCollectionStateGroup(
         subjectId: string;
         state: string | null;
         ownerWriteSeq: bigint | null;
-        pin: ReturnType<typeof decodeLibraryProfilePin>;
+        pin: ReturnType<typeof decodeLibraryProfilePin> | null;
       }[] = [];
       for (const original of input.originals) {
         const key = { route: current.route, account_id: current.curatorAccountId, subject_id: original };
@@ -1234,7 +1234,7 @@ export async function readNativeCollectionStateGroup(
           subjectId: row.subjectId,
           state: row.state,
           ownerWriteSeq: row.ownerWriteSeq === null ? null : BigInt(row.ownerWriteSeq),
-          pin: decodeLibraryProfilePin(row.libraryProfilePin),
+          pin: row.state === null ? null : decodeLibraryProfilePin(row.libraryProfilePin),
         });
       }
       const winner = newestEntryState(facts);

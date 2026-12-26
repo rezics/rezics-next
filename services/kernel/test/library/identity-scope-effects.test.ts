@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -273,8 +274,8 @@ test('default native plans expose all six drivers with bounded positive pages an
     copy = newId(route),
     transaction = randomUUID();
   await native.pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-    VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4)`,
     [route, owner.actor.accountId, original, transaction],
   );
   await native.pool.query(
@@ -288,13 +289,13 @@ test('default native plans expose all six drivers with bounded positive pages an
     [route, owner.actor.accountId, original, label, assignment, transaction],
   );
   await native.pool.query(
-    `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-    VALUES($1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)`,
+    `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)`,
     [route, session, owner.actor.accountId, original, transaction],
   );
   await native.pool.query(
-    `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id)
-    VALUES($1,$2,$3,$4,'owned',1,now(),now(),$5)`,
+    `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id)
+    VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,now(),now(),$5)`,
     [route, copy, owner.actor.accountId, original, transaction],
   );
   await output(explicit);
@@ -355,8 +356,8 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
   const accountId = actor.accountId;
   const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
   await native.pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-     VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+     VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4)`,
     [route, accountId, original, randomUUID()],
   );
   const client = await createWorkClient(native.pool.options.connectionString!, native.pool);

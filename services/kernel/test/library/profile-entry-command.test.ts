@@ -346,13 +346,12 @@ test('release replacement and rollback preserve raw facts until a genuine fresh 
   );
 });
 
-test('profile retirement rejects new state values but permits own read and clear without a legacy fallback', async () => {
+test('profile retirement rejects new state values but permits own read and clear', async () => {
   const subjectId = await native.createSubject('record');
   await json(await native.send('owner', 'PUT', path(subjectId), { state: 'planned' }), 201);
   const stored = await fact(subjectId);
   await native.activate(native.replacementDigest);
   expect(native.replacement.types[entryTypes.record]!.library).toBeUndefined();
-  expect(native.replacement.libraryProfiles!['legacy-fixed-v1']).toBeDefined();
   const before = await native.inspect();
   await problem(
     await native.send('owner', 'PUT', path(subjectId), {

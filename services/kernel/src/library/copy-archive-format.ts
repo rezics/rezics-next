@@ -224,13 +224,14 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
   if (reference.id !== value.subject_id || reference.href !== `https://rezics.com/subjects/${value.subject_id}`)
     invalid();
   for (const field of ['library_profile_pin', 'kind_profile_pin', 'status_profile_pin'] as const) {
+    // Uploaded evidence may lack original meaning. It never authorizes a native write.
+    if (value[field] === null) continue;
     try {
       decodeLibraryProfilePin(value[field]);
     } catch {
       invalid();
     }
     if (
-      value[field] !== null &&
       Object.values(object(value[field])).some(
         (v) => typeof v === 'string' && (!v.isWellFormed() || v.includes('\u0000')),
       )

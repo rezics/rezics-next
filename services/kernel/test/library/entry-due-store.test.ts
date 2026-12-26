@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId, partitionOf } from '../../src/route/route.ts';
@@ -21,14 +22,14 @@ test('native due entry storage pages original deadline keys before filters and p
       future = '2026-11-27T00:00:00.000001Z';
     const seed = async (deletionId: string, restoreUntil: string) =>
       c.query(
-        `INSERT INTO library.entry_deleted(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id,deletion_id,deleted_revision,deleted_at,restore_until) VALUES($1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5,$6,2,$7::timestamptz-interval '720 hours',$7::timestamptz)`,
+        `INSERT INTO library.entry_deleted(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id,deletion_id,deleted_revision,deleted_at,restore_until) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5,$6,2,$7::timestamptz-interval '720 hours',$7::timestamptz)`,
         [route, accountId, subjectId, newId(route), incarnationId, deletionId, restoreUntil],
       );
     await seed(d1, due);
     await seed(d2, due);
     await seed(d3, future);
     await c.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id) VALUES($1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5)`,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5)`,
       [route, accountId, subjectId, newId(route), newId(route)],
     );
     const live = await c.query(

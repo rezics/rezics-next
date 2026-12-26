@@ -19,15 +19,15 @@ All counts are unsigned decimal strings, preserving integers beyond JavaScript's
 | `completedOccurrences`                   | Number of retained native sessions whose explicit state is `completed` |
 | `distinctCompletedSubjects`              | Distinct stored `subject_id` values among those sessions               |
 | `repeatOccurrences`                      | Completed occurrences minus distinct completed subjects                |
-| `completedOccurrencesWithUnknownProfile` | Included completed sessions with no accepted historic profile pin      |
+| `completedOccurrencesWithUnknownProfile` | Completed sessions whose retained profile key exceeds 1,024 bytes      |
 
 Two completed session identities for one subject and one for a second subject yield `3`, `2`,
 `1`. Separate version selections do not split their parent subject. Stored different subjects
 remain separate, including after identity changes unless the native session writer actually
 changes the stored subject. A retained session's explicit completion is native authority even
 when its historic unit or profile meaning is unknown. No release lookup or current vocabulary
-reinterpretation is required for this state-based measure. The unknown-profile count is not a
-count of unresolved durations, missing sessions or incomplete occurrences.
+reinterpretation is required for this state-based measure. Profile grouping measures the UTF-8 bytes
+of the accepted pin’s JSONB text, using the same limit as [Reading insights](library-reading-insights.md).
 
 Active and abandoned sessions contribute no completion. Filling a scalar total, recording a
 position, adding sparse completed units, setting an entry to completed, buying copies and

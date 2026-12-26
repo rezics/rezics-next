@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { readOwnerFactVersion } from '../../src/library/owner-fact-version.ts';
@@ -23,18 +24,18 @@ async function fixture(c: Client) {
     label = newId(route);
   const tx = newId(route);
   await c.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,owner_write_seq)
-     VALUES($1,$2,$3,'planned',1,$4,$4,$5,$6)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,owner_write_seq)
+     VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,$4,$4,$5,$6)`,
     [route, owner, subject, at, tx, large.toString()],
   );
   await c.query(
-    `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,kind,revision,created_at,updated_at,transaction_id)
-     VALUES($1,$2,$3,$4,'owned','physical',1,$5,$5,$6)`,
+    `INSERT INTO library.copy(library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,kind,revision,created_at,updated_at,transaction_id)
+     VALUES(${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned','physical',1,$5,$5,$6)`,
     [route, copy, owner, subject, at, tx],
   );
   await c.query(
-    `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-     VALUES($1,$2,$3,$4,'scalar_amount','minute',0,'active',1,$5,$6)`,
+    `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+     VALUES(${storedProfilePinSql},$1,$2,$3,$4,'scalar_amount','minute',0,'active',1,$5,$6)`,
     [route, session, owner, subject, at, tx],
   );
   await c.query(
@@ -328,8 +329,8 @@ for (const axis of ['unrelated heads', 'native history'] as const) {
           );
         } else {
           await db.admin.query(
-            `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-            SELECT $1,('10000000-0000-7000-8000-6c70'||lpad(to_hex(n),8,'0'))::uuid,$2,$3,'scalar_amount','minute',0,'active',1,$4,$5
+            `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+            SELECT ${storedProfilePinSql},$1,('10000000-0000-7000-8000-6c70'||lpad(to_hex(n),8,'0'))::uuid,$2,$3,'scalar_amount','minute',0,'active',1,$4,$5
             FROM generate_series($6::int,$7::int) n`,
             [route, history.owner, history.subject, at, newId(route), previous + 1, scale],
           );

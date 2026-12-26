@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import {
@@ -47,9 +48,9 @@ afterAll(async () => {
 async function archive(k: DueEntryDeletionKey): Promise<void> {
   await db.admin.query(
     `INSERT INTO library.entry_deleted
-      (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
+      (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
        incarnation_id,deletion_id,deleted_revision,deleted_at,restore_until)
-     VALUES($1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5,$6,2,
+     VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5,$6,2,
        $7::timestamptz-interval '720 hours',$7::timestamptz)`,
     [k.route, k.accountId, id(k.route, 90001), id(k.route, 90002), id(k.route, 90003), k.deletionId, k.restoreUntil],
   );
@@ -65,8 +66,8 @@ async function fixed(): Promise<void> {
   await archive({ ...key, route: route + 1, accountId: id(route + 1, 90000) });
   await db.admin.query(
     `INSERT INTO library.entry
-      (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-     VALUES ($1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5)`,
+      (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
+     VALUES (${storedProfilePinSql},$1,$2,$3,'planned',1,'2026-01-01','2026-01-02',$4,$5)`,
     [route, key.accountId, id(route, 90001), id(route, 90002), id(route, 90004)],
   );
 }
@@ -90,17 +91,17 @@ async function grow(previous: number, scale: number): Promise<void> {
           lpad(to_hex(n),8,'0'))::uuid AS id FROM generate_series($2::int,$3::int) n
       )
       INSERT INTO library.entry_deleted
-        (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
+        (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
          incarnation_id,deletion_id,deleted_revision,deleted_at,restore_until)
-      SELECT $1,$4,id,'planned',1,'2026-01-01','2026-01-02',id,id,id,2,
+      SELECT ${storedProfilePinSql},$1,$4,id,'planned',1,'2026-01-01','2026-01-02',id,id,id,2,
         $5::timestamptz-interval '720 hours',$5::timestamptz FROM population`,
       [r, previous + 1, scale, id(r, 1), deadline, `2000000${group}`],
     );
   }
   await db.admin.query(
     `INSERT INTO library.entry
-      (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-     SELECT $1,$2,id,'planned',1,'2026-01-01','2026-01-02',id,
+      (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
+     SELECT ${storedProfilePinSql},$1,$2,id,'planned',1,'2026-01-01','2026-01-02',id,
        ('30000000'||substring(id::text from 9))::uuid
      FROM (SELECT ('20000000-0000-7000-8000-'||lpad(to_hex($1::int),4,'0')||
        lpad(to_hex(n),8,'0'))::uuid id FROM generate_series($3::int,$4::int) n) s`,

@@ -182,9 +182,8 @@ The executable cases require:
 - Replayed GETs preserving exposed native entries, sessions, history, copies, follows, labels and Collections.
   This observable read-only case is not SQL cost or complete hidden-storage mutation instrumentation.
 
-The current immutable bundled release is
-`sha256:57f4211bebf2a5d697e624f0d87a351d11e5be2ffda1c5e3eec57f10b3000bd0`: eleven attached profiles plus the
-unattached `legacy-fixed-v1` registry entry. Book uses `book.reading`; Recipe uses `recipe.cooking`. Both declare
+The [bundled release](../packages/definitions/release/rezics.json) declares eleven tracking profiles.
+Book uses `book.reading`; Recipe uses `recipe.cooking`. Both declare
 `legacy-five` with `in_progress` as the active state ID. Profile IDs are not state literals. Select by the accepted
 state's role and retain its actual ID; neither profile name licenses invented `reading`, `playing` or `cooked` values.
 This release data establishes no native session/support implementation or word/form/diet fixtures.

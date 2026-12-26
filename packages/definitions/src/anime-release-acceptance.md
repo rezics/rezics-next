@@ -91,9 +91,9 @@ The first scenario binds these outcomes:
 
 The second scenario binds the exact existing eleven accepting type/profile references and
 complete profile descriptors to the actual HTTP bundle. It reuses the existing
-`launchProfiles`, `libraryProfile`, `compiledProfile` and `legacyProfile` expectations from
+`launchProfiles`, `libraryProfile` and `compiledProfile` expectations from
 `packages/definitions/test/support/library-profiles.ts`, without changing that producer.
-The registry includes eleven tracking profiles, the unattached legacy-fixed-v1 descriptor
+The registry includes eleven tracking profiles
 and the shared catalogue.copies descriptor. All existing states, units, copies and eight-locale labels remain intact.
 TVSeries, TVSeason, Episode and Movie keep anime.series, anime.season, anime.episode and
 anime.film respectively. Book Edition and software release keep book.edition and game.release.

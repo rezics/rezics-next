@@ -51,11 +51,10 @@ test('Book and Edition completion uses the role in the exact accepted Definition
   }
 });
 
-test('missing, malformed, legacy, or other-profile pins supply no Book completion evidence', () => {
+test('missing, malformed, or other-profile pins supply no Book completion evidence', () => {
   for (const value of [
     null,
     { provenance: 'profile' },
-    { provenance: 'legacy', releaseDigest: digest, acceptingType: 'schema:Book', profileId: 'legacy-fixed-v1' },
     { provenance: 'profile', releaseDigest: digest, acceptingType: 'schema:Movie', profileId: 'book.reading' },
     { provenance: 'profile', releaseDigest: digest, acceptingType: 'schema:Book', profileId: 'book.edition' },
   ]) {

@@ -31,7 +31,7 @@ Each **Stages** field lists these five distinct stages, in order:
 4. **User-case accepted at revision:** `unknown` everywhere in this initial inventory; there is no named passing revision.
 5. **Promoted:** `pending` everywhere; main/root/integration proof is separate and has not been supplied.
 
-All 276 exact literal scenarios in the eleven requested suites retain their original index below. The historical
+The historical register contained 276 scenarios. The Library profile section now lists its 24 retained scenarios. The historical
 47-registration count is not a current wrapper census or pass count. Library profile, label, dynamic and follow-count
 wrappers/adapters now exist, as does the separate shelf wrapper; remaining historical register entries are not
 refreshed by this adoption. Primitive native tests are useful supporting evidence, never substitutes for those
@@ -48,7 +48,7 @@ native dependencies; directly importing an unbound spec is not equivalent.
 | ------------------- | ------------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Library             |                  24 | `services/kernel/test/library/outcomes.test.ts` sets `LIBRARY_DRIVER` to `services/kernel/test/library/support/outcome-driver.ts`, exporting `createLibraryDriver`     | `["bun", "run", "--cwd", "services/kernel", "check", "test/library/outcomes.test.ts"]`               |
 | Commerce            |                  23 | `services/kernel/test/commerce/outcomes.test.ts` sets `COMMERCE_DRIVER` to `services/kernel/test/commerce/support/outcome-driver.ts`, exporting `createCommerceDriver` | `["bun", "run", "--cwd", "services/kernel", "check", "test/commerce/outcomes.test.ts"]`              |
-| Library profiles    |                  37 | `services/kernel/test/library/profiles-outcomes.test.ts` and `support/native-profiles-driver.ts`; provisional source binding                                           | `["bun", "run", "--cwd", "services/kernel", "check", "test/library/profiles-outcomes.test.ts"]`      |
+| Library profiles    |                  24 | `services/kernel/test/library/profiles-outcomes.test.ts` and `support/native-profiles-driver.ts`; provisional source binding                                           | `["bun", "run", "--cwd", "services/kernel", "check", "test/library/profiles-outcomes.test.ts"]`      |
 | Library labels      |                  29 | `services/kernel/test/library/labels-outcomes.test.ts` and `support/native-labels-driver.ts`; provisional source binding                                               | `["bun", "run", "--cwd", "services/kernel", "check", "test/library/labels-outcomes.test.ts"]`        |
 | Dynamic Collections |                  30 | `services/kernel/test/library/dynamic-outcomes.test.ts` and `support/native-dynamic-driver.ts`; provisional source binding                                             | `["bun", "run", "--cwd", "services/kernel", "check", "test/library/dynamic-outcomes.test.ts"]`       |
 | Library bulk        |                  38 | `specs/library-bulk-driver.ts`; native wrapper/complete driver NOTPRESENT                                                                                              | NOTREGISTERED                                                                                        |
@@ -245,13 +245,15 @@ curated occurrences preserves permitted duplicates, notes and order.
 | mounted Zone                   | APPLICABLE: `released-profile-journey` over eligible mounted Collection/saved-scope union; Zone collaborator binding MISSING.                           |
 | TypeList                       | APPLICABLE: `released-profile-journey` in the configured released vertical; presentation collaborator binding MISSING.                                  |
 
-**Frozen scenarios:** [library-profiles outcomes](../../specs/library-profiles-outcomes.test.ts): `profiled personal facts preserve release pins and legacy values through migration and replay`; `historic reads use their pinned release after head change and rollback`; `profile pins and hidden accepting types are absent from fact responses public collections and published logs`; `unprofiled readable subjects accept labels without default state but reject new state progress and holding`; `removing a profile preserves historic state progress and holding pins while permitting own clear and delete`.
+**Frozen scenarios:** [library-profiles outcomes](../../specs/library-profiles-outcomes.test.ts): `replaying an accepted entry preserves its original release pin`; `historic reads use their pinned release after head change and rollback`; `profile pins and hidden accepting types are absent from fact responses public collections and published logs`; `unprofiled readable subjects accept labels without default state but reject new state progress and holding`; `removing a profile preserves historic state progress and holding pins while permitting own clear and delete`.
 
 **Missing-to-freeze scenarios:** `released-profile-journey` with actual bundled choices, historical consumers and two immutable releases.
 
 **Native wrapper/driver and acceptance:** Profile register above: existing original wrapper/native adapter and exact argv; historical and observation bindings remain incomplete. Primitive command suites are narrower.
 
-**Coverage gap:** Current entry/session/copy commands consume compiled profiles and stored accepted pins, and the native adapter calls the installed migration runtime. Authentic pre-profile DATA/receipts, page/receipt instrumentation, persistence faults and complete privacy/growth observations remain unavailable or unmeasured. Reuse the accepted native historical fixture seam; current writes cannot create pre-profile history. See [profile/label review](../research/profiles-labels-quality.md).
+**Coverage gap:** The profile driver inspects values and exact receipts across release changes. Complete
+privacy and growth observations remain unmeasured. The [profile/label review](../research/profiles-labels-quality.md)
+retains its original source binding.
 
 **Stages:** Specification validated red: unknown; native driver registered: provisional profile adapter; implementation exposed: profile-aware writers/compiler/runtime exist; complete historical/released journey evidence missing; user-case accepted at revision: unknown; promoted: pending.
 
@@ -338,13 +340,15 @@ curated occurrences preserves permitted duplicates, notes and order.
 | mounted Zone                   | APPLICABLE: `holdings-are-independent` over eligible mounted Collection/saved-scope union; Zone collaborator binding MISSING.                           |
 | TypeList                       | APPLICABLE: `holdings-are-independent` in the configured released vertical; presentation collaborator binding MISSING.                                  |
 
-**Frozen scenarios:** [library-profiles outcomes](../../specs/library-profiles-outcomes.test.ts): `two holdings of one book edition keep independent copy IDs and update history`; `exclusive state does not create or couple independent labels sessions holdings or ratings`; `fresh copy creation requires a declared kind and never defaults to legacy-unspecified`.
+**Frozen scenarios:** [library-profiles outcomes](../../specs/library-profiles-outcomes.test.ts): `two holdings of one book edition keep independent copy IDs and update history`; `exclusive state does not create or couple independent labels sessions holdings or ratings`; `fresh copy creation requires a declared kind`.
 
 **Missing-to-freeze scenarios:** `holdings-are-independent`, including typed invalid-pair atomicity and copy ordinary Undo.
 
 **Native wrapper/driver and acceptance:** Library/profile registers above: existing original wrappers/native adapters and argv; primitive Copy suites remain supporting coverage, not the complete released journey.
 
-**Coverage gap:** Current Copy commands/HTTP admit declared kind/status with profile lookup and accepted pins. Historical kindless receipts and retained-copy Undo keep their owner semantics; complete historical fixture and composed journey evidence remain missing. Copies are neither purchase evidence nor a rights grant.
+**Coverage gap:** Creation requires the declared kind and status. Historical labels use independently accepted
+pins and Undo preserves those pins. Complete historical fixture and composed journey evidence remain missing.
+A holding alone grants no access rights.
 
 **Stages:** Specification validated red: unknown; native driver registered: Library/profile adapters; implementation exposed: profile-aware Copy commands/HTTP and retained Undo; complete historical/composed evidence missing; user-case accepted at revision: unknown; promoted: pending.
 
@@ -1132,48 +1136,36 @@ Driver contract: [specs/library-driver.ts](../../specs/library-driver.ts).
 - `list limits are one through one hundred with a default twenty and stable cursor traversal`
 - `member insert members page entry write entries page and unit record use equal statements at three seeded scales`
 
-### library-profiles: 37 scenarios
+### library-profiles: 24 scenarios
 
-Source: [specs/library-profiles-outcomes.test.ts](../../specs/library-profiles-outcomes.test.ts).
-Driver contract: [specs/library-profiles-driver.ts](../../specs/library-profiles-driver.ts).
+The [profile outcomes](../../specs/library-profiles-outcomes.test.ts) use this
+[driver contract](../../specs/library-profiles-driver.ts). The earlier 37-case inventory remains in revision
+`4efc9fd9cc534f8f9d53ec8a874502a7719aff00`.
 
-- `profiled personal facts preserve release pins and legacy values through migration and replay`
+- `replaying an accepted entry preserves its original release pin`
 - `definition publication is immutable and profile activation or rollback never changes fact pins`
 - `game recipe and record profiles are data-only and bundled book and anime profiles stay valid`
 - `nearest complete inherited profile wins while incompatible repeated profile IDs fail compilation`
 - `profile absence does not grant People or Concepts new profiled state values`
 - `changed and removed IDs remain readable from their stored release and fail for fresh writes`
-- `callers cannot submit a legacy pin or an old release pin as new fact metadata`
-- `fresh copy creation requires a declared kind and never defaults to legacy-unspecified`
+- `callers cannot supply an accepting profile as new fact metadata`
+- `fresh copy creation requires a declared kind`
 - `fresh state unit kind and status IDs are checked as profile data`
 - `owner other anonymous and suspended personas use real authorization for private library facts`
 - `authorized exact receipts replay before current subject membership validation and changed bodies conflict`
 - `release change preserves an authorized exact replay but current authorization revocation denies it`
-- `all 18 legacy progress mode and unit pairs survive migration unchanged`
-- `legacy decimal parsing keeps twelve integer and six fraction digits when precision is absent`
 - `numeric profile bounds compare decimal strings exactly and scalar percent alone caps at one hundred`
 - `sparse completed-unit identity preserves exact opaque keys and never fills ordinal ranges`
-- `copy migration preserves four statuses and marks kind legacy-unspecified without inferring rights`
 - `two holdings of one book edition keep independent copy IDs and update history`
 - `exclusive state does not create or couple independent labels sessions holdings or ratings`
 - `import source declarations remain inert and create no provider adapter or import run`
 - `historic reads use their pinned release after head change and rollback`
 - `profile pins and hidden accepting types are absent from fact responses public collections and published logs`
-- `legacy unknown values and null accepting type remain readable without consulting the current type`
 - `profile writes perform one bounded lookup across three unrelated fact scales`
 - `ten and one hundred profile manifests stay inside canonical release caps without owner catalogue copies`
-- `migration reads and changes no more than one hundred indexed owner rows per checkpoint`
-- `migration crash before page commit leaves no partial pins and restarts from the last committed key`
-- `migration crash after page commit replays the same page without duplicate pins or skipped rows`
-- `migration CAS preserves a concurrent current-profile write and never increments user revisions`
-- `account deletion fences a paused migration and recovery never restores erased rows or receipts`
-- `migration preserves row IDs times intents and receipts without searching or rewriting progress history`
-- `migration target digest stays fixed across activation changes and bundle compilation never autoactivates`
 - `unprofiled readable subjects accept labels without default state but reject new state progress and holding`
 - `removed profile values remain pinned and readable and their owner can clear them without reacceptance`
-- `migration bounds examined source keys through a long pinned prefix and interspersed pinned rows`
 - `removing a profile preserves historic state progress and holding pins while permitting own clear and delete`
-- `migration shares one examined-source allowance across pinned entries and pending session and copy phases`
 
 ### library-labels: 29 scenarios
 

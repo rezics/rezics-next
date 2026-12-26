@@ -275,7 +275,7 @@ binds the same real producers for server, worker and standalone presentation pre
 resolve that installed binding. Current profile selection uses the supplied active-release reader; historical kind,
 status and condition meaning uses only each exact accepting release and profile pin. Static operation construction
 consumes supplied work descriptions; statement execution shares a separate accounting frame with the original
-command/client/deadline. The pre-profile row gate loads no current-source adapter. Native locks, open-loan checks,
+command/client/deadline. Native locks, open-loan checks,
 disposition constraints, receipt replay and subject-disclosure fences retain their authority. Focused construction
 tests pin producer propagation and exact retained/current meaning; this migration's worker acceptance is typing only,
 with native/browser/growth acceptance remaining in their existing Goal walks.
@@ -1462,32 +1462,6 @@ Unresolved producer dependencies are specific:
   Library and financial Commerce are separate participants; payment retention stays with financial Commerce.
 - **Web:** shared members rendering, preparation/restart UI, Collection navigation and bounded Continue consumption.
 
-## Explicit legacy profile migration runtime
-
-The callable owner binding is [Native runtime binding](../../../../docs/library-profile-consumers.md#native-runtime-binding).
-`profile-migration-runtime.ts` exports `createLibraryProfileMigrationRuntime`, the closed
-`LibraryProfileMigrationRuntime` / `LibraryProfileMigrationProgress` / `LibraryProfileMigrationPhase` types,
-`LIBRARY_PROFILE_MIGRATION_WORKFLOW`, and `registerLibraryProfileMigrationWork`. A trusted host calls
-`start({ accountId, releaseDigest })`, `resume({ accountId })`, or `readProgress({ accountId })` on the factory
-result. There is no HTTP start or ordinary-read mutation. The default single Library WorkModule registers
-`library.profileMigration`; it runs only after an explicit start, using existing maintenance intents and retries.
-
-The actual published release lookup precedes owner checkout. A step shares one 100-raw-row allowance across
-entry/session/copy phases, uses exact revision/NULL-pin CAS, and commits pins, the source-head frontier and
-successor work atomically. Entry keys materialize before NULL filtering. Sessions use their pending index;
-live copies use the new retained-excluding pending index. The final source-head lock serializes monotonic
-ready with live writers. Four indexed pending probes distinguish a first current writer from historical
-population without needing a migration job or counting facts. NULL-pin DTO reads use the temporary fixed
-contract only before ready; this supplies no unsupported current writes. Retained NULL-pin entry/copy evidence
-keeps a non-migrating owner on compatibility reads. After explicit start, exact native Undo uses the captured
-legacy digest for an originally NULL-pin fact, preventing a restored NULL from entering behind cutover. Existing
-accepted non-NULL restoration pins remain unchanged.
-
-The new source-head control fields are removed by its existing last-phase terminal cleanup. No receipt-history
-scan, new participant, public payload or erasure acknowledgement is added. Native integration/growth evidence
-is pending controller gates. The legacy HTTP-only driver's historical-fact setup requires an acceptance-owner
-amendment to use the existing historical native fixture boundary; current endpoints acquire no legacy defaults.
-
 ## Partitions
 
 Everything personal lives in the owner's partition. That includes Collections and their members, entries, progress sessions, units and history, copies, follows and published logs. A partition is `route >>> 4`. It is not a physically partitioned SQL table.
@@ -1588,10 +1562,8 @@ An unsequenced live value stays unproved; a winning clear needs no profile pin. 
 bounded canonical group before reducing, rather than accepting the first matching alias. All contributing originals
 retain existing disclosure and Source/account/scoped currentness checks. Clear rows participate in the entry raw
 family and native custody capture, while fixed-width presence reads continue to exclude them. Raw prefix limits
-remain 100. Private generation coverage is versioned so older live-only generations cannot prove clear coverage. Missing
-historical profiles use the actual legacy-null pin handling until the profile owner completes
-the retained-row cutover; never infer a historical accepting type from today's profile or shelf observation. A corrupt
-or unavailable non-null pinned release fails closed rather than guessing.
+remain 100. Private generation coverage is versioned so older live-only generations cannot prove clear coverage. An unavailable or
+mismatched historical release cannot be replaced by a current Subject type or shelf observation.
 
 DELETE keeps status `204` and an empty body. Its minimal native command outcome supplies
 `Library-Entry-Deletion-Id` and `Library-Entry-Deletion-Revision`; the latter is `r + 1`. Do not add an expiry
@@ -1752,8 +1724,8 @@ can only replay an already authorized old receipt. The closed `POST /v1/copies/:
 caller problem catalogue in `http/problem.ts` defines `copy_restore_stale`, `copy_restore_occupied` and
 `copy_restore_expired`. Missing/foreign identities remain concealed. DTOs expose no retained state or accepted pin.
 
-Delete advances the revision and live fact head once. The live read/list/raw-source SQL excludes retained rows;
-current profile migration excludes them too. Undo restores the same original subject, accepted pin, kind/status,
+Delete advances the revision and live fact head once. The live read/list/raw-source SQL excludes retained rows.
+Undo restores the same original subject, accepted pin, kind/status,
 user values and creation/update times, with a higher revision and a fresh transaction ID. Current original and
 terminal disclosure still apply, but an absent/retired current profile cannot reject the original accepted pinned
 value. Exact authorized receipt replay precedes deferred source/profile failures and produces no new fact/receipt/event.
@@ -3064,15 +3036,14 @@ bounded by the native 20000-key cap, with no history scan; this adds one indexed
   immutable release and observes current subject/profile admission at the attempt's T. The body point-reads the
   immutable subject, ensures its head before the typed `(route, session_id)` `FOR UPDATE`, then rereads/CASes the
   session. It validates only incoming values against both original meaning and current admission. Stored total,
-  start, units and history are never reinterpreted or repinned. NULL-pin rows retain the temporary explicit legacy
-  parser. Optional unit remove/add statements each name at most 100 exact keys combined. Every accepted intent,
+  start, units and history are never reinterpreted or repinned. Optional unit remove/add statements each name at most 100 exact keys combined. Every accepted intent,
   including equal scalar/sparse no-net values, increments revision and appends one exact change row. Head/entry
   activity follows the successful write/history in the same transaction. Errors roll it all back; replay skips it.
 - Bound: Scalar/cursor body `S` 8, `R` `O(1)`, `B` `O(L(N))`, plus preparation, authorization, envelope and one
   `fact_source_head` upsert per changed session/entry. Unit writes add at most two statements, `R` `O(u)` and
   `B` `O(u L(N))` for `u <= 100`. Neither sparse cardinality nor history is scanned. The 20000-key cap remains.
 - Growth check: the native journey above measures all actual statements at 64/512/4096 background rows, with
-  constant rows/statements and logarithmic indexed blocks. Existing legacy growth fixtures are not profile proof.
+  constant rows/statements and logarithmic indexed blocks.
 
 ### Independent scalar measures
 
@@ -3095,7 +3066,7 @@ measure IDs are invalid input; unsupported active profile meanings return `unsup
 revisions return `conflict`.
 
 Because every measure remains on its existing private session row, owner authorization, keyset pages, source-fence
-triggers, profile migration ownership and terminal deletion remain on the current session path. The eight-value cap
+triggers and terminal deletion remain on the current session path. The eight-value cap
 bounds each returned projection. `test/library/progress-http.test.ts` covers create/read, independent correction,
 clear, private isolation, stale revision and replay. No separate measure-store growth result is claimed.
 
@@ -3298,7 +3269,7 @@ Owner detail alone additionally accepts `presentation=FULL`, independent of summ
 owns the exact DTO, qualified current status advice and adopted kind/status provenance split.
 `copy-presentation.ts` reads each accepting kind/status release by exact digest. `copy-store-read.sql` reads one live
 owner row and private pins. `readPresentedCopy` renders inside before/final owner, principal/denial, partition,
-copy/pin and source-version checks, releasing each home before visiting another. Unknown raw/legacy-unspecified
+copy/pin and source-version checks, releasing each home before visiting another. Unknown raw
 kinds stay unknown; release failures neither prove retirement nor block independent summaries. Reads neither write
 nor return accepting metadata.
 
@@ -3307,9 +3278,8 @@ release reads, one current profile read and final source probes; no history walk
 Fixtures cover accepted/renamed/retired labels, unknown/unavailable, disclosure and final fences. Metadata, Undo
 and the 720-hour restore window retain their contracts.
 Creation captures separate `kind_profile_pin` and `status_profile_pin`; explicit status edits replace only the latter,
-metadata edits preserve both, and `library_profile_pin` stays original. Mutable historical pins cannot prove creation:
-old rows stay unknown without current-profile backfill. Fixed-contract migration and pre-profile retained Undo capture
-only their explicit legacy destination. Restore resolves kind/status independently. Whole-row
+metadata edits preserve both, and `library_profile_pin` stays original.
+Restore resolves kind/status independently. Whole-row
 `copy-retention-purge.sql` and `account-fact-purge-copy.sql` erase both pins with no orphan store or participant.
 
 ### Copy page

@@ -27,7 +27,7 @@ and `monthUnallocated`. Every displayed count set has these unsigned decimal str
 | `completedOccurrences`                   | Retained native completed session identities                      |
 | `distinctCompletedSubjects`              | Distinct stored native Subject identities among those occurrences |
 | `repeatOccurrences`                      | Completed occurrences minus distinct completed Subjects           |
-| `completedOccurrencesWithUnknownProfile` | Included occurrences without an accepted historic profile pin     |
+| `completedOccurrencesWithUnknownProfile` | Occurrences whose retained profile key exceeds 1,024 bytes     |
 | `finishPrecision.year/month/day`         | Included occurrences at each explicitly reported finish precision |
 
 Distinctness and repeats are calculated independently for the year and every bucket. A Subject completed once in
@@ -37,7 +37,7 @@ be added to recover the year totals. Year-only occurrences contribute to both th
 bucket, not twice to the year. The precision counts sum to the occurrence count within each displayed count set.
 
 Stored Subject grouping does not follow redirects. Accepted historic profile pins are not interpreted through a
-current release; absent pins remain explicitly unknown. Unit meaning is not evaluated, and these counts do not
+current release. Pins that exceed the [Reading insights](library-reading-insights.md) byte limit stay unknown. Unit meaning is not evaluated, and these counts do not
 imply duration or canonical Episode completion. A completed entry, provider repeat total, scalar value, purchase,
 public log or imported observation without a native session identity supplies no occurrence.
 

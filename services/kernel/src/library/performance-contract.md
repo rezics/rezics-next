@@ -588,8 +588,7 @@ preserve authorization, exact receipts, source fences, deadlines and transaction
 
 `entry-operation-bounds.ts` declares the direct Entry SQL work for point reads, lists, state-history pages and
 reviews. `entries.ts` reserves each declaration before its existing snapshot dispatch. Point reads include both
-possible Entry lookups and the legacy profile-migration phase probes. Lists include their actual page branches,
-partition epoch lookup and legacy phase probe. Cursor limits include the sentinel; a cursor can dispatch both Entry
+possible Entry lookups. Lists include their actual page branches and partition epoch lookup. Cursor limits include the sentinel; a cursor can dispatch both Entry
 page branches. The state-history caller validates the public 1–50 limit and adds one sentinel before constructing
 the plan. Its frozen operands are the same operands dispatched by `pageEntryStateChanges` on the authorized snapshot
 client. Review includes the current Entry point and selected transition projection.
@@ -601,8 +600,7 @@ the requested result limit does not bound those rows. Its direct SQL declaration
 projected rows. States use the existing 64-character vocabulary limit, command kind uses the longest native writer
 name, JSON escaping uses six bytes per character, and timestamp projection reserves 64 characters for the
 PostgreSQL range and timezone representation. The Entry cursor routes now select only the integer partition epoch
-they consume. The pre-profile read gate selects only its checked migration phase, avoiding the unbounded cursor and
-digest columns. No profile-pin JSON is selected by the history page.
+they consume. State history budgets both accepted pins separately.
 
 The plan's zero identity metadata, witnesses and engine requests apply to these local SQL statements only. It is not
 the complete Entry command journey or a native grant. Mutation preparation/currentness, action/group admission,
@@ -704,7 +702,7 @@ Definitions release ceilings for pinned identifiers. Journal projection includes
 reflection and nullable dates/assessment. Change projection includes both original add/remove lists and cursor
 or lifecycle intent. No fixed 8192-byte projection or population estimate substitutes for these terms.
 
-Mutations include old/new heap/index entries, owner source/fact/discovery heads, profile-migration probes,
+Mutations include old/new heap/index entries, owner source/fact/discovery heads,
 consumption and reported-year statistics, assessment/year/profile/subject counters, owner member scope and
 current-progress refresh. Refresh removes every old measure and inserts every new measure, up to eight per side,
 including same-state writes and journal updates. Sparse adds/removes price original inputs, conflicts and child
@@ -736,7 +734,7 @@ First subject pages price one range; next pages price both timestamp ranges befo
 candidates. Owner discovery prices candidate IDs and joined facts separately. At the capped helper's maximum,
 the separate one-row sentinel probe is its own SQL plan. Raw sentinel work is charged even though no sentinel
 is returned. Cursor scope, epoch, discovery generation, order and exact raw frontier are unchanged; there is no
-hidden refill or unrelated-history scan. Pre-profile rollout checks remain read-only.
+hidden refill or unrelated-history scan.
 
 The existing native session/profile/activity/HTTP/growth suites own behavioral evidence, including maximum
 repeated measures, sparse units, correction/clear, stale journal revision, replay after later edits, private
