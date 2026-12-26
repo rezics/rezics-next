@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         story:
-          'Select all five works and search for Book club to see a blocked review. Start again with the first three. Apply each move, then close results to compare both shelves. Responses are simulated and Undo is disabled.',
+          'Compare the two copies of Kokoro. Select all five works and search for Book club to see a blocked review. Start again with the first three. Apply each move, then close results to compare both shelves. Responses are simulated and Undo is disabled.',
       },
     },
   },
@@ -39,7 +39,7 @@ const works: LabelShelfEntry[] = [
   'The Left Hand of Darkness',
   'The Long Way to a Small, Angry Planet',
   'The Dispossessed',
-  'A Wizard of Earthsea',
+  'Kokoro',
 ].map((value, i) => ({
   id: id(10 + i),
   labelId: source.id,

@@ -1,7 +1,8 @@
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { OperationReference } from './bulk-operation-presentation';
 import { OutcomeTitle } from './bulk-operation-item';
-import { ResourceIdentifier } from '../resource-identifier';
+import { LibraryDisclosureSummary } from './disclosure-summary';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import type { CollectionMember } from './reads';
 import { memberTitle } from './collection-resource';
 import { resourceKindLabel } from '../shell/resource-href';
@@ -39,7 +40,8 @@ export function BulkOccurrenceRemoveReview({
                 m.library_member_occurrence({ title: memberTitle(row.item), position: row.position })
               ) : (
                 <>
-                  {resourceKindLabel(target)} <ResourceIdentifier value={memberId} peers={peers} />
+                  {resourceKindLabel(target)}{' '}
+                  <ResourceIdentifier value={memberId} peers={peers} label={m.bulk_operation_member()} />
                 </>
               )}
               {row?.item.note && <p className="whitespace-pre-wrap text-muted-foreground">{row.item.note}</p>}
@@ -48,6 +50,51 @@ export function BulkOccurrenceRemoveReview({
         })}
       </ol>
     </section>
+  );
+}
+
+export function OccurrenceRemovalResult({ outcome, label }: { outcome: BulkUndoOutcome; label: string }) {
+  const { memberId, subjectId, memberDeletion } = outcome;
+  const name = (
+    <>
+      <OutcomeTitle outcome={outcome} /> · {label}
+    </>
+  );
+  const deadline = memberDeletion && (
+    <p className="text-sm text-muted-foreground">
+      {m.library_filtered_entry_remove_deadline()}{' '}
+      <time dateTime={memberDeletion.purgeAfter}>{memberDeletion.purgeAfter}</time>
+    </p>
+  );
+  return (
+    <li className="min-w-0 text-sm wrap-anywhere">
+      {memberId || subjectId || memberDeletion ? (
+        <details>
+          <LibraryDisclosureSummary>{name}</LibraryDisclosureSummary>
+          <dl className="grid min-w-0 gap-3 pb-2 ps-4 sm:grid-cols-2">
+            {memberId && <IdentifierDetail label={m.bulk_operation_member()} value={memberId} />}
+            {subjectId && <IdentifierDetail label={m.draft_preview_subject_id()} value={subjectId} />}
+            {memberDeletion && (
+              <div className="min-w-0">
+                <dt className="text-muted-foreground">{m.library_filtered_occurrence_remove_receipt()}</dt>
+                <dd>
+                  <ResourceIdentifier
+                    value={memberDeletion.deletionId}
+                    label={m.library_filtered_occurrence_remove_receipt()}
+                    full
+                  />
+                  <p>{m.library_collection_metadata_history_revision({ revision: memberDeletion.revision })}</p>
+                  {outcome.state !== 'applied' && deadline}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </details>
+      ) : (
+        name
+      )}
+      {outcome.state === 'applied' && deadline}
+    </li>
   );
 }
 
@@ -182,9 +229,7 @@ export function BulkOccurrenceRemoveJourneyControls({
           <PreviewScope>
             <ol className="space-y-2" data-bulk-occurrence-remove-results>
               {outcomes.map((outcome) => (
-                <li key={outcome.ordinal} className="break-all text-sm">
-                  <OutcomeTitle outcome={outcome} /> · <span>{resultLabel(outcome)}</span>
-                </li>
+                <OccurrenceRemovalResult key={outcome.ordinal} outcome={outcome} label={resultLabel(outcome)} />
               ))}
             </ol>
           </PreviewScope>

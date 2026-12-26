@@ -1,5 +1,5 @@
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
-import { OutcomeTitle } from './bulk-operation-item';
+import { OccurrenceRemovalResult } from './bulk-occurrence-remove-review';
 import { OperationReference } from './bulk-operation-presentation';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
@@ -123,6 +123,10 @@ export function FilteredOccurrenceRemovalReview({
         <>
           <p>{m.library_filtered_occurrence_remove_count({ count: operation.counts.targets })}</p>
           <OperationReference id={operation.id}>
+            <p>
+              {m.library_filtered_add_source()}{' '}
+              <ResourceIdentifier label={m.library_filtered_add_source()} value={source.id} full />
+            </p>
             <p>{m.collection_save_native_revision({ revision: operation.selectionSource!.revision })}</p>
             {operation.selectionSource?.filter && (
               <pre className="whitespace-pre-wrap break-all text-xs">{operation.selectionSource.filter}</pre>
@@ -217,29 +221,7 @@ export function FilteredOccurrenceRemovalReview({
           <PreviewScope>
             <ol className="space-y-2" data-filtered-occurrence-remove-results>
               {result.page.outcomes.map((outcome) => (
-                <li key={outcome.ordinal} className="break-all text-sm">
-                  <OutcomeTitle outcome={outcome} /> · {label(outcome)}
-                  {outcome.state === 'applied' && outcome.memberDeletion ? (
-                    <p>
-                      {m.library_filtered_entry_remove_deadline()}{' '}
-                      <time dateTime={outcome.memberDeletion.purgeAfter}>{outcome.memberDeletion.purgeAfter}</time>
-                    </p>
-                  ) : null}
-                  <details className="text-muted-foreground">
-                    <summary className="ui-control-sm cursor-pointer">{m.catalogue_technical_details()}</summary>
-                    {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
-                    {outcome.subjectId && <ResourceIdentifier value={outcome.subjectId} full />}
-                    {outcome.memberDeletion && (
-                      <p>
-                        {m.library_filtered_occurrence_remove_receipt({
-                          id: outcome.memberDeletion.deletionId,
-                          revision: outcome.memberDeletion.revision,
-                          deadline: outcome.memberDeletion.purgeAfter,
-                        })}
-                      </p>
-                    )}
-                  </details>
-                </li>
+                <OccurrenceRemovalResult key={outcome.ordinal} outcome={outcome} label={label(outcome)} />
               ))}
             </ol>
           </PreviewScope>

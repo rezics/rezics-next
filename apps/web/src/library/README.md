@@ -803,6 +803,12 @@ replacement remains owned by the existing private-page lifetimes; context follow
 refuse activation from a retired visit. There is no delayed identifying-fact request that could revive an old Entry.
 An unavailable assignment keeps its tombstone in the title cell without a link.
 
+When moving label assignments, compare the visible shelf with the selection. For repeated titles, carry the
+first two current facts through review. If those also match, the shelf checkbox, review and result identify
+the same work with a compact Subject reference. Assignment details distinguish the selected assignment from
+the current source if their identities or revisions differ. Keep their exact values available for copying
+without changing which assignment Undo addresses.
+
 One existing FULL page supplies context: 20 personal rows by default, at most 100 raw rows, at most four released
 properties and three values each per row, with at most four displayed values. Continuations repeat that bounded
 page read. This adds no Subject requests, pagination, sorting, commands or private-context cache.
