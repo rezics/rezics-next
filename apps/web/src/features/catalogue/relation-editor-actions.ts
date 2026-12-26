@@ -83,6 +83,12 @@ export const proposeSubjectRelation = createServerFn({ method: 'POST', strict: f
       const checked = address(input);
       const value = record(input);
       if (!checked.slot || typeof value.key !== 'string' || !uuid.test(value.key)) throw new Error('Invalid proposal');
+      if (
+        value.basis !== undefined &&
+        value.basis !== null &&
+        (typeof value.basis !== 'string' || !uuid.test(value.basis))
+      )
+        throw new Error('Invalid selected statement');
       if (value.retry !== undefined && value.retry !== true) throw new Error('Invalid retry');
       // The native release validator checks the full statement and admitted qualifiers before sending it.
       const statement = record(value.statement);
@@ -93,6 +99,7 @@ export const proposeSubjectRelation = createServerFn({ method: 'POST', strict: f
         id: checked.id,
         slot: checked.slot,
         key: value.key,
+        ...(value.basis === undefined ? {} : { basis: value.basis }),
         statement: statement as RelationProposal['statement'],
         ...(value.retry === true ? { retry: true } : {}),
       };

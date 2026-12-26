@@ -168,7 +168,11 @@ export type SemanticRenderPort = {
   components: {
     workConnections: SemanticPageComponent<WorkConnectionsProps>;
     cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
-    hostedChapterEditor: SemanticPageComponent<CataloguePartEditorProps>;
+    hostedChapterEditor: SemanticPageComponent<
+      CataloguePartEditorProps & {
+        placement?: { id: string; label: string; position: string | undefined; statement: string } | undefined;
+      }
+    >;
     subjectQuotes: SemanticPageComponent<SubjectQuotesProps>;
     workTagReading: SemanticPageComponent<WorkTagReadingProps>;
     recipeCurrentVisitReturn: SemanticPageComponent<RecipeCurrentVisitReturnProps>;

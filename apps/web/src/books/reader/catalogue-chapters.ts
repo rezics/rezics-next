@@ -6,6 +6,9 @@ import { bookPublicationFromNative, bookSelectionFromNative } from './native-map
 import type { HostedCatalogueApi } from './native-api';
 import { sameSelection } from './source';
 
+type ForwardPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['relations']['get']>>['data']>;
+type ChapterAssertion = NonNullable<ForwardPage['relations'][number]['statement']>;
+
 export const chapterMembership = 'rezics:chapter';
 export const chapterReading = 'rezics:hostedChapter';
 export const chapterWindowSize = 24;
@@ -73,6 +76,7 @@ export async function chapterWindow(
     before?: boolean | undefined;
   },
   signal: AbortSignal,
+  inspect?: (row: ChapterPlacement, assertion: ChapterAssertion) => void,
 ): Promise<ChapterWindow | null> {
   const query = {
     context,
@@ -108,11 +112,12 @@ export async function chapterWindow(
             ? placement(row.assertion, row.summary, id, spoiler)
             : [],
         )
-      : page.relations.flatMap((row) =>
-          row.summary?.type === 'schema:Chapter' && row.target === row.summary.id
-            ? placement(row.statement, row.summary, row.summary.id, spoiler)
-            : [],
-        );
+      : page.relations.flatMap((row) => {
+          if (!row.statement || row.summary?.type !== 'schema:Chapter' || row.target !== row.summary.id) return [];
+          const placements = placement(row.statement, row.summary, row.summary.id, spoiler);
+          if (placements[0]) inspect?.(placements[0], row.statement);
+          return placements;
+        });
   return { items, next: page.next };
 }
 

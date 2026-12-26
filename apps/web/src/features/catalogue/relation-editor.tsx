@@ -9,6 +9,8 @@ import {
 import { currentPosition, replacePosition } from './work-parts-ordering';
 import { workLinkProperty } from './work-lists';
 import { workRoles } from './work-roles';
+import { chapterAppearance, chapterKind, chapterTag, currentKind, replaceKind } from './chapter-changes';
+import { ChapterKindField, ChapterSpoilerField } from './chapter-kind-field';
 import { partAction } from './catalogue-part-editor';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
@@ -85,7 +87,11 @@ const relationSurface = [
 
 type Snak = RelationDraft['qualifiers'][number];
 const sourceSpoiler = (relation: string, qualifier: RelationQualifier) =>
-  (relation === 'schema:citation' || relation === 'rezics:furtherReading' || workLinkProperty(relation)) &&
+  (relation === 'schema:citation' ||
+    relation === 'rezics:furtherReading' ||
+    relation === chapterTag ||
+    relation === chapterAppearance ||
+    workLinkProperty(relation)) &&
   qualifier.id === 'rezics:spoilerLevel' &&
   qualifier.datatype === 'quantity';
 type CompositionCloseDecision = { active: () => boolean; close: () => void };
@@ -189,6 +195,8 @@ function RelationEditorLive({
   ) => Promise<{ ok: true; type: string } | { ok: false; reason: CandidateFailure['reason'] }>;
   /** A composition correction keeps every non-order qualifier and native slot key intact. */
   composition?: {
+    /** A receipt opens the existing exact-slot comparison without starting another proposal. */
+    reviewCandidate?: string;
     statement: RelationDraft;
     slot?: RelationSlot;
     positionEditable: boolean;
@@ -291,7 +299,7 @@ function RelationEditorLive({
   const [targetFailure, setTargetFailure] = useState<CandidateFailure['reason']>();
   const targetCheck = useRef(0);
   const [proposed, setProposed] = useState(false);
-  const [proposedId, setProposedId] = useState<string>();
+  const [proposedId, setProposedId] = useState<string>(composition?.reviewCandidate);
   const [ownConsent, setOwnConsent] = useState(false);
   const consentFocus = useConsentFocus({ includePointer: true });
   const consentOpener = useRef<HTMLButtonElement>(null);
@@ -317,7 +325,7 @@ function RelationEditorLive({
   >(undefined);
   const readGeneration = useRef(0);
   const running = useRef(false);
-  const proposedCandidate = useRef<string | undefined>(undefined);
+  const proposedCandidate = useRef<string | undefined>(composition?.reviewCandidate);
   const picked = useRef<Record<string, EntityPickerSubject>>({});
   const seededTarget = useRef(false);
   const wasVisible = useRef(visible);
@@ -372,6 +380,21 @@ function RelationEditorLive({
   const field = fields?.find((item) => item.id === draft.property.id);
   const artist = field?.group === 'credit' && field.id === 'schema:contributor';
   const partHeading = !composition && field && partAction(field.id, locale);
+  const chapterFact =
+    propertyIds?.length === 1 &&
+    current?.public.subject.type === 'schema:Chapter' &&
+    (field?.id === chapterTag
+      ? m.chapter_edit_tag({}, options)
+      : field?.id === chapterAppearance
+        ? m.chapter_edit_character({}, options)
+        : undefined);
+  const directKind =
+    field?.id === 'rezics:chapter' &&
+    field.qualifiers.some((q) => q.id === chapterKind && q.datatype === 'wikibase-item');
+  const directSpoiler =
+    !!chapterFact && field?.qualifiers.some((q) => q.id === 'rezics:spoilerLevel' && q.datatype === 'quantity');
+  const spoilerPart = draft.qualifiers.find((item) => item.property.id === 'rezics:spoilerLevel');
+  const spoilerValue = spoilerPart?.value.type === 'value' ? spoilerPart.value.content : undefined;
   const focusedPart = partHeading && propertyIds?.length === 1;
   const positionField =
     partHeading && field?.qualifiers.find((q) => q.id === 'schema:position' && q.datatype === 'string');
@@ -381,14 +404,20 @@ function RelationEditorLive({
     positions.length <= 1 &&
     (!positions.length || (positions[0]?.value.type === 'value' && typeof positions[0].value.content === 'string'));
   const targetLabel =
-    partHeading && field
-      ? field.label
-      : artist
-        ? m.relation_credit_artist({}, options)
-        : m.relation_target({}, options);
+    chapterFact && field
+      ? field.id === chapterTag
+        ? m.subject_tags({}, options)
+        : m.subject_characters({}, options)
+      : partHeading && field
+        ? field.label
+        : artist
+          ? m.relation_credit_artist({}, options)
+          : m.relation_target({}, options);
   const role =
-    artist && field?.slotKey === 'wdt:P3831' && !composition
-      ? field.qualifiers.find((item) => item.id === field.slotKey && item.datatype === 'wikibase-item')
+    field &&
+    ((artist && field.slotKey === 'wdt:P3831') || (chapterFact && field.id === chapterAppearance)) &&
+    !composition
+      ? field.qualifiers.find((item) => item.id === 'wdt:P3831' && item.datatype === 'wikibase-item')
       : undefined;
   const rolePart = role && draft.qualifiers.find((item) => item.property.id === role.id);
   const opened = useRef(false);
@@ -564,6 +593,8 @@ function RelationEditorLive({
       (!!partHeading && definition.id === 'rezics:galleryCaption' && definition.datatype === 'monolingualtext') ||
       (sourceSpoiler(draft.property.id, definition) &&
         !draft.qualifiers.some((part) => part.property.id === definition.id))) &&
+    !(directSpoiler && definition.id === 'rezics:spoilerLevel') &&
+    !(directKind && definition.id === chapterKind) &&
     !(directPosition && definition.id === 'schema:position') &&
     !(partHeading && definition.id === 'schema:sameAs') &&
     definition.id !== role?.id &&
@@ -660,7 +691,7 @@ function RelationEditorLive({
           typeof parts[1].value.content === 'string',
       )
     : undefined;
-  const pendingCitation = !!(consentField || partHeading) && !!citation.trim();
+  const pendingCitation = !!(consentField || partHeading || chapterFact) && !!citation.trim();
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
   const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
   const nativeFrozenNow = useRef(nativeFrozen);
@@ -704,10 +735,17 @@ function RelationEditorLive({
     current && slot && current.authority?.disclosure === 'available'
       ? participantComparison(current.public, slot, picked.current, locale)
       : current?.public;
-  const currentSlot =
+  const publishedSlot =
     slot && field
       ? publicRead?.subject.statements[slot.property]?.filter((item) => relationSlotMatches(item, slot, field))
       : undefined;
+  // The subject preview can stop before a late placement. The private slot read carries its current selected ranks.
+  const currentSlot =
+    composition?.reviewCandidate && current?.authority?.disclosure === 'available' && current.page
+      ? current.page.candidates
+          .filter((item) => item.rank === 'normal' || item.rank === 'preferred')
+          .map((item) => item.statement)
+      : publishedSlot;
   const selected =
     !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
@@ -1583,7 +1621,7 @@ function RelationEditorLive({
             data-content-item-slot="title"
             className="scroll-mt-24 font-sans text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {m.relation_title({}, options)}
+            {composition.reviewCandidate ? m.candidate_entry({}, options) : m.relation_title({}, options)}
           </h2>
           {onClose && (
             <Button
@@ -1593,14 +1631,14 @@ function RelationEditorLive({
               disabled={closeLocked}
               onClick={requestCompositionClose}
             >
-              {m.work_parts_draft_close({}, options)}
+              {composition.reviewCandidate ? m.contribute_back({}, options) : m.work_parts_draft_close({}, options)}
             </Button>
           )}
         </header>
       ) : (
         !embedded && (
           <h1 className="text-3xl font-semibold tracking-tight">
-            {focusedPart ? partHeading : m.relation_title({}, options)}
+            {focusedPart ? partHeading : chapterFact || m.relation_title({}, options)}
           </h1>
         )
       )}
@@ -1766,7 +1804,11 @@ function RelationEditorLive({
               </p>
             ) : (
               <>
-                <ContentItemFrame as="div" hidden={confirmation === 'propose'} className="min-w-0 border-t pt-5">
+                <ContentItemFrame
+                  as="div"
+                  hidden={!!composition?.reviewCandidate || confirmation === 'propose'}
+                  className="min-w-0 border-t pt-5"
+                >
                   <fieldset
                     ref={draftBoundary}
                     tabIndex={-1}
@@ -1778,7 +1820,9 @@ function RelationEditorLive({
                         {artist ? m.facts_private({}, options) : m.relation_draft({}, options)}
                       </ContentItemHeading>
                     </legend>
-                    {focusedPart ? (
+                    {chapterFact ? (
+                      <p className="text-sm text-muted-foreground">{m.chapter_edit_shared({}, options)}</p>
+                    ) : focusedPart ? (
                       <p className="text-sm text-muted-foreground">
                         {field?.id === 'schema:track'
                           ? m.catalogue_part_track_hint({}, options)
@@ -1842,7 +1886,10 @@ function RelationEditorLive({
                         {!composition && (
                           <>
                             {!!current.public.subject.statements[field.id]?.length && (
-                              <details open={!focusedPart && (!artist || !opened.current)} className="space-y-2">
+                              <details
+                                open={!chapterFact && !focusedPart && (!artist || !opened.current)}
+                                className="space-y-2"
+                              >
                                 <summary className="ui-control cursor-pointer text-sm font-medium">
                                   {m.relation_existing({}, options)} (
                                   {current.public.subject.statements[field.id]!.length})
@@ -2053,6 +2100,52 @@ function RelationEditorLive({
                               </Button>
                             )}
                         </Field>
+                        {directSpoiler && (
+                          <ChapterSpoilerField
+                            locale={locale}
+                            value={
+                              spoilerValue &&
+                              typeof spoilerValue === 'object' &&
+                              'amount' in spoilerValue &&
+                              typeof spoilerValue.amount === 'string'
+                                ? spoilerValue.amount
+                                : undefined
+                            }
+                            disabled={frozen || (!spoilerPart && draft.qualifiers.length >= 16)}
+                            onChange={(amount) => {
+                              if (!editable()) return;
+                              edit({
+                                ...draft,
+                                qualifiers: [
+                                  ...draft.qualifiers.filter((q) => q !== spoilerPart),
+                                  {
+                                    property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+                                    value: { type: 'value', content: { amount, unit: '1' } },
+                                  },
+                                ],
+                              });
+                            }}
+                          />
+                        )}
+                        {directKind && !composition?.reviewCandidate && (
+                          <ChapterKindField
+                            locale={locale}
+                            value={currentKind(draft)}
+                            disabled={
+                              frozen ||
+                              (!!composition && !composition.qualifiersEditable) ||
+                              (!currentKind(draft) && draft.qualifiers.length >= 16)
+                            }
+                            onChange={(kind, label) => {
+                              if (!editable() || (composition && !composition.qualifiersEditable)) return;
+                              if (kind)
+                                remember([
+                                  { id: kind, title: label, types: ['skos:Concept'], typeLabel: '', cover: null },
+                                ]);
+                              edit(replaceKind(draft, kind));
+                            }}
+                          />
+                        )}
                         {directPosition && (
                           <Field>
                             <FieldLabel htmlFor={`${formId}-position`}>
@@ -2088,7 +2181,9 @@ function RelationEditorLive({
                         )}
                         {role && !rolePart && draft.qualifiers.length < 16 && (
                           <Field ref={roleSearch} className="gap-2">
-                            <FieldTitle>{name(role.id)}</FieldTitle>
+                            <FieldTitle>
+                              {chapterFact ? m.character_person_role({}, options) : name(role.id)}
+                            </FieldTitle>
                             <EntityPicker
                               label={name(role.id)}
                               placeholder={m.classification_search({}, options)}
@@ -2121,6 +2216,8 @@ function RelationEditorLive({
                           )}
                         <div className="space-y-3">
                           {roleFirst(draft.qualifiers).map((snak) => {
+                            if (directSpoiler && snak === spoilerPart) return null;
+                            if (directKind && snak.property.id === chapterKind) return null;
                             if (directPosition && snak === positions[0]) return null;
                             const identity = qualifierIdentity(snak);
                             return (
@@ -2206,9 +2303,16 @@ function RelationEditorLive({
                               </div>
                             );
                           })}
-                          <details hidden={!field.qualifiers.length} open={!artist && !partHeading}>
-                            <summary className={artist || partHeading ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
-                              {partHeading
+                          <details
+                            hidden={chapterFact ? !field.qualifiers.some(qualifierAvailable) : !field.qualifiers.length}
+                            open={!artist && !partHeading && !chapterFact}
+                          >
+                            <summary
+                              className={
+                                artist || partHeading || chapterFact ? 'ui-control cursor-pointer text-sm' : 'hidden'
+                              }
+                            >
+                              {partHeading || chapterFact
                                 ? m.relation_add_qualifier({}, options)
                                 : m.relation_credit_details({}, options)}
                             </summary>
@@ -2462,14 +2566,16 @@ function RelationEditorLive({
                       <ContentItemHeading level={2} className="text-lg font-semibold">
                         {m.relation_review_slot({}, options)}
                       </ContentItemHeading>
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="ui-control px-0"
-                        onClick={() => draftBoundary.current?.focus()}
-                      >
-                        {m.rw_relations_back_draft({}, options)}
-                      </Button>
+                      {!composition?.reviewCandidate && (
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="ui-control px-0"
+                          onClick={() => draftBoundary.current?.focus()}
+                        >
+                          {m.rw_relations_back_draft({}, options)}
+                        </Button>
+                      )}
                     </div>
                     {publicRead?.subject.resolution[slot.property] === 'unresolved' && (
                       <p>{m.relation_unresolved_selection({}, options)}</p>
