@@ -261,6 +261,24 @@ async function rebuild(): Promise<void> {
   }
 }
 
+async function subjectCensus(): Promise<void> {
+  const [mode, ...extra] = process.argv.slice(3);
+  if (extra.length || (mode !== undefined && mode !== '--recover'))
+    throw new Error('Expected subject-census [--recover]');
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('Expected DATABASE_URL');
+  const { createPool } = await import('../src/database/pool.ts');
+  const { inspectSubjectCensus } = await import('../src/semantic/search-census.ts');
+  const pool = createPool(databaseUrl);
+  try {
+    const result = await inspectSubjectCensus(pool, mode === '--recover');
+    console.log(JSON.stringify(result));
+    if (result.status === 'drift') process.exitCode = 1;
+  } finally {
+    await pool.end();
+  }
+}
+
 async function bookReady(): Promise<void> {
   const [mode, ...extra] = process.argv.slice(3);
   if (extra.length || (mode !== undefined && mode !== '--recover')) throw new Error('Expected book-ready [--recover]');
@@ -307,6 +325,7 @@ async function main(): Promise<void> {
     await up();
   } else if (action === 'rebuild') await rebuild();
   else if (action === 'book-ready') await bookReady();
+  else if (action === 'subject-census') await subjectCensus();
   else throw new Error(`Unknown search action: ${action}`);
 }
 
