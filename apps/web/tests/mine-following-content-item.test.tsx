@@ -230,7 +230,7 @@ test('Following uses shared item headings and independent native actions while p
     expect(rows.slice(1).every((row) => row.isConnected)).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.library_follow_removed());
     const recover = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.library_follow() + ' · ' + m.library_visibility_private(),
+      (button) => button.textContent === m.library_follow_privately(),
     )!;
     write
       .mockResolvedValueOnce({ ok: false, reason: 'unavailable' })

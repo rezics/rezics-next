@@ -1536,6 +1536,14 @@ export function SubjectPage({
           );
         })
       : composition.remaining;
+  const detailSections = () => (
+    <CompositionRender
+      document={detailDocument}
+      definitions={pageDefinitions}
+      components={pageComponents(framed)}
+      root={CompositionRoot}
+    />
+  );
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
   const peopleParts = useMemo(
     () =>
@@ -2571,18 +2579,6 @@ export function SubjectPage({
             </h1>
           </header>
         )}
-        {view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation && (
-          <GameContents
-            release={releasedDefinitions}
-            visitHref={currentHref}
-            page={gameInitial}
-            source={page}
-            reader={page.requestedReader ?? null}
-            locale={locale}
-            realm={realm}
-            spoiler={publicationReader.spoilerLevel}
-          />
-        )}
         {!detailLead && chapterOverview}
         {view === 'contents' &&
           bookRead &&
@@ -3045,13 +3041,21 @@ export function SubjectPage({
                     <BookRelatedWorks node={directory} directory={page.streams ?? { entries: [] }} href={currentHref} />
                   ) : preparingChoices ? (
                     <p role="status">{m.subject_relation_loading({}, { locale: locale as never })}</p>
+                  ) : hasGameContents && gameInitial?.ok ? (
+                    <GameContents
+                      release={releasedDefinitions}
+                      visitHref={currentHref}
+                      page={gameInitial}
+                      source={page}
+                      reader={page.requestedReader ?? null}
+                      locale={locale}
+                      realm={realm}
+                      spoiler={publicationReader.spoilerLevel}
+                    >
+                      {detailSections()}
+                    </GameContents>
                   ) : (
-                    <CompositionRender
-                      document={detailDocument}
-                      definitions={pageDefinitions}
-                      components={pageComponents(framed)}
-                      root={CompositionRoot}
-                    />
+                    detailSections()
                   )}
                   {directory && (
                     <>

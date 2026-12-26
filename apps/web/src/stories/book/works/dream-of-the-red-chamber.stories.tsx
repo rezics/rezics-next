@@ -202,7 +202,7 @@ export const BookReading: Story = {
       );
       const panel = footprint.closest<HTMLElement>('[role="menu"], [role="dialog"]')!;
       const actions = within(panel);
-      expect(actions.getByText(m.library_follow(), { exact: true })).toBeVisible();
+      expect(actions.getByText(m.library_follow_privately(), { exact: true })).toBeVisible();
       expect(actions.getByText(m.book_share_open(), { exact: true })).toBeVisible();
       return panel;
     });

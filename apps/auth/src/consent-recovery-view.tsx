@@ -1,14 +1,42 @@
+import type { Ref } from 'react';
 import { AuthDepartureDialog } from './auth-departure-dialog';
 import { AuthButton as Button } from './button';
-import { AuthActions, AuthNotice, AuthTaskSection } from './auth-task-view';
-import type { ConsentOutcome } from './consent-request-return';
+import { authFocusClass } from './auth-task-view';
+import type { ConsentNotice } from './consent-request-return';
 import { m } from './paraglide/messages.js';
 
 /** Generic notices never accept former account, client or permission details. */
-export function ConsentRecoveryView({ outcome, dismiss }: { outcome: ConsentOutcome; dismiss: () => void }) {
+export function ConsentRecoveryView({
+  ref,
+  earlier,
+  notice,
+  dismiss,
+  explanation,
+}: {
+  ref: Ref<HTMLElement>;
+  earlier?: boolean;
+  notice: ConsentNotice;
+  dismiss: (notice: ConsentNotice) => void;
+  explanation: string;
+}) {
+  const { outcome } = notice;
+  const title = earlier ? m.auth_consent_history_first() : m.auth_consent_history_latest();
   return (
-    <AuthTaskSection>
-      <AuthNotice role="status">
+    <section ref={ref} tabIndex={-1} aria-label={title} className={authFocusClass + ' grid min-w-0 gap-1 rounded-sm'}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 className="font-semibold">{title}</h2>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="px-0 underline underline-offset-4"
+          aria-describedby={explanation}
+          onClick={() => dismiss(notice)}
+        >
+          {earlier ? m.auth_consent_history_dismiss_first() : m.auth_consent_history_dismiss_latest()}
+        </Button>
+      </div>
+      <p role="status" className="leading-relaxed">
         {outcome === 'unknown'
           ? m.auth_consent_history_unknown()
           : outcome === 'unattributed'
@@ -18,14 +46,8 @@ export function ConsentRecoveryView({ outcome, dismiss }: { outcome: ConsentOutc
               : outcome === 'refused'
                 ? m.auth_consent_history_refused()
                 : m.auth_consent_declined()}
-      </AuthNotice>
-      <p className="text-sm leading-relaxed text-muted-foreground">{m.auth_consent_history_dismiss_explanation()}</p>
-      <AuthActions>
-        <Button type="button" variant="outline" onClick={dismiss}>
-          {m.auth_consent_history_dismiss()}
-        </Button>
-      </AuthActions>
-    </AuthTaskSection>
+      </p>
+    </section>
   );
 }
 

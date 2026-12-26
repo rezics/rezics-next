@@ -9,7 +9,6 @@ import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
 import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
 import { StatementSummary } from './statement-summary';
-import { statementInput } from './statement-editor';
 import { maintainedCount } from './book-counts';
 import {
   changedSetFingerprint,
@@ -281,15 +280,10 @@ export function FactsChangedReview({
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
                     {existing.map((value, index) => (
                       <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
-                        {existing.length > 1 && (
+                        {existing.length > 1 && item.property !== 'schema:image' && (
                           <p className="text-sm font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
                         )}
-                        <StatementSummary
-                          labelled
-                          statement={{ ...statementInput(value), rank: value.rank }}
-                          read={read}
-                          locale={locale}
-                        />
+                        <StatementSummary labelled statement={value} read={read} locale={locale} />
                       </div>
                     ))}
                     {!existing.length && (
@@ -306,7 +300,13 @@ export function FactsChangedReview({
                       ) : item.countChange === 'clear' ? (
                         <p>{m.book_count_removal({}, o)}</p>
                       ) : (
-                        <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
+                        <StatementSummary
+                          labelled
+                          source={item.source}
+                          statement={item.statement}
+                          read={read}
+                          locale={locale}
+                        />
                       )}
                       {maintained && item.countChange !== 'keep' && (
                         <p className="text-sm">{m.book_count_stop({}, o)}</p>

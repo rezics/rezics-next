@@ -23,6 +23,29 @@ An editor can accept a proposal before selecting it for display. **Global** is t
 selection. A community can use its own editorial **Context** to follow Global, choose another
 value or hide a field. Check which Context you are reading when two pages disagree.
 
+## Update a book count
+
+Check whether your figure covers the whole work or one edition. A translation can have
+a different word count and a paperback can include an extra chapter. Record the figure
+on the entry it describes. Leave an unknown count blank. Zero records a known count.
+
+When editing the Global entry, choose **Edit the current count** beside an existing
+figure or add the missing count in the editor. Enter a whole number. You can add a
+source for that figure. Choose **Review included changes**, check the previous and new
+values, then **Save changes**. Book counts update directly. Other proposed facts still
+go through review.
+
+If a source can update a word count automatically, the editor says so beside the
+figure. To stop updates without changing the number, select **Keep this count and
+stop automatic updates** and save. Changing or clearing that count also stops updates.
+If you enter a new number, add a source that supports it.
+
+For a serial published here, sign in and open its introduction. If a linked work or
+edition offers **Compare counts**, choose the entry and the figure. Check the estimate,
+date and coverage against the entry before saving. The serial's own estimate can change
+when the author publishes again. A figure you copy to the Wiki stays as you saved it
+until the next edit.
+
 ## Add a missing entry
 
 From **Contribute**, choose a creation page and search for an existing match first. Enter

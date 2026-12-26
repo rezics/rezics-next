@@ -169,4 +169,5 @@ export async function commitHostedDirectSelection(
       gamebookEntryId: selection.gamebookEntryId,
       snapshot: { ...snapshot, generationKind: 'candidate' },
     });
+  return committed.generationId;
 }

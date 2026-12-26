@@ -15,6 +15,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import {
   RecordAudienceField,
   defaultAudienceQuery,
+  followAudienceHelp,
   type AudienceDefaults,
   type RecordAction,
 } from '../library/record-audience';
@@ -53,6 +54,7 @@ export function RecordDefaults({
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'reload'>('idle');
   const flight = useRef(false);
   const feedback = useRef<HTMLParagraphElement>(null);
+  const followHelp = followAudienceHelp(getLocale());
   const options: [RecordAction, string, string?][] = [
     ['state', m.library_nav_tracked_entries()],
     ['like', m.library_dynamic_liked(), m.library_record_like_default_help()],
@@ -60,9 +62,7 @@ export function RecordDefaults({
     [
       'follow',
       m.library_follow_visibility(),
-      (edits.follow ?? baseline.shelf?.recordAudiences?.follow) === 'public'
-        ? m.library_follow_public_help()
-        : m.library_follow_private_help(),
+      followHelp[edits.follow ?? baseline.shelf?.recordAudiences?.follow ?? 'private'],
     ],
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
@@ -141,9 +141,7 @@ export function RecordDefaults({
             <span className="wrap-anywhere">{label}</span>
             <RecordAudienceField
               label={label}
-              {...(kind === 'follow'
-                ? { descriptions: { private: m.library_follow_private_help(), public: m.library_follow_public_help() } }
-                : {})}
+              {...(kind === 'follow' ? { descriptions: followHelp } : {})}
               value={edits[kind] ?? baseline.shelf?.recordAudiences?.[kind] ?? 'private'}
               disabled={locked}
               onChange={(next) => {

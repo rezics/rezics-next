@@ -859,6 +859,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )
           return null;
         try {
+          const qualifiers = conceptStatementQualifiers(request);
           createFilterConstruction(runtime.release).admitFilter({
             and: [
               { type: { in: [subject.type] } },
@@ -872,7 +873,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
                       ? {}
                       : { includeChildren: request.selection.includeChildren }),
                   },
-                  qualifiers: conceptStatementQualifiers(request),
+                  ...(qualifiers.length ? { qualifiers } : {}),
                 },
               },
             ],
@@ -2270,6 +2271,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           };
         const byPartition = new Map<number, typeof page.rows>();
         for (const row of page.rows) {
+          if (row.eligibility === 'irrelevant') continue;
+          if (row.eligibility === 'preparing') return { status: 'preparing' as const };
+          if (row.eligibility !== 'candidate') return { status: 'unavailable' as const };
           const childRoute = routeOf(row.child);
           if (childRoute === null) return { status: 'rejected' as const };
           const partition = partitionOf(childRoute);

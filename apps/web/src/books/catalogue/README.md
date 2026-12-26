@@ -217,6 +217,10 @@ rank. A print-only run can have `catalogue.complete: true` with both chapter sha
 `books:pilot prepare`. It writes a title manifest, a second lookup by ISBN and a mixed list with an
 independent author withdrawal. Use the ordinary Books entry to confirm what a visitor can reach.
 
+[Correct and find a Book by counts and classification](../../../scripts/book-search-pilot.md) in a
+separate local stack with `books:search-pilot prepare`. Compare two namesakes, a linked Edition and
+the results with and without an excluded concept.
+
 ### Prepare an anonymous observation
 
 Choose the list **before** looking up matches. Keep a private copy of the manifest, the approved bare

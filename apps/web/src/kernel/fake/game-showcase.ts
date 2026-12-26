@@ -67,6 +67,7 @@ const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true
 export type GameShowcaseState =
   | 'rich'
   | 'small-community'
+  | 'invalid-channels'
   | 'sparse'
   | 'release-failure'
   | 'release-withheld'
@@ -435,7 +436,18 @@ export function gameShowcasePage(id = game.id, view: View = 'overview', options:
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      reads[key] = { status: 200, body: gamePageSubjectRead(id, locale) };
+      const body = gamePageSubjectRead(id, locale);
+      if (scenario === 'invalid-channels' && id === game.id) {
+        const statements = { ...body.subject.statements };
+        for (const property of ['rezics:gamePlayUrl', 'rezics:gameStoreUrl']) {
+          statements[property] = (statements[property] ?? []).map((row) => ({
+            ...row,
+            value: { type: 'value', content: 'not a destination' },
+          }));
+        }
+        body.subject = { ...body.subject, statements };
+      }
+      reads[key] = { status: 200, body };
     } else if (selected && selected !== key) {
       reads[key] = { status: 204, body: null };
     } else if (
