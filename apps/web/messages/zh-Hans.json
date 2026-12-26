@@ -12456,6 +12456,7 @@
   "realm_membership_command_retry": "重试原始请求",
   "realm_membership_command_uncertain": "成员身份变更可能已经生效。重试会发送同一请求。放弃只会清除已保存的重试信息。",
   "realm_membership_current_pending": "成员身份仍在处理中。请再次检查以获取最新状态。",
+  "realm_membership_join_accepted": "已收到你的加入请求，成员身份尚未确认。",
   "realm_membership_label": "成员身份",
   "realm_membership_loading": "正在加载成员身份…",
   "realm_membership_pending_unavailable": "你的请求已接受，但成员身份状态不可用。请再次检查。这不会重新发送该请求。",

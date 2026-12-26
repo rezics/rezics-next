@@ -12456,6 +12456,7 @@
   "realm_membership_command_retry": "Ursprüngliche Anfrage erneut versuchen",
   "realm_membership_command_uncertain": "Die Änderung der Mitgliedschaft ist möglicherweise bereits erfolgt. Ein erneuter Versuch sendet dieselbe Anfrage. Verwerfen löscht nur die gespeicherten Wiederholungsdaten.",
   "realm_membership_current_pending": "Die Mitgliedschaft ist noch ausstehend. Prüfe erneut, um den neuesten Status zu sehen.",
+  "realm_membership_join_accepted": "Deine Beitrittsanfrage ist eingegangen. Deine Mitgliedschaft ist noch nicht bestätigt.",
   "realm_membership_label": "Mitgliedschaft",
   "realm_membership_loading": "Mitgliedschaft wird geladen…",
   "realm_membership_pending_unavailable": "Deine Anfrage wurde angenommen, aber der Mitgliedschaftsstatus ist nicht verfügbar. Prüfe erneut. Dadurch wird die Anfrage nicht noch einmal gesendet.",

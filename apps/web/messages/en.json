@@ -12456,6 +12456,7 @@
   "realm_membership_command_retry": "Retry the original request",
   "realm_membership_command_uncertain": "The membership change may already have applied. Retry sends the same request. Discard only clears saved retry details.",
   "realm_membership_current_pending": "Membership is still pending. Check again for the latest status.",
+  "realm_membership_join_accepted": "We received your request to join. Your membership is not confirmed yet.",
   "realm_membership_label": "Membership",
   "realm_membership_loading": "Loading membership…",
   "realm_membership_pending_unavailable": "Your request was accepted, but membership status is unavailable. Check again. This does not resend the request.",

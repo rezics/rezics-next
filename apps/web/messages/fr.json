@@ -12456,6 +12456,7 @@
   "realm_membership_command_retry": "Réessayer la requête d’origine",
   "realm_membership_command_uncertain": "La modification de l’adhésion a peut-être déjà été appliquée. Réessayer envoie la même demande. Abandonner efface seulement les détails de nouvelle tentative enregistrés.",
   "realm_membership_current_pending": "L’adhésion est encore en attente. Vérifiez à nouveau pour connaître le dernier état.",
+  "realm_membership_join_accepted": "Nous avons reçu votre demande. Votre adhésion n’est pas encore confirmée.",
   "realm_membership_label": "Adhésion",
   "realm_membership_loading": "Chargement de l’adhésion…",
   "realm_membership_pending_unavailable": "Votre demande a été acceptée, mais l’état de l’adhésion est indisponible. Vérifiez à nouveau. Cela ne renvoie pas la demande.",

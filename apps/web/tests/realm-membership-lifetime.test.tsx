@@ -179,6 +179,8 @@ function deferred<T>() {
 type SurfaceConfig = {
   realmId: string;
   nativeObservation?: NativeRealmHomeObservation;
+  sourceIdentity?: string;
+  onCheckMembership?: () => Promise<unknown>;
   onCompleted?: import('../src/community/realm-community/completion').RealmCompleted<
     import('../src/community/realm-membership').RealmMembershipCompletion
   >;
@@ -190,6 +192,8 @@ function MembershipSurface({ config }: { config: SurfaceConfig }) {
   return createElement(RealmMembership, {
     realm,
     returnTo: '/realms/by-address/atlas',
+    ...(config.sourceIdentity ? { sourceIdentity: config.sourceIdentity } : {}),
+    ...(config.onCheckMembership ? { onCheckMembership: config.onCheckMembership } : {}),
     ...(config.onCompleted ? { onCompleted: config.onCompleted } : {}),
     ...(config.nativeObservation ? { nativeObservation: config.nativeObservation } : {}),
   });
@@ -801,7 +805,9 @@ test.each(['accepted', 'refused'] as const)(
     try {
       await surface.until(() => surface.hasText(m.realm_join()), 'native join advice');
       await click(surface, m.realm_join());
-      await surface.until(() => surface.hasText(m.realm_membership_command_uncertain()), 'native command settlement');
+      const message =
+        outcome === 'accepted' ? m.realm_membership_join_accepted() : m.realm_membership_command_uncertain();
+      await surface.until(() => surface.hasText(message), 'native command settlement');
       expect(completions).toHaveLength(0);
       await surface.updateConfig({ realmId, nativeObservation: nativeHome('member'), onCompleted });
       await surface.settle();
@@ -816,8 +822,65 @@ test.each(['accepted', 'refused'] as const)(
   },
 );
 
-test.each(['equal', 'denied', 'A-B-A'] as const)(
-  'native acknowledgement cannot cross a %s source replacement',
+test('an accepted join survives a delayed Home and a failed check without another write or automatic retry', async () => {
+  resetFixtures();
+  const receipt = deferred<MembershipResult>();
+  sendMembership = () => receipt.promise;
+  const confirmation = deferred<void>();
+  let reads = 0;
+  let completions = 0;
+  const config = {
+    realmId,
+    nativeObservation: nativeHome(),
+    sourceIdentity: 'same-realm-head',
+    onCheckMembership: async () => {
+      reads++;
+      if (reads === 2) throw new Error('Home unavailable');
+      if (reads === 3) await confirmation.promise;
+    },
+    onCompleted: () => {
+      completions++;
+      return false;
+    },
+  };
+  const surface = await makeSurface(config);
+  const followThrough = observeFollowThrough(surface);
+  try {
+    await surface.until(() => surface.hasText(m.realm_join()), 'native join advice');
+    await click(surface, m.realm_join());
+    expect(surface.hasText(m.realm_membership_command_uncertain())).toBe(false);
+    expect(surface.hasText(m.realm_membership_retry())).toBe(false);
+    expect(reads).toBe(0);
+    await act(async () => receipt.resolve({ outcome: 'accepted', workflowId: 'accepted' }));
+    await surface.until(() => surface.hasText(m.realm_membership_join_accepted()), 'accepted join');
+    await surface.updateConfig({ ...config, nativeObservation: nativeHome() });
+    expect(reads).toBe(1);
+    expect(surface.hasText(m.realm_membership_join_accepted())).toBe(true);
+    expect(surface.hasText(m.realm_membership_command_retry())).toBe(false);
+    expect(surface.hasText(m.realm_membership_command_discard())).toBe(false);
+    await click(surface, m.realm_membership_retry());
+    expect(surface.hasText(m.realm_membership_pending_unavailable())).toBe(true);
+    await click(surface, m.realm_membership_retry());
+    expect(surface.button(m.realm_membership_retry()).disabled).toBe(true);
+    expect(surface.hasText(m.realm_membership_checking())).toBe(true);
+    expect(completions).toBe(0);
+    await surface.updateConfig({ ...config, nativeObservation: nativeHome('member') });
+    await act(async () => confirmation.resolve());
+    await surface.settle();
+    expect(completions).toBe(1);
+    expect(surface.hasText(m.realm_membership_retry())).toBe(false);
+    expect(reads).toBe(3);
+    expect(followThrough.routerInvalidations()).toBe(0);
+    expect(followThrough.invalidations.filter(([key]) => key === 'my-realms')).toHaveLength(1);
+    expect(membershipCommands).toHaveLength(1);
+    expect(joinAdviceReads).toHaveLength(1);
+  } finally {
+    await surface.dispose();
+  }
+});
+
+test.each(['equal', 'denied', 'A-B-A', 'head', 'session'] as const)(
+  'native acknowledgement cannot cross a %s replacement',
   async (replacement) => {
     resetFixtures();
     sendMembership = async () => ({ outcome: 'accepted', workflowId: 'retired-completion' });
@@ -827,16 +890,31 @@ test.each(['equal', 'denied', 'A-B-A'] as const)(
       completions++;
       return false;
     };
-    const surface = await makeSurface({ realmId, nativeObservation: initial, onCompleted });
+    const config = {
+      realmId,
+      nativeObservation: initial,
+      onCompleted,
+      ...(replacement === 'head' || replacement === 'session' ? { sourceIdentity: 'first-head' } : {}),
+    };
+    const surface = await makeSurface(config);
     try {
       await surface.until(() => surface.hasText(m.realm_join()), 'native join advice');
       await click(surface, m.realm_join());
-      await surface.until(() => surface.hasText(m.realm_membership_command_uncertain()), 'acknowledged join');
-      const replaced = nativeHome('none');
-      if (replacement === 'denied') replaced.viewer = { state: 'denied' };
-      await surface.updateConfig({ realmId, nativeObservation: replaced, onCompleted });
-      if (replacement === 'A-B-A') await surface.updateConfig({ realmId, nativeObservation: initial, onCompleted });
-      await surface.updateConfig({ realmId, nativeObservation: nativeHome('member'), onCompleted });
+      await surface.until(() => surface.hasText(m.realm_membership_join_accepted()), 'acknowledged join');
+      if (replacement === 'session') {
+        await surface.setSessions(signedIn(replacementSubject, 'csrf-other'), signedIn(subject, 'csrf-original'));
+      } else {
+        const replaced = nativeHome('none');
+        if (replacement === 'denied') replaced.viewer = { state: 'denied' };
+        await surface.updateConfig({
+          ...config,
+          nativeObservation: replaced,
+          ...(replacement === 'head' ? { sourceIdentity: 'other-head' } : {}),
+        });
+        if (replacement === 'A-B-A') await surface.updateConfig(config);
+      }
+      await surface.until(() => surface.hasText(m.realm_membership_command_uncertain()), 'retired acknowledgement');
+      await surface.updateConfig({ ...config, nativeObservation: nativeHome('member') });
       await surface.settle();
       expect(completions).toBe(0);
       expect(surface.hasText(m.realm_membership_command_uncertain())).toBe(true);

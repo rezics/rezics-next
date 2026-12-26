@@ -10,6 +10,11 @@ the same novel, maintain different reading lists and make independent moderation
 
 Open the **Realms** directory, choose a community and check **About**. Visit **Discussions**
 to see what you can read. Use **Join** where the Realm allows people to join directly.
+If your request was received and membership is still pending, choose **Check membership**.
+This checks your status without sending another request. If you can participate after joining,
+**Getting started** suggests a discussion or offers to start one. Open a thread to see whether you can reply.
+Use the Realm name above the conversation to return.
+
 For a protected Realm, a manager must add you. If asked, use **Copy account ID** on the
 membership notice and share it privately with the manager. **Check membership** refreshes
 your status.

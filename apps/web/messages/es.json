@@ -12456,6 +12456,7 @@
   "realm_membership_command_retry": "Reintentar la solicitud original",
   "realm_membership_command_uncertain": "Es posible que el cambio de membresía ya se haya aplicado. Reintentar envía la misma solicitud. Descartar solo borra los datos de reintento guardados.",
   "realm_membership_current_pending": "La membresía sigue pendiente. Vuelve a comprobar para ver el estado más reciente.",
+  "realm_membership_join_accepted": "Hemos recibido tu solicitud para unirte. Tu membresía aún no está confirmada.",
   "realm_membership_label": "Membresía",
   "realm_membership_loading": "Cargando membresía…",
   "realm_membership_pending_unavailable": "Se aceptó tu solicitud, pero el estado de la membresía no está disponible. Vuelve a comprobar. Esto no reenvía la solicitud.",

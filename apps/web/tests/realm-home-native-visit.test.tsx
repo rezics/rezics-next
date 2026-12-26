@@ -566,11 +566,17 @@ async function paint(
   admission?: RealmPageAdmission,
   realmTabs = false,
   management?: ManagementVisit,
+  onCheckMembership?: () => Promise<unknown>,
 ) {
   const content = management ? (
     <ModerationWorkspace page={page} search={management} />
   ) : (
-    <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />
+    <RealmPage
+      page={page}
+      nativeOperations={source}
+      realmTabs={realmTabs}
+      {...(onCheckMembership && { onCheckMembership })}
+    />
   );
   await settle(() => {
     // Even an equal session write retires the previous visit.
@@ -1373,7 +1379,11 @@ test('acknowledged membership keeps the selected publication window current thro
     kind: 'signed-in',
     subject: session.subject,
   })!;
-  await paint(initialPage, operations, initialAdmission, true);
+  let homeChecks = 0;
+  const checkHome = async () => {
+    homeChecks++;
+  };
+  await paint(initialPage, operations, initialAdmission, true, undefined, checkHome);
   await settle(() => {});
   expect(shelfCursorReads).toEqual(['selected-window']);
   expect(host.querySelector('[data-slot="realm-community-publications"]')).not.toBeNull();
@@ -1387,12 +1397,22 @@ test('acknowledged membership keeps the selected publication window current thro
   });
   await settle(() => {});
   expect(membershipActionCalls).toEqual([`${id(1)}:join`]);
-  expect(host.textContent).toContain(m.realm_membership_command_uncertain());
+  expect(host.textContent).toContain(m.realm_membership_join_accepted());
+  expect(host.textContent).not.toContain(m.realm_membership_command_retry());
+  expect(homeChecks).toBe(1);
+  const check = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent === m.realm_membership_retry(),
+  )!;
+  await settle(() => {
+    check.focus();
+    check.click();
+  });
+  expect(homeChecks).toBe(2);
 
   native = fixture(0, 'member');
   native.presentation.members = { state: 'current', count: 7, version: 'members-7' };
   const refreshedPage = await readNativeRealmHome(operations, input);
-  await paint(refreshedPage, operations, initialAdmission, true);
+  await paint(refreshedPage, operations, initialAdmission, true, undefined, checkHome);
   await settle(() => {});
   await settle(() => {});
 
@@ -1401,7 +1421,7 @@ test('acknowledged membership keeps the selected publication window current thro
   expect(host.querySelector('[data-slot="community-members"]')?.textContent).toBe(
     m.board_community_members({ count: 7 }),
   );
-  expect(host.textContent).not.toContain(m.realm_membership_command_uncertain());
+  expect(host.textContent).not.toContain(m.realm_membership_join_accepted());
   expect(document.activeElement?.id).toBe('realm-published-heading');
   await settle(() => {});
   expect(shelfCursorReads).toEqual(['selected-window', 'selected-window']);
