@@ -29,7 +29,10 @@ import {
   admitCollectionPublicationStep,
   readCollectionPublicationWorkDefinition,
 } from '../library/collection-publication-work-admission.ts';
-import { readPublicCollectionDiscoverySummaries } from '../library/collection-discovery-summaries.ts';
+import {
+  readCollectionDiscoverySelection,
+  readPublicCollectionDiscoverySummaries,
+} from '../library/collection-discovery-summaries.ts';
 import { createNativeLibrarySourceCustody } from '../library/native-source-custody.ts';
 import { readNativeOwnerFilterCandidateFacts } from '../library/owner-filter-native-closure.ts';
 import {
@@ -176,6 +179,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     readNativeOwnerFilterCandidateFacts,
     readNativeOwnerFilterBindingFence,
     readPublicCollectionDiscoverySummaries,
+    readCollectionDiscoverySelection,
     readPublicFilterSourceDefinition,
     readRelease,
     readReviewDiscoveryChanges,

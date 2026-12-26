@@ -31,6 +31,10 @@ The historical [failed retry](https://storybook.rezics.com/?path=/story/pages-sh
 The [old CSP canvas](https://storybook.rezics.com/?path=/story/patterns-app-shell-csp-rendering--navigation)
 remains available. Review current shell navigation in [App Shell](https://storybook.rezics.com/?path=/story/patterns-app-shell--signed-out).
 
+If the browser cannot fetch a lazy module during navigation, **Try again** reloads the current document
+once per click. The browser keeps the address and the previous reading entry for Back. Other failures
+use the ordinary route retry with its existing session, deadline and refusal checks.
+
 ## Global sidebar
 
 The desktop rail and phone drawer share Home, Browse by type, Discussions, signed-in Feeds and Library,

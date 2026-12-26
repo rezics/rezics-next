@@ -101,6 +101,57 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
+test('a cold public Home waits for its first session and offers one fresh read after replacement', async () => {
+  client.removeQueries({ queryKey: ['session'] });
+  const guest = { state: 'signed-out' as const, subject: null, csrfToken: null };
+  let settle!: (session: typeof guest) => void;
+  const pending = new Promise<typeof guest>((resolve) => (settle = resolve));
+  const check = client.fetchQuery({ queryKey: ['session'], queryFn: () => pending });
+  const feedItems = [subjectId, '00000000-0000-7000-8000-000000000002'].map((targetId) =>
+    item(
+      { target: { targetKind: 'subject', targetId }, counts: { state: 'unavailable' }, action: 'sign_in' },
+      targetId,
+    ),
+  );
+  const result = { state: 'ready' as const, page: { ...page(feedItems[0]!), feedItems } };
+  const retry = mock(() => {});
+  const visit = (signedOut: boolean) =>
+    act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <HomeFeed result={result} signedOut={signedOut} onRetry={retry} locale="en" />
+        </QueryClientProvider>,
+      );
+      await tick();
+    });
+  const links = () => host.querySelectorAll('[data-slot="vote-control"] a[href^="/auth/sign-in"]');
+  await visit(false);
+  expect(links()).toHaveLength(0);
+  expect(host.querySelector('[data-slot="feed-reaction-admission"]')).toBeNull();
+  await act(async () => {
+    settle(guest);
+    await check;
+  });
+  await visit(true);
+  expect(links()).toHaveLength(4);
+  expect(host.querySelector('[data-slot="home-reaction-retry"]')).toBeNull();
+
+  await act(async () => {
+    client.setQueryData(['session'], guest);
+  });
+  expect(links()).toHaveLength(0);
+  expect(host.querySelector('[data-slot="feed-reaction-admission"]')).toBeNull();
+  const controls = host.querySelectorAll<HTMLButtonElement>('[data-slot="home-reaction-retry"] button');
+  expect(controls).toHaveLength(1);
+  await act(async () => {
+    controls[0]!.click();
+    await tick();
+  });
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(writes).toHaveLength(0);
+  expect(reads).toHaveLength(0);
+});
+
 test('Home sends the exact Subject vote, including its first vote without totals', async () => {
   const projection = { ...mountedProjection(null), counts: { state: 'unavailable' } };
   await paint(item(projection));
