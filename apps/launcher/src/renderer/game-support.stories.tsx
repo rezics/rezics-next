@@ -188,7 +188,7 @@ export const DisabledView: Story = {
       await within(context.canvasElement.ownerDocument.body).findByRole('option', { name: /Recent checkpoints/ }),
     );
     await expect(await canvas.findByRole('heading', { name: 'Recent backups' })).toBeVisible();
-    await userEvent.click(await canvas.findByRole('button', { name: 'Manage extension example.novel-workspace' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Manage extension Visual novel checkpoints' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
     await expect(await canvas.findByRole('button', { name: 'Enable' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Back to Saves' }));

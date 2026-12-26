@@ -64,7 +64,7 @@ import { GameIcon, instanceMetadata } from './installed-games';
 import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library-covers';
 import { CloudWorkspace } from './cloud-workspace';
-import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
+import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { InstallHandoff } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
@@ -119,6 +119,7 @@ type View =
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
+  const accountName = useDeviceAccountName();
   const [view, setView] = useState<View>({ type: 'installed' });
   const [railOpen, setRailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -745,9 +746,9 @@ function Launcher({ account }: { account: ReactNode }) {
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
-              {accountId && (
+              {accountName && accountName !== accountId && (
                 <p className="wrap-anywhere">
-                  Device account <bdi>{accountId}</bdi>
+                  Signed in to Launcher as <bdi>{accountName}</bdi>
                 </p>
               )}
               <p className="muted">Your browser can use a different account from Launcher.</p>
@@ -1164,9 +1165,10 @@ function GameWorkspace({
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
-          {library.index.editionLabels.has(instance.id) && (
-            <small className="installation-id">{library.index.editionLabels.get(instance.id)}</small>
-          )}
+          {library.index.editionLabels.has(instance.id) &&
+            !instanceMetadata(instance).some((part) => part === library.index.editionLabels.get(instance.id)) && (
+              <small className="installation-id">{library.index.editionLabels.get(instance.id)}</small>
+            )}
           <div className="game-subtitle">
             <GameIcon instance={instance} />
             <MetaLine className="muted" items={instanceMetadata(instance)} />

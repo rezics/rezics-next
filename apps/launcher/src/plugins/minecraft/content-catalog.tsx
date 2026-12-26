@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from '../../renderer/identifier';
 import {
   minecraftLoaderNames,
   minecraftLoaderVersion,
@@ -147,6 +149,24 @@ export function ContentCatalog({
     });
   }
 
+  const projects = identityPeers(
+    results?.items ?? [],
+    (item) => item.id,
+    (item) => [item.title, item.author, item.summary, item.downloads],
+  );
+  const releasesByName = identityPeers(
+    versions?.items ?? [],
+    (item) => item.id,
+    (item) => [
+      item.title,
+      item.version,
+      item.name,
+      item.channel,
+      item.publishedAt.slice(0, 10),
+      fileSize(item.bytes),
+      ...item.loaders,
+    ],
+  );
   return (
     <section aria-label={'Modrinth ' + title} className="grid min-w-0 gap-3 pt-2">
       <div className="section-heading">
@@ -188,7 +208,7 @@ export function ContentCatalog({
             <strong>
               <bdi>{review.publisher.username}</bdi>
             </strong>{' '}
-            ({review.publisher.id}) on Modrinth · Project {review.projectId} · Release {review.release.id}
+            on Modrinth
           </p>
           <p className="wrap-anywhere">
             Minecraft {review.gameVersion} · {minecraftLoaderNames[review.loader]} {review.loaderVersion} ·{' '}
@@ -198,8 +218,19 @@ export function ContentCatalog({
             <bdi>{review.destination}</bdi>
           </code>
           <p className="muted wrap-anywhere">Release tags · {review.release.loaders.join(', ') || 'None listed'}</p>
-          <NativeDisclosure label="SHA-512 checksum">
-            <code className="text-xs wrap-anywhere">{review.sha512}</code>
+          <NativeDisclosure label="Verify release and SHA-512 checksum">
+            <p>
+              Publisher <Identifier value={review.publisher.id} full label="Publisher" />
+            </p>
+            <p>
+              Project <Identifier value={review.projectId} full label="Project" />
+            </p>
+            <p>
+              Release <Identifier value={review.release.id} full label="Release" />
+            </p>
+            <p>
+              SHA-512 <Identifier full value={review.sha512} label="SHA-512" />
+            </p>
           </NativeDisclosure>
           <strong>Declared dependencies</strong>
           {review.dependencies.length ? (
@@ -254,7 +285,10 @@ export function ContentCatalog({
                 <div className="row-content">
                   <div className="row-text">
                     <strong className="wrap-anywhere">
-                      <bdi>{item.title}</bdi>
+                      <bdi>{item.title}</bdi>{' '}
+                      {releasesByName.has(item.id) && (
+                        <Identifier value={item.id} peers={releasesByName.get(item.id)} label="Release" />
+                      )}
                     </strong>
                     <MetaLine
                       items={[
@@ -272,7 +306,11 @@ export function ContentCatalog({
                   <Button
                     size="sm"
                     variant="outline"
-                    aria-label={'Review ' + item.title}
+                    aria-label={
+                      'Review ' +
+                      item.title +
+                      (releasesByName.has(item.id) ? ' ' + shortenIdentifier(item.id, releasesByName.get(item.id)) : '')
+                    }
                     disabled={action.pending}
                     onClick={() => inspect(versions.project, item)}
                   >
@@ -333,7 +371,10 @@ export function ContentCatalog({
                     <div className="row-content">
                       <div className="row-text">
                         <strong className="wrap-anywhere">
-                          <bdi>{item.title}</bdi>
+                          <bdi>{item.title}</bdi>{' '}
+                          {projects.has(item.id) && (
+                            <Identifier value={item.id} peers={projects.get(item.id)} label="Project" />
+                          )}
                         </strong>
                         <MetaLine items={['By ' + item.author, item.downloads.toLocaleString() + ' downloads']} />
                         <span className="muted wrap-anywhere">
@@ -343,7 +384,11 @@ export function ContentCatalog({
                       <Button
                         size="sm"
                         variant="outline"
-                        aria-label={'Releases for ' + item.title}
+                        aria-label={
+                          'Releases for ' +
+                          item.title +
+                          (projects.has(item.id) ? ' ' + shortenIdentifier(item.id, projects.get(item.id)) : '')
+                        }
                         disabled={action.pending}
                         onClick={() => releases(item, [])}
                       >

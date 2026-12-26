@@ -158,6 +158,7 @@ function Matches({ instances, openGame, page, title, owned, pending, next, insta
 function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   const { run, pending, error } = useAction();
   const [review, setReview] = useState<SourceReview>();
+  const [original, setOriginal] = useState<SourceChoice[]>([]);
   const [platforms, setPlatforms] = useState<PlatformChoice[]>();
   const [owned, setOwned] = useState<{ platform: PlatformChoice; result: OwnedPage }>();
   const [directory, setDirectory] = useState<SourceDirectory>();
@@ -190,11 +191,17 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     setReceipt(undefined);
     const request = crypto.randomUUID();
     active.current = request;
-    update(() => api.openLibrarySources(accountId, saved, request));
+    setOriginal([]);
+    update(async () => {
+      const result = await api.openLibrarySources(accountId, saved, request);
+      if (saved && active.current === request) setOriginal(result.selected);
+      return result;
+    });
   }
 
   const selected = review?.selected ?? [];
   const inUse = sourcePeers(selected);
+  const previous = sourcePeers(original);
   const available = sourcePeers(directory?.status === 'ready' ? directory.choices : []);
   const ids = selected.map(({ source }) => source.id);
   const saved = review?.saved;
@@ -487,9 +494,18 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                 <details>
                   <summary>Previously saved order</summary>
                   <ol className="list-inside list-decimal text-sm wrap-anywhere">
-                    {saved.ids.map((id) => (
-                      <li key={id}>{id}</li>
-                    ))}
+                    {saved.ids.map((id) => {
+                      const choice = original.find((row) => row.source.id === id);
+                      return (
+                        <li key={id}>
+                          {choice ? (
+                            <bdi>{sourceTitle(choice, previous.get(id))}</bdi>
+                          ) : (
+                            <Identifier value={id} peers={saved.ids} label="Source" />
+                          )}
+                        </li>
+                      );
+                    })}
                   </ol>
                 </details>
               )}
