@@ -6,11 +6,19 @@ export function websiteRegistrationScopes(mountedActions: Iterable<string>): str
   return [
     'openid',
     'offline_access',
-    ...[...new Set(mountedActions)].filter((name) => name !== 'openid' && name !== 'offline_access').sort(),
+    ...[...new Set(mountedActions)]
+      .filter((name) => name !== 'openid' && name !== 'offline_access' && name !== 'publishing_grant:claim')
+      .sort(),
   ];
 }
 
 /** Request only the configured registration. Existing sessions/refresh never acquire new consent here. */
 export function websiteRequestedScopes(configured: string): string {
-  return [...new Set(['openid', 'offline_access', ...configured.split(/\s+/).filter(Boolean)])].join(' ');
+  return [
+    ...new Set([
+      'openid',
+      'offline_access',
+      ...configured.split(/\s+/).filter((name) => name && name !== 'publishing_grant:claim'),
+    ]),
+  ].join(' ');
 }

@@ -1,3 +1,5 @@
+import type { SteamShortcutDesktopApi } from './steam-shortcuts';
+import type { ManualModApi, PortableModApi } from './manual-mods';
 import type { ProtectedGameDesktopApi } from './protected-game';
 import type { PlatformChoice } from './library-cloud';
 import type { CloudBridge } from './cloud';
@@ -95,11 +97,16 @@ import type { MinecraftJarDesktopApi } from '@rezics/launcher-contract';
 import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from '@rezics/launcher-contract';
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
+import type { ThunderstoreApi } from './thunderstore';
+
 export type DesktopApi = CreativeToolsApi &
+  ThunderstoreApi &
   WorkbenchDesktopApi &
   ProtectedGameDesktopApi &
   CloudBridge &
   TaskHubApi &
+  ManualModApi &
+  PortableModApi &
   MarketplaceApi &
   RezicsDeviceApi &
   RezicsShelfApi &
@@ -109,6 +116,7 @@ export type DesktopApi = CreativeToolsApi &
   MinecraftContentDesktopApi &
   MinecraftFolderDesktopApi &
   LibraryImportDesktopApi &
+  SteamShortcutDesktopApi &
   VisualNovelJournalDesktopApi &
   VisualNovelCatalogDesktopApi &
   Omit<
@@ -243,6 +251,7 @@ export type DesktopApi = CreativeToolsApi &
     onOverlayStatus(listener: (value: OverlayStatus) => void): () => void;
     onOverlayPreferences(listener: (value: OverlayPreferences) => void): () => void;
     onMinecraftSignInChanged(listener: () => void): () => void;
+    onMinecraftDownloadSourceChanged(listener: () => void): () => void;
     onMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
@@ -263,6 +272,7 @@ export type DesktopRpc = Omit<
   | 'onOverlayStatus'
   | 'onOverlayPreferences'
   | 'onMinecraftSignInChanged'
+  | 'onMinecraftDownloadSourceChanged'
   | 'onMinecraftPreparation'
   | 'onPackageInstallProgress'
   | 'onAutomaticBackup'
@@ -282,6 +292,7 @@ export const sessionChannel = 'rezics-launcher:session';
 export const overlayStatusChannel = 'rezics-launcher:overlay-status';
 export const overlayPreferencesChannel = 'rezics-launcher:overlay-preferences';
 export const minecraftSignInChannel = 'rezics-launcher:minecraft-sign-in';
+export const minecraftDownloadSourceChannel = 'rezics-launcher:minecraft-download-source';
 export const minecraftPreparationChannel = 'rezics-launcher:minecraft-preparation';
 export const packageInstallProgressChannel = 'rezics-launcher:package-install-progress';
 export const automaticBackupChannel = 'rezics-launcher:automatic-backup';

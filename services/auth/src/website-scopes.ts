@@ -4,7 +4,7 @@ export function websiteDeploymentScopes(actions: Iterable<string>): string[] {
     'openid',
     'offline_access',
     ...[...new Set([...actions, 'organization:create', 'account:manage', 'account:delete'])]
-      .filter((name) => name !== 'openid' && name !== 'offline_access')
+      .filter((name) => name !== 'openid' && name !== 'offline_access' && name !== 'publishing_grant:claim')
       .sort(),
   ];
 }

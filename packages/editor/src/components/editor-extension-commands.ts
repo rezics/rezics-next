@@ -16,7 +16,10 @@ import { slashPluginKey } from './editor-slash-menu.tsx';
 
 export type EditorExtensionControls = Readonly<{
   editable: boolean;
-  update: (payload: unknown, fallback: string) => boolean;
+  /** Read root placement anchors only on demand, while this occurrence still owns its position. */
+  snapshot: () => DocumentSnapshot | null;
+  /** Move a root block in the same undo step. A null anchor means before the first block. */
+  update: (payload: unknown, fallback: string, afterBlockId?: string | null) => boolean;
   remove: () => boolean;
 }>;
 
@@ -31,7 +34,7 @@ export type EditorExtensionTools = Readonly<{
   /** Read the admitted live document, including edits still pending a controlled echo. */
   snapshot: () => DocumentSnapshot | null;
   /** Return a one-use insertion at the reviewed selection. A moved or replaced document declines the edit. */
-  prepareInsertion: () => ((document: DocumentSnapshot) => boolean) | null;
+  prepareInsertion: (options?: { rootCaret?: boolean }) => ((document: DocumentSnapshot) => boolean) | null;
   /** A pending typed shortcut. Cancelling it leaves the author's text in place. */
   request: number | null;
   shortcut: string | null;
@@ -183,11 +186,17 @@ export function insertExtensionText(editor: Editor, text: string, isCurrent: () 
   return apply(editor, tr.insertText(text).scrollIntoView());
 }
 
-export function prepareBlockInsertion(editor: Editor, isCurrent: () => boolean, request?: ExtensionRequest | null) {
+export function prepareBlockInsertion(
+  editor: Editor,
+  isCurrent: () => boolean,
+  request?: ExtensionRequest | null,
+  options?: { rootCaret?: boolean },
+) {
   if (!canEdit(editor, isCurrent)) return null;
   if (request && !currentExtensionRequest(editor, request)) return null;
   const { selection, doc, schema } = editor.state;
   if (!(selection instanceof TextSelection) || selection.$from.parent.type.name === 'codeBlock') return null;
+  if (options?.rootCaret && (!selection.empty || selection.$from.depth !== 1)) return null;
   // A text selection must remain in one container. Never delete through a cell or list boundary.
   if (selection.$from.node(-1) !== selection.$to.node(-1)) return null;
   let used = false;
@@ -215,10 +224,27 @@ export function extensionControls(target: MediaEditTarget, isCurrent: () => bool
   const position = () => (editable ? currentMediaPosition(target, isCurrent) : null);
   return {
     editable,
-    update(payload, fallback) {
+    snapshot: () => (position() === null ? null : extensionSnapshot(editor, isCurrent)),
+    update(payload, fallback, afterBlockId) {
       const pos = position();
       if (pos === null) return false;
-      return apply(editor, editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, payload, fallback }));
+      const attrs = { ...node.attrs, payload, fallback };
+      const { tr, doc } = editor.state;
+      const replacement = node.type.create(attrs, node.content, node.marks);
+      // ProseMirror can keep a matching node view when moving an unchanged block.
+      // Keep its exact node too, so its guarded controls still own the new position.
+      const unchanged = node.eq(replacement);
+      if (afterBlockId === undefined) return unchanged || apply(editor, tr.setNodeMarkup(pos, undefined, attrs));
+      if (node.isInline || doc.resolve(pos).depth !== 0 || node.attrs.id === afterBlockId) return false;
+      let destination = afterBlockId === null ? 0 : -1;
+      if (afterBlockId !== null)
+        doc.forEach((block, offset) => {
+          if (block.attrs.id === afterBlockId) destination = offset + block.nodeSize;
+        });
+      if (destination < 0) return false;
+      tr.delete(pos, pos + node.nodeSize);
+      tr.insert(tr.mapping.map(destination), unchanged ? node : replacement);
+      return apply(editor, tr.scrollIntoView());
     },
     remove() {
       const pos = position();

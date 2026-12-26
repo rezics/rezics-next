@@ -206,6 +206,7 @@ export declare function ThreadViewSchema(): import("typebox").TUnsafe<Omit<Reado
     id: import("./model.ts").ThreadId;
     route: import("./model.ts").Route;
     authorId: import("./model.ts").ContentId;
+    publishedByDelegate?: true;
     kind: 'discussion' | 'review';
     question?: true;
     publishedAt?: string;
@@ -249,6 +250,10 @@ export declare function BoardViewSchema(): import("typebox").TUnsafe<Readonly<{
 }>>;
 export declare function ThreadInputSchema(): import("typebox").TObject<{
     placeId: import("typebox").TString;
+    publishingAs: import("typebox").TOptional<import("typebox").TObject<{
+        accountId: import("typebox").TString;
+        grantId: import("typebox").TString;
+    }>>;
     kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
     question: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     subjectId: import("typebox").TOptional<import("typebox").TString>;
@@ -282,6 +287,10 @@ export declare function ThreadInputSchema(): import("typebox").TObject<{
     }>>>;
 }>;
 export declare function PostInputSchema(): import("typebox").TObject<{
+    publishingAs: import("typebox").TOptional<import("typebox").TObject<{
+        accountId: import("typebox").TString;
+        grantId: import("typebox").TString;
+    }>>;
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;
     body: import("typebox").TUnsafe<DocumentSnapshot>;
     licence: import("typebox").TString;
@@ -345,6 +354,7 @@ export declare function ThreadResponseSchema(): import("typebox").TObject<{
         id: import("./model.ts").ThreadId;
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
+        publishedByDelegate?: true;
         kind: 'discussion' | 'review';
         question?: true;
         publishedAt?: string;
@@ -493,6 +503,7 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
         kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
         title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         authorId: import("typebox").TString;
+        publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
         boardId: import("typebox").TString;
         placeId: import("typebox").TString;
         subjectIds: import("typebox").TArray<import("typebox").TString>;
@@ -510,6 +521,7 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
         revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         state: import("typebox").TUnion<[import("typebox").TLiteral<"current">, import("typebox").TLiteral<"erased">]>;
         authorId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+        publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
         createdAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         revisedAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     }>;
@@ -777,6 +789,7 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
             kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
             title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             authorId: import("typebox").TString;
+            publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
             boardId: import("typebox").TString;
             placeId: import("typebox").TString;
             subjectIds: import("typebox").TArray<import("typebox").TString>;
@@ -794,6 +807,7 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
             revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             state: import("typebox").TUnion<[import("typebox").TLiteral<"current">, import("typebox").TLiteral<"erased">]>;
             authorId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+            publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
             createdAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             revisedAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         }>;
@@ -1055,6 +1069,7 @@ export declare function PostRevisionHeaderSchema(): import("typebox").TObject<{
     sha256: import("typebox").TString;
     recordedAt: import("typebox").TString;
     authorId: import("typebox").TString;
+    publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     licence: import("typebox").TString;
     kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
     documentKind: import("typebox").TUnion<[import("typebox").TLiteral<"opening">, import("typebox").TLiteral<"reply">]>;
@@ -1068,6 +1083,7 @@ export declare function PostRevisionHeadersResponseSchema(): import("typebox").T
         sha256: import("typebox").TString;
         recordedAt: import("typebox").TString;
         authorId: import("typebox").TString;
+        publishedByDelegate: import("typebox").TOptional<import("typebox").TLiteral<true>>;
         licence: import("typebox").TString;
         kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
         documentKind: import("typebox").TUnion<[import("typebox").TLiteral<"opening">, import("typebox").TLiteral<"reply">]>;
@@ -1957,6 +1973,7 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         id: import("./model.ts").ThreadId;
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
+        publishedByDelegate?: true;
         kind: 'discussion' | 'review';
         question?: true;
         publishedAt?: string;
@@ -1979,6 +1996,7 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         id: import("./model.ts").ThreadId;
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
+        publishedByDelegate?: true;
         kind: 'discussion' | 'review';
         question?: true;
         publishedAt?: string;
@@ -2009,6 +2027,7 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
         id: import("./model.ts").ThreadId;
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
+        publishedByDelegate?: true;
         kind: 'discussion' | 'review';
         question?: true;
         publishedAt?: string;
@@ -2225,6 +2244,7 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             id: import("./model.ts").ThreadId;
             route: import("./model.ts").Route;
             authorId: import("./model.ts").ContentId;
+            publishedByDelegate?: true;
             kind: 'discussion' | 'review';
             question?: true;
             publishedAt?: string;
@@ -2420,6 +2440,7 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             id: import("./model.ts").ThreadId;
             route: import("./model.ts").Route;
             authorId: import("./model.ts").ContentId;
+            publishedByDelegate?: true;
             kind: 'discussion' | 'review';
             question?: true;
             publishedAt?: string;

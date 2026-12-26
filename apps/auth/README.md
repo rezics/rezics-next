@@ -1364,6 +1364,15 @@ Both creation pages retire callbacks on departure/restoration/session replacemen
 Automated review keeps its exact selected operator. Leaving neither clears unknown work nor reverses creation;
 uncertain recovery always requires deliberate confirmation.
 
+## Publishing keys
+
+An operator can open **Publishing keys** on the automated account creation receipt or the reviewed
+session-opening page before switching accounts. The dialog rechecks the human management session and
+current operator relationship. It accepts the public output of the [publisher key generator](../../packages/client/README.md#automated-publisher-setup)
+or an exact key ID for removal. Review the Actor, operator and key ID before approval. Retain an
+uncertain attempt in memory with its original key and phase, and discard it on departure.
+The private signing key stays with the deployment. Posting authority belongs to Web Settings.
+
 ## Automated account creation
 
 Decision: derive the closed advice ceiling as 24,969 UTF-8 bytes from ASCII UUID/handle contracts plus worst-case display-name escaping, and derive retained command storage as 51,168 UTF-16 units from the closed marker variants plus worst-case escaping of keys, names and references.

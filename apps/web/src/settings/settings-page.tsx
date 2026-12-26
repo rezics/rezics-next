@@ -27,6 +27,8 @@ import {
 } from 'react';
 import { ArrowLeft, ChevronRightIcon, FileClock, Link2 } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { PublishingSettings } from './publishing';
+import { pairingPrefix } from '../accounts/publishing/pairing';
 import { SettingsViewer } from './settings-viewer';
 import { useSettingsAmbient } from './adapters/ambient-view';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -465,7 +467,11 @@ function SettingsSections({
   // A fragment is never sent to the server. Wait for hydration before applying it to the shared HTML.
   const hash = hydrated ? new URL(location.publicHref, 'https://rezics.local').hash.slice(1) : '';
   const notificationTarget = hydrated ? notificationPreferenceTarget(location.publicHref) : undefined;
-  const current = selectedSettingsSection(sections, hash, hydrated && requestedManagedTarget !== undefined);
+  const current = selectedSettingsSection(
+    sections,
+    hash.startsWith(pairingPrefix) ? 'publishing' : hash,
+    hydrated && requestedManagedTarget !== undefined,
+  );
   const selected = current.id;
   // Only a deliberate selection can claim focus. History and access changes never replay an old activation.
   const activeSelection = selection?.id === selected && selection.search === location.searchStr ? selection : null;
@@ -652,6 +658,7 @@ function SettingsSections({
         <PrivacySection />
       </div>
     ),
+    publishing: <PublishingSettings owner={owner} fragment={hash} />,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />

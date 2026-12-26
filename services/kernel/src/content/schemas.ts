@@ -340,6 +340,7 @@ export const ReportResponseSchema = t.Object(
 
 const subjects = t.Array(ContentIdSchema, { maxItems: 128, uniqueItems: true });
 const media = t.Array(ContentIdSchema, { maxItems: 32, uniqueItems: true });
+const publishingAs = t.Optional(t.Object({ accountId: ContentIdSchema, grantId: ContentIdSchema }, closed));
 function voteCitation() {
   return memoizedValue(voteCitation, () =>
     t.Object(
@@ -410,6 +411,7 @@ function item() {
     ...references,
     threadId: ContentIdSchema,
     authorId: t.Optional(ContentIdSchema),
+    publishedByDelegate: t.Optional(t.Literal(true)),
     parentId: nullableId,
     revisionId: ContentIdSchema,
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
@@ -418,7 +420,16 @@ function item() {
     voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
     revisedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
     attribution: t.Optional(ContributionAttributionSchema()),
-    parent: t.Optional(t.Object({ postId: ContentIdSchema, attribution: ContributionAttributionSchema() }, closed)),
+    parent: t.Optional(
+      t.Object(
+        {
+          postId: ContentIdSchema,
+          attribution: ContributionAttributionSchema(),
+          publishedByDelegate: t.Optional(t.Literal(true)),
+        },
+        closed,
+      ),
+    ),
     ...viewerReaction(),
     ...reactions,
   }));
@@ -515,11 +526,7 @@ export function ContributedPostResponseSchema() {
         post: t.Unsafe<ContributedPostEntry & ViewerReactionSlot & ReactionCountsSlot>(
           postVariants({
             ...item(),
-            authorId: t.Optional(ContentIdSchema),
             attribution: ContributionAttributionSchema(),
-            parent: t.Optional(
-              t.Object({ postId: ContentIdSchema, attribution: ContributionAttributionSchema() }, closed),
-            ),
           }),
         ),
       },
@@ -534,6 +541,7 @@ function threadViewFields() {
     ...references,
     placeId: ContentIdSchema,
     authorId: ContentIdSchema,
+    publishedByDelegate: t.Optional(t.Literal(true)),
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
     question: t.Optional(t.Literal(true)),
     publishedAt: t.Optional(t.String({ format: 'date-time' })),
@@ -578,6 +586,7 @@ export function ThreadInputSchema() {
     t.Object(
       {
         placeId: ContentIdSchema,
+        publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
         question: t.Optional(t.Literal(true)),
         subjectId: t.Optional(ContentIdSchema),
@@ -600,6 +609,7 @@ export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
     t.Object(
       {
+        publishingAs,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),
         body: document(),
         licence,
@@ -1032,6 +1042,7 @@ export function HistoryPageContextSchema() {
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
             title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
             authorId: ContentIdSchema,
+            publishedByDelegate: t.Optional(t.Literal(true)),
             boardId: ContentIdSchema,
             placeId: ContentIdSchema,
             subjectIds: t.Array(ContentIdSchema, { maxItems: 128 }),
@@ -1049,6 +1060,7 @@ export function HistoryPageContextSchema() {
             revisionId: t.Union([ContentIdSchema, t.Null()]),
             state: t.Union([t.Literal('current'), t.Literal('erased')]),
             authorId: t.Union([ContentIdSchema, t.Null()]),
+            publishedByDelegate: t.Optional(t.Literal(true)),
             createdAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
             revisedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
           },
@@ -1158,6 +1170,7 @@ export function PostRevisionHeaderSchema() {
         sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
         recordedAt: t.String({ format: 'date-time' }),
         authorId: ContentIdSchema,
+        publishedByDelegate: t.Optional(t.Literal(true)),
         licence,
         kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
         documentKind: t.Union([t.Literal('opening'), t.Literal('reply')]),
@@ -1612,19 +1625,7 @@ function SubjectThreadEntrySchema() {
     t.Unsafe<SubjectThreadCardEntry>(
       t.Object(
         {
-          ...metadata,
-          ...references,
-          placeId: ContentIdSchema,
-          authorId: ContentIdSchema,
-          kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-          question: t.Optional(t.Literal(true)),
-          publishedAt: t.Optional(t.String({ format: 'date-time' })),
-          title: t.Union([t.String(), t.Null()]),
-          availability,
-          firstPost: PostEntrySchema(),
-          reviewContext: t.Optional(FeedReviewContextSchema),
-          ...viewerReaction(),
-          ...reactions,
+          ...threadViewFields(),
           card: SubjectThreadCardSchema(),
         },
         closed,

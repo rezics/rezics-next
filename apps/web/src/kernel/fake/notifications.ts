@@ -95,6 +95,7 @@ function composeNotice(
     decisionId: string | null;
     reportId: string | null;
     unread: boolean;
+    publishedByDelegate?: true;
     actorState?: 'available' | 'withheld' | 'system';
     threadTitle?: string;
     summary?: string;
@@ -116,7 +117,7 @@ function composeNotice(
         : board && item.threadId
           ? { kind: 'thread' as const, threadId: item.threadId }
           : null;
-  const { actorState, threadTitle, ...wire } = item;
+  const { actorState, threadTitle, publishedByDelegate, ...wire } = item;
   const actor =
     actorState === 'withheld' || (!item.actorId && actorState !== 'system' && item.kind !== 'moderation_decision')
       ? withheldActor
@@ -131,6 +132,7 @@ function composeNotice(
           state: 'available' as const,
           threadId: item.threadId,
           postId: item.postId,
+          ...(publishedByDelegate ? { publishedByDelegate } : {}),
           boardId: board ? storyBoard : null,
           threadTitle: threadTitle ?? (item.threadId === storyThread ? 'Reading together' : 'Current discussion'),
           boardTitle: board ? 'Books' : null,
@@ -221,6 +223,7 @@ const fixtureRows = {
       kind: 'reply' as const,
       createdAt: '2026-10-29T09:45:00.000Z',
       ...replyTarget,
+      publishedByDelegate: true as const,
       decisionId: null,
       reportId: null,
       unread: true,

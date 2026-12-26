@@ -240,10 +240,16 @@ function validTarget(value: unknown): value is NativeTarget {
       'threadTitle',
       'boardTitle',
       ...('subjectId' in value ? ['subjectId'] : []),
+      ...('publishedByDelegate' in value ? ['publishedByDelegate'] : []),
     ])
   )
     return false;
   if ('subjectId' in value && !noticeId(value.subjectId)) return false;
+  if (
+    'publishedByDelegate' in value &&
+    (value.publishedByDelegate !== true || value.state !== 'available' || !noticeId(value.threadId))
+  )
+    return false;
   if (value.state !== 'available' && value.state !== 'withheld') return false;
   for (const field of ['threadId', 'postId', 'boardId'] as const)
     if (value[field] !== null && !noticeId(value[field])) return false;

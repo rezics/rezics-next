@@ -93,8 +93,8 @@ export function ExtensionTools({
       shortcut: !stale && request ? request.doc.textBetween(request.from, request.to) : null,
       dismiss,
       snapshot: () => (request ? null : extensionSnapshot(editor, current)),
-      prepareInsertion() {
-        const insert = prepareBlockInsertion(editor, current, request);
+      prepareInsertion(options) {
+        const insert = prepareBlockInsertion(editor, current, request, options);
         if (!insert) return null;
         return (body) => {
           if (!insert(body)) return false;

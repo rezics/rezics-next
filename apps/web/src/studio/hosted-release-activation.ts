@@ -20,6 +20,7 @@ export type ActivationReview = Readonly<{
   manuscriptOpening: boolean;
   stageId: string;
   sourceRevisionId: string;
+  gamebookEntryId?: string;
   expectedHeadRevisionId: string;
   expectedPublicationId: string | null;
   candidateId: string;
@@ -48,6 +49,7 @@ export function preparedActivationReview(owner: HostedOwnedBook, prepared: Relea
     manuscriptOpening: owner.item.threadId === null,
     stageId: prepared.stageId,
     sourceRevisionId: stage.sourceRevisionId,
+    ...(stage.gamebookEntryId ? { gamebookEntryId: stage.gamebookEntryId } : {}),
     expectedHeadRevisionId: stage.expectedHeadRevisionId,
     expectedPublicationId: stage.expectedPublicationId,
     candidateId: candidate.candidateId,
@@ -443,6 +445,7 @@ export class HostedReleaseActivationVisit {
         metadata.value.catalogueId !== owner.catalogueId ||
         metadata.value.kind !== 'publication' ||
         metadata.value.revisionId !== receipt.publicationId ||
+        metadata.value.gamebookEntryId !== state.review.gamebookEntryId ||
         metadata.value.sourceRevisionId !== state.review.sourceRevisionId
       ) {
         this.update({ ...this.state, busy: false, readback: 'different' });

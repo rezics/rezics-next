@@ -2069,6 +2069,31 @@ $$;
 
 
 --
+-- Name: guard_publishing_scope(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_publishing_scope() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.claimed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Cannot create a pre-claimed assignment' USING ERRCODE = '23514';
+    END IF;
+  ELSIF ROW(NEW.publishing_place_id, NEW.publishing_thread_id, NEW.publishing_actions, NEW.publishing_role,
+            NEW.principal_version, NEW.recipient_version, NEW.pairing_digest) IS DISTINCT FROM
+        ROW(OLD.publishing_place_id, OLD.publishing_thread_id, OLD.publishing_actions, OLD.publishing_role,
+            OLD.principal_version, OLD.recipient_version, OLD.pairing_digest)
+    OR (NEW.claimed_at IS DISTINCT FROM OLD.claimed_at AND
+        (OLD.claimed_at IS NOT NULL OR NEW.revoked_at IS NOT NULL OR NEW.pairing_digest IS NULL)) THEN
+    RAISE EXCEPTION 'A publishing assignment can only be claimed once or revoked' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_realm_erasure_succession(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -4666,10 +4691,23 @@ CREATE TABLE access.principal_assignment (
     creator_principal_id uuid,
     issued_valid tstzrange NOT NULL,
     revoked_at timestamp with time zone,
+    publishing_place_id uuid,
+    publishing_thread_id uuid,
+    publishing_actions text[],
+    publishing_role text,
+    principal_version bigint,
+    recipient_version bigint,
+    pairing_digest bytea,
+    claimed_at timestamp with time zone,
     CONSTRAINT principal_assignment_check CHECK ((route = ((get_byte(uuid_send(principal_id), 10) * 256) + get_byte(uuid_send(principal_id), 11)))),
     CONSTRAINT principal_assignment_check1 CHECK ((creator_principal_id = principal_id)),
     CONSTRAINT principal_assignment_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT principal_assignment_valid_check CHECK ((((revoked_at IS NOT NULL) AND isempty(valid)) OR ((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid)))))
+    CONSTRAINT principal_assignment_valid_check CHECK ((((revoked_at IS NOT NULL) AND isempty(valid)) OR ((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid))))),
+    CONSTRAINT publishing_scope CHECK (
+CASE
+    WHEN (publishing_place_id IS NULL) THEN ((publishing_thread_id IS NULL) AND (publishing_actions IS NULL) AND (publishing_role IS NULL) AND (principal_version IS NULL) AND (recipient_version IS NULL) AND (pairing_digest IS NULL) AND (claimed_at IS NULL))
+    ELSE ((creator_principal_id IS NOT NULL) AND (principal_id <> assigned_actor_id) AND (NOT lower_inf(issued_valid)) AND (NOT upper_inf(issued_valid)) AND (upper(issued_valid) <= (lower(issued_valid) + '366 days'::interval)) AND (publishing_actions IS NOT NULL) AND (((publishing_actions = ARRAY['post:create'::text]) OR (publishing_actions = ARRAY['thread:create'::text])) OR (publishing_actions = ARRAY['post:create'::text, 'thread:create'::text])) AND ((publishing_thread_id IS NULL) OR (publishing_actions = ARRAY['post:create'::text])) AND (principal_version IS NOT NULL) AND (recipient_version IS NOT NULL) AND ((publishing_role IS NULL) OR (publishing_role = ANY (ARRAY['member'::text, 'owner'::text]))) AND ((pairing_digest IS NULL) OR ((publishing_role IS NULL) AND (octet_length(pairing_digest) = 32))) AND ((claimed_at IS NULL) OR ((pairing_digest IS NOT NULL) AND (issued_valid @> claimed_at) AND (claimed_at < (lower(issued_valid) + '00:15:00'::interval)))))
+END)
 );
 
 
@@ -6860,6 +6898,13 @@ CREATE INDEX principal_assignment_speakers ON access.principal_assignment USING 
 
 
 --
+-- Name: publishing_grants_by_principal; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX publishing_grants_by_principal ON access.principal_assignment USING btree (route, principal_id, request_id) WHERE (publishing_place_id IS NOT NULL);
+
+
+--
 -- Name: realm_claim_current_owner; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -7706,6 +7751,13 @@ CREATE TRIGGER public_filter_ack_population_loss AFTER DELETE ON access.account_
 --
 
 CREATE TRIGGER public_filter_repair_account_revision AFTER UPDATE OF revision, claim_revision ON access.account_discovery_population FOR EACH ROW WHEN (((old.revision IS DISTINCT FROM new.revision) OR (old.claim_revision IS DISTINCT FROM new.claim_revision))) EXECUTE FUNCTION search.mark_public_filter_repair_source_change('@accounts');
+
+
+--
+-- Name: principal_assignment publishing_scope; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER publishing_scope BEFORE INSERT OR UPDATE ON access.principal_assignment FOR EACH ROW EXECUTE FUNCTION access.guard_publishing_scope();
 
 
 --

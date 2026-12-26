@@ -1,7 +1,9 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
+import { GitBranch } from 'lucide-react';
 import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { contentsCopy } from '../../narrata/contents/copy';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
@@ -16,6 +18,7 @@ import type { HostedFailure, HostedOccurrence, HostedRead } from './native-api';
 import {
   appendSubjectContents,
   hostedSubjectChapterHref,
+  hostedSubjectRouteHref,
   type HostedSubjectCatalogue,
   type HostedSubjectContentsSource,
   type SubjectContentsItem,
@@ -26,7 +29,7 @@ import { readHostedSubjectCatalogues, readHostedSubjectChildren } from './subjec
 export type { HostedSubjectContentsSource } from './subject-contents-model';
 
 const depthLimit = 16;
-type ContentsPage<T> = { items: readonly T[]; nextCursor: string | null };
+type ContentsPage<T> = { hasStoryRoute?: true; items: readonly T[]; nextCursor: string | null };
 type ReadContents<T extends SubjectContentsItem> = (
   cursor: string | null,
   signal: AbortSignal,
@@ -85,6 +88,7 @@ function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
     rows,
     phase,
     pending,
+    hasStoryRoute: data?.hasStoryRoute,
     retry,
     empty: phase === 'ready' && !rows.length && !canReveal,
     sole: data?.cursors.length === 0 && !canReveal && rows.length === 1,
@@ -194,6 +198,18 @@ function HostedBranch(props: HostedLevel) {
   const options = { locale };
   return (
     <div id={id} tabIndex={-1} className="min-w-0" aria-busy={contents.pending} data-slot="hosted-contents-branch">
+      {parentId === null && contents.hasStoryRoute && (
+        <a
+          className={buttonVariants({ variant: 'secondary', className: 'ui-control my-2' })}
+          href={withBookCatalogueReturn(hostedSubjectRouteHref(subjectId, catalogue, locale, workReturn), {
+            subjectId,
+            cursor: catalogueCursor,
+          })}
+        >
+          <GitBranch aria-hidden />
+          {contentsCopy(locale).route}
+        </a>
+      )}
       {contents.rows.length > 0 && (
         <ChapterContentsList>
           {contents.rows.map(({ item: row, cursor }) => {

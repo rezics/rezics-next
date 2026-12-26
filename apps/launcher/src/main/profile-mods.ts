@@ -108,7 +108,9 @@ export function compareManifests(local: Manifest | null, remote: Manifest) {
   const expected = new Map(remote.artifacts.map((row) => [row.id, row]));
   for (const item of remote.artifacts) {
     const current = installed.get(item.id);
-    if (!current) warnings.push('Missing ' + item.id + '. Check availability and licence at its original source.');
+    if (item.id.startsWith('provider.') && (!current || !isDeepStrictEqual(current, item)))
+      warnings.push('Review ' + item.id + ' in Extensions. A collection cannot install or enable a provider.');
+    else if (!current) warnings.push('Missing ' + item.id + '.');
     else if (!isDeepStrictEqual({ ...current, enabled: item.enabled }, item))
       warnings.push('Different version, source, dependencies or digest for ' + item.id + '.');
     for (const dependency of item.requires) {
@@ -196,12 +198,10 @@ export async function reviewMods(
 }
 
 // A portable manifest identifies bytes, never a permission to install them or run a provider.
-export async function collectProfileMods(core: Core, game: Instance, manifest: unknown, signal: AbortSignal) {
-  if (!isApplicationDataValue('mods', manifest)) throw new Error('Choose a valid portable mod manifest.');
+export function profileModFiles(local: Manifest | null, manifest: Manifest) {
   const ids = new Set(manifest.artifacts.map(({ id }) => id));
   if (manifest.artifacts.some((item) => item.requires.some((id) => !ids.has(id))))
-    throw new Error('The shared manifest omits a required artifact. Review it on the original device.');
-  const { local, warnings } = await reviewMods(core, game, manifest.loader, manifest, signal);
+    return { blocked: 'The shared manifest omits a required artifact. Review it on the original device.' } as const;
   if (
     !local ||
     local.game !== manifest.game ||
@@ -209,7 +209,7 @@ export async function collectProfileMods(core: Core, game: Instance, manifest: u
     local.loader !== manifest.loader ||
     local.loaderVersion !== manifest.loaderVersion
   )
-    throw new Error('Check the game, loader and installed versions before collecting files.');
+    return { blocked: 'Check the game, loader and installed versions before collecting files.' } as const;
   const available = new Map(local.artifacts.map((item) => [item.id, item.digest]));
   const missing = manifest.artifacts.filter((item) => available.get(item.id) !== item.digest);
   const providers = missing.filter((item) => item.id.startsWith('provider.')).map((item) => item.id);
@@ -219,10 +219,21 @@ export async function collectProfileMods(core: Core, game: Instance, manifest: u
       id: item.id,
       algorithm: item.digest.length === 128 ? ('sha512' as const) : ('sha256' as const),
       digest: item.digest,
+      ...(item.version && { version: item.version }),
+      ...(item.releaseId && { releaseId: item.releaseId }),
       ...(item.source === 'modrinth' && /^modrinth\.[a-zA-Z0-9]+$/u.test(item.id)
         ? { page: 'https://modrinth.com/mod/' + item.id.slice('modrinth.'.length) }
         : {}),
     }));
+  return { requirements, providers };
+}
+
+export async function collectProfileMods(core: Core, game: Instance, manifest: unknown, signal: AbortSignal) {
+  if (!isApplicationDataValue('mods', manifest)) throw new Error('Choose a valid portable mod manifest.');
+  const { local, warnings } = await reviewMods(core, game, manifest.loader, manifest, signal);
+  const files = profileModFiles(local, manifest);
+  if (!files.requirements) throw new Error(files.blocked);
+  const { requirements, providers } = files;
   const queue = requirements.length ? await core.manualMods.begin(requirements, signal) : null;
   return { warnings, providers, queue };
 }

@@ -1,0 +1,14 @@
+**
+!package.json
+!bun.lock
+!patches/*.patch
+!services/*/package.json
+!packages/*/package.json
+!apps/*/package.json
+!services/bot/src/*.ts
+!packages/client/src/automation.ts
+!packages/client/src/account-key.ts
+!packages/client/src/publisher-key.ts
+!packages/auth-contract/src/**/*.ts
+!packages/document/src/**/*.ts
+!packages/document/schema/*.json

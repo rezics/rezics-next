@@ -64,8 +64,6 @@ export function BylinePortrait({ author, size }: { author: BylineAuthor | undefi
   );
 }
 
-// Let long names yield to the date. In a deep reply the date can move below the link.
-const identityWidth = 'max-w-max grow basis-16';
 const personLink =
   'ui-touch-target flex min-w-11 items-center gap-2.5 rounded-sm font-medium text-foreground text-start group/author underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -75,6 +73,7 @@ export function Byline({
   peers,
   createdAt,
   revisedAt,
+  publishedByDelegate,
   now,
   showAuthor = true,
   showTime = true,
@@ -91,6 +90,7 @@ export function Byline({
   peers?: PageAuthors;
   createdAt: string;
   revisedAt?: string | null | undefined;
+  publishedByDelegate?: boolean | undefined;
   now: string;
   showAuthor?: boolean;
   showTime?: boolean;
@@ -104,6 +104,8 @@ export function Byline({
   action?: ReactNode;
 }) {
   const options = { locale: locale as never };
+  // A longer attribution can move below the name without truncating a short identity.
+  const identityWidth = publishedByDelegate ? 'max-w-full min-w-0' : 'max-w-max grow basis-16';
   // A deleted account is known by `state` and `kind` alone; whatever else the read carries is not shown.
   const deleted = author?.state === 'deleted';
   const person = showAuthor ? bylineIdentity(author, peers) : undefined;
@@ -195,7 +197,7 @@ export function Byline({
         {person && author && 'automated' in author && author.automated && (
           <span>{m.home_card_automated({}, options)}</span>
         )}
-        {(showTime || children) && (
+        {(showTime || publishedByDelegate || children) && (
           <MetaLine
             className="max-w-full text-xs"
             items={[
@@ -209,6 +211,7 @@ export function Byline({
                   {m.thread_post_edited({}, options)}
                 </time>
               ) : null,
+              publishedByDelegate && m.publishing_byline({}, options),
               children,
             ]}
           />

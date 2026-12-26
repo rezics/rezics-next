@@ -16,7 +16,7 @@ import { createHostedCatalogueApi } from './native-api';
 import type { ChapterPrintBinding } from './chapter-print-offer';
 import { hostedEpubHref, hostedEpubOffer, type HostedEpubBinding } from './epub-offer';
 import { observeHostedBookVisit, openingVisit, type HostedBookVisit } from './visit';
-import { narrataEditions, narrataPlayHref, type NarrataBookBinding } from '../../narrata/book';
+import { narrataPlayHref } from '../../narrata/book';
 
 /** Resolve public publication selections with the installed session, never a credential from a route operand. */
 export const readHostedBookVisit = createServerFn({ method: 'GET' })
@@ -64,15 +64,7 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       const reportVerification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);
       if (reportVerification.sitekey) visit = { ...visit, reportVerification };
     }
-    const narrata = env as NarrataBookBinding;
-    if (
-      release &&
-      narrata.NARRATA_READER_ORIGIN &&
-      narrata.NARRATA_READER_TOKEN &&
-      narrataEditions(narrata.NARRATA_BOOKS).some(
-        (entry) => entry.catalogueId === data.catalogueId && entry.release === release,
-      )
-    ) {
+    if (release && visit.gamebookEntryId) {
       const play = narrataPlayHref(data.catalogueId, release, data.locale, {
         ...hostedBookSearch(visit.address, visit.contentsReturn),
         subject: visit.subjectId,

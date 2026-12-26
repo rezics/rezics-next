@@ -1,6 +1,8 @@
 import {
   bundledSurfaces,
+  minecraftDownloadSummary,
   type InstalledPackage,
+  type MinecraftDownloadSource,
   type MinecraftPreparation,
   type LaunchReport,
   type WorkbenchSurface,
@@ -39,6 +41,93 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+function downloadFixture(): Partial<DesktopApi> {
+  let source: MinecraftDownloadSource = 'bmclapi';
+  const listeners = new Set<(attempt: MinecraftPreparation) => void>();
+  const repaired: MinecraftPreparation = {
+    id: 'last-repair',
+    instanceId: 'game-river',
+    mode: 'repair',
+    state: 'ready',
+    phase: 'verify',
+    downloads: {
+      ...minecraftDownloadSummary('bmclapi'),
+      cached: 5601,
+      bmclapi: 7,
+      official: 2,
+      mavenCentral: 1,
+      mirrorAttempts: 10,
+      mirrorFallbacks: 3,
+      mirrorMismatches: 1,
+    },
+    updatedAt: Date.UTC(2026, 4, 12),
+    cancellable: false,
+  };
+  let attempt = repaired;
+  function publish(next: MinecraftPreparation) {
+    attempt = next;
+    for (const update of listeners) update(next);
+    return next;
+  }
+  return {
+    readMinecraftDownloadSource: async () => source,
+    setMinecraftDownloadSource: async (choice) => (source = choice),
+    readMinecraftPreparation: async (id) => (id === attempt.instanceId ? attempt : null),
+    onMinecraftPreparation: (update) => {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    },
+    startMinecraftPreparation: async (instanceId, mode) => {
+      const downloads =
+        source === 'bmclapi'
+          ? { ...repaired.downloads, cached: 3158 }
+          : { ...minecraftDownloadSummary(source), cached: 3158, official: 10 };
+      const job = publish({
+        id: crypto.randomUUID(),
+        instanceId,
+        mode,
+        state: 'running',
+        phase: 'assets',
+        downloads,
+        progress: { completed: 3104, total: 5547 },
+        updatedAt: Date.now(),
+        cancellable: true,
+      });
+      window.setTimeout(() => {
+        if (attempt !== job || !listeners.size) return;
+        publish({
+          ...repaired,
+          id: job.id,
+          instanceId,
+          mode,
+          updatedAt: Date.now(),
+          downloads: { ...downloads, cached: 5601 },
+        });
+      }, 6000);
+      return job;
+    },
+    cancelMinecraftPreparation: async (id, token) => {
+      if (attempt.instanceId !== id || attempt.id !== token || !attempt.cancellable) return attempt;
+      return publish({ ...attempt, state: 'cancelled', cancellable: false, updatedAt: Date.now() });
+    },
+  };
+}
+
+export const DownloadSources: Story = {
+  beforeEach: withDesktop('returning', downloadFixture),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Inspect a repair with a rejected mirror file and verified fallback downloads. Change the profile source or start another simulated repair and cancel it.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+  },
+};
 
 export const VersionAndLoader: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -373,6 +462,7 @@ function failedVersion(copy: boolean): Partial<DesktopApi> {
     mode: 'upgrade',
     state: 'failed',
     phase: 'version',
+    downloads: minecraftDownloadSummary('official'),
     updatedAt: Date.UTC(2026, 4, 12),
     cancellable: false,
     selection: { version: '1.21.4', loader: 'vanilla' },
@@ -439,6 +529,7 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
       mode: 'install',
       state: 'ready',
       phase: 'verify',
+      downloads: { ...minecraftDownloadSummary('official'), cached: 5610 },
       updatedAt: last.finishedAt - 80000,
       cancellable: false,
     }),

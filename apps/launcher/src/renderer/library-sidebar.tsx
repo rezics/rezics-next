@@ -1,7 +1,7 @@
 import type { Instance, LibraryFilter } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@rezics/ui/shadcn/dropdown-menu';
-import { ChevronRight, Ellipsis, FolderPlus, Gamepad2, Heart, Layers, ListFilter, Plus } from 'lucide-react';
+import { GameMenu } from './game-menu';
+import { ChevronRight, FolderPlus, Gamepad2, Heart, Layers, ListFilter, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { GameArt } from './library-covers';
 import { LibraryFilters } from './library-filters';
@@ -66,41 +66,23 @@ function GameRows({
             const label = edition ? game.name + ' · ' + edition : game.name;
             return (
               <li className="rail-game-row" key={game.id}>
-                <button
-                  className="rail-game"
-                  aria-current={game.id === active ? 'page' : undefined}
-                  onClick={() => open(game)}
-                  title={label}
-                >
-                  <span className="rail-thumbnail">
-                    <GameArt game={game} compact deferred={index >= 32} />
-                  </span>
-                  <span className="rail-name">
-                    {game.name}
-                    {edition && <small className="installation-id">{edition}</small>}
-                  </span>
-                  {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
-                </button>
-                {renderActions && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="rail-game-actions"
-                          aria-label={'Workspace options for ' + label}
-                          title="Workspace options"
-                        />
-                      }
-                    >
-                      <Ellipsis />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-60">
-                      {renderActions(game)}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                <GameMenu game={game} label={label} actions={renderActions?.(game)}>
+                  <button
+                    className="rail-game"
+                    aria-current={game.id === active ? 'page' : undefined}
+                    onClick={() => open(game)}
+                    title={label}
+                  >
+                    <span className="rail-thumbnail">
+                      <GameArt game={game} compact deferred={index >= 32} />
+                    </span>
+                    <span className="rail-name">
+                      {game.name}
+                      {edition && <small className="installation-id">{edition}</small>}
+                    </span>
+                    {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
+                  </button>
+                </GameMenu>
               </li>
             );
           })}

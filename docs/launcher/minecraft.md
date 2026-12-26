@@ -207,17 +207,30 @@ the user's local changes and saves outside the archive.
 
 ## Use BMCLAPI for Minecraft downloads
 
-Launcher uses the original download sources by default. To try [BMCLAPI](https://bmclapidoc.bangbang93.com/)
-first, set `REZICS_MINECRAFT_MIRROR=bmclapi` before starting the host that owns the profile. For example,
-with the desktop closed, start a [Host CLI](../../apps/launcher/README.md#minecraft-without-a-window)
-session from the repository root.
+Open an instance’s **Overview → Installation → Download source**. Choose **Official sources** (the default)
+or **BMCLAPI first**, then **Save source**. The same choice appears on **Version** when preparing a change.
+You can change it offline. The setting applies to every Minecraft instance in this Launcher profile, including
+new ones. An install, repair or version change keeps the source it had when queued. A retry uses the current
+setting. Changing the source starts no downloads and leaves verified files in place.
+
+During preparation and when you return, **Overview** shows the last install or repair for this instance.
+**Version** shows a version change on its source instance. The report separates files verified in the cache
+from files verified after transfer. It shows how many files came from each source, how often Launcher
+tried [BMCLAPI](https://bmclapidoc.bangbang93.com/), rejected mirror files that failed verification or
+retried the original source. A cache-only repair can finish without a mirror request. A cancelled or failed
+attempt can include verified files, and an interrupted attempt shows the last saved counts.
+
+The [Host CLI](../../apps/launcher/README.md#minecraft-without-a-window) reads and changes the same setting
+without a restart, including when the desktop owns the profile.
 
 ```sh
-REZICS_MINECRAFT_MIRROR=bmclapi bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data minecraft-download-source
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data set-minecraft-download-source bmclapi
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data set-minecraft-download-source official
 ```
 
-Restart the owning host with the variable unset or set to `official` to turn it off. A CLI connected to
-an already running desktop uses that desktop's choice. The setting applies to installs, repairs and version changes.
+Until a source is saved, the owning host can supply the initial choice with
+`REZICS_MINECRAFT_MIRROR=bmclapi` or `REZICS_MINECRAFT_MIRROR=official`. A saved choice takes precedence.
 
 Mojang and loader providers still supply the catalogues, profiles, asset index, Java manifest and checksums.
 For supported files with a published SHA-1, Launcher can request the client, logging files, assets, Java files,

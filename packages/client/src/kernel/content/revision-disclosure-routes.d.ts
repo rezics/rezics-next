@@ -6583,6 +6583,10 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
             post: {
                 body: {
                     placeId: string;
+                    publishingAs?: {
+                        accountId: string;
+                        grantId: string;
+                    };
                     kind?: "discussion" | "review";
                     question?: true;
                     subjectId?: string;
@@ -6626,6 +6630,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6646,6 +6651,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6827,6 +6833,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -6848,6 +6855,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -7036,6 +7044,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 id: import("./model.ts").ThreadId;
                                 route: import("./model.ts").Route;
                                 authorId: import("./model.ts").ContentId;
+                                publishedByDelegate?: true;
                                 kind: 'discussion' | 'review';
                                 question?: true;
                                 publishedAt?: string;
@@ -7158,6 +7167,10 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                 posts: {
                     post: {
                         body: {
+                            publishingAs?: {
+                                accountId: string;
+                                grantId: string;
+                            };
                             visibility?: "draft" | "protected" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence: string;
@@ -7756,6 +7769,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -8780,6 +8794,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         kind: "discussion" | "review";
                                         title: string | null;
                                         authorId: string;
+                                        publishedByDelegate?: true;
                                         boardId: string;
                                         placeId: string;
                                         subjectIds: string[];
@@ -8797,6 +8812,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         revisionId: string | null;
                                         state: "current" | "erased";
                                         authorId: string | null;
+                                        publishedByDelegate?: true;
                                         createdAt: string | null;
                                         revisedAt: string | null;
                                     };
@@ -9151,6 +9167,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     sha256: string;
                                     recordedAt: string;
                                     authorId: string;
+                                    publishedByDelegate?: true;
                                     licence: string;
                                     kind: "discussion" | "review";
                                     documentKind: "opening" | "reply";
@@ -9386,6 +9403,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -9420,6 +9438,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -13411,6 +13430,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                     post: {
                         body: {
                             stageId: string;
+                            gamebookEntryId?: string;
                             expectedRevisionId: string;
                             expectedPublicationId: string | null;
                             mode: "selection" | "whole";
@@ -13441,6 +13461,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     };
                                     state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                     mode: "selection" | "whole";
+                                    gamebookEntryId?: string;
                                     sourceRevisionId?: string;
                                     expectedHeadRevisionId?: string;
                                     expectedPublicationId?: string | null;
@@ -13483,6 +13504,12 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -13610,6 +13637,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13778,6 +13806,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13948,6 +13977,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13990,6 +14020,12 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         request_id: string;
                                         detail: unknown;
                                         errors: unknown;
+                                        readonly gamebook?: {
+                                            reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                            occurrenceId: string;
+                                            destinationId?: string;
+                                            language?: string;
+                                        };
                                     };
                                     401: Response | {
                                         type: unknown;
@@ -14116,6 +14152,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -14284,6 +14321,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -14452,6 +14490,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -15185,6 +15224,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         kind: "publication" | "structure";
                                         sourceRevisionId: string | null;
                                         title?: string;
+                                        gamebookEntryId?: string;
                                         occurrenceId: string;
                                         items: {
                                             language: string;
@@ -18014,6 +18054,12 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18154,6 +18200,12 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18257,6 +18309,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                 $publish: {
                     post: {
                         body: {
+                            gamebookEntryId?: string;
                             expectedRevisionId: string;
                             expectedPublicationId: string | null;
                             occurrenceIds: string[];
@@ -18283,6 +18336,12 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18401,6 +18460,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             kind: "publication" | "structure";
                             sourceRevisionId: string | null;
                             title?: string;
+                            gamebookEntryId?: string;
                         };
                         400: Response | {
                             type: unknown;

@@ -153,14 +153,22 @@ export function bookChapterOccurrences(outline: BookTocIndex, occurrenceId: stri
 export function bookPublicationTarget(
   structure: BookStructure,
   selected: ReadonlySet<string>,
+  gamebookEntryId?: string,
 ): PublicationTarget | null {
   const chapters = bookTocRows(structure).flatMap(({ placement }) =>
     placement.target.kind === 'chapter' && selected.has(placement.occurrenceId)
       ? [{ occurrenceId: placement.occurrenceId, document: placement.target.document }]
       : [],
   );
-  if (!chapters.length) return null;
-  return { kind: 'book', catalogueId: structure.catalogueId, structureRevision: structure.revision, chapters };
+  if (!chapters.length || (gamebookEntryId && !chapters.some((chapter) => chapter.occurrenceId === gamebookEntryId)))
+    return null;
+  return {
+    ...(gamebookEntryId ? { gamebookEntryId } : {}),
+    kind: 'book',
+    catalogueId: structure.catalogueId,
+    structureRevision: structure.revision,
+    chapters,
+  };
 }
 
 /** All movements are expressed by stable sibling identities, never by array offsets sent to native. */

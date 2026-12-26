@@ -26,6 +26,11 @@ export const launchIssues = {
     action: 'mods',
     summary: 'Minecraft reported missing or incompatible mods. Check the instance’s mod versions and dependencies.',
   },
+  thunderstore: {
+    kind: 'thunderstore',
+    action: 'thunderstore',
+    summary: 'Close the game and retry recovery in Mod profiles.',
+  },
   modpack: {
     kind: 'modpack',
     action: 'packs',

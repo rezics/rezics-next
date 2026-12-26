@@ -65,7 +65,8 @@ search. Use the list options above the search field for grouping and game types.
 for installation status and source, history, reading status, Minecraft loader, favorites, Subject links and release source.
 Select several values within a group to include any of them. Search matches normalized names, types,
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
-membership and cover art. The Settings page stores the theme, cover size and motion choice locally.
+membership and cover art. Choose [Add to Steam](steam-shortcuts.md) for a non-Steam shortcut to
+that installation. The Settings page stores the theme, cover size and motion choice locally.
 
 For repeated titles the sidebar, library cards and game support picker identify the installation
 by platform. Copies from the same platform also show their installation IDs. Unknown sources use

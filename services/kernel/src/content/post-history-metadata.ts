@@ -22,6 +22,7 @@ export type PostRevisionHeader = Readonly<{
   sha256: string;
   recordedAt: string;
   authorId: string;
+  publishedByDelegate?: true;
   licence: string;
   kind: 'discussion' | 'review';
   documentKind: 'opening' | 'reply';
@@ -67,6 +68,7 @@ function header(value: NativePostMetadata, recordedAt: string): PostRevisionHead
     sha256: value.sha256,
     recordedAt,
     authorId: value.authorId,
+    ...(value.publishedByDelegate ? { publishedByDelegate: true } : {}),
     licence: value.licence,
     kind: value.kind,
     documentKind: value.documentKind,

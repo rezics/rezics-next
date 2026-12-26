@@ -6,10 +6,11 @@ type Attributed<T> = T extends {
 } ? Omit<T, 'authorId'> & {
     readonly authorId?: string;
     readonly attribution: ContributionAttribution;
-    readonly parent?: {
-        readonly postId: string;
-        readonly attribution: ContributionAttribution;
-    };
+    readonly parent?: Readonly<{
+        postId: string;
+        attribution: ContributionAttribution;
+        publishedByDelegate?: true;
+    }>;
 } : T;
 /** Public serialization is distinct from native author identity used for authorization. */
 export type ContributedPostEntry = Attributed<PostEntry>;

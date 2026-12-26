@@ -1,9 +1,100 @@
-# Prepare a BepInEx profile from local Thunderstore packages
+# Play with a Thunderstore profile
 
-Use the [headless Launcher host](../../apps/launcher/README.md#headless-launcher-host) to assemble a
-profile offline. It writes a new folder under the selected Launcher data directory. It never contacts
-Thunderstore, opens a game installation, runs an installer or loads the DLLs. Keep the data directory
-outside the game. Use trusted archives and check compatibility with the exact game build separately.
+Open an imported local game in **Library → Mod profiles**. You can create and inspect profiles offline.
+Saving a profile leaves the game untouched. **Review for Play** lets you choose which packages this
+installation will load. Check the game, build, loader and publisher first. Mods execute with your access
+to the computer. A checksum verifies bytes and cannot establish compatibility or trust.
+
+## Create or import
+
+- Choose **New profile**, enter the community from the package page and give the profile a new name.
+  Select the Windows BepInEx pack, mods and their dependencies with **Choose ZIPs**. Check the
+  publisher namespace against the source. A renamed ZIP may need a namespace entered by hand.
+  Use **Package page** for a missing version and **Add more ZIPs** after downloading it.
+  Only an explicit link opens Thunderstore in your browser. Launcher never fetches these ZIPs.
+- Choose **Import .r2z** for a share made by REZICS with the recipe below. Other manager exports,
+  share codes and disabled package records need a new profile from the original ZIPs. Review the
+  pins and use **Read file** before including any optional settings. Choose **Collect packages**,
+  then **Choose file** for each missing ZIP. [Task Hub](manual-mods.md) keeps verified files across
+  restarts. A draft and its file choices last only in this window. After a restart, select the same
+  share and collect again to reuse the files.
+- Choose **Review profile**. Check the files, package versions and hashes. A shared profile can
+  differ locally if you leave out a setting. Expand **Settings included in exports** to opt in
+  file by file. Use **Read file** to check the contents for credentials and machine paths. Choose
+  **Update review** after a change. Importing a setting leaves it private by default.
+  **Save profile** rechecks all inputs and creates a separate folder. Existing profiles stay intact.
+
+**Check files** reports the installed files and the ability to rebuild independently. A manual
+collection may be missing even when the profile is usable. **Rebuild a copy** starts from the saved
+share under a new name. If private settings prevent an exact rebuild, keep the installed profile.
+**New profile → Starting settings** can copy those settings within the same community.
+
+Choose **Export profile** and read the selected settings again before sharing. **Save .r2z file**
+writes a new file with the locked package list and selected settings. It excludes the package ZIPs,
+per-game switches and later session changes.
+
+## Choose what Play loads
+
+Use the Windows Unity executable in its own working folder beside its matching `_Data` directory.
+This workflow supports the [BepInEx Windows layout](https://docs.bepinex.dev/articles/user_guide/installation/index.html)
+with a core DLL, `winhttp.dll` and `doorstop_config.ini`. Keep the game and Launcher data separate.
+Back up and move any existing loader first. Close other mod managers and game updaters.
+
+1. Choose a profile and switch individual mods on or off. Required dependencies follow their consumers.
+   The selected count includes the loader. **Next Play** identifies the current setup while you edit.
+2. Choose **Review for Play** or **Review current setup**. Check the executable, packages, files,
+   omitted platform files and **Setup folder**. Choose **Use profile** and confirm the native prompt.
+   A changed review needs a new confirmation. The game header shows the approved profile and count.
+3. Choose the correct [session tracking mode](local-game.md#when-another-program-starts-the-game) and
+   press **Play**. When another program starts the actual game, track the child processes or confirm
+   closure manually. A [Steam shortcut](steam-shortcuts.md) and the terminal use direct tracking.
+   Use them only if the selected executable stays open for the whole game.
+4. Close the game and let tracking and automatic backup finish before switching. **Switch to original
+   game → Use original game** stops loading this setup. The last confirmed choices for each profile
+   and game remain available for review. Switch back to original before moving the installation,
+   changing its save location or using protected play.
+
+### Files and recovery
+
+Launcher keeps each setup outside the game directory on the game's volume. It uses the local instance
+folder when possible. For another volume it uses a sibling of the game folder. This requires write
+access, stable file identities, hard links and room for a separate copy per distinct file selection.
+The setup folder is named `.rezics-bepinex-<digest>`. It retains generated settings, logs and caches
+for that selection. Switching leaves the other setups on disk.
+
+At launch the host checks the approved executable, recorded Steam build when available, reviewed
+package tree and prepared files. It reserves the installation, records the session, moves the
+`BepInEx` directory into place and links the configuration and then the loader. When tracking and
+backup finish it removes the owned links in reverse order and moves the directory back. A modified
+loader or plugin blocks the next modded launch. A game update may require a fresh review.
+
+After an interruption, close the game and helpers before confirming closure. Open **Mod profiles →
+Recover files**. Launcher checks identities before returning files. If a file was replaced, preserve
+both copies and resolve the conflict before retrying. Keep the session record and original registration
+in place. Once recovery completes, review the setup or switch to the original game.
+
+## Use the host
+
+The [headless Launcher host](../../apps/launcher/README.md#headless-launcher-host) exposes the
+same profile store and Play selection. Use the commands below with your local profile.
+
+| Command | Input and result |
+| --- | --- |
+| `list-thunderstore-profiles` | Lists community and profile names. |
+| `read-thunderstore-profile` | Pass `community` and `profile`. Include `instanceId` for that game's remembered custom `previousRoots`. |
+| `preview-thunderstore-play` | Pass `instanceId` and `selection`. Use a community, profile and roots as shown below, or `null` for the original game. |
+| `select-thunderstore-profile` | Add the returned `revision` to the same request only after reviewing the files. This authorizes the selection for subsequent launches. |
+| `recover-thunderstore` | Pass the instance ID after closing all processes and confirming any interrupted session in the desktop. |
+
+For example, use the following selection after creating the profile below. `roots` lists the exact
+mod pins to enable. The loader and all required dependencies follow automatically.
+
+```json
+{
+  "instanceId": "<imported installation ID>",
+  "selection": { "community": "riskofrain2", "profile": "co-op", "roots": ["Example-Team-Compass-1.2.0"] }
+}
+```
 
 ## Review the local ZIPs
 
@@ -38,8 +129,9 @@ dependencies. Put the packages you want in `roots`. In this example the mod depe
   the review shows the observed digest and `pinned: false`. A digest confirms the bytes you reviewed.
   It cannot establish publisher identity or code safety.
 - Set `loaderRoot` only on the loader itself. Use its exact internal directory without a trailing slash.
-  The host strips that prefix and keeps loader files such as `winhttp.dll` inside the profile. The loader
-  needs a DLL under `BepInEx/core`. If no selected package depends on the loader, include it in `roots`.
+  Use `.` when the loader files are at the ZIP root. The host strips a folder prefix and keeps files
+  such as `winhttp.dll` inside the profile. The loader needs a DLL under `BepInEx/core`. If no selected
+  package depends on the loader, include it in `roots`.
 - Choose a new lowercase profile name. Community and profile names start with a letter or digit and
   can include hyphens and underscores, up to 64 characters. Use original files and folders without links.
 
@@ -75,7 +167,7 @@ Look in `applied.directory`, under `thunderstore/<community>/<profile>` in the L
 
 | Output        | Contents                                                                                                                                                       |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overlay/`    | The isolated BepInEx tree, plus any root files from the selected loader. No launch or deployment is configured.                                                |
+| `overlay/`    | The isolated BepInEx tree, plus root files from the loader. Choose a setup separately for Play.                                                               |
 | `lock.json`   | Exact versions, dependencies, archive and file hashes, file actions and the review revision. Keep the original ZIPs for offline reuse.                         |
 | `profile.r2z` | A portable ZIP with a locked `export.r2x` manifest and only the config files explicitly selected for export. The receiving player obtains the ZIPs separately. |
 

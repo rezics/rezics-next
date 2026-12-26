@@ -1,6 +1,7 @@
 import type { TNever } from 'typebox';
 export declare function HostedPublicationPreparationStartSchema(): import("typebox").TObject<{
     stageId: import("typebox").TString;
+    gamebookEntryId: import("typebox").TOptional<import("typebox").TString>;
     expectedRevisionId: import("typebox").TString;
     expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     mode: import("typebox").TUnion<[import("typebox").TLiteral<"whole">, import("typebox").TLiteral<"selection">]>;
@@ -25,6 +26,7 @@ export declare function HostedPublicationPreparationProgressSchema(): import("ty
         }>;
         state: import("typebox").TUnion<[import("typebox").TLiteral<"collecting">, import("typebox").TLiteral<"building">, import("typebox").TLiteral<"closing">, import("typebox").TLiteral<"ready">, import("typebox").TLiteral<"sealed">, import("typebox").TLiteral<"cancelled">, import("typebox").TLiteral<"expired">, import("typebox").TLiteral<"failed">]>;
         mode: import("typebox").TUnion<[import("typebox").TLiteral<"whole">, import("typebox").TLiteral<"selection">]>;
+        gamebookEntryId: import("typebox").TOptional<import("typebox").TString>;
         sourceRevisionId: import("typebox").TOptional<import("typebox").TString>;
         expectedHeadRevisionId: import("typebox").TOptional<import("typebox").TString>;
         expectedPublicationId: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>>;

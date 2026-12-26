@@ -21,7 +21,7 @@ import type {
 import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudContext } from './cloud-context';
 import { readBindings, writeBindings, type Binding } from './profile-bindings';
-import { reviewMods } from './profile-mods';
+import { profileModFiles, reviewMods } from './profile-mods';
 
 class ReviewError extends Error {}
 const changed = 'The local or private copy changed. Refresh and review both copies again.';
@@ -92,7 +92,9 @@ function installedCollection(
 }
 
 type Action = () => Promise<unknown>;
-type Actions = Partial<Record<ProfileChoice, Action>>;
+type Actions = Partial<Record<Exclude<ProfileChoice, 'collect'>, Action>> & {
+  collect?: () => Promise<{ job: string }>;
+};
 type Plan = { review: ProfileReview; proof: unknown; actions: Actions };
 
 function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetcher: typeof fetch) {
@@ -309,10 +311,22 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
     const result = await reviewMods(ctx.core, game, selection.loader, remote, signal);
     const { local, step } = result;
     warnings.push(...result.warnings);
+    const files = remote && profileModFiles(local, remote);
+    const requirements = files?.requirements ?? [];
+    if (files?.blocked) warnings.push(files.blocked);
+    if (requirements.length) actions.collect = () => ctx.core.manualMods.begin(requirements, signal);
     if (base.writable && local) actions.push = () => publish(base, local);
     if (step) actions.adjust = step.apply;
     return {
-      review: { ...common(base), kind: 'mods', profile, local, remote, adjustment: step?.text ?? null },
+      review: {
+        ...common(base),
+        kind: 'mods',
+        profile,
+        local,
+        remote,
+        adjustment: step?.text ?? null,
+        requested: requirements.length,
+      },
       proof: [...proof, base.generation, result.revision, step?.revision],
       actions,
     };
@@ -400,6 +414,11 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
           if (!isDeepStrictEqual(plan.review, prior.review) || !isDeepStrictEqual(plan.proof, prior.proof))
             throw new ReviewError(changed);
           signal.throwIfAborted();
+          if (choice === 'collect') {
+            const { job } = await plan.actions.collect!();
+            signal.throwIfAborted();
+            return { job };
+          }
           await plan.actions[choice]!();
           signal.throwIfAborted();
           ctx.changed();

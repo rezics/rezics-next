@@ -5,6 +5,7 @@ const locator = { catalogueId: hostedId, stageId: hostedId };
 const count = v.pipe(v.string(), v.regex(/^(0|[1-9][0-9]*)$/));
 export const releaseStartBody = v.strictObject({
   stageId: hostedId,
+  gamebookEntryId: v.exactOptional(hostedId),
   expectedRevisionId: hostedId,
   expectedPublicationId: v.nullable(hostedId),
   mode: v.picklist(['whole', 'selection']),
@@ -34,6 +35,7 @@ const progressShape = v.strictObject({
   ...locator,
   stage: v.strictObject({
     locator: v.strictObject(locator),
+    gamebookEntryId: v.exactOptional(hostedId),
     state: v.picklist(['collecting', 'building', 'closing', 'ready', 'sealed', 'cancelled', 'expired', 'failed']),
     mode: v.picklist(['whole', 'selection']),
     // Missing only on durable command receipts written before stage binding was added.

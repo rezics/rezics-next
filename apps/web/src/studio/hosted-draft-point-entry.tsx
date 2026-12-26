@@ -24,7 +24,6 @@ import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
 import { HostedChapterStudio } from './hosted-chapter-studio';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { workbenchCopy } from './workbench-copy';
-import type { NarrataChoiceBinding } from './narrata-choice';
 
 type Props = {
   owner: HostedOwnedBook;
@@ -32,7 +31,6 @@ type Props = {
   accountId: string | null | undefined;
   csrfToken: string | null;
   locale: Locale;
-  narrataChoices?: (chapter: EditableHostedChapter) => NarrataChoiceBinding | undefined;
 };
 type Mounted = { props: Props; publication: boolean } & (
   | { kind: 'draft'; visit: HostedDraftPointVisit; owner: HostedOwnedBook }
@@ -164,7 +162,6 @@ export function HostedDraftPointEntry(props: Props) {
           csrfToken={csrfToken}
           locale={locale}
           onPublication={() => setPublication(true)}
-          narrataChoices={props.narrataChoices}
         />
       );
     return (
@@ -270,7 +267,6 @@ function HostedDraftPointWorkspace({
   csrfToken,
   locale,
   onPublication,
-  narrataChoices,
 }: {
   visit: HostedDraftPointVisit;
   owner: HostedOwnedBook;
@@ -278,7 +274,6 @@ function HostedDraftPointWorkspace({
   csrfToken: string;
   locale: Locale;
   onPublication: () => void;
-  narrataChoices: Props['narrataChoices'];
 }) {
   const [selection, setSelection] = useState<{
     visit: HostedDraftPointVisit;
@@ -370,7 +365,6 @@ function HostedDraftPointWorkspace({
           source={source}
           csrfToken={csrfToken}
           locale={locale}
-          narrataChoices={'postId' in chapter.item.target ? narrataChoices?.(chapter) : undefined}
           onBack={() => {
             const now = visit.snapshot();
             if (now.kind === 'active' && (now.phase === 'next-edit' || now.head !== chapter.revisionId)) {

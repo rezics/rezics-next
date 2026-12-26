@@ -354,6 +354,125 @@
         },
         "description": "Invalid request; Invalid cursor"
       },
+      "Problem400_4ee0e081c961a14e": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "const": "invalid_request",
+                  "type": "string"
+                },
+                "detail": {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                "effect_status": {
+                  "enum": [
+                    "not_applicable",
+                    "not_applied",
+                    "applied"
+                  ],
+                  "type": "string"
+                },
+                "errors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "enum": [
+                          "required",
+                          "unknown_field",
+                          "invalid_type",
+                          "invalid_format",
+                          "out_of_range",
+                          "unsupported"
+                        ],
+                        "type": "string"
+                      },
+                      "pointer": {
+                        "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pointer",
+                      "code"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 16,
+                  "type": "array"
+                },
+                "gamebook": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "destinationId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "language": {
+                      "maxLength": 63,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "occurrenceId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "missing_entry",
+                        "empty_entry",
+                        "invalid_choice",
+                        "missing_destination",
+                        "translation_mismatch"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "occurrenceId"
+                  ],
+                  "type": "object"
+                },
+                "request_id": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "const": false,
+                  "type": "boolean"
+                },
+                "status": {
+                  "const": 400,
+                  "type": "number"
+                },
+                "title": {
+                  "const": "Invalid Request",
+                  "type": "string"
+                },
+                "type": {
+                  "const": "https://rezics.com/problems/invalid_request",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "status",
+                "code",
+                "retryable",
+                "effect_status",
+                "request_id"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Invalid request"
+      },
       "Problem400_8d7565ae7c2d7033": {
         "content": {
           "application/problem+json": {
@@ -26417,6 +26536,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -26431,6 +26554,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -26843,6 +26970,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -26857,6 +26988,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -27249,6 +27384,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -27263,6 +27402,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -27841,6 +27984,524 @@
           "semantic.context"
         ],
         "x-exposure": "gate:account_erasure"
+      }
+    },
+    "/v1/accounts/{accountId}/gamebooks/{catalogueId}/saves/{releaseId}": {
+      "get": {
+        "operationId": "gamebook_progress.read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "catalogueId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "releaseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "maximum": 32768,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "maximum": 32768,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "cursor": {
+                      "maximum": 32768,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "first": {
+                      "maximum": 32768,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "generation": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "lastRelease": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "revision": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "visits": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "counters": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "key": {
+                                  "maxLength": 64,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "maximum": 2147483647,
+                                  "minimum": -2147483647,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "value"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 128,
+                            "type": "array"
+                          },
+                          "ended": {
+                            "type": "boolean"
+                          },
+                          "parent": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "position": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "occurrenceId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "point": {
+                                "maximum": 64,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "occurrenceId",
+                              "point"
+                            ],
+                            "type": "object"
+                          },
+                          "returns": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "occurrenceId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "point": {
+                                  "maximum": 64,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "occurrenceId",
+                                "point"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 32,
+                            "type": "array"
+                          },
+                          "selected": {
+                            "items": {
+                              "pattern": "^option:[0-9a-f]{32}$",
+                              "type": "string"
+                            },
+                            "maxItems": 128,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "parent",
+                          "selected",
+                          "position",
+                          "returns",
+                          "counters",
+                          "ended"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 8,
+                      "type": "array"
+                    },
+                    "writable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "generation",
+                    "revision",
+                    "count",
+                    "cursor",
+                    "writable",
+                    "lastRelease",
+                    "first",
+                    "visits"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_8d7565ae7c2d7033"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_a199a894a12a550a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fef11e18af7e6874"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_a37f6b273d27320a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_8ac283dbf69e7fa3"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "progress_session:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:reading_progress",
+        "x-private-response": true
+      },
+      "put": {
+        "operationId": "gamebook_progress.write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "catalogueId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "releaseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 1024,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "change": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "visit",
+                            "type": "string"
+                          },
+                          "visit": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "counters": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "key": {
+                                      "maxLength": 64,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "maximum": 2147483647,
+                                      "minimum": -2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "value"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 128,
+                                "type": "array"
+                              },
+                              "ended": {
+                                "type": "boolean"
+                              },
+                              "parent": {
+                                "maximum": 32768,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "position": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "occurrenceId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "point": {
+                                    "maximum": 64,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "occurrenceId",
+                                  "point"
+                                ],
+                                "type": "object"
+                              },
+                              "returns": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurrenceId": {
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "point": {
+                                      "maximum": 64,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "occurrenceId",
+                                    "point"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 32,
+                                "type": "array"
+                              },
+                              "selected": {
+                                "items": {
+                                  "pattern": "^option:[0-9a-f]{32}$",
+                                  "type": "string"
+                                },
+                                "maxItems": 128,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "parent",
+                              "selected",
+                              "position",
+                              "returns",
+                              "counters",
+                              "ended"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "visit"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "revisit",
+                            "type": "string"
+                          },
+                          "step": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "step"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "expectedRevision": {
+                    "maximum": 2147483646,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "generation": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "generation",
+                  "expectedRevision",
+                  "change"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "generation": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "revision": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "generation",
+                    "revision"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_8d7565ae7c2d7033"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_a199a894a12a550a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fef11e18af7e6874"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_a37f6b273d27320a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_7dee4eb090ec26a2"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_9df775bfb82355b6"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "progress_session:update",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 23552,
+        "x-exposure": "gate:reading_progress",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
       }
     },
     "/v1/accounts/{accountId}/hostedCatalogues": {
@@ -35340,6 +36001,10 @@
                                   "null"
                                 ]
                               },
+                              "publishedByDelegate": {
+                                "const": true,
+                                "type": "boolean"
+                              },
                               "state": {
                                 "enum": [
                                   "available",
@@ -35997,6 +36662,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "state": {
                               "enum": [
@@ -36672,6 +37341,10 @@
                               "postId": {
                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                 "type": "string"
+                              },
+                              "publishedByDelegate": {
+                                "const": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -36759,6 +37432,10 @@
                                               "null"
                                             ]
                                           },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
+                                          },
                                           "revisionId": {
                                             "format": "uuid",
                                             "type": "string"
@@ -36831,6 +37508,10 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "reactions": {
                             "additionalProperties": false,
@@ -45129,6 +45810,1041 @@
         "x-exposure": "public"
       }
     },
+    "/v1/accounts/{accountId}/publishing-grants": {
+      "get": {
+        "operationId": "publishing_grant.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "grants": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "actions": {
+                            "items": {
+                              "enum": [
+                                "thread:create",
+                                "post:create"
+                              ],
+                              "type": "string"
+                            },
+                            "maxItems": 2,
+                            "minItems": 1,
+                            "type": "array",
+                            "uniqueItems": true
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "format": "date-time",
+                            "maxLength": 40,
+                            "type": "string"
+                          },
+                          "grantId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "placeId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "recipient": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "account",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "organization",
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "enum": [
+                                      "owner",
+                                      "member"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "role"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "active",
+                              "pending",
+                              "expired",
+                              "revoked"
+                            ],
+                            "type": "string"
+                          },
+                          "threadId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "recipient",
+                          "placeId",
+                          "actions",
+                          "expiresAt",
+                          "accountId",
+                          "grantId",
+                          "createdAt",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "grants",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_9c82e29a6bd017ca"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_04ff6193c03a5c3c"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "publishing_grant:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      },
+      "post": {
+        "operationId": "publishing_grant.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "actions": {
+                    "items": {
+                      "enum": [
+                        "thread:create",
+                        "post:create"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 2,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "expectedOperatorId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "pairing": {
+                    "pattern": "^[A-Za-z0-9_-]{43}$",
+                    "type": "string"
+                  },
+                  "placeId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "recipient": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "account",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "organization",
+                            "type": "string"
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "member"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "role"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "threadId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient",
+                  "placeId",
+                  "actions",
+                  "expiresAt"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "grant": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "actions": {
+                          "items": {
+                            "enum": [
+                              "thread:create",
+                              "post:create"
+                            ],
+                            "type": "string"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "grantId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "placeId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "recipient": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "account",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "organization",
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "enum": [
+                                    "owner",
+                                    "member"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "role"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "pending",
+                            "expired",
+                            "revoked"
+                          ],
+                          "type": "string"
+                        },
+                        "threadId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "recipient",
+                        "placeId",
+                        "actions",
+                        "expiresAt",
+                        "accountId",
+                        "grantId",
+                        "createdAt",
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "grant"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 201",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_9c82e29a6bd017ca"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_7dee4eb090ec26a2"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_f2322c9ada0de664"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "publishing_grant:manage",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 2048,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/accounts/{accountId}/publishing-grants/{grantId}": {
+      "delete": {
+        "operationId": "publishing_grant.revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "revoked": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "revoked"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_9c82e29a6bd017ca"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_7dee4eb090ec26a2"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_f2322c9ada0de664"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "publishing_grant:manage",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 2048,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      },
+      "get": {
+        "operationId": "publishing_grant.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "grant": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "actions": {
+                          "items": {
+                            "enum": [
+                              "thread:create",
+                              "post:create"
+                            ],
+                            "type": "string"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "grantId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "placeId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "recipient": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "account",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "organization",
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "enum": [
+                                    "owner",
+                                    "member"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "role"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "pending",
+                            "expired",
+                            "revoked"
+                          ],
+                          "type": "string"
+                        },
+                        "threadId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "recipient",
+                        "placeId",
+                        "actions",
+                        "expiresAt",
+                        "accountId",
+                        "grantId",
+                        "createdAt",
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "grant"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_9c82e29a6bd017ca"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_04ff6193c03a5c3c"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "publishing_grant:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
+    "/v1/accounts/{accountId}/publishing-grants/{grantId}/claim": {
+      "post": {
+        "operationId": "publishing_grant.claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "pairing": {
+                    "pattern": "^[A-Za-z0-9_-]{43}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pairing"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "grant": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "actions": {
+                          "items": {
+                            "enum": [
+                              "thread:create",
+                              "post:create"
+                            ],
+                            "type": "string"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "grantId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "placeId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "recipient": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "account",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "organization",
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "enum": [
+                                    "owner",
+                                    "member"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "role"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "pending",
+                            "expired",
+                            "revoked"
+                          ],
+                          "type": "string"
+                        },
+                        "threadId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "recipient",
+                        "placeId",
+                        "actions",
+                        "expiresAt",
+                        "accountId",
+                        "grantId",
+                        "createdAt",
+                        "status"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "grant"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_9c82e29a6bd017ca"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4106cd0fa6f6920a"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_7dee4eb090ec26a2"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_f2322c9ada0de664"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "publishing_grant:claim",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 2048,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/accounts/{accountId}/rating-votes": {
       "get": {
         "operationId": "rating.public_votes_page",
@@ -46236,6 +47952,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -46250,6 +47970,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -46662,6 +48386,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -46676,6 +48404,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -47068,6 +48800,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -47082,6 +48818,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -47287,6 +49027,10 @@
                           "publishedAt": {
                             "format": "date-time",
                             "type": "string"
+                          },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "question": {
                             "const": true,
@@ -99104,6 +100848,10 @@
                                     "minItems": 1,
                                     "type": "array"
                                   },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
                                   "reactionAdvice": {
                                     "anyOf": [
                                       {
@@ -99834,6 +101582,10 @@
                                                       "null"
                                                     ]
                                                   },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
+                                                  },
                                                   "revisionId": {
                                                     "format": "uuid",
                                                     "type": "string"
@@ -100091,6 +101843,10 @@
                                     "maxItems": 32,
                                     "minItems": 1,
                                     "type": "array"
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactionAdvice": {
                                     "anyOf": [
@@ -114151,6 +115907,10 @@
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
                     },
+                    "gamebookEntryId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
                     "kind": {
                       "enum": [
                         "structure",
@@ -115663,6 +117423,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "catalogueId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "gamebookEntryId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
                     },
@@ -118258,6 +120022,10 @@
                             "null"
                           ]
                         },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
                         "inputCount": {
                           "type": "string"
                         },
@@ -118364,7 +120132,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+            "$ref": "#/components/responses/Problem400_4ee0e081c961a14e"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
@@ -118765,6 +120533,10 @@
                             "null"
                           ]
                         },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
                         "inputCount": {
                           "type": "string"
                         },
@@ -119082,6 +120854,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
                         },
                         "inputCount": {
                           "type": "string"
@@ -119401,6 +121177,10 @@
                             "null"
                           ]
                         },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
                         "inputCount": {
                           "type": "string"
                         },
@@ -119719,6 +121499,10 @@
                             "null"
                           ]
                         },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
                         "inputCount": {
                           "type": "string"
                         },
@@ -120036,6 +121820,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
                         },
                         "inputCount": {
                           "type": "string"
@@ -121019,6 +122807,10 @@
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
                   },
+                  "gamebookEntryId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
                   "mode": {
                     "enum": [
                       "whole",
@@ -121162,6 +122954,10 @@
                             "null"
                           ]
                         },
+                        "gamebookEntryId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
                         "inputCount": {
                           "type": "string"
                         },
@@ -121268,7 +123064,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+            "$ref": "#/components/responses/Problem400_4ee0e081c961a14e"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
@@ -121356,6 +123152,10 @@
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
                   },
+                  "gamebookEntryId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
                   "occurrenceIds": {
                     "items": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -121416,7 +123216,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_8d7565ae7c2d7033"
+            "$ref": "#/components/responses/Problem400_4ee0e081c961a14e"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
@@ -121660,7 +123460,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_8d7565ae7c2d7033"
+            "$ref": "#/components/responses/Problem400_4ee0e081c961a14e"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
@@ -121996,7 +123796,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_8d7565ae7c2d7033"
+            "$ref": "#/components/responses/Problem400_4ee0e081c961a14e"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
@@ -212810,6 +214610,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -212824,6 +214628,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -213237,6 +215045,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -213251,6 +215063,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -213644,6 +215460,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -213658,6 +215478,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -214489,6 +216313,10 @@
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
                           },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "recordedAt": {
                             "format": "date-time",
                             "type": "string"
@@ -215157,6 +216985,10 @@
                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                               "type": "string"
                             },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
+                            },
                             "subjectIds": {
                               "items": {
                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -215281,6 +217113,10 @@
                             "postId": {
                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                               "type": "string"
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "revisedAt": {
                               "format": "date-time",
@@ -216581,6 +218417,10 @@
                                   "postId": {
                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                     "type": "string"
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -216595,6 +218435,10 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "publishedByDelegate": {
+                                "const": true,
+                                "type": "boolean"
                               },
                               "reactions": {
                                 "additionalProperties": false,
@@ -217007,6 +218851,10 @@
                                   "postId": {
                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                     "type": "string"
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -217021,6 +218869,10 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "publishedByDelegate": {
+                                "const": true,
+                                "type": "boolean"
                               },
                               "reactions": {
                                 "additionalProperties": false,
@@ -217609,6 +219461,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -217623,6 +219479,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -218035,6 +219895,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -218049,6 +219913,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -218441,6 +220309,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -218455,6 +220327,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -218978,6 +220854,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -218992,6 +220872,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -219404,6 +221288,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -219418,6 +221306,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -219810,6 +221702,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -219824,6 +221720,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -220563,6 +222463,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -220577,6 +222481,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -220989,6 +222897,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -221003,6 +222915,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -221395,6 +223311,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -221409,6 +223329,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -233123,6 +235047,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -233137,6 +235065,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -233549,6 +235481,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -233563,6 +235499,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -233955,6 +235895,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -233969,6 +235913,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -234174,6 +236122,10 @@
                           "publishedAt": {
                             "format": "date-time",
                             "type": "string"
+                          },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "question": {
                             "const": true,
@@ -234713,6 +236665,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -234727,6 +236683,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -235139,6 +237099,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -235153,6 +237117,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -235545,6 +237513,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -235559,6 +237531,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -235764,6 +237740,10 @@
                           "publishedAt": {
                             "format": "date-time",
                             "type": "string"
+                          },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "question": {
                             "const": true,
@@ -244232,6 +246212,10 @@
                                                       "postId": {
                                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                         "type": "string"
+                                                      },
+                                                      "publishedByDelegate": {
+                                                        "const": true,
+                                                        "type": "boolean"
                                                       }
                                                     },
                                                     "required": [
@@ -244246,6 +246230,10 @@
                                                       "string",
                                                       "null"
                                                     ]
+                                                  },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
                                                   },
                                                   "reactions": {
                                                     "additionalProperties": false,
@@ -244658,6 +246646,10 @@
                                                       "postId": {
                                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                         "type": "string"
+                                                      },
+                                                      "publishedByDelegate": {
+                                                        "const": true,
+                                                        "type": "boolean"
                                                       }
                                                     },
                                                     "required": [
@@ -244672,6 +246664,10 @@
                                                       "string",
                                                       "null"
                                                     ]
+                                                  },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
                                                   },
                                                   "reactions": {
                                                     "additionalProperties": false,
@@ -245064,6 +247060,10 @@
                                                   "postId": {
                                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                     "type": "string"
+                                                  },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
                                                   }
                                                 },
                                                 "required": [
@@ -245078,6 +247078,10 @@
                                                   "string",
                                                   "null"
                                                 ]
+                                              },
+                                              "publishedByDelegate": {
+                                                "const": true,
+                                                "type": "boolean"
                                               },
                                               "reactions": {
                                                 "additionalProperties": false,
@@ -245283,6 +247287,10 @@
                                       "publishedAt": {
                                         "format": "date-time",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "question": {
                                         "const": true,
@@ -254686,6 +256694,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -254700,6 +256712,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -255112,6 +257128,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -255126,6 +257146,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -255518,6 +257542,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -255532,6 +257560,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -255916,6 +257948,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -255930,6 +257966,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -256342,6 +258382,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -256356,6 +258400,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -256748,6 +258796,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -256762,6 +258814,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -256967,6 +259023,10 @@
                         "publishedAt": {
                           "format": "date-time",
                           "type": "string"
+                        },
+                        "publishedByDelegate": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "question": {
                           "const": true,
@@ -273661,6 +275721,10 @@
                                                           "null"
                                                         ]
                                                       },
+                                                      "publishedByDelegate": {
+                                                        "const": true,
+                                                        "type": "boolean"
+                                                      },
                                                       "revisionId": {
                                                         "format": "uuid",
                                                         "type": "string"
@@ -274036,6 +276100,10 @@
                                                   "postId": {
                                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                     "type": "string"
+                                                  },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
                                                   }
                                                 },
                                                 "required": [
@@ -274050,6 +276118,10 @@
                                                   "string",
                                                   "null"
                                                 ]
+                                              },
+                                              "publishedByDelegate": {
+                                                "const": true,
+                                                "type": "boolean"
                                               },
                                               "reactions": {
                                                 "additionalProperties": false,
@@ -274462,6 +276534,10 @@
                                                   "postId": {
                                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                     "type": "string"
+                                                  },
+                                                  "publishedByDelegate": {
+                                                    "const": true,
+                                                    "type": "boolean"
                                                   }
                                                 },
                                                 "required": [
@@ -274476,6 +276552,10 @@
                                                   "string",
                                                   "null"
                                                 ]
+                                              },
+                                              "publishedByDelegate": {
+                                                "const": true,
+                                                "type": "boolean"
                                               },
                                               "reactions": {
                                                 "additionalProperties": false,
@@ -274868,6 +276948,10 @@
                                               "postId": {
                                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                                 "type": "string"
+                                              },
+                                              "publishedByDelegate": {
+                                                "const": true,
+                                                "type": "boolean"
                                               }
                                             },
                                             "required": [
@@ -274882,6 +276966,10 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           },
                                           "reactions": {
                                             "additionalProperties": false,
@@ -275087,6 +277175,10 @@
                                   "publishedAt": {
                                     "format": "date-time",
                                     "type": "string"
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "question": {
                                     "const": true,
@@ -296058,6 +298150,10 @@
                                                   "null"
                                                 ]
                                               },
+                                              "publishedByDelegate": {
+                                                "const": true,
+                                                "type": "boolean"
+                                              },
                                               "revisionId": {
                                                 "format": "uuid",
                                                 "type": "string"
@@ -296433,6 +298529,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -296447,6 +298547,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -296859,6 +298963,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -296873,6 +298981,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -297265,6 +299377,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -297279,6 +299395,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -297484,6 +299604,10 @@
                           "publishedAt": {
                             "format": "date-time",
                             "type": "string"
+                          },
+                          "publishedByDelegate": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "question": {
                             "const": true,
@@ -316005,7 +318129,7 @@
     },
     "/v1/threads": {
       "post": {
-        "description": "Create a published, draft, or protected thread and opening post.",
+        "description": "Create a thread and opening post. Publishing as another account requires a grant and a public discussion.",
         "operationId": "thread.create",
         "parameters": [
           {
@@ -316120,6 +318244,24 @@
                     "required": [
                       "question",
                       "options"
+                    ],
+                    "type": "object"
+                  },
+                  "publishingAs": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "grantId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "grantId"
                     ],
                     "type": "object"
                   },
@@ -316456,6 +318598,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -316470,6 +318616,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -316882,6 +319032,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -316896,6 +319050,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -317288,6 +319446,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -317302,6 +319464,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -317507,6 +319673,10 @@
                         "publishedAt": {
                           "format": "date-time",
                           "type": "string"
+                        },
+                        "publishedByDelegate": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "question": {
                           "const": true,
@@ -318209,6 +320379,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -318223,6 +320397,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -318635,6 +320813,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -318649,6 +320831,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -319041,6 +321227,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -319055,6 +321245,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -319260,6 +321454,10 @@
                         "publishedAt": {
                           "format": "date-time",
                           "type": "string"
+                        },
+                        "publishedByDelegate": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "question": {
                           "const": true,
@@ -321764,6 +323962,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -321778,6 +323980,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -322190,6 +324396,10 @@
                                       "postId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -322204,6 +324414,10 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "reactions": {
                                     "additionalProperties": false,
@@ -322596,6 +324810,10 @@
                                   "postId": {
                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                     "type": "string"
+                                  },
+                                  "publishedByDelegate": {
+                                    "const": true,
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -322610,6 +324828,10 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "publishedByDelegate": {
+                                "const": true,
+                                "type": "boolean"
                               },
                               "reactions": {
                                 "additionalProperties": false,
@@ -322863,7 +325085,7 @@
         ]
       },
       "post": {
-        "description": "Create a published, draft, or protected post within an existing thread.",
+        "description": "Reply to a thread. Publishing as another account requires a grant and a public discussion.",
         "operationId": "post.create",
         "parameters": [
           {
@@ -322923,6 +325145,24 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "publishingAs": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "grantId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "grantId"
+                    ],
+                    "type": "object"
                   },
                   "subjectIds": {
                     "items": {
@@ -323118,6 +325358,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -323132,6 +325376,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -323544,6 +325792,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -323558,6 +325810,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -323950,6 +326206,10 @@
                                 "postId": {
                                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                   "type": "string"
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -323964,6 +326224,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedByDelegate": {
+                              "const": true,
+                              "type": "boolean"
                             },
                             "reactions": {
                               "additionalProperties": false,
@@ -325926,6 +328190,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -325940,6 +328208,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -326352,6 +328624,10 @@
                                           "postId": {
                                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                             "type": "string"
+                                          },
+                                          "publishedByDelegate": {
+                                            "const": true,
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -326366,6 +328642,10 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "publishedByDelegate": {
+                                        "const": true,
+                                        "type": "boolean"
                                       },
                                       "reactions": {
                                         "additionalProperties": false,
@@ -327404,6 +329684,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -327418,6 +329702,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -327830,6 +330118,10 @@
                                         "postId": {
                                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                           "type": "string"
+                                        },
+                                        "publishedByDelegate": {
+                                          "const": true,
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -327844,6 +330136,10 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     },
                                     "reactions": {
                                       "additionalProperties": false,
@@ -328236,6 +330532,10 @@
                                     "postId": {
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "publishedByDelegate": {
+                                      "const": true,
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -328250,6 +330550,10 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "publishedByDelegate": {
+                                  "const": true,
+                                  "type": "boolean"
                                 },
                                 "reactions": {
                                   "additionalProperties": false,
@@ -328455,6 +330759,10 @@
                         "publishedAt": {
                           "format": "date-time",
                           "type": "string"
+                        },
+                        "publishedByDelegate": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "question": {
                           "const": true,

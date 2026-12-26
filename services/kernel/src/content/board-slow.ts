@@ -92,31 +92,29 @@ function resource(boardId: string) {
   return { route, id: boardId };
 }
 
-/** The server-keyed value contains no account identifier and is never returned to a caller. */
-function actorKey(deps: ContentCommandDependencies, actor: Actor): Buffer {
-  if (actor.kind !== 'account') throw new GrantDeniedError();
-  return createHmac('sha256', deps.routeKey).update(`content.board.slow-mode.actor\n${actor.accountId}`).digest();
-}
-
 /** Rows written before board-home reservations used this board-scoped digest. */
-function legacyActorKey(routeKey: Uint8Array, boardId: string, actor: Actor): Buffer {
-  if (actor.kind !== 'account') throw new GrantDeniedError();
-  return createHmac('sha256', routeKey).update(`content.board.slow-mode\n${boardId}\n${actor.accountId}`).digest();
+function legacyActorKey(routeKey: Uint8Array, boardId: string, accountId: string): Buffer {
+  return createHmac('sha256', routeKey).update(`content.board.slow-mode\n${boardId}\n${accountId}`).digest();
 }
 
 function actorKeyForAccount(routeKey: Uint8Array, accountId: string): Buffer {
   return createHmac('sha256', routeKey).update(`content.board.slow-mode.actor\n${accountId}`).digest();
 }
 
+/** Both participants spend their normal account interval. The executor owns the receipt namespace. */
+type PostingAccount = Readonly<{ accountId: string; executorId: string }>;
+
 function commandKey(
   deps: ContentCommandDependencies,
-  actor: Actor,
+  participant: PostingAccount,
   boardId: string,
   threadRoute: number,
   receipt: BoardSlowReceiptReference,
 ): Buffer {
-  const key = actorKey(deps, actor).toString('hex');
-  return createHmac('sha256', deps.routeKey)
+  const key = actorKeyForAccount(deps.routeKey, participant.accountId).toString('hex');
+  const command = createHmac('sha256', deps.routeKey);
+  if (participant.executorId !== participant.accountId) command.update(`delegated\n${participant.executorId}\n`);
+  return command
     .update(`content.board.slow-mode.command\n${boardId}\n${threadRoute}\n${receipt.kind}\n${key}\n${receipt.key}`)
     .digest();
 }
@@ -183,7 +181,7 @@ async function ensureMode(client: AccessClient, boardId: string): Promise<void> 
 
 function makePermitReference(
   deps: ContentCommandDependencies,
-  actor: Actor,
+  participant: PostingAccount,
   boardId: string,
   threadRoute: number,
   receipt: BoardSlowReceiptReference,
@@ -195,8 +193,8 @@ function makePermitReference(
   return {
     boardRoute: board.route,
     boardId,
-    actorKey: actorKey(deps, actor),
-    commandKey: commandKey(deps, actor, boardId, threadRoute, receipt),
+    actorKey: actorKeyForAccount(deps.routeKey, participant.accountId),
+    commandKey: commandKey(deps, participant, boardId, threadRoute, receipt),
     requestDigest: Buffer.from(receipt.digest),
     threadRoute,
     commandKind: receipt.kind,
@@ -241,7 +239,7 @@ function permitValues(reference: PermitReference) {
 
 async function readCommandPermit(
   deps: ContentCommandDependencies,
-  actor: Actor,
+  participant: PostingAccount,
   boardId: string,
   threadRoute: number,
   receipt: BoardSlowReceiptReference,
@@ -255,7 +253,12 @@ async function readCommandPermit(
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
        FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
-      [board.route, boardId, actorKey(deps, actor), commandKey(deps, actor, boardId, threadRoute, receipt)],
+      [
+        board.route,
+        boardId,
+        actorKeyForAccount(deps.routeKey, participant.accountId),
+        commandKey(deps, participant, boardId, threadRoute, receipt),
+      ],
     );
   });
   return result.rows[0] ? referenceFromRow(result.rows[0]) : null;
@@ -263,17 +266,17 @@ async function readCommandPermit(
 
 async function reserveOnBoardHome(
   deps: ContentCommandDependencies,
-  actor: Actor,
+  participant: PostingAccount,
   boardId: string,
   threadRoute: number,
   receipt: BoardSlowReceiptReference,
   time: AuthoritativeTime,
-  check: AccessExplicitCheck,
+  check: AccessExplicitCheck | undefined,
   deadline: number,
 ): Promise<PermitPlan | Readonly<{ kind: 'stale'; reference: PermitReference }>> {
   const board = resource(boardId);
-  const key = actorKey(deps, actor);
-  const command = commandKey(deps, actor, boardId, threadRoute, receipt);
+  const key = actorKeyForAccount(deps.routeKey, participant.accountId);
+  const command = commandKey(deps, participant, boardId, threadRoute, receipt);
   const digest = Buffer.from(receipt.digest);
   return serializable(deps.pool, deadline, async (client) => {
     await ensureMode(client, boardId);
@@ -287,15 +290,15 @@ async function reserveOnBoardHome(
     );
     const mode = modeResult.rows[0];
     if (!mode) throw new BoardSlowAdmissionUnavailableError();
-    const exemption = await check(client, time);
-    if (exemption.allowed && exemption.explicit) return { kind: 'exempt' };
+    const exemption = await check?.(client, time);
+    if (exemption?.allowed && exemption.explicit) return { kind: 'exempt' };
 
     await client.query(
       `INSERT INTO content.publication_slow_actor(route,board_id,actor_key,posted_at,next_episode)
        VALUES ($1,$2,$3,NULL,0) ON CONFLICT (route,board_id,actor_key) DO NOTHING`,
       [board.route, board.id, key],
     );
-    const legacyKey = legacyActorKey(deps.routeKey, boardId, actor);
+    const legacyKey = legacyActorKey(deps.routeKey, boardId, participant.accountId);
     if (!legacyKey.equals(key)) {
       const legacy = await client.query<{ posted_at: string }>(
         `SELECT posted_at::text FROM content.publication_slow_actor
@@ -383,7 +386,7 @@ async function reserveOnBoardHome(
     if (!generation) throw new BoardSlowAdmissionUnavailableError();
     const reference = makePermitReference(
       deps,
-      actor,
+      participant,
       boardId,
       threadRoute,
       receipt,
@@ -796,6 +799,56 @@ export function boardSlowAdmission(
   context: RequestContext,
   threadRoute: number,
   receipt: BoardSlowReceiptReference,
+  delegatedAuthorId?: string,
+) {
+  if (actor.kind !== 'account') throw new GrantDeniedError();
+  const executorId = actor.accountId;
+  const reserve = (accountId: string, exemptionActor?: Actor) =>
+    postingAdmission(deps, { accountId, executorId }, context, threadRoute, receipt, exemptionActor);
+  if (delegatedAuthorId === undefined) return reserve(executorId, actor);
+  if (delegatedAuthorId === executorId) throw new GrantDeniedError();
+
+  // No moderation exemption is transferred. Each independently recoverable ticket
+  // commits with the same revision. Never hold one pool checkout while acquiring another.
+  const executor = reserve(executorId);
+  const author = reserve(delegatedAuthorId);
+  return {
+    async prepare(boardId: string, placeId: string, time: AuthoritativeTime) {
+      await executor.prepare(boardId, placeId, time);
+      await author.prepare(boardId, placeId, time);
+    },
+    assertAllowed(time: AuthoritativeTime) {
+      executor.assertAllowed(time);
+      author.assertAllowed(time);
+    },
+    async claim(...args: Parameters<typeof executor.claim>) {
+      await executor.claim(...args);
+      await author.claim(...args);
+    },
+    async finish(outcome: CommandOutcome<ContentCommandValue>) {
+      try {
+        await executor.finish(outcome);
+      } finally {
+        await author.finish(outcome);
+      }
+    },
+    async recoverLatest() {
+      try {
+        await executor.recoverLatest();
+      } finally {
+        await author.recoverLatest();
+      }
+    },
+  };
+}
+
+function postingAdmission(
+  deps: ContentCommandDependencies,
+  participant: PostingAccount,
+  context: RequestContext,
+  threadRoute: number,
+  receipt: BoardSlowReceiptReference,
+  exemptionActor?: Actor,
 ) {
   let latest: PermitPlan | undefined;
   let lastBoardId: string | undefined;
@@ -804,13 +857,24 @@ export function boardSlowAdmission(
     async prepare(boardId: string, placeId: string, time: AuthoritativeTime) {
       lastBoardId = boardId;
       authoritativeTimeValue(time);
-      const check = await accessExplicitCheck(deps.access, actor, 'moderation:takedown', resource(placeId), {
-        pool: deps.pool,
-        deadline: context.deadline,
-      });
+      const check = exemptionActor
+        ? await accessExplicitCheck(deps.access, exemptionActor, 'moderation:takedown', resource(placeId), {
+            pool: deps.pool,
+            deadline: context.deadline,
+          })
+        : undefined;
       let reserved: Awaited<ReturnType<typeof reserveOnBoardHome>>;
       try {
-        reserved = await reserveOnBoardHome(deps, actor, boardId, threadRoute, receipt, time, check, context.deadline);
+        reserved = await reserveOnBoardHome(
+          deps,
+          participant,
+          boardId,
+          threadRoute,
+          receipt,
+          time,
+          check,
+          context.deadline,
+        );
       } catch (error) {
         if (!admissionConflict(error)) throw error;
         latest = { kind: 'blocked', error: new BoardSlowAdmissionUnavailableError() };
@@ -887,7 +951,7 @@ export function boardSlowAdmission(
       const plan = latest;
       if (plan?.kind === 'permit') reference = plan.reference;
       else if (lastBoardId) {
-        const permit = await readCommandPermit(deps, actor, lastBoardId, threadRoute, receipt, context.deadline);
+        const permit = await readCommandPermit(deps, participant, lastBoardId, threadRoute, receipt, context.deadline);
         if (permit && sameDigest(permit.requestDigest, receipt.digest)) reference = permit;
       }
       if (!reference) return;
@@ -1065,7 +1129,12 @@ export async function readBoardSlowMode(
                        AND p.state IN ('reserved','in_flight','reconciling')
                      LIMIT 1
                    ) AS active) AS pending`,
-        [board.route, board.id, actorKey(deps, actor), legacyActorKey(deps.routeKey, boardId, actor)],
+        [
+          board.route,
+          board.id,
+          actorKeyForAccount(deps.routeKey, actor.accountId),
+          legacyActorKey(deps.routeKey, boardId, actor.accountId),
+        ],
       );
       const row = state.rows[0];
       pending = row?.pending ?? false;

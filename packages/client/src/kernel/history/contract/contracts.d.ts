@@ -128,6 +128,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.agent-verification.reversing.v1': EventClassification;
     'com.rezics.access.agent-verification.verified.v1': EventClassification;
     'com.rezics.access.agent-verification.withdrawn.v1': EventClassification;
+    'com.rezics.access.assignment.claim.v1': EventClassification;
     'com.rezics.access.assignment.create.v1': EventClassification;
     'com.rezics.access.assignment.revoke.v1': EventClassification;
     'com.rezics.access.authentication-established.v1': EventClassification;

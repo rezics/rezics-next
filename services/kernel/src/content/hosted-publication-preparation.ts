@@ -20,6 +20,7 @@ import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedCommandContext, HostedDependencies } from './hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
+  advanceHostedGamebookStep,
   advanceHostedPublicationLanguageTargets,
   appendHostedPublicationSelectionBatch,
   beginHostedPublicationStaging,
@@ -241,6 +242,7 @@ export function startHostedPublicationPreparation(
     expectedRevisionId: string;
     expectedPublicationId: string | null;
     mode: 'whole' | 'selection';
+    gamebookEntryId?: string;
   }>,
   context: HostedCommandContext,
 ) {
@@ -261,6 +263,7 @@ export function startHostedPublicationPreparation(
         expectedHeadRevisionId: input.expectedRevisionId,
         expectedPublicationId: input.expectedPublicationId,
         mode: input.mode,
+        ...(input.gamebookEntryId === undefined ? {} : { gamebookEntryId: input.gamebookEntryId }),
         expiresAt,
       });
       return preparationResult(progress(catalogueId, begun.progress), !begun.replayed);
@@ -417,6 +420,14 @@ export function advanceHostedPublicationPreparation(
         result =
           acknowledged ??
           preparationResult(progress(catalogueId, advanced.progress), stageRead.expired || !advanced.replayed);
+      } else if (stage.state === 'ready' && preparation.gamebookStep) {
+        const step = preparation.gamebookStep;
+        await advanceHostedGamebookStep(tx as AccessClient, actor, stageLocator, step);
+        phase = 'gamebook';
+        processed = step.processed;
+        fromFrontier = step.after;
+        toFrontier = step.next ?? step.after;
+        result = preparationResult(progress(catalogueId, stage), true);
       } else if (stage.state === 'ready') {
         const languages = await advanceHostedPublicationLanguageTargets(
           tx as AccessClient,

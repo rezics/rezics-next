@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import type { StudioResult } from './contract';
+import { gamebookFailure } from './gamebook-release';
 import { hostedFailure } from './hosted-native';
 import { releaseProgress, type ReleaseProgress, type ReleaseRequest } from './hosted-release-preparation-contract';
 
@@ -61,6 +62,10 @@ export function createReleaseCommand(client: KernelClient): ReleaseCommand {
     } catch {
       return releaseUnknown();
     }
+    if (response.status === 400) {
+      const rejected = gamebookFailure(response.error);
+      if (rejected) return rejected;
+    }
     if (response.status === 412)
       return hostedFailure('stale', 'The reviewed source or preparation is no longer current.');
     if (response.status === 401 || response.status === 403)
@@ -81,7 +86,8 @@ export function createReleaseCommand(client: KernelClient): ReleaseCommand {
       parsed.output.stageId !== input.stageId ||
       parsed.output.stage.locator.catalogueId !== input.catalogueId ||
       parsed.output.stage.locator.stageId !== input.stageId ||
-      (input.kind === 'start' && input.body.stageId !== input.stageId)
+      (input.kind === 'start' &&
+        (input.body.stageId !== input.stageId || input.body.gamebookEntryId !== parsed.output.stage.gamebookEntryId))
     )
       return releaseUnknown();
     const expectedMode =
@@ -123,6 +129,7 @@ export function createReleaseCommand(client: KernelClient): ReleaseCommand {
       fresh.output.stage.locator.catalogueId !== input.catalogueId ||
       fresh.output.stage.locator.stageId !== input.stageId ||
       fresh.output.stage.mode !== (expectedMode ?? parsed.output.stage.mode) ||
+      fresh.output.stage.gamebookEntryId !== parsed.output.stage.gamebookEntryId ||
       !hasPinnedBinding(fresh.output)
     )
       return releaseUnknown();

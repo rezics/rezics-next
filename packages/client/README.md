@@ -149,3 +149,92 @@ native Content authorization types retain their required author. A null attribut
 
 Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
 Collection discovery card and optional viewer actions.
+
+## Automated publisher setup
+
+A deployment needs a REZICS automated Actor with its own signing key. Its operator may be a person
+or an organization. Use a separate Actor per independent operator or trust boundary. Authors grant the
+Actor permission. All operators with control of that Actor can use its current grants, including from
+outside the original app. Use a different Actor if two deployments must have separate authority.
+
+1. In Auth, create an automated Actor at `/automated/new` or review the existing account at
+   `/automated/open`. Choose **Publishing keys** before switching accounts. Confirm the full Actor ID
+   and operator, then copy the command. Its last argument is the current operator relation version.
+2. Run the command on the trusted deployment machine with the Bun workspace installed. The local
+   development example below uses the primary checkout's private directory. Replace the path with a new
+   owner-only secret file on a server. The generator refuses to overwrite an existing file.
+3. Paste **only the public JSON output** into Publishing keys. Review and add it. Keep the key ID for
+   removal. Never paste the private file, member credentials or Telegram token into REZICS or an agent.
+4. Configure the automated Actor's ID, key file, Auth issuer, Kernel and Web origins at the host.
+   The signing key must be a regular file readable only by its owner. Use a read-only mount when possible.
+   For rotation, add a new key, switch the host and remove the old ID. An operator transfer requires new
+   enrollment and new author grants.
+
+```sh
+umask 077
+bun packages/client/src/publisher-key.ts .temp/.vault/publisher.jwk "$OPERATOR_VERSION"
+```
+
+A server can request short-lived tokens through the dedicated automation entry point. The provider
+signs in with the bot's key, keeps its session and access tokens in process and coalesces renewal.
+Restrict requests to the intended Kernel origin. Never pass credentials across an HTTP redirect.
+
+```ts
+import { createPublishingTokenProvider } from '@rezics/client/automation';
+import { createKernelClient } from '@rezics/client';
+
+const token = await createPublishingTokenProvider({
+  account: process.env.REZICS_ACCOUNT_ID!,
+  accountKeyPath: process.env.REZICS_ACCOUNT_KEY_FILE!,
+  authOrigin: process.env.REZICS_AUTH_ORIGIN!,
+});
+const client = createKernelClient(process.env.REZICS_KERNEL_ORIGIN!, {
+  headers: { authorization: 'Bearer ' + await token() },
+  fetch: ((input, init) => fetch(input, { ...init, redirect: 'error', cache: 'no-store' })) as typeof fetch,
+});
+```
+
+The example client captures one token. For a long-running worker refresh the header per request, as in
+[Telegram](../../services/bot/src/kernel.ts), or pass the token provider directly to the
+[agent host](../../examples/agents/README.md#publish-as-a-designated-author). The
+[Telegram setup](../../services/bot/README.md) also covers container builds and group controls.
+
+## Publish for a shared account
+
+[Publishing access](../../docs/products/community/posts.md#publish-for-another-account) gives the
+author an account, organization role or automated Actor selector. Use the contributor's own credentials.
+Never exchange an invitation for a general identity token. The private reference has the form
+`accountId.grantId` where `accountId` names the public author. An agent host can keep it out of model input.
+
+```ts
+import { fromPlainText } from '@rezics/document';
+
+const publishingAs = { accountId: authorId, grantId };
+const grants = client.accounts({ accountId: authorId })['publishing-grants'];
+const result = await grants({ grantId }).get();
+if (result.error || result.data.grant.status !== 'active' ||
+    !result.data.grant.actions.includes('post:create') ||
+    (result.data.grant.threadId && result.data.grant.threadId !== threadId)) {
+  throw new Error('The selected invitation cannot publish this reply');
+}
+const body = {
+  publishingAs, parentId, body: fromPlainText(approvedReply),
+  licence: 'LicenseRef-rezics-terms', visibility: 'published' as const,
+};
+const headers = { 'idempotency-key': JSON.stringify(crypto.randomUUID()) };
+// Save the exact body, key and destination before dispatch if this operation can be retried.
+const response = await client.threads({ id: threadId }).posts.post(body, { headers });
+if (response.error) throw new Error('Review the original publication before retrying');
+```
+
+For an opening, submit `publishingAs`, the granted `placeId`, `title`, `body`, `licence` and
+`visibility: 'published'` to `client.threads.post`. The Kernel resolves the actual destination, checks
+the current grant and both accounts, then assigns the Post to the author and records who executed the
+command privately. Never silently retry as the contributor. Normal access and publication limits apply.
+
+Only the author may list, create or withdraw grants. The API accepts the typed `PublishingGrantInput`.
+For automated recipients, include the operator ID reviewed by the author as `expectedOperatorId`.
+Optional pairing uses a fresh 32-byte random challenge encoded as unpadded base64url. The direct automated
+recipient can claim that pending grant once within 15 minutes using the same challenge. Reuse the same
+idempotency key and challenge on transport failure. Direct invitations omit pairing. See the
+[Access contract](../../services/kernel/src/access/README.md#publishing-grants).

@@ -4,6 +4,7 @@ import shelves from '../../../../examples/launcher/extensions/shelves/manifest.j
 import starlight from '../../../../examples/launcher/extensions/starlight/manifest.json';
 import folders from '../../../../examples/launcher/extensions/starlight-folders/manifest.json';
 import loader from '../../../../examples/launcher/extensions/starlight-loader/manifest.json';
+import fabric from '../../../../examples/launcher/extensions/fabric-check/manifest.json';
 import minecraft from '../../../../examples/launcher/extensions/minecraft-info/manifest.json';
 import fieldKit from '../../../../examples/launcher/extensions/minecraft-workspace/manifest.json';
 import checkpoints from '../../../../examples/launcher/extensions/novel-workspace/manifest.json';
@@ -20,6 +21,7 @@ export const marketplaceExamples = [
   loader,
   travelKit,
   minecraft,
+  fabric,
   orchard,
   orchardLoader,
 ].map((manifest) => validateExtensionManifest(manifest));

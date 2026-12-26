@@ -267,6 +267,7 @@ export function createNativeFeedPorts(
       authors.set(activity.id, entry.authorId);
       const summary = {
         ...(excerpt === undefined ? {} : { excerpt }),
+        ...(thread.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
         id: thread.id,
         kind: thread.kind,
         title: thread.title,
@@ -289,6 +290,7 @@ export function createNativeFeedPorts(
               occurredAt: activity.occurredAt,
               summary: {
                 ...(excerpt === undefined ? {} : { excerpt }),
+                ...(entry.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
                 id: object.id,
                 threadId: thread.id,
                 title: thread.title,
@@ -750,6 +752,8 @@ export function createNativeFeedPorts(
               summary.kind = thread.kind;
               summary.title = thread.title;
               summary.createdAt = thread.createdAt;
+              if (thread.publishedByDelegate) summary.publishedByDelegate = true;
+              else delete summary.publishedByDelegate;
               if (excerpt) summary.excerpt = excerpt;
               else delete summary.excerpt;
               if (context.threadAuthor) summary.author = context.threadAuthor;
@@ -771,6 +775,8 @@ export function createNativeFeedPorts(
               summary.threadId = thread.id;
               summary.title = thread.title;
               summary.createdAt = post.createdAt;
+              if (post.publishedByDelegate) summary.publishedByDelegate = true;
+              else delete summary.publishedByDelegate;
               if (postExcerpt) summary.excerpt = postExcerpt;
               else delete summary.excerpt;
               if (context.postAuthor) summary.author = context.postAuthor;

@@ -63,8 +63,8 @@ import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { WorkbenchRegion, useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
 import { DeviceDraftControl, type StudioDeviceDraftViewer } from './device-draft-control';
 import { StudioDraftPreview } from './draft-preview';
-import { choiceMarkerBlock, type NarrataChoice, type NarrataChoiceBinding } from './narrata-choice';
-import { NarrataChoiceEditor } from './narrata-choice-view';
+import type { ChoiceOutline } from './narrata-choice';
+import { chapterEditor } from './chapter-editor';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { workbenchCopy } from './workbench-copy';
@@ -93,8 +93,8 @@ export type StudioWorkspaceProps = {
   hostedReleaseReader?: HostedReleaseReaderBinding;
   /** Only the account-draft route supplies this capability; other document workspaces cannot start Books. */
   bookStart?: HostedBookStartBinding;
-  /** An admitted interactive chapter in the active reading language. */
-  narrataChoices?: NarrataChoiceBinding | undefined;
+  /** A bounded chapter visit can read the draft outline without opening the full organizer. */
+  chapterOutline?: ChoiceOutline;
   presentation?: StudioPresentation;
   articlePresentation?: Parameters<typeof StudioPublication>[0]['articlePresentation'];
   /** Route-owned preparation links belong beside the deliberate publication controls. */
@@ -159,7 +159,7 @@ function StudioWorkbenchVisit({
   draftPicker,
   hostedReleaseReader,
   bookStart,
-  narrataChoices,
+  chapterOutline,
   presentation = {},
   articlePresentation,
   publicationTools,
@@ -192,8 +192,6 @@ function StudioWorkbenchVisit({
   const previewCanvas = useRef<HTMLDivElement>(null);
   const focusPreview = useRef(false);
   const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
-  const insertChoiceBlocks =
-    useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const enterCreation = startCreating && input.canCreateDraft && !input.initialSelection;
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>(enterCreation ? 'create' : 'document');
@@ -236,18 +234,6 @@ function StudioWorkbenchVisit({
       selected={exact}
     />
   ) : null;
-  const choiceContext = useMemo(
-    () =>
-      narrataChoices && exact
-        ? {
-            projectId: input.projectId,
-            chapterOccurrenceId: narrataChoices.chapterOccurrenceId,
-            language: narrataChoices.language,
-            document: exact,
-          }
-        : null,
-    [exact, input.projectId, narrataChoices],
-  );
   const editorPresentation = selected ? presentation.editor?.(selected.source.revision.exact) : undefined;
   const editorLabels = useMemo(
     () => ({ ...workspaceEditorLabels(locale), ...editorPresentation?.labels }),
@@ -384,41 +370,26 @@ function StudioWorkbenchVisit({
     selected.body.profile === 'blocks' &&
     (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
   );
-  const choicesDisabled =
-    canvas !== 'document' ||
-    view !== 'write' ||
-    historyOpen ||
-    blocked ||
-    nativeCreationPending ||
-    !selected?.source.permissions.edit ||
-    selected.conflicted ||
-    selected.snapshotPending ||
-    selected.invalid ||
-    selected.uploading;
-
-  function choiceCurrent(reviewed: DocumentSnapshot) {
-    const live = controller.snapshot();
-    const draft = live.selected;
-    return (
-      !choicesDisabled &&
-      editorCurrent() &&
-      !live.operation &&
-      !controller.hasUnresolvedCommand() &&
-      draft?.source.permissions.edit === true &&
-      !draft.conflicted &&
-      !draft.snapshotPending &&
-      !draft.invalid &&
-      !draft.uploading &&
-      draft.source.revision.exact === choiceContext?.document &&
-      draft.body === reviewed
-    );
-  }
-
-  function placeChoice(reviewed: DocumentSnapshot, choice: NarrataChoice, afterBlockId?: string, fallback = '') {
-    if (!choiceCurrent(reviewed)) return false;
-    const marker = choiceMarkerBlock(choice.markerId, choice.id, fallback);
-    return Boolean(marker && insertChoiceBlocks.current?.(reviewed, [marker], afterBlockId));
-  }
+  const outline = state.structure ?? chapterOutline;
+  const language = editorPresentation?.lang ?? state.structure?.placements.find(({ target }) =>
+    target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
+  )?.defaultLanguage ?? locale;
+  const extensions = useMemo(() => {
+    if (input.profile.kind !== 'book' || !postId || !outline || outline.catalogueId !== input.projectId ||
+        (chapterLanguageOwner?.item.threadId && chapterLanguageOwner.item.catalogueId === postId)) return atlasEditor;
+    return chapterEditor({
+      outline, language, locale, current: controller.current,
+      body() {
+        const live = controller.snapshot();
+        const draft = live.selected;
+        return controller.isEditorCurrent(postId, editorGeneration) && !live.operation &&
+          !controller.hasUnresolvedCommand() && draft?.source.permissions.edit &&
+          !draft.conflicted && !draft.snapshotPending && !draft.invalid && !draft.uploading
+            ? draft.body
+            : null;
+      },
+    });
+  }, [chapterLanguageOwner, controller, editorGeneration, input.profile.kind, input.projectId, language, locale, outline, postId]);
 
   function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
     const live = controller.snapshot();
@@ -831,7 +802,7 @@ function StudioWorkbenchVisit({
         {!localProgress && (state.busy || (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
         ) : null}
-        {state.issue && !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
+        {state.issue && !state.issue.gamebook && !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
@@ -1282,32 +1253,15 @@ function StudioWorkbenchVisit({
                     ) : null}
                   </div>
                 ) : null}
-                {input.profile.kind === 'book' &&
-                selected.body.profile === 'blocks' &&
-                selected.source.permissions.edit &&
-                choiceContext &&
-                narrataChoices ? (
-                  <NarrataChoiceEditor
-                    key={`${choiceContext.chapterOccurrenceId}:${choiceContext.language}:${postId}:${choiceContext.document.revisionId}:${editorGeneration}`}
-                    body={selected.body}
-                    context={choiceContext}
-                    disabled={choicesDisabled}
-                    locale={locale}
-                    port={narrataChoices.port}
-                    isCurrent={choiceCurrent}
-                    place={placeChoice}
-                  />
-                ) : null}
                 <RichTextEditor
-                  {...atlasEditor}
+                  {...extensions}
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
                   labels={editorLabels}
-                  lang={editorPresentation?.lang ?? locale}
+                  lang={language}
                   key={`${postId}:${selected.editorGeneration}`}
                   value={selected.body}
                   appendBlocksRef={appendOutlineBlocks}
-                  insertBlocksRef={insertChoiceBlocks}
                   label={
                     input.profile.kind === 'book'
                       ? m.studio_workspace_chapter_document({}, options)

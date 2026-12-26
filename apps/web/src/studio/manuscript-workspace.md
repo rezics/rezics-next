@@ -41,6 +41,9 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
+For a Gamebook, add a [reader choice](README.md#interactive-chapter-choices) at the caret with **Reader choice**
+or `/choice`. Edit it directly in the passage. The chapter draft stores the options and their rules.
+
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
@@ -138,6 +141,27 @@ Select every chapter to include and choose **Review publication**. Studio checks
 again. Review numbers follow the proposed reading order. When they differ, the table of contents
 number identifies the source placement. Removing a currently released placement from the next release
 requires confirmation. Cancel to change the selection.
+
+To publish a Gamebook, include the chapter where readers should start and every chapter reached
+by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
+same document twice and choose either placement. The starting chapter needs at least one choice.
+Check the starting chapter and reading order again in **Review publication**.
+
+A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
+chapter visible even when you leave it out. Include it again, pick another selected chapter, or
+explicitly choose reading only to end play in the new release. Earlier releases retain their own
+starting chapters. Replacing or adding a single chapter preserves the current starting chapter.
+
+For a long Book, confirm the draft and publication versions in **Prepare the whole Book**. Enable
+**Let readers play this book** and choose the starting chapter from the draft pages before starting
+preparation. In a partial release, include that placement, every destination and their parent parts
+in the submitted pages. A preparation keeps its original entry when resumed. To change it, start
+a new preparation.
+
+If a choice prevents publication, check the indicated placement, destination and body language.
+Translations can change the prose and option text. They must keep the same choice and option IDs,
+order, conditions, effects and outcomes. After editing a body, use that saved version in the
+outline before preparing again. The previous release stays available.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,

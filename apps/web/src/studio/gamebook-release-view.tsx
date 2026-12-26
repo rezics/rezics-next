@@ -1,0 +1,94 @@
+import { useEffect, useId, useRef } from 'react';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import type { Locale } from '../paraglide/runtime.js';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
+import type { GamebookProblem } from './gamebook-release';
+
+export function GamebookReleaseField({
+  locale,
+  disabled,
+  entryId,
+  required,
+  chapters,
+  unavailable,
+  onChange,
+}: {
+  locale: Locale;
+  disabled: boolean;
+  entryId: string | null;
+  required?: boolean;
+  chapters: ReadonlyMap<string, string>;
+  unavailable?: boolean;
+  onChange: (entryId: string | null) => void;
+}) {
+  const copy = gamebookReleaseCopy[locale];
+  const entry = useId();
+  const help = useId();
+  return (
+    <div className="grid max-w-prose min-w-0 gap-2">
+      <Field className="gap-2">
+        <FieldLabel htmlFor={entry}>{copy.entry}</FieldLabel>
+        <NativeSelect
+          id={entry}
+          className="w-full min-w-0 max-w-sm [&>select]:scroll-mb-24"
+          disabled={disabled || !chapters.size}
+          value={entryId ?? ''}
+          aria-invalid={unavailable}
+          aria-describedby={entryId || required ? help : undefined}
+          onChange={(event) => onChange(event.currentTarget.value || null)}
+        >
+          <NativeSelectOption value="" disabled={required}>
+            {required ? copy.pick : copy.ordinary}
+          </NativeSelectOption>
+          {Array.from(chapters, ([id, title]) => (
+            <NativeSelectOption key={id} value={id} disabled={unavailable && entryId === id}>
+              {title}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      {entryId || required ? (
+        <p id={help} className={unavailable ? 'text-destructive' : 'studio-help'}>
+          {unavailable ? copy.missing_entry : copy.help}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function GamebookReleaseError({
+  locale,
+  problem,
+  title,
+}: {
+  locale: Locale;
+  problem: GamebookProblem;
+  title?: (id: string) => string | undefined;
+}) {
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    feedback.current?.focus({ preventScroll: true });
+    feedback.current?.scrollIntoView?.({ block: 'center' });
+  }, [problem]);
+  return (
+    <div
+      role="alert"
+      ref={feedback}
+      tabIndex={-1}
+      className="max-w-prose wrap-anywhere text-destructive outline-offset-4"
+    >
+      <p className="font-semibold">
+        <bdi>{title?.(problem.occurrenceId) ?? problem.occurrenceId}</bdi>
+        {problem.language ? ' · ' + problem.language : null}
+        {problem.destinationId ? (
+          <>
+            {' '}
+            → <bdi>{title?.(problem.destinationId) ?? problem.destinationId}</bdi>
+          </>
+        ) : null}
+      </p>
+      <p>{gamebookReleaseCopy[locale][problem.reason]}</p>
+    </div>
+  );
+}

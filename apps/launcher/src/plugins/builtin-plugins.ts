@@ -104,7 +104,7 @@ export type LocalImportContribution<Api> = {
 export type LaunchSetup = {
   issue?: string | undefined;
   blocked: boolean;
-  revision: string | undefined;
+  revision: string | null | undefined;
   refresh: () => void;
   control: (open: (panel: string, focusId: string) => void) => ReactNode;
 };
@@ -227,7 +227,7 @@ export function bundledGamePanels(instance: Instance): RegisteredPanel[] {
     const placements: Readonly<Record<string, BundledGamePanelPlacement>> = manifest.gamePanels;
     for (const [id, panel] of Object.entries<GamePanel>(panels)) {
       const placement = placements[id];
-      if (manifest.id === 'local-game' && instance.openSource && id === 'settings') continue;
+      if (manifest.id === 'local-game' && instance.openSource && (id === 'settings' || id === 'thunderstore')) continue;
       if (!placement || result.has(id) || (placement === 'overview' && hasOverview)) {
         throw new Error(`Invalid bundled game panel: ${id}`);
       }

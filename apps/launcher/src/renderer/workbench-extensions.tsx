@@ -39,6 +39,7 @@ type ExtensionApi = Pick<
   | 'listWorkbenchExtensions'
   | 'listExtensionActivity'
   | 'clearExtensionActivity'
+  | 'copyExtensionDiagnostic'
   | 'onExtensionsChanged'
   | 'chooseWorkbenchExtension'
   | 'previewGitHubExtension'

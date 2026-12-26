@@ -19,6 +19,7 @@ export type HostedVersionRevisionResolution =
       revisionId: string;
       revisionKind: 'structure' | 'publication';
       sourceRevisionId: string | null;
+      gamebookEntryId: string | null;
       snapshot: HostedVersionRevisionSnapshot;
     }>
   | Readonly<{ kind: 'missing' }>;
@@ -43,6 +44,7 @@ export type HostedVersionRevisionWrite =
         snapshot: HostedVersionRevisionSnapshot<'candidate'>;
         expectedDraftRevisionId: string;
         expectedPublicationId: string | null;
+        gamebookEntryId?: string | null;
       }>);
 
 export class HostedVersionRevisionPointerChangedError extends Error {
@@ -56,6 +58,7 @@ type RevisionRow = Readonly<{
   revision_id: string;
   revision_kind: 'structure' | 'publication';
   source_revision_id: string | null;
+  gamebook_entry_id: string | null;
   generation_id: string;
   generation_kind: HostedVersionGenerationKind;
   sequence: string;
@@ -73,7 +76,7 @@ export async function resolveHostedVersionRevision(
   const row = (
     await client.query<RevisionRow>(
       `SELECT r.revision_id,r.kind AS revision_kind,r.source_revision_id,
-        d.generation_id,d.generation_kind,d.sequence::text AS sequence
+        d.generation_id,d.generation_kind,d.sequence::text AS sequence,d.gamebook_entry_id
        FROM content.hosted_structure_revision r
        JOIN content.hosted_version_revision d
          ON d.route=r.route AND d.catalogue_id=r.catalogue_id AND d.revision_id=r.revision_id
@@ -88,6 +91,7 @@ export async function resolveHostedVersionRevision(
     revisionId: row.revision_id,
     revisionKind: row.revision_kind,
     sourceRevisionId: row.source_revision_id,
+    gamebookEntryId: row.gamebook_entry_id,
     snapshot: {
       route,
       catalogueId,
@@ -127,8 +131,8 @@ export async function commitHostedVersionRevision(
   );
   await client.query(
     `INSERT INTO content.hosted_version_revision
-       (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+       (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence,gamebook_entry_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
     [
       snapshot.route,
       snapshot.catalogueId,
@@ -137,6 +141,7 @@ export async function commitHostedVersionRevision(
       snapshot.generationId,
       snapshot.generationKind,
       snapshot.sequence.toString(),
+      isPublication ? (write.gamebookEntryId ?? null) : null,
     ],
   );
 

@@ -19,6 +19,7 @@ export type HostedBookVisit =
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;
+      gamebookEntryId?: string;
       printHref?: string;
       reportVerification?: VerificationConfig;
       address: BookAddress;
@@ -113,6 +114,7 @@ export async function observeHostedBookVisit(
   const printHref = printOffer ? chapterPrintHref(printOffer, address, input.locale) : undefined;
   return {
     state: 'ready',
+    ...(frozen.value.gamebookEntryId && { gamebookEntryId: frozen.value.gamebookEntryId }),
     ...(current.value.hasPublicOpening ? { hasPublicOpening: true as const } : {}),
     ...(search.subject ? { subjectId: search.subject } : {}),
     ...(printHref ? { printHref } : {}),

@@ -37,6 +37,7 @@ export type NoticeTarget = Readonly<{
   state: 'available' | 'withheld';
   threadId: string | null;
   postId: string | null;
+  publishedByDelegate?: true;
   boardId: string | null;
   threadTitle: string | null;
   boardTitle: string | null;
@@ -109,6 +110,7 @@ function projectionTarget(context: NoticePostContext | undefined): NoticeTarget 
         state: 'available',
         threadId: context.threadId,
         postId: context.postId,
+        ...(context.publishedByDelegate ? { publishedByDelegate: true } : {}),
         boardId: context.boardId,
         threadTitle: context.threadTitle,
         boardTitle: context.boardTitle,

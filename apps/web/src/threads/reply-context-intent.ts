@@ -1,3 +1,4 @@
+import type { PublishingAs } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 
 export type ReplyDraft<Context = undefined> = {
@@ -5,6 +6,7 @@ export type ReplyDraft<Context = undefined> = {
   body: DocumentSnapshot;
   mediaIds: string[];
   submissionContext?: Context;
+  publishingAs?: PublishingAs;
 };
 export type ReplyCommand<Context = undefined> = ReplyDraft<Context> & { idempotencyKey: string; parentId?: string };
 
