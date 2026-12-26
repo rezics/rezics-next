@@ -4,5 +4,5 @@ SELECT split_part(record_id, '/', 3)::integer AS page_start,
 FROM application_data.record
 WHERE route=:route AND account_id=:account_id AND app='gamebook' AND kind='page'
   AND starts_with(record_id, :edition::text || '/')
-  AND split_part(record_id, '/', 3)::integer <= :target::integer
+  AND CASE WHEN app='gamebook' AND kind='page' THEN split_part(record_id, '/', 3)::integer END <= :target::integer
 LIMIT 4096;

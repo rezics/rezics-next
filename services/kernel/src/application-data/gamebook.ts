@@ -148,7 +148,7 @@ export async function readGamebook(db: ReadDb, owner: Owner, edition: Edition, s
     account_id: owner.id,
     catalogue: edition.catalogueId,
   });
-  const lastRelease = latest ? latest.slice(edition.catalogueId.length + 1) : null;
+  const lastRelease = latest ? latest.record_id.slice(edition.catalogueId.length + 1) : null;
   const page = {
     generation: epoch ?? record.generation,
     revision: record.revision,
@@ -183,7 +183,7 @@ export async function readGamebookHints(
     keys: requested,
     options: [...new Set(requested.map((key) => key.slice(-39)))],
   });
-  return { chosen };
+  return { chosen: chosen.map(({ key }) => key) };
 }
 
 /** One bit per visit in the active prefix, represented as text for SQL substring access.
