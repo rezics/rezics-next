@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
 import { author, bookPath, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
@@ -6,6 +9,13 @@ const meta = {
   title: 'Content/Studio/Write a Gamebook',
   id: 'connected-studio-narrata-author',
   parameters: { layout: 'fullscreen' },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole(
+      'textbox',
+      { name: manuscriptCopy[getLocale()].chapterText },
+      { timeout: 10_000 },
+    );
+  },
 } satisfies Meta;
 export default meta;
 
