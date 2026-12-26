@@ -372,7 +372,7 @@ function ownerEntryTruth(original: string, row: OwnerEntryTruthRow) {
         : {
             id: row.state,
             sequence: row.sequence === null ? null : BigInt(row.sequence),
-            pin: decodeLibraryProfilePin(row.pin),
+            pin: row.pin === null ? null : decodeLibraryProfilePin(row.pin),
           },
   };
 }

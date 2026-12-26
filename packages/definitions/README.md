@@ -1193,8 +1193,7 @@ Declare a native `annotations.library` mapping on a class, with an `id` and opti
 `entryStateSet`, `progress`, `copies` and `importSources`. The nearest whole source
 declaration wins during compilation, including absent capabilities and empty lists.
 Abstract declarations without a class URI contribute registry data. Repeated IDs
-must have identical fully labelled bodies. `legacy-fixed-v1` can only be declared
-on an abstract class without a URI or descendants; accepting types cannot reference it.
+must have identical fully labelled bodies.
 Releases without annotations omit `libraryProfiles`, retaining their previous bytes
 and installing no defaults. Validation also accepts an explicit empty registry and
 an id-only profile, which enables no capabilities.

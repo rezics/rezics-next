@@ -39,7 +39,7 @@ An available result has `scope:selected_reported_year`, `dateSource:explicitly_r
 `grouping:exact_retained_profile_pin`, `historicalLabels:unavailable` and exact decimal-string counts:
 
 - `profiles`: at most eight retained pins, ordered by numeric completion count descending and canonical pin bytes.
-- `unknown`: the missing/over-budget retained-pin group, independently counted and never included among known pins.
+- `unknown`: retained pins exceeding the 1,024-byte JSONB text limit, independently counted and never included among known pins.
 - `remainder`: exact undisplayed completion and repeat quantities plus the exact number of undisplayed profile groups.
 - `totals`: all included known and unknown groups. It is never the truncated top set alone.
 

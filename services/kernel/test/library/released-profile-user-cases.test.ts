@@ -183,7 +183,6 @@ function profile(world: World, release: Release, type: string): LibraryProfile {
     `Actual bundled ${world.release.digest} missing /libraryProfiles/${reference!.profileId}`,
   ).toBeDefined();
   expect(found!.id).toBe(reference!.profileId);
-  expect(found!.id).not.toBe('legacy-fixed-v1');
   return found!;
 }
 

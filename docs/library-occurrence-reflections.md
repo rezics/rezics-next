@@ -104,8 +104,8 @@ source derivation, not a measured total:
   the ordinary command fence and one ID-only progress event. Its receipt response is only session ID, revision and
   `changed`; no journal value is copied there. Omitted, clear, unchanged and stale paths use the same fixed receipt
   envelope; a replay returns the stored acknowledgement and does not relock or update the session or emit an event.
-  A changed row still runs the existing profile-migration BEFORE trigger and native-source AFTER trigger once; that
-  AFTER trigger applies the fixed old/new account fence upserts. Shared command-receipt retention remains unchanged.
+  The native-source AFTER trigger applies the old and new account fence upserts once per changed row.
+  Shared command-receipt retention remains unchanged.
 - `Ccleanup` uses the installed owner erasure seek `(route, account_id, session_id)` with `LIMIT 1`; deletion targets
   that exact key after an existence check on each possible `(route, session_id)` child key for progress units and
   changes. Journal values add no side-table page or traversal; deleting the session row removes its dates, reflection

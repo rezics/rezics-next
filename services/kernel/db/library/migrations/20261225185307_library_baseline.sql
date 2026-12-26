@@ -782,6 +782,13 @@ BEGIN
     WHERE route=r AND account_id=a AND retained_sessions=0;
 END $$;
 
+CREATE FUNCTION library.profile_group_key(pin jsonb) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  -- One byte bound for profile grouping across all completion summaries.
+  SELECT CASE WHEN octet_length(pin::text)<=1024 THEN pin::text ELSE '' END
+$$;
+
 CREATE FUNCTION library.consumption_statistics_receive() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -791,12 +798,12 @@ BEGIN
   IF TG_OP <> 'INSERT' THEN
     PERFORM library.consumption_statistics_apply(OLD.route, OLD.account_id, OLD.subject_id,
       -1, -(OLD.state='completed')::integer,
-      -((OLD.state='completed') AND OLD.library_profile_pin IS NULL)::integer);
+      -((OLD.state='completed') AND library.profile_group_key(OLD.library_profile_pin)='')::integer);
   END IF;
   IF TG_OP <> 'DELETE' THEN
     PERFORM library.consumption_statistics_apply(NEW.route, NEW.account_id, NEW.subject_id,
       1, (NEW.state='completed')::integer,
-      ((NEW.state='completed') AND NEW.library_profile_pin IS NULL)::integer);
+      ((NEW.state='completed') AND library.profile_group_key(NEW.library_profile_pin)='')::integer);
   END IF;
   RETURN NULL;
 END $$;
@@ -2182,8 +2189,7 @@ BEGIN
       WHERE route=item.route AND account_id=item.account_id;
     IF item.state='completed' AND
       library.reported_finish_valid(item.journal_finish_year,item.journal_finish_month,item.journal_finish_day) THEN
-      k := CASE WHEN octet_length(item.library_profile_pin::text)<=1024
-        THEN item.library_profile_pin::text ELSE '' END;
+      k := library.profile_group_key(item.library_profile_pin);
       PERFORM library.reading_insights_apply(item.route,item.account_id,item.journal_finish_year,k,item.subject_id,d);
     END IF;
   END LOOP;
@@ -2471,7 +2477,7 @@ BEGIN
     IF item.state='completed' AND valid THEN
       FOREACH b IN ARRAY ARRAY[0,COALESCE(item.journal_finish_month,13)]::smallint[] LOOP
         PERFORM library.reported_year_apply(item.route,item.account_id,item.subject_id,item.journal_finish_year,b,delta,
-          delta*(item.library_profile_pin IS NULL)::integer,
+          delta*(library.profile_group_key(item.library_profile_pin)='')::integer,
           delta*(item.journal_finish_month IS NOT NULL AND item.journal_finish_day IS NULL)::integer,
           delta*(item.journal_finish_day IS NOT NULL)::integer);
       END LOOP;

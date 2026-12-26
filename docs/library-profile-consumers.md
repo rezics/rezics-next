@@ -9,11 +9,8 @@ the agreed closed `TypeDefinition.library: { profileId }` reference and one look
 the operation. The nearest complete declaration is already resolved in the compiled type. A consumer never walks
 `bases`, unions profile fields, or consults a per-account catalogue.
 
-The authority for the exact profile object, bounds, ID/label validation, and pin union is the accepted cross-owner ABI
-agreement. The first inline-profile draft and `packages/definitions/src/library-profile-design.md`'s earlier proposed
-shape are not consumer input. This document records consumer rules only. It specifies the first library-profile
-consumer slice in the order in [Library and Collections](library-and-collections.md): one generic engine configured
-by definitions data.
+[Definitions](../packages/definitions/src/library-profile-design.md) owns the profile schema, bounds,
+labels, and pin format. [Library and Collections](library-and-collections.md) owns the product behavior.
 
 Scalar progress measures consume that same released descriptor and pin contract. Every additional unit is validated
 against the active profile at creation and remains under the original session pin; its complete request, response,
@@ -39,76 +36,29 @@ Private personalization belongs to the current request and an admitted owner Col
 written into a public Collection rule, mounted Zone, or TypeList definition. Those public definitions continue to
 return their released public set for every viewer.
 
-## Current storage inventory
-
-The consumer contract starts from the actual schema and commands in this checkout:
-
-| Current store              | Current persisted shape and constraints                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Consumer consequence                                                                                                                                                                                                                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `library.entry`            | Primary key `(route, account_id, subject_id)`; `state` is checked against `planned`, `in_progress`, `completed`, `paused`, `dropped`; revision and created/updated timestamps are user-visible CAS/history facts. The shelf migration also adds nullable `activity_at`, `finished_at`, current `type_id`, `type_source_id`, source partition/epoch/position, and `incarnation_id`.                                                                                                                                                                                                                    | Keep the five state IDs and the row key. The source observation is not an immutable historical accepting type or release pin. Existing type IDs are not permission to copy the shelf's per-account catalogue into the profile implementation.                                                                                    |
-| `library.progress_session` | Primary key `(route, session_id)` and owner/subject index; `mode` is the three-value algorithm enum; `unit` is the six-value `page`, `chapter`, `episode`, `volume`, `minute`, `percent` check; scalar/total/position are exact numeric columns, cursor locator is bounded text, session state is `active`, `completed`, or `abandoned`, and completion timestamp agrees with state. `journal_revision`, partial start/finish calendar components and bounded private reflection live on this row. `last_changed_at` and native start/completion timestamps remain distinct from user-reported dates. | Preserve the three algorithms, all 18 mode/unit pairs, each session ID, nullable progress values, progress revision and state. Journal edits use a separate revision and do not alter progress, activity or completion facts. The profile unit ID becomes bounded data after the writer validates it; it is not a new algorithm. |
-| `library.progress_unit`    | Sparse set keyed by `(route, session_id, unit_id)`; a key is one opaque unit ID. The store pages it by exact unit ID.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Preserve only IDs actually recorded. `{1,3,7}` stays `{1,3,7}`; never create a range or infer a count from an ordinal.                                                                                                                                                                                                           |
-| `library.progress_change`  | Append-only `(route, session_id, change_no)` JSONB intent with recorded time and transaction ID. It records exact adds/removes or scalar/cursor intent; it is not a materialized structure.                                                                                                                                                                                                                                                                                                                                                                                                           | Leave rows and their digests untouched during pin migration. Do not search or rewrite all session history to discover the pin. The parent session pin governs its history.                                                                                                                                                       |
-| `library.copy`             | Primary key `(route, copy_id)`, owner and subject columns, non-unique subject, `status` check `ordered`, `owned`, `lent`, `disposed`, nullable location/source/acquired/disposed/note, revision and timestamps. There is no kind, condition, platform, licence, or access field.                                                                                                                                                                                                                                                                                                                      | Keep copy IDs and distinct same-subject rows. Add the agreed kind as data. Historical rows use `legacy-unspecified`; no existing value proves physical media, digital licence, access, or entitlement.                                                                                                                           |
-| Shelf projections          | `activity_at`, `finished_at`, `progress_head`, `shelf_count`, shelf keyset indexes, and shelf type observation fields are separate from fact values and user revisions. The per-account shelf type value/root/node/reservation tables contain copied type text, digest roots, trie chunks, and staging state.                                                                                                                                                                                                                                                                                         | Profile pins must not replace user activity, completion dates, counters, or their stable fact keys. The copied type dictionary/trie/staging is not the profile registry and must not be revived or expanded for profiles.                                                                                                        |
-
-The progress session row now also contains a bounded `additional_measures` JSON array for independently admitted
-scalar units. Its items remain governed by that session's exact profile pin and revision; they are not a second
-profile registry or an import-specific store. See [Independent progress measures](library-progress-measures.md) for
-the write/read contract.
-
-The same row owns partial user-reported consumption dates and a private occurrence reflection under a journal-local
-revision. See [Private progress-session journal](library-occurrence-reflections.md) for the mounted routes, precision,
-clear/replay semantics and Web318 handoff.
-
-The relevant definitions in this checkout are immutable releases validated and published by the existing definitions
-routes. The Library baseline defines nullable pins, shape checks, copy kind and pending
-indexes. Native row adapters and current writers consume the pins. The explicit runtime below supplies the live-fact
-worker and owner cutover; native outcome proof remains a separate integration gate.
-
 ## Pinned fact semantics
 
-Every accepted entry state and progress session has one private pin identifying the exact profile that accepted
-its value. A copy captures kind and status acceptance separately, as specified below. The pin is the accepted discriminated union:
+Kernel resolves the Subject’s exact compiled type and the active immutable release at acceptance. It stores
+`{ provenance: "profile", releaseDigest, acceptingType, profileId }` in `library_profile_pin`. The four fields are
+required. Callers cannot choose a pin. The Definitions release contains the shared vocabulary, so a fact needs
+only the profile reference and its own values.
 
-```ts
-type LibraryProfilePin =
-  | { provenance: 'profile'; releaseDigest: string; acceptingType: string; profileId: string }
-  | {
-      provenance: 'legacy';
-      releaseDigest: string;
-      acceptingType: string | null;
-      profileId: 'legacy-fixed-v1';
-    };
-```
+| Stored fact | Identity and accepted meaning |
+| --- | --- |
+| Entry | One state per account and Subject. A new accepted state records its own pin. State history preserves both sides of each change, with an absent before-pin only on creation. A clear records a separate sequence without a state. |
+| Retained entry | Deletion preserves the original state, pin, incarnation, values and timestamps. Undo restores that same observation if its slot is free and the deletion remains eligible. |
+| Progress session | Each session keeps its accepted mode, unit and pin. Changes and sparse unit IDs belong to that session. Updates check both original meaning and current admission. |
+| Copy | Each holding has its own ID, explicit kind, status and original profile reference. Separate pins track kind and status. Deleted rows retain all three through Undo. |
 
-The digest is the release address. There is no `profileRevision` number. `acceptingType` is the actual type accepted
-for that fact at the accepting observation; it is not a base class or a type looked up later. For a legacy migration,
-write `null` when the old row never retained authoritative accepting-type evidence. In the current entry/session/copy
-rows no immutable accepting-type string plus release digest is retained. A current `type_id`, a current semantic
-subject, a source ID, or an observed source position is not enough to label that mutable type as historical. Do not
-read or expose a hidden current type while migrating.
+For historical meaning, load exactly `releaseDigest`, verify that
+`types[acceptingType].library.profileId` matches the stored ID, and look up the descriptor in
+`libraryProfiles[profileId]` in that same release. A missing release or mismatch is unavailable. An unknown
+historic value remains readable as its raw ID. Never infer meaning from the current Subject, a shelf type
+observation, a label or another release. Missing evidence in an uploaded archive cannot authorize a write.
 
-Store the pin on the fact row (`library.entry`, `library.progress_session`, and `library.copy`), not in a side table
-that has to be scanned at read time. Each bounded pin JSONB column encodes exactly
-this small closed union; validate the tag, exact member set, digest, nullable legacy type, and profile ID before use.
-Keep it private and absent from route response schemas, public events, public Collection membership, and published-log
-snapshots. Do not create a numeric revision column, mutable current-profile pointer per owner, per-account definition
-table, or profile index. Read-time profile resolution is one immutable release-cache lookup by digest, one accepting
-type lookup, then one registry lookup by `profileId`.
-
-For `provenance: 'profile'`, verify the pinned release exists and that its exact `types[acceptingType].library.profileId`
-equals the pin's `profileId`; obtain the whole profile from that same release's `libraryProfiles` registry. The type
-reference is a closed compiled pointer. Do not follow bases or consult Global's current head. A missing release or a
-pin/reference mismatch is an explicit unavailable/incompatible result; it never falls back to current metadata or
-legacy defaults. For `provenance: 'legacy'`, look up `legacy-fixed-v1` directly in the pinned release registry,
-independent of `acceptingType` and any type annotation. The `legacy-fixed-v1` entry is unattached: it does not enable
-People, Concepts, or any type that lacks a current profile.
-
-Historic values are returned using the stored pin. Known old IDs keep their exact text and meaning. Unknown historic
-IDs stay readable as stored raw values with their historic provenance; they are not relabelled or coerced. A new write
-must be supported by the active profile at its acceptance point. It cannot add an unknown ID, supply a legacy pin, or
-submit an old pin to bypass a missing capability. API request bodies do not accept pin metadata.
+Ordinary fact responses, public events, Collection membership and published logs omit these private references.
+The owner’s state history, export and profile-grouped insights use their own explicit disclosure contracts.
+Independent labels, curated occurrences, ratings and published snapshots retain their existing identities.
 
 ### Owner Copy detail and current status advice
 
@@ -123,9 +73,9 @@ instead of issuing a release read for every row. Generic visual fixtures without
 unknown; no subject Type, location or source implies a physical/digital holding.
 
 Meaning is `known` only when the exact private `kind_profile_pin` resolves the stored kind in its immutable
-release and `status_profile_pin` independently resolves the stored status for that raw kind in its accepting release. Unknown IDs, unpinned facts and `legacy-unspecified` retain their raw provenance with `unknown`
+release and `status_profile_pin` independently resolves the stored status for that raw kind in its accepting release. Unknown IDs retain their raw provenance with `unknown`
 meaning and no fabricated labels. A missing required release or mismatched reference is `unavailable`; no current
-head or legacy fallback supplies historical meaning. `Accept-Language` uses the existing request language-range
+head supplies historical meaning. `Accept-Language` uses the existing request language-range
 and label-selection helpers. Every displayed label reports its genuine selected or fallback language.
 
 `statusEditing` is qualified advice from the current native explicit-status validator, never permission or an
@@ -136,7 +86,7 @@ is `unavailable`, without an inferred retirement. A changed source identity cann
 the native validator would reject. Missing original meaning cannot establish support. Unsupported
 or unavailable advice has no fabricated empty choices. Explicit status writes independently authorize and validate
 the submitted value at native command time. Metadata-only edits, delete, receipts and the exact 720-hour Undo
-remain under their native contracts; the detail read creates no write, migration, activation or preparation.
+remain under their native contracts; the detail read creates no write, activation or preparation.
 
 The reader captures one actual copy and its private pins under current owner scope, principal, account and denial checks,
 releases the owner snapshot, resolves the exact release and current source, then rechecks source identity/version,
@@ -150,25 +100,14 @@ refused by that admission with `403`, and another owner's copy remains indisting
 
 Copy creation captures both pins from the actual current native acceptance. Kind is immutable. An explicit status
 update validates the submitted pair against the current native profile and updates **only** `status_profile_pin`,
-even when the submitted status equals the stored value. Neither `kind_profile_pin` nor the original compatibility
+even when the submitted status equals the stored value. Neither `kind_profile_pin` nor the original
 `library_profile_pin` changes. Metadata-only edits change neither meaning and retain their existing native current
 pair validation, CAS, source, denial and receipt rules. This split preserves the successful `licensed` to current-only
 `archived` transition without relabelling the original kind. Status display uses its own accepted release; current
 status advice remains independently selected from the current profile rather than the kind's original status list.
 
-Existing rows receive NULL new pins: the old shared pin was mutable and cannot establish original creation meaning.
-No active-head, revision-number or subject-Type backfill is permitted. The old compatibility pin may supply status
-provenance only after exact immutable resolution verifies the stored status for the raw kind. Missing creation proof
-keeps aggregate meaning unknown; a missing required exact release is unavailable. The explicit native
-`legacy-fixed-v1` migration captures its known unspecified kind/status without inventing physical or digital meaning.
-No ordinary read migrates or fills pins. There is no second profile store or history inference.
-
-Delete retains all three private columns on the same copy row. Undo verifies the exact accepted status and kind
-independently and preserves their pins, identity, values and original 720-hour deadline. Restoring genuinely
-pre-profile retained data may use only the owner's existing explicit fixed-contract migration destination, never
-today's profile. The existing whole-row due purge and terminal account fact purger erase both new columns along
-with the copy; no extra store, child graph or cleanup participant is introduced. Native/full privacy, growth,
-regression and promoted-main evidence remain required; local compiler success does not establish them.
+Delete retains the row and its three pins. Undo verifies the accepted kind and status independently and preserves
+the identity, values and original 720-hour deadline. Due purge and terminal account erasure remove the entire row.
 
 ### Owner session display and current recording
 
@@ -187,7 +126,7 @@ the stored mode/unit pair. Select its label with the request's `Accept-Language`
 `chooseLabel` rule, defaulting to that descriptor's English. Return the selected tag in
 `unitLabelLanguage` and only its count forms, if present. Neither the active head nor a fixed dictionary
 can supply a historical label. A missing required release or
-unresolvable pin is `unavailable`. An unpinned fact or unknown original pair is `unknown`, with raw values retained
+unresolvable pin is `unavailable`. An unknown original pair is `unknown`, with raw values retained
 and no invented label. `unitCountForms` uses the existing Library count-form shape, including required `other`.
 The accepted profile is vocabulary/validation, not a verified content structure; an explicit `versionSubjectId` is
 only a readable subject reference, not an immutable edition digest or an equivalence claim.
@@ -214,7 +153,7 @@ exact accepted release and one current profile, and checks current original/term
 source components before returning. Subject and explicit version summaries cannot rescue a hidden source. After
 foreign reads it rechecks current account/principal/scopes/denials, owner partition epoch and exact session/pin.
 A changed final source fails closed; it never returns a stale allow or a reassociated summary. Work shares one
-fixed request deadline and releases each home before visiting another. The read creates no migration/preparation,
+fixed request deadline and releases each home before visiting another. The read creates no preparation,
 receipt, reserve, activation or other write.
 
 Decision: Progress editors retain raw text, trim only numeric operands, and validate exact native bounds and step-derived precision before a new command or review; opaque locators retain their native 1–256-character bound without trimming.
@@ -241,8 +180,7 @@ the command's authorization/acceptance observation `T`. Validate the operation a
   use their own admission and can stay available when Copy listing is closed.
 - Numeric minimum/maximum comparison is exact decimal-text comparison. Optional precision is 0–6. If precision is
   absent, preserve the existing parser's 12 integer digit and 6 fractional digit behavior. Dimension is inert and
-  causes no conversion. LEGACY scalar-percent amount/total preserves 0..100; legacy cursor percent is not capped.
-  The 0..100 rule belongs to LEGACY profile metadata/old behavior. New unit IDs, including `percent`, use declared per-mode bounds and `totalPolicy` only.
+  causes no conversion. Each unit, including `percent`, uses the bounds and `totalPolicy` declared for its mode.
 - Completed-unit identity is `none` for scalar/cursor and `session_local` for sparse completed sets. Preserve the
   exact opaque IDs and existing bounds. `structure` is `none` only. No ordinal expansion, provider identity,
   achievement, structure revision, or invented date is introduced.
@@ -255,13 +193,13 @@ Absence of `TypeDefinition.library`, or a new state, mode/unit pair, copy kind, 
 profile, denies NEW profiled state/progress/holding values with HTTP `422`, code `unsupported_library_profile`, and `effect_status: not_applied`.
 Malformed request shapes, including caller-supplied pin metadata or a missing fresh-copy kind, return HTTP `400` with
 `invalid_request`. Unsupported IDs are profile data membership failures, not rejections by a copied closed kernel enum.
-Absence does not select `legacy-fixed-v1`, default a profile, infer a profile from ancestry at runtime, or grant
+An absent reference supplies no profile through ancestry at runtime and grants no
 capabilities to People/Concepts. The bundled book and anime type declarations remain ordinary catalogue data and are
 exercised alongside data-only fixture verticals; generated files do not activate themselves.
 
 **DECIDED:** readable unprofiled subjects accept generic label assignment/unassignment and curated occurrence add/remove.
-Missing or retired profiles never prevent reading historic own facts or clearing/deleting them; no default/legacy
-profile enables new values. Access, scopes, CAS, deletion fences and authorization-before-receipt still apply.
+Missing or retired profiles never prevent reading historic own facts or clearing/deleting them. Only a current profile
+enables new values. Access, scopes, CAS, deletion fences and authorization-before-receipt still apply.
 Everything contains distinct subjects with any live state, label assignment, progress session or holding; follows and
 curated occurrences alone do not count. Clearing state removes only state-view membership, and another live fact keeps
 the subject in Everything. Removing the last live personal fact removes it. Label-only subjects have no default state.
@@ -303,7 +241,7 @@ the current actor. The order is part of the privacy contract:
    new write or alter its response.
 4. Only when no receipt exists, perform the operation's current subject/resource admission. For NEW profiled values,
    resolve the active Global head and current accepting type at `T`, look up one profile, and validate capability/value membership. A miss or
-   unsupported pair fails before any fact row, receipt, event, activity, counter, or migration state is written.
+   unsupported pair fails before any fact row, receipt, event, activity, or counter is written.
    Clearing/deleting an own historic fact uses its exact identity/CAS and stored pin without requiring a current
    profile. Generic label and curated occurrence commands likewise do not perform profile-capability admission.
 5. Commit the fact row, pin, ordinary receipt and normal effects as one owner command. A successful pin records the
@@ -311,12 +249,11 @@ the current actor. The order is part of the privacy contract:
 
 This means a release change alone leaves an authorized exact replay valid and pinned to its original receipt. A real
 authorization revocation still denies that replay because step 1 remains first. Tests must also prove that a changed
-body conflicts without being reinterpreted against a replacement profile, and that profile preparation or migration
+body conflicts without being reinterpreted against a replacement profile, and that profile preparation
 never changes the public request digest, prior receipt digest, HTTP status, or response body.
 
 Reads, changes, delete, replay, unit-page reads, and log operations must remain owner-scoped under the existing Access
-contract. `other`, anonymous, and suspended personas cannot infer a private fact, value, profile pin, accepting type,
-or migration state. Public Collection membership discloses only the selected subjects. A published log remains its
+contract. `other`, anonymous, and suspended personas cannot infer a private fact, value, profile pin, or accepting type. Public Collection membership discloses only the selected subjects. A published log remains its
 existing explicit snapshot and never starts disclosing private amount, cursor, sparse set, copy, or state. Ratings stay
 separate. Subject visibility does not make personal facts public.
 
@@ -349,183 +286,12 @@ plus valid default book and anime profiles. A fourth vertical adds definitions d
 complete nearest declaration, conflict rejection for incompatible declarations with the same ID, and absence when a
 type has no reference. All vertical fixtures share the same generic commands and tables.
 
-## Legacy pin migration
-
-Migration is an explicit, checkpointed consumer operation. A release activation never starts it. At job creation,
-capture one published destination digest that contains the unattached `legacy-fixed-v1` registry entry; every page
-uses that same digest even if the Global head later changes. The initial migration only pins pre-profile rows. It does
-not convert a fact from its accepting release to another release.
-
-For each unpinned legacy row, set `provenance: 'legacy'`, the captured release digest, `profileId: 'legacy-fixed-v1'`,
-and `acceptingType: null` unless that row itself retained authoritative accepting-type evidence. Current entry,
-session, and copy rows do not retain that complete evidence; use null for them. Resolve legacy values without
-guessing a current type. Preserve:
-
-- entry row key, all five old state IDs, user revision, creation/update times, transaction identity, activity and
-  finish times, and any existing receipt digests;
-- session ID, subject/version subject, all 18 old mode/unit pairs, exact total/amount/locator/position, state,
-  revision, start/completion/last-change times, and transaction identity;
-- each sparse unit key as it exists, each exact change intent and change number, and each copy ID/status/location/
-  source/date/note/revision/time/transaction identity;
-- one `legacy-unspecified` kind for every historical copy, with no physical/digital/entitlement inference.
-
-The migration profile preserves the old five state IDs (`planned`, `in_progress`, `completed`, `paused`, `dropped`),
-all 18 combinations of the three modes and six historical units, the existing 12-integer/6-fraction parser behavior
-when precision is absent, scalar-percent max 100 only, and the four copy status IDs (`ordered`, `owned`, `lent`,
-`disposed`). It does not fill sparse ranges, invent sessions or holdings, choose a new completion date, or create
-provider/achievement/structure data. Old facts without a profile pin are readable through the explicitly temporary
-legacy-command adapter while that owner's migration is incomplete. The profile-aware read path is admitted for that
-owner only after every existing fact row is pinned. This temporary adapter uses only the pre-profile fixed contract;
-it never inspects current subject type or profile data. It is retired after owner cutover, not kept as a second steady
-state.
-
-### Bounded work and row fence
-
-Let `P = 100` source rows. One worker transaction examines and changes at most `P` entry/session/copy rows total,
-plus its bounded generic checkpoint/receipt. It keyset-pages each owner relation by its stable fact key and never
-counts an account's rows up front. It does not scan `progress_unit`, `progress_change`, command receipt history,
-collections, unrelated accounts, or the full profile catalogue. Total work is `O(N)` in source fact rows and page
-memory/work is `O(P)` plus capped pin bytes. At every boundary the migration stores only identifiers, release digest,
-last stable key, and phase—not a fact body or a user receipt body.
-
-Use the existing nullable pin columns for the online transition. Use the entry primary key for its source-key seek,
-materializing at most the remaining page allowance BEFORE filtering pending pins, even though a partial pending-entry
-index also exists. The applied session/copy partial indexes supply their bounded pending seeks:
-
-```sql
-CREATE INDEX progress_session_profile_pending
-  ON library.progress_session (route, account_id, session_id)
-  WHERE library_profile_pin IS NULL;
-
-CREATE INDEX copy_profile_pending
-  ON library.copy (route, account_id, copy_id)
-  WHERE library_profile_pin IS NULL;
-```
-
-`library.entry` uses its primary key `(route, account_id, subject_id)` to select <=100 SOURCE keys in a materialized
-page before `library_profile_pin IS NULL` filtering. Advance after the LAST EXAMINED source key even if no row is
-eligible; a LIMIT only after an unindexed pending filter is forbidden. Native SQL/plan instrumentation counts examined
-keys including pinned rows and rows removed by filters, across the current phase/page, not only changed/returned rows. No
-index on `releaseDigest`, `acceptingType`, `profileId`, or a profile ID map is needed for fact reads or writes. Once
-the online backfill and per-owner writer fence prove no null pins remain, enforce non-null pins for profile-aware
-rows. The migration and writer use a compare-and-set on both the observed fact revision and `library_profile_pin IS
-NULL`; the migration does not increment user revision or edit user timestamps. A concurrent ordinary write wins or
-loses that CAS without losing its body: a fresh write uses its current profile pin, and a migration retry observes
-the committed row. The checkpoint advances in the same transaction as page pins.
-
-The generic durable-work owner supplies checkpointing, retries, deletion fences, and crash recovery. Do not add a
-second private account job engine. A crash before page commit leaves no pins/checkpoint movement. A crash after commit
-but before acknowledgement replays the same stable page; the CAS and same migration identity make it idempotent.
-Account deletion's authoritative `T` fence wins over a paused or resumed worker: later pages cannot recreate rows,
-receipts, or erased payloads. The final owner-ready transition is monotonic and serialized with normal owner writes;
-no old null-pin write can enter behind the final cursor.
-
-### Native runtime binding
-
-`services/kernel/src/library/profile-migration-runtime.ts` exports
-`createLibraryProfileMigrationRuntime({ pool, client, clock? })`, returning the closed
-`LibraryProfileMigrationRuntime` interface. `client` is the existing `createWorkClient` result;
-this factory never launches DBOS. Its trusted host/operator methods are:
-
-- `start({ accountId, releaseDigest })`: verifies the actual published immutable release through
-  `readRelease(..., { composed: false })`, checks unattached `legacy-fixed-v1`, captures its digest,
-  and atomically queues the first native frontier. Repeating the same destination is idempotent;
-  a different destination is rejected after capture.
-- `resume({ accountId })`: reads the native frontier and executes one bounded transaction, committing
-  the next maintenance intent with its pins. This also recovers a failed or cancelled SDK execution
-  without reviving an obsolete workflow. Calling it before explicit start fails; ready is a no-op.
-- `readProgress({ accountId })`: read-only owner-local observation returning `accountId`, `phase`,
-  `releaseDigest`, and `after`. `phase` is `legacy` before explicit migration, then `entry`, `session`,
-  `copy`, or monotonic `ready`. It returns no invented counts, private fact body or user receipt.
-
-These methods are internal composition exports, not HTTP endpoints. The existing single Library WorkModule
-installs `registerLibraryProfileMigrationWork` and `LIBRARY_PROFILE_MIGRATION_WORKFLOW`
-(`library.profileMigration`) on `maintenance`. There is no schedule or release-activation trigger.
-Each workflow runs one retryable SDK step. The existing owner `fact_source_head` stores only the native
-phase/digest/key checkpoint; its committed frontier serves as the bounded page completion record, and
-`enqueueIntent` persists the successor in the same `OperationalTransaction` as `pinLegacyFactsPage`.
-SDK replay of an obsolete frontier has no source effects. Existing terminal cleanup removes this metadata
-with `fact_source_head` last; this adds no participant or erasure acknowledgement.
-
-The existing native account fence precedes all work. Live writer triggers serialize on that same owner
-source head before changing facts. A first current writer can mark a non-migrating owner ready using four
-indexed pending-existence probes, never an account count. Existing current pins remain readable without
-a job. During a job no new NULL-pin fact may enter, and ready refuses every live NULL-pin write. Retained
-copies and retained entries stay outside this live worker. Their NULL pins participate only in bounded first-writer
-pending probes, so existing non-migrating Undo does not need a job. After explicit start, exact native Undo
-attaches the captured legacy pin when restoring an originally NULL-pin fact; it cannot admit a live NULL behind
-cutover. Copy kind becomes `legacy-unspecified` only for that historical restoration. Existing non-NULL accepted
-restoration pins are unchanged.
-
-`assertPreProfileLibraryRead` gates the temporary fixed-contract entry/session/copy adapters on the native
-owner phase. Ordinary reads create no progress and inspect no current type/profile to interpret legacy
-values. Their NULL-pin branch is retired at ready; pinned DTO reads remain available during migration.
-Fresh session records require original pinned meaning and current capability admission; the temporary
-reader supplies no legacy write authority. The live copy pending index excludes retained episodes, so
-those episodes cannot create uncharged pending-filter work.
-
-The focused `profile-migration-runtime.test.ts` uses existing native profile fixtures and the default worker
-for preservation, restart on both sides of native commit, obsolete checkpoint replay, fresh-writer pin
-preservation and terminal-owner refusal. These cases and the source-page bounds still require the controller's
-native gate; a local typecheck is not their proof. The current
-[profile outcome adapter](../services/kernel/test/library/support/native-profiles-driver.ts) calls this runtime,
-but its historical setup and migration page/receipt observations remain incomplete. Historical pre-profile
-DATA/receipts must use the existing test-only native command fixture boundary. Current production commands require
-current pins/copy kinds and cannot manufacture that history; no production legacy-write endpoint/default is introduced.
-native gate; a local typecheck is not their proof.
-
-The native profile driver's `seedLegacyFacts(fixture, rows?)` binds the test-only
-`createProfileHistoricalNativeFixture({ pool, actor, clock?, createSubject, send, receipts })` helper to
-the conformance world's existing owner. `native.accountActor('owner' | 'other')` authenticates that world's
-actual bearer through its installed Access. The helper reuses the old `ownAccount` command/store boundary;
-it neither provisions a substitute owner nor supplies a production legacy-write endpoint/default.
-`seed(rows?)` defaults to five entry states, eighteen mode/unit pairs and four copy statuses, with sparse
-units and exact decimal/date values; explicit counts select exact fresh-fixture relation sizes.
-Before profile fixture activation, historical setup provisions bundled Book subjects without treating their
-current type as historical accepting evidence; native keys retain caller text and HTTP keys retain their original header form.
-The entry fixture's `historical(identity)` reuses this helper for retained entry/copy runtime cases.
-
-Historical receipt HTTP status is observed by replaying each committed original command through its installed
-route, with caller key and storage identity captured from `currentCommandReceipt`; inspection reads the stored
-digest and response unchanged. Current successful HTTP observations use the installed receipt-key codec to join
-caller keys to committed rows. Missing or ambiguous observations remain unavailable. Migration pause/crash,
-page/EXPLAIN and import-run observations remain explicitly unavailable in the outcome driver; this historical
-binding does not establish a complete native suite result.
-
-### Legacy command compatibility and retirement
-
-During rollout, the existing entry, progress-session, and copy endpoints keep their paths and existing request/response
-fields. A fresh profile-aware copy create also requires the declared `kind` and `status`; it never defaults to
-`legacy-unspecified`. Their handlers become adapters over the same generic command/store path. They never accept
-caller-supplied profile metadata. Old IDs continue to work when the active type's profile declares those exact IDs; a
-missing current capability is an explicit unsupported write. Exact prior receipts, including receipts for older
-kindless copy commands, keep their old digest and response. The temporary legacy adapter exists only to read rows
-awaiting the bounded backfill. After owner-ready cutover, historical reads always use stored pins.
-
-Retire the per-account shelf type identity/trie/reservation preparation and its private dictionary lookup when all
-current consumers have switched to compiled catalogue identities. Do not reimplement it as a profile index. Keep the
-existing owner-scoped fact keys, progress sparse-set store, activity/final-date projections, collection listing and
-generic kernel worker protocols. The shelf HTTP surface remains a compatibility adapter only while its consumers
-move to dynamic Collections; it must not become a second library/profile API. Remove obsolete shelf type lookup and
-preparation routes/helpers/tests only in the same cutover that replaces their remaining callers. This task defines
-that retirement and does not remove an endpoint or alter those production files.
-
 ## Privacy and scale acceptance
 
-The [profile/label quality review](research/profiles-labels-quality.md) retains its own source binding and exact
-original profile/label runner entry points. Current profile-aware entry/session/copy commands and HTTP, compiled
-fixtures, native adapters and the migration worker are installed; their presence supplies no passing case.
-Authentic historical DATA/receipts, before/after-commit faults, racing writes, actual all-phase page costs,
-receipt preservation and complete privacy observations remain unmeasured. Unsupported fixture/inspection latches
-must remain explicitly unavailable. These source-inferred gaps are separate from observed failures: this review
-has no current native exit. Native/acceptance/browser execution remains deferred to integration.
-
-The native driver records actual database rows, bytes, statements, owner lock/CAS decisions, and fact effects. It must
-use real `createKernel(...).handle`, production Access and signed fixture tokens; provision subjects, publish
-definitions, activate/rollback, mutate facts, and delete accounts through production commands. It must not use a
-policy map, model backend, fake authorization, raw source writes, invented migration counts, normalized results, or
-an in-memory product model. Test-only SQL may inspect stored rows and inject a persistence fault at a named native
-boundary; it may not manufacture facts or migration progress.
+The native [driver](../specs/library-profiles-driver.ts) and [outcomes](../specs/library-profiles-outcomes.test.ts)
+use Kernel HTTP, signed fixture tokens and production Access. Fixtures compile real source declarations,
+publish and activate releases, then mutate facts through production commands. Inspection reads actual rows,
+receipts and events.
 
 For profile writes, keep the target account/fact fixed and measure actual SQL at three unrelated-fact scales `64`,
 `512`, and `4096` (legal geometric scales for shared `checkGrowth`, with its actual grow/operation/warmup API); also vary unrelated compiled definition manifests `10` and `100`. Each generated manifest uses
@@ -542,35 +308,6 @@ that the pin's accepting type and profile ID match the actual semantic subject t
 The inheritance fixture gives the child distinct complete profiles at two ancestors. The conflict fixture repeats an
 incompatible profile ID and must fail compilation; the absence fixture removes library references from fixture verticals,
 including People and Concepts. The fixtures are source data sent through the real compiler, never prebuilt release objects.
-
-For migration, inspect every actual page's read/write rows and bytes, including a fully pinned entry prefix followed
-by pending sessions and copies. The 100 examined-source-key allowance is shared across phases in one transaction;
-changing phase does not reset it. Assert at most 100 owner facts per transaction,
-constant bounded checkpoint work, exact-row CAS, unchanged user revisions/timestamps/values/history/receipts, restart
-after both sides of commit, concurrent-write behavior, and the deletion fence. No test may use a synchronous account
-count or transaction, or derive fake progress from an expected count.
-
-## Implementation slices after the ABI agreement
-
-This is specification-only. The following production work remains separate, reviewable slices of at most 400 changed
-lines and eight files each:
-
-1. Consume the applied nullable pin columns, shape checks and partial indexes through bounded store projections
-   and native row-shape tests. Keep existing primary keys and unaffected user fields.
-2. Adapt entry/session/copy commands to current Access-before-receipt ordering, one active-release/current-type lookup
-   for fresh writes, stored-pin reads, and no caller pin input. Update only their existing routes and store paths.
-3. Add the generic checkpointed legacy pin worker over at most 100 owner rows, exact CAS, owner-ready fence,
-   account-deletion barrier, and crash/replay native outcomes.
-4. Remove the private per-account type dictionary/trie/staging callers, schema, indexes, and tests only after every
-   remaining consumer has migrated to compiled catalogue identity; keep its old receipt digests readable through
-   existing command history. Retire shelf-specific lookup/preparation routes in the same cutover; retain the existing
-   dynamic Collection contract and shared kernel work protocol.
-5. Update Web's generated definition recordings only after its recording contract lands; publish and activate only
-   through the existing Global API. Bundle generation is never activation.
-
-The driver interface and outcome suite in `specs/library-profiles-driver.ts` and
-`specs/library-profiles-outcomes.test.ts` are the executable consumer acceptance. The missing-driver verifier proves every named outcome fails for the single
-intended reason. It does not prove the product implementation.
 
 ## Web manga series and volume visit
 

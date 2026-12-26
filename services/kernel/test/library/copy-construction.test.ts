@@ -101,7 +101,6 @@ function work(calls: string[]): CopyOperationWork {
   return {
     account: { floor: leaf('floor'), share: leaf('share'), command: leaf('command') },
     sessionPartitionWork: leaf('partition'),
-    sessionProfileMigrationWork: leaf('migration'),
     sessionReadTimeWork: leaf('time'),
     sessionReleaseWork: leaf('release'),
     sessionShelfWork: leaf('shelf'),
@@ -224,13 +223,7 @@ test('native detail, source, inventory and owner reads retain the supplied produ
     expect(ports.encodeCursor(binding, continuation)).toBe('opaque-native-cursor');
     expect(ports.decodeCursor(binding, 'opaque-native-cursor')).toBe(decoded);
     expect(await ports.source(owner, copy.subjectId, at, deadline)).toEqual({ source, anchor });
-    const detail = await ports.presentation(
-      owner,
-      { copy, kindPin, statusPin, compatibilityPin: statusPin },
-      at,
-      deadline,
-      ['en'],
-    );
+    const detail = await ports.presentation(owner, { copy, kindPin, statusPin }, at, deadline, ['en']);
     expect(detail.presentation).toMatchObject({
       meaning: 'known',
       kindLabel: 'Printed edition',
@@ -281,13 +274,7 @@ test('native detail, source, inventory and owner reads retain the supplied produ
     definitionsAvailable = false;
     sourceAvailable = false;
     currentAnchor = null;
-    const unavailable = await ports.presentation(
-      owner,
-      { copy, kindPin, statusPin, compatibilityPin: statusPin },
-      at,
-      deadline,
-      ['en'],
-    );
+    const unavailable = await ports.presentation(owner, { copy, kindPin, statusPin }, at, deadline, ['en']);
     expect(unavailable.presentation).toMatchObject({
       meaning: 'unavailable',
       mediaCondition: { state: 'unavailable' },
@@ -329,7 +316,7 @@ test('all copy operation plans consume supplied static work without executing na
     expect(plan.input).toMatchObject({ accountId: owner.accountId, copyId: copy.id, requestKey: 'same-receipt' });
     expect(Object.isFrozen(plan)).toBe(true);
   }
-  for (const leaf of ['floor', 'share', 'command', 'partition', 'migration', 'time', 'release', 'shelf', 'source'])
+  for (const leaf of ['floor', 'share', 'command', 'partition', 'time', 'release', 'shelf', 'source'])
     expect(calls).toContain(leaf);
 });
 

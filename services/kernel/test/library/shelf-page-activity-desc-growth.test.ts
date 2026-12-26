@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createShelfActivityDescReader } from '../../src/library/shelf-page-activity-desc.ts';
 import type { ShelfQuery } from '../../src/library/shelf-contract.ts';
@@ -29,9 +30,9 @@ function nodes(node: Node): Node[] {
 async function seed(owner: string, typeId: string, state: string, first: number, last: number, noise = 0) {
   await db.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,
+    (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,
      finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-    SELECT $1,$2,s.id,$3,1,'2026-10-20T00:00:00.123456Z','2026-10-21T00:00:00.234567Z',s.id,
+    SELECT ${storedProfilePinSql},$1,$2,s.id,$3,1,'2026-10-20T00:00:00.123456Z','2026-10-21T00:00:00.234567Z',s.id,
       '2026-10-27'::timestamptz + (n % 2 + 1) * interval '1 microsecond',
       CASE WHEN n % 2 = 0 THEN '2026-10-22T00:00:00.345678Z'::timestamptz END,$4,s.id,1970,1,0
     FROM generate_series($5::int,$6::int) n CROSS JOIN LATERAL
@@ -67,9 +68,9 @@ test('fixed date reader stays bounded as private populations grow', async () => 
           if (axis === 'sessions')
             await db.admin.query(
               `INSERT INTO library.progress_session
-               (route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,
+               (library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,
                 started_at,transaction_id,last_changed_at)
-               SELECT $1,s,$2,$3,'scalar_amount','page',0,'active',1,'2026-10-28',s,'2026-10-28'
+               SELECT ${storedProfilePinSql},$1,s,$2,$3,'scalar_amount','page',0,'active',1,'2026-10-28',s,'2026-10-28'
                FROM unnest($4::uuid[]) s`,
               [route, f.owner, id(1), Array.from({ length: scale - previous }, () => newId(route))],
             );

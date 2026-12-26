@@ -29,7 +29,6 @@ function decodeObservation(value: unknown): CopyConditionObservation | undefined
   const pin = decodeLibraryProfilePin(value.pin);
   if (
     !Object.hasOwn(value, 'value') ||
-    !pin ||
     typeof value.kindId !== 'string' ||
     !/^[a-z][a-z0-9_.-]{0,63}$/.test(value.kindId) ||
     (value.value !== null && !isCopyConditionValue(value.value))

@@ -1,3 +1,4 @@
+import { storedProfilePin } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -27,6 +28,7 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
       route,
       { accountId, subjectId, requestedSubjectId: null, state: 'planned' },
       context,
+      storedProfilePin,
     );
     expect(routeOf(first.incarnationId!)).toBe(route);
     const updated = await store.updateEntryState(
@@ -37,7 +39,7 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
       1,
       'completed',
       context,
-      undefined,
+      storedProfilePin,
       first.incarnationId!,
     );
     expect(updated?.incarnationId).toBe(first.incarnationId);
@@ -47,6 +49,7 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
       route,
       { accountId, subjectId, requestedSubjectId: null, state: 'planned' },
       context,
+      storedProfilePin,
     );
     expect(next.incarnationId).not.toBe(first.incarnationId);
     // Model an existing legacy row, without assigning an identity at observation time.
@@ -70,12 +73,21 @@ test('every DAO fill allocates an owner-routed identity and legacy null reads an
         1,
         'completed',
         context,
-        undefined,
+        storedProfilePin,
         first.incarnationId!,
       ),
     ).toBeNull();
     expect(await store.deleteEntry(c, route, accountId, subjectId, 1, first.incarnationId!)).toBeNull();
-    const legacy = await store.updateEntryState(c, route, accountId, subjectId, 1, 'completed', context);
+    const legacy = await store.updateEntryState(
+      c,
+      route,
+      accountId,
+      subjectId,
+      1,
+      'completed',
+      context,
+      storedProfilePin,
+    );
     expect(legacy?.incarnationId).toBeNull();
     expect((await store.deleteEntry(c, route, accountId, subjectId, 2))?.incarnationId).toBeNull();
   } finally {

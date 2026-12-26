@@ -57,7 +57,6 @@ function selectedLabel(
   } catch {
     return unknown;
   }
-  if (!pin) return unknown;
   const snapshot = snapshots.get(pin.releaseDigest);
   if (!snapshot) return unknown;
   const profile = resolveLibraryProfilePin(snapshot, pin);
@@ -113,21 +112,19 @@ export async function prepareCopyInventory(
 ): Promise<CopyInventory> {
   const kinds = values.filter((value) => value.dimension === 'kind');
   const statuses = values.filter((value) => value.dimension === 'status');
-  const pins = new Map<string, ReturnType<typeof decodeLibraryProfilePin>>();
+  const digests = new Set<string>();
   const selected = [
     ...(kinds.length > MAX_COPY_FILTER_OPTIONS ? [] : kinds),
     ...(statuses.length > MAX_COPY_FILTER_OPTIONS ? [] : statuses),
   ];
   for (const row of selected) {
     try {
-      const pin = decodeLibraryProfilePin(row.profilePin);
-      if (pin) pins.set(`${pin.releaseDigest}\0${pin.provenance}\0${pin.acceptingType ?? ''}\0${pin.profileId}`, pin);
+      digests.add(decodeLibraryProfilePin(row.profilePin).releaseDigest);
     } catch {
       // A malformed retained pin makes this option label unavailable; it never selects a new profile.
     }
   }
   const snapshots = new Map<string, CopyInventorySnapshot>();
-  const digests = new Set([...pins.values()].flatMap((pin) => (pin ? [pin.releaseDigest] : [])));
   for (const digest of digests) {
     try {
       const release = await withCopyReadConnection(pool, deadline, (client) =>

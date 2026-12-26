@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -222,8 +223,8 @@ async function seedEntries(prepared: PreparedGrowth, scale: number, previous: nu
        ) AS selected
      )
      INSERT INTO library.entry
-       (route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
-     SELECT route,
+       (library_profile_pin,route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
+     SELECT ${storedProfilePinSql},route,
             CASE WHEN role IN (0, 3) THEN $2::uuid ELSE ${noiseAccount} END,
             CASE WHEN role = 3 THEN ${probeSubject} ELSE ${subject} END,
             NULL, 'planned', 1, $9::timestamptz, $9::timestamptz + n * interval '1 millisecond', ${transaction}
@@ -268,9 +269,9 @@ async function seedCopies(prepared: PreparedGrowth, scale: number, previous: num
        ) AS selected
      )
      INSERT INTO library.copy
-       (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
+       (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
         created_at, updated_at, transaction_id)
-     SELECT route,
+     SELECT 'physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},route,
             CASE WHEN role = 3 THEN ${probeCopy} ELSE ${noiseCopy} END,
             CASE WHEN role IN (0, 3) THEN $2::uuid ELSE ${noiseAccount} END,
             ${subject}, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $9::timestamptz,
@@ -566,8 +567,8 @@ test('Loan extend and return have constant work as retained returned history gro
   const prepared = await prepareGrowth(['copy:update']);
   await commandPool.query(
     `INSERT INTO library.copy
-       (route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id,kind)
-     VALUES ($1,$2,$3,$4,'owned',1,$5,$5,$6,'physical')`,
+       (library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id,kind)
+     VALUES (${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,$5,$5,$6,'physical')`,
     [
       prepared.ownerRoute,
       probeLoanCopy(prepared),

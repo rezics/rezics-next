@@ -51,10 +51,6 @@ import { testReceiptKeys, testReceiptKeysEnv } from '../../support/receipt-keys.
 import { testRouteKey, testTokens } from '../../support/test-kernel.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { readLibraryMergeDispatch, startErasureWorker } from './erasure-worker.ts';
-import {
-  createProfileHistoricalNativeFixture,
-  createProfileReceiptObservations,
-} from './profile-historical-native-fixture.ts';
 export type ProfileVertical = 'game' | 'recipe' | 'record' | 'unprofiled';
 export const entryTypes = { game: 'ex:Child', recipe: 'ex:Recipe', record: 'ex:Record', unprofiled: 'ex:Person' };
 export const entryStates = { game: 'playing', recipe: 'cooking', record: 'listening' };
@@ -1000,22 +996,6 @@ export async function createProfileEntryFixture(
       activate,
       readHead,
       inspect,
-      async historical(identity: { actor: AccountActor; bearer: string }) {
-        const open = await send('steward', 'POST', '/v1/platform/exposure/reading_progress:open');
-        expect(open.status).toBe(200);
-        const receipts = createProfileReceiptObservations(pool);
-        return {
-          receipts,
-          ...createProfileHistoricalNativeFixture({
-            pool,
-            actor: identity.actor,
-            ...(options.clock === undefined ? {} : { clock: options.clock }),
-            createSubject: () => createSubject('game'),
-            send: (method, path, body, key) => send(identity.bearer, method, path, body, key),
-            receipts,
-          }),
-        };
-      },
       setLibraryOpen,
       async grantLibraryGate(accountId: string) {
         await grantOnDeadline({ kind: 'account', id: accountId }, ['gate:personal_library']);

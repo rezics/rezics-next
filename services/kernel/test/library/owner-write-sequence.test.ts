@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { shareAccount } from '../../src/access/account-share.ts';
@@ -87,8 +88,8 @@ test('native owner state-write sequence is allocated transactionally in one owne
     observed.push(time);
     // Test-only consumer probe; existing production entry writers are deliberately untouched.
     await tx.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,owner_write_seq)
-      VALUES($1,$2,$3,'planned',1,$4,$4,$5,$6)`,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,owner_write_seq)
+      VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,$4,$4,$5,$6)`,
       [routeOf(accounts.owner), accounts.owner, subjectId, time, command.transactionId, seq],
     );
     return { value: seq.toString(), events: [event] };
@@ -233,9 +234,9 @@ test('allocation has constant native rows/statements behind unrelated counters a
           );
         else
           await db.admin.query(
-            `INSERT INTO library.entry_deleted(route,account_id,subject_id,state,revision,created_at,updated_at,
+            `INSERT INTO library.entry_deleted(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,
         transaction_id,incarnation_id,deletion_id,deleted_revision,deleted_at,restore_until)
-        SELECT $3,$4,$5,'planned',1,$6,$6,$5,$5,gen_random_uuid(),2,$6::timestamptz,$6::timestamptz+interval '720 hours'
+        SELECT ${storedProfilePinSql},$3,$4,$5,'planned',1,$6,$6,$5,$5,gen_random_uuid(),2,$6::timestamptz,$6::timestamptz+interval '720 hours'
         FROM generate_series($1::int*64+1,$2::int*64) n`,
             [previous, scale, routeOf(accounts.owner), accounts.owner, subjects[0], at],
           );

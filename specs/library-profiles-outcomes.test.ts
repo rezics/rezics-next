@@ -140,45 +140,8 @@ async function expectNoProfileMetadata(response: Response) {
   }
 }
 
-function sameUserEntry(row: Record<string, any>) {
-  const { pin: _pin, ...userRow } = row;
-  return userRow;
-}
-
-function sameUserSession(row: Record<string, any>) {
-  const { pin: _pin, ...userRow } = row;
-  return userRow;
-}
-
-function sameUserCopy(row: Record<string, any>) {
-  const { pin: _pin, kind: _kind, ...userRow } = row;
-  return userRow;
-}
-
-test('profiled personal facts preserve release pins and legacy values through migration and replay', async () => {
-  await driver.seedLegacyFacts(fixture);
-  const before = await driver.inspect(fixture);
-  const oldReceipts = structuredClone(before.receipts);
-  const oldEntries = before.entries.map(sameUserEntry);
-  const oldSessions = before.sessions.map(sameUserSession);
-  const oldCopies = before.copies.map(sameUserCopy);
-
+test('replaying an accepted entry preserves its original release pin', async () => {
   const first = await setupProfiles();
-  await driver.migrateOwner(fixture, first.digest);
-  const migrated = await driver.inspect(fixture);
-  expect(migrated.entries.map(sameUserEntry)).toEqual(oldEntries);
-  expect(migrated.sessions.map(sameUserSession)).toEqual(oldSessions);
-  expect(migrated.copies.map(sameUserCopy)).toEqual(oldCopies);
-  expect(migrated.receipts).toEqual(oldReceipts);
-  for (const row of [...migrated.entries, ...migrated.sessions, ...migrated.copies]) {
-    expect(row.pin).toEqual({
-      provenance: 'legacy',
-      releaseDigest: first.digest,
-      acceptingType: null,
-      profileId: 'legacy-fixed-v1',
-    });
-  }
-
   const subjectId = await driver.provisionSubject(fixture, 'game');
   const key = idempotencyKey();
   const original = await entry(subjectId, 'planned', key);
@@ -206,6 +169,8 @@ test('definition publication is immutable and profile activation or rollback nev
   const before = await driver.inspect(fixture);
   const originalPin = before.entries.find((row) => row.subjectId === subjectId)?.pin;
   const oldHead = await active();
+  await requireRelease('profile-v3-removed-ids');
+  expect(await active()).toEqual(oldHead);
 
   const second = await publish('profile-v2-changed-ids');
   expect(await active()).toEqual(oldHead);
@@ -321,7 +286,7 @@ test('changed and removed IDs remain readable from their stored release and fail
   await expectProblem(await entry(removedIdSubject, 'planned'), 422, 'unsupported_library_profile');
 });
 
-test('callers cannot submit a legacy pin or an old release pin as new fact metadata', async () => {
+test('callers cannot supply an accepting profile as new fact metadata', async () => {
   await setupProfiles('profile-absent');
   const subjectId = await driver.provisionSubject(fixture, 'people');
   const before = await driver.inspect(fixture);
@@ -332,10 +297,10 @@ test('callers cannot submit a legacy pin or an old release pin as new fact metad
     {
       state: 'planned',
       profilePin: {
-        provenance: 'legacy',
+        provenance: 'profile',
         releaseDigest: 'sha256:' + '0'.repeat(64),
-        acceptingType: null,
-        profileId: 'legacy-fixed-v1',
+        acceptingType: 'schema:Book',
+        profileId: 'book.reading',
       },
     },
     idempotencyKey(),
@@ -344,7 +309,7 @@ test('callers cannot submit a legacy pin or an old release pin as new fact metad
   expect((await driver.inspect(fixture)).entries).toEqual(before.entries);
 });
 
-test('fresh copy creation requires a declared kind and never defaults to legacy-unspecified', async () => {
+test('fresh copy creation requires a declared kind', async () => {
   await setupProfiles('profile-fixture-verticals');
   const subjectId = await driver.provisionSubject(fixture, 'record');
   const before = await driver.inspect(fixture);
@@ -449,36 +414,6 @@ test('release change preserves an authorized exact replay but current authorizat
   expect(JSON.stringify(await body(denied))).not.toContain(originalBody.libraryEntry?.state ?? 'planned');
 });
 
-test('all 18 legacy progress mode and unit pairs survive migration unchanged', async () => {
-  await driver.seedLegacyFacts(fixture);
-  const before = await driver.inspect(fixture);
-  const expectedModes = ['scalar_amount', 'cursor_position', 'completed_units'];
-  const expectedUnits = ['page', 'chapter', 'episode', 'volume', 'minute', 'percent'];
-  const pairs = before.sessions.map(({ mode, unit }) => `${mode}/${unit}`).sort();
-  expect(pairs).toEqual(expectedModes.flatMap((mode) => expectedUnits.map((unit) => `${mode}/${unit}`)).sort());
-
-  const release = await setupProfiles();
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.sessions.map(({ mode, unit }) => `${mode}/${unit}`).sort()).toEqual(pairs);
-  expect(after.sessions.map(sameUserSession)).toEqual(before.sessions.map(sameUserSession));
-});
-
-test('legacy decimal parsing keeps twelve integer and six fraction digits when precision is absent', async () => {
-  await driver.seedLegacyFacts(fixture);
-  const before = await driver.inspect(fixture);
-  const boundary = before.sessions.find((row) => row.mode === 'scalar_amount' && row.unit === 'page');
-  expect(boundary).toBeDefined();
-  const change = before.changes.find((row) => row.sessionId === boundary?.id);
-  expect(change?.intent).toEqual({ amount: '999999999999.999999' });
-
-  const release = await setupProfiles();
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.changes.find((row) => row.sessionId === boundary?.id)?.intent).toEqual(change?.intent);
-  expect(after.sessions.find((row) => row.id === boundary?.id)?.pin?.provenance).toBe('legacy');
-});
-
 test('numeric profile bounds compare decimal strings exactly and scalar percent alone caps at one hundred', async () => {
   await setupProfiles('profile-numeric-boundaries');
   const subjectId = await driver.provisionSubject(fixture, 'game');
@@ -564,18 +499,6 @@ test('sparse completed-unit identity preserves exact opaque keys and never fills
     '3',
     '7',
   ]);
-});
-
-test('copy migration preserves four statuses and marks kind legacy-unspecified without inferring rights', async () => {
-  await driver.seedLegacyFacts(fixture);
-  const before = await driver.inspect(fixture);
-  expect(before.copies.map((row) => row.status).sort()).toEqual(['disposed', 'lent', 'ordered', 'owned']);
-  const release = await setupProfiles();
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.copies.map((row) => row.status).sort()).toEqual(['disposed', 'lent', 'ordered', 'owned']);
-  expect(after.copies.every((row) => row.kind === 'legacy-unspecified')).toBe(true);
-  expect(after.copies.map(sameUserCopy)).toEqual(before.copies.map(sameUserCopy));
 });
 
 test('two holdings of one book edition keep independent copy IDs and update history', async () => {
@@ -782,24 +705,6 @@ test('profile pins and hidden accepting types are absent from fact responses pub
   );
 });
 
-test('legacy unknown values and null accepting type remain readable without consulting the current type', async () => {
-  await driver.seedLegacyFacts(fixture);
-  const first = await setupProfiles();
-  await driver.migrateOwner(fixture, first.digest);
-  const before = await driver.inspect(fixture);
-  const legacy = before.entries.find((row) => row.pin?.provenance === 'legacy');
-  expect(legacy?.pin).toMatchObject({ acceptingType: null, profileId: 'legacy-fixed-v1' });
-
-  const v2 = await publish('profile-v2-changed-ids');
-  await activate(v2.digest);
-  const read = await api('owner', 'GET', `/v1/libraryEntries/${legacy?.subjectId}`);
-  expect(read.status).toBe(200);
-  expect(await body(read)).toMatchObject({ libraryEntry: { state: legacy?.state } });
-  expect((await driver.inspect(fixture)).entries.find((row) => row.subjectId === legacy?.subjectId)?.pin).toEqual(
-    legacy?.pin,
-  );
-});
-
 test('profile writes perform one bounded lookup across three unrelated fact scales', async () => {
   await setupProfiles();
   const subjectId = await driver.provisionSubject(fixture, 'game');
@@ -863,138 +768,6 @@ test('ten and one hundred profile manifests stay inside canonical release caps w
   expect((await driver.inspect(fixture)).entries.every((row) => row.pin?.provenance === 'profile')).toBe(true);
 });
 
-test('migration reads and changes no more than one hundred indexed owner rows per checkpoint', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 205, sessions: 205, copies: 205 });
-  const release = await setupProfiles();
-  await driver.migrateOwner(fixture, release.digest);
-  const inspected = await driver.inspect(fixture);
-  expect(inspected.migration.pages.length).toBeGreaterThan(1);
-  for (const page of inspected.migration.pages) {
-    expect(page.ownerRowsRead).toBeLessThanOrEqual(100);
-    expect(page.ownerRowsChanged).toBeLessThanOrEqual(100);
-    expect(page.bytesRead).toBeGreaterThanOrEqual(0);
-    expect(page.bytesWritten).toBeGreaterThanOrEqual(0);
-    expect(page.statements).toBeGreaterThan(0);
-    expect(page.statements).toBeLessThanOrEqual(32);
-    expect(page.relationRowsRead['library.progress_unit'] ?? 0).toBe(0);
-    expect(page.relationRowsRead['library.progress_change'] ?? 0).toBe(0);
-    expect(page.relationRowsWritten['library.progress_unit'] ?? 0).toBe(0);
-    expect(page.relationRowsWritten['library.progress_change'] ?? 0).toBe(0);
-    expect(page.ownerFenceChecked).toBe(true);
-    expect(page.committed).toBe(true);
-  }
-  expect(inspected.entries).toHaveLength(205);
-  expect(inspected.sessions).toHaveLength(205);
-  expect(inspected.copies).toHaveLength(205);
-});
-
-test('migration crash before page commit leaves no partial pins and restarts from the last committed key', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 205, sessions: 0, copies: 0 });
-  const release = await setupProfiles();
-  await driver.crashNextMigration(fixture, 'before-page-commit');
-  await driver.migrateOwner(fixture, release.digest);
-  const crashed = await driver.inspect(fixture);
-  expect(crashed.migration.pages.some((page) => !page.committed)).toBe(true);
-  expect(crashed.entries.filter((row) => row.pin !== null).length).toBeLessThan(205);
-  await driver.recoverMigration(fixture);
-  await driver.migrateOwner(fixture, release.digest);
-  const recovered = await driver.inspect(fixture);
-  expect(recovered.entries).toHaveLength(205);
-  expect(recovered.entries.every((row) => row.pin?.provenance === 'legacy')).toBe(true);
-});
-
-test('migration crash after page commit replays the same page without duplicate pins or skipped rows', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 205, sessions: 0, copies: 0 });
-  const release = await setupProfiles();
-  await driver.crashNextMigration(fixture, 'after-page-commit-before-ack');
-  await driver.migrateOwner(fixture, release.digest);
-  const first = await driver.inspect(fixture);
-  expect(first.migration.pages.some((page) => page.committed)).toBe(true);
-  const committedRows = first.entries.filter((row) => row.pin !== null);
-  await driver.recoverMigration(fixture);
-  await driver.migrateOwner(fixture, release.digest);
-  const recovered = await driver.inspect(fixture);
-  expect(recovered.entries).toHaveLength(205);
-  expect(recovered.entries.every((row) => row.pin?.provenance === 'legacy')).toBe(true);
-  for (const row of committedRows) {
-    expect(recovered.entries.find((item) => item.subjectId === row.subjectId)?.pin).toEqual(row.pin);
-  }
-});
-
-test('migration CAS preserves a concurrent current-profile write and never increments user revisions', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 1, sessions: 0, copies: 0 });
-  const release = await setupProfiles();
-  const initial = (await driver.inspect(fixture)).entries[0]!;
-  const initialGuard = await entryGuard(initial.subjectId);
-  expect(initialGuard.revision).toBe(initial.revision);
-  const pause = await driver.pauseNextMigration(fixture, 'after-page-read-before-cas');
-  const migration = driver.migrateOwner(fixture, release.digest);
-  await pause.reached;
-  const subjectId = initial.subjectId;
-  const currentWrite = await entry(subjectId, 'completed', idempotencyKey(), initialGuard);
-  expect(currentWrite.status).toBe(200);
-  const written = (await driver.inspect(fixture)).entries.find((row) => row.subjectId === subjectId)!;
-  expect(written.state).toBe('completed');
-  expect(written.revision).toBe(initial.revision + 1);
-  expect(written.pin?.provenance).toBe('profile');
-  await pause.resume();
-  await migration;
-  const after = (await driver.inspect(fixture)).entries.find((row) => row.subjectId === subjectId)!;
-  expect(after.state).toBe('completed');
-  expect(after.revision).toBe(written.revision);
-  expect(after.pin).toEqual(written.pin);
-});
-
-test('account deletion fences a paused migration and recovery never restores erased rows or receipts', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 205, sessions: 205, copies: 205 });
-  const release = await setupProfiles();
-  const pause = await driver.pauseNextMigration(fixture, 'after-page-commit-before-ack');
-  const migration = driver.migrateOwner(fixture, release.digest);
-  await pause.reached;
-  await driver.deleteOwner(fixture);
-  await pause.resume();
-  await migration;
-  await driver.recoverMigration(fixture);
-  const after = await driver.inspect(fixture);
-  expect(after.entries).toEqual([]);
-  expect(after.sessions).toEqual([]);
-  expect(after.completedUnits).toEqual([]);
-  expect(after.changes).toEqual([]);
-  expect(after.copies).toEqual([]);
-  expect(after.receipts).toEqual([]);
-});
-
-test('migration preserves row IDs times intents and receipts without searching or rewriting progress history', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 5, sessions: 18, copies: 4 });
-  const before = await driver.inspect(fixture);
-  const release = await setupProfiles();
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.entries.map(sameUserEntry)).toEqual(before.entries.map(sameUserEntry));
-  expect(after.sessions.map(sameUserSession)).toEqual(before.sessions.map(sameUserSession));
-  expect(after.copies.map(sameUserCopy)).toEqual(before.copies.map(sameUserCopy));
-  expect(after.completedUnits).toEqual(before.completedUnits);
-  expect(after.changes).toEqual(before.changes);
-  expect(after.receipts).toEqual(before.receipts);
-  expect(after.migration.pages.every((page) => page.ownerRowsRead <= 100 && page.ownerRowsChanged <= 100)).toBe(true);
-});
-
-test('migration target digest stays fixed across activation changes and bundle compilation never autoactivates', async () => {
-  const first = await setupProfiles();
-  await driver.seedLegacyFacts(fixture);
-  const second = await publish('profile-v2-changed-ids');
-  expect((await active()).digest).toBe(first.digest);
-  await driver.migrateOwner(fixture, first.digest);
-  await activate(second.digest);
-  expect((await active()).digest).toBe(second.digest);
-  const rows = (await driver.inspect(fixture)).entries;
-  expect(rows.every((row) => row.pin?.releaseDigest === first.digest)).toBe(true);
-
-  const third = await driver.compile('profile-v3-removed-ids');
-  expect(third.valid).toBe(true);
-  expect((await active()).digest).toBe(second.digest);
-});
-
 test('unprofiled readable subjects accept labels without default state but reject new state progress and holding', async () => {
   await setupProfiles('profile-absent');
   const subjectId = await driver.provisionSubject(fixture, 'people');
@@ -1032,34 +805,6 @@ test('removed profile values remain pinned and readable and their owner can clea
   expect(removed.status).toBe(204);
   expect(await removed.text()).toBe('');
   expect((await api('owner', 'GET', `/v1/libraryEntries/${subjectId}`)).status).toBe(404);
-});
-
-test('migration bounds examined source keys through a long pinned prefix and interspersed pinned rows', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 1024, sessions: 0, copies: 0 });
-  const release = await setupProfiles();
-  const rows = (await driver.inspect(fixture)).entries.toSorted((a, b) => a.subjectId.localeCompare(b.subjectId));
-  for (const [index, row] of rows.entries()) {
-    if (index < 512 || index % 2 === 0)
-      expect((await entry(row.subjectId, row.state, idempotencyKey(), await entryGuard(row.subjectId))).status).toBe(
-        200,
-      );
-  }
-  const before = await driver.inspect(fixture);
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.entries.map(sameUserEntry)).toEqual(before.entries.map(sameUserEntry));
-  expect(after.entries.every((row) => row.pin !== null)).toBe(true);
-  const pages = after.migration.pages;
-  expect(pages.some((page) => page.committed && page.ownerRowsChanged === 0 && page.sourceRowsExamined === 100)).toBe(
-    true,
-  );
-  for (const page of pages) {
-    expect(page.sourceRowsExamined).toBeLessThanOrEqual(100);
-    expect(page.sourcePlans.reduce((n, plan) => n + plan.rowsExamined, 0)).toBe(page.sourceRowsExamined);
-    expect(page.sourcePlans.some((plan) => plan.relation === 'library.entry' && plan.indexName.length > 0)).toBe(true);
-    if (page.committed && page.sourceRowsExamined > 0) expect(page.checkpointAfter).not.toEqual(page.checkpointBefore);
-  }
-  expect(pages.reduce((n, page) => n + page.sourceRowsExamined, 0)).toBe(1024);
 });
 
 test('removing a profile preserves historic state progress and holding pins while permitting own clear and delete', async () => {
@@ -1114,41 +859,4 @@ test('removing a profile preserves historic state progress and holding pins whil
   expect((await api('owner', 'GET', `/v1/libraryEntries/${subjectId}`)).status).toBe(404);
   expect((await api('owner', 'GET', `/v1/copies/${copyId}`)).status).toBe(404);
   expect((await driver.inspect(fixture)).sessions).toEqual(before.sessions);
-});
-
-test('migration shares one examined-source allowance across pinned entries and pending session and copy phases', async () => {
-  await driver.seedLegacyFacts(fixture, { entries: 120, sessions: 101, copies: 101 });
-  const release = await setupProfiles();
-  for (const row of (await driver.inspect(fixture)).entries)
-    expect((await entry(row.subjectId, row.state, idempotencyKey(), await entryGuard(row.subjectId))).status).toBe(200);
-  const before = await driver.inspect(fixture);
-  expect(before.entries.every((row) => row.pin !== null)).toBe(true);
-  expect([...before.sessions, ...before.copies].every((row) => row.pin === null)).toBe(true);
-
-  await driver.migrateOwner(fixture, release.digest);
-  const after = await driver.inspect(fixture);
-  expect(after.entries).toEqual(before.entries);
-  expect(after.sessions.map(sameUserSession)).toEqual(before.sessions.map(sameUserSession));
-  expect(after.copies.map(sameUserCopy)).toEqual(before.copies.map(sameUserCopy));
-  expect(after.receipts).toEqual(before.receipts);
-  expect([...after.sessions, ...after.copies].every((row) => row.pin !== null)).toBe(true);
-  const pages = after.migration.pages;
-  expect(pages.some((page) => page.committed && page.sourceRowsExamined === 100 && page.ownerRowsChanged === 0)).toBe(
-    true,
-  );
-  for (const page of pages) {
-    expect(page.sourceRowsExamined).toBeLessThanOrEqual(100);
-    expect(page.sourcePlans.reduce((total, plan) => total + plan.rowsExamined, 0)).toBe(page.sourceRowsExamined);
-    expect(page.ownerRowsChanged).toBeLessThanOrEqual(page.sourceRowsExamined);
-    expect(page.ownerFenceChecked).toBe(true);
-    if (page.sourceRowsExamined > 0) {
-      expect(page.committed).toBe(true);
-      expect(page.checkpointAfter).not.toEqual(page.checkpointBefore);
-    }
-  }
-  expect(pages.reduce((total, page) => total + page.sourceRowsExamined, 0)).toBe(322);
-  expect(pages.reduce((total, page) => total + page.ownerRowsChanged, 0)).toBe(202);
-  expect(new Set(pages.flatMap((page) => page.sourcePlans.map((plan) => plan.relation)))).toEqual(
-    new Set(['library.entry', 'library.progress_session', 'library.copy']),
-  );
 });

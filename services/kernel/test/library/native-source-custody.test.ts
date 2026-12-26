@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Pool } from 'pg';
@@ -238,7 +239,7 @@ test('Native source capture binds complete raw dependency coverage and read-held
   try {
     await client.query('BEGIN');
     await client.query(
-      "INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,'planned',1,now(),now(),$4)",
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4)`,
       [route, identity.accountId, subjectId, transaction],
     );
     await client.query(
@@ -250,7 +251,7 @@ test('Native source capture binds complete raw dependency coverage and read-held
       [route, identity.accountId, subjectId, label, transaction],
     );
     await client.query(
-      "INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES($1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)",
+      `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)`,
       [route, session, identity.accountId, subjectId, transaction],
     );
     await client.query(
@@ -262,7 +263,7 @@ test('Native source capture binds complete raw dependency coverage and read-held
       [route, session, transaction],
     );
     await client.query(
-      "INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,$4,'owned',1,now(),now(),$5)",
+      `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,now(),now(),$5)`,
       [route, copy, identity.accountId, subjectId, transaction],
     );
     await client.query(
@@ -389,7 +390,7 @@ test('intervening child writer and native ordinal reorder invalidate complete ca
   if (refused.status === 'unavailable') expect(refused.reason).toBe('writer');
   const next = await scan(identity);
   await native.pool.query(
-    "INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,$4,'owned',1,now(),now(),$5)",
+    `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,now(),now(),$5)`,
     [identity.route, newId(identity.route), identity.accountId, subjectId, entryKey()],
   );
   const child = await custody.finishCapture({ ...work(), identity, frontier: next.frontier });

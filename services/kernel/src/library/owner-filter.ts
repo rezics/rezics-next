@@ -262,7 +262,7 @@ export function leafProvider(accountId: string, filter: FilterDocument, deadline
             subjectId: row.subjectId,
             state: row.state,
             ownerWriteSeq: sequence,
-            pin: decodeLibraryProfilePin(row.libraryProfilePin),
+            pin: row.state === null ? null : decodeLibraryProfilePin(row.libraryProfilePin),
           };
         }
         case 'label': {

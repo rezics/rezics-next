@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { newId } from '../../src/route/route.ts';
 import { readMaintenanceSessions } from '../../src/library/maintenance-session-page.ts';
@@ -17,7 +18,7 @@ test('maintenance session pages preserve exact stored dates and full owner conti
     at = '2026-10-27T00:00:00.123456Z';
   for (const sessionId of ids)
     await db.admin.query(
-      "INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES($1,$2,$3,$4,'scalar_amount','page',0,'active',1,$5,$6)",
+      `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,$4,'scalar_amount','page',0,'active',1,$5,$6)`,
       [route, sessionId, accountId, subjectId, at, newId(route)],
     );
   let after: string | null = null;

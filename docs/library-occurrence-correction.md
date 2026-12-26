@@ -63,7 +63,7 @@ one revision CAS; one bounded history insert and one existing session event/rece
 prior-repeat scan, public-log scan, entry raise or holding write. History intent has fixed fields; the session body
 uses installed locator, unit and eight-measure caps, plus journal/text caps when those fields are received.
 
-The CAS pays existing source-head invalidation, profile-migration writer and native-source-custody hooks. The
+The CAS pays existing source-head invalidation and native-source-custody hooks. The
 owner-support hook runs its existing old/new refreshes: two indexed same-pin live-session witnesses, bounded
 support/directory/pin writes, and at most the existing 64 state metadata cascades on the final pin. All use exact owner
 keys. Retirement has no synchronous child cleanup; eventual account erasure pages retained children before parents.

@@ -97,14 +97,24 @@ test('exact retained profiles, unknown history, journal correction, receipt repl
   expect(await read(owner)).toEqual(corrected);
   expect(corrected.totals).toEqual({ completedOccurrences: '2', repeatOccurrencesWithinProfile: '0' });
   const route = routeOf(owner.actor.accountId)!;
-  // Historical pre-profile data cannot be interpreted using the current profile.
+  // An accepted pin outside the grouping byte limit stays in the unknown bucket.
   await native.pool.query(
-    'UPDATE library.progress_session SET library_profile_pin=NULL WHERE route=$1 AND session_id=$2',
+    `UPDATE library.progress_session SET library_profile_pin=jsonb_set(library_profile_pin,'{acceptingType}',to_jsonb(repeat('x',1100))) WHERE route=$1 AND session_id=$2`,
     [route, first],
   );
   value = available(await read(owner));
   expect(value.unknown.completedOccurrences).toBe('1');
   expect(value.profiles).toHaveLength(1);
+  const unknownCounts = async () =>
+    (
+      await native.pool.query(
+        `SELECT s.unknown_profile_completed AS lifetime, y.unknown_profile AS annual
+     FROM library.consumption_statistics_owner s JOIN library.reported_year_bucket y USING(route,account_id)
+     WHERE s.route=$1 AND s.account_id=$2 AND y.year=2020 AND y.bucket=0`,
+        [route, owner.actor.accountId],
+      )
+    ).rows[0];
+  expect(await unknownCounts()).toEqual({ lifetime: '1', annual: '1' });
   await native.activate(native.replacementDigest);
   expect(await read(owner)).toEqual(value);
   await native.pool.query(
@@ -112,6 +122,7 @@ test('exact retained profiles, unknown history, journal correction, receipt repl
     [route, first],
   );
   expect(available(await read(owner)).unknown.completedOccurrences).toBe('0');
+  expect(await unknownCounts()).toEqual({ lifetime: '0', annual: '0' });
   await native.pool.query(
     "UPDATE library.progress_session SET state='completed',completed_at=started_at WHERE route=$1 AND session_id=$2",
     [route, first],

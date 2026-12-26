@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { withConnection } from '../../src/database/pool.ts';
 import { createShelfActivityAscReader } from '../../src/library/shelf-page-activity-asc.ts';
@@ -31,9 +32,9 @@ test('activity ascending growth retains logarithmic indexed work and declares it
       }[] = [];
       async function insert(from: number, to: number, buckets: number[], irrelevant = false) {
         await db.admin.query(
-          `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
+          `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
             activity_at,finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-           SELECT CASE WHEN b = 5 THEN $1::int + 4096 ELSE $1::int END,
+           SELECT ${storedProfilePinSql},CASE WHEN b = 5 THEN $1::int + 4096 ELSE $1::int END,
             CASE WHEN b = 4 THEN $3::uuid WHEN b = 5 THEN $4::uuid ELSE $2::uuid END,
             s, CASE WHEN b IN (1,3) THEN 'completed' ELSE 'planned' END, 1, $5::timestamptz, $5::timestamptz, s,
             '2026-10-27T00:00:00Z'::timestamptz + ((n-1)/64+1) * interval '1 microsecond',

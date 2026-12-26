@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -491,8 +492,8 @@ test('statement counts stay equal at three scales of unrelated sessions and unit
   for (const scale of [1, 8, 64]) {
     await database.admin.query(
       `INSERT INTO library.progress_session
-      (route, session_id, account_id, subject_id, mode, unit, state, revision, started_at, transaction_id, completed_unit_count)
-      SELECT $1, session_id, $2, $3, 'completed_units', 'page', 'active', 1, now(), $2, 0
+      (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, state, revision, started_at, transaction_id, completed_unit_count)
+      SELECT ${storedProfilePinSql},$1, session_id, $2, $3, 'completed_units', 'page', 'active', 1, now(), $2, 0
       FROM unnest($4::uuid[]) AS session_id`,
       [route, other.accountId, subjectId, Array.from({ length: scale - previous }, () => newId(route))],
     );

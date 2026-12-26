@@ -103,7 +103,7 @@ supported sibling state identities and each fact keeps its own accepted pin and 
 accepted meaning and a public complete generation's accepted meaning stay FIXED; an owner's rename wins. Later
 support/reader selection uses indexed seeks, never a scan of all supported releases/history. The opaque query basis
 binds actual accepted meaning; this policy introduces no runtime ABI or replacement native fact authority. A label-only release change preserves state identity and membership; no meaningRevision/profileRevision field or provider exists.
-A meaning change requires an explicit bounded profile migration or a distinct state identity. Existing fixed-key state values map without semantic loss to the canonical compatibility profile by explicit migration in pages of at most `P`; labels never choose or rewrite state identities.
+A meaning change needs a distinct state identity. Labels never choose or rewrite state identities.
 A retired profile is not rebound: retained facts and their state Collections keep their old pin and identity, and a profile with no retained facts creates no state views. If a pinned release is unavailable, reads fail closed for restart or repair; activation or retirement invalidates affected cursors without synchronously rewriting every account.
 
 The Collection page retains its authorized header when a Members read fails and retries the same Collection,

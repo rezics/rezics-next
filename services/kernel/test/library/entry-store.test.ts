@@ -1,3 +1,9 @@
+import {
+  storedProfilePin,
+  storedProfilePinSql,
+  storedCopyAcceptance,
+  storedCopyFields,
+} from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg, { type Pool, type PoolClient } from 'pg';
 import type { CopyChanges, CopyDraft, EntryDraft, EntryState } from '../../src/library/entry-model.ts';
@@ -66,11 +72,14 @@ test('an entry round trip changes state only when the revision matches', async (
       route,
       entryDraft(accountId, subjectId, 'planned', id(3)),
       context(10),
+      storedProfilePin,
     );
     expect(inserted).toEqual({
       accountId,
       subjectId,
       requestedSubjectId: id(3),
+      incarnationId: expect.any(String),
+      audience: 'private',
       state: 'planned',
       revision: 1,
       createdAt: time,
@@ -89,6 +98,7 @@ test('an entry round trip changes state only when the revision matches', async (
       1,
       'in_progress',
       context(11, later),
+      storedProfilePin,
     );
     expect(updated).toEqual({
       ...inserted,
@@ -97,7 +107,9 @@ test('an entry round trip changes state only when the revision matches', async (
       updatedAt: later,
       transactionId: id(11),
     });
-    expect(await store.updateEntryState(client, route, accountId, subjectId, 1, 'completed', context(12))).toBeNull();
+    expect(
+      await store.updateEntryState(client, route, accountId, subjectId, 1, 'completed', context(12), storedProfilePin),
+    ).toBeNull();
     expect(await store.deleteEntry(client, route, accountId, subjectId, 1)).toBeNull();
     expect(await store.readEntry(client, route, accountId, subjectId)).toEqual(updated);
 
@@ -110,13 +122,25 @@ test('an entry round trip changes state only when the revision matches', async (
 test('one library entry exists per account and subject', async () => {
   await inTransaction(pool, async (client) => {
     const subjectId = id(20);
-    const first = await store.insertEntry(client, route, entryDraft(id(21), subjectId, 'planned'), context(21));
-    const second = await store.insertEntry(client, route, entryDraft(id(22), subjectId, 'completed'), context(22));
+    const first = await store.insertEntry(
+      client,
+      route,
+      entryDraft(id(21), subjectId, 'planned'),
+      context(21),
+      storedProfilePin,
+    );
+    const second = await store.insertEntry(
+      client,
+      route,
+      entryDraft(id(22), subjectId, 'completed'),
+      context(22),
+      storedProfilePin,
+    );
     expect(first.subjectId).toBe(second.subjectId);
     expect(first.accountId).not.toBe(second.accountId);
 
     await expectSqlState(client, '23505', () =>
-      store.insertEntry(client, route, entryDraft(id(21), subjectId, 'dropped', id(23)), context(23)),
+      store.insertEntry(client, route, entryDraft(id(21), subjectId, 'dropped', id(23)), context(23), storedProfilePin),
     );
     expect(await store.readEntry(client, route, id(21), subjectId)).toEqual(first);
     expect(await store.readEntry(client, route, id(22), subjectId)).toEqual(second);
@@ -141,22 +165,23 @@ test('the live platform window excludes other platforms, deleted copies and othe
       disposedOn: null,
       note: null,
     };
-    const first = await store.insertCopy(client, route, draft, context(212));
-    await store.insertCopy(client, route, { ...draft, id: id(214), platformId: id(215) }, context(214));
-    await store.insertCopy(client, route, { ...draft, id: id(216), accountId: id(217) }, context(216));
+    const first = await store.insertCopy(client, route, draft, context(212), storedCopyAcceptance);
+    await store.insertCopy(
+      client,
+      route,
+      { ...draft, id: id(214), platformId: id(215) },
+      context(214),
+      storedCopyAcceptance,
+    );
+    await store.insertCopy(
+      client,
+      route,
+      { ...draft, id: id(216), accountId: id(217) },
+      context(216),
+      storedCopyAcceptance,
+    );
     const page = () =>
-      store.pageCopies(
-        client,
-        route,
-        accountId,
-        { after: null, limit: 10 },
-        null,
-        null,
-        null,
-        undefined,
-        undefined,
-        platformId,
-      );
+      store.pageCopies(client, route, accountId, { after: null, limit: 10 }, null, null, null, undefined, platformId);
     expect(await page()).toEqual([first]);
     expect(first).toMatchObject({ platformId, platformAccount: 'Home', externalItemId: '123' });
     await store.deleteCopy(client, route, first.id, first.revision, context(218, later));
@@ -179,11 +204,18 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       disposedOn: null,
       note,
     });
-    const first = await store.insertCopy(client, route, draft(id(42), 'First copy'), context(42));
-    const second = await store.insertCopy(client, route, draft(id(43), 'Second copy'), context(43));
+    const first = await store.insertCopy(client, route, draft(id(42), 'First copy'), context(42), storedCopyAcceptance);
+    const second = await store.insertCopy(
+      client,
+      route,
+      draft(id(43), 'Second copy'),
+      context(43),
+      storedCopyAcceptance,
+    );
     expect(second.id).not.toBe(first.id);
     expect(first).toEqual({
       id: id(42),
+      kind: 'physical',
       accountId,
       subjectId: edition,
       status: 'owned',
@@ -209,7 +241,15 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       disposedOn: null,
       note: 'Loan',
     };
-    const changed = await store.updateCopy(client, route, first.id, 1, changes, context(44, later));
+    const changed = await store.updateCopy(
+      client,
+      route,
+      first.id,
+      1,
+      changes,
+      context(44, later),
+      storedCopyAcceptance,
+    );
     expect(changed).toEqual({
       ...first,
       ...changes,
@@ -218,7 +258,15 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       transactionId: id(44),
     });
     expect(
-      await store.updateCopy(client, route, first.id, 1, { ...changes, status: 'disposed' }, context(45)),
+      await store.updateCopy(
+        client,
+        route,
+        first.id,
+        1,
+        { ...changes, status: 'disposed' },
+        context(45),
+        storedCopyAcceptance,
+      ),
     ).toBeNull();
     expect(await store.deleteCopy(client, route, first.id, 1, context(49, later))).toBeNull();
     expect(await store.readCopy(client, route, first.id)).toEqual(changed);
@@ -232,7 +280,15 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       disposedOn: '2030-02-02',
       note: 'n'.repeat(1000),
     };
-    const gone = await store.updateCopy(client, route, second.id, 1, disposed, context(46, later));
+    const gone = await store.updateCopy(
+      client,
+      route,
+      second.id,
+      1,
+      disposed,
+      context(46, later),
+      storedCopyAcceptance,
+    );
     expect(gone).toMatchObject({
       status: 'disposed',
       location: null,
@@ -241,10 +297,16 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       revision: 2,
     });
     await expectSqlState(client, '23514', () =>
-      store.insertCopy(client, route, { ...draft(id(47), 'too long'), location: 'x'.repeat(201) }, context(47)),
+      store.insertCopy(
+        client,
+        route,
+        { ...draft(id(47), 'too long'), location: 'x'.repeat(201) },
+        context(47),
+        storedCopyAcceptance,
+      ),
     );
     await expectSqlState(client, '23514', () =>
-      store.insertCopy(client, route, { ...draft(id(48), 'y'.repeat(1001)) }, context(48)),
+      store.insertCopy(client, route, { ...draft(id(48), 'y'.repeat(1001)) }, context(48), storedCopyAcceptance),
     );
     expect(await store.deleteCopy(client, route, first.id, 2, context(50, later))).toEqual(changed);
     expect(await store.readCopy(client, route, first.id)).toBeNull();
@@ -270,6 +332,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
         route,
         entryDraft(accountId, id(51 + index), states[index]!),
         context(51 + index, stamps[index]),
+        storedProfilePin,
       );
     }
     await store.insertEntry(
@@ -277,6 +340,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
       route,
       entryDraft(otherAccountId, id(51), 'planned'),
       context(90, '2026-10-28T00:00:00.000Z'),
+      storedProfilePin,
     );
 
     const first = await store.pageEntries(client, route, accountId, { after: null, state: null, limit: 2 });
@@ -338,6 +402,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
           note: null,
         },
         context(61 + index, created[index]),
+        storedCopyAcceptance,
       );
     }
     await store.insertCopy(
@@ -355,6 +420,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
         note: null,
       },
       context(70, '2026-10-23T00:00:00.000Z'),
+      storedCopyAcceptance,
     );
 
     const copiesFirst = await store.pageCopies(client, route, accountId, { after: null, limit: 2 });
@@ -398,6 +464,7 @@ const population: Population = {
     return {
       'library.entry': [
         {
+          library_profile_pin: storedProfilePin,
           route: place.route,
           account_id: accountId,
           subject_id: subjectId,
@@ -411,6 +478,7 @@ const population: Population = {
       ],
       'library.copy': [
         {
+          ...storedCopyFields,
           route: place.route,
           copy_id: routed('30000000', place.route, place.ordinal),
           account_id: accountId,
@@ -472,15 +540,15 @@ test('entry write, entry page and copy page touch the same rows and statements a
   try {
     await database.admin.query(
       `INSERT INTO library.entry
-         (route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
-       VALUES ($1, $2, $3, NULL, 'planned', 1, $4, $4, $5)`,
+         (library_profile_pin,route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
+       VALUES (${storedProfilePinSql},$1, $2, $3, NULL, 'planned', 1, $4, $4, $5)`,
       [route, owner, subjectId, time, id(900_010)],
     );
     await database.admin.query(
       `INSERT INTO library.copy
-         (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
+         (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
           created_at, updated_at, transaction_id)
-       VALUES ($1, $2, $3, $4, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6)`,
+       VALUES ('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1, $2, $3, $4, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6)`,
       [route, copyId, owner, subjectId, time, id(900_011)],
     );
 
@@ -500,6 +568,7 @@ test('entry write, entry page and copy page touch the same rows and statements a
             1,
             'paused',
             context(900_100, later),
+            storedProfilePin,
           );
           expect(written).toMatchObject({ accountId: owner, subjectId, state: 'paused', revision: 2 });
           return written;

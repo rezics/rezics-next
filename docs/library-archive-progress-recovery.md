@@ -123,14 +123,8 @@ archive operations and nine Session reads. That twenty is an archive transaction
 for the nested native commands. Each native command still includes its own authorization, target/currentness checks,
 preparation, locks, receipt, source fences, triggers, History/events, serialization, transaction and rollback.
 
-The profile-migration writer fence uses function-scoped `plan_cache_mode = force_custom_plan` in both fresh schema
-and migration installation. Generic pending-pin probes seq-scanned pinned owner Sessions at Native512 despite the
-matching partial index. Custom planning uses current parameter values and adds planning work; it does not guarantee
-an index scan or bounded access. The four pending predicates, owner serialization and migration/Undo fences remain
-unchanged.
-
-Performance must measure the actual admitted writer through the existing whole-caller capture, including nested
-pending probes, examined rows, buffers, locks, retries, planning overhead, full physical/native work and cleanup.
+Measure the whole admitted writer, including nested source probes, examined rows, buffers, locks,
+retries, planning, physical work and cleanup.
 
 A lost acknowledgement before a checkpoint adds one bounded archive reload (`reserve`) and a retry through the same
 native original receipt. Nested native rollback is charged inside that native command; a thrown checkpoint or

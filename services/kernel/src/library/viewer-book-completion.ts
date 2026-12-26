@@ -8,9 +8,8 @@ export function readBookProfilePin(value: unknown): BookProfilePin | null {
   try {
     const pin = decodeLibraryProfilePin(value);
     if (
-      pin?.provenance === 'profile' &&
-      ((pin.acceptingType === 'schema:Book' && pin.profileId === 'book.reading') ||
-        (pin.acceptingType === 'bf:Instance' && pin.profileId === 'book.edition'))
+      (pin.acceptingType === 'schema:Book' && pin.profileId === 'book.reading') ||
+      (pin.acceptingType === 'bf:Instance' && pin.profileId === 'book.edition')
     )
       return pin;
   } catch {

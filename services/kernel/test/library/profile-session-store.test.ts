@@ -81,21 +81,6 @@ test('profile-pinned sessions preserve generic units private provenance and spar
     expect(again.id).not.toBe(session.id);
     expect(await store.pageUnits(c, route, again.id, { after: null, limit: 100 })).toEqual([]);
     for (const row of await store.pageSessions(c, route, id(1), id(2), { after: null, limit: 100 })) publicView(row);
-    const legacy = await store.insertSession(
-      c,
-      route,
-      {
-        id: id(12),
-        accountId: id(1),
-        subjectId: id(2),
-        versionSubjectId: null,
-        mode: 'scalar_amount',
-        unit: 'minute',
-        total: null,
-      },
-      context(84),
-    );
-    expect(await store.readSessionFact(c, route, legacy.id)).toEqual({ session: legacy, pin: null });
     const cursor = await store.insertSession(
       c,
       route,
@@ -128,24 +113,6 @@ test('profile-pinned sessions preserve generic units private provenance and spar
     );
     expect(Number(moved.position)).toBe(150);
     expect((await store.readSessionFact(c, route, cursor.id))?.pin).toEqual(pin);
-    await c.query('SAVEPOINT old_unit');
-    await expect(
-      store.insertSession(
-        c,
-        route,
-        {
-          id: id(14),
-          accountId: id(1),
-          subjectId: id(2),
-          versionSubjectId: null,
-          mode: 'scalar_amount',
-          unit: 'unconfigured',
-          total: null,
-        },
-        context(87),
-      ),
-    ).rejects.toBeInstanceOf(TypeError);
-    await c.query('ROLLBACK TO SAVEPOINT old_unit');
   } finally {
     await c.query('ROLLBACK');
     c.release();

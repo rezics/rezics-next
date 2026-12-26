@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createShelfCreatedAscReader } from '../../src/library/shelf-page-created-asc.ts';
 import type { ShelfQuery } from '../../src/library/shelf-contract.ts';
@@ -29,9 +30,9 @@ function nodes(plan: Node): Node[] {
 async function seed(account: string, start: number, end: number, state: string, type: string, offset = 0) {
   await db.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
+    (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
      type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-    SELECT $1,$2,subject_id,$5,1,stamp,stamp,subject_id,stamp,CASE WHEN n % 2 = 0 THEN stamp ELSE NULL END,
+    SELECT ${storedProfilePinSql},$1,$2,subject_id,$5,1,stamp,stamp,subject_id,stamp,CASE WHEN n % 2 = 0 THEN stamp ELSE NULL END,
       $6,subject_id,1970,1,0
     FROM (SELECT n, ('10000000-0000-7000-8000-7b20'||lpad(to_hex(n+$7::int),8,'0'))::uuid subject_id,
       '2026-10-27'::timestamptz + ((CASE WHEN $7::int > 0 THEN (n-1)%256 ELSE n-1 END)/32+1)*interval '1 microsecond' AS stamp
@@ -74,9 +75,9 @@ test('fixed date reader stays bounded as private populations grow', async () => 
                 if (dimension === 'sessions') {
                   await db.admin.query(
                     `INSERT INTO library.progress_session
-                (route,session_id,account_id,subject_id,mode,unit,state,revision,started_at,transaction_id,
+                (library_profile_pin,route,session_id,account_id,subject_id,mode,unit,state,revision,started_at,transaction_id,
                  completed_unit_count,last_changed_at)
-                SELECT $1,uuid,$2,$3,'scalar_amount','page','active',1,'2026-10-27',uuid,0,'2026-10-27'
+                SELECT ${storedProfilePinSql},$1,uuid,$2,$3,'scalar_amount','page','active',1,'2026-10-27',uuid,0,'2026-10-27'
                 FROM (SELECT ('20000000-0000-7000-8000-6a10'||lpad(to_hex(n),8,'0'))::uuid uuid
                   FROM generate_series($4::int+1,$5::int) n) source`,
                     [route, owner, id(1), previous, scale],

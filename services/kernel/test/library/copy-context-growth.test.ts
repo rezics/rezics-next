@@ -1,3 +1,4 @@
+import { storedCopyFields } from './support/stored-profile.ts';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -71,6 +72,7 @@ test('FULL Copies page growth includes 64/512/4096 unrelated Semantic facts and 
         return {
           'library.copy': [
             {
+              ...storedCopyFields,
               route,
               copy_id: copyId,
               account_id: account,
