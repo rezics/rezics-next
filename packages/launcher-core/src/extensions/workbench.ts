@@ -168,10 +168,23 @@ export class Workbench {
   readonly catalogue: ExtensionCatalogue;
   private readonly registry: ExtensionRegistry;
   private readonly activity: ExtensionActivityLog;
+  private readonly revocationObservers = new Set<() => void>();
   constructor(private readonly ports: Ports) {
-    this.catalogue = new ExtensionCatalogue(ports.catalogUrl, ports.fetcher);
+    this.catalogue = new ExtensionCatalogue(ports.catalogUrl, ports.fetcher, async (release) => {
+      try {
+        await this.registry.revoke(release);
+      } finally {
+        for (const notify of this.revocationObservers) notify();
+        await this.ports.refreshPanels();
+      }
+    });
     this.registry = new ExtensionRegistry(ports.profile, ports.fetcher, this.catalogue);
     this.activity = new ExtensionActivityLog(ports.profile);
+  }
+
+  onRevocation(notify: () => void) {
+    this.revocationObservers.add(notify);
+    return () => this.revocationObservers.delete(notify);
   }
 
   listActivity() {
@@ -278,19 +291,26 @@ export class Workbench {
       const { pending } = await this.registry.withSnapshot(async (state) => {
         const match = (await resolveContributions(state, this.ports.profile, instance)).commands.get(command);
         if (!match) throw new Error('This extension command is unavailable in the current context.');
-        const pending = evaluateProvider(match.contribution.script, {
-          argument,
-          settings: match.owner.settings,
-          ...(instance && {
-            instance: {
-              name: instance.name,
-              kind: instance.kind,
-              ...(instance.minecraft && {
-                minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
+        const pending = this.registry.execute(state, match.owner, match.contribution.game, (signal) =>
+          evaluateProvider(
+            match.contribution.script,
+            {
+              argument,
+              settings: match.owner.settings,
+              ...(instance && {
+                instance: {
+                  name: instance.name,
+                  kind: instance.kind,
+                  ...(instance.minecraft && {
+                    minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
+                  }),
+                },
               }),
             },
-          }),
-        });
+            false,
+            signal,
+          ),
+        );
         return { pending };
       });
       const result = await pending;
@@ -402,8 +422,16 @@ export class Workbench {
     return this.ports.withClosedGame(instanceId, (instance) =>
       this.registry.withSnapshot(async (state) => {
         const access = await this.loaderAccess(state, instance, loader);
-        if (playSignal) access.playSignal = playSignal;
-        return use(access);
+        return this.registry.execute(state, access.owner, access.loader.game, (signal) =>
+          use({
+            ...access,
+            playSignal: playSignal ? AbortSignal.any([signal, playSignal]) : signal,
+            verifyTarget: async () => {
+              await access.verifyTarget?.();
+              signal.throwIfAborted();
+            },
+          }),
+        );
       }),
     );
   }
@@ -462,7 +490,9 @@ export class Workbench {
             );
           });
           try {
-            const { recovery } = await recoverLoader(access, loader);
+            const { recovery } = await this.registry.execute(state, access.owner, access.loader.game, () =>
+              recoverLoader(access, loader),
+            );
             if (!recovery) throw new Error('The receipt disappeared during recovery.');
           } catch {
             throw blocked(

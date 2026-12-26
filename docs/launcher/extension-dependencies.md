@@ -65,6 +65,7 @@ contribution in the dependent package, including its game targets and collection
 | `ready`        | The installed package satisfies this requirement.                                                   |
 | `missing`      | Choose and review a matching package. Check damaged records if you expected it to be installed.     |
 | `disabled`     | Review the provider before enabling it.                                                             |
+| `revoked`      | [Replace the revoked file](extension-trust.md#revoked-files) with a compatible release.             |
 | `incompatible` | Compare the installed version with the requested range. Check dependent impact before replacing it. |
 | `blocked`      | Follow the chain to the provider with an unmet requirement.                                         |
 | `cycle`        | Required packages depend on one another. Install a release that breaks the cycle.                   |

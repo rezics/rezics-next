@@ -22,6 +22,7 @@ export type MarketplaceFilter = { query: string; category: (typeof categories)[n
 export const allExtensions: MarketplaceFilter = { query: '', category: 'All' };
 
 export function extensionStatus(extension: WorkbenchExtension, safeMode: boolean) {
+  if (extension.revocation) return 'Revoked';
   return { disabled: 'Disabled', paused: 'Paused', blocked: 'Blocked', enabled: 'Enabled' }[
     extensionActivation(extension, safeMode)
   ];

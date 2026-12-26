@@ -7,7 +7,7 @@ export type ExtensionDependency = {
 };
 
 export type ResolvedDependency = ExtensionDependency & {
-  status: 'ready' | 'missing' | 'disabled' | 'incompatible' | 'blocked' | 'cycle';
+  status: 'ready' | 'missing' | 'disabled' | 'revoked' | 'incompatible' | 'blocked' | 'cycle';
   installedVersion?: string;
   chain?: string[];
 };
