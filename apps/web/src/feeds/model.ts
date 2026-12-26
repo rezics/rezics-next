@@ -1,4 +1,4 @@
-import { feedEventsBySource, type SidebarSettings } from '@rezics/client';
+import { sourcePreset, feedEventsBySource, type SidebarSettings } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 
 export type FeedDefinition = NonNullable<SidebarSettings['feeds']>[number];
@@ -107,13 +107,7 @@ export function eventLabel(kind: EventKind) {
 
 export function preset(id: SourceKind): FeedDefinition {
   const title = id === 'books' ? m.feeds_book_updates() : id === 'games' ? m.feeds_game_updates() : sourceLabel(id);
-  return {
-    id,
-    title,
-    sources: [id],
-    events: id === 'channels' ? ['posts'] : eventsFor([id]),
-    pinned: id === 'channels' || id === 'realms',
-  };
+  return sourcePreset(id, title);
 }
 
 export function feedLimitReached(settings: SidebarSettings) {

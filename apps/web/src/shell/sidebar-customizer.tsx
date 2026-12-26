@@ -171,7 +171,8 @@ export function SidebarCustomizer({
           <div className="divide-y border-t">
             {draft.sections.map((section, index) => {
               const feed = feeds.get(section.id);
-              const title = feed?.title ?? sectionTitle(section);
+              const title =
+                section.id === 'zones' ? m.sidebar_followed_zones() : (feed?.title ?? sectionTitle(section));
               const kind = subscription(section.id);
               const custom = section.id.startsWith('custom:');
               const favorite = section.id === 'favorites';

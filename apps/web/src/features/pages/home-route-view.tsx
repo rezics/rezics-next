@@ -44,10 +44,10 @@ export function Home() {
   const subject = viewer?.subject;
   const csrf = session.csrfToken;
   const read = useCallback(
-    (input: FeedInput, signal: AbortSignal) =>
+    (input: FeedInput, signal: AbortSignal, focus?: string) =>
       subject && csrf
         ? readPrivateHomePage({
-            data: { locale, viewer: subject, ...input },
+            data: { locale, viewer: subject, ...input, ...(focus && { focus }) },
             headers: { 'X-CSRF-Token': csrf },
             signal,
           })
