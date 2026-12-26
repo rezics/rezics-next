@@ -143,7 +143,18 @@ const reportTarget = t.Object(
   },
   closed,
 );
+const ruleRef = t.Optional(
+  t.Object(
+    {
+      postId: ContentIdSchema,
+      revisionId: ContentIdSchema,
+      blockId: t.String({ minLength: 1, maxLength: 256 }),
+    },
+    closed,
+  ),
+);
 const reportReason = t.Union([
+  t.Literal('realm_rule'),
   t.Literal('off_topic'),
   t.Literal('inappropriate'),
   t.Literal('spam'),
@@ -166,6 +177,7 @@ const reportCreationTarget = t.Object(
 );
 const reportInput = {
   target: reportTarget,
+  ruleRef,
   revisionId: t.Optional(ContentIdSchema),
   manuscript: t.Optional(
     t.Object(
@@ -192,6 +204,14 @@ export const ReportInputSchema = t.Object(
   {
     ...closed,
     allOf: [
+      {
+        if: { properties: { reason: { const: 'realm_rule' } } },
+        then: {
+          required: ['ruleRef'],
+          properties: { target: { properties: { kind: { enum: ['post', 'thread'] } } } },
+        },
+        else: { not: { required: ['ruleRef'] } },
+      },
       {
         if: { properties: { target: { properties: { kind: { const: 'manuscript' } } } } },
         then: { required: ['manuscript', 'revisionId'] },
@@ -225,6 +245,7 @@ const ModeratorReportResponseSchema = t.Object(
           partition: t.Integer({ minimum: 0, maximum: 4095 }),
           target: reportTarget,
           revisionId: nullableId,
+          ruleRef,
           reason: reportReason,
           evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
           reporterId: nullableId,
@@ -246,6 +267,7 @@ const reporterReport = t.Unsafe<ReporterReportView>(
       id: ContentIdSchema,
       target: reportTarget,
       revisionId: nullableId,
+      ruleRef,
       reason: reportReason,
       evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
       reporterId: ContentIdSchema,

@@ -129,6 +129,7 @@ type Prepared = {
   releases: Map<string, Release | null>;
   subjects: { subject: SourceSubject; properties: string[] }[];
   keywordSamples: ReadonlyMap<string, number>;
+  saturated?: true;
 };
 export type SearchSourceRelations = {
   statements: IndexedStatement[];
@@ -1763,6 +1764,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       partition: number | null,
       noActiveStatements: boolean,
       original?: { runtime: NonNullable<Prepared['runtime']>; selected: SelectedStatement[] },
+      indexing = false,
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = original?.runtime ?? (await activeRelease(client));
@@ -1796,6 +1798,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         // A cohort has one original per home. Admit the actual selected keys
         // under each home's limits even when the release names many facets.
         const admitted = properties.slice(0, partition === null ? 1000 : remaining);
+        if (indexing && subjects.length > 1 && admitted.length < properties.length)
+          return { ...prepared, saturated: true };
         if (!admitted.length) continue;
         if (partition !== null) remaining -= admitted.length;
         requests.push({ route: subject.route, subject_id: subject.id, properties: admitted });
@@ -1839,7 +1843,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             counts.set(row.subject_id, count);
             if (count >= 1000) keywordSamples.delete(row.subject_id);
           }
-        } else if (prepared.rows.length >= inputLimit) keywordSamples.clear();
+        } else if (prepared.rows.length >= inputLimit) {
+          if (indexing && subjects.length > 1) return { ...prepared, saturated: true };
+          keywordSamples.clear();
+        }
         for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));

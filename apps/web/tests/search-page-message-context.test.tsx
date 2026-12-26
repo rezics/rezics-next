@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
-import { searchLoaderDeps } from '../src/search/search-params';
+import { discoverySearchHref, searchLoaderDeps } from '../src/search/search-params';
+import { searchUnavailablePage } from '../src/search/search-recovery';
 import { RESOURCE_LANGUAGE_PROPERTY, resourceLanguageRefinement } from '../src/search/language-refinement';
 import type { FacetState } from '../src/search/refinement/request';
 import { SearchInputRecovery } from '../src/search/search-input-recovery';
@@ -391,6 +392,29 @@ test('resource-language refusal, preparation, unavailable and missing-release st
   const missingHtml = renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', data: missing, locale: 'en' }));
   expect(missingHtml).toContain(m.search_resource_language_not_applicable({}, options.en));
   expect(missingHtml).toContain(m.search_resource_language_clear({}, options.en));
+});
+
+test('a closed Book refinement without metadata keeps separate removal links and an exact title search', () => {
+  const plain = searchLoaderDeps({ q: 'Mira', type: 'schema:Book', language: ['ja', 'en'], syntax: 'advanced' });
+  const concept = { scheme: '018f0000-0000-7000-8000-000000000011' };
+  const keyword = (id: string) => ({ statement: { property: 'schema:keywords', in: [id], concept } });
+  const required = keyword('018f0000-0000-7000-8000-000000000021');
+  const excluded = { not: keyword('018f0000-0000-7000-8000-000000000022') };
+  const condition = { and: [required, excluded] };
+  const ranges = { 'schema:wordCount': { unit: '1', gte: 10000 } };
+  const data = searchUnavailablePage({ ...plain, condition, ranges });
+  data.recovery = { status: 'closed' };
+  const panel = window.document.createElement('main');
+  panel.innerHTML = renderToStaticMarkup(
+    createElement(SearchPage, { query: plain.query, locale: 'en', data, standalone: true }),
+  );
+  const action = [...panel.querySelectorAll('a')].find(
+    (link) => link.textContent === m.search_book_remove_filters({}, options.en),
+  );
+  expect(action?.getAttribute('href')).toBe(discoverySearchHref('en', plain));
+  const links = [...panel.querySelectorAll('[data-search-constraints] a')].map((link) => link.getAttribute('href'));
+  for (const rest of [{ condition }, { condition: required, ranges }, { condition: excluded, ranges }])
+    expect(links).toContain(discoverySearchHref('en', { ...plain, ...rest }));
 });
 
 test('selected result kinds keep the released description and language in the header and full Search', () => {

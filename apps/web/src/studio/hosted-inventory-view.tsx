@@ -141,6 +141,9 @@ function BookRow({
                   peers={peers}
                 />
               )}
+              {book.threadId === null && book.openingChanged ? (
+                <span>{manuscriptCopy[locale].pendingOpening}</span>
+              ) : null}
               {section === 'history' ? (
                 <>
                   <span>{m.rw_studio_catalogue({ visibility }, options)}</span>

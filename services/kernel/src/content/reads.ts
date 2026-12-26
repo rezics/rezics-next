@@ -16,6 +16,7 @@ import {
   type RealmSubjectReadContext,
 } from './realm-subject-disclosure-work.ts';
 import { parseStoredDocument, recentCanonicalDocument, serializeDocument } from '@rezics/document';
+import { realmRulesDocumentByteLimit } from '@rezics/document/realm-rules';
 import { isSpdxLicense } from './document.ts';
 import presentationRuleBodies from './community-presentation-rules.sql';
 import { readCommunityPresentations } from './community-presentation.ts';
@@ -4461,9 +4462,11 @@ async function prepareExactPublishedPosts(
   refs: readonly PublicationReference[],
   inputContext: ReadContext,
   includeAuthoring: boolean,
+  attempt?: CommandAttempt,
 ) {
   const context: ReadContext = { ...inputContext };
-  const decisions = await prepareReadDecisions(dependencies.access, {
+  const base = { pool: dependencies.pool, deadline: context.deadline };
+  const prepared = await prepareReadDecisions(dependencies.access, {
     actor: context.actor,
     actions: new Set([
       'thread:read',
@@ -4472,11 +4475,15 @@ async function prepareExactPublishedPosts(
       'realm:read',
       ...(includeAuthoring ? ['post:revise'] : []),
     ]),
-    context: { pool: dependencies.pool, deadline: context.deadline },
+    context: attempt ? commandAccessContext(base, attempt) : base,
+    ...(attempt && { time: attempt.time }),
   });
+  const decisions: ReadDecisions = attempt
+    ? { decide: (client, input) => prepared.decide(client, input, attempt.time) }
+    : prepared;
   const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ...(ref.realmId ? [ref.realmId] : [])]);
-  return (initial?: ReadonlyMap<string, string>, includeIntroductions = false) =>
-    batchSnapshot(dependencies, ids, context, async (client, anchors) => {
+  return (initial?: ReadonlyMap<string, string>, includeIntroductions = false, snapshotClient?: AccessClient) => {
+    const inspect = async (client: AccessClient, anchors: ReadonlyMap<number, Partition>) => {
       const posts = new Map<string, Row>();
       let pending = [...new Set(refs.map((ref) => ref.postId))];
       // Existing ordinary ancestry bound: selected post plus at most 32 parents.
@@ -4733,7 +4740,9 @@ async function prepareExactPublishedPosts(
             )
           : [],
       };
-    });
+    };
+    return batchSnapshot(dependencies, ids, context, inspect, snapshotClient);
+  };
 }
 
 type IntroductionPost = Pick<
@@ -4785,6 +4794,38 @@ export async function prepareSubjectIntroductions(
   };
 }
 
+function publishedRulesBody(
+  row: (typeof presentationRuleBodies)['~reylo']['element'],
+): import('./community-presentation-rules.ts').PresentedRules | null {
+  if (!row.body || !row.body_sha256) return null;
+  const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
+  if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
+  const canonical = serializeDocument(body);
+  const digest = createHash('sha256').update(canonical).digest('hex');
+  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
+    return null;
+  return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
+}
+
+/** Reuse the exact publication reader. The writer owns its final source, ancestry and Access observation. */
+export async function preparePublishedRulesForReport(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  reference: import('./community-presentation-rules.ts').RulesReference & { realmId: string },
+  context: ReadContext,
+  attempt: CommandAttempt,
+) {
+  const ref = { postId: reference.postId, revisionId: reference.revisionId, realmId: reference.realmId };
+  const round = await prepareExactPublishedPosts(dependencies, [ref], context, false, attempt);
+  const { value: initial } = await round();
+  if (!initial.passed.has(publicationKey(ref))) return null;
+  return async (client: AccessClient) => {
+    const { value: final } = await round(initial.passed, false, client);
+    const row = final.clientBodies[0];
+    if (!row || row.post_id !== ref.postId || row.revision_id !== ref.revisionId) return null;
+    return publishedRulesBody(row);
+  };
+}
+
 async function readExactPublishedRulesInternal(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
   inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
@@ -4803,23 +4844,13 @@ async function readExactPublishedRulesInternal(
   const final = await round(initial.value.passed);
   const output = new Map<string, import('./community-presentation-rules.ts').PresentedRules>();
   for (const row of final.value.clientBodies) {
-    if (!row.body || !row.body_sha256) continue;
-    const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
-    if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) continue;
-    const canonical = serializeDocument(body);
-    const digest = createHash('sha256').update(canonical).digest('hex');
-    if (Buffer.byteLength(canonical) > 65536 || digest !== Buffer.from(row.body_sha256).toString('hex')) continue;
+    const rules = publishedRulesBody(row);
+    if (!rules) continue;
     for (const ref of refs) {
       if (ref.postId !== row.post_id || ref.revisionId !== row.revision_id) continue;
       const key = `${ref.realmId}/${ref.postId}/${ref.revisionId}`;
       if (initial.value.passed.has(key) && initial.value.passed.get(key) === final.value.passed.get(key))
-        output.set(key, {
-          postId: row.post_id,
-          revisionId: row.revision_id,
-          body,
-          licence: row.licence,
-          sha256: digest,
-        });
+        output.set(key, rules);
     }
   }
   const authoring = new Map<string, ExactPublishedRulesAuthoringObservation>();

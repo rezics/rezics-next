@@ -1,4 +1,4 @@
-import { installDomGlobals } from './support/dom-globals.ts';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createContext, createElement } from 'react';
 import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
@@ -6,12 +6,14 @@ import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
 test('assign and unassign label search keeps raw drafts, validates normalized prefixes and retires stale choices', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library' });
-  const restoreDomGlobals = installDomGlobals({
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    IS_REACT_ACT_ENVIRONMENT: true,
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
   });
 
   let viewer = 'owner';
@@ -38,8 +40,10 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     provenance: { viewer: requestViewer, query, cursor: undefined },
   });
 
-  mock.module('../src/kernel/exposure', () => ({ useOperation: () => exposed }));
-  mock.module('../src/session/query', () => ({ useSession: () => ({ state: 'signed-in', subject: viewer }) }));
+  mock.module('../src/library/application', () => ({
+    useOperation: () => exposed,
+    useSession: () => ({ state: 'signed-in', subject: viewer }),
+  }));
   mock.module('../src/library/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
   mock.module('../src/library/labels-actions', () => ({
     readSubjectLabelPage: ({ data }: { data: { query: string; cursor?: string } }) => {
@@ -59,8 +63,8 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const controls = {
-    get selected() {
-      return selected;
+    get labelTargets() {
+      return selected.map((subjectId) => ({ subjectId, title: subjectId }));
     },
     get labelWriteAdmitted() {
       return exposed;
@@ -88,11 +92,11 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     );
   const settle = async () => act(async () => new Promise((resolve) => setTimeout(resolve, 280)));
   const edit = async (value: string) => {
-    const input = host.querySelector('input')!;
+    const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[autocomplete="off"]')!;
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
     setter.call(input, value);
-    await act(async () => input.dispatchEvent(new window.Event('input', { bubbles: true })));
-    return host.querySelector('input')!;
+    await act(async () => input.dispatchEvent(new Event('input', { bubbles: true })));
+    return document.querySelector<HTMLInputElement>('[role="dialog"] input[autocomplete="off"]')!;
   };
   const open = async () => {
     await act(async () =>
@@ -119,16 +123,23 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
       expect(reads.at(-1)).toEqual({ query: 'é x' });
       expect(input.value).toBe(raw);
 
+      expect(window.document.querySelector('[role="dialog"] input[type="radio"]')?.getAttribute('aria-label')).toBe(
+        'é x',
+      );
       await act(async () =>
-        host.querySelector('[role="checkbox"]')!.dispatchEvent(new window.MouseEvent('click', { bubbles: true })),
+        window.document
+          .querySelector('[role="dialog"] input[type="radio"]')!
+          .dispatchEvent(new window.MouseEvent('click', { bubbles: true })),
       );
       const beforeInvalid = reads.length;
       for (const invalid of ['😀'.repeat(101), 'has\u0001control', 'lone\ud800surrogate']) {
         const draft = await edit(invalid);
         expect(draft.value).toBe(invalid);
         correction(draft);
-        expect(host.querySelector('[role="checkbox"]')).toBeNull();
-        expect((Array.from(host.querySelectorAll('button')).at(-1) as HTMLButtonElement).disabled).toBe(true);
+        expect(window.document.querySelector('[role="dialog"] input[type="radio"]')).toBeNull();
+        expect(
+          (Array.from(window.document.querySelectorAll('[role="dialog"] button')).at(-1) as HTMLButtonElement).disabled,
+        ).toBe(true);
       }
       await settle();
       expect(reads).toHaveLength(beforeInvalid);
@@ -155,15 +166,15 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     await settle();
     expect(pending.map(({ query }) => query)).toEqual(['earlier', 'current']);
     await act(async () => pending[0]!.resolve(page('earlier', 'owner')));
-    expect(host.textContent).not.toContain('earlier');
+    expect(window.document.body.textContent).not.toContain('earlier');
     await act(async () => pending[1]!.resolve(page('current', 'owner')));
-    expect(host.textContent).toContain('current');
+    expect(window.document.body.textContent).toContain('current');
 
     await act(async () => {
       selected = ['subject-b'];
       render();
     });
-    expect(host.querySelector('[role="checkbox"]')).toBeNull();
+    expect(window.document.querySelector('[role="dialog"] input[type="radio"]')).toBeNull();
     expect(assignments).toHaveLength(0);
 
     await edit('retire-viewer');
@@ -171,7 +182,7 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     viewer = 'other';
     await act(async () => render());
     await act(async () => pending.at(-1)!.resolve(page('retire-viewer', 'owner')));
-    expect(host.textContent).not.toContain('retire-viewer');
+    expect(window.document.body.textContent).not.toContain('retire-viewer');
 
     await edit('retire-exposure');
     viewer = 'other';

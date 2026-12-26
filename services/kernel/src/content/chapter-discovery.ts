@@ -4,7 +4,7 @@ import { routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import { InvalidHostedStructureError, type HostedDependencies } from './hosted-chapters-model.ts';
 import { resolveHostedOccurrenceMetadata } from './hosted-chapters-reads.ts';
-import { hasHostedReadingSubjectAssociation, hostedSubjectCandidate } from './hosted-reading-association.ts';
+import { readHostedReadingSubjectAssociation } from './hosted-reading-association.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError } from './reads.ts';
 
@@ -50,13 +50,16 @@ export function chapterSelection(href: string, publication: Publication) {
   return { occurrence, post, document, revision, digest, language };
 }
 
-export async function publicationAvailable(reader: Reader, scope: Publication) {
-  const current = await hostedSubjectCandidate(reader, reader.subject, scope.catalogueId, reader);
-  return (
-    current?.publication_id === scope.revisionId &&
-    current.source_revision_id === scope.sourceRevisionId &&
-    hasHostedReadingSubjectAssociation(reader, reader.actor, reader.subject, scope.catalogueId, reader.deadline)
+export async function prepareChapterPublication(reader: Reader, scope: Publication) {
+  const current = await readHostedReadingSubjectAssociation(
+    reader,
+    reader.actor,
+    reader.subject,
+    scope.catalogueId,
+    reader.deadline,
   );
+  if (current?.publicationId !== scope.revisionId || current.sourceRevisionId !== scope.sourceRevisionId) return null;
+  return { verify: current.verify };
 }
 
 export async function publishedChapter(reader: Reader, scope: Publication, href: string) {

@@ -21,7 +21,11 @@ export async function currentNativeIdentitySourceImages(
   if (!rows.length) return new Set();
   const input = JSON.stringify(rows);
   if (work) work.statements++;
-  const found = await tx.query<{ original: string }>(nativeImages.sql, [partition, input]);
+  const found = await tx.query<{ original: string }>({
+    name: 'semantic_bootstrap_native_images',
+    text: nativeImages.sql,
+    values: [partition, input],
+  });
   if (work) {
     work.points += found.rows.length;
     work.bytes += Buffer.byteLength(input) + Buffer.byteLength(JSON.stringify(found.rows));

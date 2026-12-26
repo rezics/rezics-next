@@ -1,7 +1,7 @@
 # Subject catalogue discovery
 
 A Subject lists a Book when its opening is public to the reader and its current release contains at least
-one placement. An original Book uses its opening manuscript's Subject references. Its chapter drafts,
+one placement. An original Book uses the Subject references on its published opening revision. Its chapter drafts,
 language alternatives and reused Posts cannot add it to a Subject. A Post catalogue keeps its Thread's
 projected Subject associations and its own same-route Subject references.
 
@@ -19,12 +19,13 @@ No chapter bytes or private working titles accompany discovery.
 
 ## Finding candidates
 
-A visibility decision creates a new opening revision containing the same Subject references.
-The visibility event names that revision. The Content worker reads its references by exact key, releases the
-Book connection and updates the affected Subject homes, one command per partition. A locator holds only the
-Subject and catalogue identities, an active flag and a source watermark. An older delivery cannot undo a
-withdrawal, even if the withdrawal arrives first. A later private edit cannot supply the references for a
-delayed publication event.
+A private opening save leaves discovery unchanged. Each visibility event identifies the new revision and
+the previous published revision, if any. The Content worker reads the references from both public revisions
+by exact key. A withdrawal uses only the previous published revision, even when the author kept a pending
+draft. The worker releases the Book connection and updates the affected Subject homes, one command per
+partition. It marks the new public references active and the removed ones inactive. Each locator holds
+only the Subject and catalogue identities, an active flag and a source watermark. An older delivery cannot
+restore a removed reference, even when a switch or withdrawal arrives first.
 
 Direct Post references freeze when the first publication pointer is installed. That transaction indexes
 the same-route references by Subject and Thread. The existing Subject Thread projection covers other
@@ -46,7 +47,9 @@ document bodies. Stale references, drafts, withdrawals, erasure, takedowns and c
 the item. Dependency failures propagate.
 
 A new Library selection checks the same current association. A known original Book can be checked directly
-against its live public opening while a discovery locator is still in transit. Library owns the position.
+against its live public opening while a discovery locator is still in transit. The exact chapter read
+must retain the opening revision that admitted the selection. Current chapter lookup confirms the Subject
+and current publication together. Library owns the position.
 Content receives the exact catalogue, publication, occurrence, optional body language, source ID, revision
 and digest. The source is either a Post ID or a chapter document ID in this Book. Opening documents cannot
 serve as chapters.

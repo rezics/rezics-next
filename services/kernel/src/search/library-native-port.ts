@@ -27,7 +27,7 @@ type LibraryPublicationAdmissionApi = Pick<
 >;
 type LibraryCollectionDiscoveryApi = Pick<
   typeof import('../library/collection-discovery-summaries.ts'),
-  'readPublicCollectionDiscoverySummaries'
+  'readPublicCollectionDiscoverySummaries' | 'readCollectionDiscoverySelection'
 >;
 
 export type SearchLibraryNativePort = Readonly<

@@ -97,8 +97,10 @@ author, editor or reader alone cannot claim ownership.
 
 Return `viewer`, `scope` and either `item` or `items` with `nextCursor`. Each catalogue has its
 source creation time, ID, structure head and nullable publication ID. For manuscripts add
-`threadId: null`, opening `documentRevisionId`, visibility and title. For Posts add Thread,
-Post revision and visibility. Only a Thread opening can supply a title, capped at 512 characters.
+`threadId: null`, visibility and the working opening's `documentRevisionId` and title. A published
+original also supplies [`publishedRevisionId` and `openingChanged`](manuscript.md#selecting-the-document).
+For Posts add Thread, Post revision and visibility. Only a Thread opening can supply a title,
+capped at 512 characters.
 Withhold all identifiers for a changed, concealed, erased or uneditable source. Exact lookup
 returns 404. Dependency errors propagate.
 

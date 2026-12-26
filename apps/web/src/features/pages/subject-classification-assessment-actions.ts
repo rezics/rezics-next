@@ -48,6 +48,10 @@ export async function loadClassificationAssessment(
   identity: ClassificationAssociationIdentity,
   expectedReader?: string | null,
 ): Promise<ClassificationAssessmentRead> {
+  if (expectedReader === null) {
+    const aggregate = await readClassificationAggregate(client, identity);
+    return { reader: null, identity, own: { kind: 'signed-out' }, aggregate: aggregate.outcome, cost: aggregate.cost };
+  }
   const own = await readClassificationOwnBallot(client, request, env, identity, expectedReader);
   const authorization = viewerCredential(request) ?? undefined;
   const aggregate = await readClassificationAggregate(client, identity, authorization);

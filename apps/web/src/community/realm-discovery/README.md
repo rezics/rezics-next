@@ -17,6 +17,14 @@ resource actions. Image credits belong on [About](../realm-page-lifetime.md#publ
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
 waiting. A sparse page can continue. Closure removes every row.
 
+Show the public address beside the linked name, for example `Reading group r/fox-west`. When names repeat and
+a row has no address, show a short ID. Expand colliding fragments to the full UUID. Compare only
+the supplied rows, with no extra reads. Keep UUID links even for named Realms. On opening a Realm,
+confirm the active address for this reader or show the full ID. Carry that identity through
+[discussion entry and return](../../threads/authoring.md#new-thread-destination-and-community-rules).
+The [reading groups](../../stories/realms/readers-across-languages/reading-groups.stories.tsx)
+cover both collisions and a change in posting access.
+
 The directory keeps the latest continued window or selected row for each ranking in this tab. Back after
 a sort change or a repeated trip through Forward reads the current rows at the saved cursor. Only the
 same history entry, address, session and reader may reuse the position. Focus the selected Realm if still

@@ -99,6 +99,7 @@ import {
 } from './indices.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import { assertCompleteSearch } from './complete-search.ts';
+import { DiscoveryVersionCollision } from './write-actions.ts';
 import reconcile from './reconcile.sql';
 import freshness from './freshness.sql';
 import lockRebuild from './rebuild-lock.sql';
@@ -981,7 +982,7 @@ async function allocateDiscoveryTurn(
       await client.query(
         `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
         SELECT partition_no,$1,CASE WHEN position=0 THEN NULL ELSE epoch END,position
-        FROM core.partition ON CONFLICT DO NOTHING`,
+        FROM core.partition ORDER BY partition_no ON CONFLICT DO NOTHING`,
         [consumer],
       );
       await client.query('COMMIT');
@@ -1324,6 +1325,13 @@ async function populationPage(
   return false;
 }
 
+export class DiscoveryCensusError extends SearchUnavailableError {
+  constructor(readonly partition: number) {
+    super('Indexed current Subjects exceed the native census. Check search subject-census before rebuilding.');
+    this.name = 'DiscoveryCensusError';
+  }
+}
+
 /** Validate every indexed identity against current owner truth, not just equal generation counts. */
 async function reconcileDiscoveryPage(
   pool: Pool,
@@ -1468,6 +1476,9 @@ async function reconcileDiscoveryPage(
     exhausted = hits.length < 100;
   if (!stable) return false;
   if (exhausted && total !== BigInt(census.count)) {
+    // Replaying an already complete owner cannot remove a current, correctly keyed Subject.
+    // Keep its frontier unproved until the owner repairs the count or its native position moves.
+    if (row.owner === 'semantic' && total > BigInt(census.count)) throw new DiscoveryCensusError(partition);
     // A missing identity has no engine key to repair. Rewalk only this native owner/partition.
     await withSearchConnection(pool, async (client) => {
       await client.query('BEGIN');
@@ -3077,6 +3088,7 @@ async function advanceDiscoveryTurn(
         ...options,
         target,
         metadataProducers: populationPageProducers(metadataProducers, populations),
+        ...(phase === 'populating' && { population: true as const }),
       });
       let retiring: Promise<void> | undefined;
       let deferredReview: DiscoveryProducerCoverageError | undefined;
@@ -3107,6 +3119,9 @@ async function advanceDiscoveryTurn(
         await retireDiscoveryCapability(pool, target);
         return 'retiring';
       }
+      // Do not start another wave near the maintenance deadline. Each drained wave
+      // owns a durable checkpoint and the supervisor can resume the next one.
+      const yieldAt = Math.min(Date.now() + SEARCH_TURN_MS / 2, (options.deadline ?? Infinity) - 1_000);
       const results = await mapBounded(
         populations.filter((row) => !settled.has(row)).slice(0, DISCOVERY_POPULATIONS_PER_ADVANCE),
         Math.min(DISCOVERY_POPULATION_CONCURRENCY, Math.max(1, (pool.options.max ?? 10) - 1)),
@@ -3154,7 +3169,13 @@ async function advanceDiscoveryTurn(
                 reviewInvalidationPending = true;
                 return false;
               }
-              if (!(error instanceof DiscoveryPhysicalTargetChangedError)) throw error;
+              // Exact external versions cannot overwrite a different body. Rebuild the
+              // candidate on a fresh allocation, leaving any active predecessor alone.
+              if (
+                !(error instanceof DiscoveryPhysicalTargetChangedError) &&
+                !(error instanceof DiscoveryVersionCollision)
+              )
+                throw error;
               retiring ??= retireDiscoveryCapability(pool, target);
               await retiring;
               return true;
@@ -3168,7 +3189,7 @@ async function advanceDiscoveryTurn(
             }
           };
         },
-        (retired) => retired,
+        (retired) => retired || Date.now() >= yieldAt,
       );
       if (results.includes(true)) return 'retiring';
       if (deferredReview) throw deferredReview;

@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { fromMarkdown, type DocumentSnapshot } from '@rezics/document';
+import { realmRuleSections } from '@rezics/document/realm-rules';
 import { act } from 'react';
 import type {
   RealmAppearanceAdapter,
@@ -14,7 +15,7 @@ import type {
 } from '../src/community/realm-rules-authoring/contract';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const body = fromPlainText('Read the opening post before replying.');
+const body = fromMarkdown('## Read first\n\nRead the opening post before replying.', 'text');
 const opening = { postId: id(7), revisionId: id(8) };
 const absent = { state: 'none' as const, value: null };
 const snapshot: RealmAppearanceSnapshot = {
@@ -131,7 +132,10 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
     },
     select: async (choice) => {
       selections.push(choice);
-      return { kind: 'rules', rules: { ...opening, title: 'Realm rules', summary: 'Rules summary.' } };
+      return {
+        kind: 'rules',
+        rules: { ...opening, title: 'Realm rules', summary: '', sections: realmRuleSections(body) },
+      };
     },
     change: async (command) => {
       saved.push(command);
@@ -195,9 +199,11 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
         idempotencyKey: id(4),
       },
     ]);
+    expect(host.textContent).toContain(m.realm_rules_report_choices({ count: 1 }));
     expect(selections).toEqual([]);
     expect(saved).toEqual([]);
     await click(m.realm_rules_authoring_attach());
+    expect(host.textContent).not.toContain(m.realm_rules_authoring_review());
     expect(selections).toEqual([{ kind: 'rules', realmId: snapshot.realmId, ...opening }]);
     expect(saved).toEqual([
       {

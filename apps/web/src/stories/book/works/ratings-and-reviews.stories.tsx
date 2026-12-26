@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { env } from '../../../../.storybook/cloudflare-workers';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
-import { bookReviewTitles } from '../../../kernel/fake/book-showcase';
+import { bookReviewTitles, translationQuestion } from '../../../kernel/fake/book-showcase';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { reviewQuestions } from '../../../kernel/fake/ratings';
 import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
@@ -248,6 +249,98 @@ export const RateBook: Story = {
     await userEvent.click(next.editor.getByRole('button', { name: m.subject_rating_control_clear() }));
     await waitFor(() => expect(next.trigger).toHaveFocus());
     await expectRating(m.subject_book_rate_label());
+  },
+};
+
+function translationSource() {
+  const settings = env as { WORK_RATING_SOURCES?: string };
+  const previous = settings.WORK_RATING_SOURCES;
+  settings.WORK_RATING_SOURCES = JSON.stringify({
+    questions: { [translationQuestion.realmId]: translationQuestion.id },
+  });
+  return () => {
+    if (previous === undefined) delete settings.WORK_RATING_SOURCES;
+    else settings.WORK_RATING_SOURCES = previous;
+  };
+}
+
+export const TranslationRating: Story = {
+  name: 'A translation question alongside the overall rating',
+  beforeEach: translationSource,
+  render: () => <BookStory state="translation" />,
+  play: async (context) => {
+    await bookReady(context);
+    const question = await within(context.canvasElement).findByRole('heading', { name: translationQuestion.label });
+    question.scrollIntoView({ block: 'center', behavior: 'instant' });
+  },
+};
+
+async function openTranslation(context: { canvasElement: HTMLElement }) {
+  const { canvasElement } = context;
+  const trigger = await within(canvasElement).findByRole('button', {
+    name: (name) => name.includes(translationQuestion.label),
+  });
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+    name: translationQuestion.label,
+  });
+  const editor = within(dialog);
+  await editor.findByRole('radio', { name: '0' });
+  return { trigger, editor };
+}
+
+export const TranslationAnswer: Story = {
+  name: 'Interaction · save, edit and clear the translation without replacing the work rating',
+  tags: ['!dev', 'interaction'],
+  beforeEach: translationSource,
+  render: () => <BookStory state="translation" />,
+  play: async (context) => {
+    await bookReady(context);
+    const saved = bookRatingText(8.5, getLocale());
+    await coverActions(context).findByText(saved);
+    const { trigger, editor } = await openTranslation(context);
+    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+    const save = async (dialog: typeof editor, score: number) => {
+      await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await expect(trigger).toHaveTextContent(`${score} / 4`);
+      await expect(coverActions(context).getByText(saved)).toBeVisible();
+    };
+    editor.getByRole('radio', { name: '3' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(editor.getByRole('radio', { name: '4' })).toBeChecked();
+    await save(editor, 4);
+    const edit = await openTranslation(context);
+    await expect(edit.editor.getByRole('radio', { name: '4' })).toBeChecked();
+    await userEvent.click(edit.editor.getByText('0'));
+    await save(edit.editor, 0);
+    const clear = await openTranslation(context);
+    await userEvent.click(clear.editor.getByRole('button', { name: m.subject_rating_control_clear() }));
+    await expect(clear.editor.getByText(/0 \/ 4/)).toBeVisible();
+    await userEvent.click(clear.editor.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(trigger).toHaveTextContent(m.work_rating_answer());
+    await visit(context, 'editions');
+    await visit(context, 'overview');
+    await expect(await coverActions(context).findByText(saved)).toBeVisible();
+    const fresh = await openTranslation(context);
+    await expect(fresh.editor.queryByRole('radio', { checked: true })).toBeNull();
+  },
+};
+
+export const InterruptedTranslationRating: Story = {
+  name: 'A translation rating with a lost acknowledgement',
+  beforeEach: translationSource,
+  render: () => <BookStory state="translation-uncertain" />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openTranslation(context);
+    await userEvent.click(editor.getByText('0'));
+    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
+    await userEvent.click(await editor.findByRole('button', { name: m.subject_rating_control_read_current() }));
+    await expect(await editor.findByText(m.subject_rating_control_read_separate())).toBeVisible();
+    await expect(editor.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
 };
 

@@ -196,6 +196,11 @@ export function ExactRevisionView({
                           renderMenu: (items: MenuEntry[]) => (
                             <ResourceMoreActions
                               target={{ kind: 'post', id: identity.postId }}
+                              ruleSource={
+                                page.thread.placeId
+                                  ? { kind: 'place', id: page.thread.placeId }
+                                  : { kind: 'thread', id: page.thread.id }
+                              }
                               revisionId={identity.revisionId}
                               verification={verification}
                               showCopyLink={false}

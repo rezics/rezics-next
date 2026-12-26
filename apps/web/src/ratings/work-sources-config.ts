@@ -1,4 +1,5 @@
 import { GLOBAL, QUESTION } from './question-ids';
+import type { RatingQuestion } from './question-contract';
 
 export type WorkRatingAssignments = { press?: Record<string, unknown>; questions?: Record<string, unknown> };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,4 +23,25 @@ export function primaryWorkQuestion(assignments: WorkRatingAssignments, realmId:
   const assigned = assignments.questions?.[realmId];
   if (assigned === undefined) return QUESTION;
   return typeof assigned === 'string' && uuid.test(assigned) ? assigned : null;
+}
+
+/** Realm authoring uses literal integer units, even for a scale that resembles the standard one. */
+export function activeWorkQuestion(question: RatingQuestion, realmId: string) {
+  const { min, max, displayStep } = question.scale;
+  return (
+    question.id !== QUESTION &&
+    question.grain === 'work' &&
+    question.realmId === realmId &&
+    !!question.label.trim() &&
+    (question.meaning === undefined || (typeof question.meaning === 'string' && !!question.meaning.trim())) &&
+    question.lifecycle?.state === 'active' &&
+    Number.isSafeInteger(question.lifecycle.revision) &&
+    question.lifecycle.revision > 0 &&
+    min >= 0 &&
+    max <= 20 &&
+    min < max &&
+    displayStep > 0 &&
+    [min, max, displayStep].every(Number.isSafeInteger) &&
+    (max - min) % displayStep === 0
+  );
 }

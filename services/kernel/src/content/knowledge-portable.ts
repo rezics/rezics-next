@@ -42,6 +42,17 @@ export const KnowledgeReferenceSchema = t.Object(
     target: t.Union([
       t.Null(),
       t.Object({ kind: t.Literal('subject'), subjectId: uuid }, closed),
+      t.Object(
+        {
+          kind: t.Literal('fact'),
+          subjectId: uuid,
+          property: t.String({ maxLength: 256, pattern: '^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$' }),
+          statementId: uuid,
+          revision: t.Integer({ minimum: 1, maximum: 2147483647 }),
+          release: t.String({ pattern: '^sha256:[0-9a-f]{64}$' }),
+        },
+        closed,
+      ),
       t.Object({ kind: t.Literal('document'), documentId: uuid }, closed),
       t.Object(
         {

@@ -14,6 +14,8 @@ import {
   type ReceivedEntryReadSource,
   type ReceivedEntryVisit,
 } from './current';
+import type { OpenShelfChapter } from '../shelf-return';
+import { EntryChapters } from './chapters';
 import { ReceivedEntryReader } from './view';
 
 type Reading = { visit: ReceivedEntryVisit; row: ShelfRow };
@@ -141,6 +143,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     }
     const visit = captureReceivedEntryVisit(latest.current, row);
     if (!visit) return;
+    if (active) active.visit.active = false;
     focusOrigin.current = { visit, entry, element: opener };
     readingRef.current = { visit, row };
     setReading({ visit, row });
@@ -213,9 +216,18 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     shelf,
     trigger,
     menu,
-    surface:
+    surface: (openChapter: OpenShelfChapter) =>
       active && activeRow ? (
         <ReceivedEntryReader
+          key={focusRequest}
+          chapters={
+            <EntryChapters
+              row={activeRow}
+              locale={currentSource.locale as Locale}
+              isCurrent={() => visitCurrent(active.visit)}
+              openChapter={openChapter}
+            />
+          }
           id={readerId}
           headingRef={heading}
           row={activeRow}

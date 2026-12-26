@@ -95,6 +95,7 @@ import {
   type BookRankWait,
   type ObserveBookRank,
   type PublicFilterCaptureWitness,
+  type TitleWorkCandidates,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
 import { routeOf } from '../route/route.ts';
@@ -1661,6 +1662,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     roleClient?: PoolClient;
     finalPrefix?: { execution: string; consumed: number };
     ownerFinals: (() => Promise<void>)[];
+    titleWorkCandidates?: TitleWorkCandidates;
     failed: boolean;
     finished: boolean;
     disposed: boolean;
@@ -2985,11 +2987,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     rankedBook = false,
     keywordPruning?: BookKeywordPruning,
     fixedDiscoveryPit = false,
+    titleWorks?: readonly string[],
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
-    const retain = async (pit: string) => {
-      const retained = m.take(await custody.retainPit({ use, queried: current, pit }, context));
+    const originalPit = q.snapshot.pit;
+    const retain = async (next: string) => {
+      // A membership probe cannot advance or replace the ranked execution's locator.
+      if (titleWorks) {
+        if (next !== originalPit) throw new ConsumerFailure('observation_lost');
+        return;
+      }
+      const retained = m.take(await custody.retainPit({ use, queried: current, pit: next }, context));
       if (retained.status !== 'retained') throw new ConsumerFailure('observation_lost');
       current = retained.queried;
       own(current, context, m);
@@ -3015,7 +3024,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         'POST',
         '/_search',
         {
-          query: keywordPruning ? pruneBookKeywordCandidates(compiled.query, keywordPruning.keyword) : compiled.query,
+          query: titleWorks
+            ? {
+                bool: {
+                  must: compiled.query,
+                  filter: [{ term: { owner: 'semantic' } }, { terms: { id: titleWorks } }],
+                },
+              }
+            : keywordPruning
+              ? pruneBookKeywordCandidates(compiled.query, keywordPruning.keyword)
+              : compiled.query,
           ...(compiled.matchEvidence ? { highlight: compiled.matchEvidence.highlight } : {}),
           _source: plan.sort === 'name' ? DISCOVERY_NAME_ROW_SOURCE_FIELDS : DISCOVERY_ROW_SOURCE_FIELDS,
           pit: { id: q.snapshot.pit },
@@ -3038,8 +3056,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // A search of this single local reader cannot create a replacement context. Recording an
       // unexpected spelling as an independent successor could delete a sibling's live PIT.
       if (
-        fixedDiscoveryPit &&
-        (!record(body) || body.pit_id !== q.snapshot.pit || !record(body._shards) || body._shards.total !== 1)
+        (fixedDiscoveryPit || titleWorks) &&
+        (!record(body) ||
+          body.pit_id !== originalPit ||
+          (fixedDiscoveryPit && (!record(body._shards) || body._shards.total !== 1)))
       )
         throw new ConsumerFailure('observation_lost');
       // FINAL rechecks the exact Book observation and live page reference.
@@ -3113,10 +3133,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return { queried: q, raw, exhausted: raw.length < size, total: undefined };
     }
     if (plan.sort === 'rating') throw new ConsumerFailure('dependency_unavailable');
+    const originalFilter =
+      titleWorks &&
+      (plan.filter ??
+        (plan.filterDocument && compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query));
     const executed = await queryPublicFilterConsumerPit(
       m.native,
       q,
-      { ...plan, sort: plan.sort, size, ...(after === undefined ? {} : { after }) },
+      {
+        ...plan,
+        sort: plan.sort,
+        size,
+        ...(after === undefined ? {} : { after }),
+        ...(titleWorks && {
+          filter: { bool: { filter: [{ ids: { values: titleWorks } }, ...(originalFilter ? [originalFilter] : [])] } },
+        }),
+      },
       context,
       retain,
       servingPage,
@@ -5520,6 +5552,101 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       m.cost.outputSlots += positions.length;
       m.check();
+      // This read borrows the current page's lease and meter. It never creates a child, changes
+      // an ordinal or counts the probes as results. Every nomination still needs current disclosure.
+      if (
+        page &&
+        !('purpose' in plan) &&
+        plan.text &&
+        plan.sort === 'relevance' &&
+        (!plan.after || q.snapshot.kind === 'prepared')
+      ) {
+        page.titleWorkCandidates = async (ids) => {
+          if (ids.length < 1 || ids.length > positions.length || new Set(ids).size !== ids.length)
+            throw new ConsumerFailure('observation_lost');
+          for (const id of ids) subjectPartition(id);
+          const examined = new Set(
+            raw.map((hit) => ('key' in hit ? (hit.key.owner === 'semantic' ? hit.key.id : undefined) : hit.id)),
+          );
+          const outside = ids.filter((id) => !examined.has(id));
+          if (!outside.length) return [];
+          const requested = new Set(outside);
+          let candidates: RetainedWindow['raw'];
+          if (q.snapshot.kind === 'pit') {
+            const result = await nativeBatch(
+              q,
+              plan,
+              outside.length,
+              undefined,
+              activeUse,
+              m,
+              context,
+              true,
+              false,
+              undefined,
+              work.fixedDiscoveryPit,
+              outside,
+            );
+            candidates = result.raw;
+          } else if (work.prepared) {
+            candidates = work.prepared.filter((hit) =>
+              'key' in hit ? hit.key.owner === 'semantic' && requested.has(hit.key.id) : requested.has(hit.id),
+            );
+          } else {
+            const found = m.take(
+              await custody.readPreparedWindow(
+                { queried: q, use: activeUse, afterOutputOrdinal: 0, size: outside.length, titleWorks: outside },
+                context,
+              ),
+            );
+            if (found.status !== 'ready') throw new ConsumerFailure('observation_lost');
+            candidates = found.hits as RetainedWindow['raw'];
+          }
+          for (const hit of candidates) {
+            const discovery = 'key' in hit;
+            if (
+              hit.index !== target ||
+              discovery !== mixed ||
+              (discovery && hit.key.owner !== 'semantic') ||
+              !requested.delete(discovery ? hit.key.id : hit.id)
+            )
+              throw new ConsumerFailure('observation_lost');
+          }
+          m.cost.rows += candidates.length;
+          m.check();
+          // Out-of-window parents do not occur in the ranked child's own rows. Require a current
+          // terminal mapping for each nomination and check the accepted identities again at FINAL.
+          const identities = config.source.readPublicFilterSubjectIdentities;
+          if (!identities || !candidates.length) return [];
+          const current = async (rows: RetainedWindow['raw']) => {
+            const subjects = rows.map((row) => ('key' in row ? row.key.id : row.id));
+            const inputLimit = m.inputLimit - m.cost.inputKeys;
+            if (inputLimit < subjects.length) return [];
+            const anchors = m.take(
+              await identities({ subjects, meaning, inputLimit, context, requireVisibleOriginals: true }),
+            );
+            if (anchors.status !== 'observed' || anchors.rows.length !== subjects.length) return [];
+            const byId = new Map(anchors.rows.map((anchor) => [anchor.subject, anchor]));
+            return rows.filter((row) => {
+              const id = 'key' in row ? row.key.id : row.id;
+              const revision = 'key' in row ? row.revision : String(row.securityRevision);
+              const anchor = byId.get(id);
+              return (
+                anchor?.terminal === id &&
+                anchor.securityRevision === revision &&
+                anchor.partition === subjectPartition(id) &&
+                anchor.currentRelease === meaning.digest
+              );
+            });
+          };
+          const accepted = await current(candidates);
+          if (accepted.length)
+            page.ownerFinals.push(async () => {
+              if ((await current(accepted)).length !== accepted.length) throw new ConsumerFailure('observation_lost');
+            });
+          return accepted;
+        };
+      }
       const retainedWindow = { positions, examined: raw.length, exhausted };
       if (page && publishedBookWindow && !exhausted) {
         // The next reserve still compares these exact work bytes with the live
@@ -6675,6 +6802,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ) {
       return run(async () => {
         if (page.finalPrefix || page.deferredBookWindow) throw new ConsumerFailure('observation_lost');
+        delete page.titleWorkCandidates;
         const result = await queryPlan(q, context, refill, mixed, page, deferBookFirstWindow);
         if (result.status !== 'queried') page.failed = true;
         return result;
@@ -6725,6 +6853,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       mayCloseObservationOnFailure: () =>
         !page.continuationNotClaimed && !page.observationClosedOnFailure && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
+      titleWorkCandidates: (ids: readonly string[]) =>
+        run(async () => {
+          const read = page.titleWorkCandidates;
+          delete page.titleWorkCandidates;
+          return read ? read([...ids]) : [];
+        }),
       capture: capturePage,
       captureBookFirstWindow: (
         plan: PublicCanonicalCaptureInput,
