@@ -56,7 +56,11 @@ fn read_code(prefix: &str, value: &str) -> Result<Key> {
 
 fn local_key(encoded: &str) -> Result<Key> {
     let mut key = Key::default();
-    if STANDARD.decode_slice(encoded, key.as_mut()).map_err(|_| UNLOCK)? != 32 {
+    if STANDARD
+        .decode_slice(encoded, key.as_mut())
+        .map_err(|_| UNLOCK)?
+        != 32
+    {
         return Err(UNLOCK);
     }
     Ok(key)
@@ -113,8 +117,8 @@ pub struct Profile {
     owner: Recipient,
     protection_id: String,
     wrapped_key: Option<String>,
-    recovery: String,
-    recovery_verifier: String,
+    recovery: Option<String>,
+    recovery_verifier: Option<String>,
 }
 
 impl Recipient {
@@ -163,6 +167,9 @@ pub struct Envelope {
 pub struct Session {
     owner: Recipient,
     key: Key,
+    // Independent profiles derive their own signer. Managed recovery receives
+    // the content secret under different custody from this writer secret.
+    authority: Option<Key>,
 }
 
 fn public_key(key: &Key) -> String {
@@ -170,24 +177,98 @@ fn public_key(key: &Key) -> String {
 }
 
 impl Session {
-    pub fn create(id: String, protection_id: String, password: Option<&str>) -> Result<(Self, Profile, String)> {
+    fn address_id(&self) -> Result<String> {
+        let managed = self.authority.is_some();
+        let domain = if managed { "managed" } else { "independent" };
+        let data = serde_json::to_vec(&(
+            "rezics-vault-address-v1",
+            domain,
+            &self.owner.public_key,
+            self.public_signing_key()?,
+        ))
+        .map_err(|_| INVALID)?;
+        let mut bytes = Sha256::digest(data);
+        bytes[6] = (bytes[6] & 15) | if managed { 128 } else { 64 };
+        bytes[8] = (bytes[8] & 63) | 128;
+        let hex = format!(
+            "{:032x}",
+            u128::from_be_bytes(bytes[..16].try_into().map_err(|_| INVALID)?)
+        );
+        Ok(format!(
+            "{}-{}-{}-{}-{}",
+            &hex[..8],
+            &hex[8..12],
+            &hex[12..16],
+            &hex[16..20],
+            &hex[20..]
+        ))
+    }
+
+    fn checked(owner: Recipient, key: Key, authority: Option<Key>) -> Result<Self> {
+        let candidate = Self {
+            owner,
+            key,
+            authority,
+        };
+        if public_key(&candidate.key) != candidate.owner.public_key
+            || candidate.address_id()? != candidate.owner.id
+        {
+            return Err(UNLOCK);
+        }
+        Ok(candidate)
+    }
+
+    pub fn managed(owner: Recipient, content: &str, authority: &str) -> Result<Self> {
+        Self::checked(owner, local_key(content)?, Some(local_key(authority)?))
+    }
+
+    fn material(&self) -> Zeroizing<Vec<u8>> {
+        let mut keys = Zeroizing::new(self.key.to_vec());
+        if let Some(authority) = &self.authority {
+            keys.extend_from_slice(authority.as_slice());
+        }
+        keys
+    }
+
+    fn from_material(owner: Recipient, bytes: &[u8]) -> Result<Self> {
+        let (content, rest) = bytes.split_at_checked(32).ok_or(UNLOCK)?;
+        let key = Zeroizing::new(content.try_into().map_err(|_| UNLOCK)?);
+        let authority = if rest.is_empty() {
+            None
+        } else {
+            Some(Zeroizing::new(rest.try_into().map_err(|_| UNLOCK)?))
+        };
+        Self::checked(owner, key, authority)
+    }
+
+    pub fn create(
+        protection_id: String,
+        password: Option<&str>,
+    ) -> Result<(Self, Profile, String)> {
         let key = random_key();
         let owner = Recipient {
-            id,
+            id: String::new(),
             public_key: public_key(&key),
         };
-        let session = Self { owner, key };
+        let mut session = Self {
+            owner,
+            key,
+            authority: None,
+        };
+        session.owner.id = session.address_id()?;
         let rescue = random_key();
         let profile = Profile {
             owner: session.owner.clone(),
             protection_id,
             wrapped_key: password.map(|value| session.rewrap(value)).transpose()?,
-            recovery_verifier: STANDARD.encode(recovery_signer(&rescue)?.verifying_key().as_bytes()),
-            recovery: STANDARD.encode(encrypt(
+            recovery_verifier: Some(
+                STANDARD.encode(recovery_signer(&rescue)?.verifying_key().as_bytes()),
+            ),
+            recovery: Some(STANDARD.encode(encrypt(
                 &rescue,
                 &session.owner.binding("recovery"),
                 session.key.as_slice(),
-            )?),
+            )?)),
         };
         Ok((session, profile, code("RV1", &rescue)))
     }
@@ -196,10 +277,14 @@ impl Session {
         let owner = profile.owner;
         let bytes = if recovery {
             let rescue = read_code("RV1", password)?;
-            let record = STANDARD.decode(profile.recovery).map_err(|_| UNLOCK)?;
+            let record = STANDARD
+                .decode(profile.recovery.ok_or(UNLOCK)?)
+                .map_err(|_| UNLOCK)?;
             decrypt(&rescue, &owner.binding("recovery"), &record)
         } else {
-            let wrapped = STANDARD.decode(profile.wrapped_key.ok_or(UNLOCK)?).map_err(|_| UNLOCK)?;
+            let wrapped = STANDARD
+                .decode(profile.wrapped_key.ok_or(UNLOCK)?)
+                .map_err(|_| UNLOCK)?;
             let (salt, record) = wrapped.split_at_checked(16).ok_or(UNLOCK)?;
             decrypt(
                 &password_key(password, salt)?,
@@ -209,11 +294,10 @@ impl Session {
         }
         .map_err(|_| UNLOCK)?;
         let bytes = Zeroizing::new(bytes);
-        let key = Zeroizing::new(bytes.as_slice().try_into().map_err(|_| UNLOCK)?);
-        if public_key(&key) != owner.public_key {
+        if recovery && bytes.len() != 32 {
             return Err(UNLOCK);
         }
-        Ok(Self { owner, key })
+        Self::from_material(owner, &bytes)
     }
 
     pub fn confirm(&self, profile: Profile, password: &str, recovery: bool) -> Result<()> {
@@ -229,18 +313,19 @@ impl Session {
 
     pub fn wrap_local(&self, installation: &str, key: &str) -> Result<String> {
         let binding = self.owner.binding(&format!("local:{installation}"));
-        Ok(STANDARD.encode(encrypt(&local_key(key)?, &binding, self.key.as_slice())?))
+        Ok(STANDARD.encode(encrypt(&local_key(key)?, &binding, &self.material())?))
     }
 
-    pub fn open_local(owner: Recipient, installation: &str, key: &str, sealed: &str) -> Result<Self> {
+    pub fn open_local(
+        owner: Recipient,
+        installation: &str,
+        key: &str,
+        sealed: &str,
+    ) -> Result<Self> {
         let binding = owner.binding(&format!("local:{installation}"));
         let data = STANDARD.decode(sealed).map_err(|_| UNLOCK)?;
         let raw = Zeroizing::new(decrypt(&local_key(key)?, &binding, &data)?);
-        let key: Key = Zeroizing::new(raw.as_slice().try_into().map_err(|_| UNLOCK)?);
-        if public_key(&key) != owner.public_key {
-            return Err(UNLOCK);
-        }
-        Ok(Self { owner, key })
+        Self::from_material(owner, &raw)
     }
 
     pub fn rewrap(&self, password: &str) -> Result<String> {
@@ -249,7 +334,7 @@ impl Session {
         let record = encrypt(
             &password_key(password, &salt)?,
             &self.owner.binding("password"),
-            self.key.as_slice(),
+            &self.material(),
         )?;
         Ok(STANDARD.encode([salt.as_slice(), &record].concat()))
     }
@@ -263,6 +348,9 @@ impl Session {
     }
 
     fn signing_key(&self) -> Result<SigningKey> {
+        if let Some(seed) = &self.authority {
+            return Ok(SigningKey::from_bytes(seed));
+        }
         let seed = self.derive(b"rezics-vault-signing-v1")?;
         Ok(SigningKey::from_bytes(&seed))
     }
@@ -303,7 +391,10 @@ impl Session {
     }
 
     fn archive_mac(&self, digest: &str) -> Result<Hmac<Sha256>> {
-        let key = self.derive(b"rezics-vault-archive-v1")?;
+        let mut key = Key::default();
+        Hkdf::<Sha256>::new(None, &self.material())
+            .expand(b"rezics-vault-archive-v1", key.as_mut())
+            .map_err(|_| INVALID)?;
         let mut tag = Hmac::<Sha256>::new_from_slice(key.as_slice()).map_err(|_| INVALID)?;
         tag.update(digest.as_bytes());
         Ok(tag)

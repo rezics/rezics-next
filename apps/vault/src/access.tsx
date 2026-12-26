@@ -67,6 +67,14 @@ export function Destroy({ view, kind, target, name }: Destruction) {
               <strong>{preview.name}</strong>
               <p className="text-xs">{preview.target}</p>
             </div>
+            {kind === 'item' && view.heads.some((e) => e.value.account === target) && (
+              <p>
+                Linked sign-in methods and their shares will remain. To remove them, destroy each method separately.
+              </p>
+            )}
+            {kind === 'item' && view.heads.some((e) => e.item === target && e.value.kind === 'passkey') && (
+              <p>Make sure you have another way to sign in. Remove this passkey on the website as well.</p>
+            )}
             <Field label={text.destructionCode} type="password" name="code" required />
             <Label className="ui-touch-target">
               <Checkbox required />

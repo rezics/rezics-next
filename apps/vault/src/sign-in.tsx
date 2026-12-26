@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, useRef } from 'react';
 import {
   accountIssuer,
   browserClient,
@@ -15,42 +15,13 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { CopyButton, Failure, Field, observeLifecycle, useClient, useTask } from './ui';
 import { text, recovery as words } from './messages';
 
-export { hostedSync };
-type Viewer = { account: string; csrf: string };
+import { connectBrowser, fetchViewer, trustedUrl, vaultWebsite, type Viewer } from './account-session';
 
-async function connectBrowser(viewer: Viewer, code: string) {
-  const response = await fetch('/auth/vault', {
-    method: 'POST',
-    headers: { accept: 'application/json' },
-    body: new URLSearchParams({ csrf_token: viewer.csrf, code }),
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (response.status === 400 || response.status === 403) throw Error(text.sessionChanged);
-  if (response.status === 202) {
-    const url = trustedUrl((await response.json()).confirmation);
-    if (new URL(url).pathname !== '/vault-pair') throw Error(text.connectFailed);
-    return url;
-  }
-  if (!response.ok || (await response.json()).approved !== true) throw Error(text.connectFailed);
-}
+export { hostedSync };
 
 type Challenge = { url: string; code: string; expires: number };
 const lifetime = 10 * 60 * 1000;
 const pollInterval = 3000;
-
-function trustedUrl(raw: string) {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw Error(text.invalidUrl);
-  }
-  const development = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if ((url.protocol !== 'https:' && !development) || url.username || url.password) throw Error(text.invalidUrl);
-  return url.href;
-}
 
 function retryable(error: unknown) {
   if (error instanceof Refused) return error.status === 408 || error.status === 429 || error.status >= 500;
@@ -226,38 +197,52 @@ export function SignIn({
   done: () => void;
 }) {
   const client = useClient();
+  const { managed, selection, automaticLogin } = client.snapshot();
+  const independent = selection === 'independent';
   const trusted = mode === 'trusted';
   const refresh = mode === 'refresh' || trusted;
   const recovering = mode === 'restore' || mode === 'assist' || trusted;
-  const [address, setAddress] = useState(server ?? hostedSync ?? (browserClient ? browserSync : ''));
+  const [address, setAddress] = useState(
+    server ?? hostedSync ?? (browserClient || managed || independent ? browserSync : ''),
+  );
   const browserAccount = browserClient && address === browserSync && mode === 'connect';
   const [viewer, setViewer] = useState<Viewer>();
+  const [missingViewer, setMissingViewer] = useState(false);
   const [manual, setManual] = useState(false);
   const hosted = !manual && !!hostedSync && address === hostedSync && (mode === 'connect' || mode === 'restore');
+  const bundled = browserAccount && managed && !manual;
   useEffect(() => {
-    if (!hosted) return;
+    if (!hosted && !bundled) return;
     const abort = new AbortController();
-    void fetch('/auth/session', {
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(6500)]),
-    })
-      .then(async (response) => {
-        if (!response.ok) throw Error();
-        const info = (await response.json()) as Viewer;
-        if (!info.account || !info.csrf) throw Error();
+    setMissingViewer(false);
+    void fetchViewer(!!bundled, abort.signal)
+      .then((info) => {
         if (!abort.signal.aborted) setViewer(info);
       })
       .catch(() => {
-        if (!abort.signal.aborted) setManual(true);
+        if (!abort.signal.aborted && (!managed || bundled)) setManual(true);
+        else if (!abort.signal.aborted) setMissingViewer(true);
       });
     return () => abort.abort();
-  }, [hosted]);
+  }, [hosted, managed, bundled]);
   const [request, setRequest] = useState<Challenge>();
   const [confirm, setConfirm] = useState(false);
   const { pending, error, run } = useTask();
 
   useEffect(() => () => client.cancelLogin(), [client]);
+  const start = useRef<HTMLFormElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if ((!hosted && !bundled) || !viewer || !automaticLogin) return;
+    const begin = () => {
+      if (started.current || document.hidden || !start.current) return;
+      started.current = true;
+      start.current.requestSubmit();
+    };
+    begin();
+    document.addEventListener('visibilitychange', begin);
+    return () => document.removeEventListener('visibilitychange', begin);
+  }, [automaticLogin, hosted, bundled, viewer]);
   const title = {
     assist: words.ask,
     trusted: words.own,
@@ -277,7 +262,18 @@ export function SignIn({
   return (
     <FormSection
       headingLevel={headingLevel}
-      title={browserAccount ? text.browserSignIn : hosted && mode === 'connect' ? text.connectAccount : title[mode]}
+      className={headingLevel === 1 ? '[&_h1]:text-2xl [&_header]:gap-2' : undefined}
+      title={
+        managed
+          ? 'Open account vaults'
+          : independent && mode === 'connect'
+            ? 'Open independent vaults'
+            : browserAccount
+              ? text.browserSignIn
+              : hosted && mode === 'connect'
+                ? text.connectAccount
+                : title[mode]
+      }
       description={
         confirm
           ? trusted
@@ -285,11 +281,15 @@ export function SignIn({
             : text.refreshApproved
           : request
             ? undefined
-            : hosted
-              ? text.hostedHelp
-              : browserAccount
-                ? text.browserHelp
-                : help[mode]
+            : managed
+              ? 'Use Personal across your devices. After verifying your account, REZICS can recover these vaults.'
+              : independent && mode === 'connect'
+                ? 'Connect to open or create a separate profile. You need your own unlock method. Account recovery cannot open these vaults.'
+                : hosted
+                  ? text.hostedHelp
+                  : browserAccount
+                    ? text.browserHelp
+                    : help[mode]
       }
     >
       {confirm ? (
@@ -320,6 +320,7 @@ export function SignIn({
         />
       ) : (
         <form
+          ref={start}
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -347,9 +348,14 @@ export function SignIn({
                   throw Error(text.pairingUnavailable);
                 if (usesAccount && challenge.url !== 'https://vault.rezics.com/auth/vault')
                   throw Error(text.invalidUrl);
-                if (hosted && viewer && challenge.url === location.origin + '/auth/vault') {
+                if (
+                  (hosted || bundled) &&
+                  viewer &&
+                  challenge.url === (bundled ? vaultWebsite : location.origin) + '/auth/vault'
+                ) {
+                  if (account !== viewer.account) throw Error(text.sessionChanged);
                   // Only approve the challenge we just requested from the configured Sync origin.
-                  const url = await connectBrowser(viewer, challenge.code);
+                  const url = await connectBrowser(viewer, challenge.code, !!bundled);
                   if (url) {
                     setRequest({ code: challenge.code, url, expires: Date.now() + 5 * 60 * 1000 });
                     return;
@@ -370,7 +376,7 @@ export function SignIn({
           {browserClient && address === browserSync ? (
             <div className="grid gap-2">
               <p dir="ltr" className="break-all">
-                {browserSync}
+                {viewer?.account ?? (bundled ? text.checkAccount : browserSync)}
               </p>
               <Button
                 type="button"
@@ -386,13 +392,13 @@ export function SignIn({
             <div className="grid gap-1 rounded-xl bg-muted p-4">
               <span className="font-medium">{text.signedInAccount}</span>
               <span className="break-all font-mono text-xs" dir="ltr">
-                {viewer?.account ?? text.checkAccount}
+                {viewer?.account ?? (missingViewer ? 'Reconnect to verify your account.' : text.checkAccount)}
               </span>
               <a href="/auth/account" className="w-fit font-semibold text-primary">
                 {text.hostedAccount}
               </a>
             </div>
-          ) : (
+          ) : managed && address === browserSync ? null : (
             <Field
               label={text.server}
               name="server"
@@ -407,10 +413,21 @@ export function SignIn({
           )}
           {mode === 'takeover' && <Field label={words.delegation} name="delegation" required disabled={pending} />}
           <Failure message={error} />
-          <Button type="submit" disabled={pending || (hosted && !viewer)}>
-            {hosted ? text.approveBrowser : text.continue}
+          {missingViewer && (
+            <Button type="button" onClick={() => location.reload()}>
+              Reconnect
+            </Button>
+          )}
+          <Button type="submit" disabled={pending || ((hosted || bundled) && !viewer)}>
+            {pending && managed
+              ? 'Opening account vaults…'
+              : hosted
+                ? text.approveBrowser
+                : managed
+                  ? 'Sign in with REZICS Account'
+                  : text.continue}
           </Button>
-          {hosted && (
+          {hosted && !managed && !independent && (
             <Button type="button" variant="outline" disabled={pending} onClick={() => setManual(true)}>
               {text.switchServer}
             </Button>
@@ -418,11 +435,26 @@ export function SignIn({
         </form>
       )}
       {recovering && <p className="text-sm text-muted-foreground">{text.recoverAccount}</p>}
-      <FormActions>
-        <Button variant="ghost" className="ui-control whitespace-normal" disabled={pending} onClick={done}>
-          {headingLevel === 1 && mode === 'connect' && !request ? text.returnToSetup : text.cancel}
-        </Button>
-      </FormActions>
+      {(!managed || headingLevel !== 1 || request) && (
+        <FormActions>
+          <Button
+            variant="ghost"
+            className="ui-control whitespace-normal"
+            disabled={pending}
+            onClick={() => {
+              if (!managed || !request) return done();
+              client.cancelLogin();
+              setRequest(undefined);
+            }}
+          >
+            {headingLevel === 1 && mode === 'connect' && !request
+              ? managed || independent
+                ? 'Use local profile'
+                : text.returnToSetup
+              : text.cancel}
+          </Button>
+        </FormActions>
+      )}
     </FormSection>
   );
 }

@@ -5,7 +5,8 @@ import {
   type ShortIdentifierProps,
 } from '@rezics/ui/short-identifier';
 import type { View } from '@rezics/vault';
-import { text } from './messages';
+import { folderChoices, type OrganizationView } from '@rezics/vault/view';
+import { items, text } from './messages';
 
 const labels = { copy: 'Copy reference', copied: 'Copied', failed: 'Copy this reference manually' };
 export function Reference(props: Omit<ShortIdentifierProps, 'labels'>) {
@@ -58,6 +59,44 @@ export function choiceLabels<T>(
       ] as const;
     }),
   );
+}
+
+// Offline creations can have the same name and path, or the same label as a
+// built-in action. The empty ID is reserved for actions in native selects.
+function destinations(rows: [string, string][], actions: string[]) {
+  for (const title of actions) rows.push(['', title]);
+  const labels = choiceLabels(
+    rows,
+    ([id]) => id,
+    ([, title]) => title,
+  );
+  labels.delete('');
+  return labels;
+}
+
+export function folderNames(org: OrganizationView, exclude?: string) {
+  return destinations([...folderChoices(org, exclude)], [items.noFolder, 'New folder…']);
+}
+
+export function tagNames(org: OrganizationView) {
+  const tags = [...org.labels.values()].filter((label) => label.type === 'tag');
+  return destinations(
+    tags.map(({ item, title }) => [item, title]),
+    ['Any tag', 'Missing tag'],
+  );
+}
+
+// Keep a repeated label identifiable after navigating into it or narrowing
+// the list to one result. The item count may change on the next sync.
+export function labelHints(org: OrganizationView) {
+  const peers = identityPeers(
+    [...org.labels.values()],
+    (row) => row.item,
+    (row) => [row.type, row.title],
+  );
+  if (!peers.size) return new Map<string, string>();
+  const prefixes = searchPrefixes([...org.labels.keys()]);
+  return new Map([...peers.keys()].map((id) => [id, prefixes.get(id)!]));
 }
 
 export function VaultOptions({ views }: { views: readonly View[] }) {

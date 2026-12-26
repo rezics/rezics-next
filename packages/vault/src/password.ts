@@ -1,7 +1,7 @@
 import type { PasswordChoice } from './client';
 import { protectDevice, verifyDevice } from './device-lock';
 import type { Platform } from './ports';
-import { checksum, type Identity, type Profile } from './protocol';
+import { checksum, domainOf, type Identity, type Profile } from './protocol';
 import type { Disk } from './storage';
 import type { Remote } from './sync';
 
@@ -25,6 +25,11 @@ export async function syncPassword(next: Disk, server: Identity, api: Remote, un
   const local = next.profile!;
   if (!sameProfile(local, server) || server.account !== next.account)
     throw Error('This account belongs to another profile.');
+  if (domainOf(local.id) === 'managed') {
+    if (local.protectionId !== server.protectionId || server.wrappedKey !== null || next.passwordChange)
+      throw Error('Invalid account vault protection.');
+    return;
+  }
   const change = next.passwordChange;
   if (local.protectionId === server.protectionId) {
     if (local.wrappedKey !== server.wrappedKey) throw Error('Invalid Vault protection state.');

@@ -19,8 +19,12 @@ type Sensitive = Zeroizing<String>;
     rename_all_fields = "camelCase"
 )]
 enum Request {
+    Managed {
+        owner: Recipient,
+        content: Sensitive,
+        authority: Sensitive,
+    },
     Create {
-        id: String,
         protection_id: String,
         password: Option<Sensitive>,
     },
@@ -191,16 +195,35 @@ impl Vault {
         let request = Zeroizing::new(request);
         let command = serde_json::from_str(&request).map_err(|_| "Invalid vault request.")?;
         let value = match command {
-            Request::Create { id, protection_id, password } => {
+            Request::Managed {
+                owner,
+                content,
+                authority,
+            } => {
                 self.lock();
-                let (session, profile, recovery_code) = Session::create(id, protection_id, password.as_ref().map(|p| p.as_str()))?;
+                self.session = Some(Session::managed(owner, &content, &authority)?);
+                json!(null)
+            }
+            Request::Create {
+                protection_id,
+                password,
+            } => {
+                self.lock();
+                let (session, profile, recovery_code) =
+                    Session::create(protection_id, password.as_ref().map(|p| p.as_str()))?;
                 self.session = Some(session);
                 json!({ "profile": profile, "recoveryCode": recovery_code })
             }
             Request::WrapLocal { installation, key } => {
                 json!(self.active()?.wrap_local(&installation, &key)?)
             }
-            Request::OpenLocal { owner, installation, key, sealed, confirm } => {
+            Request::OpenLocal {
+                owner,
+                installation,
+                key,
+                sealed,
+                confirm,
+            } => {
                 if !confirm {
                     self.lock();
                 }
@@ -309,9 +332,13 @@ impl Vault {
                 profile,
                 password,
             } => {
-                let (wrapped, proof) = self
-                    .active()?
-                    .take_over(&context, &envelope, profile, &protection_id, &password)?;
+                let (wrapped, proof) = self.active()?.take_over(
+                    &context,
+                    &envelope,
+                    profile,
+                    &protection_id,
+                    &password,
+                )?;
                 json!({"wrappedKey":wrapped,"proof":proof})
             }
             Request::Seal {
@@ -350,7 +377,6 @@ impl Vault {
                 json!(null)
             }
             Request::Destruction => {
-                self.active()?;
                 let (public_key, code) = custody::destruction();
                 json!({ "publicKey": public_key, "code": code })
             }

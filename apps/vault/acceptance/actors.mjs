@@ -39,6 +39,11 @@ async function unlock(page, password = pass) {
 }
 async function save(page, newTitle, mode = 'New item') {
   await click(page, mode);
+  if (mode === 'New item')
+    await dialog(page)
+      .locator('select')
+      .filter({ has: page.locator('option[value="password"]') })
+      .selectOption('password');
   await field(dialog(page), 'Title').fill(newTitle);
   await field(dialog(page), 'Secret').fill(secret);
   await click(dialog(page), 'Save');

@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "identifier": "app.rezics.vault",
   "build": {
-    "beforeDevCommand": "node scripts/native-icons.mjs && bun run dev",
-    "beforeBuildCommand": "node scripts/native-icons.mjs && bun run build",
+    "beforeDevCommand": "node scripts/native-icons.mjs && bun run build:provider && bun run dev",
+    "beforeBuildCommand": "node scripts/native-icons.mjs && bun run build && bun run build:provider",
     "devUrl": "http://127.0.0.1:1470",
     "frontendDist": "../dist"
   },

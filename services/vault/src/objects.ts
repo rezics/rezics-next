@@ -7,13 +7,14 @@ import { lockVault, requireThat, type Query, type Session } from './store.ts';
 export async function readChunk(s: Session, vault: string, revision: string, position: number) {
   await lockVault(s, vault, 'read');
   const row = await s.tx.first<{ data: Buffer }>(
-    `SELECT c.data FROM vault_objects o JOIN vault_chunks c ON c.object_id=o.id
-     WHERE o.vault=$1 AND o.revision=$2 AND o.touched IS NULL AND c.position=$4 AND EXISTS (
-       SELECT 1 FROM vault_revisions r
-       JOIN vault_boxes b ON b.vault=r.vault AND b.seq=r.seq AND b.ordinal=r.ordinal
+    `SELECT c.data FROM vault_revisions r
+     JOIN vault_objects o ON o.vault=r.vault AND o.item=r.item AND o.revision=r.file_version
+     JOIN vault_chunks c ON c.object_id=o.id
+     WHERE r.vault=$1 AND r.id=$2 AND r.ciphertext IS NOT NULL
+       AND o.touched IS NULL AND c.position=$4 AND EXISTS (
+       SELECT 1 FROM vault_boxes b
        JOIN vault_access g ON g.vault=b.vault AND g.id=b.access_id
-       WHERE r.vault=o.vault AND r.id=o.revision AND r.item=o.item AND r.ciphertext IS NOT NULL
-         AND g.recipient=$3 AND b.box IS NOT NULL
+       WHERE b.vault=r.vault AND b.seq=r.seq AND b.ordinal=r.ordinal AND g.recipient=$3 AND b.box IS NOT NULL
      )`,
     vault,
     revision,
@@ -111,6 +112,24 @@ export async function putChunk(s: Session, vault: string, revision: string, posi
 // Positions are unique and bounded by parts at upload time. The exact ordered digest
 // comparison proves completeness without loading any object bodies in the commit transaction.
 export async function publishObject(s: Session, vault: string, row: Revision) {
+  if (row.fileVersion !== row.id) {
+    // validateLineage has checked the actor's live envelope for each direct
+    // parent under this same vault lock. A digest alone conveys no authority.
+    requireThat(
+      await s.tx.first(
+        `SELECT 1 FROM vault_revisions
+         WHERE vault=$1 AND item=$2 AND id=ANY($3::uuid[]) AND file_version=$4
+           AND ciphertext IS NOT NULL AND chunks=$5::text[] LIMIT 1`,
+        vault,
+        row.item,
+        row.parents,
+        row.fileVersion,
+        row.chunks,
+      ),
+      403,
+    );
+    return;
+  }
   requireThat(
     await s.tx.first(
       `UPDATE vault_objects o SET touched=NULL

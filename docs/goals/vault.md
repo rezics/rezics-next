@@ -7,6 +7,15 @@ Manage personal and team credentials locally and across devices, with encrypted 
 
 ## Done when
 
+An eligible hosted user can save a first login after Account sign-in without setting up a Vault
+password, passkey or recovery kit. A separate independently protected vault remains inaccessible to
+account recovery. Each protection domain has its own devices, sharing, recovery and offline copies.
+
+A login can use multiple independently shareable credentials. Personal organization also works for
+read-only items. Password history follows changed secrets. Undo preserves later work and discloses
+historical values only to confirmed current readers. Supported credential providers require a
+matching site and local verification before using a synced passkey.
+
 An authorized person can use [device unlock](../vault.md#device-unlock) without a master password,
 transfer access with an existing approver and recover an encrypted archive offline.
 

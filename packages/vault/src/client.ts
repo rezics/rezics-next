@@ -26,24 +26,61 @@ export const itemKinds = [
   'database',
   'website',
   'note',
-  'folder',
-  'tag',
-  'collection',
-  'binding',
   'attachment',
 ] as const;
 export type Kind = (typeof itemKinds)[number];
+export type Passkey = {
+  rpId: string;
+  credentialId: string;
+  userHandle: string;
+  privateKey: string;
+};
+export const categories = [
+  'all',
+  'logins',
+  'passkeys',
+  'authenticators',
+  'notes',
+  'identities',
+  'developer',
+  'files',
+] as const;
+export type LibraryFilter = {
+  category: (typeof categories)[number];
+  query?: string;
+  tag?: string;
+  favorite?: boolean;
+  withoutPasskey?: boolean;
+};
+export type Scope = 'personal' | 'shared';
+export type LabelKind = 'folder' | 'tag' | 'filter';
+// Each edge is a separate encrypted record. Labels are addressed by ID across renames.
+export type Organization = { vault: string } & (
+  | { type: 'folder' | 'tag'; removed?: boolean }
+  | { type: 'filter'; filter: LibraryFilter; removed?: boolean }
+  | { type: 'location'; target: string; folder?: string }
+  | { type: 'membership'; target: string; tag: string; active: boolean }
+  | { type: 'favorite'; target: string; active: boolean }
+);
+export type OrganizationChange =
+  | { type: LabelKind; item: string; title: string; filter?: LibraryFilter; removed?: boolean }
+  | { type: 'location'; target: string; folder?: string }
+  | { type: 'membership'; target: string; tag: string; active: boolean }
+  | { type: 'favorite'; target: string; active: boolean };
 export type Content = {
-  kind: Kind;
+  kind: Kind | 'organization';
+  organization?: Organization;
+  passkey?: Passkey;
   title: string;
+  // A credential keeps its own matching scope and grant even if the account
+  // that groups it is hidden from this reader.
+  account?: string;
   username?: string;
   secret?: string;
   url?: string;
   notes?: string;
   fields?: { name: string; value: string }[];
   links?: string[];
-  folder?: string;
-  tags?: string[];
   otp?: { algorithm: 'SHA1' | 'SHA256' | 'SHA512'; digits: 6 | 8; period: number };
   otpSecret?: string;
   // Only the opaque ID is portable. The optional seed exists on selected
@@ -53,8 +90,14 @@ export type Content = {
   spent?: string[];
 };
 export type Entry = {
-  moment?: Pick<Moment, 'actor' | 'recorded'>;
+  credential?: Pick<Passkey, 'rpId' | 'credentialId'>;
+  moment?: Pick<Moment, 'actor' | 'recorded'> & { id?: string };
   hasSecret?: boolean;
+  hasFile?: boolean;
+  credentialVersion?: string;
+  // Derived pointers in the encrypted local projection only.
+  versionStart?: string;
+  previousVersion?: string;
   redacted?: boolean;
   invalid?: boolean;
   destroyed?: boolean;
@@ -63,6 +106,7 @@ export type Entry = {
   value: Content;
   deleted: boolean;
   restoredFrom?: string;
+  restoredFields?: (RestoreField | 'secret')[];
   parents: string[];
 };
 export type Moment = {
@@ -77,9 +121,13 @@ export type Moment = {
 export type View = {
   directory: Directory;
   name: string;
+  published?: boolean;
+  queued?: number;
   latest?: string;
   total?: number;
   heads: Entry[];
+  // Current owner's private records for this vault. Never part of its shared timeline.
+  personal?: Entry[];
 };
 export type KnownDevice = Omit<Device, 'label'> & { name?: string };
 export type Transfer = { phase: 'download' | 'upload'; completed: number; total: number };
@@ -88,14 +136,21 @@ export type PasswordChoice =
   | { use: 'device'; password: string; recovery: boolean; devicePassword: string };
 export type State = {
   ready: boolean;
+  selection?: 'managed' | 'independent' | 'local';
+  managed?: boolean;
+  archivePassword?: boolean;
+  personal?: string;
+  automaticLogin?: boolean;
   unsent: number;
   locked: boolean;
   profileLocks?: number;
   deviceLock: boolean;
+  sessionLock?: boolean;
   supportsDeviceLock: boolean;
   passwordProtected: boolean;
   profileId?: string;
   profileName?: string | null;
+  hasOrganizationCode?: boolean;
   publicKey?: string;
   signingKey?: string;
   device: string;
@@ -126,8 +181,16 @@ export type State = {
 export type PairingAccount = { subject: string; current: (signal?: AbortSignal) => Promise<string | null> };
 export type BrowserAccount = Pick<PairingAccount, 'current'> & { server: string };
 
-export type Edit = { attachment?: File; item: string; value: Content; deleted?: boolean; parents: string[] };
+export type Edit = {
+  initialFolder?: { scope: Scope; id: string };
+  attachment?: File;
+  item: string;
+  value: Content;
+  deleted?: boolean;
+  parents: string[];
+};
 export type HistoryQuery = {
+  stream?: 'accepted' | 'pending';
   item?: string;
   device?: string;
   actor?: string;
@@ -137,6 +200,30 @@ export type HistoryQuery = {
 };
 export type HistoryPage = { moments: Moment[]; next?: number; selected?: Moment };
 export type HistoryChoices = { actors: string[]; devices: string[] };
+export type PasswordVersion = { revision: string; recorded: string; distance: number };
+export type PasswordPage = { versions: PasswordVersion[]; next?: { revision: string; distance: number } };
+export const restoreFields = ['title', 'notes', 'fields', 'links', 'file'] as const;
+export type RestoreField = (typeof restoreFields)[number];
+export type RestoreRequest =
+  | { mode: 'point'; source: string; items?: string[]; removeLater?: boolean }
+  | { mode: 'undo'; source: string; items?: string[] }
+  | { mode: 'password'; source: string; current: string }
+  | { mode: 'fields'; source: string; current: string; fields: RestoreField[] }
+  | { mode: 'discard' | 'trash'; source: string; includeMethods?: boolean };
+export type RestoreEffect = {
+  item: string;
+  versions: (Pick<Content, 'title' | 'kind' | 'username' | 'url'> & { deleted: boolean })[];
+  action: 'restore' | 'trash' | 'password';
+  readers: string[];
+  standby: string[];
+};
+export type RestorePreview = {
+  request: RestoreRequest;
+  token: string;
+  epoch: number;
+  changes: RestoreEffect[];
+  skipped: { item: string; title: string; reason: 'later' | 'conflict' | 'unavailable' | 'passkey' | 'read-only' }[];
+};
 export type BackupCheck = {
   vaults: number;
   passwordProtected: boolean;
@@ -145,6 +232,9 @@ export type BackupCheck = {
 export interface Client {
   snapshot(): State;
   subscribe(listener: () => void): () => void;
+  switchProfile(selection: 'managed' | 'independent' | 'local'): Promise<void>;
+  setArchivePassword(password: string): Promise<void>;
+  personalDestruction(): Promise<string>;
   // returns independent recovery code, auto-unlocks. create a vault separately.
   create(password: string | null): Promise<string>;
   finishSetup(recovery: string, approver: boolean): Promise<void>;
@@ -189,12 +279,17 @@ export interface Client {
   setSiteException(origin: string, blocked: boolean): Promise<void>;
   // generated crypto.randomUUID() for new item, parents:[]; edits name observed head(s)
   save(vault: string, edits: Edit[]): Promise<void>;
+  organizationDestruction(): Promise<string>;
+  organize(view: View, scope: Scope, changes: OrganizationChange[]): Promise<void>;
   entries(vault: string, ids: string[]): Promise<Entry[]>;
+  signPasskey(vault: string, revision: string, request: import('./passkey').PasskeyRequest): Promise<object>;
   history(vault: string, query: HistoryQuery): Promise<HistoryPage>;
   choices(vault: string): Promise<HistoryChoices>;
   at(vault: string, momentId: string): Promise<Entry[]>;
-  // undefined items -> restore entire vault. pass observed current head ids for stale preview guard
-  restore(vault: string, momentId: string, expected: string[], items?: string[]): Promise<void>;
+  // Disclose only change dates until a single version is explicitly selected.
+  passwords(vault: string, current: string, cursor?: PasswordPage['next']): Promise<PasswordPage>;
+  previewRestore(vault: string, request: RestoreRequest): Promise<RestorePreview>;
+  restore(vault: string, preview: RestorePreview, publishToReaders?: boolean): Promise<void>;
   person(id: string): Promise<Recipient>;
   inviteEmergency(contact: Recipient, terms: EmergencyTerms): Promise<void>;
   emergency(row: Emergency, action: EmergencyAction, password?: string): Promise<void>;

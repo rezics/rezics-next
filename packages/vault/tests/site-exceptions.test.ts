@@ -40,6 +40,7 @@ test('a dormant login picker refuses a newly blocked site and damaged preference
   const manager = await connect(platform);
   await picker.unlock('fictional');
   await manager.unlock('fictional');
+  await manager.nameProfile(profile.id, undefined, 'This browser');
   await manager.setSiteException(site, true);
   expect(await host.manifest()).not.toContain(site);
   expect(await picker.siteAllowed(site)).toBe(false);
@@ -47,10 +48,20 @@ test('a dormant login picker refuses a newly blocked site and damaged preference
   expect(picker.snapshot().siteExceptions).toEqual([site]);
   await picker.lock();
   expect(picker.snapshot().siteExceptions).toBeUndefined();
+  // A device revocation rotates only the sync identity. Local preferences
+  // must still decrypt before the next account approval.
+  await store.load();
+  await store.put(store.state, { ...store.state, device: crypto.randomUUID() });
+  const reopened = await connect(platform);
+  await reopened.unlock('fictional');
+  expect(reopened.snapshot().profileName).toBe('This browser');
+  expect(await reopened.siteAllowed(site)).toBe(false);
+  expect(await reopened.siteAllowed(site + ':8443')).toBe(true);
+  await reopened.lock();
   sealed.clear();
-  await picker.unlock('fictional');
-  expect(picker.snapshot().locked).toBe(false);
-  expect(await picker.siteAllowed(site + ':8443')).toBe(false);
-  await picker.resetUnreadableSites();
-  expect(await picker.siteAllowed(site)).toBe(true);
+  await reopened.unlock('fictional');
+  expect(reopened.snapshot().locked).toBe(false);
+  expect(await reopened.siteAllowed(site + ':8443')).toBe(false);
+  await reopened.resetUnreadableSites();
+  expect(await reopened.siteAllowed(site)).toBe(true);
 });

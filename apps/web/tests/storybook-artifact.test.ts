@@ -306,7 +306,9 @@ test('shared APIs require a single explicit owner', () => {
   try {
     for (const owners of [[], ['sample', 'visit']]) {
       writeCatalogue(directory, owners);
-      expect(() => publishStorybookMetadata(directory)).toThrow('Expected one api-owner');
+      expect(() => publishStorybookMetadata(directory)).toThrow(
+        owners.length ? 'Keep the tag on just one of sample, visit.' : 'Add the tag to one of',
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
