@@ -314,6 +314,7 @@ export function AssetShop({
 
   const page = !isError && data?.kind === 'page' ? data.page : null;
   const history = view === 'sales' || view === 'purchases';
+  const receiptIds = page?.orders.map((order) => order.orderId) ?? [];
   return (
     <EconomySection id="wallet-shop" title={m.economy_shop_title()}>
       <div className="flex flex-wrap gap-2">
@@ -417,6 +418,7 @@ export function AssetShop({
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
+                          peers={receiptIds}
                           locale={locale}
                           asset={page.assetId}
                           scale={page.scale}

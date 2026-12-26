@@ -25,7 +25,8 @@ usage rights before submitting. Each creator approves the terms before review.
 Open the order to download and inspect the approved release. Downloading leaves
 the payment held. While the order is open, decide whether to settle or request the
 remaining refund. Settlement closes this refund option. A full refund closes further
-downloads but cannot recall files already saved.
+downloads but cannot recall files already saved. In **My purchases**, follow the
+payment receipt or the separate refund receipts to their Wallet entries.
 
 Installation is a separate choice in [Launcher](../applications/launcher.md).
 An account licence can appear under purchases without creating a tradable
