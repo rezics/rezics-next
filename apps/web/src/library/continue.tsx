@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
 import { cachedBrowserSession } from '../session/browser-state';
@@ -370,9 +370,11 @@ export function ContinueSection({
     );
   }, [router, client, result, shelfPreview, destination, busy]);
   const retry = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
+  const localRetry = destination || shelfPreview;
   useLayoutEffect(() => {
-    if (destination && region.current === document.activeElement && !busy) retry.current?.focus();
-  }, [destination, busy, result.state]);
+    if (localRetry && region.current === document.activeElement && !busy) retry.current?.focus();
+  }, [localRetry, busy, result.state]);
   if (result.state === 'signed-out') return null;
   const options = { locale: locale as Locale };
   const title = m.library_progress_index_list_heading({}, options);
@@ -417,7 +419,7 @@ export function ContinueSection({
         event.preventDefault();
         void router.navigate({ href: key });
       }}
-      tabIndex={destination ? -1 : undefined}
+      tabIndex={localRetry ? -1 : undefined}
       data-continue-state={result.state}
       className={cn(
         'min-w-0 max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -477,6 +479,7 @@ export function ContinueSection({
           aria-busy={busy || result.state === 'unknown'}
         >
           <p
+            id={messageId}
             role={result.state === 'unavailable' ? 'alert' : 'status'}
             className="text-sm leading-relaxed wrap-anywhere text-muted-foreground"
           >
@@ -511,8 +514,9 @@ export function ContinueSection({
               }
               disabled={busy}
               ref={retry}
+              aria-describedby={messageId}
               onClick={(event) => {
-                if (destination && event.detail === 0) region.current?.focus();
+                if (localRetry && event.detail === 0) region.current?.focus();
                 onRetry();
               }}
             >

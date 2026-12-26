@@ -2,8 +2,10 @@
 
 A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional.
 Show the signed-in account beside Create. It receives the initial owner role. Membership is a separate choice.
-The receipt links the saved name to Realm home and shows the saved visibility. Its setup link opens Settings
-in the management workspace. The workspace checks current setup
+Focus the saved name on creation. It links to Realm home. The receipt explains the owner's separate membership
+and links directly to [Members](members/README.md) and Settings. Public Realms allow self-join. In a protected
+Realm, a different manager can add the owner. Each destination checks its own current permissions.
+The management workspace checks current setup
 access before offering the editor. The editor reads the Realm and viewer actions, then uses the current head
 and a request key for settings or address changes. An orphaned Realm is read-only even at a bookmarked editor
 URL. Both forms stay hidden until a fresh read confirms writable governance and the relevant viewer actions.

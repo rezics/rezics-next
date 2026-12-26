@@ -1,8 +1,15 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { literaryFixture, literaryRelease, literaryWorkId } from '../../kernel/fake/catalogue-literary-profile';
-import { countCommandInput, countConflict, countIsCurrent, saveBookCounts, sendCountDrafts } from './book-counts';
-import { sealFacts, stageFact, type FactsCurrent } from './subject-facts';
+import {
+  countCommandInput,
+  countConflict,
+  countIsCurrent,
+  saveBookCounts,
+  sendCountDrafts,
+  stageCountEstimate,
+} from './book-counts';
+import { factChanged, sealFacts, stageFact, type FactsCurrent } from './subject-facts';
 
 const property = 'rezics:characterCount';
 const candidate = '00000000-0000-4000-8000-000000000112';
@@ -10,6 +17,30 @@ const candidate = '00000000-0000-4000-8000-000000000112';
 function book(): FactsCurrent {
   return { ok: true, public: literaryFixture().publicRead(), release: literaryRelease, source: null };
 }
+
+test('An estimate stages one ordinary count, keeping the selected candidate and its sources on the original value', () => {
+  const read = book();
+  const empty = stageCountEstimate(read, property, 0)!;
+  expect(empty).toMatchObject({
+    source: null,
+    baseline: null,
+    countChange: 'set',
+    statement: { value: { type: 'value', content: { amount: '+0', unit: '1' } } },
+  });
+  const words = 'schema:wordCount';
+  const selection = read.public.subject.statements[words]!;
+  const same = stageCountEstimate(read, words, 12000)!;
+  expect(factChanged(same)).toBe(false);
+  expect(same.statement.references).toHaveLength(1);
+  const comparison = stageCountEstimate(read, words, 1000)!;
+  expect(comparison.source).toBe(selection[0]!.id);
+  expect(comparison.baseline).toEqual(same.statement);
+  expect(comparison.statement.references).toEqual([]);
+  expect(comparison.command).toBeUndefined();
+  expect(selection[0]!.references).toHaveLength(1);
+  read.public.subject.statements[words] = [...selection, { ...selection[0]!, id: candidate }];
+  expect(stageCountEstimate(read, words, 1000)).toBeNull();
+});
 
 test('An absent count accepts zero. A clear names the exact selection and never retries over another edit.', async () => {
   const read = book();

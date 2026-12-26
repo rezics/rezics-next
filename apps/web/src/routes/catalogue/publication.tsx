@@ -36,7 +36,7 @@ function PublicationRoute() {
         isbn={isbn}
         locale={locale}
         guest={state === 'signed-out'}
-        search={(text, signal) => relationTargetSearch(text, signal, locale, { type: { in: ['schema:Book'] } })}
+        search={(text, signal) => relationTargetSearch(text, signal, locale, 'publicationBook')}
         onNavigate={navigate}
       />
     );

@@ -203,6 +203,7 @@ export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; local
 }
 
 export function FactsChangedReview({
+  countSource,
   proposedReading,
   comparison,
   items,
@@ -213,6 +214,7 @@ export function FactsChangedReview({
   returnTargets = false,
 }: {
   comparison?: RefObject<HTMLElement | null>;
+  countSource?: ReactNode;
   proposedReading?: StatementReadingPort | undefined;
   items: ChangedFactView[];
   read: FactsCurrent;
@@ -235,9 +237,11 @@ export function FactsChangedReview({
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
       <FactReviewIdentity read={read} locale={locale} />
-      <p className="text-sm text-muted-foreground">
-        {items.some((item) => item.countChange) ? m.book_count_intro({}, o) : m.facts_review_independent({}, o)}
-      </p>
+      {countSource || (
+        <p className="text-sm text-muted-foreground">
+          {items.some((item) => item.countChange) ? m.book_count_intro({}, o) : m.facts_review_independent({}, o)}
+        </p>
+      )}
       {stale && (
         <p role="status" className="text-sm">
           {m.facts_review_stale({}, o)}

@@ -80,12 +80,12 @@ export function prepareIndependentSession(presentation?: 'measures') {
   };
 }
 
-let storySize = 6;
-export function setContinueStorySize(size: number): void {
-  storySize = Math.max(0, Math.min(6, Math.floor(size)));
+let storySize: number | 'unavailable' = 6;
+export function setContinueStorySize(size: number | 'unavailable'): void {
+  storySize = size === 'unavailable' ? size : Math.max(0, Math.min(6, Math.floor(size)));
 }
 
-function subjects(full?: Request): Record<string, unknown>[] {
+function subjects(size: number, full?: Request): Record<string, unknown>[] {
   const activeState = recordedBookState(1);
   const entries = entriesRecording.libraryEntries.filter((entry) => entry.state === activeState);
   const available: Record<string, unknown>[] = [
@@ -120,7 +120,7 @@ function subjects(full?: Request): Record<string, unknown>[] {
       },
     });
   }
-  return available.slice(0, storySize);
+  return available.slice(0, size);
 }
 
 function previewSession<Session extends { subject: unknown; unit: string; mode: string }>(
@@ -164,8 +164,8 @@ function continueResponse(request: Request): KernelRecording {
     return problem(400, 'invalid_request');
   // No native Realm population or signed continuation recording is supplied by this fixture.
   if (query.has('cursor')) return problem(400, 'invalid_cursor');
-  if (unavailable(request)) return problem(503, 'service_unavailable');
-  const rows = subjects(view === 'FULL' ? request : undefined);
+  if (storySize === 'unavailable' || unavailable(request)) return problem(503, 'service_unavailable');
+  const rows = subjects(storySize, view === 'FULL' ? request : undefined);
   if (realmId !== null || rows.length > limit) return problem(503, 'dependency_unavailable');
   return {
     status: 200,

@@ -20,7 +20,8 @@ import {
   readCorrectionReview,
   confirmCorrection,
 } from '../../features/catalogue/statement-editor-actions';
-import { SubjectFacts } from '../../features/catalogue/subject-facts-view';
+import { OpeningCountReview } from '../../books/opening-count-review';
+import { SubjectFacts, type CountSuggestion } from '../../features/catalogue/subject-facts-view';
 import { submitFactCorrection } from '../../features/catalogue/subject-facts-actions';
 import { csrfHeaders } from '../../threads/composer';
 import { useSession } from '../../session/query';
@@ -130,12 +131,25 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
           ? input.context
           : undefined;
     const validExact = !!reviewProperty && !!candidate && !!context && !property && !statement;
+    const openingEstimate =
+      typeof input.openingEstimate === 'string' &&
+      uuid.test(input.openingEstimate) &&
+      property &&
+      !statement &&
+      !hasExact &&
+      input.origin === undefined &&
+      input.publicReturn === undefined &&
+      input.returnTo === undefined
+        ? input.openingEstimate
+        : undefined;
     const invalidField =
+      (input.openingEstimate !== undefined && !openingEstimate) ||
       (input.property !== undefined && !property) ||
       (input.statement !== undefined && (!statement || !uuid.test(statement) || !property));
     return {
       origin,
       publicReturn,
+      openingEstimate,
       property,
       statement,
       reviewProperty: validExact ? reviewProperty : undefined,
@@ -153,6 +167,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
   loaderDeps: ({ search }) => ({
     origin: search.origin,
     publicReturn: search.publicReturn,
+    openingEstimate: search.openingEstimate,
     returnTo: search.returnTo,
     property: search.property,
     statement: search.statement,
@@ -181,7 +196,8 @@ function CorrectionRoute(): ReactElement {
   const { id, label, typeId, summary, visit } = Route.useLoaderData();
   const searchStr = useLocation({ select: (location) => location.searchStr });
   const { slug } = Route.useParams();
-  const { property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } = Route.useSearch();
+  const { openingEstimate, property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } =
+    Route.useSearch();
   const locale = getLocale();
   const visitIdentity =
     visit.kind === 'origin'
@@ -200,6 +216,7 @@ function CorrectionRoute(): ReactElement {
     locale,
     visitIdentity,
     reviewInvalid,
+    openingEstimate,
     property,
     statement,
     reviewProperty,
@@ -316,6 +333,7 @@ function CorrectionRoute(): ReactElement {
       state,
       candidateWork.generation,
       editorWork.generation,
+      ...(openingEstimate ? [openingEstimate] : []),
     ],
     queryFn: read,
     enabled:
@@ -442,16 +460,18 @@ function CorrectionRoute(): ReactElement {
         <p role="status">{m.candidate_loading()}</p>
       </div>
     );
-  if (!statement)
-    return (
+  if (!statement) {
+    const initial = query.data;
+    const editor = (countSuggestion?: CountSuggestion) => (
       <div className="mx-auto w-full min-w-0 max-w-4xl">
         {publicVisitReturn}
         {correctionReturnLink}
         <SubjectFacts
+          countSuggestion={countSuggestion}
           key={JSON.stringify([visitKey, state])}
           guestTarget={guest ? guestFieldTarget : undefined}
           onlyProperty={property}
-          initial={query.data}
+          initial={initial}
           locale={locale}
           transport={{
             read,
@@ -515,6 +535,23 @@ function CorrectionRoute(): ReactElement {
         />
       </div>
     );
+    if (!openingEstimate || !initial.ok) return editor();
+    return (
+      <OpeningCountReview
+        key={visitKey}
+        selection={openingEstimate}
+        subjectUrl={subjectHref({ id, label }, locale).href}
+        id={id}
+        type={typeId}
+        property={property}
+        reader={candidateLease?.reader}
+        locale={locale}
+        read={initial}
+      >
+        {editor}
+      </OpeningCountReview>
+    );
+  }
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl">
       {publicVisitReturn}
