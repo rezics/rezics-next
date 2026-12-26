@@ -42,9 +42,10 @@ export async function readProjectRelease(
   client: Pick<KernelClient, 'launcher'>,
   subjectId: string,
   { packageId, releaseId }: LauncherReleaseRef,
+  signal: AbortSignal,
 ): Promise<ProjectReleaseSelection | undefined> {
   const pkg = client.launcher.packages({ packageId });
-  const fetch = { cache: 'no-store', redirect: 'error' } as const;
+  const fetch = { signal, cache: 'no-store', redirect: 'manual' } as const;
   try {
     const [project, exact] = await Promise.all([pkg.get({ fetch }), pkg.releases({ releaseId }).get({ fetch })]);
     if (

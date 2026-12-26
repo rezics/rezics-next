@@ -54,8 +54,10 @@ page retains its native continuation. Native order is preserved without sorting,
 
 The BFF prepares the private no-store session and matches its subject to the requesting viewer. Browser receiving
 uses the Library application's actual recovery observation identity, including equal-value credential replacement
-and A/B/A. Replacement synchronously removes titles, addresses, predecessors and active controls; abort and episode
-identity also prevent late work from settling. Locale replacement and disposal retire the window. Signed out,
+and A/B/A. Each replacement immediately withdraws titles, addresses, predecessors and active controls and aborts
+the old read. Late results cannot settle. After the current stack, the mounted window notifies React and rereads
+once for the latest signed-in reader. Initial and deliberate page reads still start immediately.
+Locale replacement and disposal retire the window. Signed out,
 denied, stale and unavailable reads never appear as successful empty pages. Unknown session state stays loading.
 
 Keyboard paging and recovery keep focus on the Books region while its controls are loading. When the read settles,

@@ -96,40 +96,28 @@ Only the [background Book population](../discovery-candidate-coverage.ts) reques
 `populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
 name order, physical `name_sort` and Home `rezics:aboutPost` dependencies alongside type, text,
 ID, keyword and word count. A visitor's relevance query still requests its own narrow set. On the active mixed
-allocation a name-ordered Home or Kind page can use an original only after the ordinary
+allocation a compatible request can use an original only after the ordinary
 [domain and coverage proof](../../../db/semantic/schema.sql) confirms its release, registered
 kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
 the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
 verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
 keeps the normal preparation path. [Cost and refusal conditions](../../../../../docs/development/performance/search-service.md#prepare-public-lists)
 
-While the first Discovery allocation is populating, [maintenance](../runner.ts)
-lets pending foreign Account claims drain before either mixed enrollment.
-Consuming one claim advances the Account revision and can invalidate an
-entire mixed baseline. Check the first indexed claim at most once a second
-for up to 60 seconds. An empty queue, elapsed budget or the end of population
-restores ordinary scheduling. Later claims still require full receiver proof.
+[Maintenance](../runner.ts) schedules three fixed populations for each eligible Discovery allocation.
+On initial installation it schedules Book filters first, followed by the default Home Subject
+introductions and the mixed Home scope. Later turns prioritize previously untried work. A retained
+retiring allocation receives only Book maintenance. Each population has its own 30-second retry
+interval and shares the existing bounded maintenance turn. Pending foreign Account claims can
+[defer the first population](../initial-discovery-population.ts) for up to 60 seconds. Consuming
+a claim advances the Account revision and can invalidate a baseline. An empty queue, elapsed
+budget or the end of population restores ordinary scheduling. Later claims require full receiver proof.
 
-On this first allocation maintenance schedules complete Book enrollment
-before Home. A worker which started it before activation can
-[defer duplicate Home population](../initial-discovery-population.ts) on the same
-generation, UUID, allocation and release. It resolves both definitions and checks
-the durable repair locator, live registration, consumer substitution, complete
-domain, common kinds and exact dependency and coverage inclusion. The check reads
-one bootstrap, its two definitions and its keyed work records. Track the account
-and coverage cursors and a digest of bounded native work. Once a query closes,
-that work can stay unchanged throughout verification. Follow its exact execution
-to the verification cursor and the single verified Source tip. A later linked
-page, checked item, winner home or acknowledgement can move the frontier.
-Revisiting a prefix after an authority change, renewing the lease or retrying
-the same job cannot buy another interval.
-
-Missing evidence, settlement or 60 seconds without progress returns Home enrollment
-and ordered publication to their own checks. Activation can carry the same in-flight
-repair through that interval. A restart on an active generation starts independently.
-Replacement and retirement retain their original schedules. Every foreground
-request still uses its own opening, and only ordinary mixed reconciliation can
-recognize a settled parent. A waiting worker has no authority to expose a page.
+The two Home openings use the same descending identifier plans as their readers. Each unfiltered
+opening enrolls labels, aliases and descriptions so a focused request and its complement can use
+the same population without adding the reader's terms or identity to a worker job. An attached
+window still requires its exact About scope, selected property, registered kinds, active allocation
+and dependencies. A Book enrollment or the other Home scope cannot supply this proof. Content
+checks the actual placement, revision, language and visibility for each disclosed introduction.
 
 ## Shared reader and physical retirement
 
