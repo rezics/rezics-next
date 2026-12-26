@@ -718,3 +718,74 @@ test('one renderer keeps page 20, candidate 160, Continue 6 and no all-candidate
     throw new FeedBoundExceededError();
   }).toThrow('Feed native candidate bound exceeded');
 });
+
+test('Explore stays within the total read allowance on sparse selections and reopens both original windows', async () => {
+  const user = {
+    kind: 'account' as const,
+    accountId: '00000000-0000-4000-8000-000000000001',
+    scopes: ['follow:list', 'library_entry:list', 'progress_session:list', 'subject:search'],
+  };
+  const inputs: Array<[string | undefined, number, string | undefined]> = [];
+  const positions = new Map<string, FeedPosition>();
+  const defaults = ports();
+  const app = createFeedApplication(
+    ports({
+      admission: { ...defaults.admission, discovery: async () => 'global' as const },
+      cursor: {
+        ...defaults.cursor,
+        async encode(_, binding, __, position) {
+          expect(binding.global).toBeTrue();
+          const cursor = 'address-' + positions.size;
+          positions.set(cursor, position);
+          return cursor;
+        },
+        async decode(_, __, ___, cursor) {
+          return positions.get(cursor)!;
+        },
+      },
+      following: {
+        async page() {
+          return { candidates: [], next: false };
+        },
+      },
+      discovery: {
+        async page({ limit, focus, cursor, global }) {
+          expect(global).toBeTrue();
+          inputs.push([focus, limit, cursor]);
+          return focus
+            ? {
+                candidates: [{ item: item('discovery', '00000000-0000-4000-8000-000000000002') }],
+                next: 'topic-next',
+                replay: 'topic-start',
+              }
+            : {
+                candidates: [{ item: item('discovery', '00000000-0000-4000-8000-000000000003') }],
+                next: 'broad-next',
+                replay: 'broad-start',
+              };
+        },
+      },
+    }),
+    { route: () => 1 },
+  );
+  const query = { stream: 'home' as const, mix: 'explore' as const, focus: 'architecture', limit: 20 };
+  const head = await app.list(user, query, 1, ['en']);
+  expect(head.sources.continue).toBe('not_requested');
+  expect(head.feedItems).toHaveLength(2);
+  await app.list(user, { ...query, cursor: head.next! }, 1, ['en']);
+  await app.list(user, { ...query, cursor: head.replay! }, 1, ['en']);
+  expect(inputs).toEqual([
+    ['architecture', 10, undefined],
+    [undefined, 10, undefined],
+    ['architecture', 10, 'topic-next'],
+    [undefined, 10, 'broad-next'],
+    ['architecture', 10, 'topic-start'],
+    [undefined, 10, 'broad-start'],
+  ]);
+  await expect(app.list({ kind: 'anonymous' }, query, 1, ['en'])).rejects.toMatchObject({
+    code: 'authentication_required',
+  });
+  await expect(app.list(user, { ...query, stream: 'following' }, 1, ['en'])).rejects.toMatchObject({
+    code: 'invalid_request',
+  });
+});

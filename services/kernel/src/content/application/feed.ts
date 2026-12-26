@@ -177,6 +177,7 @@ export function createFeedApplication(
         if (lane === 'continue') next.resume = position.resume;
       };
 
+      let discoveryReplay: string | undefined;
       let discoveryLimit = widths.discovery;
       const loadLane = async (lane: FeedLane, selectedFollowing?: readonly string[]) => {
         if (position[lane] === false) return;
@@ -202,6 +203,7 @@ export function createFeedApplication(
             });
             retainedDiscovery = page.retainedDiscovery;
             discoveryAsOf = page.asOf;
+            discoveryReplay = page.replay;
             lanes.discovery = [...page.candidates];
             next.discovery = page.next;
             return;
@@ -480,6 +482,7 @@ export function createFeedApplication(
                 languages,
                 {
                   ...position,
+                  ...(sources.discovery === 'ready' && discoveryReplay && { discovery: discoveryReplay }),
                   ...(question && { ratingQuestionRevision: question.revision }),
                 },
                 now,

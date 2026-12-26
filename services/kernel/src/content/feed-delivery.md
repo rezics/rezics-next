@@ -7,8 +7,42 @@ the wire contract, bounded assembly and final disclosure of Home and Following, 
 
 `GET /v1/feedItems` returns one mixed page. `stream` is `home` (default) or `following`,
 `limit` is 1–20 (default 20), and `cursor` is an opaque continuation. `Accept-Language`
-selects native summary languages. The response is `{feedItems,next,asOf,sources}`.
+selects native summary languages. The response includes `{feedItems,next,asOf,sources}`.
 The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-inferred wire.
+
+### Explore on signed-in Home
+
+Web chooses `mix=explore` for For You and named Home variants. Accept it only on
+the signed-in Home stream. Continue stays outside this mix. Following contributes up
+to `min(4,floor(limit/3))` current candidates. Discovery gets the remaining places. A
+quiet inbox releases all its places. An exact kind, Realm or question keeps its ordinary
+scope. Without a kind, admit the full Search population only with the current Search
+grant. The smaller catalogue population remains available on its own authority. Templates
+have a separate catalogue and consume positions without supplying a Home card.
+
+Optional `focus` supplies up to eight comma-separated literal phrases, 48 characters each
+and 512 UTF-8 bytes together. Search combines them as alternatives. A focused read gets
+up to half the available places rounded up. The general read gets the other half.
+Both run concurrently. A sparse search has already spent its share. An exhausted position
+gives the other selection all the places on the following read.
+Each has its own ordered position and retained disclosure checks. Interleave results,
+deduplicate identities and finish both native reads. Neither an empty result nor a
+failure permits an unbounded refill. No negative rule, percentage or learned signal
+belongs in the query.
+
+General discovery uses descending identifier order with ascending kind and identity
+ties. This order makes newly assigned time-ordered IDs reachable at the head. It makes
+no claim about a work's publication date. Focused results use Search relevance. The
+Feed cursor binds the reader, resolved population, mix, focus fingerprint, language,
+page size and other selectors. It encloses the validated index tuple, release and
+registry identity for each active selection. Reopening an older position starts a
+fresh authorized window. Ordinary Search retains its separate execution contract.
+
+A signed first page returns `replay` for reopening the original window. It retains
+the original inbox boundary, rating question revision and the starting discovery keys
+when available. The initial key admits the original first ID and its tie-breakers.
+Changed records, relevance scores or access can change the window. Never return a
+cached private card based on this address. A normal refresh starts at the current head.
 
 ## Public discovery variants
 
@@ -79,8 +113,8 @@ three sources. A thread about a Book remains kind `thread`, a reply remains `pos
 and a Collection containing Books remains `collection`. An attached Subject or follow
 reason does not change the primary kind or grant disclosure. Following and Continue
 retain all their original current owner, body, parent, container and erasure checks.
-Home sends an exact `kind.in` population to the existing native Discovery provider
-before it enumerates candidates. Without a kind selector the discovery lane uses Book,
+The catalogue mix sends an exact `kind.in` population to the existing native Discovery provider
+before it enumerates candidates. Without a kind selector that mix uses Book,
 Book Series and Edition. An exact selection of one of these kinds narrows that public
 population. Other exact kinds require the existing Search gate. The selector still applies
 to all three lanes while the default bibliographic population applies only to Discovery.
@@ -175,7 +209,7 @@ then discovery for this page. Duplicate and rejected candidates consume their so
 positions. No all-follow, all-kind or partition scan runs in a request; no profile lookup
 is performed per row; Following resolves at most F distinct disclosed authors in one Accounts summary batch.
 
-One bounded mixed round fetches Continue's six, discovery width
+The default native mix fetches Continue's six, discovery width
 `max(1,floor((P-6)/2))`, and Following width `max(1,P-6-discoveryWidth)`.
 Following alone reads P; anonymous home gives discovery P. The feed reserves the actual
 native owners' raw-work upper bounds: discovery `6D+3`, Continue 39 and inbox F. At P=20
@@ -204,6 +238,13 @@ Sparse pages, including empty pages with `next`, are valid. Kind rejections cons
 the original raw budget and advance actual examined source positions before merge,
 deduplication and output. No refill or additional candidate read runs for a selection.
 The server never derives a frontier from visible output count.
+
+Explore reserves the full discovery page even when Following supplies items. At twenty
+places, two discovery selections reserve at most 126 raw candidates in total. Four
+inbox candidates, twelve author references and eight Realm keys bring the conservative
+reservation to 150, below the shared ceiling of 160. The single general selection saves
+one fixed allowance. The preview and learning work in the browser do not alter these
+native bounds.
 
 The composite cursor binds the exact viewer/credential authority inputs, stream, page
 size, languages, exact optional kind, Discovery population, format, fixed boundary, next turn

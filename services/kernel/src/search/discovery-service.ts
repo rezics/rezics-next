@@ -821,6 +821,7 @@ function executeDiscoverySearch(
         return { selected, current };
       };
       let last: Extract<DiscoveryConsumerQuery, { status: 'queried' }> | undefined;
+      let feedFirst: DiscoveryEngineHit['sort'] | undefined;
       let feedNext: DiscoveryEngineHit['sort'] | undefined;
       let consumed = 0;
       let examined = 0;
@@ -1020,7 +1021,10 @@ function executeDiscoverySearch(
               window.exhausted,
               selectedCandidates === result.hits ? result.bookTerms : undefined,
             );
-            if (context.feedWindow && selected.consumed) feedNext = selectedCandidates[selected.consumed - 1]!.sort;
+            if (context.feedWindow && selected.consumed) {
+              feedFirst ??= selectedCandidates[0]!.sort;
+              feedNext = selectedCandidates[selected.consumed - 1]!.sort;
+            }
             consumed =
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined
@@ -1315,6 +1319,13 @@ function executeDiscoverySearch(
           const bookNext = (cursor: BookRankWindowCursor) =>
             encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
           if (context.feedWindow && !exhausted && !feedNext) throw ready();
+          if (context.feedWindow?.onFirst && !feedAfter && feedFirst) {
+            // Reopen at the original first identifier, including that item. The two
+            // nonempty tie-breakers sort strictly after empty strings, even for a
+            // descending identifier. Newer arrivals cannot push this window away.
+            const start = [...feedFirst.slice(0, -2), '', ''];
+            context.feedWindow.onFirst(JSON.stringify([digest, registryDigest(), start]));
+          }
           projected.next = exhausted
             ? null
             : context.feedWindow

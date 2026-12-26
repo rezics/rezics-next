@@ -44,22 +44,28 @@ export async function discoveryWindow(port: FeedDiscoveryPort, input: Input): Pr
     await settle(pages.map(async (page) => page.retainedDiscovery?.close()));
   };
   try {
-    let focused: FeedLaneLoad | undefined;
-    if (preferred !== false) {
-      focused = await port.page({
+    // Even an empty page may have consumed its entire native scan allowance.
+    // Divide the budget before submitting either query. Only an exhausted cursor
+    // gives the other selection its entire share on a subsequent request.
+    const preferredSize = preferred === false ? 0 : general === false ? limit : Math.ceil(limit / 2);
+    async function read(after: Position, size: number, phrase?: string) {
+      if (!size || after === false) return;
+      return port.page({
         ...query,
-        focus,
-        limit: general === false ? limit : Math.ceil(limit / 2),
-        ...(preferred && { cursor: preferred }),
+        limit: size,
+        ...(phrase && { focus: phrase }),
+        ...(after && { cursor: after }),
       });
-      pages.push(focused);
     }
-    const available = limit - (focused?.candidates.length ?? 0);
-    let broad: FeedLaneLoad | undefined;
-    if (general !== false && available > 0) {
-      broad = await port.page({ ...query, limit: available, ...(general && { cursor: general }) });
-      pages.push(broad);
-    }
+    const results = await Promise.allSettled([
+      read(preferred, preferredSize, focus),
+      read(general, limit - preferredSize),
+    ]);
+    for (const result of results) if (result.status === 'fulfilled' && result.value) pages.push(result.value);
+    const [focused, broad] = results.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
     const after = [focused ? focused.next : preferred, broad ? broad.next : general];
     const next = after.every((value) => value === false) ? false : JSON.stringify(after);
     const owners = new Map<string, FeedLaneLoad>();
@@ -73,7 +79,14 @@ export async function discoveryWindow(port: FeedDiscoveryPort, input: Input): Pr
       }
     }
     const asOf = pages[0]?.asOf;
-    const result = { candidates, next, ...(asOf && { asOf }) } satisfies FeedLaneLoad;
+    const replay =
+      !cursor && (focused?.replay || broad?.replay)
+        ? JSON.stringify([
+            focused?.replay ?? (focused?.next === false ? false : null),
+            broad?.replay ?? (broad?.next === false ? false : null),
+          ])
+        : undefined;
+    const result = { candidates, next, ...(asOf && { asOf }), ...(replay && { replay }) } satisfies FeedLaneLoad;
     if (!pages.some((page) => page.retainedDiscovery)) return result;
     if (!pages.every((page) => page.retainedDiscovery)) throw new FeedRefusedError('dependency_unavailable');
     return {

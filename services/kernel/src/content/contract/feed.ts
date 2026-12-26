@@ -394,6 +394,7 @@ export class FeedBoundExceededError extends RangeError {
 export type FeedLaneLoad = Readonly<{
   candidates: readonly FeedLaneCandidate[];
   next: string | null | false;
+  replay?: string;
   asOf?: string;
   fingerprint?: string;
   retainedDiscovery?: Readonly<{

@@ -376,11 +376,20 @@ export function createNativeFeedPorts(
               ...(input.focus ? { text: readFeedFocus(input.focus) } : input.explore ? { sort: 'id' as const } : {}),
               ...(!input.explore && input.cursor ? { cursor: input.cursor } : {}),
             };
+            let replay: string | undefined;
             const context = {
               access: deps.access,
               actor,
               deadline: input.deadline,
-              ...(input.explore && { feedWindow: input.cursor ? { after: input.cursor } : {} }),
+              ...(input.explore && {
+                feedWindow: input.cursor
+                  ? { after: input.cursor }
+                  : {
+                      onFirst: (address: string) => {
+                        replay = address;
+                      },
+                    },
+              }),
               ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
               ...(realmPopulation ? { realmPopulation } : {}),
             };
@@ -405,6 +414,7 @@ export function createNativeFeedPorts(
               return {
                 candidates,
                 next: page.next ?? false,
+                ...(replay ? { replay } : {}),
                 asOf: page.as_of,
                 ...(retained
                   ? {

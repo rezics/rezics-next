@@ -1,5 +1,16 @@
 import { expect, test } from 'bun:test';
-import { defaults, learn, parseDirection, rank, readRecipe, recipe, type Candidate } from './tuning';
+import {
+  defaults,
+  learn,
+  parseDirection,
+  rank,
+  rankPage,
+  discoveryFocus,
+  readFormula,
+  readRecipe,
+  recipe,
+  type Candidate,
+} from './tuning';
 
 const items = ['动漫新番', '电影幕后与动漫幕后', '古代建筑', '音乐'].map((title, i): Candidate => ({
   title,
@@ -42,4 +53,68 @@ test('a break expires independently of lasting directions and is omitted from sh
     '1',
   ]);
   expect(readRecipe(recipe(rule))).toEqual({ more: [], less: ['幕后'], keep: [], variety: false });
+});
+
+test('a natural direction retains percentage and exception semantics in a portable preview', () => {
+  const intent = parseDirection('最近想多看计算机、建筑和音乐。二次元最多占两成，动画制作幕后可以保留。')!;
+  expect(intent).toEqual({
+    more: ['计算机', '建筑', '音乐'],
+    less: [],
+    keep: ['动画制作幕后'],
+    caps: [{ phrase: '二次元', percent: 20 }],
+    variety: false,
+  });
+  expect(parseDirection('我想看点建筑，但不要二次元')?.exclude).toEqual(['二次元']);
+  expect(parseDirection('More music, at most 17% anime')).toBeUndefined();
+  const rule = {
+    ...defaults('home'),
+    ...intent,
+    exclude: ['spoilers'],
+    anyOf: ['城市'],
+    weights: readFormula('80*more - 2*less')!,
+  };
+  expect(readRecipe(recipe(rule))).toEqual({
+    ...intent,
+    exclude: rule.exclude,
+    anyOf: rule.anyOf,
+    weights: rule.weights,
+  });
+  expect(discoveryFocus(rule)).toBe('城市,计算机,建筑,音乐');
+  expect(readFormula('5*more + 20*more')).toBeUndefined();
+  expect(readFormula('90*more + alert(1)')).toBeUndefined();
+  expect(readFormula('2*less')).toBeUndefined();
+});
+
+test('a hard limit survives partial windows and an exact model order, including manual sorting', () => {
+  const rows = Array.from({ length: 120 }, (_, i) => ({
+    ...items[0]!,
+    id: String(i),
+    title: i % 3 === 0 ? 'animation' : 'other',
+  }));
+  const rule = { ...defaults('following'), more: ['animation'], caps: [{ phrase: 'animation', percent: 20 }] };
+  const output: Candidate[] = [];
+  let previous: number[] = [];
+  for (let i = 0; i < rows.length; i += 7) {
+    const batch = rows.slice(i, i + 7);
+    const result = rankPage(batch, describe, rule, undefined, batch.map((x) => x.id).reverse(), {
+      previous,
+      manual: i % 2 === 0,
+    });
+    output.push(...result.items);
+    previous = result.tail;
+  }
+  expect(output.length).toBeGreaterThan(80);
+  for (let end = 1; end <= output.length; end++) {
+    const window = output.slice(Math.max(0, end - 20), end);
+    expect(window.filter((row) => row.title === 'animation').length * 5).toBeLessThanOrEqual(window.length);
+  }
+  expect(
+    rank(
+      items,
+      describe,
+      { ...defaults('following'), allOf: ['讨论'], anyOf: ['动漫', '音乐'], exclude: ['新番'], keep: ['新番'] },
+      undefined,
+      ['0', '1', '2', '3'],
+    ).map((row) => row.id),
+  ).toEqual(['1', '3']);
 });
