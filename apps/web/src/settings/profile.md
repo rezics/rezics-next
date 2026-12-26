@@ -1,0 +1,101 @@
+# Edit a Profile and preview public activity
+
+[Settings](README.md)
+
+Start with the signed-in account’s own Profile. Managed Profiles have a separate
+[account destination](account-safety.md). A preview cannot grant write access or
+confirm that another person can already see an edit.
+
+## Profile changes and readback
+
+Profile and public-view commands share one response-time admission deadline, separate from the current-read
+deadline; section changes, remounts and local edits cannot shorten it, and expiry only enables deliberate
+recovery.
+
+After a Profile command is acknowledged, a failed current read retains that fact and offers deliberate read
+recovery only; a successful read adopts newer native values and preserves only edits outside the command or
+made after it for review.
+
+A current Profile projection matching an unacknowledged command changes displayed values only; it is neither
+acknowledgement, denial nor commitment. Only the exact command response acknowledges the original. An
+independent current read, later draft, remount, original retry and viewer retirement remain distinct.
+Leaving ends local recovery without claiming cancellation or nonapplication.
+
+Private Profile reads consume the installed `{ profile, editing }` GET and PATCH `{ accountId }`
+acknowledgement; setup, serialization and unknown native bodies stay in the existing success/failure
+envelope. The original intent keeps its immutable credential, key, version and body for exact retry. Local
+preview stays local until the original acknowledgement; only later edits remain for review.
+
+Keep projection, advice and recovery in [the Profile model](profile-model.ts),
+I/O in [the data adapter](profile-data.ts) and Worker requests and session handling
+behind the ordinary server functions. Use the same native advice in controls and
+both write paths. Keep action results serializable.
+
+Profile controls and whole-patch admission consume each field's `applicable` value and each admitted public-view
+flag. Null advice closes changes while preserving the local draft. Before every self or delegated dispatch, including
+an original retry, the server rereads the selected immutable account's private native advice without replacing the
+captured body or key. Advice preflight and PATCH share one ten-second deadline. Failed current reads after receipt
+remain read-only recovery; current values never manufacture command acknowledgement. The local preview labels a
+clean, confirmed current profile as saved and retains its draft label while command readback is unresolved.
+Show the publishing guidance on draft previews only. During recovery put Reload with the affected panel's
+alert, keeping the other panel independently usable when Settings shows one section at a time.
+
+## Return from Watches
+
+Encode the original command key as a Structured Field. A Save Retry-After applies
+to the command retry. Reload has its own deadline. Check a visit from Profile to
+[Watches](notifications.md#watches) and back with a retained draft.
+
+Same-tab Watch visits carry the current Profile draft and last keyboard field. Return restores that draft onto the
+current native profile. Keyboard section return focuses only that exact current field; pointer return leaves focus
+alone. A missing Watch row focuses the admitted watches region without scanning neighbours.
+
+**Cost:** One Profile dispatch examines only the signed-in account: one private advice GET, one PATCH of the captured body
+and key, and one GET readback. There is no directory, watch or profile-history scan. Public-view admission examines at
+most four flags. One editor keeps one bounded profile, one draft and one original command. Nested native GET work stays
+with Accounts `accountEditProfileReadWork` and Content avatar growth. Browser sequential Profile and Watch visits
+release the previous page, requests and callbacks; retained Watch windows stay twenty rows and eight predecessor
+addresses while unrelated accounts and history grow independently.
+
+The profile reader accepts additive top-level response fields while keeping the consumed profile and editing advice
+closed, bounded and identity-bound. Editing advice stays in the private reader result; the command retains its strict
+profile projection and frozen idempotency key.
+
+## Profile avatar
+
+The [Media adapter](../media/kernel.ts) reads `GET /v1/media/avatar-upload-advice`
+for `media:create`. Keep upload admission separate from `account:update` advice
+for the profile reference. Validate the response at the HTTP boundary. Missing,
+malformed or wrong-viewer advice leaves upload unavailable while other admitted
+edits remain usable.
+
+Keep the original File, avatar purpose, self container, request body, CSRF
+credential and idempotency key together in memory. Retry that exact reservation
+after a lost first reply or resume it by its known media ID. A new file, crop
+or target needs a new intent. An uncertain reservation cannot authorize cleanup
+or confirm the account change.
+
+The routed Storybook profile checks `GET /media/avatar-upload-advice` through the site session and Media handler.
+The recorded kernel fixture binds its response to the signed-in example viewer and the personal Settings scene.
+The ordinary self profile can choose an image. The `avatar-denied` and `avatar-unavailable` profile scenes keep
+that control disabled while other admitted fields remain editable. This preview exercises the read only.
+The isolated avatar stories own simulated file transfers. The native reservation still requires current authorization.
+
+An exact reservation replay may already return uploaded or available media; transfer bytes only for a
+reserved result, retain rejected media as rejected, and continue processing with the original File and
+credential. The 256 KiB bound applies to PNG/JPEG crop headers; native upload admission retains five image
+types and 20 MiB.
+
+Web advice decoding binds the current viewer, self target and native constraints without a second UUID grammar; Content schemas remain the identifier authority.
+
+During an unresolved avatar upload, a separate availability check may reread current `media:create` advice
+without changing the retained file, reservation identity or upload retry deadline; only the existing upload
+retry resumes it.
+
+Avatar reservation, transfer and processing waits keep the longest Retry-After deadline captured at the
+failing response, including 503 and HTTP dates; expiry enables deliberate retry only, and local replacement
+cannot bypass it.
+
+Avatar crop reads at most 256 KiB of PNG/JPEG header. Advice, preparation, crop export and upload
+observation use the existing ten-second Profile deadline; timeout ends local busy presentation while
+retaining the exact upload identity and native waits, and late results cannot alter a successor.

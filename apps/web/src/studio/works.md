@@ -1,0 +1,117 @@
+# Find a Book and bring in its sources
+
+[Studio](README.md)
+
+For an original opening, use the [manuscript workspace](manuscript-workspace.md).
+A Post-backed opening keeps the identity and permissions of the discussion.
+Identify the exact Book and source before editing the [outline](book-structure.md).
+
+## Hosted author inventory
+
+The **Works** section at `/studio?books=1` offers [New book](manuscript-workspace.md) as soon as the current
+author inventory confirms the viewer. This works on empty, sparse and populated pages. A continuation or
+temporary paging failure keeps the creation form mounted. The form uses the current session, CSRF token
+and confirmed account and authentication epoch. Overview and Publication history show the same catalogue
+links without mounting creation tools.
+
+The inventory title opens the confirmed catalogue with the viewer comparison.
+For an original, the workspace starts with an empty Post list. The author can work on the opening and
+chapter drafts even when the complete outline is too large to edit at once. The bounded outline editor,
+append and release tools use the same catalogue. Returning to Works starts a fresh inventory visit.
+
+Only a discussion-backed opening loads a Post on entry. Choosing to reuse a discussion opens its own
+draft picker or attached Post. Resolving a new manuscript pin checks the exact revision, digest, author
+and catalogue independently of the working head. An opening cannot become a chapter. Book history shows
+the saved document or Post identity for each available chapter and keeps withheld slots anonymous.
+
+Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
+BFF. It retains the native scope, account and authentication epoch. Only a native `same-home` response enables
+same-home continuation; errors never trigger an inferred fallback. A page contains at most 20 visible books.
+Incomplete coverage stays visible independently of rows and pagination. `partial` means indexing can still reveal books,
+`unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
+inference from an empty page. Empty sparse pages retain their native continuation.
+
+The mounted inventory owns its page and opaque continuation. Previous rows remain visible while the next page
+is pending. Failure or session retirement clears them. Paging keeps the native scope
+and viewer binding, and retry repeats the failed cursor. A repeated continuation, changed scope/home, denied access
+or changed native viewer cannot expose the previous page as current. Browser session replacement permanently retires
+the visit, aborts its request and removes its rows, including replacement by the same account. Reopening starts a new
+observation; it never silently replaces a rejected cursor with the first page.
+
+Exact selection carries only the native catalogue ID and viewer comparison operands. The BFF derives the acting
+account from the session; URL account/epoch values provide no authority. Owner get resolves the actual home. The
+existing organizer opens the admitted exact structure head and current publication, then confirms the owner
+metadata before exposing the workspace. Publication review keeps its selected manifest and uncertain-command
+recovery. Neither catalogue IDs nor account IDs establish cross-home completeness or new authoring authority.
+
+### Native inventory titles
+
+The shared owner list/exact-get decoder accepts the generated optional `title` as a string bounded to
+512 UTF-16 units. The existing Book link displays that admitted title verbatim, wrapping long unbroken labels;
+an absent or blank title uses the localized creation time. Destination catalogue/account/epoch, opaque cursors,
+session and coverage binding, creation date and visibility retain their existing behavior. Both native methods
+already use the shared decoder, so no adapter change or enrichment request is needed.
+
+## Start a Book from a saved opening
+
+The current account-draft visit offers Start a Book only for its admitted, saved, clean native opening.
+The action freezes that Post/thread, empty placements and one idempotency key. An uncertain command retries those
+same operands; a successful create or existing-catalogue conflict switches to exact owner-read recovery without
+creating another draft. Document controls remain held during recovery. The exact owner response must match the
+Post/thread and account/authn epoch before its existing owner href can open Book Studio. Session generation
+replacement, including the same viewer, aborts requests and discards late responses. This creates a private outline;
+the Post body, visibility and ordinary article publication lifecycle remain independent.
+
+Before the Book has a publication and while the opening remains a draft, the writer can use Subject search on
+that same opening and save the chosen references through its existing conditional revision. The save preserves
+the Book and Post identity. A Subject-only save keeps the manuscript and editor history. Studio leaves device
+draft recovery focused on manuscript content. Content owns prepublication admission and public discovery.
+
+## Saved account draft picker for Books
+
+An existing Book offers one explicitly opened account-draft picker, sharing the installed own-drafts
+list/resume reader and the existing exact Post port. Selection opens the saved discussion opening in the shared
+editor; only the organizer's separate chapter placement revises the outline, at Book root or an existing part.
+The picker sends the Book's prepared account/authentication epoch on every page and resume, compares the exact
+Post/thread/revision, body, media and native metadata, and relies on the Post port's existing owner and digest checks.
+It changes neither native permissions nor publication.
+
+One replacing page retains at most 20 metadata rows and one opaque continuation. No list/body is prefetched, no ID
+entry is required, and no document body is stored by the picker. Sparse/preparing pages retain continuation; failed
+pages retry their exact cursor. Replacement, close, stale/denied selection, session replacement (including the same
+account) and departure retire former rows and abort or fence late results. Dirty, invalid, pending or uploading
+editor work and unresolved commands hold selection. The shared controller opens only after its existing clean-editor
+guard. Admission retains just the selected candidate identity, the Book opening and currently attached document
+identities; picker-enabled Book document summaries drop former unplaced selections and removed attachments.
+
+## Book manuscript import
+
+An author with the explicit `studio_book_import` account grant opens **Import Book chapters** on a private Hosted
+Book draft. One EPUB proposes new root chapters in reading order. Ordered Markdown chapter files each propose one
+root chapter. An explicit Markdown title takes priority. If the first heading contains a spoiler, use the
+filename fallback instead of promoting the heading to a chapter title visible in Contents. The heading stays
+in the chapter with its original disclosure. The author can include, rename, reorder and read the proposed chapters through the shared Document
+reader before writing. The optional Book title and chapter languages are suggestions. Media references appear as
+review notices, with available alt text preserved. EPUB chapter previews keep supported footnote references inline
+and place the definitions after the chapter text in source order. The preview keeps selected files in the browser.
+
+The preview allows one ZIP-based EPUB of up to 32 MiB and 2,048 entries, at most 64 chapters, and up to 1 MiB per
+selected source document. Expanded selected input and canonical draft documents have separate 16 MiB totals.
+Each Text snapshot must fit the native 2 MiB body limit. Invalid, unsupported and over-limit input fail before writing.
+
+For an original Book, Studio saves each chapter in that Book's private drafts. For a Book started from
+a discussion, it saves a private Post in the discussion's home. The author can recover a saved chapter
+even if placement fails. See [chapter sources, placement and recovery](hosted-import-write.md).
+Import leaves publication and reuse consent unchanged.
+
+[Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
+[Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
+
+## Check ownership
+
+Use [the inventory](../../tests/studio-hosted-inventory-view.test.tsx),
+[Book start](../../tests/studio-hosted-book-start.test.tsx) and
+[account picker](../../tests/studio-hosted-draft-picker.test.tsx) to compare sparse
+results, exact title fallback, changed accounts and lost replies. Check
+[manuscript ownership](manuscript-contract.md) and [import recovery](hosted-import-write.md)
+independently of the inventory.
