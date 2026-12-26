@@ -347,8 +347,10 @@ test('Literary native corrections name only current scalar and citation controls
     await input(labelledInput(second, m.correction_value()), 'ja');
     await input(labelledInput(second, m.correction_url()), 'https://example.org/source');
     const quantity = await add('schema:wordCount');
-    await input(labelledInput(quantity, m.correction_amount()), '+12');
-    await chooseSelect(quantity.querySelector('button[id$="-unit"]'), m.correction_unitless());
+    const count = labelledInput(quantity, m.correction_amount());
+    expect(count.getAttribute('inputmode')).toBe('numeric');
+    expect(quantity.querySelector('button[id$="-unit"]')).toBeNull();
+    await input(count, '12');
     const time = await add('schema:datePublished');
     await chooseSelect(time.querySelector('button[id$="-precision"]'), m.correction_year());
     await input(labelledInput(time, m.correction_year()), '2024');
@@ -357,8 +359,7 @@ test('Literary native corrections name only current scalar and citation controls
     const targets = [
       `${second.id}-fact-value`,
       `${second.id}-part-1-value`,
-      `${quantity.id}-fact-amount`,
-      `${quantity.id}-fact-unit`,
+      count.id,
       `${time.id}-fact-year`,
       `${time.id}-fact-precision`,
       `${escapedRow.id}-fact-value`,
@@ -369,6 +370,9 @@ test('Literary native corrections name only current scalar and citation controls
     await until(() => !!host.querySelector('[role="alert"] code'));
     const links = () => [...host.querySelectorAll<HTMLAnchorElement>('[role="alert"] a[href^="#"]')];
     expect(links().map((link) => decodeURIComponent(link.hash.slice(1)))).toEqual(targets);
+    const countError = links().find((link) => decodeURIComponent(link.hash.slice(1)) === count.id)!;
+    expect(countError.textContent).toContain(m.correction_error_count());
+    expect(countError.closest('li')!.textContent).toContain('/statements/schema:wordCount/0/value/content/unit');
     for (const [index, link] of links().entries()) {
       await act(async () => link.click());
       expect(host.ownerDocument.activeElement?.id).toBe(targets[index]!);
@@ -452,9 +456,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       await input(host.querySelector<HTMLInputElement>('input[id="create-language-0"]')!, 'ja');
       await input(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!, '原語の作品名');
       await add(wordCount);
-      await input(labelledInput(row(), m.correction_amount()), '+12000');
-      const unit = row().querySelector<HTMLButtonElement>(`button[aria-label="${m.correction_unit()}"]`)!;
-      await chooseSelect(unit, m.correction_unitless());
+      await input(labelledInput(row(), m.correction_amount()), '12000');
     };
     const confirm = async (scope: HTMLElement = host) => {
       await click(m.rw_catalogue_review(), scope);
@@ -499,17 +501,17 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const sibling = factRow(panel())[1]!;
     await input(labelledInput(sibling, m.correction_value()), 'ja');
     await act(async () => {
-      savedAmount('+15000');
+      savedAmount('15000');
       savedCitation(cite);
     });
-    expect(amount().value).toBe('+15000');
+    expect(amount().value).toBe('15000');
     expect(citation().value).toBe(cite);
     await input(citation(), '');
     await act(async () => savedCitation('https://stale.test'));
     expect(citation().value).toBe('');
     expect(labelledInput(sibling, m.correction_value()).value).toBe('ja');
-    await act(async () => savedAmount('+99999'));
-    expect(amount().value).toBe('+15000');
+    await act(async () => savedAmount('99999'));
+    expect(amount().value).toBe('15000');
     const removedAmount = queuedInput(amount()),
       removedCitation = queuedInput(citation());
     await click(m.literary_remove_fact(), row());
@@ -517,7 +519,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     await add(name('schema:wordCount'));
     const replacement = () => panel().querySelectorAll<HTMLElement>('section')[1]!;
     await act(async () => {
-      removedAmount('+99999');
+      removedAmount('99999');
       removedCitation('https://stale.test');
     });
     expect(labelledInput(replacement(), m.correction_amount()).value).toBe('');
@@ -525,10 +527,10 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const oldType = queuedInput(labelledInput(replacement(), m.correction_amount()));
     await chooseKind(type(), m.work_franchise_kind_book_series());
     await chooseKind(type(), m.work_franchise_kind_book());
-    await act(async () => oldType('+99999'));
+    await act(async () => oldType('99999'));
     expect(labelledInput(replacement(), m.correction_amount()).value).toBe('');
-    await input(labelledInput(replacement(), m.correction_amount()), '+16000');
-    expect(labelledInput(replacement(), m.correction_amount()).value).toBe('+16000');
+    await input(labelledInput(replacement(), m.correction_amount()), '16000');
+    expect(labelledInput(replacement(), m.correction_amount()).value).toBe('16000');
 
     // Complete long, localized supplied metadata remains in a real h3 and native form ancestry.
     const rich = literaryFixture('uncertain');
@@ -616,10 +618,10 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       metadataFailed = failed;
       await act(async () => {
         await client.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'literary-profile' });
-        lockedAmount('+99999');
+        lockedAmount('99999');
         lockedCitation('https://stale.test');
       });
-      expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
+      expect(labelledInput(row(), m.correction_amount()).value).toBe('12000');
       expect(labelledInput(row(), m.correction_url()).value).toBe(cite);
       expect(panel().disabled).toBe(true);
       expect(posts()).toHaveLength(1);
@@ -660,7 +662,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     await input(seriesTitle, 'Six stories');
     await chooseKind(type(), m.work_franchise_kind_book());
     expect(row().id).toBe(bookId);
-    expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(row(), m.correction_amount()).value).toBe('12000');
     for (let index = 1; index < 12; index++) await add(name('schema:inLanguage'));
     expect(panel().querySelectorAll('section[id^="literary-fact-"]')).toHaveLength(12);
     await chooseSelect(field(), name('schema:inLanguage'));
@@ -720,7 +722,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     await until(() => !!host.querySelector('[role="alert"] code'));
     expect(host.querySelector('[role="alert"] a[href^="#literary-fact-"]')).toBeNull();
     expect(host.querySelector('[role="alert"] code')!.textContent).toBe('/statements/schema:wordCount');
-    expect(labelledInput(invalidRow, m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(invalidRow, m.correction_amount()).value).toBe('12000');
     const invalidPosts = () => invalid.calls.filter((call) => call.method === 'POST');
     await until(() => host.textContent!.includes(m.catalogue_create_unavailable()));
     expect(
@@ -737,7 +739,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       expect(row()).toBe(invalidRow);
       expect(host.querySelector<HTMLInputElement>('#create-label-0')!.value).toBe('原語の作品名');
       expect(host.querySelector<HTMLInputElement>('#create-label-1')!.value).toBe('Private English title');
-      expect(labelledInput(invalidRow, m.correction_amount()).value).toBe('+12000');
+      expect(labelledInput(invalidRow, m.correction_amount()).value).toBe('12000');
     }
     await until(() => !host.textContent!.includes(m.catalogue_create_unavailable()));
     await click(m.rw_catalogue_review());
@@ -765,18 +767,18 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       await client.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'literary-profile' });
     });
     await act(async () => {
-      retiredAmount('+99999');
+      retiredAmount('99999');
       retiredCitation('https://stale.test');
     });
     expect(row().id).toBe(retainedId);
-    expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(row(), m.correction_amount()).value).toBe('12000');
     metadata = 'removed';
     await act(async () => {
       await client.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'literary-profile' });
     });
     await until(() => host.textContent!.includes(m.correction_stale()));
     await act(async () => {
-      retiredAmount('+99999');
+      retiredAmount('99999');
       retiredCitation('https://stale.test');
     });
     expect(panel().querySelector('h3')).toBeNull();
@@ -803,7 +805,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       await until(() => host.textContent!.includes(message));
       expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
       if (scenario !== 'reader-unavailable') {
-        expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
+        expect(labelledInput(row(), m.correction_amount()).value).toBe('12000');
         expect(labelledInput(row(), m.correction_url()).value).toBe(cite);
         expect(panel().disabled).toBe(scenario === 'stale');
       } else {
@@ -912,19 +914,19 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const pendingCitation = queuedInput(labelledInput(row(), m.correction_url()));
     await act(async () => {
       void saved();
-      pendingAmount('+99999');
+      pendingAmount('99999');
       pendingCitation('https://stale.test');
     });
     await until(() => writes === 1);
     await act(async () => {
-      pendingAmount('+99999');
+      pendingAmount('99999');
       pendingCitation('https://stale.test');
     });
-    expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(row(), m.correction_amount()).value).toBe('12000');
     await reader('00000000-0000-4000-8000-000000000002');
     await until(() => !!type());
     await act(async () => {
-      pendingAmount('+99999');
+      pendingAmount('99999');
       pendingCitation('https://stale.test');
     });
     await act(async () => {
@@ -952,6 +954,10 @@ test('Literary current refusal withdraws all old markup, fences pending work and
     const fixture = literaryFixture('ready', 'en', 'schema:Book', true);
     const initial = await fixture.transport.load();
     if (!initial.ok || !initial.current) throw new Error('Expected current reading');
+    initial.current.actions = {
+      subject: { state: 'available', actions: [] },
+      context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+    };
     let reading: LiteraryRead = initial;
     let unavailable = false;
     let settleWrite!: (value: { ok: true; candidate: string; revision: number }) => void;
@@ -1021,7 +1027,8 @@ test('Literary current refusal withdraws all old markup, fences pending work and
     });
     const field = host.querySelector<HTMLElement>('section[aria-label="word count"]')!;
     await click(m.facts_edit_field(), field);
-    await input(labelledInput(field, m.correction_amount()), '+13000');
+    await input(labelledInput(field, m.correction_amount()), '13000');
+    await click(m.facts_review());
     const savedSubmit = queuedSubmit(host.querySelector('form')!);
     await click(m.facts_submit());
     await until(() => commands.length === 1);
@@ -1037,7 +1044,7 @@ test('Literary current refusal withdraws all old markup, fences pending work and
     reading = fresh('Recovered literary identity');
     await reload();
     await until(() => host.textContent!.includes('Recovered literary identity'));
-    expect(labelledInput(host, m.correction_amount()).value).toBe('+13000');
+    expect(labelledInput(host, m.correction_amount()).value).toBe('13000');
     expect(host.textContent).toContain(m.facts_uncertain());
     expect(host.innerHTML).not.toContain(literaryCandidateId);
     await act(async () => {
@@ -1123,11 +1130,7 @@ test('Literary creation uses current parent subject.create observation without i
         literaryRelease.properties['schema:wordCount']!.labels.en!,
       );
       await click(m.correction_add(), initialPanel(host, m.literary_bibliography()));
-      await input(labelledInput(factRow(host)[0]!, m.correction_amount()), '+12000');
-      await chooseSelect(
-        factRow(host)[0]!.querySelector<HTMLButtonElement>(`button[aria-label="${m.correction_unit()}"]`)!,
-        m.correction_unitless(),
-      );
+      await input(labelledInput(factRow(host)[0]!, m.correction_amount()), '12000');
     };
 
     const availableTypes = () => [...type().querySelectorAll('[role=radio]')].map((item) => item.getAttribute('aria-label'));
@@ -1177,7 +1180,7 @@ test('Literary creation uses current parent subject.create observation without i
     await click(m.catalogue_create_submit());
     await until(() => host.textContent!.includes(m.identity_intake_authority_refused_permission()));
     expect(posts(revoked)).toHaveLength(0);
-    expect(labelledInput(factRow(host)[0]!, m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(factRow(host)[0]!, m.correction_amount()).value).toBe('12000');
     current = allowedCreateAuthority;
     await click(m.identity_intake_authority_retry());
     await until(() => host.textContent!.includes(m.identity_intake_authority_allowed()));
@@ -1195,7 +1198,7 @@ test('Literary creation uses current parent subject.create observation without i
     await click(m.catalogue_create_submit());
     await until(() => host.textContent!.includes(m.catalogue_create_denied()));
     expect(posts(denied)).toHaveLength(1);
-    expect(labelledInput(factRow(host)[0]!, m.correction_amount()).value).toBe('+12000');
+    expect(labelledInput(factRow(host)[0]!, m.correction_amount()).value).toBe('12000');
 
     const late = literaryFixture();
     const pending: ((value: CreateAuthority) => void)[] = [];

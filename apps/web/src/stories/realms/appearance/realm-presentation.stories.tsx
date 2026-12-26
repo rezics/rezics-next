@@ -6,6 +6,7 @@ import type { RealmAppearanceAdapter, RealmAppearanceCommand } from '../../../co
 import {
   available,
   configured,
+  concurrentAppearance,
   fixtureAdapter,
   imageLink,
   managerFixture,
@@ -45,14 +46,17 @@ const empty = {
   initial: { kind: 'ready' as const, snapshot: configured },
   adapter: fixtureAdapter(),
 };
-export const Manage: Story = {
+const manager = {
   args: {
     realmId: available.realmId,
     initial: { kind: 'ready', snapshot: available },
     adapter: fixtureAdapter(available),
   },
-  loaders: [async () => ({ adapter: managerFixture() })],
   render: (args, context) => render({ ...args, adapter: context.loaded.adapter }, context),
+} satisfies Story;
+export const Manage: Story = {
+  ...manager,
+  loaders: [async () => ({ adapter: managerFixture() })],
 };
 export const Available: Story = {
   name: 'Choose a published revision',
@@ -114,19 +118,58 @@ export const Uploading: Story = {
     await expect(view.getByRole('button', { name: m.realm_appearance_save() })).toBeDisabled();
   },
 };
+async function clearBanner(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  const banner = within(view.getByRole('group', { name: m.realm_appearance_banner() }));
+  await userEvent.click(banner.getByRole('button', { name: m.realm_appearance_clear() }));
+  const confirm = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
+  await userEvent.click(confirm.getByRole('button', { name: m.realm_appearance_clear() }));
+}
+
+async function attemptSave(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
+  await view.findByText(m.realm_appearance_conflict());
+  await expect(view.queryByRole('button', { name: m.realm_appearance_review() })).toBeNull();
+  await userEvent.click(view.getByRole('button', { name: m.realm_appearance_refresh() }));
+  await view.findByRole('button', { name: m.realm_appearance_review() });
+  await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
+  await expect(view.getByText(m.realm_appearance_remove_on_save())).toBeVisible();
+}
+
 export const Conflict: Story = {
-  args: { ...Manage.args, adapter: { ...fixtureAdapter(available), change: async () => ({ kind: 'conflict' }) } },
-  render,
+  name: 'Review removing a newly changed banner',
+  ...manager,
+  loaders: [async () => concurrentAppearance(false)],
   play: async ({ canvasElement }) => {
+    await clearBanner(canvasElement);
+    await attemptSave(canvasElement);
+    await expect(within(canvasElement).queryByText('A thoughtful reading room')).toBeNull();
+  },
+};
+
+export const RecurringConflict: Story = {
+  name: 'Review another change after editing the draft',
+  ...manager,
+  loaders: [async () => concurrentAppearance(true)],
+  play: async ({ canvasElement, loaded }) => {
     const view = within(canvasElement);
-    const banner = within(view.getByRole('group', { name: m.realm_appearance_banner() }));
-    await userEvent.click(banner.getByRole('button', { name: m.realm_appearance_clear() }));
-    const confirm = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
-    await userEvent.click(confirm.getByRole('button', { name: m.realm_appearance_clear() }));
-    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
-    await view.findByText(m.realm_appearance_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_refresh() }));
-    await view.findByRole('button', { name: m.realm_appearance_review() });
+    await clearBanner(canvasElement);
+    await attemptSave(canvasElement);
+    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_review() }));
+    const rules = within(view.getByRole('group', { name: m.realm_appearance_rules() }));
+    await userEvent.click(rules.getByRole('button', { name: m.editor_undo() }));
+    await expect(loaded.commands).toHaveLength(1);
+    await attemptSave(canvasElement);
+    const commands: RealmAppearanceCommand[] = loaded.commands;
+    await expect(commands).toHaveLength(2);
+    await expect(commands[1]?.head).toBe('01a1a100-0000-7000-8000-000000000125');
+    await expect(commands[1]?.key).not.toBe(commands[0]?.key);
+    await expect(commands[1]?.presentation.bannerMediaId).toBeNull();
+    await expect(commands[1]?.presentation.rules?.revisionId).toBe('01a1a000-0000-7000-8000-000000000085');
+    await expect(view.getByText(m.realm_appearance_replace_on_save())).toBeVisible();
+    await expect(view.getByText(/Friday’s meeting/)).toBeVisible();
+    await expect(view.getByText(/Sunday’s meeting/)).toBeVisible();
   },
 };
 function RetryExample() {

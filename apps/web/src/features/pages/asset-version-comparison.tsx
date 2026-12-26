@@ -8,12 +8,13 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectViewHref } from '../../subject/subject-href';
 import { loadVersionComparison } from './asset-version-comparison-actions';
 import type { ComparisonAddress, VersionComparison } from './asset-version-comparison-read';
-import type { PageLink, Subject } from './shared';
+import { pageText, type PageLink, type Subject } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import type { PublicationDefinitions } from './subject-metadata';
 
 type Props = {
   subject: Subject;
+  kind: string | undefined;
   definitions: PublicationDefinitions | undefined;
   locale: string;
   reader?: Reader | undefined;
@@ -24,6 +25,7 @@ type Props = {
 
 export function AssetVersionComparison({
   subject,
+  kind,
   definitions,
   locale,
   realm,
@@ -55,16 +57,31 @@ export function AssetVersionComparison({
     !definitions.properties['rezics:versionOfAsset']?.relation
   )
     return null;
-  return <Comparison key={lifetime.key} address={address} link={link} current={lifetime.isCurrent} />;
+  const label =
+    kind === 'art' ? m.asset_versions_art : kind === 'model' ? m.asset_versions_model : m.asset_versions_compare;
+  return (
+    <Comparison
+      key={lifetime.key}
+      address={address}
+      link={link}
+      current={lifetime.isCurrent}
+      title={label({}, { locale: locale as never })}
+      source={pageText(subject.labels, locale)}
+    />
+  );
 }
 
 const button = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere';
 
 function Comparison({
+  title,
+  source,
   address,
   link: Link,
   current,
 }: {
+  title: string;
+  source: ReturnType<typeof pageText>;
   address: ComparisonAddress;
   link: PageLink;
   current: () => boolean;
@@ -80,7 +97,6 @@ function Comparison({
   useEffect(() => () => request.current?.abort(), []);
   const { locale, realm } = address;
   const o = { locale: locale as never };
-  const title = m.asset_versions_compare({}, o);
   const open = loading || failed || !!result;
   const ids = result?.selection.map((item) => item.id);
 
@@ -156,7 +172,7 @@ function Comparison({
       <ResponsiveDialog
         id={panel}
         title={title}
-        description={m.asset_versions_scope({}, o)}
+        description={paired ? m.asset_versions_scope({}, o) : <bdi lang={source.lang}>{source.text}</bdi>}
         closeLabel={m.catalogue_file_inspection_close({}, o)}
         finalFocus={() => trigger.current ?? false}
         className="sm:max-w-3xl"
@@ -188,10 +204,16 @@ function Comparison({
               )}
               {!paired && (
                 <div className="space-y-2 text-sm">
-                  <p role="status">{m.asset_versions_empty({}, o)}</p>
-                  {result.selection.map((item) => (
-                    <div key={item.id}>{visit(item)}</div>
-                  ))}
+                  <p role="status">
+                    {!result.selection.length && !result.partial && !cursor && !result.next
+                      ? m.asset_versions_unlisted({}, o)
+                      : m.asset_versions_empty({}, o)}
+                  </p>
+                  {result.selection
+                    .filter((item) => item.id !== address.id)
+                    .map((item) => (
+                      <div key={item.id}>{visit(item)}</div>
+                    ))}
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">

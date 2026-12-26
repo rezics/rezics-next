@@ -3,6 +3,7 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Link, useRouter } from '@tanstack/react-router';
+import { editionReadingFragment } from '../books/reader/book-link';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
@@ -211,7 +212,7 @@ export function ReadingScheduleView({
                     <HostedBookSubjectReaderLink
                       subjectId={edition.id}
                       locale={locale}
-                      workReturn={`${editionHref}#literary-reader`}
+                      workReturn={editionHref + editionReadingFragment}
                     />
                   ) : null}
                 </div>
