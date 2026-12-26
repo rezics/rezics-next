@@ -90,7 +90,8 @@ account progress. Signing in binds an offer to the first reader who returns to t
 the tab. Each trial reserves space for the account and retry receipt inside the same storage item.
 The claim and the receipt can each replace that space in one write even at the tab quota.
 Only the matching reader can accept or discard an offer. A transfer appends the trial as
-another path from the opening. The trial stores its
+another path from the opening. A bookmark on the opening alone also transfers. If both
+copies have an opening bookmark, the account keeps its existing name. The trial stores its
 operation key and original counters before submission so reloading can verify a lost response.
 An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
 a copy of the account history. Closing the tab can lose untransferred visits.

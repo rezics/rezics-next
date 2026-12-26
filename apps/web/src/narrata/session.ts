@@ -4,6 +4,7 @@ import {
   compileChapter,
   decision,
   firstOnPage,
+  hasTrialProgress,
   isChoiceHint,
   InvalidMove,
   passage,
@@ -319,7 +320,14 @@ export class GamebookSession {
   }
   async importTrial(trial: GuestRoute) {
     const { reading, busy, refresh } = this.state;
-    if (this.disposed || !reading?.timeline.page.writable || busy || refresh || this.pending || !trial.visits.length)
+    if (
+      this.disposed ||
+      !reading?.timeline.page.writable ||
+      busy ||
+      refresh ||
+      this.pending ||
+      !hasTrialProgress(trial)
+    )
       return false;
     return this.commit(reading, { kind: 'import', trial }, this.source.offer?.pending);
   }
@@ -356,6 +364,14 @@ export class GamebookSession {
           : origin.preference;
       const read = chapterReader(this.source, preference);
       const input: SaveChange = retry?.input ?? { generation, expectedRevision: revision, change };
+      if (
+        !retry &&
+        change.kind === 'marker' &&
+        'chapter' in origin &&
+        !origin.timeline.page.language &&
+        origin.chapter.language
+      )
+        input.language = origin.chapter.language;
       // A lost request may never have reached the server. Recheck live disclosure on
       // every attempt that could still advance this head. An older import receipt
       // can only confirm an existing write or report a conflict.

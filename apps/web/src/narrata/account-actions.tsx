@@ -79,7 +79,7 @@ export function StoryAccountActions({ session, onDiscard }: { session: GamebookS
             </>
           )}
         </span>
-        {page.count > 0 && (
+        {(page.count > 0 || !!page.markers?.length) && (
           <span>
             {copy.account} · {reader.visit} {page.cursor + 1} · <bdi>{reading.chapter.title}</bdi>
           </span>

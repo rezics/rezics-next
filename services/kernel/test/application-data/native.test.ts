@@ -672,6 +672,10 @@ test('Gamebook trials join across a page boundary and deletion cannot revive an 
       )
     ).data?.revision,
   ).toBe(2);
+  const opening = { cursor: 0, visits: [], markers: [{ step: 0, name: 'Opening bell' }] };
+  const claim = { generation: 1, expectedRevision: 0, change: { kind: 'import' as const, trial: opening } };
+  expect((await slot.put(claim, options())).data).toEqual({ generation: 1, revision: 1 });
+  expect((await slot.get({ query: {} })).data).toMatchObject({ ...opening, count: 0, first: 0 });
 });
 
 test('Gamebook clue lookup ignores 896 abandoned visits and a full quota rolls the entire import back', async () => {

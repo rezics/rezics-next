@@ -1,4 +1,12 @@
-import { firstOnPage, isGuestRoute, reviseStory, saveLimits, type GuestRoute, type SavePage } from '@rezics/narrata';
+import {
+  firstOnPage,
+  hasTrialProgress,
+  isGuestRoute,
+  reviseStory,
+  saveLimits,
+  type GuestRoute,
+  type SavePage,
+} from '@rezics/narrata';
 import * as v from 'valibot';
 import {
   ReaderFailure,
@@ -193,7 +201,7 @@ export function withTrial(
     const queue = load(port, key);
     const incoming = queue.find((item) => !item.subject);
     if (incoming) {
-      if (incoming.route.visits.length) incoming.subject = subject;
+      if (hasTrialProgress(incoming.route)) incoming.subject = subject;
       store(
         port,
         key,

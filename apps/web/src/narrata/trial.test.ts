@@ -42,6 +42,28 @@ test('sign-in can claim and transfer a guest route with no remaining tab storage
   expect(withTrial(source, scope, 'other', storage).offer).toBeUndefined();
 });
 
+test('an opening bookmark can be the entire trial and cannot overwrite the account’s name', async () => {
+  const { source, scope } = await openStormLedger('en');
+  const storage = tab();
+  for (const name of ['Signal flags', 'Another name']) {
+    const guest = new GamebookSession(scope, withTrial(source, scope, undefined, storage));
+    await guest.open({ language: 'zh-Hans', preferredLanguages: [] });
+    expect(await guest.rename(0, name)).toBe(true);
+    const reader = new GamebookSession(scope, withTrial(source, scope, 'reader', storage));
+    await reader.open();
+    const offer = reader.source.offer!;
+    expect(offer.route.markers).toEqual([{ step: 0, name }]);
+    expect(await reader.importTrial(offer.route)).toBe(true);
+    expect(await source.read()).toMatchObject({
+      count: 0,
+      cursor: 0,
+      visits: [],
+      language: 'zh-Hans',
+      markers: [{ step: 0, name: 'Signal flags' }],
+    });
+  }
+});
+
 test('the original transfer receipt survives a lost response, a tab reload and a second guest trial', async () => {
   const { source, scope } = await openStormLedger('en');
   const storage = tab();

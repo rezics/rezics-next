@@ -145,6 +145,11 @@ export function isGuestRoute(input: unknown): input is GuestRoute {
   );
 }
 
+/** An opening bookmark is meaningful even before the reader makes the first choice. */
+export function hasTrialProgress(trial: GuestRoute): boolean {
+  return trial.visits.length > 0 || !!trial.markers?.length;
+}
+
 export function isSaveChange(input: unknown): input is SaveChange {
   if (!Check(saveChangeSchema, input)) return false;
   const { change } = input as SaveChange;
@@ -154,7 +159,7 @@ export function isSaveChange(input: unknown): input is SaveChange {
     case 'marker':
       return change.name === null || (change.name.length <= saveLimits.name && change.name === change.name.trim());
     case 'import':
-      return change.trial.visits.length > 0 && isGuestRoute(change.trial);
+      return isGuestRoute(change.trial) && hasTrialProgress(change.trial);
     default:
       return true;
   }
