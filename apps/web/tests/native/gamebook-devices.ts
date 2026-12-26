@@ -7,6 +7,10 @@ import type { writePilot } from './gamebook-pilot.ts';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const press = (page: Page, name: string) => button(page, name).click();
+const saveResponse = (page: Page, path: string, method: 'GET' | 'PUT' = 'PUT') =>
+  page.waitForResponse(
+    (response) => response.request().method() === method && new URL(response.url()).pathname === path,
+  );
 const proof = (result: string, detail?: unknown) =>
   console.info('Gamebook journey', result, JSON.stringify(detail ?? {}));
 
@@ -55,9 +59,7 @@ async function loseOneResponse(page: Page, path: string, decision: string) {
   const before = Date.now();
   const { committed, body } = await interruptSave(page, path, () => choice.click());
   expect(committed.cursor).toBe(3);
-  const replay = page.waitForResponse(
-    (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
-  );
+  const replay = saveResponse(page, path);
   await press(page, 'Retry and verify save');
   const result = await replay;
   expect(result.status()).toBe(200);
@@ -161,7 +163,8 @@ export async function readAcrossDevices(
   const play = (release: string, language = 'en') =>
     '/en/books/' + catalogueId + '/play?release=' + release + '&language=' + language;
   const url = (release: string, language = 'en') => new URL(play(release, language), stack.web).href;
-  const path = '/api/narrata/' + catalogueId + '/' + first + '/progress';
+  const edition = '/api/narrata/' + catalogueId + '/' + first;
+  const path = edition + '/progress';
   const contexts: BrowserContext[] = [];
   const here = async (who: 'alice' | 'bob', phone = false) => {
     const context = await auth.newContext(
@@ -203,12 +206,7 @@ export async function readAcrossDevices(
     proof('The same tab offered and saved the anonymous route after sign-in');
     await phone.getByRole('checkbox', { name: 'Copper wire' }).check();
     await phone.getByRole('checkbox', { name: 'The school whistle' }).check();
-    const [kit] = await Promise.all([
-      phone.waitForResponse(
-        (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === path,
-      ),
-      press(phone, 'Confirm choices'),
-    ]);
+    const [kit] = await Promise.all([saveResponse(phone, path), press(phone, 'Confirm choices')]);
     expect(kit.status()).toBe(200);
     expect(await kit.json()).toMatchObject({ cursor: 2, count: 2 });
     proof('Saved both tools in one decision after signing in');
@@ -244,8 +242,12 @@ export async function readAcrossDevices(
     const account = await auth.signIn('bob', { context: await here('bob'), returnTo: '/en/library/continue' });
     const desktop = account.continueOnPage();
     const saves = desktop.locator('#interactive-reading');
-    await saves.getByRole('link', { name: /Open latest edition/ }).waitFor();
-    expect(await saves.locator('a[href*="' + next + '"]').count()).toBe(1);
+    const latest = new URL(
+      await saves.getByRole('link', { name: /Open latest edition/ }).evaluate((a: HTMLAnchorElement) => a.href),
+    );
+    expect(latest.origin).toBe(new URL(stack.web).origin);
+    expect(latest.pathname).toBe(new URL(url(next)).pathname);
+    expect(latest.searchParams.get('release')).toBe(next);
     await saves.locator('a[href*="' + first + '"]').click();
     await heading(desktop, 'A pair of boots').waitFor();
     await desktop.getByText(/which way is home,” she says\.$/).waitFor();
@@ -263,7 +265,7 @@ export async function readAcrossDevices(
     await desktop.getByText('Visit 11', { exact: true }).waitFor();
     desktop.off('request', languageWrite);
     expect(languageWrites).toBe(0);
-    await desktop.goto(url(next), { waitUntil: 'domcontentloaded' });
+    await desktop.goto(latest.href, { waitUntil: 'domcontentloaded' });
     await heading(desktop, 'The seventeenth coat').waitFor();
     await desktop.getByText('Visit 01', { exact: true }).waitFor();
     await press(desktop, 'Keep it to inspect the rail line');
@@ -278,9 +280,7 @@ export async function readAcrossDevices(
     await press(desktop, 'Start again');
     await desktop.getByText('This device · Visit 11', { exact: true }).waitFor();
     await desktop.getByText('Account · Visit 1', { exact: true }).waitFor();
-    const returned = desktop.waitForResponse(
-      (response) => new URL(response.url()).pathname === path && response.request().method() === 'PUT',
-    );
+    const returned = saveResponse(desktop, path);
     await press(desktop, 'Return to my step');
     expect(await (await returned).json()).toMatchObject({ cursor: 10, count: 10 });
     await desktop.reload({ waitUntil: 'domcontentloaded' });
@@ -349,15 +349,26 @@ export async function readAcrossDevices(
     await press(desktop, 'Manage story saves');
     const old = saves.getByRole('listitem').filter({ has: desktop.locator('a[href*="' + first + '"]') });
     await old.getByRole('button', { name: /Delete progress/ }).click();
-    await desktop.getByRole('dialog').getByRole('button', { name: 'Delete progress', exact: true }).click();
+    const [erasure] = await Promise.all([
+      saveResponse(desktop, edition + '/erase'),
+      desktop.getByRole('dialog').getByRole('button', { name: 'Delete progress', exact: true }).click(),
+    ]);
+    expect(erasure.status()).toBe(200);
+    const { generation } = await erasure.json();
     await saves.getByText('Progress deleted.', { exact: true }).waitFor();
     await saves.locator('a[href*="' + next + '"]').waitFor();
     expect(await saves.locator('a[href*="' + first + '"]').count()).toBe(0);
-    await press(phone, 'Keep it to inspect the rail line');
-    await button(phone, 'Reload saved progress').waitFor();
-    await press(phone, 'Reload saved progress');
+    // The stale phone already displays Visit 01. A failed chapter read could also offer Reload.
+    const [late] = await Promise.all([saveResponse(phone, path), press(phone, 'Keep it to inspect the rail line')]);
+    expect(late.status()).toBe(409);
+    expect(generation).toBeGreaterThan(late.request().postDataJSON().input.generation);
+    const refresh = button(phone, 'Reload saved progress');
+    await refresh.waitFor();
+    const [empty] = await Promise.all([saveResponse(phone, path, 'GET'), refresh.click()]);
+    expect(empty.status()).toBe(200);
+    expect(await empty.json()).toMatchObject({ generation, revision: 0, cursor: 0, count: 0 });
     await phone.getByText('Visit 01', { exact: true }).waitFor();
-    proof('Erasing one edition rejects a late device and preserves the second edition');
+    proof('Erasing one edition rejects a late device and preserves the second edition', { refused: late.status() });
     // Leave a second tab at Bob's private position. A fresh Library alone cannot catch stale in-memory visits.
     const reading = await desktop.context().newPage();
     await reading.goto(url(next), { waitUntil: 'domcontentloaded' });
@@ -399,6 +410,8 @@ export async function readAcrossDevices(
         await reading.bringToFront();
       })(),
     ]);
+    const replacementReader = (await stack.authPersona('alice')).accountId;
+    expect((await resumed.request().headerValue('x-rezics-reader')) === replacementReader).toBe(true);
     expect(await resumed.json()).toMatchObject({ cursor: 0, count: 0 });
     await guest.waitFor({ state: 'detached' });
     await heading(reading, 'The seventeenth coat').waitFor();
