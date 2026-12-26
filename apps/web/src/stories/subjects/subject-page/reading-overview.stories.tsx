@@ -119,7 +119,7 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       const headers = canvasElement.querySelectorAll<HTMLElement>('[data-slot="subject-header"]');
       await expect(headers).toHaveLength(1);
       await waitFor(() => expect(headers[0]!.querySelector('[data-library-sign-in="collection"]')).toBeVisible());
-      await expect(headers[0]!.querySelectorAll('[data-library-sign-in]')).toHaveLength(1);
+      await expect(within(headers[0]!).getByRole('button', { name: m.library_subject_add() })).toBeVisible();
       await expect(headers[0]!).not.toHaveTextContent(m.subject_rating_control_unavailable());
       await expect(within(headers[0]!).getByRole('button', { name: m.report_more() })).toBeVisible();
       await expect(title.textContent).not.toMatch(/schema:|wd:/);

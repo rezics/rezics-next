@@ -1,7 +1,7 @@
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { subjectHref } from '../../../subject/subject-href';
-import { openBookShelf } from '../../support/book-shelf';
+import { bookShelfState } from '../../support/book-shelf';
 import { chooseSelectValue } from '../../support/select-option';
 import { prepareFirstLibrary } from './first-library';
 import { libraryShortcuts } from '../navigation';
@@ -84,11 +84,11 @@ export const FirstSave: Story = {
     work.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { level: 1, name: title });
-    const { state: trigger, panel } = await openBookShelf(context);
+    const trigger = await bookShelfState(context);
     await expect(trigger).toHaveTextContent(m.library_subject_add());
     const planned = recordedBookState('planned')!;
     await chooseSelectValue(trigger, planned);
-    const open = await within(panel).findByRole('link', { name: m.library_history_open_library() });
+    const open = await canvas.findByRole('link', { name: m.library_history_open_library() });
     await expect(open).toHaveAttribute('href', `/${locale}/library`);
     open.focus();
     await userEvent.keyboard('{Enter}');

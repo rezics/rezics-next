@@ -7,28 +7,24 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-Work pages for books, games and anime share one **Collections** trigger for shelf state and lists.
-Include the current state in its
-visible and accessible name when this is the primary action. Keep a genuine Read or Resume action first
-when available, including for guests. Other Subjects retain their direct state selector. The surrounding
-overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
+Keep **Collections** separate from the [status selector and progress shortcut](README.md#manage-one-subjects-status).
+Use the same name whether or not the work has a saved status. Opening the panel shows the exact
+Subject, even in a Zone or a compact view. Keep Like, private labels, the wish list and curated
+destinations here. Public Collections open in the panel or independently for visitors.
 
 A recording or composition calls this same trigger **Playlists and collections**. Listeners can include a
 song before identifying any recording. The collection keeps the chosen Subject, order, notes and repeated
 placements even if none of the items has audio. See [playback](../features/catalogue/album-track-reader/README.md#playback).
 
-Visitors see the same **Collections** trigger where admitted. Subjects with a separate status selector
-show **Add to library** in its place for guests. Only activation opens the account dialog naming this
+Visitors see **Collections** and **Add to library** under their respective permissions.
+Only activation opens the account dialog naming this
 Subject. Keep the validated Subject, Realm, view and cursor for sign-in and account creation. Use the
 canonical Subject address when the current address is unrelated or unsafe. Dismissal returns focus to
 the chosen action. After sign-in, read the current account again and let the reader choose the change.
 Never open a private chooser for a guest or queue a write across sign-in.
 
-For a saved work, put Progress records and Your copies under its status in the panel. Also keep both
-destinations in [status management](README.md#manage-one-subjects-status). Each destination has its own admission. Keep the Subject filter and pass the validated reader
-address to Progress. If there is no status management path, expose the links under More library options
-in the panel or directly on the page when the panel is unavailable. Public Collections can still open
-inline in the panel or independently for visitors.
+Keep **Your copies** available at the foot of the panel and on the management page for the exact
+Subject. When the panel or status selector is unavailable, keep the admitted link on the work itself.
 
 ## Like
 

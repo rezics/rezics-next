@@ -8,7 +8,7 @@ import { reviewQuestions } from '../../../kernel/fake/ratings';
 import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { openBookShelf } from '../../support/book-shelf';
+import { bookShelfState } from '../../support/book-shelf';
 import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
 import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
@@ -496,16 +496,15 @@ export const MemberReadbackInteraction: Story = {
     const saved = bookRatingText(8.5, getLocale());
     await expect(await coverActions(context).findByText(saved)).toBeVisible();
     await expect(within(context.canvasElement).getAllByText(saved)).toHaveLength(1);
-    const shelf = await openBookShelf(context);
-    await expectSelectValue(shelf.state, recordedBookState(1)!);
-    await chooseSelectValue(shelf.state, recordedBookState(2)!);
+    const state = await bookShelfState(context);
+    await expectSelectValue(state, recordedBookState(1)!);
+    await chooseSelectValue(state, recordedBookState(2)!);
     await waitFor(() =>
       expectSelectValue(
-        within(shelf.panel).getByRole('combobox', { name: m.library_subject_entry() }),
+        within(context.canvasElement).getByRole('combobox', { name: m.library_subject_entry() }),
         recordedBookState(2)!,
       ),
     );
-    await shelf.close();
     const draft = await openRating(context);
     await chooseSelectValue(draft.editor.getByRole('combobox', { name: m.rating_visibility() }), 'public');
     await expect(draft.editor.getByRole('button', { name: m.subject_rating_control_save_public() })).toBeEnabled();
@@ -527,8 +526,6 @@ export const MemberReadbackInteraction: Story = {
     await visit(context, 'editions');
     await visit(context, 'overview');
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
-    const returned = await openBookShelf(context);
-    await expectSelectValue(returned.state, recordedBookState(2)!);
-    await returned.close();
+    await expectSelectValue(await bookShelfState(context), recordedBookState(2)!);
   },
 };

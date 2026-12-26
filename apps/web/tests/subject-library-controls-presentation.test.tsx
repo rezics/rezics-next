@@ -368,8 +368,8 @@ test('Book reading follows the active role and stays separate from editing the s
   const read = () => host.querySelector<HTMLAnchorElement>('a[data-book-action="read"]');
   await ready(state);
   expect(read()).toBeNull();
-  expect(trigger()).toBeNull();
-  expect(host.querySelector('[data-book-action="collection"]')?.textContent).toContain('Started');
+  expect(trigger().textContent).toContain('Started');
+  expect(host.querySelector('[data-book-action="collection"]')?.textContent).toBe(m.library_subject_add_collection());
   expect(host.querySelector('[data-library-subject-links], [data-public-collections]')).toBeNull();
 
   let visits = 0;
@@ -384,18 +384,35 @@ test('Book reading follows the active role and stays separate from editing the s
   await paint();
   expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
   expect(read()?.getAttribute('href')).toBe(reading.href);
-  expect(trigger()).toBeNull();
-  await focusOnly([read()!, retained(host.querySelector('[data-add-to-collection]'))]);
+  await focusOnly([read()!, trigger(), retained(host.querySelector('[data-add-to-collection]'))]);
   await act(async () => read()!.click());
   expect(visits).toBe(1);
   expect(entries).toHaveLength(0);
   expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
-  await openCollections();
-  const shelf = window.document.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')!;
+  const shelf = trigger();
   expect(shelf.textContent).toContain('Started');
   await act(async () => shelf.click());
   expect(window.document.querySelector('[role="option"][aria-selected="true"]')?.textContent).toContain('Started');
   expect(visits).toBe(1);
+});
+
+test('An unsaved work keeps progress and copies available without a Collections panel', async () => {
+  props = { ...props, presentation: 'book' };
+  await ready({
+    ...baseline(),
+    entry: null,
+    stateOptions: [{ id: 'planned', label: { text: 'Planned', lang: 'en' } }],
+  });
+  const key = scopedKey();
+  await act(async () => client.setQueryData(key, { subject: 'A', admitted: ['personal_library', 'reading_progress'] }));
+  await settle();
+  expect(host.querySelector('[data-book-action="collection"]')).toBeNull();
+  expect(host.querySelector('[data-entry-state-trigger]')?.textContent).toContain(m.library_subject_add());
+  expect(host.querySelector('a[href*="/library/progress"]')?.getAttribute('aria-label')).toBe(
+    m.library_subject_start_progress(),
+  );
+  expect(host.querySelector('a[href*="/library/copies"]')?.textContent).toBe(m.library_subject_your_copies());
+  expect(entries).toHaveLength(0);
 });
 
 test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
@@ -412,7 +429,6 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     };
     const result = () => window.document.querySelector('[data-slot="book-library-save-result"] [role="status"]');
     await ready(start);
-    await openCollections();
     expect(result()).toBeNull();
     await chooseSelect(selectTrigger(retained(window.document.body)), 'Planned');
     expect(window.document.querySelector('[data-entry-state-review-card]')).toBeNull();

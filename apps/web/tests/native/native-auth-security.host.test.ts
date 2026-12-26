@@ -180,14 +180,11 @@ async function manageAccountSecurity() {
   await alicePage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await alicePage.getByRole('heading', { name: fixture.book.title, exact: true }).count()).toBe(1);
   const library = alicePage.getByRole('region', { name: 'Library', exact: true });
-  await library.getByRole('button', { name: /^Collections(?: |$)/ }).click();
-  const shelf = alicePage.getByRole('dialog', { name: 'Collections', exact: true });
-  await shelf.getByRole('combobox', { name: 'Library state', exact: true }).click();
+  await library.getByRole('combobox', { name: 'Library state', exact: true }).click();
   await alicePage.getByRole('option', { name: fixture.book.planned.label, exact: true }).click();
-  const receipt = shelf.locator('[data-slot="book-library-save-result"]').getByRole('status');
+  const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
   await receipt.waitFor({ state: 'visible' });
   expect(await receipt.innerText()).toBe(`Saved as ${fixture.book.planned.label}.`);
-  await alicePage.keyboard.press('Escape');
   const personalRead = await stack.kernel(
     `/v1/libraryEntries/${encodeURIComponent(fixture.book.id)}?view=FULL`,
     {},
@@ -295,8 +292,8 @@ async function manageAccountSecurity() {
   await alicePage.goto(`${stack.web}${fixture.book.path}`, { waitUntil: 'domcontentloaded' });
   await alicePage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await alicePage.getByRole('heading', { name: fixture.book.title, exact: true }).count()).toBe(1);
-  await alicePage.getByRole('link', { name: 'Sign in to save', exact: true }).waitFor({ state: 'visible' });
-  expect(await alicePage.locator('[data-book-action="collection"]').count()).toBe(0);
+  await alicePage.getByRole('button', { name: 'Add to library', exact: true }).waitFor({ state: 'visible' });
+  expect(await alicePage.locator('[data-entry-state-trigger]').count()).toBe(0);
   expect(await exactCookie(aliceContext, webOrigin, '__Host-rezics_session')).toBeUndefined();
   const anonymousCatalogue = await stack.kernel(`/v1/subjects/${encodeURIComponent(fixture.book.id)}`);
   expect(anonymousCatalogue.status).toBe(200);

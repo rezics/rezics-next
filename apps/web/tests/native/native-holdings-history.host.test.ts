@@ -73,6 +73,7 @@ async function beginProgress(
   expect(navigation?.status()).toBe(200);
   await hydrated(page);
   await page.getByRole('link', { name: 'Start progress', exact: true }).click();
+  await page.getByText('Start tracking', { exact: true }).click();
   const unit = page.getByLabel('Unit', { exact: true });
   await unit.waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Start', exact: true }).waitFor({ state: 'visible' });
@@ -184,6 +185,7 @@ describe('native holdings and progress history', () => {
     let navigation = await alicePage.goto(await subjectPage(book));
     expect(navigation?.status()).toBe(200);
     await hydrated(alicePage);
+    await alicePage.getByRole('button', { name: 'Collections', exact: true }).click();
     await alicePage.getByRole('link', { name: 'Your copies', exact: true }).click();
     await alicePage.waitForURL((url) => url.pathname === '/en/library/copies');
     await hydrated(alicePage);

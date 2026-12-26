@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { collectionButtonName, openPrivateLabels } from '../../support/book-shelf';
+import { openPrivateLabels } from '../../support/book-shelf';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
@@ -113,7 +113,9 @@ export const LoadedCollectionChoices: Story = {
   render: () => <SubjectControlsStory />,
   play: async (context) => {
     await pageReady(context);
-    await userEvent.click(await within(context.canvasElement).findByRole('button', { name: collectionButtonName }));
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', { name: m.library_subject_add_collection() }),
+    );
     const body = within(document.body);
     const chooser = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
     const choices = await Promise.all(

@@ -166,13 +166,12 @@ async function click(text: string) {
   });
 }
 async function openCollectionChooser() {
-  expect(host.querySelector('[data-library-subject-links], [data-slot="subject-library-options"]')).toBeNull();
+  expect(host.querySelector('[data-slot="subject-library-options"]')).toBeNull();
   await act(async () => {
     host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
     await tick();
   });
   const options = window.document.querySelector<HTMLElement>('[data-slot="subject-library-options"]')!;
-  expect(options.querySelector('[data-library-subject-links]')).toBeNull();
   const panel = options.querySelector<HTMLDetailsElement>('[data-public-collections]')!;
   panel.open = true;
   return panel;

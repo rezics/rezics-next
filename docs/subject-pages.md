@@ -107,13 +107,13 @@ response. A public total would require a separately disclosed aggregate for the 
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
   Place the action area below that pair, followed by the synopsis, tags and publication facts.
-  Use one primary row for [reading or Library state](#read-a-literary-work), followed by separate
-  rows for Collections and personal rating at both widths. Keep edition and relation links with
+  Group [reading](#read-a-literary-work), the Library state selector and progress shortcut together.
+  Give Collections and personal rating separate rows at both widths. Keep edition and relation links with
   the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
 - **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
-  and publication facts in the narrow left column. Group Library state and Collections in that column.
+  and publication facts in the narrow left column. Pair Library state with progress above Collections.
   Put the mixed gallery on the right, with playing and wish-list counts in one strip directly beneath it.
   Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
   review in the shared community section. Below the tabs, preview the contents and show the long introduction
@@ -661,10 +661,10 @@ The hosted chapter body and the reader's own Contents retain their exact address
 
 A readable book has one primary action. Show **Continue reading** for an active entry or a saved
 reading position when there is no shelf entry. Otherwise show **Read**. Opening it never edits the
-shelf record. Keep the editable shelf state with the other personal choices in **Collections**. Open the saved chapter when available, otherwise
+shelf record. Open the saved chapter when available, otherwise
 open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
 only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
-content, keep the shelf-state control. Group it with Collections and the reader’s rating.
+content, lead with the shelf-state control. Keep the progress link beside the selector in either case.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
@@ -2549,8 +2549,9 @@ even when the link is hidden.
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
    beside the title. The primary action area follows that row on phones. The [Collections panel](../apps/web/src/library/subject-collection-journey.md#like)
-   holds the Subject Like, its audience and the reader’s curated destinations. Progress and copies belong
-   in status management. Follow and Contribute retain their own controls.
+   holds the Subject Like, its audience and the reader’s curated destinations. The progress shortcut
+   shares a row with status. Both progress and copies remain available in status management.
+   Follow and Contribute retain their own controls.
    Public reaction counts include both audiences. The overflow menu carries copy link and report.
    Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.

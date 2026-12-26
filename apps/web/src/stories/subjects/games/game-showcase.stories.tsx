@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { collectionButtonName, openBookShelf } from '../../support/book-shelf';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -162,28 +161,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function libraryLinks(canvasElement: HTMLElement, id: string) {
-  const locale = getLocale();
-  const title = gameSummary(id, locale).label.value;
-  await within(canvasElement).findByRole('button', { name: collectionButtonName }, { timeout: 15000 });
-  const { panel } = await openBookShelf({ canvasElement });
-  const group = await within(panel).findByRole('navigation', { name: m.library_subject_more_options() });
-  const actions = within(group);
-  const progress = actions.getByRole('link', { name: m.library_progress_index_list_heading() });
-  const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
-  await expect(progress).toHaveAttribute('href', `/${locale}/library/progress?subjectId=${id}`);
-  await expect(copies).toHaveAttribute('href', `/${locale}/library/copies?subjectId=${id}`);
-  for (const link of [progress, copies]) {
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAccessibleDescription(title);
-    const bounds = link.getBoundingClientRect();
-    await expect(bounds.left).toBeGreaterThanOrEqual(0);
-    await expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth);
-    await expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
-  }
-  return { progress, copies };
-}
-
 export const Main: Story = {
   name: 'Harbour Lights · Compare editions and add-ons',
   play: async ({ canvasElement }) => {
@@ -195,8 +172,8 @@ export const Main: Story = {
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
     const statuses = await lead.findByRole('list', { name: m.work_audience_following() });
     await expect(within(statuses).getByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
-    await expect(await lead.findByRole('button', { name: collectionButtonName })).toBeVisible();
-    await expect(lead.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
+    await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
     const bundleName = gameSummary(gamePackages[2]!.id, getLocale()).label.value;
     const link = await within(section).findByRole('link', { name: bundleName }, { timeout: 15000 });
@@ -345,21 +322,36 @@ export const LibraryDestinations: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    const { progress } = await libraryLinks(canvasElement, game.id);
+    const title = gameSummary(game.id, getLocale()).label.value;
+    const status = await page.findByRole(
+      'group',
+      { name: m.library_label_table_status_progress() },
+      { timeout: 15000 },
+    );
+    const progress = await within(status).findByRole('link', { name: m.library_progress_index_list_heading() });
+    await expect(progress).toHaveAccessibleDescription(title);
+    await expect(progress).toHaveAttribute('href', `/${getLocale()}/library/progress?subjectId=${game.id}`);
+    await expect(within(status).getByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     progress.focus();
     await expect(progress).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const back = await page.findByRole('link', { name: m.library_progress_return_to_subject() }, { timeout: 15_000 });
-    const title = gameSummary(game.id, getLocale()).label.value;
     await expect((back as HTMLAnchorElement).href).toBe(
       new URL(subjectHref({ id: game.id, label: title }, getLocale()).href, document.baseURI).href,
     );
     back.focus();
     await userEvent.keyboard('{Enter}');
-    const current = await libraryLinks(canvasElement, game.id);
-    current.progress.focus();
-    await userEvent.tab();
-    await expect(current.copies).toHaveFocus();
+    const collections = await page.findByRole('button', { name: m.library_subject_add_collection() });
+    await userEvent.click(collections);
+    const panel = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.library_subject_add_collection() }),
+    );
+    await expect(panel.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    await expect(panel.queryByRole('link', { name: m.library_progress_index_list_heading() })).toBeNull();
+    const copies = await panel.findByRole('link', { name: m.library_subject_your_copies() });
+    await expect(copies).toHaveAccessibleDescription(title);
+    await expect(copies).toHaveAttribute('href', `/${getLocale()}/library/copies?subjectId=${game.id}`);
+    copies.focus();
     await userEvent.keyboard('{Enter}');
     const filtered = await page.findByRole('heading', { name: title, level: 1 }, { timeout: 15_000 });
     await expect(filtered).toBeVisible();

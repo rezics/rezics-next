@@ -271,7 +271,16 @@ function libraryRecording(
   if (list) {
     if (list === 'library-follows' && new URL(request.url).searchParams.get('cursor') === 'story-hidden-target')
       return requestedRecording('library-follows-hidden-target', request, recordings);
-    return requestedRecording(list, request, recordings);
+    const page = requestedRecording(list, request, recordings);
+    if (list === 'library-progress-sessions' && page && Array.isArray(page.progressSessions)) {
+      const subjectId = new URL(request.url).searchParams.get('subjectId');
+      if (subjectId)
+        return {
+          ...page,
+          progressSessions: page.progressSessions.filter((row) => isRecord(row) && row.subjectId === subjectId),
+        };
+    }
+    return page;
   }
   const collection = /^\/v1\/collections\/([^/]+)(\/members)?$/.exec(pathname);
   if (

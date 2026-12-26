@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { collectionButtonName } from '../../support/book-shelf';
 import {
   atlasIntroduction,
   book,
@@ -221,8 +220,12 @@ export const CreditsAndReviewActions: Story = {
     await expect(byline.getByText('(Illustrator)')).toBeVisible();
     await expect(byline.queryByRole('link', { name: 'Hana Mori' })).toBeNull();
     const actions = within(lead.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
-    await expect(actions.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
-    const collection = await actions.findByRole('button', { name: collectionButtonName }, { timeout: 8000 });
+    await expect(await actions.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    const collection = await actions.findByRole(
+      'button',
+      { name: m.library_subject_add_collection() },
+      { timeout: 8000 },
+    );
     await expect(collection).toBeEnabled();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 

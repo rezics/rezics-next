@@ -98,21 +98,19 @@ async function openHomeBook(page: Page, book: Book) {
   await check(page.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
 }
 
-async function openEntry(page: Page, expected: string) {
+async function entryTrigger(page: Page, expected: string) {
   const library = page.getByRole('region', { name: 'Library', exact: true });
-  await library.getByRole('button', { name: /^Collections(?: |$)/ }).click();
-  const trigger = page.getByRole('dialog', { name: 'Collections', exact: true }).locator('[data-entry-state-trigger]');
+  const trigger = library.getByRole('combobox', { name: 'Library state', exact: true });
   await check(trigger).toContainText(expected);
   return trigger;
 }
 
 async function changeEntry(page: Page, from: string, to: string) {
-  const trigger = await openEntry(page, from);
+  const trigger = await entryTrigger(page, from);
   await trigger.click();
   await page.getByRole('option', { name: to, exact: true }).click();
   await check(trigger).toContainText(to);
-  await page.keyboard.press('Escape');
-  await check(trigger).toBeHidden();
+  await check(trigger).toBeFocused();
 }
 
 function waitForWebsiteCallback(page: Page) {
@@ -248,8 +246,7 @@ nativeTest(
     expect((await stack.kernel(votePath, {}, 'bob')).status).toBe(404);
     await page.goto(subjectAddress(aliceBook), { waitUntil: 'domcontentloaded' });
     await check(page.getByRole('heading', { level: 1, name: aliceBook.label, exact: true })).toBeVisible();
-    await openEntry(page, 'Add to library');
-    await page.keyboard.press('Escape');
+    await entryTrigger(page, 'Add to library');
     await check(rating.getByRole('button', { name: 'Rate this book', exact: true })).toBeVisible();
     await check(page.getByText('Your rating: 8.00 / 10', { exact: true })).toHaveCount(0);
 
@@ -258,8 +255,7 @@ nativeTest(
     await waitForHomeBook(page, aliceBook);
     await check(continueCard(page, bobBook)).toHaveCount(0);
     await openHomeBook(page, aliceBook);
-    await openEntry(page, 'In progress');
-    await page.keyboard.press('Escape');
+    await entryTrigger(page, 'In progress');
     await check(ownRating).toBeVisible();
 
     await signOutOnPage(page);
@@ -267,8 +263,8 @@ nativeTest(
     await page.goto(subjectAddress(aliceBook), { waitUntil: 'domcontentloaded' });
     await check(page.getByRole('heading', { level: 1, name: aliceBook.label, exact: true })).toBeVisible();
     await check(page.locator('html[data-hydrated]')).toHaveCount(1);
-    await check(page.getByRole('link', { name: 'Sign in to save', exact: true })).toBeVisible();
-    await check(page.locator('[data-book-action="collection"]')).toHaveCount(0);
+    await check(page.getByRole('button', { name: 'Add to library', exact: true })).toBeVisible();
+    await check(page.locator('[data-entry-state-trigger]')).toHaveCount(0);
     await check(rating.getByRole('link', { name: 'Rate this book', exact: true })).toBeVisible();
     await check(page.getByText('Your rating: 8.00 / 10', { exact: true })).toHaveCount(0);
     await check(rating.locator('button[data-slot="personal-rating-trigger"]')).toHaveCount(0);

@@ -443,16 +443,10 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                       )
                     : undefined;
                   if (!state?.labels.en) throw new Error(`No released ${type} state ${action.state}`);
-                  if (type === 'schema:Book') {
-                    const library = page.getByRole('region', { name: 'Library', exact: true });
-                    await library.getByRole('button', { name: /^Collections(?: |$)/ }).click();
-                  }
                   await page.getByRole('combobox', { name: 'Library state', exact: true }).click();
-                  const result = await submit(page, () =>
+                  return await submit(page, () =>
                     page.getByRole('option', { name: state.labels.en, exact: true }).click(),
                   );
-                  if (type === 'schema:Book') await page.keyboard.press('Escape');
-                  return result;
                 }
                 case 'label': {
                   await page.locator('[data-subject-label-access]').waitFor();
@@ -470,6 +464,7 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                   return result;
                 }
                 case 'copy':
+                  await page.getByRole('button', { name: 'Collections', exact: true }).click();
                   await page.getByRole('link', { name: 'Your copies', exact: true }).click();
                   await hydrated(page);
                   await page.getByRole('button', { name: 'Add a copy', exact: true }).click();
@@ -479,8 +474,9 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                   await page.getByLabel('Note', { exact: true }).fill(action.note);
                   return await submit(page, () => page.getByRole('button', { name: 'Add copy', exact: true }).click());
                 case 'progress':
-                  await page.getByRole('link', { name: 'Start progress', exact: true }).click();
+                  await page.getByRole('link', { name: /^(?:Start progress|Progress records)$/ }).click();
                   await hydrated(page);
+                  await page.getByText('Start tracking', { exact: true }).click();
                   await page.getByLabel('Unit', { exact: true }).selectOption(action.unit);
                   await submit(page, () => page.getByRole('button', { name: 'Start', exact: true }).click());
                   await page.waitForURL((url) => /\/library\/progress\/[^/]+$/.test(url.pathname));

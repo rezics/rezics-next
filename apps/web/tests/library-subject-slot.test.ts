@@ -486,7 +486,6 @@ test(
     refuseEntryWrite = 'closed';
     const { page } = await open(`/en/subjects/${subjectId}`);
     try {
-      const slot = librarySlot(page);
       await pick(page, stateControl(slot), 'Manage viewing status');
       await slot.locator('[data-entry-removal-trigger]').click();
       const review = slot.locator('[data-entry-removal-review]');
@@ -575,20 +574,22 @@ test(
 );
 
 test(
-  'the chooser keeps public lists separate from progress and copies in status management',
+  'the work offers progress before saving and keeps status and progress outside Collections',
   async () => {
     reset();
     const { page, origin } = await open(`/en/subjects/${subjectId}`);
     try {
-      expect(await page.locator('[data-library-subject-links], [data-slot="subject-library-options"]').count()).toBe(0);
+      const slot = librarySlot(page);
+      expect(await slot.getByRole('link', { name: /start progress/i }).getAttribute('href')).toBe(
+        `/library/progress?subjectId=${subjectId}`,
+      );
       await page.getByRole('button', { name: 'Collections', exact: true }).click();
       const chooser = page.getByRole('dialog', { name: 'Collections', exact: true });
-      expect(await chooser.locator('[data-library-subject-links]').count()).toBe(0);
+      expect(await chooser.locator('[data-entry-state-trigger], a[href*="/library/progress"]').count()).toBe(0);
       const publicList = chooser.locator('[data-public-collections]');
       await publicList.locator('summary').click();
       expect(await publicList.innerText()).toContain('Shared shelf');
       await page.keyboard.press('Escape');
-      const slot = librarySlot(page);
       await pick(page, stateControl(slot), 'Manage viewing status');
       const links = page.locator('[data-library-subject-links]');
       expect(await links.getByRole('link', { name: /start progress/i }).getAttribute('href')).toBe(

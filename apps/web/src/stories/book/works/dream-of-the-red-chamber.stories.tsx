@@ -12,6 +12,7 @@ import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { bookShelfState } from '../../support/book-shelf';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 
 import { revealRows } from '../../support/book-catalogue-story';
@@ -112,9 +113,9 @@ export const Home: Story = {
     const chapter = new URL(resume.getAttribute('href')!, document.baseURI);
     await expect(chapter.searchParams.get('occurrence')).toBe(catalogueStressId(220202));
     await expect(chapter.searchParams.get('subject')).toBe(id);
-    await expect(within(rail).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    await expect(await within(rail).findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     await expect(within(rail).getByRole('button', { name: m.library_subject_add_collection() })).toBeEnabled();
-    await expect(rail.querySelector('[data-library-subject-links], [data-slot="subject-header-actions"]')).toBeNull();
+    await expect(within(rail).queryByRole('link', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(await within(rail).findByRole('button', { name: m.subject_book_rate_label() })).toBeVisible();
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
@@ -273,21 +274,14 @@ export const SaveBookState: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
-    const portal = within(context.canvasElement.ownerDocument.body);
-    const openShelf = async () => {
-      await userEvent.click(await canvas.findByRole('button', { name: m.library_subject_add_collection() }));
-      const dialog = await portal.findByRole('dialog', { name: m.library_subject_add_collection() });
-      return within(dialog).findByRole('combobox', { name: m.library_subject_entry() });
-    };
     const planned = recordedBookState('planned')!;
     await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
-    const trigger = await openShelf();
-    await waitFor(() => expect(trigger).toBeEnabled());
+    const trigger = await bookShelfState(context);
     await chooseSelectValue(trigger, planned);
-    const current = () => portal.getByRole('combobox', { name: m.library_subject_entry() });
+    const current = () => canvas.getByRole('combobox', { name: m.library_subject_entry() });
     await waitFor(() => expectSelectValue(current(), planned));
     const label = current().querySelector('[data-library-entry-state]')!.textContent!;
-    await expect(await portal.findByText(m.library_subject_state_saved({ state: label }))).toBeVisible();
+    await expect(await canvas.findByText(m.library_subject_state_saved({ state: label }))).toBeVisible();
     await waitFor(() => expect(current()).toHaveFocus());
     await chooseSelectOptionByName(current(), m.library_entry_management_reading());
     await expect(
@@ -302,7 +296,7 @@ export const SaveBookState: Story = {
     );
     await atView(context, 'overview');
     await expect(await canvas.findByRole('link', { name: m.book_subject_read() })).toBeVisible();
-    await expectSelectValue(await openShelf(), planned);
+    await expectSelectValue(await bookShelfState(context), planned);
   },
 };
 

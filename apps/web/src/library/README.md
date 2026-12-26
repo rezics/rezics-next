@@ -55,17 +55,18 @@ read. Retain at most 20 previous cursors in memory. A fresh visit starts on the 
 
 ## Manage one Subject’s status
 
-On a work page, open **Collections** to choose the shelf state, including playing and watching.
-With no hosted chapters, show the saved
-state on that button. With hosted chapters, keep **Read** or **Continue reading** first. Opening the
-reader uses the current state and position without changing the shelf. Keep the selector on the page
-if the panel is unavailable. Saving a status tracks the work independently of recording progress or owning a copy.
+On a work page, choose the shelf state directly, including playing and watching. Start with
+**Add to library** or the saved state. When hosted chapters are available, lead this group with
+**Read** or **Continue reading**. Opening the reader uses the current state and position without
+changing the shelf. [Collections](subject-collection-journey.md#placement-on-subject-pages) has its own button.
 After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
 shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
 
-A saved work with Progress list access offers **Progress records** immediately below that state in
-**Collections**. Put **Your copies** alongside it when the copy list is available. Open the existing
-index for the exact Subject and pass the accepted return address in
+Place the progress link beside the selector. A saved work with list access offers **Progress records**.
+Otherwise, offer **Start progress** when the reader can start tracking, including before a first save.
+Keep the full accessible name when a narrow column only fits the history icon. Without a selector,
+show the available links directly. Keep progress and copies in status management too.
+Open the existing progress index for the exact Subject and pass the accepted return address in
 navigation state. A completed shelf entry may have no sessions. In a resolved work index name that work,
 keep new-session setup and optional filters folded initially and distinguish that empty work from an
 empty filtered or later page. Opening records does not change a state, its audience or a Like.
