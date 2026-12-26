@@ -49,7 +49,11 @@ export function ReadingLanguage({
         aria-pressed={current}
         disabled={disabled || loading}
         onClick={() => {
-          if (disclosure.current) disclosure.current.open = false;
+          if (disclosure.current) {
+            disclosure.current.open = false;
+            // Automatic and an explicit language can resolve to exactly the same text.
+            disclosure.current.querySelector<HTMLElement>(':scope > summary')?.focus();
+          }
           if (!current)
             void session.open({
               language,

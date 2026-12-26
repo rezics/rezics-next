@@ -13,18 +13,31 @@ later endings. Following a specific chapter, part or continuation opens the nati
 position. Opening a chapter never chooses an option or moves the interactive cursor. Choose
 **Interactive reading** by the chapter title to return to the story. Both modes share display settings.
 
-Guests can inspect the start and browse disclosed chapters. Sign in to play. The play URL contains
-only public reader coordinates. The release selects the program. Chapter, language, catalogue and
-work return information restores the original reader destination. **Read full chapter** opens the
-currently displayed chapter at its exact native body. The interactive save and the Library chapter
-checkpoint are independent.
+A guest can try publicly readable chapters in one tab. When tab storage is unavailable, leaving
+the page ends the trial. Signing in offers a choice to add the trial to the account and continue it
+or keep the account route. The play URL contains only public reader coordinates. The release selects
+the program. Chapter, language, catalogue and work return information restores the original reader
+destination. **Read full chapter** opens the currently displayed chapter at its exact native body.
+The interactive save and the Library chapter checkpoint are independent.
 
-Each decision shows its applicable options. A disabled option may explain what is missing. Multiple
-choices are confirmed together. **Previous step** restores the parent of this visit. **All visits**
-lists a bounded page of saved visits in reverse insertion order, including branches left behind.
-Returning to an earlier visit and choosing again preserves both paths. The list shows visit numbers,
-parents and the selected option when the parent is readable in the same window. Changing the reading
-language resolves the same position in the selected translation. The interface language stays unchanged.
+Each decision shows the applicable options. A disabled option may explain what is missing. Multiple
+answers are confirmed together. **Keep reading** replaces the active controls with the confirmed
+answer and places its consequence below. **Return to this decision** reopens the original visit.
+The [reading window](reading-window.ts) holds at most four passages. A detour resumes at the paragraph
+after its caller. A jump opens the destination at its heading, even when it restarts the same chapter.
+Earlier passages load on request. Scrolling or paging through them leaves the saved visit alone.
+
+The [device position](reading-position.ts) records the current block and fractional offset, scoped by
+reader, release, save generation, visit and reading language. Up to 24 recent positions stay on that
+device. A tab trial uses session storage. The position contains no story text and never issues a save.
+Changing language opens the corresponding passage. A stored block ID missing from the selected text
+falls back to the start of that passage. The interface language stays unchanged.
+
+**My visits** appears after a choice or bookmark. Contents and play share a [paged list](visit-list.tsx)
+of exact visits grouped by the last decision with more than one possible answer. Filters show bookmarks
+and reached endings. Readers can add optional names to either. **Previous step** goes to the parent of
+the current visit. At an ending, the reader can also go back to the last meaningful decision or choose
+**Start again**. Choosing another answer preserves the earlier paths.
 
 If a saved chapter becomes unavailable, the reader can retry or explicitly return to its parent or
 the opening. The reader needs current access to the destination and a writable save. Losing access
@@ -32,8 +45,10 @@ does not move the cursor, erase visits or reveal the missing chapter's title.
 
 ## Route and spoilers
 
-[Local route](route-model.ts) loads up to six recent visits along the current parent chain. The diagram
-initially shows three and lets the reader expand earlier visits or additional choices. Unexplored
+[Local route](route-model.ts) loads up to six recent visits along a parent chain. The diagram initially
+shows three and lets the reader expand earlier visits or additional choices. **Show on story route**
+in My visits centres the diagram on the selected visit without moving the save. **Current route**
+returns to the active path. Choosing a visit explicitly reopens it for play. Unexplored
 destinations remain unnamed until the reader switches on spoilers. Opening spoilers requests at most
 the first visible pair at the current visit. Deeper branches require an explicit action. A preview
 can open the corresponding chapter without changing a save. This is a presentation preference.
