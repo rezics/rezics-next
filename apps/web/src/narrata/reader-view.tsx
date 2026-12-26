@@ -135,7 +135,7 @@ function StoryPassage({ session, reading, disabled }: Props) {
   const visitKey = JSON.stringify([session.scope.release, chapter.occurrenceId, reading.step, chapter.language]);
   return (
     <>
-      {selection.length > 0 && (
+      {selection && selection.length > 0 && (
         <div className="grid gap-1.5 border-s-2 ps-4 text-sm leading-relaxed wrap-anywhere">
           <p className="text-muted-foreground">
             {copy.selected} · <bdi>{selection.map((o) => o.label).join(' · ')}</bdi>

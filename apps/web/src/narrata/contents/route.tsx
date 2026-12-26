@@ -40,7 +40,7 @@ const lane = (size: number, index: number) => (size === 1 ? 50 : index === 0 ? 2
 function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
   const { copy, currentStep, busy, onRevisit } = view;
   const current = currentStep === visit.step;
-  const locked = !current && view.canRevisit === false;
+  const locked = !current && (view.canRevisit === false || !visit.href);
   const label = current ? copy.current : locked ? copy.locked : copy.revisit;
   return (
     <button
@@ -50,6 +50,7 @@ function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
         focus,
         '@container/visit gap-1.5 border-teal-700/40 font-medium enabled:hover:bg-teal-700/10 dark:border-teal-300/40',
         busy && 'opacity-60',
+        !visit.href && 'border-dashed text-muted-foreground',
         current &&
           'border-teal-700 bg-teal-50 font-semibold text-teal-900 dark:border-teal-300 dark:bg-teal-950 dark:text-teal-100',
       )}

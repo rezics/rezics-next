@@ -24,7 +24,8 @@ export type Stop = { step: number; visit: Visit };
 export type Reading = Stop & {
   chapter: ChapterRead;
   passage: Passage;
-  selection: ChoiceOption[];
+  /** Null means that the preceding chapter denied access. An empty array needs no caption. */
+  selection: ChoiceOption[] | null;
   timeline: Timeline;
   preference: Preference;
 };
@@ -137,9 +138,12 @@ export async function selectedOptions(
   read: ReturnType<typeof chapterReader>,
   parent: Visit,
   visit: Visit,
-): Promise<ChoiceOption[]> {
+): Promise<ChoiceOption[] | null> {
   if (!visit.selected.length) return [];
-  const previous = await read(parent.position.occurrenceId).catch(() => undefined);
+  const previous = await read(parent.position.occurrenceId).catch((error) =>
+    problem(error) === 'denied' ? null : undefined,
+  );
+  if (previous === null) return null;
   const options = previous?.program.choices[parent.position.point]?.options;
   return options?.filter((option) => visit.selected.includes(option.id)) ?? [];
 }

@@ -39,7 +39,7 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
               step,
               parent: visit.parent,
               title: body?.title ?? copy.unavailableChapter,
-              choice: selected.map((o) => o.label).join(' · '),
+              choice: selected?.map((o) => o.label).join(' · ') ?? '',
               available: !!body,
               ending: body ? decision(body.program, visit).status === 'finished' : false,
             };
@@ -221,29 +221,37 @@ export function ReadingHistory({ session, reading, disabled }: Props) {
 export function PreviousStep({ session, reading, disabled }: Props) {
   const copy = narrataReaderCopy(session.scope.locale);
   if (!reading.step || !reading.timeline.page.writable) return null;
+  const unavailable = reading.selection === null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-      <Button
-        onClick={() => void session.revisit(reading.visit.parent)}
-        variant="outline"
-        type="button"
-        className="ui-control"
-        disabled={disabled}
-      >
-        <ArrowLeft aria-hidden className="rtl:rotate-180" />
-        {copy.previous}
-      </Button>
-      {reading.visit.parent > 0 && (reading.passage.status === 'finished' || reading.passage.status === 'blocked') && (
+      {unavailable ? (
+        <span className="text-sm text-muted-foreground">
+          {copy.previous} · {copy.unavailableChapter}
+        </span>
+      ) : (
         <Button
-          variant="ghost"
-          className="ui-control"
+          onClick={() => void session.revisit(reading.visit.parent)}
+          variant="outline"
           type="button"
+          className="ui-control"
           disabled={disabled}
-          onClick={() => void session.revisit(0)}
         >
-          {copy.restart}
+          <ArrowLeft aria-hidden className="rtl:rotate-180" />
+          {copy.previous}
         </Button>
       )}
+      {reading.visit.parent > 0 &&
+        (unavailable || reading.passage.status === 'finished' || reading.passage.status === 'blocked') && (
+          <Button
+            variant="ghost"
+            className="ui-control"
+            type="button"
+            disabled={disabled}
+            onClick={() => void session.revisit(0)}
+          >
+            {copy.restart}
+          </Button>
+        )}
     </div>
   );
 }

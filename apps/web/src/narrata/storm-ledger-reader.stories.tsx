@@ -184,6 +184,17 @@ export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
 
+export const WithdrawnDetour: Story = {
+  args: { interruption: 'withdrawn-detour', fromContents: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    const title = await canvas.findByText(copy.unavailableChapter);
+    await expect(title.closest('button')).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: /The harbor answered|港口回应了信号/ })).toBeEnabled();
+  },
+};
+
 export const WithdrawnChapter: Story = {
   args: { interruption: 'withdrawn' },
   play: async ({ canvasElement }) => {
