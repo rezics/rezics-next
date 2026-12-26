@@ -3,7 +3,9 @@
 REZICS aims to bring [all knowledge](README.md#why-rezics-exists) together and
 [provide the works](README.md#providing-the-works). The first release focuses on books and
 hosted novels. Readers can discover a book, read an available chapter in REZICS and return
-to the same work from their Library.
+to the same work from their Library. [Gamebooks](products/applications/reader.md#play-an-interactive-book)
+also support choices, saved routes and free chapter reading within the same Book. Interactive film
+and visual novel production are outside this release.
 The [system inventory](research/system-inventory.md) records the evidence. The owning Goal dispatches
 the work. Collaborators own their own modules.
 

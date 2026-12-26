@@ -24,6 +24,27 @@ checks current authority. All responses use private, no-store caching. Error res
 | `atlas` | `/atlas/exploration` | `rezics-website` | `app_data:read` | `app_data:write` |
 | `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |
 
+## Gamebook progress
+
+The [native Book reader](../../../../apps/web/src/narrata/README.md) uses an isolated `gamebook`
+namespace at `/v1/accounts/{accountId}/gamebooks/{catalogueId}/saves/{releaseId}`. This is a Book
+progress operation under `gate:reading_progress`. It requires the matching nondelegated Website
+account with `progress_session:read` for GET or `progress_session:update` for PUT. The reader's
+Website session separately checks chapter disclosure. A visit grants no Content access.
+
+GET returns a [private window](../../../../packages/narrata/src/save.ts) at the saved cursor, or
+at the supplied `step`. The opening is synthesized from the published entry and writes nothing.
+A head records total appended visits and current cursor. Pages contain at most eight visits.
+A separate catalogue pointer names the edition last acted upon. No enumeration or whole-story
+download is required to resume.
+
+PUT accepts one visit whose parent matches the reviewed cursor, or a request to move to an
+existing step. The store compares generation and head revision under the namespace lock and commits
+the head, page and last edition together. The structured UUID idempotency key covers the account,
+publication and exact change. The durable receipt contains counters only. A retry can acknowledge a
+past revision, so the caller reads the current head before continuing. Branches share immutable
+ancestors. The normal namespace quota and account erasure rules apply.
+
 ## Atlas exploration
 
 The [Atlas journal](atlas.ts) stores a single private [exploration record](../../../../packages/document/src/atlas.ts).
