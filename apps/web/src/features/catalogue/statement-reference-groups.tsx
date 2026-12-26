@@ -52,7 +52,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                     <li
                       key={partId ?? partIndex}
                       data-part-id={partId}
-                      className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1"
+                      className="group/citation flex min-w-0 flex-wrap items-start gap-x-2 py-1"
                     >
                       {named ? (
                         <>
@@ -61,7 +61,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                             role="term"
                             lang={display.lang ?? undefined}
                             dir="auto"
-                            className="font-medium"
+                            className="font-medium group-has-[a]/citation:pt-2 md:pointer-fine:group-has-[a]/citation:pt-0.5"
                           >
                             {display.text}:{' '}
                           </span>

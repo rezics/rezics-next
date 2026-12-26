@@ -3,7 +3,7 @@ import {
   roleFirst,
   creditLabel,
   targetChoices,
-  targetPeers,
+  TargetDistinction,
   type ScopedTargetSearch,
 } from './credit-fields';
 import { currentPosition, replacePosition } from './work-parts-ordering';
@@ -33,7 +33,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
@@ -1957,14 +1957,11 @@ function RelationEditorLive({
                           />
                           {chosen &&
                             (field.group === 'credit' || !!partHeading) &&
+                            !entityPickerDistinction(chosen)?.preview &&
                             (!chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
-                              (peers.length > 0 && targetPeers(chosen).length === 0)) && (
-                              <ResourceIdentifier
-                                value={chosen.id}
-                                peers={[...peers, ...targetPeers(chosen)]}
-                                locale={locale}
-                              />
+                              peers.length > 0) && (
+                              <ResourceIdentifier value={chosen.id} peers={peers} locale={locale} />
                             )}
                           {targetChecking && <p role="status">{m.candidate_loading({}, options)}</p>}
                           {targetFailureText && <p role="alert">{targetFailureText}</p>}
@@ -2909,7 +2906,7 @@ function RelationEditorLive({
               publicRead={comparison ?? current.public}
               names={current.names}
               locale={locale}
-              peerIds={targetPeers(chosen)}
+              picked={current.authority?.disclosure === 'available' ? picked.current : undefined}
             />
           )}
           {reviewingConsent && (
@@ -3146,34 +3143,50 @@ function participantComparison(
 }
 
 function Statement({
-  peerIds = [],
+  picked,
   statement,
   publicRead,
   names,
   locale,
 }: {
-  peerIds?: string[];
+  picked?: Record<string, EntityPickerSubject> | undefined;
   statement: RelationDraft;
   publicRead: SubjectRead;
   names: Record<string, Record<string, string>>;
   locale: string;
 }) {
-  const subject =
-    statement.value.type === 'value' && typeof statement.value.content === 'string'
-      ? statement.value.content
-      : undefined;
-  const label = subject && pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
-  const peers = label
-    ? Object.keys(publicRead.related).filter(
-        (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
-      )
-    : [];
+  function value(snak: Snak) {
+    const content = <CandidateValue snak={snak} related={publicRead.related} locale={locale} />;
+    if (
+      snak.property.data_type !== 'wikibase-item' ||
+      snak.value.type !== 'value' ||
+      typeof snak.value.content !== 'string'
+    )
+      return content;
+    const subject = snak.value.content;
+    const label = pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
+    const target = picked?.[subject];
+    const selected = target?.id === subject && target.title === label ? target : undefined;
+    const peers = label
+      ? Object.keys(publicRead.related).filter(
+          (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
+        )
+      : [];
+    const distinction = entityPickerDistinction(selected);
+    if (!distinction && !peers.length) return content;
+    return (
+      <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {content}
+        <TargetDistinction target={selected} locale={locale} />
+        {!distinction?.preview && peers.length > 0 && (
+          <ResourceIdentifier value={subject} peers={peers} locale={locale} />
+        )}
+      </span>
+    );
+  }
   return (
     <div data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
-      <CandidateValue snak={statement} related={publicRead.related} locale={locale} />
-      {subject && (peers.length > 0 || peerIds.length > 0) && (
-        <ResourceIdentifier value={subject} peers={[...peers, ...peerIds]} locale={locale} />
-      )}
+      {value(statement)}
       {roleFirst(statement.qualifiers).map((snak, index) => (
         <div key={index}>
           <span className="text-muted-foreground">
@@ -3182,7 +3195,7 @@ function Statement({
               snak.property.id}
             :{' '}
           </span>
-          <CandidateValue snak={snak} related={publicRead.related} locale={locale} />
+          {value(snak)}
         </div>
       ))}
       <StatementReferenceGroups

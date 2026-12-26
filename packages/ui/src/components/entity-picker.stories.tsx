@@ -7,6 +7,7 @@ import { settled, withSurface } from '../stories/support.tsx';
 import { focusForTyping } from '../test/focus.ts';
 import {
   EntityPicker,
+  entityPickerDistinctions,
   type EntityPickerProps,
   type EntityPickerSearch,
   type EntityPickerSubject,
@@ -433,9 +434,21 @@ const namesakes = [
   subject('0192f3a1-7c1e-7b52-9d37-232880452204', 'Night Train', 'Novel', 2018, false),
 ];
 
+function ReviewSelection(args: EntityPickerProps) {
+  const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
+  // Returning from review rebuilds the input with the single chosen suggestion.
+  return <EntityPicker key={selection[0]?.id} {...args} value={selection} onValueChange={setSelection} />;
+}
+
 export const SameTitle: Story = {
   name: 'Choose a particular edition of Night Train',
-  args: { search: fakeSearch({ pool: namesakes }) },
+  render: (args) => <ReviewSelection {...args} />,
+  args: {
+    search: async () => {
+      const distinctions = entityPickerDistinctions(namesakes);
+      return namesakes.map((item) => ({ ...item, distinction: distinctions.get(item.id)! }));
+    },
+  },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const field = canvas.getByRole('combobox', { name: 'Subject' });
@@ -447,7 +460,9 @@ export const SameTitle: Story = {
     const second = results[3]!.querySelector('code')!.textContent!;
     await expect(first).not.toBe(second);
     await userEvent.click(results[3]!);
-    await expect(field).toHaveValue('Night Train');
+    const restored = canvas.getByRole('combobox', { name: 'Subject' });
+    await expect(restored).not.toBe(field);
+    await expect(restored).toHaveValue('Night Train');
     await expect(canvas.getByText(second)).toBeVisible();
     await expect(canvas.queryByText(namesakes[3]!.id)).toBeNull();
   },

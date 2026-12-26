@@ -840,8 +840,12 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 - Each result shows a small cover, the title, type and year. Only matching rows need a short reference.
   The option is one selection target. A single selection keeps the distinguishing facts beside the field,
   where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
-  free of identifiers. Use `entityPickerPeers` if a review needs to retain the same comparison group.
-  The cover uses `Cover` at `xs` with one frame ratio for the list.
+  free of identifiers. The cover uses `Cover` at `xs` with one frame ratio for the list.
+- For a review or an editor that remounts the picker, use `entityPickerDistinctions` on the admitted
+  suggestions. Attach the matching `distinction` to each affected suggestion. Keep only the chosen
+  suggestion in the current editor. Read its `entityPickerDistinction` when showing a linked name
+  in review. Preserve the distinguishing type and year, and use the returned preview when those also
+  match. Keep this display context out of commands.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
 - `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
   keep the committed object visible beside the query and provide a way to replace or remove it. Dismissing

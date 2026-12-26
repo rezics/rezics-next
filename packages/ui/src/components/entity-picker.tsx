@@ -27,7 +27,14 @@ export interface EntityPickerSubject {
   typeLabel: string;
   year?: number | null;
   cover: CoverSummary | null;
+  /** Selection context for an editor that will remount this field or review the choice. */
+  distinction?: EntityPickerDistinction;
 }
+
+type EntityPickerDistinction = {
+  key: string;
+  preview: ReturnType<typeof identifierPreview> | undefined;
+};
 
 /** Searches subjects. The signal advises obsolete work to stop; the picker also ignores obsolete completions. */
 export type EntityPickerSearch = (text: string, signal: AbortSignal) => Promise<readonly EntityPickerSubject[]>;
@@ -82,7 +89,7 @@ interface SearchInvocation {
 }
 
 function selectionKey(items: readonly EntityPickerSubject[]): string {
-  return JSON.stringify(items.map(({ id, title }) => [id, title])) ?? '[]';
+  return JSON.stringify(items.map(({ id, title, typeLabel, year }) => [id, title, typeLabel, year])) ?? '[]';
 }
 
 /** The small cover of a result, using the shared compact placeholder when the subject has no image. */
@@ -107,6 +114,26 @@ export function entityPickerPeers(items: readonly EntityPickerSubject[]) {
     (item) => item.id,
     (item) => [item.title, item.typeLabel, item.year],
   );
+}
+
+/** Carry only the selected row's visible distinction into the next step, never the other results. */
+export function entityPickerDistinctions(items: readonly EntityPickerSubject[], peers = entityPickerPeers(items)) {
+  const namesakes = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title],
+  );
+  const result = new Map<string, EntityPickerDistinction>();
+  for (const item of items) {
+    if (!namesakes.has(item.id)) continue;
+    const matches = peers.get(item.id);
+    result.set(item.id, { key: selectionKey([item]), preview: matches && identifierPreview(item.id, matches) });
+  }
+  return result;
+}
+
+export function entityPickerDistinction(item?: EntityPickerSubject | null) {
+  return item?.distinction && item.distinction.key === selectionKey([item]) ? item.distinction : undefined;
 }
 
 function resultFacts(subject: EntityPickerSubject) {
@@ -176,10 +203,7 @@ export function EntityPicker({
   const selectedKey = selectionKey(selected);
   const selectedTitle = selected[0]?.title ?? '';
   const detailId = useId();
-  const [choice, setChoice] = useState<{
-    key: string;
-    preview: ReturnType<typeof identifierPreview> | undefined;
-  } | null>(null);
+  const [choice, setChoice] = useState<EntityPickerDistinction | null>(null);
   const isDisabled = !!disabled;
   const [open, setOpen] = useState(false);
   const popup = useRef<ComboboxRootActions>(null);
@@ -333,7 +357,10 @@ export function EntityPicker({
   // Base UI restores a selected label when an empty input's item collection changes. Keep an active single-select
   // draft separate from that selected value so clearing or editing the query stays a real input state.
   const singleValue = inputText === selectedTitle ? (selected[0] ?? null) : null;
-  const selectedChoice = !multiple && singleValue && choice?.key === selectedKey ? choice : null;
+  const selectedChoice =
+    !multiple && singleValue
+      ? (entityPickerDistinction(singleValue) ?? (choice?.key === selectedKey ? choice : null))
+      : null;
   const resultPeers = entityPickerPeers(currentResults.items);
   const selectedPeers = entityPickerPeers(selected);
 
@@ -389,17 +416,7 @@ export function EntityPicker({
           if (additions.some((subject) => !eligibleSubjects.has(subject))) return;
           if (!multiple && value[0] && !selectedIds.has(value[0].id) && !eligibleSubjects.has(value[0])) return;
           if (!multiple && value[0]) {
-            const namesakes = identityPeers(
-              currentResults.items,
-              (item) => item.id,
-              (item) => [item.title],
-            );
-            const matches = resultPeers.get(value[0].id);
-            setChoice(
-              namesakes.has(value[0].id)
-                ? { key: selectionKey(value), preview: matches && identifierPreview(value[0].id, matches) }
-                : null,
-            );
+            setChoice(entityPickerDistinctions(currentResults.items, resultPeers).get(value[0].id) ?? null);
           }
           replacing.current = null;
           change(value);

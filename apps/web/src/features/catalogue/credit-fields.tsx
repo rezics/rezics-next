@@ -1,6 +1,19 @@
-import { entityPickerPeers, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { entityPickerDistinctions, entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { ResourceIdentifier } from '../../resource-identifier';
+
+/** Use beside a linked Subject label in a review only when the choice was ambiguous. */
+export function TargetDistinction({ target, locale }: { target: EntityPickerSubject | undefined; locale: string }) {
+  const distinction = entityPickerDistinction(target);
+  if (!target || !distinction) return null;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+      {[target.typeLabel, target.year].filter((value) => value !== '' && value != null).join(' · ')}
+      {distinction.preview && <ResourceIdentifier value={target.id} preview={distinction.preview} locale={locale} />}
+    </span>
+  );
+}
 
 export function AddArtist({ href, locale }: { href: string; locale: string }) {
   const o = { locale: locale as never };
@@ -23,17 +36,12 @@ export type ScopedTargetSearch = (
   targets?: readonly string[],
 ) => Promise<readonly EntityPickerSubject[]>;
 
-type IdentifiedTarget = EntityPickerSubject & { peerIds?: string[] };
-export function distinguishTargets(items: readonly EntityPickerSubject[]): IdentifiedTarget[] {
-  const groups = entityPickerPeers(items);
+export function distinguishTargets(items: readonly EntityPickerSubject[]): EntityPickerSubject[] {
+  const distinctions = entityPickerDistinctions(items);
   return items.map((item) => {
-    const peers = groups.get(item.id);
-    return peers ? { ...item, peerIds: [...peers] } : item;
+    const distinction = distinctions.get(item.id);
+    return distinction ? { ...item, distinction } : item;
   });
-}
-
-export function targetPeers(item: IdentifiedTarget | undefined) {
-  return item?.peerIds ?? [];
 }
 
 export function targetChoices(search: ScopedTargetSearch, targets: readonly string[]) {

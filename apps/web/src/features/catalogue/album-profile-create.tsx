@@ -1,5 +1,11 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
-import { creditLabel, distinguishTargets, roleFirst, type ScopedTargetSearch } from './credit-fields';
+import {
+  creditLabel,
+  distinguishTargets,
+  TargetDistinction,
+  roleFirst,
+  type ScopedTargetSearch,
+} from './credit-fields';
 import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
@@ -1143,7 +1149,7 @@ function AlbumInitialField({
         )}
         {chosen && (
           <p>
-            <bdi>{chosen.title}</bdi>
+            <bdi>{chosen.title}</bdi> <TargetDistinction target={chosen} locale={locale} />
           </p>
         )}
         <p role="status">{metadataReady ? m.correction_stale({}, o) : m.correction_preserved({}, o)}</p>
