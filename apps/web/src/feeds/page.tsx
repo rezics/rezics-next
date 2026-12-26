@@ -24,7 +24,7 @@ import {
   Rss,
   Search,
 } from 'lucide-react';
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PageSort } from '../features/feed/page-sort';
 import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
@@ -328,7 +328,29 @@ function SourceContext({ source, followingOnly = false }: { source: FeedSource; 
   );
 }
 
-function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: boolean; followingOnly: boolean }) {
+function batchContext(order: ActivityOrder | 'default') {
+  switch (order) {
+    case 'new':
+      return { label: m.library_sort_newest(), note: m.feeds_batch_newer() };
+    case 'oldest':
+      return { label: m.library_sort_oldest(), note: m.feeds_batch_older() };
+    case 'title':
+      return { label: m.rw_collections_title() };
+    case 'default':
+      return { label: m.sort_default() };
+  }
+}
+
+function Entry({
+  item,
+  boundary,
+  followingOnly,
+}: {
+  item: Activity;
+  boundary: string | undefined;
+  followingOnly: boolean;
+}) {
+  const boundaryId = useId();
   const { chapter } = item;
   const titles = chapter
     ? [...new Set([chapter.book, chapter.publication])].filter(
@@ -347,11 +369,12 @@ function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: bo
     </div>
   ));
   return (
-    <li
-      data-entry={item.id}
-      tabIndex={-1}
-      className={`grid min-w-0 gap-1.5 py-4 wrap-anywhere ${boundary ? 'border-t-4 border-muted' : ''}`}
-    >
+    <li data-entry={item.id} tabIndex={-1} className="grid min-w-0 gap-1.5 py-4 wrap-anywhere">
+      {boundary && (
+        <p id={boundaryId} className="-mt-4 mb-2 bg-muted px-3 py-2 text-sm font-medium">
+          {m.feeds_batch_next()} · {boundary}
+        </p>
+      )}
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span>
           {chapter
@@ -381,7 +404,11 @@ function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: bo
         )}
       </div>
       <h2 className="text-lg leading-snug font-semibold">
-        <a className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'} href={item.href}>
+        <a
+          className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'}
+          href={item.href}
+          aria-describedby={boundary ? boundaryId : undefined}
+        >
           {titles.length > 0 && (
             <span className="text-sm font-normal text-muted-foreground">
               <bdi>{titles.join(' · ')}</bdi>
@@ -489,10 +516,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     }),
   });
   const groups = tuning.groups;
-  const entries = groups.flatMap((group) => group.items);
+  const visibleGroups = groups.filter((group) => group.items.length);
+  const entries = visibleGroups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
-  const hasChapters = bookUpdates && entries.some((entry) => entry.chapter);
+  const showChapterLimit = bookUpdates && (!!last?.next?.books?.length || entries.some((entry) => entry.chapter));
+  const displayOrder = !tuning.active && order === 'default' ? 'new' : order;
+  const batch = continuous && (next || visibleGroups.length > 1) ? batchContext(displayOrder) : undefined;
   const directory = last?.sources ?? [];
   const partial = data?.pages.some((page) => page.partial);
   const stalled = stale || (!!last?.next && !next);
@@ -725,7 +755,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {!sources && (entries.length > 1 || order !== 'default') && (
             <PageSort<ActivityOrder | 'default'>
               scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
-              order={!tuning.active && order === 'default' ? 'new' : order}
+              order={displayOrder}
               orders={tuning.active ? ['default', 'new', 'oldest', 'title'] : ['new', 'oldest', 'title']}
               onChange={(order) => setSelection({ scope, order })}
             />
@@ -745,6 +775,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           )}
         </div>
       </div>
+      {entries.length > 0 && (batch?.note || showChapterLimit) && (
+        <p className="text-sm text-muted-foreground">
+          {batch?.note} {showChapterLimit && m.feeds_book_scope()}
+        </p>
+      )}
       {continuous && previous && !stalled ? (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {previousFailed && (
@@ -803,12 +838,12 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       <TabsContent value="activity" aria-busy={busy}>
         {entries.length > 0 && (
           <ol className="divide-y">
-            {groups.flatMap(({ items }, group) =>
+            {visibleGroups.flatMap(({ items }, group) =>
               items.map((item, index) => (
                 <Entry
                   key={item.id}
                   item={item}
-                  boundary={group > 0 && index === 0}
+                  boundary={group > 0 && index === 0 ? batch?.label : undefined}
                   followingOnly={!feed.collectionSources?.length}
                 />
               )),
@@ -893,16 +928,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
         </Button>
       )}
-      {(hasChapters || (continuous && position.cursor)) &&
-        entries.length > 0 &&
-        !next &&
-        !partial &&
-        !stalled &&
-        !failed && (
-          <p role="status" className="text-center text-sm text-muted-foreground">
-            {hasChapters ? m.feeds_book_scope() : m.home_empty_end_title()}
-          </p>
-        )}
+      {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          {m.home_empty_end_title()}
+        </p>
+      )}
       {navigation(true)}
     </Tabs>
   );
