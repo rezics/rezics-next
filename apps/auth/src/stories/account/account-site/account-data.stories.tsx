@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { parseAccountData } from '../../../account-data';
+import { accountDataMessages } from '../../../account-data-messages';
 import { AccountData } from '../../../account-data-view';
 import type { AccountDataPorts } from '../../../account-data-session';
 import { AuthShell } from '../../../frame';
+import { waitFor } from '../../support/auth-story';
 
 type Scenario = 'personal' | 'signed-out' | 'denied' | 'blocked' | 'expired' | 'changed';
 const viewer = { kind: 'ready', accountId: 'sample-account', email: 'reader@example.test' } as const;
@@ -87,6 +89,28 @@ export default {
 };
 
 export const Personal = { args: { scenario: 'personal' } };
+export const RestartAfterFinalPart = {
+  tags: ['!dev'],
+  args: Personal.args,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const t = accountDataMessages();
+    const download = await waitFor(() => canvasElement.querySelector<HTMLButtonElement>('#data-connections-download'));
+    const row = download.closest('[role="listitem"]')!;
+    async function requestPart(number: number, message: string, nextAction: string) {
+      download.click();
+      const filename = `rezics-auth-connections-${number}.json`;
+      const status = await waitFor(() => {
+        const notice = row.querySelector('[role="status"]');
+        return notice?.querySelector('code')?.textContent === filename && notice;
+      });
+      if (!status.textContent?.includes(message) || download.textContent?.trim() !== nextAction)
+        throw new Error(`The request for ${filename} must identify its result and the next download.`);
+    }
+    await requestPart(1, t.requested, t.next(2));
+    await requestPart(2, t.finalRequested(2), t.restart);
+    await requestPart(1, t.requested, t.next(2));
+  },
+};
 export const ExpiredContinuation = { args: { scenario: 'expired' } };
 export const BrowserBlocked = { args: { scenario: 'blocked' } };
 export const AccountChanged = { args: { scenario: 'changed' } };

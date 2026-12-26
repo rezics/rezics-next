@@ -22,26 +22,23 @@ function SelectionSummary({
 }) {
   return (
     <ol className="grid min-w-0 gap-3 sm:grid-cols-2" aria-label={m.subject_choice_selected_list({}, { locale })}>
-      {reading.operands.map(({ offer }, index) => (
+      {reading.operands.map(({ offer, label, remove, removeLabel }) => (
         <li
           key={subjectOfferKey(offer)}
           className="min-w-0 space-y-3 border-t border-border pt-3 [overflow-wrap:anywhere]"
         >
-          <p className="text-sm font-medium text-muted-foreground">
-            {m.subject_choice_operand({ position: index + 1 }, { locale })}
-          </p>
+          <OfferObservedRevision offer={offer} locale={locale} selectionLabel={label} />
           <p className="whitespace-pre-wrap break-words font-medium">{offer.title}</p>
-          <OfferObservedRevision peers={reading.operands.map((item) => item.offer)} offer={offer} locale={locale} />
           <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
           <OfferPriceSummary offer={offer} locale={locale} />
           <Button
             type="button"
             variant="outline"
             className="ui-control text-start"
-            aria-label={m.subject_choice_remove_label({ position: index + 1, title: offer.title }, { locale })}
+            aria-label={removeLabel}
             onClick={() => reading.remove(offer)}
           >
-            {m.subject_choice_remove({}, { locale })}
+            {remove}
           </Button>
         </li>
       ))}
@@ -67,6 +64,7 @@ function ChoiceControls({
     >
       {!comparing && (
         <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+          {count === 1 && <span className="sr-only">{reading.operands[0]?.label}. </span>}
           {count === 1
             ? m.subject_choice_selection_one({}, { locale })
             : m.subject_choice_selection_two({}, { locale })}

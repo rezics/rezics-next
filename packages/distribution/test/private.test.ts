@@ -16,6 +16,7 @@ const project = { id: 17, private: true, full_name: repository };
 const uploaded = {
   id: 31,
   name,
+  label: 'Publisher note for the internal build',
   size: identity.size,
   digest: 'sha256:' + identity.sha256,
   state: 'uploaded',
@@ -53,6 +54,7 @@ test('private release review yields local pins and only the anonymous transport 
   const review = await readPrivateGitHubRelease({ repository, tag, file: name }, auth);
   expect(review.assets).toHaveLength(1);
   expect(review.assets[0]).toMatchObject(pin);
+  expect(review.assets[0]).not.toHaveProperty('publisherLabel');
   expect(JSON.stringify(review)).not.toContain('https:');
   expect(review.assets[0]).not.toHaveProperty('item');
   const result = await downloadPrivateBytes(pin, { access: auth.access, anonymousFetcher: anonymous.fetcher });

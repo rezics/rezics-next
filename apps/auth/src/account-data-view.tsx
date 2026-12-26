@@ -179,6 +179,8 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
           const part = category === 'connections' ? page.next : null;
           const busy = page.pending === category;
           const outcome = page.outcomes[category];
+          const finalPart = typeof outcome === 'object' ? outcome.finalPart : null;
+          const restart = outcome === 'expired' || finalPart !== null;
           const status = busy ? (
             t.pending
           ) : typeof outcome === 'object' ? (
@@ -186,7 +188,7 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
               <code dir="ltr" className="font-medium select-all">
                 {outcome.filename}
               </code>
-              {t.requested}
+              {finalPart !== null ? t.finalRequested(finalPart) : t.requested}
             </>
           ) : outcome === 'limited' ? (
             m.auth_failure_rate_limited()
@@ -211,7 +213,7 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
                 <AuthButton
                   id={id + '-download'}
                   aria-labelledby={id + '-download ' + id}
-                  aria-describedby={id + '-description'}
+                  aria-describedby={id + '-description ' + id + '-status'}
                   aria-busy={busy}
                   aria-disabled={!!page.pending}
                   className="aria-disabled:opacity-60"
@@ -219,7 +221,7 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
                   onClick={() => void save(category)}
                 >
                   {!busy ? <Download size={16} aria-hidden="true" /> : null}
-                  {part ? t.next(part.number) : outcome === 'expired' ? t.restart : t.download}
+                  {part ? t.next(part.number) : restart ? t.restart : t.download}
                 </AuthButton>
                 {part ? (
                   <AuthButton
@@ -233,7 +235,11 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
                   </AuthButton>
                 ) : null}
               </div>
-              <AuthNotice className="basis-full" role={busy || typeof outcome === 'object' ? 'status' : 'alert'}>
+              <AuthNotice
+                id={id + '-status'}
+                className="basis-full"
+                role={busy || typeof outcome === 'object' ? 'status' : 'alert'}
+              >
                 {status}
               </AuthNotice>
             </Item>

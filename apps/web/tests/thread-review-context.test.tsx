@@ -88,7 +88,7 @@ test('review context follows the current target and exact published citation, pr
   expect(html).not.toContain(questionId);
   expect(html).not.toContain('<details');
   expect(html).not.toContain(m.search_review_historical_question_unavailable());
-  expect(html.split(m.discussion_provenance_details_rating_units({ units: '0' }))).toHaveLength(2);
+  expect(html.split(m.review_rating_recorded_units({ units: '0' }))).toHaveLength(2);
   const linked = view(context, [post], subjectId);
   expect(linked).not.toContain(`/en/subjects/${subjectId}/`);
   expect(linked).toContain('data-cited-value="0"');

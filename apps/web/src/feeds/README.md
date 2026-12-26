@@ -13,7 +13,9 @@ population during continuation retires earlier private results. An initial read 
 an independently admitted population with a partial result notice. Expired cursors offer a fresh start.
 
 Activity starts newest first. Newest, Oldest and Title apply within each page or batch. Later
-sources may contribute newer releases. In continuous mode, advance on downward travel near the
+sources may contribute newer releases. Explain date order and the chapter limit beside the sort
+control. In continuous mode, label each change of batch with the active order and describe the
+first link with that label so retry and Back retain the context. Advance on downward travel near the
 end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
 repeated results. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
 through multiple sources keeps its first position and distinct paths while those batches are

@@ -30,13 +30,19 @@ export const titleRequest = v.variant('op', [
 ]);
 
 export type TitleRecipient = v.InferOutput<typeof recipient>;
-export type TitleCandidate = { id: string; kind: 'account' | 'organization'; label: string };
+export type TitleCandidate = {
+  id: string;
+  kind: 'actor' | 'organization';
+  displayName: string | null;
+  handle: string | null;
+};
 export type TitleRead = {
   state: 'ready';
   viewer: HostedOwnerViewer;
   etag: string;
   title: string;
   recipient: TitleRecipient;
+  identity?: TitleCandidate;
 };
 export type TitleRequest = v.InferOutput<typeof titleRequest>;
 export type TitleCommand = Extract<TitleRequest, { op: 'assign' | 'rename' }>;

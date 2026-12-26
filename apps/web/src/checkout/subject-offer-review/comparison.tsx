@@ -187,43 +187,36 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
 }
 
 function ComparisonOperand({
-  offer,
-  position,
+  operand,
   locale,
   labels,
   reading,
   destination,
 }: {
-  offer: SubjectOffer;
-  position: 1 | 2;
+  operand: SubjectOfferReading['operands'][number];
   locale: Locale;
   labels: ReadonlyMap<string, CaptureLabel>;
   reading: SubjectOfferReading;
   destination: OfferDestination;
 }) {
-  const titleId = `${reading.id}-operand-${position}`;
+  const { offer, position, label, remove, removeLabel } = operand;
   return (
     <article
-      aria-labelledby={titleId}
+      aria-label={`${label} · ${offer.title}`}
       className="min-w-0 space-y-5 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-offer-comparison-operand={position}
     >
       <header className="min-w-0 space-y-3">
-        <p className="text-sm font-medium text-muted-foreground">
-          {m.subject_choice_operand({ position }, { locale })}
-        </p>
-        <h3 id={titleId} className="whitespace-pre-wrap break-words text-xl font-semibold">
-          {offer.title}
-        </h3>
-        <OfferObservedRevision peers={reading.operands.map((item) => item.offer)} offer={offer} locale={locale} />
+        <OfferObservedRevision offer={offer} locale={locale} selectionLabel={label} />
+        <h3 className="whitespace-pre-wrap break-words text-xl font-semibold">{offer.title}</h3>
         <Button
           type="button"
           variant="outline"
           className="ui-control text-start"
-          aria-label={m.subject_choice_remove_label({ position, title: offer.title }, { locale })}
+          aria-label={removeLabel}
           onClick={() => reading.remove(offer)}
         >
-          {m.subject_choice_remove({}, { locale })}
+          {remove}
         </Button>
       </header>
       <OfferTermsReading offer={offer} label={labels.get(subjectOfferKey(offer))} locale={locale} />
@@ -232,6 +225,7 @@ function ComparisonOperand({
           type="button"
           variant="outline"
           className="ui-control text-start"
+          aria-label={`${m.subject_choice_return({}, { locale })} · ${label}`}
           onClick={() => reading.returnToRow(offer)}
         >
           {m.subject_choice_return({}, { locale })}
@@ -282,16 +276,14 @@ export function SubjectOfferComparison({
       </p>
       <div className="grid min-w-0 items-start gap-6 @min-[44rem]/comparison:grid-cols-2">
         <ComparisonOperand
-          offer={first.offer}
-          position={1}
+          operand={first}
           locale={locale}
           labels={labels}
           reading={reading}
           destination={destination}
         />
         <ComparisonOperand
-          offer={second.offer}
-          position={2}
+          operand={second}
           locale={locale}
           labels={labels}
           reading={reading}
