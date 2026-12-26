@@ -47691,12 +47691,19 @@
                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                 "type": "string"
                               },
+                              "openingChanged": {
+                                "type": "boolean"
+                              },
                               "publicationId": {
                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                 "type": [
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "publishedRevisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
                               },
                               "threadId": {
                                 "type": "null"
@@ -47951,12 +47958,19 @@
                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                               "type": "string"
                             },
+                            "openingChanged": {
+                              "type": "boolean"
+                            },
                             "publicationId": {
                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                               "type": [
                                 "string",
                                 "null"
                               ]
+                            },
+                            "publishedRevisionId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
                             },
                             "threadId": {
                               "type": "null"
@@ -238707,6 +238721,13 @@
                     "licence": {
                       "maxLength": 128,
                       "minLength": 1,
+                      "type": "string"
+                    },
+                    "openingChanged": {
+                      "type": "boolean"
+                    },
+                    "publishedRevisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
                     },
                     "revisionId": {

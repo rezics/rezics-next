@@ -720,9 +720,10 @@ Responses contain `scope`, `viewer`, `items` and `nextCursor`. Exact selection r
 Each entry carries the catalogue ID, original source creation time, structure head and nullable publication ID.
 The opening determines the remaining fields.
 
-- An original has `threadId: null`, `documentRevisionId`, `visibility` and the current opening `title`. The author
-  must retain read and revise access even for a published opening. The document revision is independent of the
-  structure head. A chapter's working title and body never enter the inventory.
+- An original has `threadId: null`, `visibility`, and the working opening's `documentRevisionId` and `title`.
+  A published original also supplies the [opening selection](manuscript.md#selecting-the-document)
+  `publishedRevisionId` and `openingChanged`. The author must retain read and revise access. The document
+  revision is independent of the structure head. A chapter's working title and body never enter the inventory.
 - A Post supplies `threadId`, `postRevisionId` and `postVisibility`. Only an opening Post supplies the optional
   `title` from its Thread, capped at 512 characters. Reply and null labels stay absent. Current Post, Board,
   Realm and ancestor disclosure and `post:revise` all apply.
@@ -870,8 +871,10 @@ Historical occurrence reads use `hosted_catalogue.resolve` or `hosted_catalogue.
 still require current catalogue and target Access.
 
 Every read retains native catalogue disclosure and repeats it before returning. For manuscripts, the closing
-snapshot rechecks the original Access decision, live release membership, opening and chapter heads, security
-revisions, author, licence and exact digest. A change during the read withholds the result. A new request can
+snapshot rechecks the original Access decision, live release membership, opening selection, chapter authority,
+author, licence and exact digest. An author read follows the working head and its security revision. Reader
+metadata and chapter access follow the published opening, including its current restrictions. A private
+opening save leaves that observation valid. A change to the selected source withholds the result. A new request can
 select the same historical address under current authority. Reused Posts independently retain their exact Post,
 Board, Realm, ancestor and applicable consent checks. Erased, concealed, missing or changed
 targets return an unavailable slot containing only occurrence ID, parent, position, kind and availability. Titles,

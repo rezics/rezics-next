@@ -16,6 +16,8 @@ export type ManuscriptView = ManuscriptInput &
   Readonly<{
     authorId: string;
     headRevisionId: string;
+    publishedRevisionId?: string;
+    openingChanged?: boolean;
     visibility: ManuscriptVisibility;
   }>;
 

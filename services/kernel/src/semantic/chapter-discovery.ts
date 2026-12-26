@@ -8,7 +8,7 @@ import type {
   ChapterQuery,
   ChapterSearchPage,
 } from '@rezics/composition/chapter-discovery';
-import { publicationAvailable } from '../content/chapter-discovery.ts';
+import { prepareChapterPublication } from '../content/chapter-discovery.ts';
 import { ProblemError } from '../http/problem.ts';
 import { decodeListCursor, encodeListCursor, LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import { contains, evaluate, type Choice, type Match } from './chapter-discovery-match.ts';
@@ -66,8 +66,17 @@ async function authorizeVisit(reader: DiscoveryReader) {
   const viaVolumes = scope.kind === 'volumes' || (scope.kind === 'hosted' && !direct);
   if (viaVolumes ? !book.types.includes('schema:CreativeWorkSeries') : !direct)
     throw new ProblemError('unsupported_query');
-  if (scope.kind === 'hosted' && !(await publicationAvailable(reader, scope))) throw new ProblemError('not_found');
-  return { verify: root.verify, viaVolumes };
+  const publication = scope.kind === 'hosted' ? await prepareChapterPublication(reader, scope) : undefined;
+  if (publication === null) throw new ProblemError('not_found');
+  return {
+    viaVolumes,
+    async verify() {
+      await root.verify();
+      // The catalogue and chapters can remain unchanged when a new
+      // manuscript opening removes the Subject during a search.
+      if (publication?.verify && !(await publication.verify())) throw new ProblemError('not_found');
+    },
+  };
 }
 
 function searchPage(matches: Match[], next: string | null): ChapterSearchPage {
