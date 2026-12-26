@@ -2,45 +2,57 @@
 
 ## Outcome
 
-Contributors describe, relate and correct subjects through shared versioned definitions. Readers browse launch verticals and routed Zones through the same catalogue and common Collection capabilities.
+A reader opens a novel, follows a credit to the right person and checks which edition a
+citation describes. A contributor can correct the credit without changing another edition,
+merging two namesakes or making a pending proposal look like the current answer.
+
+Start with [catalogue contributions](../catalogue/README.md). Use the
+[acceptance cases](semantic.capabilities.md) to check the result, including what a different
+reader can still see. [Public scope](../scope.md#public-systems) determines availability.
 
 ## Done when
 
-- Definitions support the eight launch locales and verticals plus a fixture vertical without another backend path, table or executable configuration. Expansion stays bounded at ten Types and one hundred manifests.
-- Sourced candidates, references, Context acceptance, adoption, revisions, disputes, related labels and inverse freshness retain their separate native outcomes.
-- Books, recipes, visual novels, anime, manga and games have released meanings for their work, edition, release, character, credit and series grains.
-- Shared filters preserve disclosure across membership, negation, ordering and counts, including same-statement qualifiers and unknown evidence.
-- Identity operations progress one hop at a time, resume under bounded work and preserve current Access, custody and publication rules.
-- Zones expose routed pages, saved catalogue scopes and mounted common Collections with current viewer Access.
-- Deletion, takedown and restoration preserve each owner's lifecycle guarantees.
-
-Completion requires revision-bound native persona, growth, installation and receiving evidence, plus applicable browser acceptance, on the promoted revision on main. Fixtures, typing and source review do not establish a native or browser pass.
+- A reader can distinguish the work, its parts, editions, releases, adaptations and participants.
+  Each relationship has the right endpoints and qualifiers. Forward and inverse reading accounts
+  for projection delay and reaches every eligible result.
+- A contributor can find an existing identity or create the right one using a released Type.
+  A reviewer can compare two sourced answers, accept a candidate in one Context and independently
+  select the public value. A reader can trace the choice, correction and dispute.
+- A reader can tell which displayed values cite a particular reference and where each use occurs.
+  A withdrawn citation or hidden target cannot influence a fresh comparison. A missing citation
+  cannot establish that the underlying assertion is false.
+- A Zone owner can publish a configured site, change its navigation and withdraw or restore a
+  route under current permissions. A visitor can follow its documents and return to the same site.
+- Each change produces bounded work and an observable result. Replaying a request, resuming a
+  projection or restoring an item cannot grant access or publish a second decision.
 
 ## Scope
 
-Semantic owns Definitions, shared filters, native Semantic and Zones, their current consumer contracts, Concept policy, identity, names and qualified-credit meaning. Public inclusion and deferral follow [first public scope](../scope.md). Personal dynamic queries, custom catalogue publication and advanced identity remain deferred behind their existing grants. Library facts, profiles and common Collection storage remain with Commerce; rendering and navigation remain with Web.
+The first public journeys use ordinary contributions, common editors and existing released
+profiles. They include static, routed [Zones](../zones.md) without catalogue or Collection reads.
+A Zone may present an authored analysis at its own address. Readers can check the cited population
+and distinguish that publication from a [live comparison](../entity-analysis.md).
 
-Detailed native fixture, lifecycle and receiving constraints belong to the
-[capability acceptance map](semantic.capabilities.md#native-fixture-and-lifecycle-acceptance-constraints).
-
-Decision: relations, references and history to exhaustion use authored native fixtures and Global public readback; the franchise journey owns imported cross-media navigation. Tests pin user-visible exhaustion, exact window return, honest unknown counts and persona authorization rather than filling a line budget.
+Keep gated cases separate. Custom publication, advanced identity changes, reviewed vocabulary
+seeds, expanded measurements and Zones with source unions, direct catalogue targets or retained
+preparation need their own grants. Reading a current redirect remains part of normal navigation.
+An editor for a released Type does not open advanced Search, personal queries or bulk ingestion.
 
 ## Ownership
 
-Placement decision: each existing owner remains the sole authority for its contract: Definitions for vocabulary, Semantic for native behavior, Conversion for value fidelity, Imports for acquisition and publication, and Web for reading and correction. The [Semantic module](../../services/kernel/src/semantic/README.md), [Definitions](../../packages/definitions/README.md), [Conversion](../../packages/conversion/README.md), [filters](../../packages/filter/README.md), [Zones](../zones.md), [membership](../zone-membership.md), [Collection sources](../library/collection-source.md), [dynamic Collections](../library/dynamic-collections.md) and [deletion](../deletion.md) hold their contracts.
-
-Web owns subject rendering, navigation grammar and outer return, the connected provider-review UI, Context choice and caller closure; Semantic owns Work grouping, evidence and node continuation. See [subject pages](../subject-pages.md), [presentation](../../services/kernel/src/presentation/README.md) and the [connected review contract](../../apps/web/src/features/import-review/README.md). Search owns index plans, page composition, complete tag-descendant paging and counts, and shared title/name alias matching. Commerce owns Library facts, profiles and common Collection storage through the [Library contract](../../services/kernel/src/library/README.md). Accounts owns Auth, Access and grants; Content owns document and media disclosure and fences; Imports owns acquisition, proposals, separate acceptance and adoption, and independent readback through the [Importer contract](../../services/importer/README.md). Kernel retains runtime, command and storage authority.
-
-## Dependencies
-
-Requires native Access, parent creation grants and Kernel identity and storage primitives. Supplies definitions, complete public facets, Zones and qualified-credit meaning to Search, Commerce, presentation and Web. Each consumer keeps its admitted index, profile, disclosure and execution plans. Native identity storage and participant cost remain with the Semantic and Library owners.
+| Question | Where to check |
+| --- | --- |
+| What does this field, unit, target or credit mean? | [Definitions](../../packages/definitions/README.md) owns released vocabulary. [Conversion](../../packages/conversion/README.md) keeps values intact. |
+| Why is this value visible here? | [Semantic](../../services/kernel/src/semantic/README.md) owns identities, terms, Concepts, candidates, decisions, references, Work grouping, relation pages and source disclosure. [Imports](imports.md) owns acquisition and proposal delivery. |
+| Can the visitor use this route or source? | Semantic owns Zone configuration and [membership](../zone-membership.md). [Accounts](accounts.md) owns grants and account state. [Content](content.md) owns document and media disclosure. Each resource owner handles its part of [deletion](../deletion.md). |
+| Who produces this list or count? | [Filters](../../packages/filter/README.md) define shared expressions. [Search](search.md) owns indexing, name matching, composition, complete tag traversal and counts. [Library](library.md) owns profiles, personal facts and [Collection sources](../library/collection-source.md). |
+| How do I inspect the evidence and get back? | [Web](web.md) owns rendering, Context choice and return navigation on [Subject pages](../subject-pages.md), Sources and [provider review](../../apps/web/src/features/import-review/README.md). |
 
 ## Acceptance
 
-Use the [Semantic capability acceptance map](semantic.capabilities.md) to map scoped outcomes to personas and evidence; the map does not certify coverage. Acceptance requires current native persona outcomes, native growth bounds, installation and receiving checks bound to the promoted revision, plus browser evidence for the owned reading and editing journeys. A fixture, walkthrough UUID, typecheck or source review is not native or browser acceptance. Controller integration owns landing checks and promotion.
-
-Decision: the cited editorial publication journey is pinned by one native kernel walk and one served host walk; new contributions use authored cited fixtures, and public return stays independent of synopsis navigation.
-
-## External conditions
-
-Source licensing, source availability and deployment configuration constrain imported definitions and production data. They remain external to deterministic functional acceptance.
+Follow [one selected fact](semantic.capabilities.md#follow-a-correction) through a separate
+anonymous read, then revisit it after access changes. Pair each [public journey](semantic.capabilities.md#public-journeys)
+with the actual native decisions and served pages. Record what happened on the revision observed.
+Keep pending coverage, closed cases and external rights or source availability separate from
+a verified result. The [receiving criteria](semantic.capabilities.md#evidence-and-receiving)
+cover installation, growth and release evidence.
