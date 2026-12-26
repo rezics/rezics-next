@@ -9,12 +9,14 @@ export function ResultEmptyState({
   headingLevel = 3,
   continuation = false,
   title,
+  description,
   actions,
 }: {
   locale: string;
   headingLevel?: 2 | 3 | undefined;
   continuation?: boolean;
   title?: ReactNode;
+  description?: ReactNode;
   actions?: ReactNode;
 }) {
   const options = { locale: isLocale(locale) ? locale : 'en' };
@@ -24,6 +26,7 @@ export function ResultEmptyState({
       headingLevel={headingLevel}
       density="compact"
       role="status"
+      description={description}
       actions={actions}
     />
   );

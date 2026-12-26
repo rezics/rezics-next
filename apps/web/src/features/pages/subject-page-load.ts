@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import {
+  PAGE_GLOBAL_CONTEXT,
   planReads,
   parseTypeDirectoryFrame,
   type TypeDirectoryFrame,
@@ -24,6 +25,29 @@ import { isRecord } from './shared';
 export { PageReadError, pageReadError } from './page-read-failure';
 
 const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A selector is an intent. Bind every successful Subject leaf to the returned population. */
+function checkRealmReading(page: SubjectPageData, realm: string, id: string) {
+  const context = page.context;
+  const population = context?.population;
+  if (
+    page.subject !== id ||
+    !context ||
+    !subjectIdPattern.test(context.id) ||
+    (population?.kind === 'global'
+      ? context.id !== PAGE_GLOBAL_CONTEXT
+      : population?.kind !== 'realm' || population.id !== realm || !population.title?.trim())
+  )
+    throw new PageReadError('dependency_unavailable', 503);
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+  for (const [key, read] of Object.entries(plan.reads)) {
+    const result = page.reads[key];
+    if (read.kind !== 'subject' || read.id !== id || result?.status !== 200) continue;
+    const body = result.body;
+    if (!isRecord(body) || !isRecord(body.subject) || body.subject.id !== id || body.subject.context !== context.id)
+      throw new PageReadError('dependency_unavailable', 503);
+  }
+}
 
 export type SubjectPageLoad =
   | { kind: 'missing' }
@@ -148,8 +172,8 @@ export async function loadSubjectPage(
       }
       // An absent, handleless or foreign profile supplies no admitted public @ address.
       const catalogue = cataloguePageBody(native);
-      if (catalogue.subject !== id || (options.realm && !catalogue.context))
-        throw new PageReadError('dependency_unavailable', 503);
+      if (catalogue.subject !== id) throw new PageReadError('dependency_unavailable', 503);
+      if (options.realm) checkRealmReading(catalogue as SubjectPageData, options.realm, id);
       return {
         kind: 'page',
         page: {
@@ -162,8 +186,8 @@ export async function loadSubjectPage(
     }
     const survivor = native.subject;
     if (typeof survivor === 'string' && survivor !== id) return { kind: 'redirect', id: survivor };
-    if (options.realm && !native.context) throw new PageReadError('dependency_unavailable', 503);
     const page = cataloguePageBody(native);
+    if (options.realm) checkRealmReading(page as SubjectPageData, options.realm, id);
     const rawFrame = overviewAddress && isRecord(data) ? data.overviewTypeFrame : undefined;
     const overviewTypeFrame = rawFrame === null ? null : parseTypeDirectoryFrame(rawFrame, 'schema:Book');
     // Read the existing mounted Terms authority resource once, alongside this page reading.

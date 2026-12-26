@@ -28,6 +28,15 @@ export function isAdmittedVoteAction(entry: OwnVoteEntry, action: unknown, metho
   return (action.state === 'editable' || action.state === 'retired') && action.readback === expected;
 }
 
+/** Describe only commands the editor can pair with an exact readback. */
+export function ownVoteControls(entry: OwnVoteEntry) {
+  const read = isAdmittedVoteAction(entry, entry.actions, 'GET');
+  return {
+    editable: read && isAdmittedVoteAction(entry, entry.actions, 'PUT'),
+    canClear: read && isAdmittedVoteAction(entry, entry.actions, 'DELETE'),
+  };
+}
+
 export function validOwnVoteUnits(units: number, scale: { min: number; max: number; displayStep: number }): boolean {
   return (
     Number.isSafeInteger(units) &&

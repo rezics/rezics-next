@@ -183,6 +183,9 @@ export function TypeList({
           key={JSON.stringify(section)}
           failure={section && !section.ok ? section : {}}
           locale={value.locale}
+          {...(!isFull && !inDirectory && target && 'route' in target && target.route === '/' && title.text
+            ? { label: m.home_catalogue_retry({ name: title.text }, options) }
+            : {})}
           {...(href ? { href } : {})}
         />
       ) : directory ? (

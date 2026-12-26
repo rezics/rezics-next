@@ -438,7 +438,7 @@
   "auth_login_departure_description": "入力した内容は消去されます。離れても、送信済みのサインインは取り消せません。",
   "auth_login_departure_heading": "ログインを中断しますか？",
   "auth_login_email": "メールアドレス",
-  "auth_login_exit_website": "REZICS のホームに戻る",
+  "auth_login_exit_website": "REZICS に戻る",
   "auth_login_heading": "ログイン",
   "auth_login_help": "ログインのヘルプ",
   "auth_login_invalid_credentials": "メールアドレスまたはパスワードが正しくありません。",

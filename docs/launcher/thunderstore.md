@@ -1,8 +1,8 @@
 # Play with a Thunderstore profile
 
 Open an imported local game in **Library → Mod profiles**. You can create and inspect profiles offline.
-Saving a profile leaves the game untouched. **Review for Play** lets you choose which packages this
-installation will load. Check the game, build, loader and publisher first. Mods execute with your access
+Saving a profile leaves the game untouched. Choose the packages for this installation and review
+the setup before switching. Check the game, build, loader and publisher first. Mods execute with your access
 to the computer. A checksum verifies bytes and cannot establish compatibility or trust.
 
 ## Create or import
@@ -40,11 +40,14 @@ This workflow supports the [BepInEx Windows layout](https://docs.bepinex.dev/art
 with a core DLL, `winhttp.dll` and `doorstop_config.ini`. Keep the game and Launcher data separate.
 Back up and move any existing loader first. Close other mod managers and game updaters.
 
-1. Choose a profile and switch individual mods on or off. Required dependencies follow their consumers.
-   The selected count includes the loader. **Next Play** identifies the current setup while you edit.
-2. Choose **Review for Play** or **Review current setup**. Check the executable, packages, files,
+1. The **Play** button names the active profile or the original game. Saving or viewing a different
+   profile leaves that choice in place. Check the community when names repeat. Switch individual mods
+   on or off. Required dependencies follow their consumers. The selected count includes the loader.
+2. Choose **Review switch to** for another profile, **Review changes to** for edits or **Review current
+   setup**. Compare **Current** and **Proposed** for this game. Check the executable, packages, files,
    omitted platform files and **Setup folder**. Choose **Use profile** and confirm the native prompt.
-   A changed review needs a new confirmation. The game header shows the approved profile and count.
+   Cancelling the prompt leaves the review open. **Back** returns to your package choices. If the active
+   selection changed, review again. After confirmation, check the profile on **Play** and the enabled count.
 3. Choose the correct [session tracking mode](local-game.md#when-another-program-starts-the-game) and
    press **Play**. When another program starts the actual game, track the child processes or confirm
    closure manually. A [Steam shortcut](steam-shortcuts.md) and the terminal use direct tracking.

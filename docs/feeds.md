@@ -201,8 +201,9 @@ Deleting a feed preserves follows and Collection membership.
 
 ### Select particular authors
 
-Duplicate Book updates, add Authors under Sources, then select only Authors under **Use collection members**.
-Choose a curated or dynamic Collection and save. All followed books remain in scope. Only the authors
+Duplicate Book updates. Under **Sources**, leave Books on **Following** and add Authors.
+Choose **Collection** for Authors, then pick a curated or dynamic Collection. Check the source
+summary before saving. All followed books remain in scope. Only the authors
 in that Collection supply author releases, including authors the reader does not follow. The next read
 uses current members and skips duplicate occurrences. The same rule works for a Collection of game
 publishers, works or channels. Each feed can use one Collection for any subset of its Subject sources.

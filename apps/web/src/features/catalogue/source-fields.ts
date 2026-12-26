@@ -7,6 +7,8 @@ export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
 export type SourceFact = {
   /** A local return to a displayed value. Omitted for hidden facts and footer-only resources. */
   readingAnchor?: string;
+  communityChoice?: 'inherit' | 'replace';
+  synopsis?: { text: string; language: string };
   statement?: string;
   selection?: SelectedFact;
   correctionHref?: string;

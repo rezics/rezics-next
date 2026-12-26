@@ -87,7 +87,7 @@ export function matchingInterests(interests: Interest[], available?: Interest[])
   return interests.flatMap((term) => choices.get(interestKey(term)) ?? []);
 }
 
-export type TopicHost = { zone: TopicZone; revision: string; available: Interest[] };
+export type TopicHost = { zone: TopicZone; revision: string; available: Interest[]; listTitle?: string };
 
 export type TextPlan = { key: string; kind: 'text'; query: string; language: string };
 

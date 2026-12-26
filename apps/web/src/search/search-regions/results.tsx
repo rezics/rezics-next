@@ -13,7 +13,8 @@ import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recove
 import { BookFamilyAction, bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
-import { DiscoveryResults } from '../discovery-results';
+import { DiscoveryResults, discoverySubjects } from '../discovery-results';
+import { ResultAnalysis } from '../result-analysis';
 import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
 import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
@@ -68,6 +69,7 @@ export type SearchResultsRegionProps = {
   formAction?: string | undefined;
   subjectRestricted?: boolean;
   standalone?: boolean;
+  bookToolbar?: { filters: ReactNode; edit: ReactNode; feed: ReactNode } | undefined;
   share?: ReactNode;
   save?: ReactNode;
   fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
@@ -107,6 +109,7 @@ export function SearchResultsRegion({
   formAction,
   subjectRestricted = false,
   standalone = false,
+  bookToolbar,
   share,
   save,
   saveAccess,
@@ -220,6 +223,8 @@ export function SearchResultsRegion({
       ? observation?.emptyRecovery
       : undefined;
   const sort = data?.sort ?? 'relevance';
+  const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
+  const analyzeInOptions = Boolean(bookToolbar && coverage);
   const sortLabel = {
     relevance: m.search_sort_relevance,
     rating: m.search_sort_rating,
@@ -231,6 +236,8 @@ export function SearchResultsRegion({
         fixedSearch.toolbar(coverage && <SearchCoverage {...coverage} locale={locale} />, sortLabel)
       ) : (
         <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
+          {bookToolbar?.filters}
+          {!coverage && bookToolbar?.edit}
           {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
           {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
             <ResultKindNavigation
@@ -241,7 +248,12 @@ export function SearchResultsRegion({
               {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
             />
           )}
-          <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end">
+          <div
+            className={cn(
+              'flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end',
+              bookToolbar && 'sm:justify-end',
+            )}
+          >
             <NativeDisclosure
               data-search-order
               className={subjectRestricted ? 'open:w-full sm:me-auto' : 'open:w-full'}
@@ -269,14 +281,32 @@ export function SearchResultsRegion({
                 {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
               />
             </NativeDisclosure>
-            {coverage && standalone && share}
+            {coverage && standalone && !bookToolbar && share}
             {coverage ? (
               <SearchCoverage
                 actions={
                   <>
-                    {!standalone && share}
+                    {bookToolbar?.edit}
+                    {(!standalone || bookToolbar) && share}
                     {save}
+                    {bookToolbar?.feed}
                   </>
+                }
+                analysis={
+                  analysis &&
+                  analyzeInOptions && (
+                    <div onClick={onResultLink} className="empty:hidden">
+                      <ResultAnalysis
+                        {...(discoveryPage
+                          ? discoverySubjects(discoveryPage)
+                          : { hits: result?.subjects ?? [], hitTypes: data?.hitTypes ?? {} })}
+                        locale={locale}
+                        yearProperties={data?.yearProperties ?? []}
+                        factDefinitions={data?.conditionMetadata?.properties}
+                        subjectHrefFor={subjectHrefFor}
+                      />
+                    </div>
+                  )
                 }
                 {...coverage}
                 locale={locale}
@@ -391,7 +421,7 @@ export function SearchResultsRegion({
               (data?.discovery ? (
                 <DiscoveryResults
                   headingLevel={standalone ? 2 : 3}
-                  analysis={standalone && !invalid && !recovery && !unavailableOrder}
+                  analysis={analysis && !analyzeInOptions}
                   state={data.discovery}
                   renderPersonal={personal?.renderPersonal}
                   locale={locale}
@@ -407,7 +437,7 @@ export function SearchResultsRegion({
                 <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
               ) : (
                 <ResultList
-                  analysis={standalone && !invalid && !recovery && !unavailableOrder}
+                  analysis={analysis && !analyzeInOptions}
                   hits={result?.subjects ?? []}
                   locale={locale}
                   hitTypes={data?.hitTypes ?? {}}

@@ -160,6 +160,8 @@ import {
 import type { VerificationConfig } from '../../report/turnstile';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
+import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
+import { RealmReading, RealmReadingNote } from './realm-reading';
 import { candidateContext } from '../../subject/candidates';
 import {
   crossSubjectLink,
@@ -678,7 +680,20 @@ export function SubjectPage({
         definitions: page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined,
       })
     : undefined;
-  const visitReturn = subjectVisitReturn(returnTo, locale);
+  const realm = subjectPageRealm(page);
+  const requestedReturn = subjectVisitReturn(returnTo, locale);
+  const shelf =
+    !framed && page.subject
+      ? subjectShelfReturn(
+          requestedReturn,
+          locale,
+          page.subject,
+          realm,
+          page.context?.population.kind === 'realm' ? page.context.population.address : undefined,
+        )
+      : undefined;
+  // A rejected shelf row cannot reappear through the generic return action.
+  const visitReturn = !framed && isShelfRow(requestedReturn) ? shelf : requestedReturn;
   const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
@@ -727,7 +742,22 @@ export function SubjectPage({
     read && actions
       ? actions({ id: read.subject.id, type: read.subject.type, locale, allowLike: !page.account && !read.account })
       : null;
-  const realm = subjectPageRealm(page);
+  const readingContext =
+    !framed && !page.account && read && (realm || shelf)
+      ? {
+          subject: read.subject,
+          related: read.related,
+          properties:
+            page.catalogue?.state === 'released' && page.catalogue.digest === read.subject.release
+              ? page.catalogue.definitions?.properties
+              : undefined,
+          title: subjectPageTitle(page, locale),
+          locale,
+          shelf,
+          context: page.context,
+          realm,
+        }
+      : undefined;
   const currentAddress = currentHref
     ? (() => {
         const url = new URL(currentHref, 'https://rezics.invalid');
@@ -970,6 +1000,13 @@ export function SubjectPage({
       // The episode return and local File receipt already carry the exact destination and Context.
       if (props.href === screenReturn || fileEvidenceAt(props.href, locale)) return <Link {...props} />;
       const existingReturn = destination.searchParams.get('via');
+      if (
+        shelf &&
+        destination.pathname.endsWith('/sources') &&
+        destination.pathname.split('/')[3] === page.subject &&
+        !existingReturn
+      )
+        return <Link {...props} href={contextHref(withSubjectVisitReturn(props.href, shelf, locale), realm)} />;
       const origin =
         page.subject && crossSubjectLink(destination.pathname, page.subject, locale) ? readingOrigin : visitReturn;
       const href = subjectVisitReturn(existingReturn, locale)
@@ -977,7 +1014,7 @@ export function SubjectPage({
         : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? origin ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, shelf, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -2139,6 +2176,7 @@ export function SubjectPage({
       {!page.account && (
         <ContextNavigation
           context={page.context}
+          shelf={shelf}
           {...(realm !== undefined ? { realm } : {})}
           href={subjectUrlForView(
             subjectHref({ id: page.subject ?? '', label: subjectLabel ?? subjectPageTitle(page, locale) }, locale),
@@ -2625,7 +2663,7 @@ export function SubjectPage({
             link={ContextLink}
           />
         ) : null}
-        {subjectContextNavigation}
+        {!readingContext && subjectContextNavigation}
         {!readingLayout && workTitles}
         {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
           <WorkFranchiseOverview
@@ -2663,6 +2701,7 @@ export function SubjectPage({
           />
         ) : null}
         {visitReturn &&
+        !shelf &&
         !framed &&
         !screenReturn &&
         !collectionVisit &&
@@ -3157,6 +3196,12 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {readingContext && (
+                        <div className="-mb-5 min-w-0">
+                          {subjectContextNavigation}
+                          <RealmReadingNote />
+                        </div>
+                      )}
                       {assetReturn && (
                         <div className="-mb-6 min-w-0">
                           <SubjectVisitLink href={assetReturn}>
@@ -3248,6 +3293,11 @@ export function SubjectPage({
     ) : (
       surface
     );
+  const scopedSurface = readingContext ? (
+    <RealmReading.Provider value={readingContext}>{readingSurface}</RealmReading.Provider>
+  ) : (
+    readingSurface
+  );
   return (
     <ReviewSummarySelection.Provider value={reviewSummary}>
       <AboutPostProvider value={introduction}>
@@ -3255,9 +3305,9 @@ export function SubjectPage({
         !bookEdition &&
         read?.subject.type !== 'rezics:SoftwareRelease' &&
         page.context?.population.kind !== 'realm' ? (
-          <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
+          <BookRatingProvider {...workVisit}>{scopedSurface}</BookRatingProvider>
         ) : (
-          readingSurface
+          scopedSurface
         )}
       </AboutPostProvider>
     </ReviewSummarySelection.Provider>
