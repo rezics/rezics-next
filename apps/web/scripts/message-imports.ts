@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Plugin } from 'vite';
+import type { EnvironmentModuleNode, Plugin } from 'vite';
 
 type Syntax = {
   type: string;
@@ -57,28 +57,31 @@ export function messageImports(appRoot: string, apply: 'serve' | 'build' = 'serv
   let hashes = outdir === 'src/paraglide' ? undefined : new Map<string, string>();
   let messageExports: Map<string, string> | undefined;
   const getMessageExports = () => (messageExports ??= generatedMessageExports(directory, hashes));
-  let update: { timestamp: number; files: Set<string>; remapped: boolean } | undefined;
+  const updates = new Map<number, { files: Set<string>; remapped: boolean; remaining: number }>();
 
   return {
     name: 'paraglide-message-imports',
     apply,
     enforce: 'post',
-    hotUpdate({ file, timestamp, modules }) {
+    hotUpdate({ file, timestamp, modules, server }) {
       if (!hashes || !messageExports || (!file.startsWith(catalogue) && !file.startsWith(project))) return;
       if (file.startsWith(project + 'cache/')) return;
-      // watchChange has already recompiled the catalogue. Share one diff across the client
-      // and Worker so a single edit does not invalidate every translation and route.
-      if (update?.timestamp !== timestamp) {
+      // Vite can begin the next locale's client hook before this edit reaches the Worker.
+      // Keep the generated diff for each event until all its environments have received it.
+      let update = updates.get(timestamp);
+      if (!update) {
         const next = new Map<string, string>();
         const exports = generatedMessageExports(directory, next);
         const files = new Set<string>();
         for (const [id, digest] of hashes) if (digest !== next.get(id)) files.add(id);
         const remapped =
           exports.size !== messageExports.size || [...messageExports].some(([key, id]) => exports.get(key) !== id);
-        update = { timestamp, files, remapped };
+        update = { files, remapped, remaining: Object.keys(server.environments).length };
+        updates.set(timestamp, update);
         hashes = next;
         messageExports = exports;
       }
+      if (--update.remaining === 0) updates.delete(timestamp);
       const affected = new Set(modules);
       for (const [id, module] of this.environment.moduleGraph.idToModuleMap) {
         if (!id.startsWith(runtime)) continue;
@@ -88,7 +91,20 @@ export function messageImports(appRoot: string, apply: 'serve' | 'build' = 'serv
           for (const importer of module.importers) affected.add(importer);
         }
       }
-      return [...affected];
+      if (!update.remapped) return [...affected];
+
+      // A moved export changes the imports in many different React refresh boundaries.
+      // Reload the current route once instead of remounting each boundary and repeating its reads.
+      const invalidated = new Set<EnvironmentModuleNode>();
+      for (const module of affected)
+        this.environment.moduleGraph.invalidateModule(module, invalidated, timestamp, true);
+      if (!update.remaining) {
+        const reload = { type: 'full-reload', path: '*', triggeredBy: file } as const;
+        for (const environment of Object.values(server.environments))
+          if (environment.name !== 'client') environment.hot.send(reload);
+        server.environments.client.hot.send(reload);
+      }
+      return [];
     },
     transform(code, id) {
       if (!code.includes('paraglide/messages')) return;

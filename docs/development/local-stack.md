@@ -454,10 +454,11 @@ and do not prevent other resources from settling.
 `storybook-dev --app` prepares Paraglide in a short-lived process under the app-local generation lock. The live
 compiler and both Vite environments use `apps/web/.temp/live-paraglide` with 16 labels per module. A page imports
 the groups its labels need. The app watches the source catalogues and project configuration. After a translation
-edit, Vite refreshes changed groups in the Worker and browser. Adding or removing a key can move labels between
-groups, so that also refreshes consumers' imports. Generated translations and Storybook-only inputs stay outside
-the app watch set. App and Storybook launches inside `.temp/`, including linked worktrees, default to
-one-second polling because parallel stacks share the host's inotify quota. Explicit Chokidar settings take
+edit, Vite refreshes changed groups in the Worker and browser. It keeps each change until both have seen it,
+including when several locales change together. Adding or removing a key can move labels between groups.
+Vite then invalidates the affected imports and reloads the route once. Generated translations and Storybook-only
+inputs stay outside the app watch set. App and Storybook launches inside `.temp/`, including linked worktrees,
+default to one-second polling because parallel stacks share the host's inotify quota. Explicit Chokidar settings take
 precedence. Other checkouts keep native watches. If a primary checkout reports `ENOSPC` from its file watcher,
 launch Web with `CHOKIDAR_USEPOLLING=true CHOKIDAR_INTERVAL=1000 bun run dev` in `apps/web` to keep edits live.
 
