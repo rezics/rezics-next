@@ -57,19 +57,22 @@ membership to compare after indexing. A successful write alone says nothing abou
 
 ## Visit as a guest
 
-Use an empty browser profile. Follow the manifest's `visits` links and compare the linked Subject IDs
-regardless of ranking. All four links use **Glass Almanac** as the title.
+Use an empty browser profile. Open the printed `filtered` link, then remove **Excludes Warfare** on
+the results page. Compare the linked Subject IDs with `withoutExclusion` in the manifest, regardless
+of ranking. Check the Edition link and plain title independently. All four links use **Glass Almanac**
+as the title.
 
 | Link | Criteria | Expected results |
 | --- | --- | --- |
-| `titles` | Book | Mira Vale and Eric Lin each have a Work named *The Glass Almanac*. *Glass Almanac of the Siege* and *Glass Almanac of Orchards* also appear. |
 | `filtered` | Book, at least 1,000,000 characters and 100 chapters, require Stargazing and exclude Warfare in Almanac themes | Only Mira's Work. Eric's Work has 1,100,000 characters and Stargazing but no known chapter count. Orchards passes both counts and lacks Stargazing. |
 | `withoutExclusion` | Remove only Warfare from the exclusions | Mira's Work and Siege. Siege has 1,300,000 characters, 110 chapters and both concepts. |
 | `edition` | Edition, same count minima | Eric's French pocket edition has its own 1,250,000 characters and 105 chapters. It links to Eric's Work. Its counts cannot fill the missing Work fact. |
+| `titles` | Book | Mira Vale and Eric Lin each have a Work named *The Glass Almanac*. *Glass Almanac of the Siege* and *Glass Almanac of Orchards* also appear. |
 
-Use exact concepts, without descendants. The Edition controls offer counts only. When a visit reports
-invalid filters or an unavailable index, keep the result unresolved and record the affected URL. Removing
-the scheme changes the classification request. A plain title lookup cannot establish a mixed match.
+Use exact concepts, without descendants. The Edition controls offer counts only. A new filter can need
+background preparation on its first visit. If search is unavailable, save the URL and retry after
+preparation advances. Keep invalid or unavailable visits unresolved. Removing the scheme changes
+the classification request. A plain title lookup cannot establish a mixed match.
 
 Inspect the public records independently through the short Subject routes, even during indexing.
 These links use the very same IDs that the guest search should return.

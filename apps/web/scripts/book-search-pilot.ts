@@ -261,7 +261,7 @@ async function prepare() {
   };
   await Bun.write(manifest, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
   console.info('Confirmed both public counts. Guest URLs and expected IDs are in .temp/local-stack/book-search.json.');
-  console.info('Open ' + data.visits.titles.url);
+  console.info('Open ' + data.visits.filtered.url);
 }
 
 if (Bun.argv.length !== 3 || Bun.argv[2] !== 'prepare') {
