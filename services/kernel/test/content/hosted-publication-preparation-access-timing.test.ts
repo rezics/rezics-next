@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import type { Access } from '../../src/request/access.ts';
+import { selectHostedCatalogue } from '../../src/content/hosted-chapters-reads.ts';
 import {
   advanceHostedPublicationPreparation,
   type HostedPublicationPreparationDependencies,
@@ -84,6 +85,13 @@ test('21-target staged advance prepares final authority after slow foreign attac
     requestId: crypto.randomUUID(),
   };
   const actor = await f.native.authenticate('author', context.deadline);
+  const review = await selectHostedCatalogue(
+    f.readDependencies(),
+    catalogueId,
+    { kind: 'structure' },
+    { actor, deadline: context.deadline },
+    true,
+  );
   const advancing = advanceHostedPublicationPreparation(
     dependencies(access),
     actor,
@@ -98,4 +106,6 @@ test('21-target staged advance prepares final authority after slow foreign attac
 
   const advanced = await advancing;
   expect(advanced.value.stage).toMatchObject({ state: 'building', sourceFrontier: '19', candidateCount: '20' });
+  // Closing the author's concurrent review needs fresh Post revision permission on the original opening.
+  expect((await review.finish()).opening.revisionId).toBe(catalogue.firstPost.revisionId);
 });
