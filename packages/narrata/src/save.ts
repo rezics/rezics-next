@@ -57,7 +57,7 @@ const personal = {
   language: t.Optional(t.String({ minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9-]+$' })),
 };
 export const headSchema = t.Object({ count: step, cursor: step, epoch: t.Optional(revision), ...personal }, closed);
-export const trialSchema = t.Object(
+export const guestRouteSchema = t.Object(
   {
     cursor: step,
     visits: t.Array(visitSchema, { maxItems: saveLimits.trialVisits }),
@@ -86,7 +86,7 @@ export const saveChangeSchema = t.Object(
     change: t.Union([
       t.Object({ kind: t.Literal('visit'), visit: visitSchema, ending: t.Optional(t.Boolean()) }, closed),
       t.Object({ kind: t.Literal('marker'), step, name: t.Union([name, t.Null()]) }, closed),
-      t.Object({ kind: t.Literal('import'), trial: trialSchema }, closed),
+      t.Object({ kind: t.Literal('import'), trial: guestRouteSchema }, closed),
       t.Object({ kind: t.Literal('erase') }, closed),
       t.Object({ kind: t.Literal('revisit'), step }, closed),
     ]),
@@ -94,7 +94,7 @@ export const saveChangeSchema = t.Object(
   closed,
 );
 
-export type TrialRoute = t.Static<typeof trialSchema>;
+export type GuestRoute = t.Static<typeof guestRouteSchema>;
 export type Marker = t.Static<typeof marker>;
 export type Position = t.Static<typeof position>;
 export type Visit = t.Static<typeof visitSchema>;
@@ -134,9 +134,9 @@ export function isHead(input: unknown): input is Head {
   return Check(headSchema, input) && validHead(input as Head);
 }
 
-export function isTrialRoute(input: unknown): input is TrialRoute {
-  if (!Check(trialSchema, input)) return false;
-  const trial = input as TrialRoute;
+export function isGuestRoute(input: unknown): input is GuestRoute {
+  if (!Check(guestRouteSchema, input)) return false;
+  const trial = input as GuestRoute;
   return (
     validHead({ ...trial, count: trial.visits.length }) &&
     trial.visits.every((visit, i) => visit.parent <= i && isVisit(visit)) &&
@@ -153,7 +153,7 @@ export function isSaveChange(input: unknown): input is SaveChange {
     case 'marker':
       return change.name === null || (change.name.length <= saveLimits.name && change.name === change.name.trim());
     case 'import':
-      return change.trial.visits.length > 0 && isTrialRoute(change.trial);
+      return change.trial.visits.length > 0 && isGuestRoute(change.trial);
     default:
       return true;
   }

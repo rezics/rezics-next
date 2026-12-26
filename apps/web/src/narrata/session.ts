@@ -8,7 +8,7 @@ import {
   saveLimits,
   reviseStory,
   SaveRejected,
-  type TrialRoute,
+  type GuestRoute,
   type SaveChange,
   start,
   type Chapter,
@@ -271,7 +271,7 @@ export class GamebookSession {
     if (name !== null && (name.trim().length > saveLimits.name || /[\u0000-\u001f\u007f]/.test(name))) return false;
     return this.commit(reading, { kind: 'marker', step, name: name?.trim() ?? null });
   }
-  async importTrial(trial: TrialRoute) {
+  async importTrial(trial: GuestRoute) {
     const { reading, busy, refresh } = this.state;
     if (this.disposed || !reading?.timeline.page.writable || busy || refresh || this.pending || !trial.visits.length)
       return false;
