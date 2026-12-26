@@ -225,6 +225,15 @@ a new document version. Additional advanced payloads use versioned component
 definitions rather than new basic text models. A consumer unable to represent
 a component retains it as an opaque atom or reports that conversion is lossy.
 
+## Benchmark evidence
+
+Use [`@rezics/document/benchmark-reports`](src/benchmark-reports.ts) for the report command,
+query and page schemas. `compareBenchmarkReports` accepts two disclosed reports and a
+`sameContributor` flag from the account authority. Keep the original reports beside the
+comparison so readers can inspect sample counts and citations. [Task schemas and
+scoring](src/benchmark-tasks.ts) have their own entry. [`@rezics/document/benchmarks`](src/benchmarks.ts)
+combines the two contracts for HTTP.
+
 ## Creation template engine
 
 Import `@rezics/document/templates` to work offline with a format `1` definition. It contains a Blocks

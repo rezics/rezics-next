@@ -1,3 +1,4 @@
+import { duplicateReleaseIndex } from '@rezics/document/benchmark-reports';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -45,9 +46,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
       score: Number(field('score' + key)),
       ...(field('samples' + key) ? { samples: Number(field('samples' + key)) } : {}),
     }));
-    const repeated = results.findIndex(
-      (row, index) => results.findIndex((r) => r.releaseId === row.releaseId) !== index,
-    );
+    const repeated = duplicateReleaseIndex(results);
     if (repeated >= 0) {
       const key = keys[repeated]!;
       setDuplicate(key);

@@ -4,14 +4,15 @@ import {
   cohortKey,
   type BenchmarkDetail,
   type BenchmarkRanking,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pageBand, pageBody, useRankingPages } from './ranking-pages';
 import { useId, useRef, useLayoutEffect } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
-import { conditions, Identity, originName, Summary } from './evidence';
+import { originName } from './evidence-controls';
+import { conditions, Identity, Summary } from './evidence';
 import { help, number, row, Select, Text } from './shared';
 
 export const defaults = { source: '', cost: '', time: '', efficient: false };

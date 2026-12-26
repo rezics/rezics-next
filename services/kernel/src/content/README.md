@@ -1,8 +1,15 @@
 # Content
 
-## Conversation publication
+## Benchmarks
 
-[Benchmarks](../../../../docs/benchmarks.md) owns comparison, reader feedback, provider execution and blind voting.
+[Aggregate reports](../../../../docs/benchmarks.md#reports) have a pure [intake](benchmark-reports/ingestion.ts)
+and [disclosure](benchmark-reports/disclosure.ts) module. Their [writes](benchmark-reports/commands.ts)
+and [reads](benchmark-reports/reads.ts) use the report table independently of task storage.
+The [routes](benchmarks/routes.ts) dispatch reports and task versions. They share
+[command authorization](benchmark-shared/change.ts), [Subject checks](benchmark-shared/disclosure.ts)
+and [continuation](benchmark-shared/cursor.ts). The [worker](benchmarks/worker.ts) owns task execution.
+
+## Conversation publication
 
 [Conversations](../../../../docs/conversations.md) owns the portable transcript, selection, consent,
 disclosure and revision rules. Content stores the private draft, the current public excerpt and
