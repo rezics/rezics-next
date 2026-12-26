@@ -180,13 +180,12 @@ async function openEditor(page: Page, navigate: () => Promise<unknown>) {
   await page.locator('#zone-introduction-en:enabled').waitFor();
 }
 
-function editorStatus(page: Page, text: string) {
-  return page.getByRole('status').and(page.getByText(text, { exact: true }));
-}
-
 async function expectDirtyDraft(page: Page) {
   expect(
-    await editorStatus(page, m.zone_editor_dirty({}, en)).isVisible(),
+    await page
+      .getByRole('status')
+      .and(page.getByText(m.zone_editor_dirty({}, en), { exact: true }))
+      .isVisible(),
     'The visible editor must acknowledge the input as an unsaved draft',
   ).toBe(true);
 }
@@ -200,7 +199,8 @@ async function save(page: Page) {
   const button = page.getByRole('button', { name: m.zone_editor_save({}, en), exact: true });
   expect(await button.isEnabled(), 'The current dirty draft must have write admission before Save').toBe(true);
   await button.click();
-  await editorStatus(page, m.zone_editor_saved({}, en)).waitFor();
+  const receipt = page.getByRole('status').filter({ hasText: m.zone_editor_saved({}, en) });
+  await receipt.getByText(m.zone_editor_current_visibility({ visibility: m.zones_owner_public({}, en) }, en)).waitFor();
   expect(await button.isDisabled()).toBe(true);
 }
 

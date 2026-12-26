@@ -262,6 +262,7 @@ export function FieldGuidanceList({
 
 export function EditorFailure({
   failure,
+  versionUnchanged = false,
   context = 'read',
   locale = getLocale(),
   draft,
@@ -270,6 +271,7 @@ export function EditorFailure({
   id,
 }: {
   failure: Failure;
+  versionUnchanged?: boolean;
   issuePrefix?: string;
   id?: string;
   context?: FailureContext;
@@ -312,7 +314,7 @@ export function EditorFailure({
     <Alert id={id} tabIndex={-1} className="min-w-0" aria-describedby={description}>
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription id={description} className="flex min-w-0 flex-col gap-3">
-        <p>{consequence}</p>
+        <p>{versionUnchanged ? m.zone_editor_refreshed({}, options) : consequence}</p>
         {failure.retryAfter ? <p>{m.zone_editor_retry_after({ seconds: failure.retryAfter }, options)}</p> : null}
         {failure.errors?.length ? (
           <FieldGuidanceList
