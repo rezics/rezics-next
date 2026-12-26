@@ -23,6 +23,8 @@ export type ResourcePickerProps<T> = {
   value: ResourceChoice<T> | null;
   onValueChange: (value: ResourceChoice<T> | null) => void;
   onEditingChange?: (editing: boolean) => void;
+  /** Change with the directory filter to discard its cursor, pending lookup and unconfirmed choice. */
+  directoryKey?: string | undefined;
   disabled?: boolean;
   errorId?: string | undefined;
   hideLabel?: boolean;
@@ -98,6 +100,7 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   value,
   onValueChange,
   onEditingChange,
+  directoryKey,
   disabled,
   errorId,
   hideLabel,
@@ -148,7 +151,7 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
         )}
       </div>
       {open && !disabled && (
-        <ResourceOptions {...options} viewer={viewer} choose={choose} cancel={() => toggle(false)} />
+        <ResourceOptions key={directoryKey} {...options} viewer={viewer} choose={choose} cancel={() => toggle(false)} />
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
@@ -129,8 +130,8 @@ test('homonyms are numbered only within one property and still toggle the exact 
   const filters = document.querySelector('[data-zone-filters]')!;
   const ids = filters.querySelectorAll('details');
   expect(ids).toHaveLength(2);
-  expect(ids[0]!.textContent).toContain(tag.scheme);
-  expect(ids[1]!.textContent).toContain(other.scheme);
+  expect(ids[0]!.textContent).toContain(shortenIdentifier(tag.scheme, [tag.scheme, other.scheme]));
+  expect(ids[1]!.textContent).toContain(shortenIdentifier(other.scheme, [tag.scheme, other.scheme]));
   const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
   expect(choices.map((choice) => choice.textContent)).toEqual([
     m.bd_names_choice({ label: '家庭', position: 1 }, { locale }),
@@ -445,9 +446,7 @@ test('the featured carousel positions only admitted rows and restores the exact 
     'first',
     'second',
   ]);
-  expect(slides[1]!.getAttribute('aria-label')).toBe(
-    m.bd_feature_position({ position: '2', total: '2' }, { locale }),
-  );
+  expect(slides[1]!.getAttribute('aria-label')).toBe(m.bd_feature_position({ position: '2', total: '2' }, { locale }));
   const link = slides[1]!.querySelector('a[data-slot="cover-card-title"]')!;
   const target = new URL(link.getAttribute('href')!, 'https://example.org');
   const back = parseZoneVisit(target.searchParams.get('via')!)!;
