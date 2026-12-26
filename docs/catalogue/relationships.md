@@ -101,6 +101,13 @@ relation writer. Candidate acceptance, Context selection, and the current source
 Unknown relation outcomes keep their own sealed body and key. A failed relationship never offers Create again as
 recovery. Target creation, relationship proposal, acceptance, and Context selection remain distinct actions.
 
+For **Add chapter**, choose the exact chapter first. **View existing relations** compares that chapter
+on the current work without requiring a citation. This comparison is optional. Cite the checked table
+of contents with its source location when offered, or attach a URL with **Add citation**. A typed URL
+must be attached or cleared even when another source is present. **Preview proposal** checks the target
+and permissions again. Cancel keeps the chapter, position and sources. Only **Submit proposal** sends
+the placement for review.
+
 ## Work parts
 
 The Contents view links to `/{locale}/subjects/{id}/{slug}/work-parts`. This private, noindex editor reads one
