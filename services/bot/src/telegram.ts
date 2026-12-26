@@ -12,6 +12,7 @@ const commands = {
   thread: 'Publish a title and text under your REZICS account',
   reply: 'Publish to the selected Post under your account',
   post: 'Publish to the linked Telegram topic',
+  merge: 'Choose how to combine your own short replies here',
   cancel: 'Cancel your pending messages here',
   watch: 'Follow a Thread, place or Subject',
   subscriptions: 'List subscriptions here',

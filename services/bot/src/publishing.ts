@@ -19,91 +19,117 @@ export function stopPlain(state: Store, room: Room, user: number, mode: Mode) {
 }
 
 // Called only for an addressed command, a consented card reply or an opted-in public topic.
-export function stage(state: Store, draft: Draft, now: number, deployment: Deployment): string | null {
+export async function preparePublication(
+  state: Store,
+  draft: Draft,
+  now: number,
+  deployment: Deployment,
+): Promise<() => string | null> {
   const { chat, topic, user, message, mode, text, date } = draft;
   const group = state.settings(chat);
-  if (chat < 0 && !group) return 'Group publishing is off. An admin can use /settings.';
+  if (chat < 0 && !group) return () => 'Group publishing is off. An admin can use /settings.';
   const opening = 'title' in draft.destination;
   let accountId: string;
   let grantId: string | null;
   let placeId: string;
   if (mode === 'relay') {
-    if (chat >= 0 || !group?.relay || deployment.relayChat !== chat) return 'Group relay is off.';
+    if (chat >= 0 || !group?.relay || deployment.relayChat !== chat) return () => 'Group relay is off.';
     accountId = deployment.account;
     grantId = null;
     placeId = group.placeId;
   } else {
     const binding = state.binding(user);
-    if (!binding || binding.expires <= now) return 'Use /connect in private to pair your REZICS account first.';
-    if (group && group.placeId !== binding.placeId) return 'Your grant does not cover this group’s publishing place.';
+    if (!binding || binding.expires <= now) return () => 'Use /connect in private to pair your REZICS account first.';
+    if (group && group.placeId !== binding.placeId)
+      return () => 'Your grant does not cover this group’s publishing place.';
     if (
       !binding.actions.split(' ').includes(opening ? 'thread:create' : 'post:create') ||
       (binding.threadId && (!('threadId' in draft.destination) || binding.threadId !== draft.destination.threadId))
     ) {
-      return 'Your grant does not cover this command or discussion. Review it in REZICS Settings.';
+      return () => 'Your grant does not cover this command or discussion. Review it in REZICS Settings.';
     }
     ({ accountId, grantId, placeId } = binding);
   }
   if (now - date * 1000 > 15 * 60_000)
-    return 'This message is too old to publish. Send it again if you still want it public.';
+    return () => 'This message is too old to publish. Send it again if you still want it public.';
   const authored = 'title' in draft.destination ? draft.destination.title + '\n' + text : text;
   if (
     !text.trim() ||
     text.length > 4096 ||
     /#publishing\?|[\da-f-]{36}\.[\da-f-]{36}|t\.me\/(?:c|joinchat)\/|t\.me\/\+/i.test(authored)
   ) {
-    return 'Send plain text without a pairing link or code.';
+    return () => 'Send plain text without a pairing link or code.';
   }
   const destination = JSON.stringify(draft.destination);
-  const merge = mode !== 'relay' && !opening && group?.merge !== 0 && text.length <= 280;
-  if (merge) {
-    // A Telegram message ID gap can be an intervening speaker hidden by privacy mode.
-    const merged = state.run(
-      `UPDATE jobs SET text=text || char(10) || ?, last=?, lastDate=?
+  const merge =
+    mode !== 'relay' && !opening && group?.merge !== 0 && text.length <= 280 && !state.opted(draft, user, 'separate');
+  // A gap in Telegram message IDs can hide another speaker in privacy mode.
+  // This loop is the store's only writer. No database transaction spans inference.
+  const candidate = merge
+    ? state.one<{ key: string; text: string }>(
+        `SELECT key,text FROM jobs
       WHERE chat=? AND topic=? AND user=? AND mode=? AND grantId=? AND destination=?
       AND last=? AND last-first<5 AND firstDate>=? AND lastDate<=? AND due>? AND body IS NULL AND failures=0
-      AND length(text)+length(?)<1400`,
-      text,
-      message,
-      date,
+      AND length(text)+length(?)<1400 LIMIT 1`,
+        chat,
+        topic,
+        user,
+        mode,
+        grantId,
+        destination,
+        message - 1,
+        date - 8,
+        date,
+        now,
+        text,
+      )
+    : null;
+  const join =
+    candidate &&
+    (!state.opted(draft, user, 'smart') ||
+      (deployment.mergeModel &&
+        !state.limited('smart-merge', now, 60_000, 20) &&
+        (await deployment.mergeModel.join(candidate.text, text))));
+  return () => {
+    if (
+      candidate &&
+      join &&
+      state.run(
+        `UPDATE jobs SET text=text || char(10) || ?, last=?, lastDate=?
+      WHERE key=? AND last=? AND body IS NULL AND failures=0`,
+        text,
+        message,
+        date,
+        candidate.key,
+        message - 1,
+      )
+    )
+      return null;
+    if (state.limited(`write:${user}`, now, 60_000, 10) || state.limited(`publish:${chat}`, now, 60_000, 16)) {
+      return 'Publishing limit reached. This message was skipped. Try again in a minute.';
+    }
+    state.run(
+      `INSERT INTO jobs(key,chat,topic,user,mode,accountId,grantId,placeId,destination,text,first,last,firstDate,lastDate,created,due)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      crypto.randomUUID(),
       chat,
       topic,
       user,
       mode,
+      accountId,
       grantId,
+      placeId,
       destination,
-      message - 1,
-      date - 8,
+      mode === 'relay' ? 'Shared from Telegram\n\n' + text : text,
+      message,
+      message,
+      date,
       date,
       now,
-      text,
+      merge ? now + 8_000 : now,
     );
-    if (merged) return null;
-  }
-  if (state.limited(`write:${user}`, now, 60_000, 10) || state.limited(`publish:${chat}`, now, 60_000, 16)) {
-    return 'Publishing limit reached. This message was skipped. Try again in a minute.';
-  }
-  state.run(
-    `INSERT INTO jobs(key,chat,topic,user,mode,accountId,grantId,placeId,destination,text,first,last,firstDate,lastDate,created,due)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    crypto.randomUUID(),
-    chat,
-    topic,
-    user,
-    mode,
-    accountId,
-    grantId,
-    placeId,
-    destination,
-    mode === 'relay' ? 'Shared from Telegram\n\n' + text : text,
-    message,
-    message,
-    date,
-    date,
-    now,
-    merge ? now + 8_000 : now,
-  );
-  return null;
+    return null;
+  };
 }
 
 export class Publisher {

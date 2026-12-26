@@ -133,6 +133,11 @@ export class Store {
     if (this.get('deployment') && this.get('deployment') !== identity)
       throw new Error('State belongs to another deployment');
     this.set('deployment', identity);
+    const model = deployment.mergeModel?.name ?? '';
+    if (this.get('mergeModel') !== model) {
+      this.run("UPDATE OR REPLACE optins SET mode='separate' WHERE mode='smart'");
+      this.set('mergeModel', model);
+    }
     // Dropping the deployment allowlist also withdraws the group's consent.
     this.run("DELETE FROM jobs WHERE mode='relay' AND chat<>?", deployment.relayChat ?? 0);
     this.run('UPDATE groups SET relay=0 WHERE relay=1 AND chat<>?', deployment.relayChat ?? 0);
@@ -177,7 +182,7 @@ export class Store {
   topic(room: Room) {
     return this.one<Target>('SELECT threadId,postId FROM topics WHERE chat=? AND topic=?', room.chat, room.topic);
   }
-  opted(room: Room, user: number, mode: Mode) {
+  opted(room: Room, user: number, mode: Mode | 'smart' | 'separate') {
     return !!this.one(
       'SELECT 1 FROM optins WHERE chat=? AND topic=? AND user=? AND mode=?',
       room.chat,

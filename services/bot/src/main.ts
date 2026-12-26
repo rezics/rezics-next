@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createPublishingTokenProvider } from '@rezics/client/automation';
+import { localMergeModel } from './merge-model.ts';
 import { Commands } from './commands.ts';
 import { Delivery } from './delivery.ts';
 import { KernelApi } from './kernel.ts';
@@ -63,7 +64,14 @@ async function main() {
   const relay = process.env.BOT_RELAY_CHAT?.trim();
   if (relay && (!/^-[1-9]\d*$/.test(relay) || !Number.isSafeInteger(Number(relay))))
     throw new ConfigurationError('BOT_RELAY_CHAT must be the numeric ID of one Telegram group.');
-  const deployment = { account, web, profile, ...(relay ? { relayChat: Number(relay) } : {}) };
+  const model = process.env.BOT_MERGE_MODEL?.trim();
+  const deployment = {
+    account,
+    web,
+    profile,
+    ...(relay ? { relayChat: Number(relay) } : {}),
+    ...(model ? { mergeModel: localMergeModel(model) } : {}),
+  };
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const state = new Store(file, deployment, kernel);
   let running = true;
@@ -101,7 +109,7 @@ async function main() {
         }
         failures = 0;
         for (const update of updates) await commands.accept(update, Date.now());
-        if (updates.length === 25) continue;
+        // A continuous backlog must still yield to publication and delivery.
       }
       if (Date.now() >= cleanup) {
         state.atomic(() => state.cleanup(Date.now()));

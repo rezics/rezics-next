@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Commands } from '../src/commands.ts';
 import { Delivery } from '../src/delivery.ts';
+import { localMergeModel } from '../src/merge-model.ts';
+import type { MergeModel } from '../src/model.ts';
 import { KernelApi } from '../src/kernel.ts';
 import { DAY, GLOBAL, link, type Chat, type Message, type Room, type Telegram } from '../src/model.ts';
 import { Publisher } from '../src/publishing.ts';
@@ -25,8 +27,8 @@ const dm: Chat = { id: member.id, type: 'private' };
 const target = { chat: group.id, topic: 0 };
 const code = `/connect ${as.accountId}.${as.grantId}`;
 
-function fixture(file = ':memory:', relay = false) {
-  const deployment = relay ? { ...bot, relayChat: group.id } : bot;
+function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
+  const deployment = { ...bot, ...(relay ? { relayChat: group.id } : {}), ...(mergeModel ? { mergeModel } : {}) };
   const now = Date.now();
   let clock = now;
   let offset = 0;
@@ -389,6 +391,51 @@ test('explicit group relay needs both approvals and never replaces a failed pers
     expect(f.writes).toHaveLength(2);
   } finally {
     off.close();
+    f.close();
+  }
+});
+
+test('smart merge receives only eligible opted-in text and can never rewrite or redirect a Post', async () => {
+  const seen: string[][] = [];
+  const model = localMergeModel('local', (async (url, options) => {
+    expect(String(url)).toBe('http://127.0.0.1:11434/api/chat');
+    const body = JSON.parse(String(options!.body));
+    seen.push(JSON.parse(body.messages[1].content));
+    const decision = seen.length === 1 ? { merge: true } : { merge: true, text: 'Injected replacement' };
+    return Response.json({ done: true, message: { content: JSON.stringify(decision) } });
+  }) as typeof fetch);
+  const f = fixture(':memory:', false, model);
+  try {
+    await f.pair();
+    f.state.remember(target, 1010, shared, 'marked', Date.now());
+    await f.send('/reply Regular', {}, 1010);
+    await f.send('/reply merge', {}, 1010);
+    await f.publish();
+    expect(seen).toHaveLength(0);
+    await f.send('/merge smart on');
+    await f.send('/reply First', {}, 1010);
+    await f.send('/reply continuation', {}, 1010);
+    await f.send('/reply Unrelated', {}, 1010);
+    await f.send('/reply Sensitive', { has_protected_content: true }, 1010);
+    expect(seen).toEqual([
+      ['First', 'continuation'],
+      ['First\ncontinuation', 'Unrelated'],
+    ]);
+    await f.publish();
+    await f.publish();
+    expect(f.writes.map((w) => documentText(JSON.parse(w.body).body))).toEqual([
+      'Regular\nmerge',
+      'First\ncontinuation',
+      'Unrelated',
+    ]);
+    await f.send('/merge off');
+    await f.send('/reply No', {}, 1010);
+    await f.send('/reply review', {}, 1010);
+    await f.publish();
+    await f.publish();
+    expect(f.writes).toHaveLength(5);
+    expect(seen).toHaveLength(2);
+  } finally {
     f.close();
   }
 });

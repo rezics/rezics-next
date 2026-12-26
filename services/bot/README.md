@@ -87,6 +87,26 @@ For a group that wants to let members post as its own automated Actor without a 
 
 The bot ignores forwarded messages, bots, anonymous senders, edited updates, attachments and outside replies. It skips protected text, spoilers and hidden links for publication. Public writes carry the selected REZICS author, place or exact parent, and authored text using the normal website licence. Telegram IDs, usernames, chat titles, quoted source text, private pairing data and message links are never appended. Keep private material out of text you choose to publish.
 
+## Combine short replies
+
+By default, consecutive short replies to the exact same parent can form a single Post. A member can
+choose `/merge off` here or return to the eight-second rule with `/merge on`. The admin's
+`/settings merge off` overrides both regular and smart merging.
+
+To let writers split unrelated thoughts with a model, run [Ollama in local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+with `OLLAMA_NO_CLOUD=1` in the **Ollama server** environment. Install a local model and set
+`BOT_MERGE_MODEL` to its name in the bot's environment. The [chat endpoint](https://docs.ollama.com/api/chat)
+must be at `http://127.0.0.1:11434` in the bot's network namespace. A container can share the
+network namespace of a dedicated local Ollama container. Keep provider logs private and avoid prompt logging.
+
+Each paired writer can inspect `/merge` and enable `/merge smart on` here. Only the two eligible texts
+go to the local model, before publication. The model can veto a merge by returning a Boolean
+[structured decision](https://docs.ollama.com/capabilities/structured-outputs). The bot never uses
+model-generated prose. If the request takes longer than 1.5 seconds, the deployment exceeds 20 model
+calls per minute, or the response is invalid, those messages stay separate. Changing the configured
+model clears smart consent. Relay posts, unpaired traffic and ordinary private messages never enter
+this flow. With no model configured there are no inference requests.
+
 ## Delivery and recovery
 
 - One SQLite writer owns `BOT_DATABASE`. The file is bound to the Telegram bot identity, automated Actor, Web origin and Kernel origin. Stop the service before copying its private state directory, including any SQLite side files. Protect it like a credential. It contains private chat and account mappings, short-lived pairing challenges, queued publication text, settings and subscription checkpoints. Removing the database loses consent and replay protection.

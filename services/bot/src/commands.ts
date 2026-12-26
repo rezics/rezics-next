@@ -18,7 +18,7 @@ import {
   type Telegram,
   type Update,
 } from './model.ts';
-import { stage, stopPlain } from './publishing.ts';
+import { preparePublication, stopPlain } from './publishing.ts';
 import { Store, type Anchor, type Draft, type Watch } from './store.ts';
 import { follow } from './subscriptions.ts';
 
@@ -106,7 +106,7 @@ function help(name: string) {
     'REZICS · Public discussions',
     `Start privately at https://t.me/${name}?start=connect to publish under your REZICS account. Never paste a pairing code in a group.`,
     'Paste a REZICS link by itself, or use /share link when privacy mode is on. Reply to a card with /read or /parent.',
-    '/thread Title | Text starts a public discussion. Reply to a card with /reply Text to publish under that exact Post. Short replies may combine for eight seconds. /cancel stops pending messages here.',
+    '/thread Title | Text starts a public discussion. Reply to a card with /reply Text to publish under that exact Post. Short replies may combine for eight seconds. /merge controls this for you. /cancel stops pending messages here.',
     'Ordinary chat stays here unless you opt in. /replies on publishes plain replies to marked cards. /join reviews automatic publishing in a linked public topic. /leave stops both here.',
     '/watch link daily follows replies. Use /subscriptions, /digest and /unwatch number to manage delivery. See /settings for group controls.',
     `In groups, address commands to @${name}, for example /share@${name} link.`,
@@ -164,15 +164,19 @@ export class Commands {
     const group = state.settings(chat);
     const admin = () => this.tg.admin(chat, user);
     const resolved = (): Address | null => (args ? address(this.bot.web, args) : anchor);
-    const write =
-      (destination: Draft['destination'], text: string, mode: Draft['mode'] = 'command') =>
-      () => {
-        if (!input.plain)
-          return this.notice(input, 'Send unprotected plain text without spoilers or hidden links.', now);
-        const error = stage(state, { ...input, destination, text, mode }, now, this.bot);
-        if (error && (mode === 'command' || !state.limited(`warn:${user}`, now, 60_000, 1)))
+    const write = async (
+      destination: Draft['destination'],
+      text: string,
+      mode: Draft['mode'] = 'command',
+    ): Promise<Effect> => {
+      if (!input.plain) return notice('Send unprotected plain text without spoilers or hidden links.');
+      const commit = await preparePublication(state, { ...input, destination, text, mode }, now, this.bot);
+      return () => {
+        const error = commit();
+        if (error && (mode === 'command' || mode === 'relay' || !state.limited(`warn:${user}`, now, 60_000, 1)))
           this.notice(input, error, now);
       };
+    };
 
     if (!command) {
       if (!group || !binding) return ignore;
@@ -221,6 +225,13 @@ export class Commands {
           now,
         );
       };
+    if (command === 'merge' && args === 'off' && binding) {
+      return () => {
+        state.run("DELETE FROM optins WHERE chat=? AND topic=? AND user=? AND mode='smart'", chat, topic, user);
+        state.run("INSERT OR IGNORE INTO optins VALUES(?,?,?,'separate')", chat, topic, user);
+        this.notice(input, 'Your future short replies here will stay separate. Model review is off.', now);
+      };
+    }
     // A busy group cannot rate-limit an admin out of withdrawing consent.
     const withdrawing =
       (command === 'topic' && args === 'off') || (command === 'settings' && (args === 'off' || args === 'relay off'));
@@ -246,6 +257,48 @@ export class Commands {
       return this.connect(input, now);
     }
 
+    if (command === 'merge') {
+      if (!binding) return notice('Pair your account with /connect in private first.');
+      if (chat < 0 && !group?.merge) return notice('Short-message merging is off for this group.');
+      const model = this.bot.mergeModel;
+      if (args !== 'on' && !(model && args === 'smart on')) {
+        const current = state.opted(input, user, 'separate')
+          ? 'off'
+          : state.opted(input, user, 'smart')
+            ? 'smart'
+            : 'on';
+        return notice(
+          [
+            'Short replies here · ' +
+              current +
+              '. /merge on combines consecutive replies for eight seconds. /merge off keeps them separate.',
+            ...(model
+              ? [
+                  'With /merge smart on, the operator’s local model (' +
+                    model.name +
+                    ') sees the text of your eligible short replies here. It can keep different thoughts separate. It cannot rewrite your words.',
+                ]
+              : []),
+          ].join('\n\n'),
+        );
+      }
+      return () => {
+        state.run(
+          "DELETE FROM optins WHERE chat=? AND topic=? AND user=? AND mode IN ('smart','separate')",
+          chat,
+          topic,
+          user,
+        );
+        if (args === 'smart on') state.run("INSERT INTO optins VALUES(?,?,?,'smart')", chat, topic, user);
+        this.notice(
+          input,
+          args === 'smart on'
+            ? 'Local model review is on for your short replies here. /merge off stops it.'
+            : 'Short replies combine for eight seconds. Model review is off.',
+          now,
+        );
+      };
+    }
     if (command === 'settings') {
       if (chat > 0)
         return notice(

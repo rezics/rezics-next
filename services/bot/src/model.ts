@@ -80,7 +80,14 @@ export type Telegram = {
   send(room: Room, text: string, reply: number | null): Promise<number>;
 };
 export type Profile = { id: number; username: string; can_read_all_group_messages?: boolean };
-export type Deployment = { account: string; web: string; profile: Profile; relayChat?: number };
+export type MergeModel = { name: string; join(previous: string, next: string): Promise<boolean> };
+export type Deployment = {
+  account: string;
+  web: string;
+  profile: Profile;
+  relayChat?: number;
+  mergeModel?: MergeModel;
+};
 
 // Never copy arbitrary provider text, identifiers or request URLs into a log or chat.
 export class RemoteError extends Error {
