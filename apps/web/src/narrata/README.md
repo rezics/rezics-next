@@ -23,8 +23,10 @@ chapter or edition retains the work and catalogue returns independently.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
 default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
 does not apply a rule. A passage bookmark retains the authored block. A device quotation also
-distinguishes matching words in different alternatives. Open the alternatives before finding or
-reopening a quotation in one. A hidden match never falls back to the default text.
+distinguishes matching words in different alternatives. Open the alternatives before searching them.
+When a saved quotation belongs to a closed alternative, the bookmark focuses its disclosure.
+Opening it selects the exact passage after verifying the text. Moving focus away cancels the
+request. A hidden match never falls back to the default text.
 In play, changing the [chapter language](language.tsx) replaces the language in
 the reading address. Refresh preserves it without appending a visit.
 

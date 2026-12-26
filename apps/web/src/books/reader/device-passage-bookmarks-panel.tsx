@@ -77,8 +77,8 @@ export function DevicePassageBookmarks({
   async function reveal(address: DevicePassageAddress) {
     const state = await revealPassage(position, address, controls.current);
     if (!isCurrent() || state === 'retired') return;
-    if (state === 'opened' && controls.current) controls.current.open = false;
-    setFeedback(state === 'opened' ? null : 'position');
+    if (state !== 'unavailable' && controls.current) controls.current.open = false;
+    setFeedback(state === 'unavailable' ? 'position' : null);
   }
 
   async function access(action?: DeviceAction) {

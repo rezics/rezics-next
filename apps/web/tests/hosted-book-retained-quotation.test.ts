@@ -167,9 +167,40 @@ test('a conditional chapter quotes the chosen alternative without reopening a hi
     expect(selectedQuotation(fixture.article)).toBe(quotation);
     await disclose(false);
     expect((await reopen()).state).toBe('unavailable');
-    await disclose(true);
-    expect((await reopen()).state).toBe('opened');
+    const summary = details.querySelector('summary')!;
+    const offer = async () => {
+      await act(async () => {
+        expect((await fixture.position.revealQuotation(chosen.blockId, saved, null, true)).state).toBe('offered');
+      });
+      expect(document.activeElement).toBe(summary);
+      expect(summary.textContent).toContain('my quotation');
+      expect(details.open).toBe(false);
+      expect(details.querySelector('ol')).toBeNull();
+    };
+    await offer();
+    await act(async () => summary.blur());
+    expect(summary.textContent).not.toContain('my quotation');
+    await offer();
+    // Give the newly visible paragraphs their layout before the reader checks the exact range.
+    let follow: FrameRequestCallback | undefined;
+    const frame = spyOn(window, 'requestAnimationFrame').mockImplementationOnce((callback: FrameRequestCallback) => {
+      follow = callback;
+      return 1;
+    });
+    try {
+      await disclose(true);
+      expect(follow).toBeDefined();
+      const confirmed = Promise.withResolvers<void>();
+      block.addEventListener('focus', () => confirmed.resolve(), { once: true });
+      await act(async () => {
+        follow!(performance.now());
+        await confirmed.promise;
+      });
+    } finally {
+      frame.mockRestore();
+    }
     expect(details.contains(window.getSelection()?.anchorNode ?? null)).toBe(true);
+    expect(selectedQuotation(fixture.article)).toBe(quotation);
   } finally {
     await act(async () => root.unmount());
     await fixture.restore();

@@ -65,10 +65,12 @@ nativeTest(
       .evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
     if (!selectedBlock) throw new Error('The second quotation needs a stable reading block');
     const admittedHref = page.url();
-    const deviceSummary = panel.locator('summary').filter({ hasText: /^Device bookmarks$/ });
-    const device = deviceSummary.locator('xpath=..');
-    await panel.locator('[data-slot="chapter-tools"] > summary').click();
-    await deviceSummary.click();
+    const tools = panel.locator('[data-slot="chapter-tools"] > summary');
+    const device = panel
+      .locator('details[data-bookmarks]')
+      .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
+    await tools.click();
+    await device.locator('summary').first().click();
     await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
     await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
     await device.getByRole('button', { name: 'Find matches' }).click();
@@ -102,13 +104,16 @@ nativeTest(
     expect(initial.status, 'Installed Library list for the signed-in fixture member').toBe(200);
     expect(await initial.json()).toEqual({ state: 'ready', rows: [] });
 
-    const summary = panel.locator('summary').filter({ hasText: /^Account bookmarks$/ });
-    const account = summary.locator('xpath=..');
+    const account = panel
+      .locator('details[data-bookmarks]')
+      .filter({ has: page.getByText('Account bookmarks', { exact: true }) });
+    const summary = account.locator('summary').first();
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
     const save = account.getByRole('button', { name: 'Save current passage' });
     const stored: { name: string; blockId: string }[] = [];
 
     async function openAccount() {
+      if (!(await tools.evaluate((element) => element.parentElement?.hasAttribute('open')))) await tools.click();
       if (!(await account.evaluate((details) => (details as HTMLDetailsElement).open))) await summary.click();
       try {
         await name.waitFor({ timeout: 12_000 });
@@ -134,7 +139,6 @@ nativeTest(
       }
     }
 
-    await openAccount();
     for (const { index, label } of [
       { index: 11, label: 'At the marker' },
       { index: 25, label: 'Beyond the crossing' },
@@ -142,7 +146,7 @@ nativeTest(
       const passage = article.getByText(paragraphs[index]!, { exact: true });
       const blockId = await passage.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
       if (!blockId) throw new Error('The authored passage needs a stable reading block');
-      await name.fill(label);
+      // Tools captures the visible passage before expanding over the text.
       await passage.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await passage.evaluate((element) => {
         const frame = document.querySelector('[data-slot="reading-position"]')!;
@@ -159,6 +163,12 @@ nativeTest(
           return top <= edge && bottom > edge;
         }),
       ).toBe(true);
+      await openAccount();
+      await account
+        .locator('[data-slot="bookmark-passage"]')
+        .filter({ hasText: 'Harbor marker ' + (index + 1) + '.' })
+        .waitFor();
+      await name.fill(label);
       expect(
         await save.evaluate((button) => {
           const box = button.getBoundingClientRect();
@@ -167,6 +177,7 @@ nativeTest(
       ).toBe(true);
       await save.click();
       await account.getByRole('button', { name: label, exact: true }).waitFor();
+      await tools.click();
       stored.push({ name: label, blockId });
     }
     expect(stored[0]!.blockId).not.toBe(stored[1]!.blockId);
@@ -188,6 +199,7 @@ nativeTest(
     expect(await other.json()).toEqual({ state: 'ready', rows: [] });
 
     for (const entry of stored) {
+      await openAccount();
       await account.getByRole('button', { name: entry.name, exact: true }).click();
       await page.waitForFunction(
         (blockId) => document.activeElement?.getAttribute('data-block-id') === blockId,
@@ -265,10 +277,10 @@ nativeTest(
       );
       if (!blockId) throw new Error('The two quotation occurrences need the same stable paragraph');
 
-      const summary = page
-        .locator('[data-slot="reading-position"] summary')
-        .filter({ hasText: /^Device bookmarks$/ });
-      const device = summary.locator('xpath=..');
+      const device = page
+        .locator('details[data-bookmarks]')
+        .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
+      const summary = device.locator('summary').first();
       const bookmark = 'Second evening quote';
       const saved = device.getByRole('button', { name: bookmark, exact: true });
       const clearSelection = () => page.evaluate(() => document.getSelection()?.removeAllRanges());
