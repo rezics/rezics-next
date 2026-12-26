@@ -1,5 +1,5 @@
 import { checksum, MinecraftFolder, type ResolvedVersion, Version } from '@xmcl/core';
-import { DownloadTask, type InstallProfile, postProcess, resolveProcessors } from '@xmcl/installer';
+import { type InstallProfile, postProcess, resolveProcessors } from '@xmcl/installer';
 import { open, readAllEntries, readEntry } from '@xmcl/unzip';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -7,12 +7,12 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import * as v from 'valibot';
 import { javaEnvironment } from './java-runtime.ts';
+import type { MinecraftDownloads } from './minecraft-downloads.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { installMinecraftLibraries } from './minecraft-libraries.ts';
 import type { ForgeSelection, LoaderInstaller } from './minecraft-versions.ts';
 import { fileInfo, reclaimLocalTree, writeJson } from './storage.ts';
 
-type TransferDispatcher = NonNullable<ConstructorParameters<typeof DownloadTask>[0]['dispatcher']>;
 type Processor = ReturnType<typeof resolveProcessors>[number];
 const Sha1 = /^[a-f\d]{40}$/u;
 const Sha256 = /^[a-f\d]{64}$/u;
@@ -131,11 +131,11 @@ async function processLoader(
   profile: InstallProfile,
   folder: MinecraftFolder,
   java: string,
-  dispatcher: TransferDispatcher,
+  downloads: MinecraftDownloads,
   vanilla: ResolvedVersion,
   record: { versionRoot: string; previousSha256: string | undefined },
-  signal: AbortSignal,
 ) {
+  const { signal } = downloads;
   const { versionRoot, previousSha256 } = record;
   const staging = join(folder.root, 'processor-staging');
   const stagingInfo = await fileInfo(staging);
@@ -197,12 +197,7 @@ async function processLoader(
       for (const { stage } of outputs) await mkdir(dirname(stage), { recursive: true });
       const byPath = new Map(outputs.map(({ path, stage }) => [path, stage]));
       if (mappings) {
-        await new DownloadTask({
-          url: mappings.url,
-          destination: outputs[0]!.stage,
-          validator: { algorithm: 'sha1', hash: mappings.sha1 },
-          dispatcher,
-        }).startAndWait();
+        await downloads.install(mappings, outputs[0]!.stage);
       } else {
         const args = processor.args.map((arg) => byPath.get(arg) ?? arg);
         if (extraction) {
@@ -249,8 +244,7 @@ export async function prepareForgeLoader({
   vanilla,
   folder,
   java,
-  dispatcher,
-  signal,
+  downloads,
   previousInstallation,
 }: {
   selection: ForgeSelection;
@@ -258,10 +252,10 @@ export async function prepareForgeLoader({
   vanilla: ResolvedVersion;
   folder: MinecraftFolder;
   java: string;
-  dispatcher: TransferDispatcher;
-  signal: AbortSignal;
+  downloads: MinecraftDownloads;
   previousInstallation: MinecraftInstallation | undefined;
 }) {
+  const { signal } = downloads;
   const expectedId =
     selection.loader === 'forge'
       ? `${selection.version}-forge-${selection.forgeVersion}`
@@ -270,13 +264,7 @@ export async function prepareForgeLoader({
   const id = `${expectedId}-${source.sha1.slice(0, 20)}`;
   const versionRoot = folder.getVersionRoot(id);
   const installer = join(versionRoot, 'installer.jar');
-  signal.throwIfAborted();
-  await new DownloadTask({
-    url: source.url,
-    destination: installer,
-    validator: { algorithm: 'sha1', hash: source.sha1 },
-    dispatcher,
-  }).startAndWait();
+  await downloads.install(source, installer);
   signal.throwIfAborted();
 
   const installerInfo = await fileInfo(installer);
@@ -334,18 +322,10 @@ export async function prepareForgeLoader({
   for (let start = 0; start < libraries.length; start += 16) {
     signal.throwIfAborted();
     const batch = libraries.slice(start, start + 16);
-    await installMinecraftLibraries(batch, folder, dispatcher, signal);
+    await installMinecraftLibraries(batch, folder, downloads);
   }
   const previousSha256 = previousInstallation?.versionId === id ? previousInstallation.loaderOutputsSha256 : undefined;
-  const outputs = await processLoader(
-    profile,
-    folder,
-    java,
-    dispatcher,
-    vanilla,
-    { versionRoot, previousSha256 },
-    signal,
-  );
+  const outputs = await processLoader(profile, folder, java, downloads, vanilla, { versionRoot, previousSha256 });
   const loaderOutputsSha256 = createHash('sha256').update(JSON.stringify(outputs)).digest('hex');
   if (!(await readOutputHashes(versionRoot, loaderOutputsSha256))) {
     await writeJson(outputRecordPath(versionRoot, loaderOutputsSha256), outputs);
