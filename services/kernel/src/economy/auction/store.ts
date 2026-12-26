@@ -138,6 +138,7 @@ function auctionView(row: ProjectedAuction, accountId: string, now: bigint): Auc
   return {
     auctionId,
     itemId,
+    itemName: row.itemName,
     generation,
     closesAt,
     openingAmount,

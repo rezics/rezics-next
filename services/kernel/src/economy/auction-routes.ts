@@ -65,6 +65,7 @@ const auctionView = t.Object(
   {
     auctionId: id,
     itemId: nativeId,
+    itemName: t.String({ minLength: 1, maxLength: 297 }),
     generation: positive,
     closesAt: instant,
     openingAmount: positive,

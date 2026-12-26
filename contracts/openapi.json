@@ -89014,6 +89014,11 @@
                             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                             "type": "string"
                           },
+                          "itemName": {
+                            "maxLength": 297,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "openingAmount": {
                             "maxLength": 19,
                             "pattern": "^[1-9][0-9]*$",
@@ -89132,6 +89137,7 @@
                         "required": [
                           "auctionId",
                           "itemId",
+                          "itemName",
                           "generation",
                           "closesAt",
                           "openingAmount",
@@ -89448,6 +89454,11 @@
                             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                             "type": "string"
                           },
+                          "itemName": {
+                            "maxLength": 297,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "openingAmount": {
                             "maxLength": 19,
                             "pattern": "^[1-9][0-9]*$",
@@ -89566,6 +89577,7 @@
                         "required": [
                           "auctionId",
                           "itemId",
+                          "itemName",
                           "generation",
                           "closesAt",
                           "openingAmount",
@@ -89830,6 +89842,11 @@
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                       "type": "string"
                     },
+                    "itemName": {
+                      "maxLength": 297,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "openingAmount": {
                       "maxLength": 19,
                       "pattern": "^[1-9][0-9]*$",
@@ -89948,6 +89965,7 @@
                   "required": [
                     "auctionId",
                     "itemId",
+                    "itemName",
                     "generation",
                     "closesAt",
                     "openingAmount",
@@ -90289,6 +90307,11 @@
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                       "type": "string"
                     },
+                    "itemName": {
+                      "maxLength": 297,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "listing": {
                       "additionalProperties": false,
                       "properties": {
@@ -90319,6 +90342,11 @@
                           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                           "type": "string"
                         },
+                        "itemName": {
+                          "maxLength": 297,
+                          "minLength": 1,
+                          "type": "string"
+                        },
                         "listingId": {
                           "maxLength": 64,
                           "minLength": 64,
@@ -90329,6 +90357,11 @@
                           "maxLength": 19,
                           "pattern": "^(?:0|[1-9][0-9]*)$",
                           "type": "string"
+                        },
+                        "scale": {
+                          "maximum": 18,
+                          "minimum": 0,
+                          "type": "integer"
                         },
                         "status": {
                           "enum": [
@@ -90342,8 +90375,10 @@
                       "required": [
                         "listingId",
                         "itemId",
+                        "itemName",
                         "generation",
                         "assetId",
+                        "scale",
                         "amount",
                         "expiresAt",
                         "revision",
@@ -90363,6 +90398,7 @@
                   },
                   "required": [
                     "itemId",
+                    "itemName",
                     "generation",
                     "marketable",
                     "reserved",
@@ -90481,6 +90517,11 @@
                             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                             "type": "string"
                           },
+                          "itemName": {
+                            "maxLength": 297,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "listingId": {
                             "maxLength": 64,
                             "minLength": 64,
@@ -90491,6 +90532,11 @@
                             "maxLength": 19,
                             "pattern": "^(?:0|[1-9][0-9]*)$",
                             "type": "string"
+                          },
+                          "scale": {
+                            "maximum": 18,
+                            "minimum": 0,
+                            "type": "integer"
                           },
                           "status": {
                             "enum": [
@@ -90504,8 +90550,10 @@
                         "required": [
                           "listingId",
                           "itemId",
+                          "itemName",
                           "generation",
                           "assetId",
+                          "scale",
                           "amount",
                           "expiresAt",
                           "revision",
@@ -90737,6 +90785,11 @@
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
                       "type": "string"
                     },
+                    "itemName": {
+                      "maxLength": 297,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "listingId": {
                       "maxLength": 64,
                       "minLength": 64,
@@ -90747,6 +90800,11 @@
                       "maxLength": 19,
                       "pattern": "^(?:0|[1-9][0-9]*)$",
                       "type": "string"
+                    },
+                    "scale": {
+                      "maximum": 18,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "status": {
                       "enum": [
@@ -90760,8 +90818,10 @@
                   "required": [
                     "listingId",
                     "itemId",
+                    "itemName",
                     "generation",
                     "assetId",
+                    "scale",
                     "amount",
                     "expiresAt",
                     "revision",
@@ -91028,6 +91088,128 @@
         }
       }
     },
+    "/v1/economy/market/payment-assets": {
+      "get": {
+        "operationId": "market.read_payment_assets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assets": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetId": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                            "type": "string"
+                          },
+                          "scale": {
+                            "maximum": 18,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "scale"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "next": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "assets",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_0e650c43f1de0177"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_8745912ef663dd9c"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_f9c5937b7afc9ca6"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_e9ca21683d7d1ee8"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_a5b250b4209dcfff"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_f5e23f8bbd5e7174"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_2a636ebddc115515"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "market:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:economy"
+      }
+    },
     "/v1/economy/market/trades": {
       "get": {
         "operationId": "market.read_trades",
@@ -91097,11 +91279,27 @@
                             "pattern": "^(?:0|[1-9][0-9]*)$",
                             "type": "string"
                           },
+                          "itemId": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                            "type": "string"
+                          },
+                          "itemName": {
+                            "maxLength": 297,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "listingId": {
                             "maxLength": 64,
                             "minLength": 64,
                             "pattern": "^[0-9a-f]+$",
                             "type": "string"
+                          },
+                          "scale": {
+                            "maximum": 18,
+                            "minimum": 0,
+                            "type": "integer"
                           },
                           "sellerNet": {
                             "maxLength": 19,
@@ -91133,7 +91331,10 @@
                         "required": [
                           "tradeId",
                           "listingId",
+                          "itemId",
+                          "itemName",
                           "assetId",
+                          "scale",
                           "amount",
                           "fee",
                           "sellerNet",
@@ -91230,11 +91431,27 @@
                       "pattern": "^(?:0|[1-9][0-9]*)$",
                       "type": "string"
                     },
+                    "itemId": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                      "type": "string"
+                    },
+                    "itemName": {
+                      "maxLength": 297,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "listingId": {
                       "maxLength": 64,
                       "minLength": 64,
                       "pattern": "^[0-9a-f]+$",
                       "type": "string"
+                    },
+                    "scale": {
+                      "maximum": 18,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "sellerNet": {
                       "maxLength": 19,
@@ -91261,7 +91478,10 @@
                   "required": [
                     "tradeId",
                     "listingId",
+                    "itemId",
+                    "itemName",
                     "assetId",
+                    "scale",
                     "amount",
                     "fee",
                     "sellerNet",
