@@ -20,11 +20,18 @@ test('Realm shortcuts resolve in configured order, without forwarding the reader
     expect(request.url).toBe(issuer + '/connect/apps?app_id=' + first + '&app_id=' + second);
     expect(request.credentials).toBe('omit');
     expect(request.referrerPolicy).toBe('no-referrer');
-    expect(request.redirect).toBe('error');
+    expect(request.redirect).toBe('manual');
     for (const header of ['cookie', 'authorization', 'referer']) expect(request.headers.has(header)).toBe(false);
     return Response.json({ apps: [app], next: null });
   });
   expect(result).toEqual({ issuer, apps: [app], next: null });
+  const redirect = Response.json(
+    { apps: [app], next: null },
+    { status: 307, headers: { location: 'https://elsewhere.example.test/apps' } },
+  );
+  await expect(fetchRealmApps({ appIds: [first] }, issuer, signal, async () => redirect)).rejects.toThrow(
+    'App directory unavailable',
+  );
   const other = { ...app, app_id: second };
   for (const response of [
     { apps: [other, app], next: null },
