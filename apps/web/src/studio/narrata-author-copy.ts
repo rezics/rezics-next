@@ -6,7 +6,9 @@ const en = {
   edit: 'Edit passage',
   remove: 'Remove passage',
   prose: 'Place the cursor in the chapter or select plain paragraphs outside lists, quotes and tables.',
-  first: 'Readers see the first passage whose conditions all hold. Leave a blank line between paragraphs.',
+  first:
+    'Readers see the first alternative whose conditions are all met. If none match, they see the default passage. Leave a blank line between paragraphs.',
+  needsCondition: 'Add at least one condition before applying.',
   fallback: 'Default passage',
   alternative: 'Alternative',
   add: 'Add alternative',
@@ -89,7 +91,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     edit: '编辑段落',
     remove: '移除段落',
     prose: '将光标放在章节正文中，或选中普通段落。请避开列表、引文和表格。',
-    first: '读者会看到首个满足全部条件的段落。段落之间请空一行。',
+    first: '读者会看到第一个满足全部条件的备选段落。若都不匹配，则显示默认段落。段落之间请空一行。',
+    needsCondition: '应用前，请为此备选段落添加至少一个条件。',
     fallback: '默认段落',
     alternative: '备选段落',
     add: '添加备选段落',
@@ -167,7 +170,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     edit: '編輯段落',
     remove: '移除段落',
     prose: '將游標放在章節內文中，或選取一般段落。請避開清單、引文和表格。',
-    first: '讀者會看到第一個符合所有條件的段落。段落之間請空一行。',
+    first: '讀者會看到第一個符合所有條件的備選段落。若都不符合，則顯示預設段落。段落之間請空一行。',
+    needsCondition: '套用前，請為此備選段落新增至少一個條件。',
     fallback: '預設段落',
     alternative: '備選段落',
     add: '新增備選段落',
@@ -245,7 +249,9 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     edit: '文章を編集',
     remove: '文章を削除',
     prose: '章の本文にカーソルを置くか、書式のない段落を選択してください。リスト、引用、表は対象外です。',
-    first: 'すべての条件を満たす最初の文章が表示されます。段落の間は1行空けてください。',
+    first:
+      '「別の文章」のうち、すべての条件を満たす最初のものを表示します。該当するものがなければ「通常の文章」を表示します。段落の間は1行空けてください。',
+    needsCondition: '適用する前に、条件を1つ以上追加してください。',
     fallback: '通常の文章',
     alternative: '別の文章',
     add: '別の文章を追加',
@@ -323,7 +329,9 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     edit: '문단 편집',
     remove: '문단 삭제',
     prose: '장 본문에 커서를 놓거나 서식이 없는 문단을 선택하세요. 목록, 인용문, 표는 제외해 주세요.',
-    first: '모든 조건을 충족하는 첫 번째 문단이 표시됩니다. 문단 사이는 한 줄씩 비워 두세요.',
+    first:
+      '모든 조건을 충족하는 첫 번째 대체 문단이 표시됩니다. 해당하는 대체 문단이 없으면 기본 문단이 표시됩니다. 문단 사이는 한 줄씩 비워 두세요.',
+    needsCondition: '적용하기 전에 조건을 하나 이상 추가하세요.',
     fallback: '기본 문단',
     alternative: '대체 문단',
     add: '대체 문단 추가',
@@ -402,7 +410,9 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     remove: 'Abschnitt entfernen',
     prose:
       'Setze den Cursor in den Kapiteltext oder markiere einfache Absätze außerhalb von Listen, Zitaten und Tabellen.',
-    first: 'Lesende sehen den ersten Abschnitt, der alle Bedingungen erfüllt. Trenne Absätze mit einer Leerzeile.',
+    first:
+      'Lesende sehen die erste Alternative, für die alle Bedingungen erfüllt sind. Trifft das auf keine zu, sehen sie den Standardtext. Trenne Absätze mit einer Leerzeile.',
+    needsCondition: 'Füge vor dem Übernehmen mindestens eine Bedingung hinzu.',
     fallback: 'Standardtext',
     alternative: 'Alternative',
     add: 'Alternative hinzufügen',
@@ -488,7 +498,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     prose:
       'Placez le curseur dans le chapitre ou sélectionnez des paragraphes sans mise en forme, hors des listes, citations et tableaux.',
     first:
-      'Le premier passage qui remplit toutes ses conditions apparaît. Laissez une ligne vide entre les paragraphes.',
+      'La première variante dont toutes les conditions sont remplies s’affiche. Si aucune ne convient, le passage par défaut s’affiche. Laissez une ligne vide entre les paragraphes.',
+    needsCondition: 'Ajoutez au moins une condition avant d’appliquer les modifications.',
     fallback: 'Passage par défaut',
     alternative: 'Variante',
     add: 'Ajouter une variante',
@@ -572,7 +583,8 @@ export const authorCopy: Record<Locale, AuthorCopy> = {
     remove: 'Eliminar pasaje',
     prose: 'Coloca el cursor en el capítulo o selecciona párrafos sin formato fuera de listas, citas y tablas.',
     first:
-      'Los lectores verán el primer pasaje que cumpla todas sus condiciones. Deja una línea en blanco entre párrafos.',
+      'Se muestra la primera alternativa que cumple todas sus condiciones. Si ninguna las cumple, se muestra el pasaje predeterminado. Deja una línea en blanco entre párrafos.',
+    needsCondition: 'Añade al menos una condición antes de aplicar los cambios.',
     fallback: 'Pasaje predeterminado',
     alternative: 'Alternativa',
     add: 'Añadir alternativa',

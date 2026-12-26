@@ -71,7 +71,12 @@ function VariantDialog({
     message(error);
     requestAnimationFrame(() => status.current?.focus());
   };
-  const focusText = (alt: Alternative) => requestAnimationFrame(() => document.getElementById(id + alt.id)?.focus());
+  const focusText = (alt: Alternative) =>
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id + alt.id);
+      field?.focus();
+      if (!alt.when.length) field?.scrollIntoView({ block: 'center' });
+    });
   const editing = 'controls' in target;
 
   function apply(duplicate = false) {
@@ -139,6 +144,7 @@ function VariantDialog({
               />
             </label>
             {alternatives.map((alt, index) => {
+              const conditionHint = alt.when.length ? undefined : id + alt.id + '-condition';
               const update = (patch: Partial<Alternative>) =>
                 set(alternatives.map((item) => (item === alt ? { ...item, ...patch } : item)));
               const move = (by: 1 | -1) => {
@@ -197,12 +203,18 @@ function VariantDialog({
                   <Textarea
                     required
                     id={id + alt.id}
+                    aria-describedby={conditionHint}
                     className="max-h-60 min-h-20"
                     lang={language}
                     maxLength={variantLimits.text}
                     value={alt.text}
                     onChange={(event) => update({ text: event.target.value })}
                   />
+                  {conditionHint && (
+                    <p id={conditionHint} className="text-muted-foreground">
+                      {copy.needsCondition}
+                    </p>
+                  )}
                   <Rules name="when" rules={alt.when} onChange={(when) => update({ when })} />
                 </div>
               );
