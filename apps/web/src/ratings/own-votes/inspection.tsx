@@ -1,4 +1,5 @@
 import { voteReferences, VoteReference, type VoteReferences } from '../vote-references';
+import { audienceLabel } from '../../library/record-audience';
 import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { useId, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -6,7 +7,7 @@ import { Link } from '@tanstack/react-router';
 import type { OwnVoteEntry } from './types';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
-import { ownVoteChangedAt, ownVoteScale, ownVoteValue, ownVoteSubjectLabel } from './presentation';
+import { ownVoteChangedAt, ownVoteValue, ownVoteSubjectLabel } from './presentation';
 import { votePairKey } from './inventory';
 
 /** One original pair per row, even when two summaries open the same merged Subject. */
@@ -54,12 +55,12 @@ export function OwnVotesInspection({
             data-selected={selected || undefined}
             className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]"
           >
-            <div className="grid min-w-0 gap-3 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(0,auto)] @min-[34rem]/ratings:gap-x-6">
-              <div className="min-w-0 space-y-1.5">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-3 gap-y-1 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)] @min-[34rem]/ratings:gap-x-6">
+              <div className="col-span-full flex min-w-0 items-baseline justify-between gap-3 @min-[34rem]/ratings:contents">
                 <h2
                   id={editorId + '-title'}
                   lang={entry.subject.label?.language ?? undefined}
-                  className="text-lg leading-snug font-semibold wrap-anywhere"
+                  className="col-start-1 text-lg leading-snug font-semibold wrap-anywhere"
                 >
                   <Link
                     className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -71,58 +72,55 @@ export function OwnVotesInspection({
                   </Link>
                   <VoteReference references={references} subject={entry.targetId} locale={locale} />
                 </h2>
-                <p id={editorId + '-question'} className="leading-relaxed wrap-anywhere">
-                  {entry.question.label}
-                  <VoteReference references={references} question={entry.questionId} locale={locale} />
-                </p>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p
-                    id={editorId + '-value'}
-                    className="min-w-0 text-xl leading-tight font-semibold tabular-nums tracking-tight"
-                  >
-                    <span className="sr-only">{m.library_my_ratings_value()}: </span>
-                    {ownVoteValue(entry, locale)}
-                  </p>
-
-                  {!selected ? <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p> : null}
-                  {entry.actions.state === 'retired' ? (
-                    <span className="text-sm font-medium">{m.library_my_ratings_retired_label()}</span>
-                  ) : entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
-                    <span className="text-sm font-medium">{m.library_my_ratings_read_only_label()}</span>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                  <span>
-                    {entry.own.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}
-                  </span>
-                  {changedAt ? (
-                    <span className="text-muted-foreground">
-                      {m.library_my_ratings_changed()} <time dateTime={entry.own.at}>{changedAt}</time>
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <div className="flex items-center @min-[34rem]/ratings:justify-end">
-                <Button
-                  className="ui-control"
-                  aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}
-                  variant={selected ? 'secondary' : 'outline'}
-                  aria-pressed={selected}
-                  aria-expanded={selected}
-                  aria-controls={selected ? editorId : undefined}
-                  disabled={disabled}
-                  onClick={(event) => {
-                    if (!selected) {
-                      onSelect(entry);
-                      return;
-                    }
-                    const panel = event.currentTarget.ownerDocument.getElementById(editorId);
-                    panel?.querySelector<HTMLElement>('input:enabled, button:enabled, summary')?.focus();
-                  }}
+                <p
+                  id={editorId + '-value'}
+                  className="col-start-2 row-start-1 min-w-0 shrink-0 max-w-[50%] justify-self-end text-xl leading-tight font-semibold tabular-nums tracking-tight @min-[34rem]/ratings:row-span-3 @min-[34rem]/ratings:max-w-none"
                 >
-                  {m.library_my_ratings_inspect()}
-                </Button>
+                  <span className="sr-only">{m.library_my_ratings_value()}: </span>
+                  {ownVoteValue(entry, locale)}
+                </p>
               </div>
+              <p
+                id={editorId + '-question'}
+                className="col-span-full row-start-2 leading-snug wrap-anywhere @min-[34rem]/ratings:col-span-1"
+              >
+                {entry.question.label}
+                <VoteReference references={references} question={entry.questionId} locale={locale} />
+              </p>
+
+              <div className="col-start-1 row-start-3 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm">
+                {entry.actions.state === 'retired' ? (
+                  <span className="text-sm font-medium">{m.library_my_ratings_retired_label()}</span>
+                ) : entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
+                  <span className="text-sm font-medium">{m.library_my_ratings_read_only_label()}</span>
+                ) : null}
+                <span>{audienceLabel(entry.own.audience)}</span>
+                {changedAt ? (
+                  <span className="text-muted-foreground">
+                    <span className="sr-only @min-[21rem]/ratings:not-sr-only">{m.library_my_ratings_changed()} </span>
+                    <time dateTime={entry.own.at}>{changedAt}</time>
+                  </span>
+                ) : null}
+              </div>
+              <Button
+                className="ui-control col-start-2 row-start-3 justify-self-end @min-[34rem]/ratings:col-start-3 @min-[34rem]/ratings:row-span-3 @min-[34rem]/ratings:row-start-1"
+                aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}
+                variant={selected ? 'secondary' : 'outline'}
+                aria-pressed={selected}
+                aria-expanded={selected}
+                aria-controls={selected ? editorId : undefined}
+                disabled={disabled}
+                onClick={(event) => {
+                  if (!selected) {
+                    onSelect(entry);
+                    return;
+                  }
+                  const panel = event.currentTarget.ownerDocument.getElementById(editorId);
+                  panel?.querySelector<HTMLElement>('input:enabled, button:enabled, summary')?.focus();
+                }}
+              >
+                {m.library_my_ratings_inspect()}
+              </Button>
             </div>
             {selected ? (
               <div id={editorId} className="mt-4" data-slot="own-vote-selected">

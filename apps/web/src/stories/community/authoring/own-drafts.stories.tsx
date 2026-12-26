@@ -354,7 +354,7 @@ export const FindAndResume: Story = {
     await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     await userEvent.clear(restored);
     await userEvent.type(restored, 'translation say why');
-    await expect(view.getByText(m.rwdraftfind_no_match())).toBeVisible();
+    await expect(view.getByText(m.rwdraftfind_no_match({ total: 3 }))).toBeVisible();
     await expect(view.queryByText(m.own_drafts_empty())).not.toBeInTheDocument();
     await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
     await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear() }));

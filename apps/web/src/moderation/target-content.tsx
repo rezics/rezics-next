@@ -230,6 +230,7 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
       {post ? (
         <PostImageSources locale={locale} enabled={post.mediaIds.length > 0} headingLevel={4}>
           <Byline
+            historical
             author={evidence.author ?? undefined}
             createdAt={post.revisedAt ?? post.createdAt}
             now={evidence.now}

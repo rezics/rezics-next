@@ -1,7 +1,9 @@
 import type { CollectionTarget } from '@rezics/operations/resource';
 import { toast } from '@rezics/ui/toaster';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { audienceLabel, type RecordAudience } from '../library/record-audience';
+import type { FavoriteStates } from './contract';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +23,22 @@ import {
   useFavoritesReader,
 } from './current';
 
+function destination(audience?: RecordAudience) {
+  return audience ? [m.favorites_heading(), audienceLabel(audience)].join(' · ') : m.favorites_heading();
+}
+
+export function announceSavedLink(removed: boolean, audience?: RecordAudience) {
+  return toast.add(
+    removed
+      ? { title: m.favorites_removed() }
+      : {
+          title: m.favorites_saved(),
+          description: destination(audience),
+          type: 'success',
+        },
+  );
+}
+
 // Undefined means there is no batch for this control. Null means the batch found no save.
 export function useBookmark(
   target: CollectionTarget,
@@ -29,8 +47,7 @@ export function useBookmark(
     source,
     batch,
     refreshing = false,
-    announce = false,
-  }: { source?: string | undefined; batch?: string | null | undefined; refreshing?: boolean; announce?: boolean } = {},
+  }: { source?: string | undefined; batch?: FavoriteStates['favorite'] | undefined; refreshing?: boolean } = {},
 ) {
   const reader = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
@@ -47,12 +64,9 @@ export function useBookmark(
     refetchOnWindowFocus: 'always',
   });
   const result = query.data;
-  const id =
-    batch !== undefined
-      ? batch
-      : !query.isError && result?.kind === 'states'
-        ? (result.states.favorite?.id ?? null)
-        : undefined;
+  const favorite =
+    batch !== undefined ? batch : !query.isError && result?.kind === 'states' ? result.states.favorite : undefined;
+  const id = favorite === undefined ? undefined : (favorite?.id ?? null);
   const visit = useMemo(() => ({}), [target.family, target.id, reader, id]);
   const [confirmation, setConfirmation] = useState<object | null>(null);
   const mutation = useFavoriteCommand(
@@ -68,8 +82,24 @@ export function useBookmark(
     if (mutation.failed) toast.add({ title: m.favorites_action_failed() });
   }, [mutation.failed]);
   const disabled = refreshing || mutation.busy || (batch === undefined && query.isFetching);
-  function announceChange() {
-    if (announce) toast.add({ title: id ? m.favorites_removed() : m.favorites_saved() });
+  // Save can return an existing public link. Only the same ID in the refreshed owner read proves its audience.
+  const receipt = useRef<{ notice: string; id: string | undefined } | null>(null);
+  useLayoutEffect(
+    () => () => {
+      if (receipt.current) toast.close(receipt.current.notice);
+      receipt.current = null;
+    },
+    [reader, target.family, target.id],
+  );
+  useEffect(() => {
+    if (!receipt.current || !favorite || favorite.id !== receipt.current.id || !current() || !reader?.current()) return;
+    if (favorite.audience !== 'private' && favorite.audience !== 'public') return;
+    toast.update(receipt.current.notice, { description: destination(favorite.audience) });
+    receipt.current.id = undefined;
+  }, [favorite, reader, current]);
+  function announceChange(savedId?: string) {
+    if (receipt.current) toast.close(receipt.current.notice);
+    receipt.current = { notice: announceSavedLink(!!id), id: savedId };
   }
   const label = id ? m.favorites_saved() : m.favorites_save();
   return {
@@ -90,7 +120,8 @@ export function useBookmark(
               <AlertDialogTitle>{m.rw_personal_confirm()}</AlertDialogTitle>
               <AlertDialogDescription className="wrap-anywhere">
                 {source && <bdi className="mb-2 line-clamp-3 text-foreground">{source}</bdi>}
-                {m.rw_personal_remove_note()}
+                <span className="mb-1 block font-medium text-foreground">{destination(favorite?.audience)}</span>
+                <span>{m.rw_personal_remove_note()}</span>
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

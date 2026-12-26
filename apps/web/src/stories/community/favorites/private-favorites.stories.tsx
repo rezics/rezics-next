@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Toaster } from '@rezics/ui/shadcn/toast';
 import { useRef, useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '../../../favorites/contract';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -297,7 +298,7 @@ export const ManagePrivateNote: Story = {
     await expect(list.queryByRole('link')).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, 'unmatched');
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none());
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none({ total: entries.length }));
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
     await expect(search).toHaveFocus();
     const rows = canvas.getAllByRole('listitem');
@@ -413,16 +414,18 @@ function CollectionPicker() {
             }),
         }}
       >
-        <Button ref={trigger} onClick={() => setOpen(true)}>
-          {m.favorites_save_to()}
-        </Button>
-        <SaveDialog
-          open={open}
-          triggerRef={trigger}
-          onOpenChange={setOpen}
-          current={() => true}
-          target={{ family: 'collection', id: 'reading' }}
-        />
+        <Toaster>
+          <Button ref={trigger} onClick={() => setOpen(true)}>
+            {m.favorites_save_to()}
+          </Button>
+          <SaveDialog
+            open={open}
+            triggerRef={trigger}
+            onOpenChange={setOpen}
+            current={() => true}
+            target={{ family: 'collection', id: 'reading' }}
+          />
+        </Toaster>
       </SavedPagesContext.Provider>
     </PatternStory>
   );

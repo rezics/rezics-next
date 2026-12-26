@@ -358,6 +358,15 @@ choose, act or avoid a consequential mistake. Weigh the cost of repetition acros
 takes from primary content on a phone. Review the populated page alongside the destination. Available data,
 component slots and existing assertions carry no display requirement of their own.
 
+Check the action against its destination. An explicit **Continue reading** opens the saved text.
+A preferred default applies to an unlabelled book open. Describe an alternative honestly when a
+choice remains. Keep the return tied to the originating item. When a choice removes that item from
+the view, explain what changed without resetting the reader's filters.
+
+Keep a date with the event it describes. A reply belongs to its parent even in a time-ordered list.
+For elapsed activity use a compact age and make the exact time available. Preserve precise dates
+where the time determines a decision, such as a deadline or a publication schedule.
+
 Before adding a visible element, identify the decision it supports, what disappears if it is removed,
 the installed component that owns that decision and when the reader needs it. Compare the resting view
 with the activated view. Put editing tools behind the writing entry and occasional commands in the resource

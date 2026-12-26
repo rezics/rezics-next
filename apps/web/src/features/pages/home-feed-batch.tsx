@@ -175,6 +175,7 @@ function BatchRows({
   return items.map((item) => {
     const presentation = homeFeedItemPresentation(item, locale, reactions.origin, {
       leadWork: item === lead,
+      now: page.asOf,
       mixed: signedIn && stream === 'home',
     });
     const card: FeedItemPresentation = {

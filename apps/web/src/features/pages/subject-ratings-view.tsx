@@ -336,21 +336,9 @@ export function RatingsView({
                 subjectId={control.subjectId}
               />
             ) : supplied && displayNumber ? (
-              <div className="space-y-2">
-                <p data-slot="own-rating" className="text-2xl font-semibold tabular-nums">
-                  {displayNumber.value(supplied.own!)} / {displayNumber.max}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {m.rating_native_scale(
-                    {
-                      min: displayNumber.min,
-                      max: displayNumber.max,
-                      step: displayNumber.step,
-                    },
-                    options,
-                  )}
-                </p>
-              </div>
+              <p data-slot="own-rating" className="text-2xl font-semibold tabular-nums">
+                {displayNumber.value(supplied.own!)} / {displayNumber.max}
+              </p>
             ) : null}
           </section>
         ) : null}

@@ -1,6 +1,6 @@
 import { ArtworkProposal, ArtworkStatementPreview, ArtworkCredit } from '../../subject/artwork-editor';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
-import { useCorrectionFieldReturn } from './correction-field-return';
+import { useCorrectionFieldReturn, useCorrectionFieldTarget } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';
 import { correctionFieldId } from './correction-field-address';
 import { LANGUAGE_PROPERTY } from '../../subject/language';
@@ -582,6 +582,7 @@ function FactField({
   const artwork = property === 'schema:image' && !!selected.length;
   const inlineEdit =
     !draft && !sourceUnavailable && (!selected.length || (choice.automatic && !definition.multivalued));
+  const newField = !!fieldId && !!draft && !draft.source && !sourceUnavailable && !selected.length;
   const editButton =
     guestTarget && canEdit ? (
       <CorrectionEntry
@@ -643,36 +644,38 @@ function FactField({
               editButton
             ))}
         </div>
-        <SelectedFacts
-          property={property}
-          read={read}
-          locale={locale}
-          comparing={!!draft}
-          {...(artwork &&
-            !draft && {
-              editImage: (statement: string, index: number) =>
-                guestTarget ? (
-                  <CorrectionEntry
-                    returnTo={guestTarget(property, statement)}
-                    label={m.facts_edit_field({}, o)}
-                    className={factActionClassName}
-                  />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={factActionClassName}
-                    disabled={!canStage || busy}
-                    aria-label={[m.facts_edit_field({}, o), m.facts_selected_value({ number: index + 1 }, o)].join(
-                      ' · ',
-                    )}
-                    onClick={(event) => stage(event, statement)}
-                  >
-                    {m.library_collection_edit({}, o)}
-                  </Button>
-                ),
-            })}
-        />
+        {!newField && (
+          <SelectedFacts
+            property={property}
+            read={read}
+            locale={locale}
+            comparing={!!draft}
+            {...(artwork &&
+              !draft && {
+                editImage: (statement: string, index: number) =>
+                  guestTarget ? (
+                    <CorrectionEntry
+                      returnTo={guestTarget(property, statement)}
+                      label={m.facts_edit_field({}, o)}
+                      className={factActionClassName}
+                    />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={factActionClassName}
+                      disabled={!canStage || busy}
+                      aria-label={[m.facts_edit_field({}, o), m.facts_selected_value({ number: index + 1 }, o)].join(
+                        ' · ',
+                      )}
+                      onClick={(event) => stage(event, statement)}
+                    >
+                      {m.library_collection_edit({}, o)}
+                    </Button>
+                  ),
+              })}
+          />
+        )}
         {inlineEdit ? null : !draft ? (
           <div
             className={
@@ -782,7 +785,7 @@ function FactField({
             {!draft.result?.ok && (
               <fieldset disabled={busy || locked} className="space-y-5">
                 <StatementFields
-                  heading="h4"
+                  heading={newField ? 'parent' : 'h4'}
                   draft={draft.statement}
                   readReports={readReports}
                   current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
@@ -1117,6 +1120,24 @@ function SubjectFactsLive({
     quantity: separate ? [] : admittedGroups.quantity,
   };
   const admitted = new Set(fields);
+  const targetField = useCorrectionFieldTarget();
+  // Preserve a chosen field through draft removal and a formerly stated field through refresh.
+  // Read failures, excluded drafts and direct review links have their own presentation.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const hasPicker =
+    indexed && !onlyProperty && profile?.path !== 'identifiers' && profile?.path !== 'release' && fields.length >= 3;
+  const pinned = hasPicker
+    ? fields.filter(
+        (property) =>
+          subject?.statements[property]?.length ||
+          reviewing?.property === property ||
+          correctionFieldId(property) === targetField ||
+          drafts.some((draft) => draft.property === property),
+      )
+    : [];
+  const shown = new Set([...revealed, ...pinned]);
+  if (shown.size > revealed.size) setRevealed(shown);
+  const optional = new Set(hasPicker ? fields.filter((property) => !shown.has(property)) : []);
   const excluded = drafts.filter((draft) => !admitted.has(draft.property));
   const staleDraft = !!excluded.length;
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
@@ -1131,6 +1152,17 @@ function SubjectFactsLive({
   function discard(original: FactDraft) {
     if (!editable()) return;
     setDrafts((previous) => previous.filter((item) => item !== original || !!item.command || factLocked(item)));
+  }
+  function stage(property: string, source: string | null) {
+    if (!current || !editable() || !admitted.has(property) || staleDraft) return;
+    const draft = stageFact(current, property, source);
+    if (!draft) return;
+    draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
+    setDrafts((previous) =>
+      previous.length < factLimit && !previous.some((item) => item.property === property)
+        ? [...previous, draft]
+        : previous,
+    );
   }
   const changed = includedChanges(drafts);
   const fingerprint = changedSetFingerprint(drafts);
@@ -1413,7 +1445,31 @@ function SubjectFactsLive({
     time: m.facts_dates({}, o),
     quantity: m.facts_quantities({}, o),
   };
-  const sections = (Object.keys(groups) as (keyof typeof groups)[]).filter((group) => groups[group].length > 0);
+  const groupKeys = Object.keys(groups) as (keyof typeof groups)[];
+  const sections = groupKeys
+    .map((group) => ({
+      group,
+      members: groups[group]
+        .map((property, index) => ({ property, index }))
+        .filter(({ property }) => !optional.has(property)),
+    }))
+    .filter(({ members }) => members.length > 0);
+  const indexFields =
+    current && indexed
+      ? groupKeys.flatMap((group) =>
+          groups[group].map((property, index) => {
+            const field = pageText(current.release.properties[property]?.labels, locale);
+            return {
+              id: `${sectionId}-${group}-${index}`,
+              property,
+              label: field.text || m.subject_value_unlabelled({}, o),
+              lang: field.lang,
+            };
+          }),
+        )
+      : [];
+  const canAdd =
+    !guestTarget && !busy && !staleDraft && drafts.length < factLimit && proposalAvailability === 'allowed';
   if (!visible || !workspace.active()) return null;
   const reviewFirst = !embedded && !profile && !!reviewing;
   const editorIntro = (
@@ -1537,17 +1593,19 @@ function SubjectFactsLive({
               <SubjectFieldIndex
                 locale={locale}
                 label={m.candidate_choose_field({}, o)}
-                fields={sections.flatMap((group) =>
-                  groups[group].map((property, index) => {
-                    const field = pageText(current.release.properties[property]?.labels, locale);
-                    return {
-                      id: `${sectionId}-${group}-${index}`,
-                      property,
-                      label: field.text || m.subject_value_unlabelled({}, o),
-                      lang: field.lang,
-                    };
-                  }),
-                )}
+                fields={indexFields.filter(({ property }) => !optional.has(property))}
+              />
+            )}
+            {optional.size > 0 && (
+              <SubjectFieldIndex
+                locale={locale}
+                label={canAdd ? m.facts_add_field({}, o) : m.facts_other_fields({}, o)}
+                fields={indexFields.filter(({ property }) => optional.has(property))}
+                onChoose={(property) => {
+                  if (!lifetime.active() || !optional.has(property)) return;
+                  setRevealed((previous) => new Set([...previous, property]));
+                  if (canAdd) stage(property, null);
+                }}
               />
             )}
             <details className="min-w-0">
@@ -1612,7 +1670,7 @@ function SubjectFactsLive({
             <fieldset disabled={staleDraft} className="min-w-0 space-y-6">
               {!separate && sections.length > 1 && (
                 <nav aria-label={m.thread_inspect_sections({}, o)} className="flex flex-wrap gap-x-4 gap-y-1">
-                  {sections.map((group) => (
+                  {sections.map(({ group }) => (
                     <a
                       key={group}
                       href={`#${sectionId}-${group}`}
@@ -1623,7 +1681,7 @@ function SubjectFactsLive({
                   ))}
                 </nav>
               )}
-              {sections.map((group) => (
+              {sections.map(({ group, members }) => (
                 <section key={group} className={indexed ? 'min-w-0' : 'space-y-4'}>
                   <ContentItemHeading
                     id={`${sectionId}-${group}`}
@@ -1637,7 +1695,7 @@ function SubjectFactsLive({
                   >
                     {groupLabels[group]}
                   </ContentItemHeading>
-                  {groups[group].map((property, index) => (
+                  {members.map(({ property, index }) => (
                     <FactField
                       readReports={transport.readReports}
                       guestTarget={guestTarget}
@@ -1698,16 +1756,7 @@ function SubjectFactsLive({
                             : undefined
                           : undefined
                       }
-                      onStage={(source) => {
-                        if (!editable()) return;
-                        const draft = stageFact(current, property, source);
-                        if (!draft) return;
-                        draftLabels.current.set(
-                          property,
-                          pageText(current.release.properties[property]!.labels, locale),
-                        );
-                        setDrafts((previous) => (previous.length < factLimit ? [...previous, draft] : previous));
-                      }}
+                      onStage={(source) => stage(property, source)}
                     />
                   ))}
                 </section>

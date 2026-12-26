@@ -386,7 +386,6 @@ export const RecordedContributions: Story = {
     await contributionsReady(canvasElement);
     const locale = getLocale();
     const prefix = `/${encodeURIComponent(locale)}`;
-    const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
     const posts = contributionRows(canvasElement, 'account-posts');
     await expect(posts).toHaveLength(recording.reads.r11.body.posts.length);
     for (const [index, post] of recording.reads.r11.body.posts.entries()) {
@@ -397,9 +396,7 @@ export const RecordedContributions: Story = {
         post.thread.title || m.threads_untitled(),
       );
       await expect(row.querySelector('time')).toHaveAttribute('datetime', post.createdAt);
-      await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        dates.format(new Date(post.createdAt)),
-      );
+      await expect(row.querySelector('time')).toHaveAttribute('title');
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         post.body.doc.content[0]!.content[0]!.text,
       );
@@ -426,9 +423,7 @@ export const RecordedContributions: Story = {
       const row = reviews[index]!;
       await expect(within(row).getByText(m.rwprofileedits_read_review())).toBeVisible();
       await titleDestination(row, thread.title, `${prefix}${threadHref(thread)}`);
-      await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        dates.format(new Date(thread.firstPost.createdAt)),
-      );
+      await expect(row.querySelector('time')).toHaveAttribute('datetime', thread.firstPost.createdAt);
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         thread.firstPost.body.doc.content[0]!.content[0]!.text,
       );

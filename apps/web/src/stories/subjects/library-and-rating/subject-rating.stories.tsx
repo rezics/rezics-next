@@ -14,11 +14,8 @@ import { PageStory, PatternStory, pagePaths, pageReady } from '../../page';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BookStory } from '../../support/book-showcase-story';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
-import {
-  RatingControlView,
-  RatingRecoveryView,
-  type RatingAnswerRecovery,
-} from '../../../features/pages/rating-control';
+import { RatingControlView } from '../../../features/pages/rating-control';
+import { RatingRecoveryView, type RatingAnswerRecovery } from '../../../ratings/answer-recovery';
 import type { QuestionBoundRatingInput } from '../../../features/pages/rating-actions';
 import { RatingsView } from '../../../features/pages/subject-ratings-view';
 import { GLOBAL, type PublicFigure, type Ratings } from '../../../features/pages/subject-ratings';
@@ -375,6 +372,7 @@ function UncertainVote({
   const [original] = useState<QuestionBoundRatingInput>(() => ({
     subjectId: subject,
     units,
+    ...(units === null ? {} : { audience: 'private' }),
     idempotencyKey: '00000000-0000-4000-8000-000000000002',
     expectedReader: 'illustrative-reader',
     expectedCredential: 'illustrative-credential',
@@ -399,6 +397,7 @@ function UncertainVote({
         state={own}
         pending={reading.kind === 'loading'}
         preserveDraft={unresolved}
+        recovering={unresolved}
         failure={null}
         onSet={(value) => {
           setOwn({ ...own, units: value });
@@ -417,7 +416,9 @@ function UncertainVote({
           pending={false}
           reading={reading}
           onRetry={() => setUnresolved(false)}
-          onRead={() => setReading({ kind: 'ready', units: own.units })}
+          onRead={() =>
+            setReading({ kind: 'ready', units: own.units, ...(own.units === null ? {} : { audience: 'private' }) })
+          }
         />
       )}
     </div>
@@ -433,7 +434,7 @@ export const UncertainSave: Story = {
     const read = view.getByRole('button', { name: m.subject_rating_control_read_current() });
     await expectComfortableAction(retry);
     await expectComfortableAction(read);
-    await expect(view.getByRole('button', { name: m.subject_rating_control_save() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
     read.focus();
     await expectKeyboardFocus(read);
     await userEvent.keyboard('{Enter}');
@@ -447,14 +448,14 @@ export const UncertainClear: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expectComfortableAction(view.getByRole('button', { name: m.subject_rating_control_retry_clear() }));
-    await expect(view.getByRole('button', { name: m.subject_rating_control_clear() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.subject_rating_control_clear() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(view.getByText(m.subject_rating_control_current_clear())).toBeVisible();
     await expect(view.getByRole('button', { name: m.subject_rating_control_retry_clear() })).toBeEnabled();
   },
 };
 export const CurrentAnswerDiffers: Story = {
-  render: () => <UncertainVote initialReading={{ kind: 'ready', units: 0 }} />,
+  render: () => <UncertainVote initialReading={{ kind: 'ready', units: 0, audience: 'public' }} />,
 };
 export const CurrentAnswerUnavailable: Story = {
   render: () => <UncertainVote initialReading={{ kind: 'unavailable' }} />,

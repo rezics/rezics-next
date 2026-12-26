@@ -102,6 +102,13 @@ supply artwork. Keep inspection details separate from the name, and keep the nam
 proposal. In a mixed form, show current facts before unfilled fields. Keep any stronger edition or
 identifier ordering and never reorder a field because someone opened a draft.
 
+In the indexed facts editor, keep public statements, targeted fields and drafts in place. For three or
+more fields, offer unstated choices through [Add a field](subject-edit-layout.tsx). Search by translated
+name or property and keep the current editor mounted. A permitted choice starts a private draft.
+Otherwise reveal the row for inspection or sign-in. Keep it reachable after removing the draft.
+Preserve the dedicated release and identifier layouts and all recovery messages. See
+[Add Missing Field](../../stories/catalogue/literary-works/catalogue-literary-profile.stories.tsx).
+
 A signed-out reader can check the same published subject, current value and citations before choosing
 the usual correction action. Link that action to sign-in in its normal place. Read public evidence without
 viewer advice or a private draft. Keep scoped public visits intact. For direct edits, carry the exact field

@@ -16,7 +16,7 @@ type QuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered';
 type BoardRoute = 'with-replies' | 'threads';
 type BoardItem = { id: string } | { thread: { id: string } };
 type BoardRead = {
-  questions?: { threadId: string; status: QuestionStatus }[];
+  questions?: { threadId: string; status: QuestionStatus; answer?: ReturnType<typeof answerOf> }[];
   threads: BoardItem[];
   pinnedThreads: BoardItem[];
   next: string | null;
@@ -211,7 +211,7 @@ test('the configured publication place lists and searches public question states
     if (!sparse.next) throw new Error('The sparse thread page omitted its continuation');
     const continued = await read('with-replies', { questionStatus: 'answered', cursor: sparse.next });
     expect(ids(continued.threads)).toEqual([question.id]);
-    expect(continued.questions).toEqual([{ threadId: question.id, status: 'answered' }]);
+    expect(continued.questions).toEqual([{ threadId: question.id, status: 'answered', answer: answerOf(head) }]);
     expect(continued.next).toBeNull();
     await request(active, path('with-replies', { questionStatus: 'unaccepted', cursor: sparse.next }), 400);
 
@@ -227,7 +227,9 @@ test('the configured publication place lists and searches public question states
     });
     expect(nextHead.status, JSON.stringify(nextHead.value)).toBe(200);
     const answeredSearch = { ...search, limit: '20', questionStatus: 'answered' };
-    expect(ids((await read('threads', answeredSearch)).threads)).toEqual([question.id]);
+    const answered = await read('threads', answeredSearch);
+    expect(ids(answered.threads)).toEqual([question.id]);
+    expect(answered.questions).toEqual([{ threadId: question.id, status: 'answered', answer: answerOf(head) }]);
     beforeFinalBoard = async () => {
       await fixture.command(
         `/v1/posts/${reply.id}:restrictRevision`,

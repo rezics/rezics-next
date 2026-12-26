@@ -13,7 +13,7 @@ before its router handler runs. The navigation host can close or change size wit
 issuing a personal read.
 
 The header’s Find a setting field uses the signed-in workspace’s local list preset. It matches the current section names and a short list of translated control labels. For example,
-an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
+an avatar match points to Profile, a contrast match to Display and a cover size match to Shelf settings. Only the existing sections are searchable.
 Password and passkey terms in the localized security guidance lead to Account.
 A managed account omits personal security shortcuts. The finder never searches user data or drafts. Matching sections
 appear above the selected editor. Enter activates the first match through the same section selection as the
@@ -34,7 +34,7 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
-When the account preferences read fails, Reading and the account controls in Display share one retry deadline
+When the account preferences read fails, Reading, Shelf settings and the editor in Display share one retry deadline
 from the response's Retry-After header. Language and appearance remain available in this browser. Do not load
 the account editor separately or show defaults as current. With no valid delay the reader can retry immediately.
 Expiry only enables retry. Keep the selected panel and other drafts through the read. If retry loses focus,
@@ -42,7 +42,7 @@ return it to the failure or the recovered heading while that panel is still acti
 
 The Settings header links back to other admitted sections whose mounted editors still require a departure
 decision. These links use the existing section selection and show only labels. They never replay a save or
-expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.
+expose draft values. Shelf drafts return to Shelf settings and Collection privacy returns to Privacy.
 On phones show the admitted Profile, Public activity and Privacy destinations together above these panels.
 Use the same fragment, focus and draft rules as the rail. Keep public list choices separate from record
 defaults and per-Collection visibility. Offer one retry for an initial failed Collection read. Once a page
@@ -541,9 +541,19 @@ ID even if the row has left the window, or dismiss recovery. A new mute on the s
 ID and survives an earlier retry. Denied access or a change of owner clears recovery and retires pending
 responses. Content owns the delivery cutoff and which notification producers a conversation mute affects.
 
-## Layout defaults by type
+## Shelf defaults
 
-The existing shelf editor adds exact type-URI layouts to its versioned dirty-field draft. Global and type layout controls share the current native `shelfAdvice.supported.layouts` and parent label formatter; edit callbacks and dispatch recheck changed choices against current advice. Unsupported stored layouts remain labeled and removable, and untouched values survive unrelated valid edits. Display reads the native preference-page `shelfAdvice` on the same envelope as Reading: current viewer, shared read/update actions, stored-value catalogues, empty native defaults, 32-scope limits and the effective stored shelf. Missing, malformed or stale shelf advice is unavailable for editing; independently valid saved values stay inspectable. Native stored choices such as rating or creator stay distinct from Library execution. A bounded Library owner-index page supplies released type choices and batch-localized names; unavailable discovery never means an empty library and never erases valid global advice. Stored scopes absent from that page remain inspectable and removable, with their original URI and no invented name. Keys longer than the owner-returned preference limit cannot create an override. The merged layout map remains within the owner-returned maximum. Single-type removal sends `{ layouts: { [type]: null } }`; the existing global reset still sends `shelf: null`. Conflict reload refreshes clean fields and advice together and preserves dirty ones for review, including choices no longer admitted. Unknown outcomes keep the original payload and command key until replay and current readback resolve them. A later catalogue cannot rewrite that original. Installed account/credential ownership retires private choices, drafts, advice and late completions on replacement. The Library resolver and score currentness fence remain shared.
+Open Shelf settings at `/settings#shelf` from Library, the preferences group or the settings finder.
+Use this same destination for a pending shelf draft. Display and editor settings remain separate.
+The account preference `bookAction` selects Read, Details or Contents when opening a shelf book.
+Read is the default. Follow [the Library destination](../library/shelf-destination.ts) for named
+actions and other work types. Keep opening, layout and size next to Save. Offer per-status sort,
+columns and per-type layout under their own disclosures. Each change uses the same versioned
+shelf patch, including conflict review, reset and retry. An unrelated write preserves the choice.
+
+### Layout defaults by type
+
+The existing shelf editor adds exact type-URI layouts to its versioned dirty-field draft. Global and type layout controls share the current native `shelfAdvice.supported.layouts` and parent label formatter; edit callbacks and dispatch recheck changed choices against current advice. Unsupported stored layouts remain labeled and removable, and untouched values survive unrelated valid edits. The shelf editor reads the native preference-page `shelfAdvice` on the same envelope as Reading: current viewer, shared read/update actions, stored-value catalogues, empty native defaults, 32-scope limits and the effective stored shelf. Missing, malformed or stale shelf advice is unavailable for editing; independently valid saved values stay inspectable. Native stored choices such as rating or creator stay distinct from Library execution. A bounded Library owner-index page supplies released type choices and batch-localized names; unavailable discovery never means an empty library and never erases valid global advice. Stored scopes absent from that page remain inspectable and removable, with their original URI and no invented name. Keys longer than the owner-returned preference limit cannot create an override. The merged layout map remains within the owner-returned maximum. Single-type removal sends `{ layouts: { [type]: null } }`; the existing global reset still sends `shelf: null`. Conflict reload refreshes clean fields and advice together and preserves dirty ones for review, including choices no longer admitted. Unknown outcomes keep the original payload and command key until replay and current readback resolve them. A later catalogue cannot rewrite that original. Installed account/credential ownership retires private choices, drafts, advice and late completions on replacement. The Library resolver and score currentness fence remain shared.
 
 **Decision:** Selecting a type is a view operation; a missing saved type offers removal, while setting a new override requires that type in the current admitted choices. Open Library links omit layout overrides to show the saved result. Shelf edit/reset use shared `allowedActions.update`; reset remains the existing null patch.
 

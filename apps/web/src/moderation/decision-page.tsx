@@ -60,8 +60,8 @@ export function DecisionTime({
   const date = new Date(instant);
   return (
     <time dateTime={instant}>
-      {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(date)}{' '}
-      <span className="text-muted-foreground">({relativeTime(instant, now, locale)})</span>
+      {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(date)}
+      {date.getTime() > now && <span className="text-muted-foreground"> ({relativeTime(instant, now, locale)})</span>}
     </time>
   );
 }

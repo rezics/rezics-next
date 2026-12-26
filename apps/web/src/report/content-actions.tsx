@@ -256,6 +256,7 @@ export function ResourceMoreActions({
   commandLease,
   labels: actionLabels,
   favoriteMode,
+  favoriteSource,
   sourceIsCurrent,
   waitingForReader = false,
   canStartReport = true,
@@ -279,6 +280,8 @@ export function ResourceMoreActions({
   commandLease?: OperationLease<'report'>;
   labels?: ReportActionLabels;
   favoriteMode?: 'collection' | 'none';
+  /** The open page can supply its title for save confirmations even when it owns a separate share dialog. */
+  favoriteSource?: string | undefined;
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
   waitingForReader?: boolean;
@@ -352,6 +355,7 @@ export function ResourceMoreActions({
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       favoriteMode={favoriteMode}
+      favoriteSource={favoriteSource}
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -384,6 +388,7 @@ function ReportActionsVisit({
   commandLease,
   actionLabels,
   favoriteMode,
+  favoriteSource,
   sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -399,6 +404,7 @@ function ReportActionsVisit({
   canStartReport: boolean;
   actionLabels: ReportActionLabels | undefined;
   favoriteMode: 'collection' | 'none' | undefined;
+  favoriteSource: string | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -894,7 +900,7 @@ function ReportActionsVisit({
           target={target}
           triggerRef={copyTrigger}
           mode={favoriteMode}
-          source={contentTitle ?? shareTitle}
+          source={favoriteSource ?? contentTitle ?? shareTitle}
           current={currentOwner}
           href={canonicalHref}
           session={currentAuthority.available ? currentAuthority.session?.state : undefined}

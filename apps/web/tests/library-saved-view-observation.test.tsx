@@ -106,6 +106,7 @@ function routeDataContext() {
             data-cursor={presentation.search.cursor ?? ''}
           >
             <DisplayControls
+              inline
               locale="en"
               type={presentation.intent.type}
               state={presentation.intent.state}

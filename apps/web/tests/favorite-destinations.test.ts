@@ -75,6 +75,34 @@ test('Add to collection uses one native owner page, includes every visibility an
   });
 });
 
+test('subject picker only discloses a positive duplicate from an exact, ready owner preview', async () => {
+  const subjectId = '0193d100-0000-7000-8000-000000000101';
+  const preview = {
+    ...owned,
+    visibility: 'private',
+    previewStatus: 'ready',
+    previewMembers: [{ subjectId, subject: { id: subjectId } }],
+  };
+  const { client, reads } = native(() =>
+    Response.json({
+      collections: [
+        { ...preview, id: 'existing' },
+        { ...preview, id: 'pending', previewStatus: 'pending' },
+        { ...preview, id: 'hidden', previewMembers: [{ subjectId, subject: null }] },
+      ],
+      next: null,
+    }),
+  );
+  const result = await loadSaveDestinationPage(client, request, session(), 'owner', undefined, subjectId);
+  expect(reads).toHaveLength(1);
+  expect(new URL(reads[0]!.url).searchParams.get('preview')).toBe('3');
+  expect(result.state === 'loaded' && result.destinations).toEqual([
+    { id: 'existing', title: owned.title, visibility: 'private', included: true },
+    { id: 'pending', title: owned.title, visibility: 'private' },
+    { id: 'hidden', title: owned.title, visibility: 'private' },
+  ]);
+});
+
 test('filtered pages keep their continuation, expired cursors restart and a changed reader receives no data', async () => {
   const { client, reads } = native(() =>
     Response.json({ collections: [{ ...owned, id: 'dynamic', membershipKind: 'dynamic' }], next: 'later' }),

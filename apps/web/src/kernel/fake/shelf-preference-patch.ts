@@ -30,6 +30,8 @@ export function mergeStoryShelf(current: ShelfPreferences, patch: ShelfPreferenc
     }
     next.sorts = sorts;
   }
+  if (patch.bookAction === null) delete next.bookAction;
+  else if (patch.bookAction !== undefined) next.bookAction = patch.bookAction;
   if (patch.gridSize === null) delete next.gridSize;
   else if (patch.gridSize !== undefined) next.gridSize = patch.gridSize;
   if (patch.tableColumns === null) delete next.tableColumns;

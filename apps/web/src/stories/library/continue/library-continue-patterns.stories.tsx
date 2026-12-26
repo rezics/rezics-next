@@ -66,7 +66,7 @@ export const FractionProgress: Story = {
     const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
     const panel = await within(canvasElement.ownerDocument.body).findByRole(sheet ? 'dialog' : 'menu', { name });
     const subject = await within(panel).findByRole(sheet ? 'link' : 'menuitem', {
-      name: m.home_continue_open_subject(),
+      name: m.library_menu_open(),
     });
     await waitFor(() => expect(subject).toBeVisible());
     await expect(subject).toHaveAttribute(

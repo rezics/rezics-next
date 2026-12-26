@@ -1214,7 +1214,14 @@ export function MediaImportPollSchema() {
   );
 }
 const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
-const boardQuestion = t.Object({ threadId: ContentIdSchema, status: boardQuestionStatus }, closed);
+const boardQuestion = t.Object(
+  {
+    threadId: ContentIdSchema,
+    status: boardQuestionStatus,
+    answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
+  },
+  closed,
+);
 
 export const BoardThreadsQuerySchema = t.Object(
   {

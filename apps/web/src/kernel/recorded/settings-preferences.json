@@ -39,6 +39,7 @@
       "sortFields": ["last_activity", "added", "finished", "title", "rating", "release_date", "progress"],
       "sortDirections": ["asc", "desc"],
       "gridSizes": ["small", "medium", "large"],
+      "bookActions": ["read", "details", "contents"],
       "tableColumns": [
         "cover",
         "title",

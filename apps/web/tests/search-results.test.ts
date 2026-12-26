@@ -27,6 +27,7 @@ test('same-title results keep their own Subject route and only the disclosed des
     renderToStaticMarkup(
       createElement(ResultList, {
         hits: [kokoro, { id: otherId, type: book, labels: kokoro.labels }],
+        scopeType: book,
         locale: 'ja',
         hitTypes: { [book]: { ja: '本' } },
         yearProperties: [],
@@ -70,14 +71,20 @@ test('complete result rows separate metadata from the passive description and re
       score: 7.5,
     },
   };
-  const html = renderToStaticMarkup(
-    createElement(ResultList, {
-      hits: [hit],
-      locale: 'en',
-      hitTypes: { [book]: { en: 'Book' } },
-      yearProperties: [published],
-    }),
-  );
+  const render = (scopeType?: string) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits: [hit],
+        scopeType,
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' } },
+        yearProperties: [published],
+      }),
+    );
+  const scoped = renderedDocument(render(book)).querySelector('[data-content-item-slot="metadata"]')!;
+  expect(scoped.textContent).not.toContain('Book');
+  expect(scoped.textContent).toContain('1914');
+  const html = render();
   const document = renderedDocument(html);
   const row = document.querySelector('ul > li')!;
   const title = row.querySelector<HTMLAnchorElement>('h2 a[href]')!;

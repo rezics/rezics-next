@@ -8,6 +8,8 @@ type AddressProps = {
 
 function fieldLabel(field: ShelfAddressField): string {
   switch (field) {
+    case 'titleContains':
+      return m.library_title_contains();
     case 'titlePrefix':
       return m.library_title_prefix();
     case 'type':

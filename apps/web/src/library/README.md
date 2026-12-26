@@ -53,6 +53,19 @@ editing. If it changed or disappeared, refresh the list without recreating the L
 to the same history entry and live reader restores the current page and selected row after a fresh
 read. Retain at most 20 previous cursors in memory. A fresh visit starts on the first page.
 
+## Opening a book
+
+A personal shelf book opens through [the saved preference](../settings/README.md#shelf-defaults),
+including in a label shelf. By default the [reader](../books/reader/README.md#chapter-contents-and-publication-selection)
+tries the saved chapter first. The other choices open the overview or locate Contents. Keep non-books
+on the work page. A named action such as **Continue reading**, **Contents** or **Details** always
+follows its own destination. Open a manual progress record at its measures. Never turn a count into
+a chapter address. Loading a shelf makes no per-work requests for a reading position.
+
+For a same-tab reading intent, retain a return only across the immediate history replacement with
+the same work’s reader. Check the reader, locale and original shelf entry again when going back.
+Preserve filters and focus the activating book if it remains available.
+
 ## Manage one Subject’s status
 
 On a work page, choose the shelf state directly, including playing and watching. Start with
@@ -84,9 +97,13 @@ title, saved status and available update time. Selecting a new status here creat
 commits it against the displayed revision and incarnation. A changed account, Subject or access retires old
 controls. An uncertain write can retry only its original request.
 
-The shelf row menu can change a confirmed private status immediately. For a public or unknown audience,
-open the row's status management page to read the record and review the audience before saving. Shelf
-selection review shows the audience beside each known status. Bulk status changes preserve each audience.
+Use the shelf's State filter to change the list. The status on a row applies only to that work.
+A confirmed private status offers immediate choices and a link to the full editor. Keep those actions
+together in the same submenu when opening an item from the cover. A public or unknown
+audience opens that editor for review before saving. When a successful change moves an entry out of a
+filtered list, keep the filter, name the work and explain its new status. Keep a conflict or unanswered
+write on the row for recovery. Selection review shows the audience beside each known status. Bulk
+status changes preserve each audience.
 
 [Status history](../../../../docs/library-entry-state-history.md#web-receiving) and other actions belong here.
 Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
@@ -291,8 +308,9 @@ extra reads, lookup, refill or enrichment authority.
 
 ## Saved hosted Book chapters
 
-The unfiltered first shelf page previews the three newest saved chapters. Stack them on phones so a reader
-can compare books with the same chapter title. The heading links to Continue for multiple chapters or a
+The unfiltered first shelf page reads up to three recent saves. Below 48rem of section width, show the
+most recent readable one or the original work on a live return. Keep an unavailable notice when none
+can open. Wider shelves show all three together. The heading links to Continue for multiple chapters or a
 continuation, including a sparse first page. Omit an exhausted empty preview unless a deliberate retry needs
 feedback. Continue owns full paging. Neither requires tracked entries or a progress session. Lead with the
 current work title and show the saved chapter and language beneath it. If a work title is missing, show the
@@ -329,8 +347,8 @@ focus returns to the same action if available or to the first enabled action. Un
 stale reads focus the newest-page action. Pointer activation leaves natural browser focus. Moving focus away or
 replacing the reader, authorization, locale or route visit cancels the pending handoff.
 
-Available metadata supplies chapter titles. Show the local save time in Continue and for missing work labels
-in the preview. The timestamp identifies a save, never a publication date or the current release. Only a separate
+Available metadata supplies chapter titles. Show a compact save age in Continue, with the exact timestamp
+available for inspection. The timestamp identifies a save, never a publication date or the current release. Only a separate
 current publication observation can establish a different release. Withheld rows cross the BFF boundary as an unavailable indicator
 alone, without an identity, timestamp, title, address or open action. Available links use the hosted reader's
 public `hostedBookHref` with the exact saved Subject,
@@ -419,7 +437,9 @@ record visibility destinations for the current state to that menu. On an empty u
 links appear beside Browse instead. Use the same registered preview operations for both placements.
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
-its own field. Label drafts keep their navigation guard. The shelf supports title ordering only.
+its own field. Label drafts keep their navigation guard. Tracked entries use the
+[private title lookup](../../../../docs/library-and-collections.md#personal-shelf-ordering) in the
+same header. The expanded field shows the matching rule and the all-pages scope.
 After deleting a label, focus the single Undo form above the directory rows. While focused it stays below
 the shell header, keeping the current rows in place. Moving focus releases it. Keep the form available through
 scrolling, closing another dialog and paging. Only a newer confirmed deletion with a receipt replaces it.
@@ -450,20 +470,27 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Keep sort beside the tracked heading. Group display and selection beside the filters when they fit and
-let them wrap together on a phone. Sort details and grid size expand in place. An unsupported filter can
-explain its save limit on request without displacing the clear action. Select entries reveals individual
-checks and the page selection action. In the grid checks sit on covers so they stay reachable above the
-selection bar. Entering this mode alone selects nothing. Retained cross-page targets keep their checks and review
-actions available. Clearing the selection also ends selection mode.
+Keep sorting and **View options** beside the tracked heading. The same popover or phone sheet holds
+layout, grid size or table columns, links to defaults and details about how the current view was chosen.
+Keep the current filters and their clear actions visible beside selection and paging when space permits.
+An unsupported filter explains its save limit on request. **Select entries** reveals individual checks and
+the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
+their checks and review actions available. Clearing the selection also ends selection mode.
+
+The phone grid shows four, three or two covers across for small, medium or large. Fit wider grids to
+the available shelf width, including when a sidebar changes it. Allow two lines for titles and preserve
+the full name on the link. Put the entry menu at the bottom corner of the image and selection at the
+opposite corner. Keep the primary link independent of both controls. The grid and list offer **Shelf
+record** from the entry menu. On a phone the list leaves dates to that record.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
 **Browse** action alongside imports admitted for their registered preview operations. Browse opens the public
 Encyclopedia at `/{locale}/catalogue` with works to open immediately. Continue and saved chapters keep their
-independent destinations. Every successful empty page omits sorting and display controls. Without a confirmed
-zero, an exhausted, unfiltered first page describes only that page and keeps its shelf filters, Browse and
-admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
+independent destinations. When either already has content, keep the explanation under the tracked
+heading brief and keep one set of Browse and import actions. Every successful empty page omits sorting
+and display controls. Without a confirmed zero, an exhausted, unfiltered first page describes only that
+page and keeps its shelf filters, Browse and admitted imports. Filtered views keep their clear actions. A later empty page keeps its return to the first
 page and any supplied continuation.
 
 When an unfiltered first page has exactly one work, no continuation and a matching total of one, collect
@@ -501,7 +528,8 @@ A shelf row omits absent progress, unknown type and missing personal scores. Kee
 numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
 identifies unavailable unit meaning and omits the visual share.
 Apply the same rule to the compact session preview and entry details. Details show the received state,
-progress and available Work and Progress actions before work context and dates. A long title scrolls with
+progress and available Work and Progress actions before any supplied work context and dates. Show the
+exact amount once. A supplied locator can stand alone without a numeric position. A long title scrolls with
 the record, leaving Close in reach. Closing or pressing Escape returns focus to the current opener.
 Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
 tracked entries, an independent active session, both sources together, first use and separate recovery
@@ -530,9 +558,10 @@ reader hides status and activity. Column changes preserve the current order, win
 starts a fresh window and returns keyboard focus to the activated header so the reader can reverse the order.
 
 Keep complete dates aligned in wide tables. A dash in the finish column means no recorded finish and carries
-that explanation for assistive technology. Narrow rows put labelled dates beneath the work. Progress keeps
-the supplied precision and unit information. A label shelf groups status and progress under its status choice
-and shows the type column only when type names are supplied. It offers no date order.
+that explanation for assistive technology. Narrow tables use the shelf sort control and show the date
+for the current order, or last activity for a different order. Keep all explicitly chosen date columns
+and make the complete record available in Details. Progress keeps the supplied precision and unit information.
+A label shelf groups status and progress under its status choice and shows the type column only when type names are supplied. It offers no date order.
 The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with separate
 interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
 

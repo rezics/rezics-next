@@ -102,7 +102,8 @@ Keep the server order of newest creation first, with ties by post ID. Save time 
 Register the private list search in the header only for an admitted inventory with rows. Use the local finder
 when the shell has no mounted list search. Both match words against titles and destination names only on the
 current account page. Neither reads bodies or browser copies. Queries stay out of storage, the address
-and the network. Page navigation stays available even when nothing matches. Enter focuses the first inspectable match. Escape restores the committed header
+and the network. A miss keeps the term, names the fields and reports the number of drafts on
+this page. Page navigation stays available. Enter focuses the first inspectable match. Escape restores the committed header
 query or clears the local finder. Inspection retains the query for the return to its opener. Replacing
 the page or retiring the visit drops it. **Open in Studio** also gives the current browser session one
 in-memory return to this exact history entry. Back requests fresh metadata for the same bounded

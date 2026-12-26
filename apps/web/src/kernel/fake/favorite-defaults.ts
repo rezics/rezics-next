@@ -24,12 +24,8 @@ export function prepareFavoriteChoices(threadId?: string, existing = false, reso
   page = resource;
   discussion = threadId;
   const current = new Map<string, Bookmark>();
-  if (existing) {
-    const entry: Bookmark = { id: crypto.randomUUID(), audience: 'public' };
-    current.set('', entry);
-    notes.set(entry, 'Compare the two translations.');
-  }
   entries = current;
+  if (existing) savePublicLinkElsewhere();
   return () => {
     if (entries === current) {
       entries = undefined;
@@ -41,6 +37,13 @@ export function prepareFavoriteChoices(threadId?: string, existing = false, reso
 export function savedDiscussionEntries(threadId: string) {
   if (discussion !== threadId || !entries) return;
   return [...entries].map(([key, copy]) => [key, { ...copy, note: notes.get(copy) ?? null }] as const);
+}
+
+export function savePublicLinkElsewhere() {
+  if (!entries || entries.has('')) throw new Error('Expected an unsaved page');
+  const entry: Bookmark = { id: crypto.randomUUID(), audience: 'public' };
+  entries.set('', entry);
+  notes.set(entry, 'Compare the two translations.');
 }
 
 export function savedAudience() {
@@ -60,10 +63,15 @@ export const routes: FakeRoute[] = [
     path: '/v1/collections',
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
+      const preview =
+        !discussion &&
+        page.family === 'subject' &&
+        query.get('ownerManagement') === 'true' &&
+        query.get('preview') === '3';
       if (
         !entries ||
         !request.headers.has('authorization') ||
-        query.has('ownerManagement') ||
+        (query.has('ownerManagement') && !preview) ||
         query.get('curatorAccountId') !== storyAccountId()
       )
         return;
@@ -71,9 +79,16 @@ export const routes: FakeRoute[] = [
       const start = query.get('cursor') === 'winter' ? 20 : 0;
       return {
         status: 200,
+        ...(preview ? { ownerManagement: 'owner', ownerAccountId: storyAccountId() } : {}),
         next: rows.length > start + 20 ? 'winter' : null,
         collections: rows.slice(start, start + 20).map((row) => ({
           ...row,
+          ...(preview
+            ? {
+                previewStatus: 'ready',
+                previewMembers: row.visibility === 'public' ? [{ target: book, subjectId: subject.id, subject }] : [],
+              }
+            : {}),
           membershipKind: 'curated',
           curatorAccountId: storyAccountId(),
           curator: { ...row.curator, id: storyAccountId() },

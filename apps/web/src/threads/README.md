@@ -252,28 +252,31 @@ or account coordinates. A visitor can share the public conversation they are rea
 
 Build the byline from this window’s public authors. Never carry identity details over from a private notice.
 Keep the portrait, name and visible handle together in one profile link when a valid handle is available.
-`Byline` keeps the name to one line and reserves room for the timestamp and adjacent actions. Show the handle
-when it is the only label or distinguishes namesakes. The same profile link reveals the full identity on
-hover or focus. Compare the [long name](https://storybook.rezics.com/?path=/story/patterns-community-byline-interface--long-name)
+Let long names wrap. Show the handle when it is the only label or distinguishes namesakes.
+Keep delegated authorship and a compact elapsed age with every post, including nested replies on the same day.
+A reader arriving midway can inspect the age for its precise UTC timestamp. Keep historical revision and
+moderation dates in their original context. Compare the [long name](https://storybook.rezics.com/?path=/story/patterns-community-byline-interface--long-name)
 with the byline in a nested phone reply. Use
 `AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
 keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
 
 The [profile card](https://storybook.rezics.com/?path=/story/community-profiles-profile-card--complete)
-opens on deliberate hover or keyboard focus. Keep the profile link as the direct touch destination.
+opens on deliberate hover or keyboard focus. In a conversation the first tap on a name with a
+Follow action opens the card. Its name and a second tap on the byline both go to the profile.
+Other profile links open directly.
 Show the complete name and handle immediately. A public profile read can add a three-line biography,
 verification and published artwork from the same account’s Subject. A failed read leaves the link usable.
 Tab enters the available controls. Escape returns to the link.
 
-Follow from the byline or preview opens a dialog for the selected handle. Opening it starts a fresh target lookup.
+Keep Follow in the profile card at each reply, including deep links. It opens a dialog for the selected handle. Opening it starts a fresh target lookup.
 Keep lookup and follow failures with that author. A fresh public lookup must match
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.
 
 Show visitors the same Save control as members on the opening and each reply. Name the page position,
 disclosed author and discussion in the picker and account prompt. After sign-in, return to the exact post
-without saving on the visitor’s behalf. Reader tools target the discussion. Keep one direct Save for a
-reply, outside More.
+without saving on the visitor’s behalf. Reader tools target the discussion. Keep Save and Share
+directly on the opening. Replies group those actions in More, beside the vote and Reply controls.
 
 Save toggles a private bookmark. Discussion controls target the discussion ID. The opening post and each
 reply use their own post IDs. Read the current state in bounded batches and use an individual read if needed.
@@ -287,6 +290,11 @@ A question can belong to a place without answer selection. Only the configured p
 observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
 to explicit questions at any place, with or without text or an answer status. The native reader applies
 this before paging. Selecting an answer status alone retains all qualifying discussions.
+
+Mixed results keep the status. When the reader selects Answered, offer a separate link from each
+question to its publicly admitted exact answer revision. Keep the title link to the discussion.
+The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
+If access changes before arrival, the exact reader can withhold that version without exposing a replacement.
 
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title
 shares a line with row actions. Give the author, date and excerpt the full width. Show the number of

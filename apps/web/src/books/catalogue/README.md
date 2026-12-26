@@ -11,23 +11,30 @@ unavailable descriptors remain visible without an actionable catalogue or shelf 
 reload the same three choices. Supplied labels retain their language. Short localized cues distinguish a work from its series and editions. A missing or technical label
 falls back to the localized display name for the type.
 
-Search comes first. Each ready type has one Browse link spanning the row. The supplied name keeps its own language inside the localized action.
+A visitor can open a work directly from the cover, title or author area. Back restores focus to that same
+link if it is still present. Each ready type has one Browse link spanning the row. The supplied name
+keeps its own language inside the localized action.
 Guests get one Library link that explains sign-in. While session status is unknown the link uses the
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
 is available.
 
 When the Book descriptor is ready, signed-in readers can also
 [choose interests and open topic feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
-The shared Feed reader owns those private suggestions. It loads after the public entry and makes
-no catalogue requests for readers without selected interests.
+The shared Feed reader owns those private suggestions. It loads after the public entry and only
+requests a topic feed for selected interests.
 
 ## Discovery and reading
 
-The installed discovery seam is the canonical Search address. Browse uses `discoverySearchHref`; the search form
-submits `q` and the selected released `type` to the same localized Search route. No query parsing, result fetching,
-filtering, sorting or pagination is implemented here. Search owns admission, its bounded native page, exact failed
-page retry, explicit restart, sparse continuation, result rendering and its existing destination-return lifetime.
-The entry does not imply that an available definition makes Search's production source ready.
+When the Book descriptor is ready and the field is empty, the public entry requests Search's first
+preview window for the exact Book type. It shows up to three works in the supplied order. Each needs a
+matching public creative work summary and a readable title. The card uses the returned cover and author
+facts, with the usual cover fallback. Omitted, unavailable or empty results leave the type links and ISBN
+lookup usable. Changing type, entering text or following an ISBN address removes the preview.
+
+Browse uses `discoverySearchHref`. The search form submits `q` and the selected released `type` to
+the same localized Search route. Search owns admission, ranking, disclosure, paging, recovery and
+destination return. The applied type already names an exact list. Individual results keep the type for
+a mixed list, a different type or a repeated title.
 
 The header has one **Title or ISBN** field. For titles the chip shows the selected type. The expanded
 header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
@@ -113,9 +120,10 @@ union of private rows.
 
 ## Capability and integration boundaries
 
-The initial entry performs three finite definition metadata reads in parallel. An ISBN submission or return
-bookmark adds one bounded native lookup. Following a destination uses its installed Search or Library application
-and transport. The entry keeps no private payloads and makes no background catalogue requests.
+The initial entry performs three finite definition metadata reads in parallel. A public preview adds one
+bounded Search request with no private state, facet batch, per-work requests or continuation. An ISBN
+submission or return bookmark uses a bounded native lookup. Following a destination uses its installed
+Search, Subject or Library application and transport.
 Source readiness, native search/facet execution and private Library capabilities remain their owners' decisions.
 
 Route-tree and Paraglide message generation belong to integration; source declarations are provided without generated

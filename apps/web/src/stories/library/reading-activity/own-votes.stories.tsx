@@ -23,6 +23,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 type Mode =
   | 'rich'
   | 'uncertain-current'
+  | 'uncertain-audience'
   | 'ready'
   | 'empty'
   | 'sparse'
@@ -177,7 +178,10 @@ function StoryScreen() {
   const commandCount = useRef(0);
   const execute = async ({ data }: { data: OwnVoteIntent }) => {
     commandCount.current += 1;
-    if (mode === 'uncertain' || (mode === 'uncertain-current' && commandCount.current === 1))
+    if (
+      mode === 'uncertain' ||
+      ((mode === 'uncertain-current' || mode === 'uncertain-audience') && commandCount.current === 1)
+    )
       return { kind: 'uncertain' as const };
     return data.method === 'DELETE'
       ? { kind: 'acknowledged' as const, readback: { kind: 'cleared' as const } }
@@ -195,13 +199,15 @@ function StoryScreen() {
   const review = async ({ data }: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }): Promise<OwnVoteReadback> =>
     mode === 'uncertain'
       ? { kind: 'unavailable' }
-      : {
-          kind: 'current',
-          audience: data.intent.body?.audience ?? 'private',
-          units: data.intent.body?.units ?? 0,
-          revision: (data.intent.body?.expectedRevision ?? 4) + 1,
-          at: '2026-11-01T10:00:00.000Z',
-        };
+      : mode === 'uncertain-audience'
+        ? { kind: 'current', ...entry(targetA, questionA).own }
+        : {
+            kind: 'current',
+            audience: data.intent.body?.audience ?? 'private',
+            units: data.intent.body?.units ?? 0,
+            revision: (data.intent.body?.expectedRevision ?? 4) + 1,
+            at: '2026-11-01T10:00:00.000Z',
+          };
   return (
     <>
       {mode === 'advice-replaced' ? (
@@ -409,8 +415,11 @@ export const UncertainCommand: StoryType = {
     await userEvent.clear(await canvas.findByRole('spinbutton'));
     await userEvent.type(await canvas.findByRole('spinbutton'), '2');
     await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_save() }));
-    await expect(await canvas.findByText(m.library_my_ratings_uncertain_text())).toBeVisible();
-    await expect(await canvas.findByRole('button', { name: m.library_my_ratings_retry_original() })).toBeEnabled();
+    await expect(await canvas.findByText(m.subject_rating_control_uncertain())).toBeVisible();
+    const request = canvasElement.querySelector('[data-slot="rating-original-request"]');
+    await expect(request).toHaveTextContent(m.subject_rating_control_original_save({ score: '2', max: '20' }));
+    await expect(request).toHaveTextContent(m.library_visibility_private());
+    await expect(await canvas.findByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
 };
 
@@ -482,9 +491,34 @@ export const UncertainMatchingCurrentRead: StoryType = {
     await userEvent.clear(canvas.getByRole('spinbutton'));
     await userEvent.type(canvas.getByRole('spinbutton'), '2');
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_review_original() }));
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_my_ratings_review_current({ value: '2' }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_rating_control_read_current() }));
+    await expect(canvasElement.querySelector('[data-slot="rating-current-answer"]')).toHaveTextContent(
+      m.subject_rating_control_current_save({ score: '2', max: '20' }),
+    );
+    await expect(canvas.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(canvas.queryByText(m.library_my_ratings_saved())).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.library_my_ratings_retry_original() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
+  },
+};
+
+/** A visibility-only save still differs from a matching score. */
+export const UncertainPublicZero: StoryType = {
+  render: () => <Story mode="uncertain-audience" />,
+  play: async ({ canvasElement }) => {
+    const canvas = await inspectFirst(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
+    await userEvent.click(canvas.getByRole('combobox', { name: m.rating_visibility() }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.library_visibility_public() }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_rating_control_save_public() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_rating_control_read_current() }));
+    const request = canvasElement.querySelector('[data-slot="rating-original-request"]');
+    const current = canvasElement.querySelector('[data-slot="rating-current-answer"]');
+    await expect(request).toHaveTextContent(m.subject_rating_control_original_save({ score: '0', max: '20' }));
+    await expect(request).toHaveTextContent(m.library_visibility_public());
+    await expect(current).toHaveTextContent(m.subject_rating_control_current_save({ score: '0', max: '20' }));
+    await expect(current).toHaveTextContent(m.library_visibility_private());
+    await expect(canvas.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
 };

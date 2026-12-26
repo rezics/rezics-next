@@ -1527,7 +1527,7 @@ function BoundOwnDraftsPage({
           ) : null}
           {page.index.rows.length > 0 && rows.length === 0 ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
-              {m.rwdraftfind_no_match({}, { locale })}
+              {m.rwdraftfind_no_match({ total: page.index.rows.length }, { locale })}
             </p>
           ) : null}
           {rows.length > 1 ? <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p> : null}

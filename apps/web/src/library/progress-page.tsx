@@ -2076,7 +2076,7 @@ function SessionRow({
       ? [
           {
             type: 'link' as const,
-            label: m.library_progress_open_subject(),
+            label: m.library_menu_open(),
             href: subjectHref(
               {
                 id: session.subject.id,

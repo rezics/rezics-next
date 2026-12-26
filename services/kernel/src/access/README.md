@@ -3588,6 +3588,8 @@ records. Each record has its own revision and uses dedicated application permiss
   - `sorts`: map from a tab (`in_progress`, `planned`, `completed`, `paused`, `dropped`, `all`) to
     `{ "field", "direction" }`. `field` is one of `last_activity`, `added`, `finished`, `title`, `rating`,
     `release_date`, `progress`; `direction` is `asc` or `desc`. A stored entry always has both.
+  - `bookAction` controls opening a book from the personal shelf. `read` (the default) resolves an available
+    reading location, `details` opens the work and `contents` opens its chapter list. Explicit actions keep their own destinations.
   - `gridSize`: `small`, `medium` or `large`.
   - `tableColumns`: an ordered list of 1 to 11 distinct keys from `cover`, `title`, `creator`, `type`, `status`,
     `progress`, `rating`, `added`, `started`, `finished`, `last_activity`.
@@ -3650,7 +3652,7 @@ records. Each record has its own revision and uses dedicated application permiss
 - `page` projects each notification kind's optional, default and enabled states and its available edit
   and reset actions in memory. Their `expectedVersion` equals `page.version`.
 - `reading` supplies supported choices, confirmed values and the defaults above.
-- `shelfAdvice` covers layouts, tabs, sorts, directions, grid sizes, columns, the scope pattern
+- `shelfAdvice` covers layouts, tabs, sorts, directions, grid sizes, book actions, columns, the scope pattern
   and limits (`maxLayouts` 32, `scopeMaxLength` 256). Its `effective` value is the stored shelf.
   Missing overrides inherit. Both `defaults` and a new or reset shelf are `{}`. Library may implement
   only part of the catalogue.
@@ -3699,11 +3701,11 @@ and envelope projection. Whole-call PATCH costs include update preparation/check
 read/update advice; none of those operands is replaced by the one-row storage subtotal. Failures and bounded
 retries repeat their reached work under the original deadline.
 A write touches one preference row and the command envelope's receipt, with constant rows and statements.
-The in-memory merge covers at most 32 + 6 + 2 shelf entries, bounded editor settings, one bounded sidebar
+The in-memory merge covers at most 32 + 6 + 3 shelf entries, bounded editor settings, one bounded sidebar
 layout and 32 notification kinds. Authentication and native authorization retain their existing bounds.
 A bounded retry reuses the original idempotency key after current authorization. Historical receipts
 acknowledge the original command. `test/access/growth-preferences.test.ts` grows accounts with stored
-preferences, each holding a maximal shelf (32 layouts with 256-character keys, all six sorts, `gridSize` and 11
+preferences, each holding a maximal shelf (32 layouts with 256-character keys, all six sorts, `gridSize`, `bookAction` and 11
 columns) and every optional notification kind overridden, at scales 256, 1024 and 4096 (16 accounts per scale unit,
 to avoid tiny-table scans) using the shared harness and default warmups, for both the read and setting a maximal
 shelf and all optional notifications.

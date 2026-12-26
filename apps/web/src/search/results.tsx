@@ -106,6 +106,8 @@ export function listRatio(hits: readonly SubjectHit[]): CoverRatio {
 }
 
 type ResultPresentation = {
+  /** Only a named, currently applied type may replace a repeated row label. */
+  scopeType?: string | undefined;
   librarySignedIn?: boolean | undefined;
   locale: string;
   hitTypes: Record<string, Record<string, string>>;
@@ -215,6 +217,7 @@ export function ResultRow({
   as = 'li',
   repeatedTitles,
   librarySignedIn,
+  scopeType,
   entry,
   hit,
   details,
@@ -245,10 +248,11 @@ export function ResultRow({
   const date = dateFact?.date;
   const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
   const distinguish = repeatedTitles?.has(title) && Boolean(typeName.text || date);
+  const rowType = !distinguish && scopeType === hit.type ? { text: '' } : typeName;
   const identity = (
     <SubjectMeta
       className="min-w-0"
-      type={typeName}
+      type={rowType}
       year={date?.year}
       date={date}
       dateLabel={dateLabel}
@@ -340,7 +344,7 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        (!distinguish && (typeName.text || date !== undefined)) || details || aliases?.length || facts.length > 0 ? (
+        (!distinguish && (rowType.text || date !== undefined)) || details || aliases?.length || facts.length > 0 ? (
           <>
             <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
               {!distinguish && identity}
