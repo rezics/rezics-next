@@ -832,9 +832,16 @@ includes its connection checkout; `access_prepare`, `gate_wait`, `transaction_po
 are summed and retries counted. No request body is logged. Success adds no log, database statement or row;
 recording costs constant space and O(phases + retries) clock reads, with retries bounded by the deadline.
 
-When the HTTP contract changes, regenerate both `contracts/openapi.json` with `bun run openapi` and the client
-declarations with `bun run client` while the development database is up. Tests fail while either generated contract is
-stale.
+After an HTTP contract change, run
+`bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-openapi`
+from the repository root. This [generation pass](scripts/README.md#typecheck-phases) produces the SDK,
+OpenAPI and action manifest from the same source and disposable database.
+
+The [operation catalogue](../../packages/operations/README.md) validates the mounted declarations together.
+Optional deployments declare `x-requires-mount` on the operation. Deployment availability and
+authorization are independent. Resolve local response references through `components.responses`.
+Full, index and exact-operation documents factor identical problems after viewer filtering.
+A document includes only the schema dependencies of its selected operations.
 
 Register AIP-136 custom methods with `customMethod(resourcePath, verb)` from `src/http/custom-method.ts`, then use
 that path with `.post(...)`. The resource path must not end in `/` and the verb must match `^[a-z][A-Za-z0-9]*$`

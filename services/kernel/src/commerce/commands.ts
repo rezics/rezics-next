@@ -1146,7 +1146,7 @@ export function createCommerceCommands(config: {
   }
   // The trusted internal apply port is restricted to one recorded order/Session/intent.
   // Buyer attribution names its receipt owner, not an AccountActor or an Access grant.
-  // Omitting legacy command basis deliberately retains null service attribution.
+  // The buyer supplies only the receipt namespace for this maintenance command.
   async function buyerBenefits(tx: CommandTransaction, accountId: string): Promise<boolean> {
     try {
       await shareAccount(tx, accountId);

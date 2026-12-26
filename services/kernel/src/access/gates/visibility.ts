@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { remaining } from '../deadline.ts';
 import {
   compileExposureCatalogue,
+  exposureGroups,
+  parseExposureDeclaration,
   decideExposure,
   type ExposureCatalogue,
   type ExposureOperation,
@@ -42,6 +44,15 @@ export function classifyExposureRoutes(routes: readonly MountedRoute[]): readonl
     const fixedResourceId = exposure.kind === 'gate' && detail ? fixedGlobalResourceId(detail, route) : undefined;
     const operationId = detail?.operationId;
     if (typeof operationId !== 'string') throw new Error(`${route.method} ${route.path}: routes declare operationId`);
+    const requirements = detail?.['x-required-exposures'];
+    const requiredActions = detail?.['x-required-actions'];
+    const requiredGroups = Array.isArray(requirements)
+      ? requirements.map((token) => {
+          const required = parseExposureDeclaration(token);
+          if (required.kind !== 'gate') throw new Error(`${operationId}: expected gate requirement`);
+          return required.group;
+        })
+      : undefined;
     operations.push(
       Object.freeze({
         method: route.method.toUpperCase(),
@@ -49,6 +60,8 @@ export function classifyExposureRoutes(routes: readonly MountedRoute[]): readonl
         operationId,
         action: actionLabelOfMountedRoute(route),
         exposure,
+        ...(requiredGroups && { requiredGroups: Object.freeze(requiredGroups) }),
+        ...(Array.isArray(requiredActions) && { requiredActions: Object.freeze([...requiredActions]) }),
         ...(fixedResourceId === undefined ? {} : { fixedGlobalResourceId: fixedResourceId }),
       }),
     );
@@ -122,15 +135,21 @@ async function checkFixedGlobalActions(
 }
 
 /** Read openings and ask admission's formula once per closed group with an in-scope operation. */
+function scoped(actor: Actor, operation: ExposureOperation, group: string): boolean {
+  return (operation.requiredActions ?? [operation.action]).every((action) =>
+    exposureClientScope(actor, group, action, operation.operationId),
+  );
+}
+
 async function discover(input: DiscoveryInput): Promise<readonly ExposureOperation[]> {
   const catalogue = mountedExposureCatalogue(input.routes);
   const operations = catalogue.operations;
   const scopedActions = new Map<string, string>();
   for (const operation of operations) {
-    if (operation.exposure.kind !== 'gate') continue;
-    const group = operation.exposure.group;
-    if (!scopedActions.has(group) && exposureClientScope(input.viewer, group, operation.action, operation.operationId))
-      scopedActions.set(group, operation.action);
+    for (const group of exposureGroups(operation)) {
+      if (!scopedActions.has(group) && scoped(input.viewer, operation, group))
+        scopedActions.set(group, operation.action);
+    }
   }
   const at = input.clock();
   if (!(at instanceof Date) || !Number.isFinite(at.getTime())) throw new TypeError('Invalid command clock');
@@ -175,16 +194,18 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
       held.add(group);
     }
   }
-  const exposed = operations.filter((operation) => {
-    const group = operation.exposure.kind === 'gate' ? operation.exposure.group : undefined;
-    return decideExposure({
-      exposure: operation.exposure,
-      open: group !== undefined && open.has(group),
-      actor: input.viewer.kind,
-      clientScope: exposureClientScope(input.viewer, group, operation.action, operation.operationId),
-      gateAuthority: group !== undefined && held.has(group),
-    }).allowed;
-  });
+  const exposed = operations.filter((operation) =>
+    exposureGroups(operation).every(
+      (group) =>
+        decideExposure({
+          exposure: { kind: 'gate', group },
+          open: open.has(group),
+          actor: input.viewer.kind,
+          clientScope: scoped(input.viewer, operation, group),
+          gateAuthority: held.has(group),
+        }).allowed,
+    ),
+  );
   const qualified = await checkFixedGlobalActions(input, exposed, instant);
   return exposed.filter(
     ({ fixedGlobalResourceId, action }) => fixedGlobalResourceId === undefined || qualified.has(action),
@@ -194,9 +215,7 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
 /** Mounted groups that are open or have at least one visible operation for this viewer. */
 export async function admittedGroups(input: DiscoveryInput): Promise<readonly string[]> {
   const visible = await discover(input);
-  return [
-    ...new Set(visible.flatMap((operation) => (operation.exposure.kind === 'gate' ? [operation.exposure.group] : []))),
-  ].sort();
+  return [...new Set(visible.flatMap(exposureGroups))].sort();
 }
 
 /** The mounted operations this viewer may use at the kernel clock. */

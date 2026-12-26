@@ -4,7 +4,10 @@ export type OperationMethod = (typeof OPERATION_METHODS)[number];
 export type OperationSecurityScheme = 'anonymous' | 'bearerAuth';
 export type OperationSecurity = Readonly<{ scheme: OperationSecurityScheme }>;
 export type OperationAudience = 'account' | 'public';
-export type OperationRateLimit = 'kernel.write.single' | 'kernel.write.commands' | 'kernel.provider.single';
+export type OperationRateLimit = Readonly<{
+  family: 'write' | 'upload' | 'report' | 'correspondence' | 'search' | 'provider' | 'address';
+  units: 1 | 'commands';
+}>;
 
 export type OperationContractReferences = Readonly<{
   params?: string;
@@ -32,6 +35,12 @@ export type OperationDescriptor = Readonly<{
   replayAuthorization?: 'self-account-read';
   authority?: OperationAuthority;
   rateLimit?: OperationRateLimit;
+  readOnly?: true;
+  privateResponse?: true;
+  bodyMode?: 'raw';
+  requiresMount?: string;
+  requiredActions?: readonly string[];
+  requiredExposures?: readonly string[];
   contracts: OperationContractReferences;
 }>;
 
@@ -46,11 +55,6 @@ const RESOURCE_TYPE = /^[A-Za-z][A-Za-z0-9_.-]*(?::[A-Za-z][A-Za-z0-9_.-]*)?$/;
 const CONTRACT_REFERENCE = /^[a-z][A-Za-z0-9_.-]*$/;
 const PATH_PARAMETER = /^:[A-Za-z_][A-Za-z0-9_]*$/;
 const EXPOSURE_GATE = /^gate:[a-z][a-z0-9_]*$/;
-const RATE_LIMITS: readonly OperationRateLimit[] = [
-  'kernel.write.single',
-  'kernel.write.commands',
-  'kernel.provider.single',
-];
 const DESCRIPTOR_KEYS = [
   'operationId',
   'method',
@@ -63,6 +67,12 @@ const DESCRIPTOR_KEYS = [
   'replayAuthorization',
   'authority',
   'rateLimit',
+  'readOnly',
+  'privateResponse',
+  'bodyMode',
+  'requiresMount',
+  'requiredActions',
+  'requiredExposures',
   'contracts',
 ];
 const CONTRACT_KEYS = ['params', 'query', 'headers', 'body', 'response'];
@@ -95,8 +105,33 @@ function isReference(value: unknown): value is string {
   return typeof value === 'string' && CONTRACT_REFERENCE.test(value);
 }
 
-function isRateLimit(value: unknown): value is OperationRateLimit {
-  return typeof value === 'string' && RATE_LIMITS.some((reference) => reference === value);
+export function assertRateLimit(value: unknown): asserts value is OperationRateLimit {
+  if (!isRecord(value) || !hasOnlyKeys(value, ['family', 'units']))
+    throw new TypeError('Rate limit declaration must be an object');
+  const { family, units } = value;
+  if (
+    typeof family !== 'string' ||
+    !['write', 'upload', 'report', 'correspondence', 'search', 'provider', 'address'].includes(family)
+  )
+    throw new TypeError('Unknown rate limit family');
+  if (units !== 1 && units !== 'commands') throw new TypeError('Unknown rate limit units');
+}
+
+export function defineRateLimit(value: OperationRateLimit): OperationRateLimit {
+  assertRateLimit(value);
+  return Object.freeze({ family: value.family, units: value.units });
+}
+
+function requirements(value: unknown, pattern: RegExp, label: string, name: string): readonly string[] | undefined {
+  if (value === undefined) return;
+  if (
+    !Array.isArray(value) ||
+    !value.length ||
+    value.some((item) => typeof item !== 'string' || !pattern.test(item)) ||
+    new Set(value).size !== value.length
+  )
+    return invalid(label, name + ' requires distinct declarations');
+  return Object.freeze([...value]);
 }
 
 function readResourceTypes(value: unknown, label: string, name: string): readonly string[] {
@@ -181,9 +216,24 @@ function snapshotDescriptor(input: unknown): OperationDescriptor {
     });
   }
 
-  const rateLimit = input.rateLimit;
-  if (rateLimit !== undefined && !isRateLimit(rateLimit))
-    return invalid(label, 'rateLimit must reference a supported rate contract');
+  const rate = input.rateLimit;
+  if (rate !== undefined) assertRateLimit(rate);
+  const rateLimit = rate === undefined ? undefined : Object.freeze({ family: rate.family, units: rate.units });
+  const { readOnly, privateResponse, bodyMode, requiresMount } = input;
+  if (readOnly !== undefined && readOnly !== true) return invalid(label, 'readOnly must be true when declared');
+  if (privateResponse !== undefined && privateResponse !== true)
+    return invalid(label, 'privateResponse must be true when declared');
+  if (bodyMode !== undefined && bodyMode !== 'raw') return invalid(label, 'bodyMode must be raw when declared');
+  if (requiresMount !== undefined && (typeof requiresMount !== 'string' || !/^[a-z][a-z0-9-]*$/.test(requiresMount)))
+    return invalid(label, 'invalid deployment mount');
+  if ((method === 'GET' || readOnly) && rateLimit?.family === 'write')
+    return invalid(label, 'reads cannot consume the write budget');
+  const requiredActions = requirements(input.requiredActions, ACTION, label, 'requiredActions');
+  const requiredExposures = requirements(input.requiredExposures, EXPOSURE_GATE, label, 'requiredExposures');
+  if (requiredActions && !requiredActions.includes(action))
+    return invalid(label, 'requiredActions must include the primary action');
+  if (requiredExposures && !requiredExposures.includes(exposure))
+    return invalid(label, 'requiredExposures must include the primary exposure');
   if (
     !isRecord(input.contracts) ||
     !hasOnlyKeys(input.contracts, CONTRACT_KEYS) ||
@@ -217,6 +267,12 @@ function snapshotDescriptor(input: unknown): OperationDescriptor {
     ...(replayAuthorization === undefined ? {} : { replayAuthorization }),
     ...(authority === undefined ? {} : { authority }),
     ...(rateLimit === undefined ? {} : { rateLimit }),
+    ...(readOnly && { readOnly }),
+    ...(privateResponse && { privateResponse }),
+    ...(bodyMode && { bodyMode }),
+    ...(requiresMount && { requiresMount }),
+    ...(requiredActions && { requiredActions }),
+    ...(requiredExposures && { requiredExposures }),
     contracts: Object.freeze(contracts),
   });
 }
@@ -240,11 +296,6 @@ function compareDescriptors(left: OperationDescriptor, right: OperationDescripto
 
 function descriptorLabel(descriptor: OperationDescriptor): string {
   return descriptor.method + ' ' + descriptor.path + ' [' + descriptor.operationId + ']';
-}
-
-function securitySignature(descriptor: OperationDescriptor): string {
-  const alternatives = descriptor.security.map(({ scheme }) => scheme).sort(compareText);
-  return descriptor.audience + ':' + alternatives.join(',');
 }
 
 function validateParameterNames(descriptors: readonly OperationDescriptor[]): void {
@@ -292,7 +343,8 @@ export function createOperationCatalogue(input: readonly unknown[]): OperationCa
     routes.set(routeKey, descriptor);
 
     const actionPrior = actions.get(descriptor.action);
-    if (actionPrior && securitySignature(actionPrior) !== securitySignature(descriptor))
+    // Optional authentication belongs to the operation. Shared actions must agree on anonymous access.
+    if (actionPrior && actionPrior.audience !== descriptor.audience)
       throw new Error(
         descriptorLabel(actionPrior) +
           ' and ' +

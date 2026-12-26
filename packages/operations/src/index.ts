@@ -1,6 +1,8 @@
 export {
+  assertRateLimit,
   createOperationCatalogue,
   defineOperationDescriptors,
+  defineRateLimit,
   OPERATION_METHODS,
   type OperationAudience,
   type OperationAuthority,

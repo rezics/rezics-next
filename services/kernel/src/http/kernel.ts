@@ -2,13 +2,11 @@ import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
-import {
-  contentHttpDeclaration,
-  prepareContentHttpValidators,
-  type ContentHttpRoutes,
-} from '../content/http.ts';
+import { contentHttpDeclaration, prepareContentHttpValidators, type ContentHttpRoutes } from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue } from '@rezics/operations';
+import { mountedOperations } from './operation-adapter.ts';
+import { declaredActions } from './request.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { type CommunityHttpDeclaration } from '../community/http-declaration.ts';
@@ -463,8 +461,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       clock,
       ...(dependencies.economyAuction === undefined ? {} : { auction: dependencies.economyAuction }),
     });
-  if (dependencies.economyMarketRepair !== undefined)
-    economyMarketRepairRoutes(app, dependencies.economyMarketRepair);
+  if (dependencies.economyMarketRepair !== undefined) economyMarketRepairRoutes(app, dependencies.economyMarketRepair);
   if (dependencies.assetWorkspace !== undefined || dependencies.describeAssetWorkspace)
     workspaceRoutes(app, {
       pool: dependencies.pool,
@@ -644,7 +641,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   const zoneTarget = createResourceZoneTarget(resourceDependencies);
-  const readResources: ResourceReader = createNativeResourceReader(resourceDependencies, zoneTarget, () => contentDependencies);
+  const readResources: ResourceReader = createNativeResourceReader(
+    resourceDependencies,
+    zoneTarget,
+    () => contentDependencies,
+  );
   const contentDependencies = {
     readFollowedAccounts,
     readResources,
@@ -697,37 +698,34 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  declared.mount(
-    app,
-    {
-      content: contentDependencies,
-      notice: {
-        pool: dependencies.pool,
-        tokens,
-        routeKey: dependencies.routeKey,
-        get access() {
-          return contentDependencies.access;
-        },
-        clock,
-        ...(subscriptions ? { geoNoticeDisclosure: subscriptions.disclose } : {}),
+  declared.mount(app, {
+    content: contentDependencies,
+    notice: {
+      pool: dependencies.pool,
+      tokens,
+      routeKey: dependencies.routeKey,
+      get access() {
+        return contentDependencies.access;
       },
-      media: {
-        pool: dependencies.pool,
-        tokens,
-        clock,
-        deadlineNow: communityAmbient.deadlineNow,
-        routeKey: dependencies.routeKey,
-        realmParticipation: checkRealmParticipation,
-        zoneImages: zoneImageAccess,
-        get access() {
-          return resolveAccess({
-            actions: actionCatalogue(app),
-            realmRoleReader,
-          });
-        },
+      clock,
+      ...(subscriptions ? { geoNoticeDisclosure: subscriptions.disclose } : {}),
+    },
+    media: {
+      pool: dependencies.pool,
+      tokens,
+      clock,
+      deadlineNow: communityAmbient.deadlineNow,
+      routeKey: dependencies.routeKey,
+      realmParticipation: checkRealmParticipation,
+      zoneImages: zoneImageAccess,
+      get access() {
+        return resolveAccess({
+          actions: actionCatalogue(app),
+          realmRoleReader,
+        });
       },
     },
-  );
+  });
   accessRoutes(app, {
     pool: dependencies.pool,
     clock,
@@ -1060,35 +1058,16 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   // All mounts are complete: share one view across native catalogue validation.
   const routes = zones.routes;
   declareKernelWriteRates(zones, routes);
-  const actions = actionCatalogue({ routes }, new Map([...communityHttp.actions, ...declared.actions]));
+  const operations = mountedOperations(zones, routes, operationCatalogue);
+  const actions = declaredActions(operations, new Map([...communityHttp.actions, ...declared.actions]));
   viewerBindings = compileViewerActionBindings(routes, actions);
   viewerGuestSecurity = compileGuestSecurity(routes);
-  const parameterNames = new Map<string, { name: string; method: string; path: string }>();
   for (const route of routes) {
-    const segments = route.path.split('/');
-    for (const [position, segment] of segments.entries()) {
-      if (segment.startsWith(':')) {
-        const name = segment.slice(1);
-        const key = JSON.stringify(
-          segments.slice(0, position).map((prefixSegment) => (prefixSegment.startsWith(':') ? ':' : prefixSegment)),
-        );
-        const first = parameterNames.get(key);
-        if (first && first.name !== name) {
-          throw new Error(
-            `${first.method.toUpperCase()} ${first.path} and ${route.method.toUpperCase()} ${route.path}: inconsistent path parameter name at position ${position}`,
-          );
-        }
-        if (!first)
-          parameterNames.set(key, {
-            name,
-            method: route.method,
-            path: route.path,
-          });
-      }
-    }
     if (route.hooks.detail?.hide === true) continue;
     try {
       parseExposure(route.hooks.detail);
+      const required = operations.get(route.hooks.detail?.operationId ?? '')?.requiredExposures;
+      for (const exposure of required ?? []) parseExposure({ 'x-exposure': exposure });
     } catch (cause) {
       throw new Error(`${route.method.toUpperCase()} ${route.path}: invalid x-exposure declaration`, { cause });
     }

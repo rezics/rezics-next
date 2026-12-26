@@ -1,3 +1,4 @@
+import type { OperationCatalogue } from '@rezics/operations';
 export { idempotencyKeyOf } from './idempotency-key.ts';
 export { requestDigest, anonymousCommandTarget, anonymousRequestDigest } from '../command/request.ts';
 import type { ActionCatalogue } from '../request/access.ts';
@@ -95,6 +96,43 @@ export function actionCatalogue(app: RouteApp, nativeActions?: ActionCatalogue):
   if (cached) return cached;
   const mounted = mountedCatalogues.get(app);
   if (mounted) return actionCatalogue(mounted, nativeActions);
+  const declarations = [];
+  for (const route of app.routes) {
+    if (isRecord(route.hooks?.detail) && route.hooks.detail.hide === true) continue;
+    declarations.push({ ...declaration(route), method: route.method, path: route.path });
+  }
+  const catalogue = composeActions(declarations, nativeActions);
+  // Unsealed applications may still mount routes. Cache only the final snapshot.
+  if (app instanceof MountedRouteCatalogue && nativeActions === undefined) actionCatalogues.set(app, catalogue);
+  return catalogue;
+}
+
+/** The sealed application and the generated manifest share the same action composition rules. */
+export function declaredActions(operations: OperationCatalogue, nativeActions: ActionCatalogue) {
+  const actions = composeActions(
+    operations.all().map((operation) => ({
+      method: operation.method,
+      path: operation.path,
+      action: operation.action,
+      anonymous: operation.audience === 'public',
+      ...(operation.authority && { authority: operation.authority.anchor }),
+      ...(operation.replayAuthorization && { replay: operation.replayAuthorization }),
+      resourceTypes: operation.resourceTypes,
+    })),
+    nativeActions,
+  );
+  for (const { operationId, requiredActions } of operations.all()) {
+    for (const action of requiredActions ?? []) {
+      if (!actions.has(action)) throw new Error(`${operationId}: unknown required action ${action}`);
+    }
+  }
+  return actions;
+}
+
+function composeActions(
+  declarations: readonly (RouteDeclaration & { method: string; path: string })[],
+  nativeActions?: ActionCatalogue,
+): ActionCatalogue {
   const catalogue = new Map<
     string,
     {
@@ -104,13 +142,9 @@ export function actionCatalogue(app: RouteApp, nativeActions?: ActionCatalogue):
       'x-resource-types'?: readonly string[];
     }
   >(nativeActions);
-  for (const route of app.routes) {
-    const detail = isRecord(route.hooks?.detail) ? route.hooks.detail : {};
-    if (detail.hide === true) continue;
-
-    const { action, anonymous, replay, resourceTypes, authority } = declaration(route);
+  for (const { action, anonymous, replay, resourceTypes, authority, method, path } of declarations) {
     const previous = catalogue.get(action);
-    const label = `${route.method.toUpperCase()} ${route.path}`;
+    const label = `${method.toUpperCase()} ${path}`;
     if (previous && previous.anonymous !== anonymous)
       throw new Error(`${label}: ${action} is declared with different security`);
     if (previous && previous.replay !== replay)
@@ -124,8 +158,6 @@ export function actionCatalogue(app: RouteApp, nativeActions?: ActionCatalogue):
       ...(declaredTypes.length ? { 'x-resource-types': declaredTypes } : {}),
     });
   }
-  // Unsealed applications may still mount routes. Cache only the final snapshot.
-  if (app instanceof MountedRouteCatalogue && nativeActions === undefined) actionCatalogues.set(app, catalogue);
   return catalogue;
 }
 

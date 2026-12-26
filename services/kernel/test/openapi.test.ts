@@ -217,6 +217,32 @@ test('the document is OpenAPI 3.1 with the bearer scheme and stable text', () =>
   expect(Object.keys(JSON.parse(text))).toEqual(['components', 'info', 'openapi', 'paths']);
 });
 
+test('response references preserve headers and only publish reachable schemas for each projection', () => {
+  const response = {
+    description: 'Unavailable',
+    headers: { 'Retry-After': { schema: { type: 'integer', minimum: 1 } } },
+    content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Failure' } } },
+  };
+  const operation = { responses: { '503': response } };
+  const components = {
+    ...document.components,
+    schemas: { Failure: { $ref: '#/components/schemas/Code' }, Code: { type: 'string' }, Unrelated: {} },
+  };
+  const paths = { '/a': { post: operation }, '/b': { post: operation } };
+  const full = formatDocument({ ...document, components, paths });
+  expect(Object.keys(JSON.parse(full).components.responses)).toHaveLength(1);
+  expect(readOpenApi(full).paths).toEqual(paths);
+  const exact = JSON.parse(formatDocument({ ...document, components, paths: { '/a': paths['/a'] } }));
+  expect(exact.components.responses).toBeUndefined();
+  expect(exact.paths['/a'].post.responses['503']).toEqual(response);
+  expect(Object.keys(exact.components.schemas)).toEqual(['Code', 'Failure']);
+  const index = JSON.parse(
+    formatDocument({ ...document, components, paths: { '/a': { post: { operationId: 'a.post' } } } }),
+  );
+  expect(index.components.schemas).toEqual({});
+  expect(index.components.responses).toBeUndefined();
+});
+
 describe('mounted Kernel OpenAPI', () => {
   let generated: string;
   let paths: Record<string, any>;
@@ -232,6 +258,25 @@ describe('mounted Kernel OpenAPI', () => {
       throw new Error('contracts/actions.json is stale; regenerate the Kernel contracts');
     if ((await Bun.file(CONTRACT).text()) !== generated)
       throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
+  });
+
+  test('mounted semantics determine budget problems even for mutations borrowing read and list scopes', () => {
+    for (const id of ['market.list', 'notifications.mark_seen']) {
+      const operation = operations.find((candidate) => candidate.operationId === id);
+      expect(operation).toMatchObject({
+        'x-rate-limit': { family: 'write', units: 1 },
+        responses: {
+          429: { headers: { 'Retry-After': { schema: { minimum: 1 } } } },
+          503: { headers: { 'Retry-After': { schema: { minimum: 1 } } } },
+        },
+      });
+    }
+    const search = paths['/v1/subjects:search'].post;
+    expect(search['x-read-only']).toBe(true);
+    expect(search['x-rate-limit']).toBeUndefined();
+    expect(search.responses[429]).toBeUndefined();
+    const board = operations.find(({ responses }) => JSON.stringify(responses).includes('"board_slow_mode"'));
+    expect(JSON.stringify(board?.responses)).toContain('"rate_limited"');
   });
 
   test('every published operation declares its exposure', () => {

@@ -229,13 +229,15 @@ function publishRateResponses(operation: Operation) {
     const schema = unwrapSchema(problemSchema(code));
     const combined = media.schema ? { anyOf: [media.schema, schema] } : schema;
     response.content = { 'application/problem+json': { ...media, schema: combined } };
-    response.headers = {
-      ...(isRecord(response.headers) ? response.headers : {}),
-      'Retry-After': {
-        description: 'Seconds until the next attempt when the request budget is exhausted or unavailable.',
-        schema: { type: 'integer', minimum: 1 },
-      },
-    };
+    const headers = isRecord(response.headers) ? response.headers : {};
+    if (!Object.keys(headers).some((key) => key.toLowerCase() === 'retry-after'))
+      response.headers = {
+        ...headers,
+        'Retry-After': {
+          description: 'Seconds until the next attempt when the request budget is exhausted or unavailable.',
+          schema: { type: 'integer', minimum: 1 },
+        },
+      };
   }
 }
 
@@ -268,7 +270,6 @@ function canonical(value: unknown): unknown {
 
 // Project first. Never include an invisible operation's schemas or responses in a viewer's document.
 function referencedSchemas(paths: OpenApiDocument['paths'], schemas: Record<string, unknown>) {
-  if (Object.keys(schemas).length === 0) return {};
   const used: Record<string, unknown> = Object.create(null);
   function visit(value: unknown) {
     if (Array.isArray(value)) return value.forEach(visit);

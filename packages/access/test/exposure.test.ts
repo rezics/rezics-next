@@ -82,3 +82,21 @@ test('catalogue facts are normalized, bounded to installed groups and immutable'
   expect(Object.isFrozen(catalogue.groups)).toBe(true);
   expect(Object.isFrozen(catalogue.operations[0])).toBe(true);
 });
+
+test('a shared operation binds each required gate and scope into the deployment digest', () => {
+  const operation = {
+    method: 'POST',
+    path: '/review',
+    operationId: 'archive.review',
+    action: 'progress_session:read',
+    exposure: { kind: 'gate' as const, group: 'reading_progress' },
+    requiredGroups: ['personal_library', 'reading_progress'],
+    requiredActions: ['copy:list', 'progress_session:read'],
+  };
+  const catalogue = compileExposureCatalogue([operation]);
+  operation.requiredGroups.shift();
+  operation.requiredActions.shift();
+  expect(catalogue.groups).toEqual(['personal_library', 'reading_progress']);
+  expect(catalogue.operations[0]?.requiredActions).toContain('copy:list');
+  expect(catalogue.digestEntries).not.toEqual(compileExposureCatalogue([operation]).digestEntries);
+});

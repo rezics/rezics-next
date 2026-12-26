@@ -10,7 +10,7 @@ export const LIBRARY_OPERATION_DECLARATIONS = defineOperationDescriptors([
     security: [{ scheme: 'bearerAuth' }],
     exposure: 'gate:reading_progress',
     resourceTypes: [],
-    rateLimit: 'kernel.write.single',
+    rateLimit: { family: 'write', units: 1 },
     contracts: {
       params: 'library.progress-session.record.params',
       headers: 'library.idempotency.headers',

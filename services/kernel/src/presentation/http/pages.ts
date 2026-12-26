@@ -15,6 +15,7 @@ import {
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
 import type { Static } from 'typebox';
+import type { OpenAPIV3 } from 'openapi-types';
 import type { Pool } from 'pg';
 import { extendPageResponseSchema } from './page-contract.ts';
 import type { createApp } from '../../http/route-metadata.ts';
@@ -340,7 +341,11 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
         requestBody: {
           required: true,
           content: {
-            'application/json': { schema: draftPreview ? pageSchemas().previewRequest : pageSchemas().pageRequest },
+            'application/json': {
+              schema: (draftPreview
+                ? pageSchemas().previewRequest
+                : pageSchemas().pageRequest) as unknown as OpenAPIV3.SchemaObject,
+            },
           },
         },
         'x-read-only': true,

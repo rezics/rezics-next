@@ -13,7 +13,7 @@ test('the production Library descriptors form an immutable pure catalogue', () =
     path: '/v1/progressSessions/:sessionId/$record',
     action: 'progress_session:update',
     audience: 'account',
-    rateLimit: 'kernel.write.single',
+    rateLimit: { family: 'write', units: 1 },
   });
   expect(Object.isFrozen(operation)).toBe(true);
   expect(Object.isFrozen(operation?.contracts)).toBe(true);

@@ -15,7 +15,7 @@ export function declareKernelWriteRates(
     const detail = route.hooks?.detail as Record<string, unknown> | undefined;
     const existing = detail?.['x-rate-limit'];
     if (existing !== undefined) {
-      rates.set(`${route.method} ${route.path}`, existing as RateLimitDeclaration);
+      rates.set(`${route.method} ${route.path}`, defineRateLimit(existing as RateLimitDeclaration));
       continue;
     }
     if (isReadOnlyOperation(route.method, detail)) continue;

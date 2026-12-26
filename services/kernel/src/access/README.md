@@ -1454,6 +1454,13 @@ commands execute. Ordinary writes spend one unit; bounded request batches reserv
 their 1–100 command units once. A durable bulk uses the chunk port for each later
 step.
 
+Every visible mutation defaults to a single write unit. GET, HEAD and OPTIONS
+are reads. Declare `x-read-only: true` for a custom read using POST and
+`x-rate-limit` for a distinct family or a batch. Client scopes and action names
+do not select cost. A missing or invalid policy on a mutation fails closed.
+The mounted policy adds the 429 and 503 budget problems and the `Retry-After`
+delay in seconds to OpenAPI alongside the owner's errors.
+
 ### Durable bulk
 
 `createWriteRateLimiter` returns `DurableWriteRateLimiter`, which adds
