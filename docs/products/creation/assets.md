@@ -14,9 +14,10 @@ In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers c
 assets and their versions. Each result must match using its own information. A version
 may be the only entry that lists a format or licence.
 
-- Open **Model filters**. For a lantern with a budget of 35,000 triangles, enter 35000
-  under **At most** and choose **glTF**. **Change search text** lets you add `lantern`
-  to the same search. If the version uses a different name, try removing the text.
+- Open **Model filters**. Under **Recorded triangles**, enter 35000 in **At most**
+  and choose **glTF**. **Change search text** lets you add `lantern` to the same search.
+  If the version uses a different name, try removing the text. The record may omit
+  how it counts repeated meshes. For a scene budget, [inspect your local file](#inspect-a-local-file).
 - In **Sprite sheet filters**, leave **Match a specific grid** off to see different
   layouts. For square 32 px tiles packed in four columns and two rows without gaps or
   margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
@@ -58,6 +59,12 @@ and releases both files.
 | Image | Check a texture for visible seams or play a sprite grid. |
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
+
+When REZICS imports a glTF or GLB into a catalogue draft, it counts triangles once
+per mesh definition. The local viewer counts vertices and triangles for every placement
+in the default scene. For example, one 3,000-triangle life ring placed 20 times gives
+60,000 triangles in the viewer. A record using the import count of 3,000 matches the
+35,000 limit above. Neither count predicts rendering cost on your device.
 
 The tools work in your browser without fetching publisher files or uploading yours.
 Measurements describe the open file or sample. Even identical counts cannot establish

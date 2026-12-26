@@ -49,6 +49,7 @@ function LabeledSlider({
 function Measurements({ stats, locale }: { stats: Stats; locale: string }) {
   const o = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 5 });
+  const basis = useId();
   const metrics = [
     [m.asset_model_meshes({}, o), stats.meshes],
     [m.asset_model_vertices({}, o), stats.vertices],
@@ -59,18 +60,28 @@ function Measurements({ stats, locale }: { stats: Stats; locale: string }) {
     [m.asset_model_clips({}, o), stats.clips.length],
   ] as const;
   return (
-    <dl className="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm tabular-nums">
-      {metrics.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd>{value.toLocaleString(locale)}</dd>
+    <>
+      <dl
+        aria-describedby={stats.gltfScene ? basis : undefined}
+        className="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm tabular-nums"
+      >
+        {metrics.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd>{value.toLocaleString(locale)}</dd>
+          </div>
+        ))}
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.asset_model_dimensions({}, o)}</dt>
+          <dd dir="ltr">{stats.dimensions.map((n) => number.format(n)).join(' × ')}</dd>
         </div>
-      ))}
-      <div>
-        <dt className="text-xs text-muted-foreground">{m.asset_model_dimensions({}, o)}</dt>
-        <dd dir="ltr">{stats.dimensions.map((n) => number.format(n)).join(' × ')}</dd>
-      </div>
-    </dl>
+      </dl>
+      {stats.gltfScene && (
+        <p id={basis} className="text-sm text-muted-foreground">
+          {m.asset_model_scene_counts({}, o)}
+        </p>
+      )}
+    </>
   );
 }
 

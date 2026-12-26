@@ -960,13 +960,11 @@ export function SearchPage({
       ...committedState,
       ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
     };
-    if (assets?.triangleRange && property === triangles && range.gte === undefined && range.lte !== undefined) {
-      add(
-        'range:' + property,
-        m.asset_search_triangles({}, options) + ' · ' + BigInt(range.lte).toLocaleString(locale),
-        remaining,
-        { property, range },
-      );
+    if (assets?.triangleRange && property === triangles && (range.gte !== undefined || range.lte !== undefined)) {
+      const lower = range.gte === undefined ? undefined : BigInt(range.gte).toLocaleString(locale);
+      const upper = range.lte === undefined ? undefined : BigInt(range.lte).toLocaleString(locale);
+      const bounds = lower && upper ? lower + '–' + upper : lower ? '≥ ' + lower : '≤ ' + upper;
+      add('range:' + property, m.asset_search_triangles({}, options) + ' ' + bounds, remaining, { property, range });
       continue;
     }
     if (bookType && isBookCount(property) && isBookCountRange(range)) {
