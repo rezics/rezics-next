@@ -118,7 +118,10 @@ function IllustrativeCheckpoint({
             ? {
                 href,
                 title: saved.title,
-                sameChapter: page.kind === 'chapter' && hostedBookAddressHref(page.address, locale) === href,
+                destination:
+                  page.kind === 'chapter' && hostedBookAddressHref(page.address, locale) !== href
+                    ? { kind: 'heading', cue: saved.title }
+                    : null,
               }
             : null
         }
@@ -577,7 +580,7 @@ export const ReadingChapter: Story = {
     await expect(article).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_save() })).toBeEnabled();
     await expect((await summaryFor(canvasElement, m.book_reader_tools())).parentElement).not.toHaveAttribute('open');
-    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_go() })).toHaveAttribute(
       'aria-description',
       'Dawn, an echo / 再読',
     );
@@ -738,7 +741,7 @@ export const IndependentToolRecovery: Story = {
     const shortChapter = await canvas.findByRole('article');
     await expect(shortChapter).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
     await userEvent.click(await summaryFor(canvasElement, m.book_reader_tools()));
     const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
     await userEvent.click(account);
