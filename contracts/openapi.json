@@ -49262,6 +49262,46 @@
                                         {
                                           "additionalProperties": false,
                                           "properties": {
+                                            "kind": {
+                                              "const": "fact",
+                                              "type": "string"
+                                            },
+                                            "property": {
+                                              "maxLength": 256,
+                                              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                              "type": "string"
+                                            },
+                                            "release": {
+                                              "pattern": "^sha256:[0-9a-f]{64}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "statementId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "subjectId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "subjectId",
+                                            "property",
+                                            "statementId",
+                                            "revision",
+                                            "release"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
                                             "documentId": {
                                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                               "type": "string"
@@ -50553,6 +50593,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -51204,6 +51284,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -51473,6 +51593,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -51847,6 +52007,46 @@
                                 "required": [
                                   "kind",
                                   "subjectId"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "fact",
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "maxLength": 256,
+                                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                    "type": "string"
+                                  },
+                                  "release": {
+                                    "pattern": "^sha256:[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "statementId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "subjectId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "subjectId",
+                                  "property",
+                                  "statementId",
+                                  "revision",
+                                  "release"
                                 ],
                                 "type": "object"
                               },
@@ -52664,6 +52864,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -82021,6 +82261,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -82049,6 +82290,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -149775,6 +150040,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -150140,6 +150445,46 @@
                                 "required": [
                                   "kind",
                                   "subjectId"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "fact",
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "maxLength": 256,
+                                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                    "type": "string"
+                                  },
+                                  "release": {
+                                    "pattern": "^sha256:[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "statementId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "subjectId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "subjectId",
+                                  "property",
+                                  "statementId",
+                                  "revision",
+                                  "release"
                                 ],
                                 "type": "object"
                               },
@@ -150687,6 +151032,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },
@@ -151780,6 +152165,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -152067,6 +152492,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },
@@ -152500,6 +152965,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -152769,6 +153274,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -153254,6 +153799,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },
@@ -266053,6 +266638,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -266081,6 +266667,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -284753,6 +285363,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -284781,6 +285392,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -307623,6 +308258,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -307651,6 +308287,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -313438,6 +314098,39 @@
                     "else": {
                       "not": {
                         "required": [
+                          "ruleRef"
+                        ]
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "reason": {
+                          "const": "realm_rule"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "target": {
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "post",
+                                "thread"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleRef"
+                      ]
+                    }
+                  },
+                  {
+                    "else": {
+                      "not": {
+                        "required": [
                           "manuscript"
                         ]
                       }
@@ -313564,6 +314257,7 @@
                   },
                   "reason": {
                     "enum": [
+                      "realm_rule",
                       "off_topic",
                       "inappropriate",
                       "spam",
@@ -313575,6 +314269,30 @@
                   "revisionId": {
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
+                  },
+                  "ruleRef": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "blockId": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "postId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "revisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "postId",
+                      "revisionId",
+                      "blockId"
+                    ],
+                    "type": "object"
                   },
                   "target": {
                     "additionalProperties": false,
@@ -313845,6 +314563,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -314327,6 +315069,7 @@
                             },
                             "reason": {
                               "enum": [
+                                "realm_rule",
                                 "off_topic",
                                 "inappropriate",
                                 "spam",
@@ -314352,6 +315095,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ruleRef": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "blockId": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "revisionId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "revisionId",
+                                "blockId"
+                              ],
+                              "type": "object"
                             },
                             "target": {
                               "additionalProperties": false,
@@ -314445,6 +315212,7 @@
                             },
                             "reason": {
                               "enum": [
+                                "realm_rule",
                                 "off_topic",
                                 "inappropriate",
                                 "spam",
@@ -314473,6 +315241,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ruleRef": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "blockId": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "revisionId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "revisionId",
+                                "blockId"
+                              ],
+                              "type": "object"
                             },
                             "target": {
                               "additionalProperties": false,
@@ -344997,6 +345789,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -345025,6 +345818,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -386510,6 +387327,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -386538,6 +387356,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,

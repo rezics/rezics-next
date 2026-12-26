@@ -317,6 +317,8 @@ export interface PublicFilterCustody {
       use: CustodyUse;
       afterOutputOrdinal: number;
       size: number;
+      /** Optional membership lookup within this same complete, bounded preparation. */
+      titleWorks?: readonly string[];
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyPreparationWindow | CustodyPreparationUnavailable | CustodyFailure>;

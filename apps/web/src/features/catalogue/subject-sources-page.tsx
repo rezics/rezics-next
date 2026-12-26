@@ -3,15 +3,23 @@ import { websiteSignInHref } from '../../session/return-target';
 import { focusEvidence, returnToFieldIndex, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
 import { ValueExplanationEntry } from './value-explanation-entry';
 import { useEvidenceReturn } from './value-evidence';
-import { useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEventHandler, type Ref } from 'react';
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEventHandler,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { ContextNavigation, contextHref } from '../pages/context-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { catalogueWebUrl } from '@rezics/definitions/contract';
-import { CitationAddress, SourceFactValue, SourceValue } from './source-value';
+import { CitationPart, FactCitations, SourceFactValue } from './source-value';
 import { SourcesSection, type OverviewValue } from '../pages/overview';
 import { isRecord, PlainLink, type PageLink } from '../pages/shared';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -19,7 +27,7 @@ import { viewTabLabels } from '../pages/route-support';
 import { defaultReader } from '../../subject/reader';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
-import type { SourceField, SourcePart, SourcesPageData, SourcesResult } from './subject-sources';
+import type { SourceField, SourcesResult } from './subject-sources';
 import { SourceObservationReader } from './source-observation/reader';
 import {
   sourceObservationHref,
@@ -61,6 +69,7 @@ type Props = {
   headingRef?: Ref<HTMLHeadingElement>;
   readerHeadingId?: string;
   routeFragment?: string;
+  citeFact?: (target: import('@rezics/composition').SelectedFact) => ReactNode;
   observation?: SourceObservationMount;
   reports?: SourceUpdateReportsPort;
   returnTo?: string;
@@ -68,43 +77,6 @@ type Props = {
 const modeItemClass = `${choiceItemClass} @max-sm/reader:px-1.5!`;
 const linkClassName =
   'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
-function CitationPart({
-  part,
-  page,
-  locale,
-  link,
-}: {
-  part: SourcePart;
-  page: SourcesPageData;
-  locale: string;
-  link: PageLink;
-}) {
-  const { property, value } = part.snak;
-  const url =
-    property.id === 'schema:url' && property.data_type === 'url' && value.type === 'value'
-      ? catalogueWebUrl(value.content)
-      : undefined;
-  return (
-    <div dir="auto" className="min-w-0 text-sm leading-relaxed wrap-anywhere">
-      {part.label.text && (
-        <bdi
-          lang={part.label.lang}
-          className={url && part.label.text.toUpperCase() === 'URL' ? 'sr-only' : 'text-muted-foreground'}
-        >
-          {part.label.text}
-        </bdi>
-      )}{' '}
-      {url ? (
-        <CitationAddress url={url} />
-      ) : (
-        <bdi>
-          <SourceValue snak={part.snak} related={page.related} locale={locale} link={link} />
-        </bdi>
-      )}
-    </div>
-  );
-}
 
 /** The detailed public reader shares the subject frame, value renderer and original Sources presentation. */
 export function SubjectSourcesPage({
@@ -115,6 +87,7 @@ export function SubjectSourcesPage({
   headingRef,
   readerHeadingId = 'subject-sources-heading',
   routeFragment,
+  citeFact,
   observation,
   reports,
   returnTo,
@@ -537,7 +510,13 @@ export function SubjectSourcesPage({
                         {!!fact.qualifiers.length && (
                           <div data-content-item-slot="metadata" className="min-w-0 space-y-1 text-sm">
                             {fact.qualifiers.map((part, i) => (
-                              <CitationPart key={i} part={part} page={page} locale={locale} link={ContextLink} />
+                              <CitationPart
+                                key={i}
+                                part={part}
+                                related={page.related}
+                                locale={locale}
+                                link={ContextLink}
+                              />
                             ))}
                           </div>
                         )}
@@ -546,42 +525,39 @@ export function SubjectSourcesPage({
                         data-content-item-slot="preview"
                         className="min-w-0 text-sm leading-relaxed @3xl/reader:col-start-2 @3xl/reader:row-start-1 @3xl/reader:row-end-4"
                       >
-                        {fact.citations.length ? (
-                          <ol
-                            aria-label={m.sources_citations({}, o)}
-                            className="min-w-0 list-decimal space-y-2 ps-5 marker:text-muted-foreground"
-                          >
-                            {fact.citations.map((citation, i) => (
-                              <li key={i} value={bibliography.numbers.get(citation)} className="min-w-0">
-                                {citation.map((part, j) => (
-                                  <CitationPart key={j} part={part} page={page} locale={locale} link={ContextLink} />
-                                ))}
-                              </li>
-                            ))}
-                          </ol>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
+                        <FactCitations
+                          fact={fact}
+                          related={page.related}
+                          locale={locale}
+                          link={ContextLink}
+                          numbers={bibliography.numbers}
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm empty:hidden [&>a]:ms-0 [&>a]:min-h-11">
+                        {factContext &&
+                          evidence?.match?.fact !== fact &&
+                          fact.statement &&
+                          fact.snak.property.id === field.property && (
+                            <ValueExplanationEntry
+                              id={page.id}
+                              title={page.title.text}
+                              property={field.property}
+                              statement={fact.statement}
+                              locale={locale}
+                              returnTo={sourcesReturnHref}
+                              {...factContext}
+                            />
+                          )}
+                        {fact.selection &&
+                          factContext?.context === PAGE_GLOBAL_CONTEXT &&
+                          !page.realm &&
+                          citeFact?.(fact.selection)}
+                        {fact.correctionHref && mayProposeCorrection && (
+                          <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
+                            {m.correction_title({}, o)}
+                          </a>
                         )}
                       </div>
-                      {factContext &&
-                        evidence?.match?.fact !== fact &&
-                        fact.statement &&
-                        fact.snak.property.id === field.property && (
-                          <ValueExplanationEntry
-                            id={page.id}
-                            title={page.title.text}
-                            property={field.property}
-                            statement={fact.statement}
-                            locale={locale}
-                            returnTo={sourcesReturnHref}
-                            {...factContext}
-                          />
-                        )}
-                      {fact.correctionHref && mayProposeCorrection && (
-                        <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
-                          {m.correction_title({}, o)}
-                        </a>
-                      )}
                     </ContentItemFrame>
                   </li>
                 ))}

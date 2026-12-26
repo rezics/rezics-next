@@ -17,6 +17,7 @@ import { ArrowLeft, Check, CircleCheck, CircleMinus, Clock3, Copy, LoaderCircle,
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { readWithin } from '../kernel/read-deadline';
+import { CitedRule, ruleReferences } from './cited-rule';
 import {
   createReporterStatusJourney,
   type ReporterStatusRead,
@@ -475,6 +476,7 @@ export function ReporterStatusView({
               </ContentItemHeading>
               <p className="font-medium">{reason}</p>
             </div>
+            <CitedRule report={report} />
             {report.evidence ? (
               <div className="space-y-2">
                 <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
@@ -579,10 +581,11 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
     };
   }, [report]);
   useEffect(() => () => cancelManualFocus(), [report, isCurrent]);
-  const reference = [
+  const reference: { label: string; value: string; context?: string }[] = [
     { label: m.reporter_status_report_id(), value: report.id },
     { label: m.reporter_status_target(), value: report.target.id, context: report.target.kind },
     ...(report.revisionId ? [{ label: m.reporter_status_revision(), value: report.revisionId }] : []),
+    ...ruleReferences(report.ruleRef),
   ];
   const referenceText = reference
     .map(({ label, value, context }) => `${label}: ${context ? context + ' ' : ''}${value}`)

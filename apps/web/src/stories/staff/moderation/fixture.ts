@@ -2,6 +2,7 @@ import { changeAssignment } from '../../../kernel/fake/report-assignment';
 import { SESSION_HEADER } from '@rezics/client';
 import type { TriageChange } from '../../../moderation/triage-action';
 import type { Triage, TriageCase } from '../../../moderation/triage-model';
+import { ruleRef, rulesPath, rulesRevision } from '../../moderation/reports/rule';
 
 const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
 const other = '0192f3a0-6c1e-7b2a-9d4e-000000000521';
@@ -11,14 +12,18 @@ const headers = { [SESSION_HEADER]: 'story-casework-source', 'cache-control': 'p
 
 /** One visit owns its own queue, assignments and case history. */
 export function createModerationResponses(viewer: string) {
-  const reports = ['spam', 'off_topic', 'inappropriate', 'other', 'spam'].map((reason, index) => ({
+  const reports = ['spam', 'off_topic', 'realm_rule', 'other', 'spam'].map((reason, index) => ({
     id: id(800 + index),
     target: { kind: index % 2 ? 'thread' : 'post', id: id(900 + index) },
     reason,
+    ...(reason === 'realm_rule' ? { ruleRef: { ...ruleRef, blockId: 'disclosure' } } : {}),
     createdAt: `2026-12-19T0${8 - index}:20:00.000Z`,
     revisionId: null,
     reporterId: null,
-    evidence: 'Several posts in this discussion link to an unrelated store.',
+    evidence:
+      reason === 'realm_rule'
+        ? 'The author recommends a book they edited without mentioning their role.'
+        : 'Several posts in this discussion link to an unrelated store.',
     outcome: null as null | 'dismissed',
     resolvedAt: null as string | null,
     triage: {
@@ -34,6 +39,12 @@ export function createModerationResponses(viewer: string) {
   const mine = ({ triage }: (typeof reports)[number]) => triage.assigneeId === viewer || triage.offeredTo === viewer;
 
   return (url: URL, input: RequestInfo | URL, init?: RequestInit) => {
+    if (url.pathname === rulesPath) {
+      const request = new Request(input, init);
+      return request.method === 'GET' && request.headers.has('authorization')
+        ? Response.json(rulesRevision, { headers })
+        : new Response(null, { status: 403 });
+    }
     if (url.pathname === '/v1/me/moderation-tasks') {
       const reportId = url.searchParams.get('reportId');
       const rows = reports.filter((row) => (reportId ? row.id === reportId : !row.outcome && mine(row)));

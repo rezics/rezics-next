@@ -1,4 +1,5 @@
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown } from '@rezics/document';
+import { realmRuleSections } from '@rezics/document/realm-rules';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -10,8 +11,9 @@ import { PatternStory } from '../../page';
 import realm from '../../../kernel/recorded/realm.json';
 
 const reference = { postId: imageId, revisionId };
-const currentBody = fromPlainText(
-  `閱讀規則 — respect each reader.\n\n${'請尊重不同的閱讀步調，也請保護其他讀者的閱讀體驗。 Follow the exact revision and discuss ideas with care. '.repeat(250)}`,
+const currentBody = fromMarkdown(
+  `閱讀與討論規則\n\n尊重不同的閱讀步調，並照顧其他讀者。\n\n## 標示劇透\n\nUse spoiler tags when discussing the ending.\n\n## 尊重讀者\n\n${'請尊重不同的閱讀步調，也請保護其他讀者的閱讀體驗。 Follow the exact revision and discuss ideas with care. '.repeat(250)}`,
+  'text',
 );
 const snapshot = {
   ...available,
@@ -23,6 +25,7 @@ const snapshot = {
       revisionId: reference.revisionId,
       title: '閱讀與討論規則',
       summary: '尊重不同的閱讀步調，並照顧其他讀者。',
+      sections: realmRuleSections(currentBody),
     },
   },
 };

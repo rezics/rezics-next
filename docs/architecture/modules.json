@@ -937,6 +937,7 @@
         "services/kernel/src/semantic/eligibility.ts",
         "services/kernel/src/semantic/merges.ts",
         "services/kernel/src/semantic/references.ts",
+        "services/kernel/src/semantic/fact-reference.ts",
         "services/kernel/src/semantic/subject.ts",
         "services/kernel/src/semantic/subject-community-quotations.ts",
         "services/kernel/src/semantic/summaries.ts",
@@ -2505,6 +2506,7 @@
         "@rezics/document",
         "@rezics/document/atlas",
         "@rezics/document/benchmarks",
+        "@rezics/document/realm-rules",
         "@rezics/document/schema/*.json"
       ],
       "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],

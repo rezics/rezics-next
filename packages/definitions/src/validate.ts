@@ -493,6 +493,14 @@ export function checkSubjectRelease(
   };
   const propertyId = (raw: unknown): string | undefined =>
     record(raw) && record(raw.property) && typeof raw.property.id === 'string' ? raw.property.id : undefined;
+  const citesSource = (part: unknown, allowPublication: boolean): boolean => {
+    if (!record(part) || !record(part.value) || part.value.type !== 'value') return false;
+    const id = propertyId(part);
+    const content = part.value.content;
+    if (id === 'schema:url' || (allowPublication && id === 'wdt:P1065')) return sourceUrl(content);
+    // A locator or retrieval date alone cannot identify the publication. checkPart validates the identifier.
+    return allowPublication && (id === 'schema:citation' || id === 'schema:isbn') && typeof content === 'string';
+  };
   const checkPart = (raw: unknown, path: string, allowed?: readonly string[], allowUnknown = false) => {
     const id = propertyId(raw);
     if (id === undefined) return;
@@ -534,7 +542,7 @@ export function checkSubjectRelease(
       }
       checkGameRequirement(id, statement, pointer, add);
       if (
-        ['rezics:softwareLicense', 'rezics:licenseName', 'schema:license'].includes(id) &&
+        ['rezics:softwareLicense', 'rezics:licenseName', 'schema:license', 'rezics:chapterCount'].includes(id) &&
         record(statement.value) &&
         statement.value.type === 'value'
       ) {
@@ -544,14 +552,7 @@ export function checkSubjectRelease(
             (reference) =>
               record(reference) &&
               Array.isArray(reference.parts) &&
-              reference.parts.some(
-                (part) =>
-                  propertyId(part) === 'schema:url' &&
-                  record(part) &&
-                  record(part.value) &&
-                  part.value.type === 'value' &&
-                  sourceUrl(part.value.content),
-              ),
+              reference.parts.some((part) => citesSource(part, id === 'rezics:chapterCount')),
           );
         if (!cited) add(`${pointer}/references`, 'required');
       }

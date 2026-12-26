@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readSubjectLabelPage } from './labels-actions';
-import type { LibraryLabelSummary } from './subject-labels.ts';
 import { m } from '../paraglide/messages.js';
 
 export type SubjectLabelNoticeCode =
@@ -50,11 +49,7 @@ export function SubjectLabelMore({
 }: {
   query: string;
   next: string | null;
-  onPage: (page: {
-    labels: LibraryLabelSummary[];
-    next?: string | null;
-    state: 'loaded' | 'closed' | 'signed-out' | 'unavailable';
-  }) => void;
+  onPage: (page: Awaited<ReturnType<typeof readSubjectLabelPage>>) => void;
   /** Optional owning Subject workflow fences; existing shelf callers retain their page behavior. */
   isCurrent?: () => boolean;
   acceptPage?: (
@@ -77,6 +72,7 @@ export function SubjectLabelMore({
     };
   }, [query, next]);
   if (!next) return null;
+  const restart = failure === 'stale_cursor' || failure === 'invalid_cursor';
   return (
     <div className="space-y-2">
       {failure ? <p role="alert">{labelReadMessage(failure) ?? m.library_subject_label_unavailable()}</p> : null}
@@ -89,7 +85,7 @@ export function SubjectLabelMore({
           if (inFlight.current !== null) return;
           const id = ++requestId.current;
           inFlight.current = id;
-          const request = { query, ...(failure === 'stale_cursor' ? {} : { cursor: next }) };
+          const request = { query, ...(restart ? {} : { cursor: next }) };
           try {
             if (isCurrent && !isCurrent()) return;
             setBusy(true);
@@ -114,13 +110,15 @@ export function SubjectLabelMore({
           }
         }}
       >
-        {failure === 'stale_cursor' ? m.library_labels_filter() : m.library_label_more()}
+        {restart ? m.library_label_first_page() : m.library_label_more()}
       </Button>
     </div>
   );
 }
 
 export function labelReadMessage(reason?: string): string | undefined {
+  if (reason === 'stale_cursor') return m.library_labels_stale_cursor();
+  if (reason === 'invalid_cursor') return m.library_labels_invalid_cursor();
   if (reason === 'index_not_ready' || reason === 'semantic_not_ready') return m.library_labels_preparing();
   if (
     reason === 'forbidden' ||
