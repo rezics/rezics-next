@@ -31,23 +31,11 @@ when rendering, preserving section links and the source files.
 
 ## Publish manually
 
-[Deploy handbook](../../.github/workflows/handbook-deploy.yml) uploads only `apps/handbook/dist/`.
-Its content comes from [the product guide](../../docs/products/index.md). A push, merge or pull
-request never starts this workflow.
+Run [Build handbook](../../.github/workflows/handbook-build.yml) on `dev` to prepare and validate
+`apps/handbook/dist/` without deployment credentials. Locally, build first and run
+`bun scripts/publish-static-worker.ts handbook --dry-run` at the repository root.
 
-The [static Worker](cloudflare.config.ts) serves the output directory at `docs.rezics.com`. Astro generates
-permanent redirects to each article's canonical URL. Missing articles use the Starlight error page and HTTP 404.
-Pagefind runs in the reader's browser.
-
-### Release a revision
-
-Open **Actions → Deploy handbook → Run workflow** and select `dev`. Check **Build and check the handbook
-without uploading to Cloudflare** to exercise the build and the CLI upload preview without credentials.
-Leave it unchecked to deploy. The workflow checks the home page, 404 page, redirects, search files and sitemap
-before upload. It compares the live home page, search metadata and sitemap with the built files after activation.
-
-For a local rehearsal, build first, then run `bun scripts/publish-static-worker.ts handbook --dry-run` from
-the repository root. See [static Worker releases](../../docs/development/README.md#static-worker-releases)
-for the environment, domain and rollback procedures.
-
-After a release, open [the guide](https://docs.rezics.com), search for Inventory and follow its link to Library.
+Hand the successful build's run ID and reviewed revision to [ops](https://github.com/rezics/ops/blob/main/docs/deployment.md).
+The [static Worker](cloudflare.config.ts) serves the site, including permanent redirects,
+the custom 404 page and the browser search index. After activation open [the guide](https://docs.rezics.com),
+search for Inventory and follow its link to Library.

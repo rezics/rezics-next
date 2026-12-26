@@ -1,7 +1,9 @@
-# Manual product releases
+# Build and rehearse product releases
 
 For installed Browser and Vault builds, see [Application releases and automatic checks](applications.md).
-The commands below cover the hosted services.
+Use this tool for builds and staging. Send the exact candidate to
+[rezics/ops](https://github.com/rezics/ops/blob/main/docs/deployment.md) for production planning, deployment, migration or rollback.
+Read [ops instructions](https://github.com/rezics/ops/blob/main/AGENTS.md) before touching production.
 
 The [Product build workflow](../../.github/workflows/product-build.yml) accepts one component per dispatch.
 It publishes an image to GHCR or archives Cloudflare Build Output, then attaches a JSON manifest.
@@ -13,7 +15,7 @@ GitHub CLI with Actions read and dispatch permission, Docker with Compose suppor
 GNU tar and flock. For Workers, install Node and run `bun install --frozen-lockfile --filter rezics` at the
 repository root to install the pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/ci/).
 Authenticate to GHCR for private pulls and to the intended Cloudflare account. Use separate operator
-credentials for staging and production. Protect main, dev, workflow dispatch and package write access.
+credentials for staging. Protect main, dev, workflow dispatch and package write access.
 A workflow run is a supply chain input. Do not deploy untrusted branch code.
 
 ## Daily use
@@ -23,27 +25,16 @@ bun run release build vault-web
 bun run release plan vault-web 123456789
 bun run release deploy vault-web 123456789
 bun run release status
-bun run release deploy vault-web 123456789 --env production
-bun run release rollback vault-web --env production
+bun run release rollback vault-web
 ```
 
 Replace the example number with the successful workflow run ID printed in the Actions URL. Build defaults
-to main. A `--ref dev` build is staging-only. Plan and deploy default to staging. For production use the exact
-main candidate rehearsed in staging. Compare the digest again after any workflow rerun. Deploy is the manual
-approval. Neither a build nor a plan activates code. Plan downloads the candidate, checks the run and dependency
+to main. A `--ref dev` build is staging-only. Plan and deploy target staging. For production use the exact
+main candidate rehearsed in staging. Compare the digest again after any workflow rerun. Neither a build nor a plan activates code. Plan downloads the candidate, checks the run and dependency
 graph, validates the selected Compose configuration or performs a Worker dry run, and checks live dependencies.
 The CLI never upgrades a neighbor. Missing capabilities must be deployed by their owner first.
 
-| Component | Runtime | Production ingress |
-| --- | --- | --- |
-| account-api | Native Auth and account workflows | auth.rezics.com origin on 127.0.0.1:3100 |
-| account-web | Auth pages Worker | Auth page routes on the issuer |
-| platform | Private Access decisions | platform:8080 inside Docker only |
-| vault-sync | Single writer and erasure journal | vault-api.rezics.com on 127.0.0.1:8080 |
-| vault-web | Browser shell, sign-in and device approval | vault.rezics.com on 127.0.0.1:8082 |
-| main-api | Kernel API | api.rezics.com on 127.0.0.1:4100 |
-| main-worker | Kernel background execution | No public port |
-| main-web | Website Worker | rezics.com |
+See the [component catalogue](catalogue.ts) for ports, dependencies and Worker names.
 
 Staging uses its own domain, Worker names, storage, database, Docker network and host ports increased by
 10000. Each Docker component has its own Compose project. Use the [catalogue](catalogue.ts) to declare
@@ -52,12 +43,11 @@ Native builds prepare the offline SQL project with `bun tools/release/prepare-sq
 PostgreSQL container before building the image. The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
 procedures. Retain their supported protocols until old clients have a safe upgrade path.
 
-## First Account and Vault deployment
+## First staging deployment
 
 1. On the operator host set `REZICS_RELEASE_HOME` to a durable private absolute directory outside Git.
    Development defaults to the primary checkout's `.temp/.vault/releases`. Run `bun run release init`
-   for staging. Use `--domain` for a different staging domain. Initialize production separately with
-   `--env production`. Init creates a new directory and never overwrites an existing issuer. Back it up
+   for staging. Use `--domain` for a different staging domain. Init creates a new directory and never overwrites an existing issuer. Back it up
    securely. Use one operator directory per environment across updates. Do not print or commit profiles.
 2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and mail
    provider credentials, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
@@ -89,9 +79,7 @@ docker volume create rezics-staging-erasures
    bindings under its image digest. Workers read only the bindings of the last verified Account release.
    Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
    Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
-6. Deploy Account API and Web, then Platform, Sync and Vault Web. For production use the production
-   directory, Docker project and journal name with the production suffix, and pass `--env production`
-   on every release command. The generated Platform profile starts closed. Register the first human
+6. Deploy Account API and Web, then Platform, Sync and Vault Web. The generated Platform profile starts closed. Register the first human
    and complete [governance bootstrap and direct grants](../../services/kernel/src/access/gates/README.md#hosted-vault).
    Run the operator scripts with `governor.env` in an isolated process, never in the listener.
    Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
@@ -130,28 +118,13 @@ Use independent owners and block public database access. No migration job activa
 
 Start the [current baseline](../../services/kernel/README.md#database-changes) with empty stores.
 For an installation with earlier pre-release migration history, provision separate empty databases
-and keep the original stores and [backups](recovery/README.md) isolated. Do not apply the baseline
+and keep the original stores and [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md) isolated. Do not apply the baseline
 over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.
 
 Keep older consumers working through the rollback window. Ship Account API before dependent Account
 pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
 Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.
 Never publish this listener or permit direct requests from browsers.
-
-### Initial split of an Account-only deployment
-
-Rehearse on synthetic records. Take and verify [independent backups](recovery/README.md).
-Prepare the new platform database and login using the same isolation as databases.sql. Migrate the
-fresh target using the selected Platform candidate. Keep account and vault intact. Stop the Account
-and Platform writers, close new entry, and set database connection limits on kernel and platform to
-zero. Confirm no clients remain. Run transfer-platform.sh inside the database container as its local
-administrator. It accepts only an unpopulated target, a bootstrapped pre-Main installation and the
-known schema. It compares all transferred fields before committing and preserves sequence positions.
-Bind Account, Platform and governor jobs to the new database. Restore its application connection limit.
-Keep the original store fenced. Before any fresh writes, reversing the configuration can return to
-the original installation. After writes, preserve current facts and only use Platform-compatible
-images. Never switch back to an obsolete authority. Verify bootstrap identity, grants, login, logout,
-authorization revocation and admission before reopening.
 
 ## Adding Main
 
@@ -165,36 +138,3 @@ Use a private `main-web.json` with AUTH_ISSUER, API_RESOURCE, WEBSITE_CLIENT_ID,
 (the serialized private JWK), SITE_ORIGINS, PUBLIC_ORIGIN, KERNEL_ORIGIN and TURNSTILE_SITE_KEY.
 The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in the intended account.
 The standalone Account build omits optional links to an unlaunched Website.
-
-## Recovery and compatibility
-
-The operator directory records installed digests, previous artifacts, pending changes and history. Keep
-this directory, GHCR digests and the Worker tar files through the rollback window. Deployment reuses the
-current approved settings so a rollback cannot restore old credentials or re-enable a disabled gate.
-A failed update attempts to restore the previous compatible artifact of that component. A failed first
-deploy has no fallback. Repair the input and redeploy the component. An interrupted operation remains
-visible through status. Check the actual process, retry or use rollback. Never delete history to clear a fault.
-
-A Vault Sync replacement interrupts sync briefly. Compose drains the previous process before starting
-the next writer. The writer checks its database lock and journal before listening. Never use two writers
-or run the disaster recovery job during routine updates. After a persistent format change, pause automatic
-rollback, deploy compatible readers before new writers, and explicitly verify recovery with retained data.
-Change the manifest's format boundary before incompatible writes. The ordinary command refuses a format
-transition. Keep configuration compatible with both candidate and fallback. Verify the actual product journey
-after activation. Healthy processes alone do not establish user-visible correctness.
-
-### Vault attachment storage
-
-Vault Web and Sync format 2 require encrypted attachment support. A format 1 writer cannot
-reconcile erasure receipts for chunks. Never switch back after opening the new store.
-The release tool rejects mixed formats and will not upgrade a preview database in place.
-Use a fresh Vault database for this preview. Preserve the old version, backup and journal
-reference together. Do not discard profiles, pending approvals, local drafts or any user data.
-
-For an empty installation only, close new entry and stop Web and the sole Sync writer.
-Fence the old database. Verify the absence of profiles, devices, approvals, sessions, revisions,
-uploads and erasure receipts. Archive the inactive Vault records and operator state, keeping
-release history and all other products intact. Retain the old database offline. Provision a fresh
-database with the same isolated permissions. Preserve the current journal and its installation
-identity. Deploy Sync first, check readiness and storage, then deploy Web. Capture a new backup.
-For a nonempty installation stop and qualify a separate data transition before switching.

@@ -1,7 +1,0 @@
-[Unit]
-Description=Daily REZICS recovery base
-[Timer]
-OnCalendar=*-*-* 02:30:00 UTC
-Persistent=true
-[Install]
-WantedBy=timers.target

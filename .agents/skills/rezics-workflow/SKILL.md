@@ -1,9 +1,14 @@
 ---
 name: rezics-workflow
-description: Use when designing a REZICS feature, adopting a Goal, assigning acceptance, or qualifying a release.
+description: Use when designing a REZICS feature, adopting a Goal, assigning acceptance, qualifying a release, or routing production, deployment, rollback, incident, migration and recovery work.
 ---
 
 # REZICS workflow
+
+- For production, switch to [rezics/ops](https://github.com/rezics/ops), read its AGENTS.md and follow
+  [rezics-ops](https://github.com/rezics/ops/blob/main/.agents/skills/rezics-ops/SKILL.md). Locate it from the primary
+  checkout or clone the private repository. Do not fall back to a product command or direct host access.
+  This repository owns artifact builds, staging and the development Storybook.
 
 - For visible journeys use [frontend design](../rezics-frontend-design/SKILL.md).
 - Define behaviour in the owner document. [Feature design](../../../docs/development/feature-design.md)

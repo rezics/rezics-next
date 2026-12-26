@@ -14,7 +14,7 @@ function key() {
 const secret = () => randomBytes(32).toString('base64url');
 
 // Local files only. In particular, rerunning init cannot silently rotate a live issuer or a journal.
-export function initialize(root: string, environment: Environment, domain: string) {
+export function initialize(root: string, environment: Environment, domain: string, context = 'default') {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || (domain === 'rezics.com') !== (environment === 'production'))
     throw Error('Choose a separate staging domain. Production uses rezics.com.');
   mkdirSync(dirname(root), { recursive: true, mode: 0o700 });
@@ -61,7 +61,7 @@ export function initialize(root: string, environment: Environment, domain: strin
     VAULT_ACCESS_ORIGIN: 'http://platform:8080',
     VAULT_PAIRING_SECRET: secret(),
   };
-  file('config.json', { domain, context: 'default', configRevision: '1' });
+  file('config.json', { domain, context, configRevision: '1' });
   file('database.env', db);
   file('account-api.env', {
     ...account,
@@ -93,6 +93,6 @@ export function initialize(root: string, environment: Environment, domain: strin
   });
   file('vault-web.env', { ...hosted, AUTH_ISSUER, VAULT_ORIGIN, VAULT_SYNC_ORIGIN, VAULT_CLIENT_KEY: vault.private });
   console.log(
-    'Created a private profile with Vault disabled. Complete provider settings before deploying. See tools/release/README.md.',
+    'Created a private profile with Vault disabled. Complete provider settings before deploying. Follow the selected environment runbook.',
   );
 }

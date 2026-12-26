@@ -28,7 +28,7 @@ device identifiers or Vault content. Platform and version matching happen locall
 ## Prepare and qualify
 
 Use a trusted operator checkout with the source commit available locally, pinned Bun, GitHub CLI with
-read access to the source and release write access to the distribution repository, and the
+read access to the source and distribution repositories, and the
 [product qualification procedure](../../docs/development/release.md). Keep immutable releases enabled.
 Use a new three-part numeric version in the application's package.json for every distinct set of files.
 Keep Vault's Tauri version in sync. Browser records the Chromium pin separately. Nightly and beta
@@ -77,62 +77,12 @@ Omit `chromium` for Vault. The optional plain-text summary appears in the update
 240-character limit. Pair `windows`, `linux`, `macos` or `android` with `x64` or `arm64`. Use `support`
 for auxiliary files. Clients require a matching installer. Only named regular files are uploaded.
 
-## Publish a testing preview
-
-For an explicitly approved development test, keep `qualified` false and use `--preview` on both commands.
-Publish only to beta or nightly. Describe the supported machines, signing status, untested platforms and
-known limitations in the public notes. Use a distinct test profile and synthetic data.
+## Qualify the candidate
 
 ```sh
 bun run release plan browser .temp/preview/browser --channel beta --preview
-bun run release publish browser .temp/preview/browser --channel beta --preview --approve
-```
-
-The release tool signs the preview designation into both the artifact manifest and the channel,
-labels the GitHub prerelease and blocks promotion to stable. Reserve a new version for a qualified build.
-Keep platform signing keys outside Git and reuse the preview certificate for subsequent Android test builds.
-
-## Publish and recover
-
-```sh
 bun run release plan browser .temp/qualified/browser --channel beta
-bun run release publish browser .temp/qualified/browser --channel beta --approve
-bun run release promote browser --channel stable --approve
-bun run release withdraw browser --channel stable --approve
-bun run release renew browser --channel beta --approve
 ```
 
-Plan checks the local bytes, version, source ancestry on dev and the live channel head. Publication
-requires approval even for nightly. It creates a draft with the installers and a signed `manifest.json`,
-compares GitHub sizes and digests, publishes an immutable prerelease, checks the published assets again,
-then commits the signed channel to the distribution repository with a file revision precondition.
-The workflow delivers the signed file to Cloudflare. The CLI waits for a matching public response.
-Promote the current beta to stable only after the source reaches main. Promotion reuses every byte and
-removes the GitHub prerelease flag. Withdrawal publishes an empty index and retains the version floor.
-It leaves immutable downloads and installed copies intact. Ship any repair with a higher version.
-
-If the draft is incomplete, inspect the draft and complete the exact assets before retrying. A matching
-published release can be reused. If the channel commit succeeded but delivery failed, rerun the
-[distribution workflow](https://github.com/rezics/releases/actions/workflows/publish.yml) and check status
-before advancing that channel again. A repeated identical signed payload is safe. A conflicting revision,
-downgrade or expired document is rejected. Renew the signed head before expiry, including empty channels.
-Active nightly offers expire after seven days. All other indexes expire after 90 days. The weekly
-workflow flags expiring long-lived channels. Renew signs the same release at a new revision.
-
-## Signing and service ownership
-
-Use one Ed25519 key per application. The operator reads owner-only PKCS#8 PEM files named
-`<product>.pem` from `REZICS_SIGNING_HOME`, defaulting to the primary checkout's
-`.temp/.vault/application-signing/` when running there. Keep an encrypted offline backup and transfer
-production signing to a trusted operator host. Never put the private keys in Git, GitHub Actions, the
-Worker or the app. The pinned public SPKI keys live in [the shared package](../../packages/updater/src/keys.json).
-Signatures cover the exact UTF-8 payload string. The immutable manifest uses schema `rezics.release.v1`.
-Indexes use numeric schema 1 and also bind product, channel, revision, timestamps, version floor and assets.
-
-[The update Worker](../../services/updates/src/index.ts) stores one signed document per product and channel
-in a Durable Object. Deploy changes to the Worker separately with `cf deploy --dry-run` then
-`cf deploy --prebuilt` from `services/updates`. Routine delivery requires neither a Cloudflare API token
-nor a signing key in CI. For another product add its public key, version and platform adapter, source
-checks and build command, then use `issue(product, channel, null, null)` from
-[app-sign.ts](app-sign.ts) to initialize the three signed empty files in the same distribution change.
-Validate all three live indexes before shipping the client.
+Previews require `qualified: false`. Test with a separate profile and synthetic data.
+Use [ops](https://github.com/rezics/ops/blob/main/docs/applications.md) for signing, publishing, promotion, renewal and withdrawal.

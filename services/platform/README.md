@@ -25,7 +25,7 @@ stay outside this list. The [Platform baseline](db/migrations/) owns the install
 the fixed Global anchor, local discovery hooks and recovery rules. The two application-data tables preserve
 the account lifecycle erasure transaction. No catalogue, Library, Search or Content deployment is
 required. Account's direct discovery census remains local. Main's search registration triggers and
-public projection remain outside the issuer. Run the [release procedure](../../tools/release/README.md)
+public projection remain outside the issuer. Run the [production migration procedure](https://github.com/rezics/ops/blob/main/docs/deployment.md)
 for storage changes and validate old readers, writers, authorization and revocation before promotion.
 
 When adding a product, define its client identity, exact scopes, admission policy, revocation behavior,
