@@ -13,5 +13,5 @@ export function StoryAtlasDisclosure({
   source: AtlasChoiceSource | undefined;
   children: ReactNode;
 }) {
-  return <AtlasDisclosureProvider value={{ source }}>{children}</AtlasDisclosureProvider>;
+  return <AtlasDisclosureProvider value={{ source, inPassage: true }}>{children}</AtlasDisclosureProvider>;
 }

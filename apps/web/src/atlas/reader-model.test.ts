@@ -10,6 +10,7 @@ import {
   firstVisit,
   follow,
   mapView,
+  passageClues,
   sheetMap,
   viewReference,
   visitSheet,
@@ -112,7 +113,12 @@ test('an exact marker link cannot open either its binding or the native spoiler 
   const next = sheetMap(station, map, visit, revealed);
   expect(next.closed?.key).toBe('late');
   expect(next.view.layers.has('late')).toBe(false);
-  expect(sheetMap(station, map, { ...visit, layers: new Set(['late']) }, revealed).closed).toBeUndefined();
+  expect(passageClues(next, context.choices)).toEqual([]);
+  const opened = sheetMap(station, map, { ...visit, layers: new Set(['late']) }, revealed);
+  expect(opened.closed).toBeUndefined();
+  expect(passageClues(opened, context.choices).map((marker) => marker.label)).toEqual(['Treasure']);
+  expect(passageClues(opened, new Set(['option:right']))).toEqual([]);
+  expect(passageClues(opened, undefined)).toEqual([]);
 });
 
 test('calendar windows include both endpoints, respect branches and never use a stale link to guess a marker', () => {
