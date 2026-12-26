@@ -320,7 +320,7 @@ function nativePageRoute<App, const Path extends string, const Draft extends boo
     path,
     {
       // A 308 preserves the body. Validate the effective target only after applying the Location override.
-      body: t.Unsafe<Draft extends true ? PreviewRequest : PageRequest>({}),
+      body: t.Unsafe<Draft extends true ? PreviewRequest : PageRequest>(t.Any()),
       query: t.Object({ target: t.Optional(t.String()) }),
       response: {
         200: withHeaders(ok, { 'cache-control': t.String() }),
