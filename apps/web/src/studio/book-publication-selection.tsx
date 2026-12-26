@@ -61,6 +61,8 @@ export function BookPublicationSelection({
       if (state.selectedOccurrences.has(id) || id === entry) chapters.set(id, chapterTitle(id)!);
     if (entry && !chapters.has(entry)) chapters.set(entry, chapterTitle(entry) ?? entry);
   }
+  const problem = state.issue?.gamebook;
+  const excluded = problem?.destinationId ?? (problem?.reason === 'missing_entry' ? problem.occurrenceId : undefined);
   const selections = bookChapterSelection(outline, state.selectedOccurrences);
   const disabled = Boolean(state.busy) || controller.hasUnresolvedCommand() || !controller.input.canPublish;
   return (
@@ -176,8 +178,20 @@ export function BookPublicationSelection({
           onChange={controller.setGamebookEntry}
         />
       ) : null}
-      {state.issue?.gamebook ? (
-        <GamebookReleaseError locale={locale} title={chapterTitle} problem={state.issue.gamebook} />
+      {problem ? (
+        <GamebookReleaseError
+          locale={locale}
+          title={chapterTitle}
+          problem={problem}
+          source={owner ? { catalogueId: structure.catalogueId, revision: structure.revision,
+            viewer: owner.viewer, current: controller.current, bookHref: manuscriptHref } : undefined}
+          action={excluded && positions.has(excluded) && !state.selectedOccurrences.has(excluded) ? (
+            <Button type="button" disabled={disabled} variant="outline" className="ui-control mt-2 h-auto whitespace-normal text-foreground"
+              onClick={() => controller.toggleOccurrence(excluded, true)}>
+              {m.studio_book_release_chapter({ title: chapterTitle(excluded)! }, options)}
+            </Button>
+          ) : null}
+        />
       ) : null}
     </div>
   );

@@ -3,48 +3,12 @@ import { readChoice, readVariant, type TrialAddress } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { manuscriptPlacementLink } from './book-toc';
+import { sourceHash } from './narrata-source-address';
 import { choiceCopy } from './narrata-choice-copy';
 import { trialCopy } from './narrata-trial-copy';
 import { markerFor, type TrialBook, type TrialFrame } from './narrata-trial-session';
 
 export type TrialOrigin = { book: TrialBook; frame: TrialFrame; address: TrialAddress };
-
-export function sourceHash(address: TrialAddress) {
-  const hash = new URLSearchParams({ occurrence: address.occurrenceId });
-  if (address.choicePointId) hash.set('decision', address.choicePointId);
-  if (address.optionId) hash.set('option', address.optionId);
-  if (address.variantId) hash.set('variant', address.variantId);
-  if (address.markerId) hash.set('block', address.markerId);
-  return '#' + hash;
-}
-
-export function focusStoryBlock(editor: HTMLElement, marker: string, optionId?: string) {
-  const block = editor.querySelector<HTMLElement>('[data-block-id="' + CSS.escape(marker) + '"]');
-  if (!block) return false;
-  const trigger = block.querySelector<HTMLButtonElement>('[data-choice-edit], [data-variant-edit]');
-  block.scrollIntoView({ block: 'center' });
-  if (trigger) {
-    trigger.focus({ preventScroll: true });
-    trigger.click();
-    if (optionId) {
-      const label = '[id$="' + CSS.escape(optionId) + '"]';
-      const focus = () => {
-        const field = editor.ownerDocument.querySelector<HTMLElement>('[role="dialog"] ' + label);
-        if (!field) return false;
-        field.focus({ preventScroll: true });
-        field.scrollIntoView({ block: 'center' });
-        return true;
-      };
-      requestAnimationFrame(() => {
-        if (!focus()) requestAnimationFrame(focus);
-      });
-    }
-  } else {
-    block.tabIndex = -1;
-    block.focus({ preventScroll: true });
-  }
-  return true;
-}
 
 export function TrialSourceView({
   origin,
@@ -69,7 +33,8 @@ export function TrialSourceView({
   const variant = block && readVariant(block);
   const link =
     bookHref && 'documentId' in row.target && row.occurrenceId !== book.local.occurrenceId
-      ? manuscriptPlacementLink(bookHref, row.occurrenceId, outline.revision).href + sourceHash(address)
+      ? manuscriptPlacementLink(bookHref, row.occurrenceId, outline.revision).href +
+        sourceHash({ ...address, ...(row.language && { language: row.language }) })
       : null;
   return (
     <div className="grid gap-4 wrap-anywhere">
