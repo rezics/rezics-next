@@ -208,8 +208,10 @@ export function createMemberShelfFixture() {
   const current = (request: Request) => {
     const query = new URL(request.url).searchParams;
     const prefix = query.get('titlePrefix')?.normalize('NFKC').toLowerCase();
+    const fragment = query.get('titleContains')?.normalize('NFKC').toLowerCase();
     return population.filter(
       (row) =>
+        (!fragment || row.subject.label.value.normalize('NFKC').toLowerCase().includes(fragment)) &&
         (!prefix || row.subject.label.value.normalize('NFKC').toLowerCase().startsWith(prefix)) &&
         (!query.get('type') || row.subject.type === query.get('type')) &&
         (!query.get('state') || row.state === query.get('state')),
@@ -221,16 +223,20 @@ export function createMemberShelfFixture() {
     const direction = query.get('direction') === 'asc' ? 1 : -1;
     const value = (row: MemberEntry) =>
       order === 'title'
-        ? row.subject.label.value
+        ? row.subject.label.value.normalize('NFKC').toLowerCase()
         : order === 'createdAt'
           ? row.createdAt
           : order === 'finishedAt'
             ? (row.finishedAt ?? '')
             : row.lastActivityAt;
     // This is the simulated HTTP producer order; the shelf never sorts a returned page.
-    return current(request).sort(
-      (a, b) => direction * (value(a).localeCompare(value(b)) || b.subjectId.localeCompare(a.subjectId)),
-    );
+    return current(request).sort((a, b) => {
+      const left = value(a);
+      const right = value(b);
+      if (order === 'title')
+        return direction * (left < right ? -1 : left > right ? 1 : a.subjectId.localeCompare(b.subjectId));
+      return direction * (left.localeCompare(right) || b.subjectId.localeCompare(a.subjectId));
+    });
   };
   const entries = (request: Request): KernelRecording | undefined => {
     if (!state) return undefined;
@@ -238,6 +244,13 @@ export function createMemberShelfFixture() {
     if (state === 'preparing' && !titlePrepared && new URL(request.url).searchParams.get('orderBy') === 'title')
       return preparing;
     const query = new URL(request.url).searchParams;
+    if (
+      (query.has('titleContains') || query.has('titlePrefix')) &&
+      (query.get('orderBy') !== 'title' ||
+        query.has('page') ||
+        (query.has('titleContains') && query.has('titlePrefix')))
+    )
+      return { status: 400, code: 'invalid_request', type: 'https://rezics.com/problems/invalid-request' };
     const requestedLimit = Number(query.get('limit'));
     const limit =
       requestedLimit > 0 && requestedLimit <= LIBRARY_PAGE_LIMIT && Number.isInteger(requestedLimit)
@@ -267,9 +280,10 @@ export function createMemberShelfFixture() {
         : {}),
       libraryEntries: ordered.slice(requestedPage > through ? end : offset, end).map((row) => {
         const session = row.activeProgressSession;
-        if (session?.presentation.meaning !== 'known') return row;
+        const entry = query.get('orderBy') === 'title' ? { ...row, titleCoverage: 'labelled' as const } : row;
+        if (session?.presentation.meaning !== 'known') return entry;
         return {
-          ...row,
+          ...entry,
           activeProgressSession: {
             ...session,
             presentation: recordedProgressPresentation(session.mode, session.unit, request),

@@ -474,11 +474,11 @@ export function FavoritesList({
             <Skeleton aria-hidden="true" className="h-5 w-3/4 motion-reduce:animate-none" />
             <Skeleton aria-hidden="true" className="h-4 w-2/5 motion-reduce:animate-none" />
           </div>
-        ) : continuation ? null : filtered || fromCursor ? (
+        ) : (filtered || fromCursor) && (entries.length > 0 || !continuation) ? (
           <p role="status" className="border-t py-8 text-sm text-muted-foreground">
-            {filtered ? m.favorites_filter_none() : m.favorites_page_empty()}
+            {filtered ? m.favorites_filter_none({ total: entries.length }) : m.favorites_page_empty()}
           </p>
-        ) : (
+        ) : continuation ? null : (
           <p role="status" className="flex flex-wrap items-center gap-2 border-t py-8 text-sm text-muted-foreground">
             <Bookmark className="size-4" aria-hidden="true" />
             {m.favorites_empty()}

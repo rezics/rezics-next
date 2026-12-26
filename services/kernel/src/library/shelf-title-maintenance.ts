@@ -9,7 +9,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { createLibraryCommandRunner, WORK_STEP_DEADLINE_MS } from './command-support.ts';
 import { requireRoute } from './collection-command-work.ts';
-import { shelfTitleKey } from './shelf-title-key.ts';
+import { shelfTitleFragments, shelfTitleKey } from './shelf-title-key.ts';
 import {
   currentShelfTitleBasis,
   shelfTitlePolicy,
@@ -145,7 +145,7 @@ export function createShelfTitlePreparation(deps: {
               selected.map((row) => row.subject_id),
               labels.entries,
             );
-            const rows = selected.map((entry) => {
+            const prepared = selected.map((entry) => {
               const source = observations.get(entry.subject_id)!;
               const title = shelfTitleKey(source.labels, languages, source.originalLanguage);
               return {
@@ -153,7 +153,9 @@ export function createShelfTitlePreparation(deps: {
                 source_id: source.sourceId,
                 source_basis: source.sourceBasis,
                 missing: title.coverage === 'missing',
-                key: Buffer.from(title.bytes ?? []),
+                key: Buffer.from(title.bytes ?? []).toString('hex'),
+                normalized_title: title.coverage === 'labelled' ? title.normalized : '',
+                fragments: title.coverage === 'labelled' ? shelfTitleFragments(head!.generation, title.normalized) : [],
               };
             });
             // The whole source basis, including disclosure/ownership, is checked after the batched reads.
@@ -161,7 +163,7 @@ export function createShelfTitlePreparation(deps: {
               throw new (ShelfReadUnavailableError())(
                 'Content unchanged whole-source basis after the exact title batch',
               );
-            return { basis, head, rows, more: candidates.length > 100 };
+            return { basis, head, rows: selected, prepared: JSON.stringify(prepared), more: candidates.length > 100 };
           } catch (error) {
             return { error };
           }
@@ -210,30 +212,17 @@ export function createShelfTitlePreparation(deps: {
           throw new (ShelfReadUnavailableError())('complete native Entry incarnation and type maintenance');
         // Exactly the bounded captured Entry versions must remain at this frontier; no per-Subject reads.
         const current = await readCandidates(tx, owner, head.after_subject_id);
-        if (
-          JSON.stringify(current.slice(0, 100)) !==
-            JSON.stringify(
-              input.rows.map(
-                ({ source_id: _source, source_basis: _basis, missing: _missing, key: _key, ...entry }) => entry,
-              ),
-            ) ||
-          current.length > 100 !== input.more
-        )
+        if (JSON.stringify(current.slice(0, 100)) !== JSON.stringify(input.rows) || current.length > 100 !== input.more)
           return withoutHeadChange(pending);
         if (input.rows.length)
           await tx.query(
             `INSERT INTO library.shelf_title_key(route,account_id,subject_id,generation,incarnation_id,
-             transaction_id,state,type_id,source_id,source_basis,missing,key)
+             transaction_id,state,type_id,source_id,source_basis,missing,key,normalized_title,fragments)
            SELECT $1,$2::uuid,v.subject_id,$3::uuid,v.incarnation_id,v.transaction_id,v.state,v.type_id,
-             v.source_id,v.source_basis,v.missing,decode(v.key,'hex')
+             v.source_id,v.source_basis,v.missing,decode(v.key,'hex'),v.normalized_title,v.fragments
            FROM jsonb_to_recordset($4::jsonb) AS v(subject_id uuid,incarnation_id uuid,transaction_id uuid,
-             state text,type_id uuid,source_id uuid,source_basis text,missing boolean,key text)`,
-            [
-              owner.route,
-              owner.accountId,
-              head.generation,
-              JSON.stringify(input.rows.map((row) => ({ ...row, key: row.key.toString('hex') }))),
-            ],
+             state text,type_id uuid,source_id uuid,source_basis text,missing boolean,key text,normalized_title text,fragments text[])`,
+            [owner.route, owner.accountId, head.generation, input.prepared],
           );
         await tx.query(
           `UPDATE library.shelf_title_head SET after_subject_id=$3::uuid,phase=$4

@@ -51,15 +51,16 @@ on exact matches. Missing previews and redirects leave the disclosed link intact
 no preview. When returning from management, restore the selected source after rereading
 the owner page. Keep the management cursor in memory for that history entry and reader only.
 
-Use the header to filter this page by disclosed title, visible post author or private note. Keep kind and order beside the list.
+Use the header to filter loaded favorites by disclosed title, visible post author or private note.
+Keep kind and order beside the list.
 Match private notes even when the source is withheld. Disable the scoped field and switch while editing a
 note or refreshing the list. Switching to global search opens an empty search and discards the draft.
 Back restores the committed filter for the same live reader and exact entry. A standalone list without
 a mounted header keeps its inline field.
 
 Filter by saved page, discussion, exact post or unavailable source. Keep filters through order changes
-and paging. Report matches against the current page only. An empty page or a page with no matches
-keeps its available paging controls. After removing the last entry on the final page, return to the
+and paging. A miss keeps the query and reports the number of loaded favorites checked. Apply the
+same filters to newly loaded entries and keep continuation controls available even after a miss. After removing the last entry on the final page, return to the
 previous known page or restart when its cursor is unknown.
 
 On same-tab Back from a source, restore the filters and up to 20 previous page addresses only for the same

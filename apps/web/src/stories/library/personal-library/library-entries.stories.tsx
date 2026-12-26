@@ -676,14 +676,14 @@ export const MemberExtended: Story = {
 };
 
 export const MemberTitlePages: Story = {
-  name: 'Owner, browsing by title',
+  name: 'Owner, title fragment across pages',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
-      path="/library?layout=grid&orderBy=title&direction=asc&titlePrefix=Atlas"
+      path="/library?layout=grid&orderBy=title&direction=asc&titleContains=Water"
     />
   ),
 };
@@ -759,7 +759,7 @@ export const RestartTitleLookup: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titlePrefix=the&cursor=expired&layout=list"
+      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titleContains=Prince&cursor=expired&layout=list"
     />
   ),
 };

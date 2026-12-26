@@ -29,7 +29,7 @@ import {
   type ShelfTitlePreparationReceipt,
   type ShelfScorePreparationReceipt,
 } from './personal-library-server';
-import type { ShelfDisplay, ShelfSearch } from './shelf-params';
+import { shelfTitleFilter, type ShelfDisplay, type ShelfSearch } from './shelf-params';
 import type { ShelfPresentationResolution } from './shelf-preferences';
 import { PersonalShelfOrigin, usePersonalShelfObservation, type ShelfOrigin } from './personal-shelf-origin';
 import { createShelfLabelSelection, createShelfLabelWork, PersonalShelfLabelSelection } from './shelf-label-selection';
@@ -86,18 +86,15 @@ export function PersonalLibraryCurrent({
   browser.current = hydrated;
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const admitted = !search.label;
-  const { titlePrefix, type, state, orderBy, direction } = address;
+  const { titleContains, titlePrefix, type, state, orderBy, direction } = address;
   const labelSelectionScope = value.labelSelectionScope;
   const labelSelection = useMemo(
     () =>
-      createShelfLabelSelection(
-        { ...(titlePrefix ? { titlePrefix } : {}), type, state, orderBy, direction, locale },
-        () => {
-          const actual = observation.read();
-          return actual.labelSelectionScope === labelSelectionScope && actual.subject === subject;
-        },
-      ),
-    [titlePrefix, direction, labelSelectionScope, locale, observation, orderBy, state, subject, type],
+      createShelfLabelSelection({ ...shelfTitleFilter(address), type, state, orderBy, direction, locale }, () => {
+        const actual = observation.read();
+        return actual.labelSelectionScope === labelSelectionScope && actual.subject === subject;
+      }),
+    [titleContains, titlePrefix, direction, labelSelectionScope, locale, observation, orderBy, state, subject, type],
   );
   const retainsLabelSelection =
     hydrated &&
@@ -173,7 +170,7 @@ export function PersonalLibraryCurrent({
   }, [mountedOrigin]);
   const [lease, setLease] = useState(() => ({ key, value: shelfMutationLease() }));
   if (lease.key !== key) setLease({ key, value: shelfMutationLease() });
-  if (subject && titlePrefix && initial.sessionSubject !== subject)
+  if (subject && (titleContains || titlePrefix) && initial.sessionSubject !== subject)
     return (
       <a className="ui-control underline" href={`/${locale}/library`}>
         {m.library_heading()}
@@ -455,7 +452,7 @@ function PersonalLibraryRead({
       if (!currentRead()) return { state: 'unavailable' } as const;
       const result = await readPersonalLibraryContinue({
         data: {
-          ...(address.titlePrefix ? { titlePrefix: address.titlePrefix } : {}),
+          ...shelfTitleFilter(address),
           type: address.type ?? undefined,
           state: address.state ?? undefined,
           cursor: address.cursor ?? undefined,

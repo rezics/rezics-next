@@ -1,3 +1,4 @@
+import { shelfTitleMatch } from './shelf-title-key.ts';
 import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createShelfTitlePreparation } from './shelf-title-maintenance.ts';
@@ -1600,7 +1601,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
         const languages = languageRanges(request.headers.get('accept-language'));
         if (query.page !== undefined && (!query.orderBy || query.cursor !== undefined))
           throw new ProblemError('invalid_request');
-        if (query.titlePrefix !== undefined && query.orderBy !== 'title') throw new ProblemError('invalid_request');
+        const match = shelfTitleMatch(query);
+        if (match === null) throw new ProblemError('invalid_request');
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
           const pageQuery = basicQuery(query);
@@ -1627,13 +1629,17 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             query.view === 'FULL'
               ? await attachLibraryListFacts(actor, entries, job.deadline, languages, revalidate)
               : undefined;
-          if (query.titlePrefix !== undefined && full) {
-            const prefix = sortName(query.titlePrefix.trim());
-            if (
-              full.length !== entries.length ||
-              full.some(({ subject }) => !subject.label || !sortName(subject.label.value).startsWith(prefix))
-            )
-              throw new ProblemError('semantic_not_ready');
+          if (match && full) {
+            const corresponds =
+              full.length === entries.length &&
+              full.every(({ subject }) => {
+                if (!subject.label) return false;
+                const name = sortName(subject.label.value);
+                return match.titlePrefix !== undefined
+                  ? name.startsWith(match.titlePrefix)
+                  : name.includes(match.titleContains);
+              });
+            if (!corresponds) throw new ProblemError('semantic_not_ready');
           }
           const response = {
             libraryEntries: full ?? entries,
