@@ -11,7 +11,7 @@ import { useCollectionCurrentAdmission } from './collection-current-admission';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session';
-import { searchContentSubjects } from '../threads/content-subject-search';
+import { searchSubjectChoices } from '../subject/choice-search';
 import { addCollectionMember } from './collection-edit';
 import { CollectionEditionLinkPaste } from './collection-edition-link-paste';
 import { visibilityLabel } from './collection-visibility-field';
@@ -247,7 +247,7 @@ function CollectionAddMembersForm({
       <EntityPicker
         className="[&_input]:min-w-0"
         label={m.library_collection_find_subject()}
-        search={searchContentSubjects}
+        search={searchSubjectChoices}
         src={coverSrc}
         value={selected}
         onValueChange={(value) => {

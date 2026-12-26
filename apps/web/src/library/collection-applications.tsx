@@ -1,3 +1,4 @@
+import { lookupSubjectPreviews } from '../subject/preview-lookup';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -11,7 +12,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
-import { searchContentSubjects } from '../threads/content-subject-search';
+import { searchSubjectChoices } from '../subject/choice-search';
 import {
   readCollectionAppliedMembers,
   readSubjectApplications,
@@ -49,12 +50,28 @@ export function SubjectApplicationsEditor({
 
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     active.current = true;
     void readSubjectApplications({ data: targetRef.current }).then(
       (result) => {
         if (!current || !admission.current()) return;
         setIds(result);
         setFailed(result === null);
+        if (result?.length)
+          void lookupSubjectPreviews(result, controller.signal)
+            .then((previews) => {
+              if (!current || !admission.current()) return;
+              setLabels((previous) => ({
+                ...previous,
+                ...Object.fromEntries(
+                  result.flatMap((id) => {
+                    const item = previews.get(id);
+                    return item?.id === id ? [[id, item.title]] : [];
+                  }),
+                ),
+              }));
+            })
+            .catch(() => {});
       },
       () => {
         if (current && admission.current()) setFailed(true);
@@ -62,6 +79,7 @@ export function SubjectApplicationsEditor({
     );
     return () => {
       current = false;
+      controller.abort();
       active.current = false;
     };
   }, [targetKey, reload]);
@@ -115,9 +133,15 @@ export function SubjectApplicationsEditor({
         <ul className="grid min-w-0 gap-2">
           {ids.map((id) => (
             <li key={id} className="flex min-w-0 flex-wrap items-center gap-2">
-              <a className="break-all underline" href={subjectHref({ id, label: labels[id] ?? id }, getLocale()).href}>
-                {labels[id] ?? id}
+              <a
+                className="wrap-anywhere underline"
+                href={subjectHref({ id, label: labels[id] ?? '' }, getLocale()).href}
+              >
+                {labels[id] || m.subject_value_unlabelled()}
               </a>
+              {!labels[id] || ids.some((other) => other !== id && labels[other] === labels[id]) ? (
+                <ResourceIdentifier value={id} peers={ids} />
+              ) : null}
               <Button
                 className="ui-control-sm"
                 size="sm"
@@ -134,7 +158,7 @@ export function SubjectApplicationsEditor({
       ) : null}
       <EntityPicker
         label={m.library_collection_find_subject()}
-        search={searchContentSubjects}
+        search={searchSubjectChoices}
         value={selection}
         onValueChange={setSelection}
         src={coverSrc}
@@ -234,7 +258,7 @@ function ApplicationFilter({ collectionId, titles, positions, compact }: FilterP
         <EntityPicker
           label={m.library_collection_find_subject()}
           placeholder={m.library_collection_find_subject()}
-          search={searchContentSubjects}
+          search={searchSubjectChoices}
           preserveSelectionOnSearch
           value={value}
           onValueChange={(next) => {
