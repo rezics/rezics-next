@@ -106,6 +106,7 @@ export type Entry = {
   value: Content;
   deleted: boolean;
   restoredFrom?: string;
+  restoredFields?: (RestoreField | 'secret')[];
   parents: string[];
 };
 export type Moment = {
@@ -200,14 +201,18 @@ export type HistoryPage = { moments: Moment[]; next?: number; selected?: Moment 
 export type HistoryChoices = { actors: string[]; devices: string[] };
 export type PasswordVersion = { revision: string; recorded: string; distance: number };
 export type PasswordPage = { versions: PasswordVersion[]; next?: { revision: string; distance: number } };
+export const restoreFields = ['title', 'notes', 'fields', 'links', 'file'] as const;
+export type RestoreField = (typeof restoreFields)[number];
 export type RestoreRequest =
   | { mode: 'point'; source: string; items?: string[]; removeLater?: boolean }
   | { mode: 'undo'; source: string; items?: string[] }
   | { mode: 'password'; source: string; current: string }
+  | { mode: 'fields'; source: string; current: string; fields: RestoreField[] }
   | { mode: 'trash'; source: string };
 export type RestoreEffect = {
   item: string;
   title: string;
+  kind: Content['kind'];
   action: 'restore' | 'trash' | 'password';
   readers: string[];
   standby: string[];

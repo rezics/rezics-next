@@ -41,6 +41,7 @@ export type Scenario =
   | 'identicalAccounts'
   | 'siteTrash'
   | 'rejectedLogin'
+  | 'restoreFields'
   | 'localProfile'
   | 'pausedProfile'
   | 'loginLibrary'
@@ -190,6 +191,11 @@ function studio(scenario: Scenario): View {
     edits.push(
       revision(15, id(21), { kind: 'api', title: 'Deployment token', secret: 'first-sample' }),
       revision(16, id(22), { kind: 'api', title: 'Deployment token', secret: 'second-sample' }),
+    );
+  }
+  if (scenario === 'restoreFields') {
+    edits.push(
+      revision(27, mail, { ...mailbox, title: 'Studio receipts', notes: 'Updated billing instructions.' }, 101),
     );
   }
   if (scenario === 'conflict')

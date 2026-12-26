@@ -28,6 +28,20 @@ export const BeforePasswordRotation: Story = {
   play: chooseChange(8),
 };
 
+export const RestoreNotes: Story = {
+  name: 'Restore the old notes and keep the current title',
+  args: { scenario: 'restoreFields' },
+  play: async (context) => {
+    await chooseChange(10)(context);
+    const { canvas, userEvent } = context;
+    const choice = await canvas.findByRole('checkbox', { name: 'Select for restore Studio mail' });
+    const row = within(choice.closest('li')!);
+    await userEvent.click(row.getByRole('button', { name: 'Compare versions' }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Notes' }));
+    await canvas.findByRole('button', { name: 'Review fields (1)' });
+  },
+};
+
 export const LaterReader: Story = {
   name: 'Review a restored value with new readers',
   args: { scenario: 'laterReader' },

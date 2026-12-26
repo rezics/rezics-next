@@ -1,10 +1,18 @@
-import type { Edit, Entry, Moment, RestoreEffect, RestorePreview, RestoreRequest, View } from './client';
+import {
+  restoreFields,
+  type Entry,
+  type Moment,
+  type RestoreEffect,
+  type RestorePreview,
+  type RestoreRequest,
+  type View,
+} from './client';
 import { at } from './history';
 import { priorPassword, sameAccount } from './credentials';
 import { audience, checksum, reviewFields, type Review } from './protocol';
 import { writable } from './sync';
 
-type Write = Edit & { restoredFrom?: string; passwordOnly?: boolean };
+import type { Write } from './operations';
 type Skip = RestorePreview['skipped'][number]['reason'];
 export type RestoreSource = {
   at: (id: string) => Promise<Entry[]>;
@@ -27,6 +35,32 @@ const stale = () => Error('The preview changed. Check the differences and reader
 const blocked = (e: Entry) => e.invalid || e.destroyed || e.redacted;
 const passkey = (e: Entry) => e.value.kind === 'passkey';
 
+// Matching scope and operational state are never independently replayed.
+// File equality ignores the revision that refers to the same immutable bytes.
+export function selectableFields(prior: Entry, current: Entry) {
+  if (
+    prior.item !== current.item ||
+    prior.id === current.id ||
+    prior.deleted ||
+    current.deleted ||
+    blocked(prior) ||
+    blocked(current) ||
+    passkey(prior) ||
+    prior.value.organization ||
+    prior.value.kind !== current.value.kind ||
+    prior.value.account !== current.value.account
+  )
+    return [];
+  const a = prior.value,
+    b = current.value;
+  return restoreFields.filter((field) =>
+    field === 'file'
+      ? (a.kind !== 'attachment' || !!a.file) &&
+        (a.file?.version !== b.file?.version || a.file?.name !== b.file?.name || a.file?.type !== b.file?.type)
+      : JSON.stringify(a[field]) !== JSON.stringify(b[field]),
+  );
+}
+
 export function restorable(view: View, profile: string, item: string, target?: Entry[], current?: Entry[]) {
   if (target?.some(blocked) || current?.some(blocked) || target?.some(passkey) || current?.some(passkey)) return false;
   // Only a reader with complete history can distinguish a later creation from hidden history.
@@ -42,6 +76,7 @@ function effects(
   actor: string,
   item: string,
   title: string,
+  kind: Entry['value']['kind'],
   action: RestoreEffect['action'],
 ): RestoreEffect {
   const exposed = (members: View['directory']['members']) =>
@@ -51,6 +86,7 @@ function effects(
   return {
     item,
     title,
+    kind,
     action,
     readers: exposed(view.directory.members),
     standby: exposed(view.directory.standby ?? []),
@@ -97,13 +133,14 @@ export async function prepareRestore(history: RestoreSource, view: View, profile
           value: row.value,
           deleted,
           restoredFrom: row.id,
-          passwordOnly: mode === 'password',
+          restoredFields:
+            request.mode === 'password' ? ['secret'] : request.mode === 'fields' ? [...request.fields] : undefined,
         });
       }
     }
     const action =
       mode === 'password' ? 'password' : mode !== 'trash' && target.every((e) => e.deleted) ? 'trash' : 'restore';
-    changes.push(effects(view, profile, item, title, action));
+    changes.push(effects(view, profile, item, title, (live[0] ?? target[0])!.value.kind, action));
   }
 
   if (request.mode === 'point') {
@@ -125,6 +162,25 @@ export async function prepareRestore(history: RestoreSource, view: View, profile
         else add(item, [parent], 'undo');
       } else add(item, [], 'undo');
     }
+  } else if (request.mode === 'fields') {
+    const prior = await history.describe(request.source);
+    const live = prior && current.get(prior.item);
+    if (
+      !prior ||
+      live?.length !== 1 ||
+      live[0]!.id !== request.current ||
+      live[0]!.deleted ||
+      prior.deleted ||
+      prior.id === request.current ||
+      prior.value.kind !== live[0]!.value.kind ||
+      prior.value.organization ||
+      prior.value.account !== live[0]!.value.account ||
+      !request.fields.length ||
+      new Set(request.fields).size !== request.fields.length ||
+      request.fields.some((f) => !restoreFields.includes(f))
+    )
+      throw stale();
+    add(prior.item, [prior], 'fields');
   } else if (request.mode === 'password') {
     const source = await priorPassword(view, request.current, request.source, (id) => history.describe(id));
     add(source.item, [source], 'password');
@@ -172,7 +228,18 @@ export async function restoreWrites(
     if (!edit.restoredFrom || edit.deleted) continue;
     const prior = await history.entry(edit.restoredFrom);
     if (!prior || blocked(prior) || passkey(prior) || prior.item !== edit.item) throw stale();
-    if (edit.passwordOnly) {
+    if (approval.request.mode === 'fields') {
+      const latest = await history.entry(approval.request.current);
+      if (!latest) throw stale();
+      const allowed = selectableFields(prior, latest);
+      const next = { ...latest.value };
+      for (const field of approval.request.fields) {
+        if (!allowed.includes(field)) throw stale();
+        if (prior.value[field] === undefined) delete next[field];
+        else Object.assign(next, { [field]: prior.value[field] });
+      }
+      edit.value = next;
+    } else if (approval.request.mode === 'password') {
       const latest = await history.entry(edit.parents[0]!);
       if (
         !latest ||

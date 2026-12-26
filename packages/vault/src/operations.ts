@@ -22,7 +22,7 @@ function byItem(entries: Entry[]) {
   return groups;
 }
 
-type Write = Edit & { restoredFrom?: string; passwordOnly?: boolean };
+export type Write = Edit & Pick<Entry, 'restoredFrom' | 'restoredFields'>;
 
 // Never let a caller attach an arbitrary historic key by naming a public
 // checksum. The parent, its signed descriptor and its matching scope must agree.
@@ -62,7 +62,8 @@ export async function encryptEdits(
 
   const current = byItem(view?.heads ?? []);
   for (const edit of edits) {
-    const { item, parents, restoredFrom } = edit;
+    const { item, parents, restoredFrom, restoredFields } = edit;
+    if ((restoredFrom || restoredFields) && !review) throw Error('Review a restore before saving.');
     if (!identifier(item) || new Set(parents).size !== parents.length) throw Error('Invalid item reference.');
     if (!writable(d, profile, item)) throw Error('You have read-only access.');
     const prior = timeline ? await Promise.all(parents.map((p) => timeline.describe(p))) : [];
@@ -91,7 +92,7 @@ export async function encryptEdits(
       const source = reader ?? timeline?.reader;
       if (!source) throw Error('Attachment storage unavailable.');
       const retained =
-        timeline && 'revision' in file && (!restoredFrom || edit.passwordOnly)
+        timeline && 'revision' in file && (!restoredFrom || (restoredFields && !restoredFields.includes('file')))
           ? await retainedFile(timeline, file, item, parents, revision.id)
           : undefined;
       const result = retained ?? (await writeAttachment(source.objects, d.id, revision, file, check, value.file?.id));
@@ -103,7 +104,10 @@ export async function encryptEdits(
     value = timeline ? await timeline.withSpent(value, item) : safeContent(value, []);
     const aad = context(d.id, batch, revision);
     const previous =
-      !deleted && !restoredFrom && parents.length === 1 && (value.secret || value.otpSecret || value.localOtp)
+      !deleted &&
+      (!restoredFrom || (restoredFields && !restoredFields.includes('secret'))) &&
+      parents.length === 1 &&
+      (value.secret || value.otpSecret || value.localOtp)
         ? await timeline?.entry(parents[0]!)
         : undefined;
     const version = credentialVersion(revision.id, value, previous);
@@ -113,7 +117,7 @@ export async function encryptEdits(
       profile,
       item,
       aad,
-      JSON.stringify({ value, deleted, credentialVersion: version }),
+      JSON.stringify({ value, deleted, credentialVersion: version, restoredFields }),
     );
     const sealed = await host.seal(aad, content, recipients(d, item));
     batch.revisions.push({ ...revision, ...sealed });
@@ -194,6 +198,12 @@ export async function purgeLocal(
           context(r.directory.id, b, rev),
           plain,
         );
+        if (rev.restoredFrom && !restoredFrom) {
+          // A retained copy no longer has a source after a local purge.
+          const data = JSON.parse(payload);
+          delete data.restoredFields;
+          payload = JSON.stringify(data);
+        }
         // A never-published origin can be erased before its first upload.
         // Start a new immutable file version on each surviving branch.
         if (reanchor) {

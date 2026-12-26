@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { RestoreRequest, Entry, HistoryPage, HistoryChoices, KnownDevice, Moment, View } from '@rezics/vault';
-import { restorable } from '@rezics/vault/view';
+import type {
+  RestoreField,
+  RestoreRequest,
+  Entry,
+  HistoryPage,
+  HistoryChoices,
+  KnownDevice,
+  Moment,
+  View,
+} from '@rezics/vault';
+import { folderPath, organization, restorable, selectableFields } from '@rezics/vault/view';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -13,7 +22,7 @@ import { group, writable, type Groups } from './model';
 import { Destroy } from './access';
 import { useEntries, ReadStatus } from './entries';
 import { Fields } from './details';
-import { RestoreDialog } from './restore-dialog';
+import { RestoreDialog, fieldNames } from './restore-dialog';
 import { items, timeline } from './messages';
 
 function stamp(moment: Moment) {
@@ -24,6 +33,9 @@ function subject(moment: Moment) {
   const first = moment.entries[0];
   if (!first) return 'Vault created';
   const count = new Set(moment.entries.map((e) => e.item)).size;
+  const account = moment.entries.find((e) => e.value.kind === 'login');
+  if (account && count > 1 && moment.entries.every((e) => e === account || e.value.account === account.item))
+    return account.value.title + ' · Login and methods';
   return count === 1 ? first.value.title : count + ' items changed';
 }
 
@@ -83,6 +95,50 @@ function TimelinePicker({
   );
 }
 
+function OrganizationAtPoint({ view, groups, row }: { view: View; groups: Groups; row: Entry }) {
+  const org = organization({ ...view, heads: Array.from(groups.values()).flat() }, 'shared');
+  const data = row.value.organization;
+  if (data && 'target' in data) {
+    const target = groups.get(data.target)?.find((e) => !e.redacted && !e.deleted)?.value.title ?? items.missing;
+    return (
+      <p className="text-sm wrap-anywhere">
+        <bdi>{target}</bdi> ·{' '}
+        {data.type === 'location'
+          ? data.folder
+            ? (org.labels.get(data.folder)?.title ?? items.missing)
+            : items.noFolder
+          : data.type === 'membership'
+            ? (data.active ? 'Tagged ' : 'Untagged ') + (org.labels.get(data.tag)?.title ?? items.missing)
+            : data.active
+              ? 'Favorite'
+              : 'Removed from favorites'}
+      </p>
+    );
+  }
+  if (data && 'removed' in data && data.removed) return <p>Removed {data.type}</p>;
+  const place = org.places.get(row.item);
+  if (!place) return null;
+  const path = folderPath(org, place.folder)
+    .map((e) => e.title)
+    .join(' / ');
+  const tags = Array.from(place.tags, (id) => org.labels.get(id)?.title).filter(Boolean);
+  return (
+    <div className="grid gap-1 text-sm text-muted-foreground">
+      {path && (
+        <p>
+          Shared folder · <bdi>{path}</bdi>
+        </p>
+      )}
+      {tags.length > 0 && (
+        <p>
+          Shared tags · <bdi>{tags.join(', ')}</bdi>
+        </p>
+      )}
+      {place.conflict && <p>Shared folder conflict</p>}
+    </div>
+  );
+}
+
 function Versions({
   view,
   groups,
@@ -112,12 +168,16 @@ function Versions({
             {kinds[row.value.kind]} · {row.deleted ? items.deleted : items.existing}
           </p>
           <Fields view={view} groups={groups} row={row} historical />
+          {!row.redacted && !row.deleted && <OrganizationAtPoint view={view} groups={groups} row={row} />}
           <p className="text-xs text-muted-foreground">
             {items.revision} · {row.id}
           </p>
           {row.restoredFrom && (
             <p className="text-xs text-muted-foreground">
               {timeline.restoredFrom} · {row.restoredFrom}
+              {row.restoredFields && (
+                <span className="block">{row.restoredFields.map((f) => fieldNames[f]).join(', ')}</span>
+              )}
             </p>
           )}
           {owner && historical && !row.redacted && !view.heads.some((e) => e.id === row.id) && (
@@ -149,7 +209,7 @@ function ChangeRecord({ view, moment, past }: { view: View; moment: Moment; past
           <NativeSelect className="w-full" value={chosen} onChange={(event) => select(event.target.value)}>
             {[...group(moment.entries)].map(([id, edits]) => (
               <option key={id} value={id}>
-                {edits[0]!.value.title} · {verb(edits[0]!)}
+                {edits[0]!.value.title} · {kinds[edits[0]!.value.kind]} · {verb(edits[0]!)}
               </option>
             ))}
           </NativeSelect>
@@ -221,6 +281,45 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   return labels;
 }
 
+function FieldRestore({
+  prior,
+  current,
+  review,
+}: {
+  prior: Entry;
+  current: Entry;
+  review: (request: RestoreRequest) => void;
+}) {
+  const fields = selectableFields(prior, current);
+  const [picked, select] = useState<RestoreField[]>([]);
+  if (!fields.length) return null;
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 font-semibold">Restore individual fields</legend>
+      {fields.map((field) => (
+        <Label key={field} className="min-h-10">
+          <Checkbox
+            checked={picked.includes(field)}
+            onCheckedChange={(value) =>
+              select((prev) => (value === true ? [...prev, field] : prev.filter((f) => f !== field)))
+            }
+          />
+          {prior.value[field] === undefined && 'Remove '}
+          {fieldNames[field]}
+        </Label>
+      ))}
+      <Button
+        variant="outline"
+        className="ui-control justify-self-start"
+        disabled={!picked.length}
+        onClick={() => review({ mode: 'fields', source: prior.id, current: current.id, fields: picked })}
+      >
+        Review fields ({picked.length})
+      </Button>
+    </fieldset>
+  );
+}
+
 function VersionsPanel({
   view,
   past,
@@ -228,6 +327,7 @@ function VersionsPanel({
   id,
   owner,
   changed,
+  review,
 }: {
   view: View;
   past: Groups;
@@ -235,6 +335,7 @@ function VersionsPanel({
   id: string;
   owner: boolean;
   changed: boolean;
+  review?: (request: RestoreRequest) => void;
 }) {
   const ids = [
     ...new Set([...(past.get(id) ?? []), ...(current.get(id) ?? [])].filter((e) => !e.redacted).map((e) => e.id)),
@@ -254,6 +355,8 @@ function VersionsPanel({
   }
   const before = details(past),
     now = details(current);
+  const prior = before.get(id),
+    live = now.get(id);
   return (
     <>
       {changed && <p className="text-xs">{changedFields(before, now, id).join(' · ')}</p>}
@@ -261,6 +364,9 @@ function VersionsPanel({
         <Versions view={view} groups={before} id={id} historical owner={owner} />
         <Versions view={view} groups={now} id={id} historical={false} owner={owner} />
       </FormFields>
+      {review && prior?.length === 1 && live?.length === 1 && (
+        <FieldRestore key={prior[0]!.id + live[0]!.id} prior={prior[0]!} current={live[0]!} review={review} />
+      )}
     </>
   );
 }
@@ -350,6 +456,14 @@ function Comparison({
                 past={past}
                 current={current}
                 owner={owner}
+                review={
+                  actionable && writable(view, profile, id)
+                    ? (request) => {
+                        setRestored(false);
+                        setPreview(request);
+                      }
+                    : undefined
+                }
                 changed={change !== timeline.same && change !== timeline.unavailable && past.has(id) && current.has(id)}
               />
             )}

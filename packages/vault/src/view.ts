@@ -1,6 +1,14 @@
 // These operations work on a projected view without opening a device, database or worker.
 export { at, heads, safeContent, summary } from './history';
-export { restorable, prepareRestore, previewSource, restoreWrites, discloses, type RestoreSource } from './restore';
+export {
+  restorable,
+  prepareRestore,
+  previewSource,
+  restoreWrites,
+  discloses,
+  selectableFields,
+  type RestoreSource,
+} from './restore';
 export { credentialVersion, indexVersion, passwordPage } from './credentials';
 export { Refused } from './sync';
 export { accountRoot, credentialsFor, passwordItem, credentialOrigin, matchesAccount, splitLogin } from './credentials';

@@ -6,6 +6,7 @@ import { ledger } from './ledger';
 import type { Entry } from '../src/client';
 import { organization, organizationEdits, folderPath } from '../src/organization';
 import { content } from '../src/content';
+import { encryptEdits } from '../src/operations';
 
 const item = crypto.randomUUID();
 
@@ -203,6 +204,38 @@ test('a password shortcut reaches past a full page of notes without opening secr
   const { preview } = await prepareRestore(history, v, profile.id, request);
   const { plan } = await restoreWrites(history, v, profile.id, preview);
   expect(plan[0]!.value).toEqual({ ...value, notes: 'Revision 55' });
+});
+
+test('a notes restore retains the live password version and file, even when both changed after the selected source', async () => {
+  const { write, timeline, profile, directory, host } = await ledger();
+  const value = { kind: 'password' as const, title: 'Invoice', secret: 'earlier', notes: 'Earlier memo' };
+  const previous = (await write({ item, parents: [], value, attachment: new File(['before'], 'before.txt') }))
+    .revisions[0]!;
+  const latest = (
+    await write({
+      item,
+      parents: [previous.id],
+      value: { ...value, title: 'Paid', secret: 'current', notes: 'Now' },
+      attachment: new File(['after'], 'after.txt'),
+    })
+  ).revisions[0]!;
+  const t = timeline(),
+    view = await t.project();
+  const request = { mode: 'fields' as const, current: latest.id, source: previous.id, fields: ['notes' as const] };
+  const { preview } = await prepareRestore(t, view, profile.id, request);
+  const { review, plan } = await restoreWrites(t, view, profile.id, preview);
+  expect(plan[0]!.value).toMatchObject({ title: 'Paid', secret: 'current', notes: 'Earlier memo' });
+  const batch = await encryptEdits(host, profile.id, directory, plan, view, t, [], undefined, undefined, review);
+  const revision = batch.revisions[0]!;
+  expect(revision.fileVersion).toBe(latest.fileVersion);
+  expect(revision.chunks).toEqual(latest.chunks);
+  expect(JSON.parse(JSON.parse(revision.ciphertext).payload)).toMatchObject({
+    restoredFields: ['notes'],
+    credentialVersion: latest.id,
+  });
+  await expect(
+    restoreWrites(t, view, profile.id, { ...preview, request: { ...request, fields: ['file'] } }),
+  ).rejects.toThrow('preview changed');
 });
 
 test('independent folder moves can form a cycle after sync, then one repair preserves every credential', () => {

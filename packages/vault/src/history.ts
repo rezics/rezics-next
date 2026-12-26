@@ -4,7 +4,7 @@ import { reviewFields } from './protocol';
 import type { Batch, Commit, Directory, Revision } from './protocol';
 import type { Platform } from './ports';
 
-import type { Content, Entry, Moment, View } from './client';
+import { restoreFields, type Content, type Entry, type Moment, type View } from './client';
 
 export const context = (
   vault: string,
@@ -71,7 +71,7 @@ export async function decrypt(
   }
   try {
     const aad = context(directory.id, batch, r);
-    const { value, deleted, credentialVersion } = JSON.parse(
+    const { value, deleted, credentialVersion, restoredFields } = JSON.parse(
       await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
     );
     content(value);
@@ -85,8 +85,17 @@ export async function decrypt(
     checkAttachment(value, directory.id, r);
     if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
     if (credentialVersion !== undefined && !identifier(credentialVersion)) throw Error('Invalid credential version.');
+    if (
+      restoredFields !== undefined &&
+      (!restoredFrom ||
+        deleted ||
+        !Array.isArray(restoredFields) ||
+        !restoredFields.length ||
+        restoredFields.some((f) => !restoreFields.includes(f) && f !== 'secret'))
+    )
+      throw Error('Invalid restore scope.');
     if (item === value.account) throw Error('Invalid credential account.');
-    return { id, item, parents, restoredFrom, value, deleted, moment, credentialVersion };
+    return { id, item, parents, restoredFrom, restoredFields, value, deleted, moment, credentialVersion };
   } catch (error) {
     if (strict) throw error;
     // Never allow an unverified parent edge to hide a readable credential.

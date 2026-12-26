@@ -7,7 +7,16 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { CancelPrompt, Failure, Prompt, useClient, useTask } from './ui';
-import { items, timeline } from './messages';
+import { items, timeline, kinds } from './messages';
+
+export const fieldNames = {
+  title: items.title,
+  notes: items.notes,
+  links: items.links,
+  fields: items.fields,
+  file: kinds.attachment,
+  secret: 'Password',
+};
 
 function audience(preview: RestorePreview) {
   const receiving = new Map<string, string[]>();
@@ -19,7 +28,7 @@ function audience(preview: RestorePreview) {
     ] as const) {
       for (const profile of profiles) {
         const labels = map.get(profile) ?? [];
-        labels.push(row.title);
+        labels.push(row.title + ' · ' + kinds[row.kind]);
         map.set(profile, labels);
       }
     }
@@ -92,9 +101,11 @@ export function RestoreDialog({
         ? items.restore
         : request.mode === 'password'
           ? 'Restore password'
-          : whole
-            ? timeline.all
-            : timeline.restore;
+          : request.mode === 'fields'
+            ? 'Restore chosen fields'
+            : whole
+              ? timeline.all
+              : timeline.restore;
   const checkpoint = JSON.stringify([view.directory.id, view.directory.epoch, view.heads.map((e) => e.id).sort()]);
   const preview = loaded?.preview;
   const stale = !!loaded && checkpoint !== loaded.checkpoint;
@@ -127,6 +138,12 @@ export function RestoreDialog({
         {!preview && !failure && <p role="status">Checking current access and versions…</p>}
         {preview && (
           <>
+            {request.mode === 'fields' && (
+              <p>
+                Only {request.fields.map((f) => fieldNames[f]).join(', ')} will return to the selected version. Other
+                fields and sign-in methods stay as they are.
+              </p>
+            )}
             <section>
               <h3 className="font-semibold">
                 {preview.changes.length ? 'Changes to save · ' + preview.changes.length : 'No changes to save'}
@@ -134,7 +151,9 @@ export function RestoreDialog({
               <ul className="max-h-44 divide-y overflow-auto">
                 {preview.changes.map((row) => (
                   <li key={row.item} className="flex items-baseline justify-between gap-3 py-2">
-                    <bdi className="min-w-0 wrap-anywhere">{row.title}</bdi>
+                    <bdi className="min-w-0 wrap-anywhere">
+                      {row.title} · {kinds[row.kind]}
+                    </bdi>
                     <span className="shrink-0 text-xs text-muted-foreground">{actions[row.action]}</span>
                   </li>
                 ))}
