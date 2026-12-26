@@ -167,6 +167,7 @@ export type Interruption =
   | 'uncertain'
   | 'withdrawn'
   | 'withdrawn-detour'
+  | 'late-choice'
   | 'late-reply'
   | 'changing-preview';
 export type PrepareChapter = (
@@ -241,18 +242,23 @@ export async function openIllustratedStory(
   }
   let head: Head = { count: visits.length, cursor, ...(cursor && { endings: [cursor] }) };
   const receipts = new Map<string, SaveReceipt>();
-  let previews = 0;
+  let attempts = 0;
   const source: GamebookSource = {
     async chapter(occurrenceId, preference) {
+      if (interruption === 'late-choice' && occurrenceId === occurrence('ledger')) {
+        attempts++;
+        if (attempts === 1) throw new ReaderFailure('unavailable');
+        if (attempts === 2) throw new ReaderFailure('denied');
+      }
       const row = translations[languageOf(preference?.language)].find((row) => row.occurrenceId === occurrenceId);
       if (!row) throw new ReaderFailure('denied');
       return row;
     },
     async program(id, preference) {
       if (interruption === 'changing-preview' && id === occurrence('ledger')) {
-        previews++;
-        if (previews === 1) throw new ReaderFailure('unavailable');
-        if (previews > 2) throw new ReaderFailure('denied');
+        attempts++;
+        if (attempts === 1) throw new ReaderFailure('unavailable');
+        if (attempts > 2) throw new ReaderFailure('denied');
       }
       if (interruption === 'late-reply' && id === occurrence('ledger')) {
         interruption = undefined;

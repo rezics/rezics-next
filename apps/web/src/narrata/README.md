@@ -74,8 +74,9 @@ revision, SHA-256 and canonical document. Both manuscript and reused Post chapte
 Book reader addresses. Route windows, prior replies and visit lists request the chapter's decision
 program without its prose. The save carries no chapter prose or translated captions.
 
-The [session](session.ts) confirms an admitted destination before writing. A transient upstream failure
-invites a retry. If a return from a detour has been saved, a delayed reply leaves the destination
+The [session](session.ts) confirms an admitted destination before writing. If that read times out,
+the reader can retry the same options at the same visit or make a different choice. A refused
+destination leaves the current visit intact. If a return from a detour has been saved, a delayed reply leaves the destination
 readable. Reloading checks the previous choice again without resending the decision. A withdrawn
 detour supplies neither its label nor its reply. Loss of the reader's session retires its private
 view. A lost save response retains its operation ID and exact payload for retry. If the request
@@ -130,6 +131,7 @@ Both use the real interpreter with in-memory sources. The large Harbor Lights ca
 - [Play the story](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
 - [Browse an ending without moving the save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--independent-reading)
 - [Revisit either ending](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--return-to-ending)
+- [Retry a choice before saving](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--delayed-choice)
 - [Retry a preview and reopen it after withdrawal](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--changing-preview)
 - [Leave a withdrawn chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--withdrawn-chapter)
 - [Recover a lost acknowledgment](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--lost-confirmation)

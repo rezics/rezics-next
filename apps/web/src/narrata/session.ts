@@ -44,6 +44,7 @@ export type ReaderState = {
   busy?: 'loading' | 'saving';
   problem?: ReaderFailure['kind'];
   refresh?: boolean;
+  retrySelection?: readonly string[];
   conflict?: { server: SavePage; local: number };
 };
 const empty: SavePage = {
@@ -447,6 +448,17 @@ export class GamebookSession {
       if (retry && verifyingTarget && kind === 'unavailable') {
         this.pending = { origin, request: retry };
         this.show({ ...prior, problem: 'uncertain', refresh: true });
+        return false;
+      }
+      // No write was attempted. Replay the option IDs only while this visit is still current.
+      if (
+        !retry &&
+        verifyingTarget &&
+        error instanceof ReaderFailure &&
+        kind === 'unavailable' &&
+        change.kind === 'visit'
+      ) {
+        this.show({ ...prior, problem: kind, retrySelection: change.visit.selected });
         return false;
       }
       if (

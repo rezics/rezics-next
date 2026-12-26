@@ -28,7 +28,7 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
 }
 
 export function Recovery({ session, onSaved }: { session: GamebookSession; onSaved?: () => void }) {
-  const { problem, busy, refresh, reading, unavailableStep, conflict } = useReading(session);
+  const { problem, busy, refresh, reading, unavailableStep, conflict, retrySelection } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
   const account = storyAccountCopy(session.scope.locale);
   if (busy)
@@ -52,7 +52,9 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
         </div>
       ) : (
         !(problem === 'limit' && session.source.trial === 'tab') && (
-          <span className="basis-full text-destructive">{copy[problem]}</span>
+          <span className="basis-full text-destructive">
+            {problem === 'denied' && reading && !refresh ? copy.blockedDestination : copy[problem]}
+          </span>
         )
       )}
       {problem === 'limit' && !session.source.trial && (
@@ -95,6 +97,17 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
             {copy.restart}
           </Button>
         </>
+      )}
+      {retrySelection && (
+        <Button
+          type="button"
+          className="ui-control h-auto whitespace-normal"
+          onClick={async () => {
+            if (await session.choose(retrySelection)) onSaved?.();
+          }}
+        >
+          {copy.retryChoice}
+        </Button>
       )}
       {problem === 'uncertain' && (
         <Button

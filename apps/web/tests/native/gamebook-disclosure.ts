@@ -80,8 +80,8 @@ export async function reopenAfterWithdrawal({ stack, auth }: BookShelfBoundaryFi
     );
     await choose.click();
     await page.getByText('Unable to open this step.', { exact: true }).waitFor();
-    await choose.click();
-    await page.getByText('This story or save is no longer available.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Retry last choice', exact: true }).click();
+    await page.getByText('That chapter is unavailable. Your place hasn’t changed.', { exact: true }).waitFor();
     expect(writes).toBe(0);
     expect(await page.getByText(secret).count()).toBe(0);
 

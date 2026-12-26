@@ -209,6 +209,16 @@ test('an undelivered choice cannot enter a chapter withdrawn while the device wa
     },
   });
   await reader.open();
+  failure = 'unavailable';
+  const selection = [reader.snapshot().reading!.passage.options[0]!.id];
+  expect(await reader.choose(selection)).toBe(false);
+  expect(reader.snapshot()).toMatchObject({ problem: 'unavailable', retrySelection: selection, reading: { step: 0 } });
+  failure = 'denied';
+  expect(await reader.choose(reader.snapshot().retrySelection!)).toBe(false);
+  expect(reader.snapshot().retrySelection).toBeUndefined();
+  expect(reader.snapshot()).toMatchObject({ problem: 'denied', reading: { step: 0 } });
+  expect(writes).toHaveLength(0);
+  failure = undefined;
   expect(await pick(reader, 0)).toBe(false);
   expect(reader.snapshot().problem).toBe('uncertain');
   failure = 'unavailable';

@@ -28,6 +28,17 @@ export const ChangingPreview: Story = {
   },
 };
 
+export const DelayedChoice: Story = {
+  args: { interruption: 'late-choice' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
+    await expect(await canvas.findByRole('button', { name: copy.retryChoice })).toBeVisible();
+    await expect(canvas.getByText(copy.visit + ' 01')).toBeVisible();
+  },
+};
+
 export const DelayedReply: Story = {
   args: { interruption: 'late-reply' },
   play: async ({ canvasElement }) => {
