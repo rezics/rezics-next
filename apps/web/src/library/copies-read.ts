@@ -89,14 +89,13 @@ export type CopiesPageData = CopiesLocationFilter & {
   next: string | null;
   addKey: string;
   profile?: CopyProfile | undefined;
-  sendKind?: boolean;
   csrfToken?: string | null;
 };
 
 export type SavedCopy = CopyPlatformFields & {
   id: string;
   status: CopyStatusRead;
-  kind?: string | null;
+  kind: string;
   revision: number;
   location: string | null;
   source: string | null;
@@ -133,7 +132,7 @@ type RawCopy = CopyPlatformFields & {
   id: string;
   subjectId: string;
   status: CopyStatusRead;
-  kind?: string | null;
+  kind: string;
   revision: number;
   location: string | null;
   source: string | null;
@@ -150,7 +149,7 @@ type CopyFields = CopyPlatformFields & {
   disposedOn: string | null;
   note: string | null;
 } & CopyConditionPatch;
-type CreateInput = CopyFields & { subjectId: string; kind?: string; idempotencyKey: string };
+type CreateInput = CopyFields & { subjectId: string; kind: string; idempotencyKey: string };
 type UpdateInput = Omit<CopyFields, 'status'> & { status?: string } & {
   id: string;
   revision: number;
@@ -283,8 +282,8 @@ function parseCreate(input: unknown): CreateInput | undefined {
   const kind = identifier(input.kind);
   const idempotencyKey = keyOf(input.idempotencyKey);
   const fields = fieldsOf(input);
-  if (!subjectId || !idempotencyKey || !fields) return undefined;
-  return { subjectId, ...(kind ? { kind } : {}), idempotencyKey, ...fields };
+  if (!subjectId || !kind || !idempotencyKey || !fields) return undefined;
+  return { subjectId, kind, idempotencyKey, ...fields };
 }
 
 function parseUpdate(input: unknown): UpdateInput | undefined {
@@ -318,7 +317,7 @@ function present(copy: RawCopy): CopyItem {
   return {
     id: copy.id,
     status: copy.status,
-    kind: typeof copy.kind === 'string' ? copy.kind : null,
+    kind: copy.kind,
     revision: copy.revision,
     ...platformFields(copy),
     location: copy.location,
@@ -343,7 +342,7 @@ function saved(copy: SavedCopy): SavedCopy {
   return {
     id: copy.id,
     status: copy.status,
-    ...(copy.kind === undefined ? {} : { kind: copy.kind }),
+    kind: copy.kind,
     revision: copy.revision,
     ...platformFields(copy),
     location: copy.location,
@@ -482,7 +481,6 @@ export async function loadCopiesPage(
         copies: [],
         next: null,
         addKey: crypto.randomUUID(),
-        sendKind: true,
       };
     }
     if (!(error instanceof LibraryReadForbiddenError)) throw error;
@@ -498,12 +496,10 @@ export async function loadCopiesPage(
       copies: [],
       next: null,
       addKey: crypto.randomUUID(),
-      sendKind: true,
     };
   }
   // The activated profile choice is part of every current copy create request,
   // including an empty filtered page. Do not infer producer support from rows.
-  const sendKind = true;
   const copies = page.copies.map(presentListCopy);
   const filterOptions = nativeCopyInventory(page);
   return {
@@ -518,7 +514,6 @@ export async function loadCopiesPage(
     copies,
     next: page.next,
     addKey: crypto.randomUUID(),
-    sendKind,
   };
 }
 
@@ -577,11 +572,10 @@ export async function submitCopy(
   try {
     const authorization = await bearer(request, sessionEnv);
     if (typeof authorization !== 'string') return authorization;
-    // The generated client awaits the documented immutable kind field; the spread preserves it on the wire.
     const result = await client.copies.post(
       {
         subjectId: draft.subjectId,
-        ...(draft.kind ? { kind: draft.kind } : {}),
+        kind: draft.kind,
         status: draft.status,
         ...platformFields(draft),
         location: draft.location,

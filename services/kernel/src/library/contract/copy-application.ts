@@ -21,7 +21,7 @@ export interface CopyNativeTypes {
     subjectId: string;
     revision: number;
     createdAt: string;
-    kind?: string | null;
+    kind: string;
     status: string;
     platformId?: string | null;
     location: string | null;
@@ -112,7 +112,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
     route: number,
     accountId: string,
     copyId: string,
-    input: CopyInput & { kind: string; status: string },
+    input: CopyInput,
     source: NonNullable<N['source']>,
   ): Promise<N['copy']>;
   update(

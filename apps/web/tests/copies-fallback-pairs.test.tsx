@@ -25,7 +25,6 @@ const page: CopiesPageData = {
   copies: [],
   next: null,
   addKey: 'original-key',
-  sendKind: true,
   profile: { kinds },
 };
 function render(data = page, csrfToken: string | null = 'current-token') {
@@ -61,7 +60,6 @@ test('each edition format exposes its own labelled statuses and submits only its
     expect(Object.fromEntries(new window.FormData(form))).toEqual({
       csrf_token: 'current-token',
       idempotencyKey: page.addKey,
-      sendKind: 'true',
       subjectId: page.subjectId,
       intent: 'create',
       kind: kind.id,
@@ -74,14 +72,13 @@ test('each edition format exposes its own labelled statuses and submits only its
   }
 });
 
-test('single-kind submission preserves its sendKind flag and missing CSRF token', () => {
-  const single = render({ ...page, sendKind: false, profile: { kinds: [kinds[1]!] } }, null);
+test('single-kind submission sends the configured kind with a missing CSRF token', () => {
+  const single = render({ ...page, profile: { kinds: [kinds[1]!] } }, null);
   const form = single.querySelector('form')!;
   expect(Object.fromEntries(new window.FormData(form))).toMatchObject({
     kind: 'digital',
     status: 'owned',
     csrf_token: '',
-    sendKind: 'false',
   });
 });
 

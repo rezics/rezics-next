@@ -153,7 +153,6 @@ test('Add copy by finding and selecting a recognisable edition', async () => {
       inline: true,
       subjectId: null,
       addKey: key,
-      sendKind: true,
       onKey: setKey,
       onClose() {},
       onCreated: (copy: CopyItem) => {

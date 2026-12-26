@@ -207,7 +207,6 @@ function VisitBody({
           items={copies}
           next={visit.copies.next}
           addKey={visit.copies.addKey}
-          sendKind={visit.copies.sendKind}
           originating={origin}
           onPage={onCopyPage}
           onCreated={onCreated}

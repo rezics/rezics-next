@@ -371,7 +371,7 @@ function copySchema() {
         id,
         subjectId: id,
         ...copyPlatformFields(),
-        kind: t.Optional(t.Union([libraryStoredVocabularySchema, t.Null()])),
+        kind: libraryStoredVocabularySchema,
         status: libraryStoredVocabularySchema,
         revision,
         location: nullable,
@@ -1030,7 +1030,7 @@ function copyView(copy: Copy) {
   return {
     id,
     subjectId,
-    ...(kind === undefined ? {} : { kind }),
+    kind,
     ...(copy.platformId
       ? {
           platformId: copy.platformId,
@@ -2026,18 +2026,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           {
             ...copyFields(),
             subjectId: id,
-            kind: t.Optional(
-              t.String({
-                ...libraryVocabularyIdSchema,
-                description: 'Declared kind required for a fresh create; optional only for replay of an old receipt.',
-              }),
-            ),
-            status: t.Optional(
-              t.String({
-                ...statusInput(),
-                description: 'Declared status required for a fresh create; optional only for replay of an old receipt.',
-              }),
-            ),
+            kind: libraryVocabularyIdSchema,
+            status: statusInput(),
           },
           closed,
         ),

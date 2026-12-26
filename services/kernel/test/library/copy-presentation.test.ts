@@ -218,12 +218,10 @@ test('missing exact release is unavailable, readable retirement is unsupported, 
   });
 });
 
-test('unknown and unspecified historic holdings retain raw provenance without fabricated labels or current fallback', () => {
+test('unknown historic holdings retain raw provenance without fabricated labels or current fallback', () => {
   for (const raw of [
     { ...copy, kind: 'unknown' },
     { ...copy, status: 'unknown' },
-    { ...copy, kind: 'legacy-unspecified' },
-    { ...copy, kind: null },
   ]) {
     const before = structuredClone(raw);
     expect(presentCopy({ copy: raw, kindPin: pin, statusPin: pin }, snapshot, source)).toEqual({

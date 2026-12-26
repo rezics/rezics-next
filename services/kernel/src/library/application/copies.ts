@@ -127,8 +127,6 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
       },
       async (tx, command, prepared) => {
         if ('error' in prepared.platform) throw prepared.platform.error;
-        if (parsed.kind === undefined) throw new CopyInvalidError('kind');
-        if (parsed.status === undefined) throw new CopyInvalidError('status');
         const source = preparedCurrentSource(prepared.original, prepared.current);
         if (!source) throw ports.notFound();
         const copy = await ports.insert(
@@ -137,7 +135,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           route,
           owner.accountId,
           copyId,
-          { ...parsed, ...prepared.platform.fields, kind: parsed.kind, status: parsed.status },
+          { ...parsed, ...prepared.platform.fields },
           source,
         );
         return { value: copy, events: [event(UPDATED_EVENT, owner.accountId, copy.id)] };

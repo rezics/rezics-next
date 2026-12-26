@@ -282,11 +282,7 @@ export function createNativeCopyPorts(
     },
     async update(tx, command, route, copyId, patch, fact, source) {
       const changes = merged(fact.copy, patch);
-      if (
-        source.kind !== 'supported' ||
-        fact.kind === null ||
-        !hasCopyStatus(source.profile, fact.kind, changes.status)
-      )
+      if (source.kind !== 'supported' || !hasCopyStatus(source.profile, fact.kind, changes.status))
         throw new ProblemError('unsupported_library_profile');
       const requestedConditions = conditionFields(patch);
       let conditionFacts = fact.copy.conditionFacts;
