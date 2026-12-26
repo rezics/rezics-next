@@ -112,6 +112,26 @@ export const SplitEvidence: Story = {
   },
 };
 
+const staleEvidence = () => prepareBenchmarks('staleEvidence');
+export const RestartEvidence: Story = {
+  name: 'Restart a comparison when its other page expires',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={staleEvidence} />,
+  play: async (context) => {
+    await SplitEvidence.play!(context);
+    const page = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(page.getByRole('button', { name: m.geography_previous() }));
+    await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
+    const next = { name: m.geography_next() };
+    await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
+    await userEvent.click(page.getByRole('button', next));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
+  },
+};
+
 export const LongRankings: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={extended} />,
 };

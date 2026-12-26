@@ -278,12 +278,13 @@ export function prepareBenchmarks(
     | 'limits'
     | 'reports'
     | 'reportRetry'
+    | 'staleEvidence'
     | 'expiredReports'
     | 'sparseReports',
 ) {
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
-  const positions = new Map<string, { scope: string; start: number; sparse: boolean }>();
+  const positions = new Map<string, { scope: string; start: number; sparse: boolean; seen?: boolean }>();
   const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
   const release = scenario === 'submission' || canReport ? prepareStoryServerRequests() : undefined;
   let saved: BenchmarkReport | undefined;
@@ -363,10 +364,13 @@ export function prepareBenchmarks(
         const scope = filters.toString();
         const position = cursor ? positions.get(cursor) : undefined;
         if (cursor && position?.scope !== scope) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-        if (cursor && expire) {
+        // A source change invalidates every position, including the current page's Next.
+        if (cursor && (expire || (scenario === 'staleEvidence' && position?.seen))) {
           expire = false;
+          positions.clear();
           return Response.json({ code: 'stale_cursor' }, { status: 409 });
         }
+        if (position) position.seen = true;
         const select: Window = (rows, size) => {
           const start = position?.start ?? 0;
           const end = position?.sparse ? start : start + size;
