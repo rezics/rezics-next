@@ -33,7 +33,6 @@ import {
   readOperatorRelation,
   readOperatorTransferPage,
   reauthenticateTransfer,
-  refreshTransferAdvice,
   reviewDestinationTransfer,
   restoreTransferAttempt,
   sameRelation,
@@ -53,11 +52,15 @@ import {
 } from './operator-transfer-recovery';
 import { OperatorTransferRecoveryView } from './operator-transfer-recovery-view';
 
-function errorMessage(result: TransferFailure): string {
+type PageFailure = TransferFailure & { entry?: 'prepare' | 'import' };
+
+function errorMessage(result: PageFailure): string {
   switch (result.reason) {
     case 'account-changed':
       return m.auth_transfer_account_changed();
     case 'conflict':
+      if (result.entry === 'prepare') return m.auth_transfer_conflict_prepare();
+      if (result.entry === 'import') return m.auth_transfer_conflict_import();
       return m.auth_transfer_conflict();
     case 'denied':
       return m.auth_transfer_denied();
@@ -126,7 +129,7 @@ export function OperatorTransferPage({
   const [acceptance, setAcceptance] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<TransferResult | null>(null);
+  const [result, setResult] = useState<Exclude<TransferResult, TransferFailure> | PageFailure | null>(null);
   const [current, setCurrent] = useState<OperatorRelation | null>(null);
   const [needsProof, setNeedsProof] = useState(false);
   const factor = useInlineAuthenticator(needsProof);
@@ -375,7 +378,8 @@ export function OperatorTransferPage({
     readPage(() => loadPageSession(reload === 0 ? initial : undefined, reload > 0));
   }, [initial, reload]);
   useLayoutEffect(() => {
-    if (result || reconfirmed || readRecovery || (recovery !== 'none' && !nativeReady)) notice.current?.focus();
+    if (result || reconfirmed || readRecovery || recovery === 'unreadable' || (recovery !== 'none' && !nativeReady))
+      notice.current?.focus();
   }, [result, reconfirmed, readRecovery, recovery, nativeReady]);
   useLayoutEffect(() => {
     if (fileFeedback && !fileFeedback.local) notice.current?.focus();
@@ -435,24 +439,8 @@ export function OperatorTransferPage({
     setNeedsProof(false);
     setInvalidContinuation(false);
     if (saved) {
-      setRecoveryReviewed(false);
-      if (recover && saved.phase !== 'approve') return reviewRecovery(saved);
-      if (saved.phase === 'approve') {
-        const advice = await refreshTransferAdvice(saved, lifetime.current.signal);
-        if (
-          started !== view.current ||
-          retired.current ||
-          JSON.stringify(restoreTransferAttempt()) !== JSON.stringify(saved)
-        )
-          return;
-        if (advice) {
-          showFailure(advice);
-          if (advice.reason === 'unavailable') offerReadRetry(() => retryAttemptRead(saved));
-        } else {
-          exposeAttempt(saved);
-          setNativeAdvice(saved.side);
-        }
-      }
+      selectSavedAttempt(saved);
+      if (recover || saved.phase === 'approve') return reviewRecovery(saved);
     }
   }
 
@@ -460,7 +448,7 @@ export function OperatorTransferPage({
     retryRead.current = action;
     setReadRecovery(true);
   }
-  function readPage(action: () => Promise<TransferFailure | void>) {
+  function readPage(action: () => Promise<PageFailure | void>) {
     if (busy.current || retired.current) return;
     view.current++;
     const started = view.current;
@@ -480,96 +468,53 @@ export function OperatorTransferPage({
     return JSON.stringify(restoreTransferAttempt()) === JSON.stringify(value);
   }
   function replacedAttemptFeedback() {
-    setFileFeedback({ error: true, text: m.auth_transfer_handoff_preserved() });
+    setAttemptReviewed(false);
+    setFileFeedback(null);
+    setResult(null);
+    showRecovery('unreadable');
   }
-  function exposeAttempt(value: TransferAttempt) {
+  // Bind a review to this exact request, even while its private details are hidden.
+  function selectSavedAttempt(value: TransferAttempt) {
     liveAttempt.current = value;
     setAttempt(value);
     setAcceptance(value.acceptance ?? '');
-    setAttemptReviewed(true);
-    setReconfirmed(true);
+    setAttemptReviewed(false);
+    setRecoveryReviewed(false);
   }
-  // Observing the same saved command updates its status without reopening dismissed history.
   async function readCurrent(value: TransferAttempt) {
     const started = view.current;
-    const stored = JSON.stringify(restoreTransferAttempt());
-    if (stored !== JSON.stringify(value)) {
-      replacedAttemptFeedback();
-      return;
-    }
+    if (!storedAttemptMatches(value)) return replacedAttemptFeedback();
     const relation = await readOperatorRelation(
       value.request.previous.subjectAccountId,
       value.accountId,
       lifetime.current.signal,
     );
     if (started !== view.current || retired.current) return;
-    if (stored !== JSON.stringify(restoreTransferAttempt())) {
-      replacedAttemptFeedback();
-      return;
-    }
-    const acknowledged = value.side === 'source' && value.phase === 'readback';
-    if (relation.kind !== 'ready') {
-      if (acknowledged && ['account-changed', 'denied', 'step-up'].includes(relation.reason)) return relation;
-      if (acknowledged) {
-        const result: TransferResult = { kind: 'acknowledged', reference: value.reference!, readback: relation };
-        setResult(result);
-        showRecovery(transferRecoveryKind(value, result));
-        if (relation.reason === 'unavailable') offerReadRetry(() => readCurrent(value));
-        return;
-      }
-      return relation;
-    }
+    if (!storedAttemptMatches(value)) return replacedAttemptFeedback();
+    if (relation.kind !== 'ready') return relation;
     setCurrent(relation.relation);
-    if (value.side === 'source' && value.phase === 'execute') {
-      const exact = sameRelation(relation.relation, value.request);
-      setRecoveryReviewed(exact);
-      setNativeAdvice(exact ? 'source' : null);
-      setUncertain(true);
-      setResult({ kind: 'failure', reason: 'uncertain' });
-      showRecovery('source-unknown');
-    }
-    if (acknowledged) {
-      const confirmed = confirmsTransferReadback(value, relation.relation);
-      const result: TransferResult = {
-        kind: 'acknowledged',
-        reference: value.reference!,
-        readback: confirmed
-          ? { kind: 'current', relation: relation.relation }
-          : { kind: 'failure', reason: 'conflict' },
-      };
-      setResult(result);
-      showRecovery(transferRecoveryKind(value, result));
-    }
+    if (!sameRelation(relation.relation, value.request)) return { kind: 'failure', reason: 'conflict' } as const;
   }
+  // Observing the same saved command updates its status without reopening dismissed history.
   async function reviewRecovery(value: TransferAttempt): Promise<TransferFailure | void> {
     const started = view.current;
-    const stored = JSON.stringify(restoreTransferAttempt());
-    if (stored !== JSON.stringify(value)) {
-      replacedAttemptFeedback();
-      return;
-    }
+    if (!storedAttemptMatches(value)) return replacedAttemptFeedback();
     const outcome = await readTransferRecovery(value, lifetime.current.signal);
     if (started !== view.current || retired.current) return;
-    if (stored !== JSON.stringify(restoreTransferAttempt())) {
-      replacedAttemptFeedback();
-      return;
-    }
-    if (outcome.kind === 'failure') {
-      if (value.side === 'source' && value.phase === 'readback' && outcome.reason === 'conflict')
-        showRecovery('source-acknowledged-conflict');
-      return outcome;
-    }
+    if (!storedAttemptMatches(value)) return replacedAttemptFeedback();
+    if (outcome.kind === 'failure') return outcome;
+
     if (outcome.kind === 'relation') {
       setCurrent(outcome.relation);
-      if (!state.current.attempt && !liveAttempt.current) exposeAttempt(value);
-      if (value.side === 'source' && value.phase === 'execute') {
+      if (value.phase === 'execute') {
         const exact = sameRelation(outcome.relation, value.request);
+        setAttemptReviewed(exact);
         setRecoveryReviewed(exact);
         setNativeAdvice(exact ? 'source' : null);
         setUncertain(true);
-        setResult({ kind: 'failure', reason: 'uncertain' });
+        setResult({ kind: 'failure', reason: exact ? 'uncertain' : 'conflict' });
         showRecovery('source-unknown');
-      } else if (value.side === 'source' && value.phase === 'readback') {
+      } else {
         const confirmed = confirmsTransferReadback(value, outcome.relation);
         const result: TransferResult = {
           kind: 'acknowledged',
@@ -578,40 +523,22 @@ export function OperatorTransferPage({
             ? { kind: 'current', relation: outcome.relation }
             : { kind: 'failure', reason: 'conflict' },
         };
+        setAttemptReviewed(true);
         setResult(result);
         showRecovery(transferRecoveryKind(value, result));
       }
       return;
     }
-    if (value.side === 'destination' && value.phase === 'accepted') {
+    setAttemptReviewed(true);
+    if (value.phase === 'accepted') {
       setResult({ kind: 'accepted', reference: value.reference! });
       showRecovery('destination-accepted');
-    } else setNativeAdvice(value.side);
-    if (!state.current.attempt && !liveAttempt.current) exposeAttempt(value);
-  }
-  async function reviewStoredRecovery(): Promise<TransferFailure | void> {
-    const owner = state.current.session;
-    if (owner?.kind !== 'ready' || !nativeReady || retired.current) return;
-    const saved = restoreTransferAttempt();
-    if (saved === 'invalid' || saved === null) {
-      updateRecovery('unreadable');
-      return { kind: 'failure', reason: 'invalid' };
+    } else {
+      // A matching approval check supersedes the conflict, never an uncertain send.
+      setResult((prior) => (prior?.kind === 'failure' && prior.reason === 'conflict' ? null : prior));
+      setNativeAdvice(value.side);
+      if (!attemptReviewed) setReconfirmed(true);
     }
-    if (saved.accountId !== owner.accountId) {
-      updateRecovery(transferRecoveryKind(saved));
-      return { kind: 'failure', reason: 'account-changed' };
-    }
-    const expected = recoveryKind.current;
-    const actual = transferRecoveryKind(saved);
-    const compatible =
-      expected === actual ||
-      (['source-acknowledged', 'source-acknowledged-conflict'].includes(expected) &&
-        ['source-acknowledged', 'source-acknowledged-conflict'].includes(actual));
-    if (!compatible) {
-      updateRecovery('unreadable');
-      return { kind: 'failure', reason: 'invalid' };
-    }
-    return reviewRecovery(saved);
   }
 
   async function perform(action: () => Promise<void>, allowRetired = false) {
@@ -631,11 +558,19 @@ export function OperatorTransferPage({
       }
     }
   }
-  function showFailure(value: TransferFailure) {
+  function showFailure(value: PageFailure) {
     const currentAttempt = liveAttempt.current ?? state.current.attempt;
     const retained = transferRecoveryKind(currentAttempt, state.current.result);
-    if (retained !== 'none') updateRecovery(retained);
+    if (retained !== 'none' && retained !== recoveryKind.current) updateRecovery(retained);
     setNativeAdvice(null);
+    if (value.entry === 'import') setFileFeedback(null);
+    if (value.reason === 'conflict' && currentAttempt) {
+      setAttemptReviewed(false);
+      setRecoveryReviewed(false);
+      setConfirmed(false);
+      setFileFeedback(null);
+      if (currentAttempt.phase === 'readback') showRecovery('source-acknowledged-conflict');
+    }
     if (value.reason === 'uncertain') setUncertain(true);
     if (['account-changed', 'step-up', 'denied'].includes(value.reason)) clearImported();
     if (value.reason === 'step-up') {
@@ -703,10 +638,10 @@ export function OperatorTransferPage({
             const reading = view.current;
             const relation = await readOperatorRelation(subject.trim(), session.accountId, lifetime.current.signal);
             if (reading !== view.current) return;
-            if (relation.kind !== 'ready') return relation;
+            if (relation.kind !== 'ready') return { ...relation, entry: 'prepare' as const };
             setCurrent(relation.relation);
           });
-        return value;
+        return { ...value, entry: 'prepare' as const };
       } else {
         install({ accountId: session.accountId, request: value, side: 'source', phase: 'approve' });
         setNativeAdvice('source');
@@ -750,7 +685,7 @@ export function OperatorTransferPage({
       const started = view.current;
       const failure = await reviewDestinationTransfer(request, session.accountId, lifetime.current.signal);
       if (started !== view.current) return;
-      if (failure) return failure;
+      if (failure) return { ...failure, entry: 'import' as const };
       install({ accountId: session.accountId, request, side: 'destination', phase: 'approve' });
       setNativeAdvice('destination');
     });
@@ -758,17 +693,8 @@ export function OperatorTransferPage({
   function reviewAttempt() {
     if (!attempt || session?.kind !== 'ready' || !nativeReady || needsProof || invalidContinuation || retired.current)
       return;
-    const selected = attempt;
-    readPage(async () => {
-      const started = view.current;
-      const failure = await refreshTransferAdvice(selected, lifetime.current.signal);
-      if (started !== view.current) return;
-      if (!failure) {
-        focusConfirmation.current = true;
-        setNativeAdvice(selected.side);
-      }
-      return failure ?? undefined;
-    });
+    focusConfirmation.current = true;
+    readPage(() => reviewRecovery(attempt));
   }
   useLayoutEffect(() => {
     if (!pending && focusConfirmation.current) {
@@ -776,18 +702,6 @@ export function OperatorTransferPage({
       if (nativeAdvice) confirmInput.current?.focus();
     }
   }, [nativeAdvice, pending]);
-  async function retryAttemptRead(value: TransferAttempt): Promise<TransferFailure | void> {
-    if (value.phase === 'execute' || value.phase === 'readback') return readCurrent(value);
-    if (value.phase === 'accepted') return reviewRecovery(value);
-    const started = view.current;
-    const failure = await refreshTransferAdvice(value, lifetime.current.signal);
-    if (started !== view.current || retired.current) return;
-    if (!failure && storedAttemptMatches(value)) {
-      setNativeAdvice(value.side);
-      if (!liveAttempt.current) exposeAttempt(value);
-    } else if (!failure) replacedAttemptFeedback();
-    return failure ?? undefined;
-  }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (
@@ -836,7 +750,7 @@ export function OperatorTransferPage({
       if (outcome.kind === 'failure') {
         showFailure(outcome);
         // Read recovery never repeats approve/execute, even after an uncertain write.
-        if (outcome.reason === 'unavailable') offerReadRetry(() => retryAttemptRead(liveAttempt.current ?? value));
+        if (outcome.reason === 'unavailable') offerReadRetry(() => reviewRecovery(liveAttempt.current ?? value));
       } else {
         setUncertain(false);
         setResult(outcome);
@@ -846,7 +760,9 @@ export function OperatorTransferPage({
           if (outcome.readback.kind === 'current') setCurrent(outcome.readback.relation);
           else if (['account-changed', 'denied', 'step-up'].includes(outcome.readback.reason)) {
             showFailure(outcome.readback);
-          } else offerReadRetry(() => readCurrent(liveAttempt.current ?? value));
+          } else if (outcome.readback.reason === 'unavailable') {
+            offerReadRetry(() => reviewRecovery(liveAttempt.current ?? value));
+          }
         }
         updateRecovery(transferRecoveryKind(liveAttempt.current ?? value, outcome), true);
       }
@@ -926,13 +842,17 @@ export function OperatorTransferPage({
         setUncertain(false);
         setAttemptReviewed(false);
         setRecoveryReviewed(false);
-        if (saved) {
-          if (!retainsTransferWork(recoveryKind.current)) updateRecovery(transferRecoveryKind(saved));
-          setAttempt(null);
-          setNativeAdvice(null);
-          setRecoveryReviewed(false);
-        } else if (!retainsTransferWork(recoveryKind.current)) {
-          setResult(null);
+        const expected = recoveryKind.current;
+        const actual = transferRecoveryKind(saved);
+        if (
+          retainsTransferWork(expected) &&
+          expected !== actual &&
+          !(expected === 'source-acknowledged-conflict' && actual === 'source-acknowledged')
+        ) {
+          showRecovery('unreadable');
+        } else if (saved) {
+          if (!retainsTransferWork(expected)) updateRecovery(actual);
+          selectSavedAttempt(saved);
         }
       }
     }, true);
@@ -944,6 +864,10 @@ export function OperatorTransferPage({
   const canDiscloseAttempt = canDisclose && attemptReviewed;
   const recoveryVisible =
     recovery !== 'none' && (!canDisclose || recovery !== 'saved-step' || !attemptReviewed || !attempt);
+  const recoveryConflict =
+    recoveryVisible && canDisclose && result?.kind === 'failure' && result.reason === 'conflict'
+      ? attempt?.side
+      : undefined;
   const recoveryReadUnavailable =
     readRecovery ||
     (result?.kind === 'failure' && result.reason === 'unavailable') ||
@@ -967,7 +891,6 @@ export function OperatorTransferPage({
     if (retired.current) restartRead();
     else if (recovery === 'unreadable') restartRead();
     else if (canDisclose && attempt) readPage(() => reviewRecovery(attempt));
-    else if (canDisclose) readPage(() => reviewStoredRecovery());
     else if (retryRead.current) readPage(retryRead.current);
   }
   const acceptanceEditable =
@@ -976,6 +899,12 @@ export function OperatorTransferPage({
     !attempt.acceptance &&
     !attempt.reference &&
     !uncertain;
+  function replaceRequestInput(text: string) {
+    setRequestText(text);
+    setResult((prior) =>
+      prior?.kind === 'failure' && prior.entry === 'import' && prior.reason === 'conflict' ? null : prior,
+    );
+  }
   async function importFile(files: File[], kind: HandoffKind) {
     if (locked || busy.current || session?.kind !== 'ready') return;
     if ((kind === 'request' && attempt) || (kind === 'acceptance' && !acceptanceEditable)) {
@@ -993,7 +922,7 @@ export function OperatorTransferPage({
     setConfirmed(false);
     setNativeAdvice(null);
     setFileFeedback(null);
-    if (kind === 'request') setRequestText('');
+    if (kind === 'request') replaceRequestInput('');
     else setAcceptance('');
     const imported = await readTransferHandoff(files, kind);
     if (started !== view.current || reading !== fileRead.current) return;
@@ -1075,7 +1004,9 @@ export function OperatorTransferPage({
           title={m.auth_transfer_departure_heading()}
           description={
             <>
-              <p>{m.auth_transfer_departure_description()}</p>
+              {unsent.current || !retainsTransferWork(recovery) ? (
+                <p>{m.auth_transfer_departure_description()}</p>
+              ) : null}
               <p>{m.auth_account_operation_leave_notice()}</p>
             </>
           }
@@ -1123,6 +1054,7 @@ export function OperatorTransferPage({
           {recoveryVisible ? (
             <OperatorTransferRecoveryView
               kind={recovery}
+              conflict={recoveryConflict}
               pending={pending}
               authorityRetired={retired.current}
               readUnavailable={recoveryReadUnavailable}
@@ -1153,7 +1085,9 @@ export function OperatorTransferPage({
             </OperatorTransferRecoveryView>
           ) : null}
           {result?.kind === 'failure' ? (
-            result.reason === 'uncertain' ? (
+            recoveryConflict ? (
+              <TransferDiagnostics failure={result} />
+            ) : result.reason === 'uncertain' ? (
               <>
                 {recovery !== 'source-unknown' ? <p role="alert">{m.auth_transfer_uncertain()}</p> : null}
                 <TransferDiagnostics failure={result} />
@@ -1304,7 +1238,7 @@ export function OperatorTransferPage({
                     onChange={(event) => {
                       fileRead.current++;
                       setFileFeedback(null);
-                      setRequestText(event.target.value);
+                      replaceRequestInput(event.target.value);
                       setConfirmed(false);
                     }}
                     maxLength={4096}
@@ -1321,7 +1255,7 @@ export function OperatorTransferPage({
         {canDiscloseAttempt && attempt ? (
           <>
             <h2 ref={reviewHeading} tabIndex={-1} className="scroll-mt-6">
-              {attempt.phase !== 'approve'
+              {attempt.phase !== 'approve' || (attempt.side === 'source' && !acceptanceEditable)
                 ? m.auth_transfer_handoff_original()
                 : attempt.side === 'source'
                   ? m.auth_transfer_handoff_send_heading()
@@ -1370,12 +1304,10 @@ export function OperatorTransferPage({
             {attempt.side === 'source' ? (
               <>
                 <p>
-                  {uncertain || attempt.phase !== 'approve'
-                    ? m.auth_transfer_handoff_preserved()
-                    : m.auth_transfer_handoff_send_request()}
+                  {acceptanceEditable ? m.auth_transfer_handoff_send_request() : m.auth_transfer_handoff_preserved()}
                 </p>
                 <Button
-                  variant={attempt.phase === 'approve' ? 'default' : 'outline'}
+                  variant={acceptanceEditable ? 'default' : 'outline'}
                   disabled={locked}
                   onClick={() => download('request')}
                 >
@@ -1411,11 +1343,7 @@ export function OperatorTransferPage({
               >
                 {attempt.side === 'source' ? (
                   <>
-                    {acceptanceEditable ? (
-                      <p>{m.auth_transfer_handoff_import_response()}</p>
-                    ) : attempt.phase === 'approve' && !uncertain ? (
-                      <p>{m.auth_transfer_handoff_preserved()}</p>
-                    ) : null}
+                    {acceptanceEditable ? <p>{m.auth_transfer_handoff_import_response()}</p> : null}
                     {acceptanceEditable ? fileField('acceptance') : null}
                     <details>
                       <NativeDisclosureSummary className="auth-disclosure">

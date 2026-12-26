@@ -186,7 +186,8 @@ test('a superseding writer reopens every original obligation before the generati
   const prefix = `compared-renew-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
   const creditSearch = createKernelCreditSearchSource(f.db.pool, f.config.routeKey);
-  const runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix, creditSearch });
+  let runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix, creditSearch });
+  let recoveryPool: Pool | undefined;
   const context = () => ({ deadline: Date.now() + PUBLIC_PREPARATION_BUDGET_MS });
   try {
     const tag = await f.create('skos:Concept');
@@ -307,9 +308,38 @@ test('a superseding writer reopens every original obligation before the generati
           intermediate = true;
         }
       }
-      if (result.status !== 'activated') continue;
+      if (result.status !== 'activated') {
+        // Lose the worker after Source completion. A replacement pool has never served a query.
+        if (
+          !recoveryPool &&
+          intermediate &&
+          next === 'activate' &&
+          result.status === 'preparing' &&
+          !result.sourceAdvanced
+        ) {
+          const held = await f.db.pool.query(
+            "SELECT 1 FROM search.generation_publication WHERE partition_no=0 AND job=$1 AND phase='fencing' AND fence IS NOT NULL",
+            [job.job],
+          );
+          if (held.rowCount) {
+            await runtime.close();
+            recoveryPool = createPool(f.db.url);
+            runtime = createDefaultPublicFilterRuntime({
+              ...f.config,
+              pool: recoveryPool,
+              search,
+              prefix,
+              creditSearch: createKernelCreditSearchSource(recoveryPool, f.config.routeKey),
+            });
+          }
+        } else if (recoveryPool && result.status === 'unready') {
+          expect(result.reason).not.toBe('source_pending');
+        }
+        continue;
+      }
       if (!original) throw new Error('No eligible original comparison');
       expect(intermediate).toBeTrue();
+      expect(recoveryPool).toBeDefined();
       const current = observed.filter(({ page }) => page === original!.page);
       expect(current.map(({ item }) => item)).toEqual([0, 1, 2]);
       let prior = decode<ComparedBook>(original.receipt).version;
@@ -410,6 +440,7 @@ test('a superseding writer reopens every original obligation before the generati
       await runtime.close();
     } finally {
       try {
+        await recoveryPool?.end();
         await search.request('DELETE', '/' + target);
       } finally {
         await f.close();

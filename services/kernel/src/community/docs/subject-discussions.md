@@ -23,14 +23,17 @@ designation, so adopting a Subject in a Realm never creates an official designat
 An official Realm need not be a discussion source. Use a Realm-wide source where the Realm is dedicated to this
 Subject. A Realm with several topics contributes directly attached posts through ordinary Content indexing.
 
-The public `GET /v1/subjects/:id/community-realms` returns a page of Realm identities, titles and both editorial
-flags. Management reads return the current settings revision and disclose only currently admitted configured
+The public `GET /v1/subjects/:id/community-realms` returns a page of Realm identities, titles, an optional
+confirmed address and both editorial flags. A Works comparison uses the address to distinguish same-name
+communities. Only an active claim observed for the same subsequently authorized head can accompany a title.
+Management reads return the current settings revision and disclose only currently admitted configured
 identity keys, with an explicit withheld state for any other slots. Content's feed reads the dedicated sources
 from the exact settings row and checks current native adoption and Realm disclosure for each selected source.
 Content retains the current publication-place, inherited audience and item-level disclosure checks for feed cards.
 
 **Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
-`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses one ordinary
+`2 × limit + 1` candidate keys. The first `2 × limit` keys share one head batch and at most one active address
+batch before admission. Admission checks run at most four at a time. Each observed key uses one ordinary
 adoption read. Realm eligibility checks the viewer and any ban in the snapshot and again after release. The title
 comes from that second check. The publication and Realm head must still match the original container binding.
 A dedicated source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the

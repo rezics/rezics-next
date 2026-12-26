@@ -5,6 +5,7 @@ import { communityDeclaredEffects } from '../../src/community/adapters/effects.t
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
 import { projectPublicationSubjectCandidate } from '../../src/community/publication-subject-candidate.ts';
 import { readSubjectCommunityRealmSources } from '../../src/community/subject-community-realms.ts';
+import { claimRealmAddress } from '../../src/community/realm-address.ts';
 import {
   abortCrossHomePublicationIntent,
   finalizeCrossHomePublicationIntent,
@@ -615,6 +616,18 @@ test('Subject Realm directory, official designation, and feed scope obey current
   const publicRealm = await createRealm('public');
   const relatedRealm = await createRealm('public');
   const protectedRealm = await createRealm();
+  const address = `reading-${randomUUID().slice(0, 8)}`;
+  await f.grant(f.actor.accountId, { route: relatedRealm.route, id: relatedRealm.realmId }, 'realm:manage');
+  await claimRealmAddress(
+    deps(),
+    f.actor,
+    {
+      realmId: relatedRealm.realmId,
+      expectedHead: relatedRealm.revisionId,
+      address,
+    },
+    context(),
+  );
   const subjectId = await insertSubject();
   const otherSubjectId = await insertSubject();
   const publicHead = await publication.publish(deps(), f.actor, { realmId: publicRealm.realmId, subjectId }, context());
@@ -676,6 +689,7 @@ test('Subject Realm directory, official designation, and feed scope obey current
     [publicRealm.realmId, relatedRealm.realmId].sort().map((id) => ({
       id,
       title: input.title,
+      ...(id === relatedRealm.realmId ? { address } : {}),
       official: false,
       includeInFeed: false,
     })),
@@ -705,7 +719,7 @@ test('Subject Realm directory, official designation, and feed scope obey current
   expect([...tagged.realms, ...nextTagged.realms]).toEqual(
     [
       { id: publicRealm.realmId, title: input.title, official: false, includeInFeed: true },
-      { id: relatedRealm.realmId, title: input.title, official: true, includeInFeed: false },
+      { id: relatedRealm.realmId, title: input.title, address, official: true, includeInFeed: false },
     ].sort((left, right) => left.id.localeCompare(right.id)),
   );
 

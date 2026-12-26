@@ -61,7 +61,7 @@ export type ChangeDetail = {
   revision: number;
   summary: ChangeSummary;
   publicField?: {
-    values: { snak: SourceFact['snak']; matchedStatement?: string }[];
+    values: { snak: SourceFact['snak']; statement?: string; proposed: boolean }[];
     related: Related;
   };
   metadata?: NativeRevisionDetail['revision'];
@@ -336,7 +336,11 @@ function currentField(
         if (typeof key !== 'string' || !Object.hasOwn(read.related, key) || !read.related[key]) return [];
         related[key] = read.related[key];
       }
-      return [{ snak, ...(match && statement === match ? { matchedStatement: match } : {}) }];
+      // A different displayed statement can explain itself, even when its text equals the proposal.
+      // A conflicting reading of the candidate cannot supply its evidence link.
+      const proposed = !!match && statement === match;
+      const addressable = proposed || summary.kind === 'adoption' || statement !== summary.candidate;
+      return [{ snak, proposed, ...(statement && uuid.test(statement) && addressable ? { statement } : {}) }];
     });
   return values.length ? { values, related } : undefined;
 }

@@ -68,6 +68,8 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'content.discussion_list.set',
     'content.thread.community_poll.ballot',
     'content.favorite.change',
+    'content.manuscript.set_title_editor',
+    'content.manuscript.edit_title',
     'library.collection.publication.begin',
     'library.collection.publish-selected',
     'library.collection.publication.activate',

@@ -19,6 +19,38 @@ export const ManuscriptInputSchema = t.Object(
   },
   closed,
 );
+const privateTitle = t.Union([title, t.Literal('')]);
+const recipient = t.Union([
+  t.Null(),
+  t.Object({ kind: t.Literal('account'), id: HostedIdSchema }, closed),
+  t.Object(
+    {
+      kind: t.Literal('organization'),
+      id: HostedIdSchema,
+      role: t.Union([t.Literal('member'), t.Literal('owner')]),
+    },
+    closed,
+  ),
+]);
+export const ManuscriptTitleSchema = t.Object({ title }, closed);
+export const ManuscriptTitleEditorSchema = t.Object({ recipient }, closed);
+export const ManuscriptTitleViewSchema = t.Object({ catalogueId: HostedIdSchema, title }, closed);
+export const ManuscriptTitleEditorViewSchema = t.Object(
+  { catalogueId: HostedIdSchema, title: privateTitle, recipient },
+  closed,
+);
+export const ManuscriptTitleReceiptSchema = t.Object(
+  { catalogueId: HostedIdSchema, revisionId: HostedIdSchema },
+  closed,
+);
+export const ManuscriptRevisionSchema = t.Object(
+  {
+    ...ManuscriptInputSchema.properties,
+    titleFromRevisionId: t.Optional(HostedIdSchema),
+    replaceErasedTitle: t.Optional(t.Literal(true)),
+  },
+  closed,
+);
 export const ManuscriptVisibilitySchema = t.Object({ visibility }, closed);
 export const ManuscriptSelectionSchema = t.Object({ revisionId: t.Optional(HostedIdSchema) }, closed);
 export const PublicManuscriptOpeningSchema = t.Object(
@@ -29,6 +61,7 @@ export const ManuscriptViewSchema = t.Object(
   {
     ...ManuscriptInputSchema.properties,
     ...HostedDocumentTargetSchema.properties,
+    title: privateTitle,
     authorId: HostedIdSchema,
     headRevisionId: HostedIdSchema,
     publishedRevisionId: t.Optional(HostedIdSchema),
@@ -50,7 +83,7 @@ export const ManuscriptPageSchema = t.Object(
       t.Object(
         {
           ...HostedDocumentTargetSchema.properties,
-          title,
+          title: privateTitle,
           updatedAt: t.String({ pattern: CONTENT_UTC_TIMESTAMP_PATTERN.source }),
         },
         closed,

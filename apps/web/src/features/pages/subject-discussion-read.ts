@@ -38,7 +38,13 @@ export type DiscussionQuotation = {
 };
 
 export type DiscussionItem = DiscussionThread | DiscussionQuotation;
-export type DiscussionRealm = { id: string; title: string; official: boolean; includeInFeed: boolean };
+export type DiscussionRealm = {
+  id: string;
+  title: string;
+  address?: string;
+  official: boolean;
+  includeInFeed: boolean;
+};
 
 type RealmFailure = { state: 'denied'; id: string; title: string } | { state: 'unreadable' | 'unavailable' };
 type RealmPublication =

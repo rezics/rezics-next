@@ -59,9 +59,10 @@ leaves switching populations to the reader.
 
 ## Edit a Book search
 
-From Books → Catalogue, submit part of a title and open **Edit search** to change the text
-and filters together. A title is ordinary search text. Keep the explicit ISBN lookup and
-Edition choice in Catalogue.
+From Books → Catalogue, submit part of a title. Open **Length & tags** directly on the results
+when both are available. Otherwise the button reads **Filters**. To edit text and filters
+together, choose **Edit search** in **Search options**. A title is ordinary search text.
+Keep the explicit ISBN lookup and Edition choice in Catalogue.
 
 [Book criteria](book-criteria.tsx) use the released facets of the selected Book or Edition.
 Keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),

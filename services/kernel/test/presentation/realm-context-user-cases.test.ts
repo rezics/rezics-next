@@ -394,6 +394,11 @@ beforeAll(async () => {
   const a = record((await selectedSubject(book, contextA)).body.subject);
   const b = record((await selectedSubject(book, contextB)).body.subject);
   expect(a.statements['schema:inLanguage']).toEqual(global.statements['schema:inLanguage']);
+  expect(global).not.toHaveProperty('statementSelections');
+  expect(a.statementSelections).toEqual({
+    [a.statements['schema:url'][0].id]: 'replace',
+    [a.statements['schema:inLanguage'][0].id]: 'inherit',
+  });
   expect(a.statements['schema:author'] ?? []).toEqual([]);
   expect(a.resolution['schema:author']).toBe('suppressed');
   expect(JSON.stringify(a)).toContain(localA);
@@ -511,8 +516,28 @@ test('Realm selector preserves Global agent candidate audience without publisher
 
 async function fallback(verdict: 'unpublished' | 'withdraw' | 'reject') {
   const target = await makeRealm();
+  const address = `club-${randomUUID().slice(0, 8)}`;
   if (verdict !== 'unpublished') {
+    if (verdict === 'withdraw')
+      status(
+        await send(
+          publisher,
+          'PUT',
+          `/v1/realms/${target.realmId}/address`,
+          { address },
+          {
+            ...key(),
+            'if-match': JSON.stringify(target.headRevisionId),
+          },
+        ),
+        200,
+      );
     const head = await publish(target);
+    if (verdict === 'withdraw') {
+      const selected = await page(reader, { subject: book, realm: target.realmId });
+      status(selected, 200);
+      metadata(selected, contextA, { kind: 'realm', id: target.realmId, title: target.title, address });
+    }
     status(
       await write(`/v1/realms/${target.realmId}/publications/${book}:${verdict}`, undefined, {
         'if-match': JSON.stringify(head),
@@ -527,7 +552,7 @@ async function fallback(verdict: 'unpublished' | 'withdraw' | 'reject') {
   metadata(response, GLOBAL_CONTEXT, { kind: 'global' });
   expect(embedded(response).subject.subject).toEqual(standalone.body.subject);
   const text = JSON.stringify(response.body);
-  for (const secret of [target.realmId, target.title, contextA, localA, 'unpublished', 'withdraw', 'reject'])
+  for (const secret of [target.realmId, target.title, address, contextA, localA, 'unpublished', 'withdraw', 'reject'])
     expect(text).not.toContain(secret);
   // The native public floor can admit Global without a subject token scope.
   // Preserve that actual decision; absence of a token scope is not a denial.

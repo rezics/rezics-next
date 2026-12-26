@@ -409,7 +409,7 @@ async function executeOrdinaryImport(
   let tableAcquisitionId = config.acquisition;
   const clock = options.clock ?? host.clock;
   const scopes = config.refreshWordCount
-    ? ['subject:batch_write', 'statement:propose', 'source_fence:read']
+    ? ['subject:batch_write', 'statement:propose', 'source_fence:read', ...(config.maintenance ? ['subject:read'] : [])]
     : config.source === 'vndb'
       ? [...VNDB_IMPORTER_SCOPES]
       : config.source === 'bangumi'
@@ -454,8 +454,8 @@ async function executeOrdinaryImport(
           manifestVersion: dumpSet.version,
         });
       }
-    } else {
-      dumpHandle = await openDump(config.dump!, handles);
+    } else if (config.dump !== undefined) {
+      dumpHandle = await openDump(config.dump, handles);
       if (config.mode !== 'ordinary') {
         if (!dumpHandle)
           throw new DumpInputError(
@@ -999,6 +999,8 @@ async function executeOrdinaryImport(
             registration,
             transport: signalTransport,
             record: config.refreshWordCount,
+            ...(config.maintenance ? { maintenance: config.maintenance } : {}),
+            maintain: (request) => track(() => liveTransport().maintainWordCount(request, signal)),
             bytes: nativeInput,
             api: config.api,
             actor: { account: config.account, client: config.client, auth: config.auth },

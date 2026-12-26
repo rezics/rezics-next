@@ -36,7 +36,6 @@ export type FeedResultsResult<T> =
 export type FeedResultsMessages = {
   loading: ReactNode;
   partial: ReactNode;
-  partialSources?: ReactNode;
   empty: ReactNode;
   sparse: ReactNode;
   retry: ReactNode;
@@ -131,7 +130,14 @@ export function FeedResults<T>({
             ? 'sparse'
             : 'empty';
   const retryControl = onRetry ? (
-    <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRetry}>
+    <Button
+      className="ui-control"
+      type="button"
+      variant="outline"
+      disabled={busy}
+      focusableWhenDisabled
+      onClick={onRetry}
+    >
       {messages.retry}
     </Button>
   ) : null;
@@ -197,7 +203,7 @@ export function FeedResults<T>({
             <>
               {partial ? (
                 <p role="status" className="text-sm text-muted-foreground">
-                  {messages.partialSources ?? messages.partial}
+                  {messages.partial}
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">{readyActions}</div>

@@ -22,6 +22,7 @@ export interface ShelfListRowProps extends ShelfSelectionProps {
   href: string;
   cover: Omit<CoverProps, 'size'>;
   title: string;
+  primaryLinkLabel?: string;
   titleLang?: string;
   meta?: ReactNode;
   status?: ReactNode;
@@ -44,6 +45,7 @@ export function ShelfListRow({
   href,
   cover,
   title,
+  primaryLinkLabel,
   titleLang,
   meta,
   status,
@@ -87,6 +89,7 @@ export function ShelfListRow({
       className="items-start sm:items-center"
       href={href}
       title={title}
+      {...(primaryLinkLabel && { primaryLinkLabel })}
       {...(titleLang !== undefined ? { titleLang } : {})}
       visual={
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">

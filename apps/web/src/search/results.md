@@ -4,15 +4,21 @@
 
 ## Catalogue presentation
 
-Keep the executed query and its applied constraints visible. Show the first two filters and one
-more if both a Subject family and an exact kind would hide the next facet. Expand the rest in place.
+Keep the executed query and its applied constraints visible. On a standalone public Book or
+Edition search, use the header for the title when it still shows the submitted text. Keep an
+accessible page heading and show it visibly if the header holds a different draft. Put the
+[filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
+including on an empty page. Elsewhere show the first two filters and one more if both a Subject
+family and an exact kind would hide the next facet. Expand the rest in place.
 Number duplicate labels to match the operands in details. Show the current order above the rows.
 Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
 a selected Realm population so readiness and recovery stay visible.
 
-[Search options](search.tsx) holds criteria, refresh and index status. Keep any catch-up warning
-visible outside it. Place the [Search link](reuse.md#query-sharing) beside the order and an
-admitted [Feed action](reuse.md#correct-and-save-a-search) with the filters. Explain who can
+[Search options](search-context/coverage.tsx) holds criteria, refresh and index status. Keep any
+catch-up warning visible outside it. On the compact Book and Edition toolbar, group **Edit search**,
+[Search link](reuse.md#query-sharing), admitted save actions and [page analysis](#page-analysis)
+in Search options. Elsewhere place Search link beside the order and an admitted
+[Feed action](reuse.md#correct-and-save-a-search) with the filters. Explain who can
 read a link and when it is the available way to repeat a query. Offer signed-out readers a way
 back to the same search after sign-in.
 
