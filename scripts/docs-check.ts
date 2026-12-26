@@ -677,6 +677,7 @@ export async function runDocsCheck(
       sizes.has(file),
   );
   const registryRows = Array.isArray(registry.reports) ? registry.reports : [];
+  const markdownMemory = new Map<string, ParsedMarkdown>();
   const registryPaths = new Map<string, (typeof registryRows)[number]>();
   for (const row of registryRows) {
     if (!row || typeof row.path !== 'string') {
@@ -712,6 +713,25 @@ export async function runDocsCheck(
           'link the owner section that records the decision',
         ),
       );
+    if (row.decision) {
+      // Registry decisions use checkout-relative paths, independent of the report location.
+      const target = typeof row.decision === 'string' && linkTarget(root, 'README.md', row.decision);
+      const exists = target && target.file.endsWith('.md') && tracked.includes(target.file) && sizes.has(target.file);
+      if (
+        !target ||
+        !exists ||
+        (target.anchor &&
+          !(await parsedMarkdown(root, target.file, markdownMemory, io.markdownStat)).anchors.includes(target.anchor))
+      )
+        violations.push(
+          safeLine(
+            'research-decision',
+            row.path,
+            `owner decision ${row.decision} does not resolve`,
+            'update the decision in docs/research/registry.json',
+          ),
+        );
+    }
   }
   for (const file of researchFiles) {
     if (!registryPaths.has(file))
@@ -808,7 +828,6 @@ export async function runDocsCheck(
     }
   }
 
-  const markdownMemory = new Map<string, ParsedMarkdown>();
   const linkSources = new Map<string, Set<string>>();
   const sourceSet = changedMode ? new Set(changedMarkdown) : new Set(allMarkdown);
   if (changedMode && deletedOrRenamed.size) {
@@ -868,7 +887,7 @@ export async function runDocsCheck(
         );
         continue;
       }
-      if (resolved.anchor && resolved.file.endsWith('.md')) {
+      if (resolved.anchor && resolved.file.endsWith('.md') && !/^L\d+(?:-L\d+)?$/.test(resolved.anchor)) {
         const targetMarkdown = await parsedMarkdown(root, resolved.file, markdownMemory, io.markdownStat);
         if (
           !targetMarkdown.anchors.includes(resolved.anchor) &&

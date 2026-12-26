@@ -55,7 +55,10 @@ const decision = report?.decision && documentLink(report.decision, repository);
       using this design.
     </aside>
   )}
-  <div class:list={[{ home: id === 'index' }]} data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}>
+  <div
+    class:list={[{ home: Astro.url.pathname === '/' }]}
+    data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}
+  >
     <slot />
   </div>
   {directory && <Directory section={directory} />}

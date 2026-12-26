@@ -130,6 +130,22 @@ describe('documentation budgets and registry', () => {
     );
   });
 
+  test('a moved decision must still link to the owner section from the research directory', async () => {
+    const report = { path: 'docs/research/study.md', topic: 'study', researcher: 'tester', state: 'adopted' };
+    write(report.path, '# A study');
+    write('docs/library.md', '# Library\n\n## Personal data');
+    write(
+      'docs/research/registry.json',
+      JSON.stringify({ reports: [{ ...report, decision: 'docs/library.md#personal-data' }] }),
+    );
+    commit();
+    expect(output(await runDocsCheck(root))).not.toContain('research-decision');
+    write('docs/library.md', '# Library');
+    expect(output(await runDocsCheck(root, ['--changed', 'HEAD']))).toContain(
+      'research-decision | docs/research/study.md',
+    );
+  });
+
   test('requires real research articles even when a symlink points at another tracked file', async () => {
     write('tools/research/original.md', '# Original report\n');
     mkdirSync(path.join(root, 'docs/research'), { recursive: true });
