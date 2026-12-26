@@ -216,11 +216,19 @@ async function mutate(
           revisionId,
           mediaIds: saved.mediaIds,
         });
-      if (change.kind === 'set_visibility' && saved.projectVisibility)
+      if (
+        change.kind === 'set_visibility' &&
+        (change.visibility === 'published' || saved.previousPublishedRevisionId !== null)
+      )
         events.push({
           type: 'com.rezics.content.manuscript.visibility.v1',
           subject: catalogueId,
-          data: { catalogueId, revisionId, visibility: change.visibility },
+          data: {
+            catalogueId,
+            revisionId,
+            visibility: change.visibility,
+            previousPublishedRevisionId: saved.previousPublishedRevisionId,
+          },
         });
       return { value: { catalogueId, documentId, revisionId, sha256: saved.sha256 }, events };
     },

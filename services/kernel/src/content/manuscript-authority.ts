@@ -54,8 +54,12 @@ async function active(client: AccessClient, route: number, accountId: string, ac
   );
 }
 
-async function readOpening(client: AccessClient, resource: Resource) {
-  const [row] = await opening.run(client, { route: resource.route, catalogue_ids: [resource.id] });
+async function readOpening(client: AccessClient, resource: Resource, publicRead = false) {
+  const [row] = await opening.run(client, {
+    route: resource.route,
+    catalogue_ids: [resource.id],
+    public_read: publicRead,
+  });
   return row ?? null;
 }
 
@@ -76,7 +80,7 @@ export async function manuscriptActionCandidates(client: AccessClient, actor: Ac
   if (route === null) return [];
   const catalogue_ids = ids.filter((id) => routeOf(id) === route);
   if (!catalogue_ids.length || !(await active(client, route, actor.accountId, actor))) return [];
-  const rows = await opening.run(client, { route, catalogue_ids });
+  const rows = await opening.run(client, { route, catalogue_ids, public_read: false });
   return rows.filter((row) => owned(row, actor)).map((row) => row.catalogue_id);
 }
 
@@ -128,7 +132,7 @@ export async function prepareManuscriptPublic(
       return resource;
     },
     async verify({ client }) {
-      const row = await readOpening(client, resource);
+      const row = await readOpening(client, resource, true);
       if (
         !row?.live ||
         row.visibility !== 'published' ||

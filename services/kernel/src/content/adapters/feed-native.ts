@@ -26,6 +26,7 @@ import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
+import { hitLanguagePreferences } from '../../search/index.ts';
 import { prepareFeedRecommendations, readFeedIntroductionPins } from './feed-recommendations.ts';
 import type { SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
@@ -376,10 +377,11 @@ export function createNativeFeedPorts(
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
-              languages: [...input.languages],
+              ...hitLanguagePreferences(input.languages),
               ...(!input.global && filter && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
-              ...(signed && { descriptions: true, sort: 'id' as const }),
+              ...(signed && { descriptions: true }),
+              ...((signed || input.publishedHomeOrder) && { sort: 'id' as const }),
               ...(focus && { text: readFeedFocus(focus) }),
               ...(!signed && input.cursor ? { cursor: input.cursor } : {}),
             };

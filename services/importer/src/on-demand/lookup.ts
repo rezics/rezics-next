@@ -1,4 +1,4 @@
-import { createKernelClient, type SubjectRead } from '@rezics/client';
+import { createKernelClient, readSubjectProposalStatus, type SubjectRead } from '@rezics/client';
 import { createBoundedPublicSubjectGet } from '../api/import-fetch.ts';
 import { GLOBAL_CONTEXT } from '../api/public-bulk-client.ts';
 import { isObject, isSubjectId, OnDemandInputError } from './input.ts';
@@ -96,45 +96,8 @@ export async function readProposalStatus(receipt: unknown, options: IsbnLookupOp
   )
     throw new OnDemandInputError('Expected a successful statement or image proposal receipt.');
   const { subjectId, candidate, revision } = receipt;
-  const client = publicReader(options);
-  const unavailable: PublicReadFailure = { kind: 'unavailable' };
-  try {
-    const result = await client.subjects({ id: subjectId }).revisions({ revision }).get();
-    if (result.status !== 200 || !result.data) return { ...unavailable, status: result.status };
-    const data = result.data;
-    const change = data.change;
-    if (
-      data.subject !== subjectId ||
-      data.revision.revision !== revision ||
-      data.revision.kind !== 'propose' ||
-      change.kind !== 'candidate' ||
-      change.context !== GLOBAL_CONTEXT ||
-      change.candidate !== candidate ||
-      typeof change.property !== 'string' ||
-      !change.property
-    )
-      return unavailable;
-    const { decision, selected, rank } = change.reading;
-    if (
-      typeof selected !== 'boolean' ||
-      (selected ? !rank || !['normal', 'preferred', 'deprecated'].includes(rank) : rank !== null) ||
-      (decision !== null &&
-        (!positive(decision.head) ||
-          !positive(decision.revision) ||
-          !['accept', 'reject', 'abstain'].includes(decision.verdict)))
-    )
-      return unavailable;
-    return {
-      kind: 'proposal-status' as const,
-      subjectId,
-      candidate,
-      revision,
-      property: change.property,
-      decision: decision && { head: decision.head, revision: decision.revision, verdict: decision.verdict },
-      selected,
-      rank,
-    };
-  } catch {
-    return unavailable;
-  }
+  const result = await readSubjectProposalStatus(publicReader(options), { subjectId, candidate, revision });
+  if (result.kind !== 'proposal-status') return result;
+  const { release: _release, ...status } = result;
+  return status;
 }

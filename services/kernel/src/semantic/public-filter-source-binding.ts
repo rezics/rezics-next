@@ -97,6 +97,8 @@ import repairProof from './public-filter-source-binding-repair-proof.sql';
 import repairSave from './public-filter-source-binding-repair-save.sql';
 import repairKeys from './public-filter-source-binding-repair-keys.sql';
 import repairSourceScan from './public-filter-source-binding-repair-source-scan.sql';
+import unselectedBooks from './public-filter-unselected-books.sql';
+import unselectedBaselines from './public-filter-unselected-baselines.sql';
 import { readHeldCommandRange } from './public-filter-held-command-range.ts';
 import { readHeldQuietRange } from './public-filter-held-quiet-range.ts';
 import {
@@ -1724,6 +1726,7 @@ export function createNativePublicFilterSourceBinding(
       digest: string;
       heldHead?: string;
       heldHeads?: readonly string[];
+      emptyBooks?: number;
     }>;
     bridgeEvents?: Readonly<{ count: number; digest: string } | { envelopes: string }>;
     windowBatch?: Readonly<{
@@ -1761,6 +1764,7 @@ export function createNativePublicFilterSourceBinding(
     cost: BindingCost,
     retained?: RepairRecord,
     compactSubjectCuts = false,
+    mixedRelease?: string,
   ): Promise<
     Readonly<{
       next: RepairState;
@@ -1998,6 +2002,84 @@ export function createNativePublicFilterSourceBinding(
         partitionOf(last.route) !== last.partition_no
       )
         throw new BindingError('binding_mismatch');
+      // A ready original with no active selections produces no filter projection
+      // records or writer locators. Prove the complete ordered prefix, including
+      // the underlying selection state and identity cut, before grouping it.
+      if (
+        mixedRelease &&
+        inputLimit >= 64 &&
+        state.heldBirth === undefined &&
+        subjectHomeScan(state) &&
+        (!retained || retained.scan?.emptyBooks)
+      ) {
+        checkDeadline(context);
+        const owner = { bootstrap, partition_no: last.partition_no, epoch: last.epoch };
+        const maximum = Math.min(inputLimit, repairHomeBatchLimit);
+        const take = retained?.scan?.emptyBooks ?? maximum;
+        if (!Number.isInteger(take) || take < 1 || take > maximum) throw new BindingError('binding_mismatch');
+        const books = await nativeSourceQuery(db, unselectedBooks, {
+          ...owner,
+          route: last.route,
+          subject_id: last.subject_id,
+          digest: mixedRelease,
+          take,
+        });
+        cost.candidates += books.length;
+        const first = books[0];
+        const end = books.at(-1);
+        if (
+          first &&
+          end &&
+          first.id === last.subject_id &&
+          first.receipt &&
+          books.length <= take &&
+          books.every((b) => b.eligible && b.id && routeOf(b.id) === b.route)
+        ) {
+          const missing = books.filter((b) => b.missing);
+          if (missing.length) {
+            // A lost initial reply can reuse existing baselines. A verifier
+            // never creates or repairs evidence for a retained page.
+            if (retained) throw new BindingError('configuration_changed');
+            checkDeadline(context);
+            const { inserted } = await nativeSourceQuery(db, unselectedBaselines, {
+              ...owner,
+              receipt: first.receipt,
+              privacy: first.privacy,
+              command: first.command,
+              routes: missing.map((b) => b.route),
+              ids: missing.map((b) => b.id),
+            });
+            if (inserted !== missing.length) throw new BindingError('configuration_changed');
+          }
+          const emptyBooks = books.length;
+          return {
+            next: {
+              ...state,
+              partition: last.partition_no + (end.more ? 0 : 1),
+              epoch: end.more ? last.epoch : null,
+              after: end.more ? { route: end.route, id: end.id } : null,
+            },
+            receipt: {
+              kind: 'semantic',
+              homes: rows.length,
+              emptyBooks,
+              digest: hash(
+                encode({
+                  input: state,
+                  inputLimit,
+                  rows,
+                  release: mixedRelease,
+                  receipt: first.receipt,
+                  privacy: first.privacy,
+                  keys: books.map((b) => [b.route, b.id]),
+                  more: end.more,
+                }),
+              ),
+            },
+          };
+        }
+        if (retained) throw new BindingError('configuration_changed');
+      }
       cost.candidates++;
       next = {
         ...state,
@@ -3169,6 +3251,7 @@ export function createNativePublicFilterSourceBinding(
           request.compactSubjectCuts === true &&
             joined.cut.row.ack_protocol === 1 &&
             joined.cut.row.subscription_protocol === 1,
+          mixed ? bootstrap.definition.meaning.digest : undefined,
         );
         next = scanned.next;
         scan = scanned.receipt;
@@ -5816,6 +5899,8 @@ export function createNativePublicFilterSourceBinding(
                 db,
                 cost,
                 record,
+                false,
+                'representation' in cut.definition.capture ? cut.definition.meaning.digest : undefined,
               );
               expected = scanned.next;
               expectedScan = scanned.receipt;

@@ -26,14 +26,17 @@ location AS MATERIALIZED (
 ), preparations AS MATERIALIZED (
   SELECT l.*,r.id,r.consumer,c.bootstrap,c.definition
   FROM location l
-  JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=l.target AND r.state='active'
-    ${knownRegistration ? 'AND r.id=$12::text' : ''}
+  -- A visitor can open arbitrarily many distinct cursor registrations.
+  -- Only a complete population can supply this independent terminal proof.
+  JOIN search.public_filter_coverage_preparation c ON c.partition_no=0
+    AND c.population_protocol=1 AND c.ack_protocol=0 AND c.after_home=4096
+    AND (l.pinned IS NULL OR c.bootstrap=l.pinned)
+    ${knownRegistration ? 'AND c.registration=$12::text' : ''}
   CROSS JOIN LATERAL (
-    SELECT c.bootstrap,c.definition FROM search.public_filter_coverage_preparation c
-    WHERE (c.partition_no,c.registration)=(r.partition_no,r.id)
-      AND c.population_protocol=1 AND c.ack_protocol=0 AND c.after_home=4096
-      AND (l.pinned IS NULL OR c.bootstrap=l.pinned) OFFSET 0
-  ) c
+    SELECT r.id,r.consumer FROM search.public_filter_registration r
+    WHERE (r.partition_no,r.id)=(c.partition_no,c.registration)
+      AND r.physical_target=l.target AND r.state='active' LIMIT 1
+  ) r
 ), original AS MATERIALIZED (
   SELECT p.source_id,p.configuration,p.owner_epoch,p.release_head,p.physical_generation,p.allocation_id AS allocation,
     p.bootstrap,p.definition AS read_definition,p.id,p.consumer

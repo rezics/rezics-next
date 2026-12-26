@@ -7,7 +7,10 @@ import {
 } from './identity-terminal-closure.ts';
 import { reserveIdentityTerminalClosure } from './identity-epoch-mapping.ts';
 import { runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
-import { currentNativeIdentityBirths } from './identity-epoch-bootstrap-native-birth.ts';
+import {
+  currentNativeIdentityBirths,
+  type NativeIdentityBirthProofWork,
+} from './identity-epoch-bootstrap-native-birth.ts';
 import { currentNativeIdentitySourceImages } from './identity-epoch-bootstrap-native-source.ts';
 import selectFrontier from './identity-epoch-bootstrap-select-frontier.sql';
 import takeClosures from './identity-epoch-bootstrap-take-closures.sql';
@@ -54,12 +57,15 @@ import installGate from './identity-epoch-bootstrap-install-gate.sql';
 import type { Pool, PoolClient } from 'pg';
 import {
   CommandUnavailableError,
+  isUnconfirmedCommandCommit,
   noEffect,
   registerCommandCallback,
   runCommand,
+  withSingleCommandAttempt,
   type CommandTransaction,
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withReadTransaction } from './read.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -73,6 +79,7 @@ import dirty from './identity-epoch-bootstrap-dirty.sql';
 import memberDirty from './identity-epoch-bootstrap-member-dirty.sql';
 import exportEmpty from './identity-epoch-bootstrap-export-empty.sql';
 import receiveEmpty from './identity-epoch-bootstrap-receive-empty.sql';
+import receiveBirths from './identity-epoch-bootstrap-receive-births.sql';
 import ackEmpty from './identity-epoch-bootstrap-ack-empty.sql';
 
 function singleBootstrapCommand(): typeof runCommand {
@@ -193,6 +200,7 @@ function reportBootstrapProgress(input: {
   selected: number;
   closed: number;
   contention: number;
+  deferred: number;
   continuation: BootstrapContinuation;
 }): void {
   console.info(
@@ -207,6 +215,7 @@ function reportBootstrapProgress(input: {
       selected: input.selected,
       closed: input.closed,
       contention: input.contention,
+      deferred: input.deferred,
       remaining: input.continuation.remaining,
       nextPartition: input.continuation.nextPartition,
       repairPartition: input.continuation.repairPartition,
@@ -258,6 +267,48 @@ export async function stepIdentityEpochBootstrap(
   partition: number,
 ): Promise<IdentityEpochBootstrapProgress> {
   return stepBootstrapHome(pool, partition, false);
+}
+
+/** This is a receiving command against a committed export, never an exemption from source ACK. */
+async function receiveRestoredBirths(pool: Pool, page: Page, work: NativeIdentityBirthProofWork) {
+  const { partition, epoch, transactionId, position } = page.native;
+  const rows = page.rows.filter((row) => !row.closure_complete);
+  if (
+    !rows.some(
+      (row) =>
+        row.present &&
+        row.source_revision === '1' &&
+        row.original === row.terminal &&
+        row.previous_partition === partition &&
+        row.previous_terminal === row.original,
+    )
+  )
+    return rows;
+  const result = await singleBootstrapCommand()<string[]>(pool, { maintenance: true, partition }, async (tx) => {
+    work.statements++;
+    const received = await nativeSourceQuery(
+      tx,
+      receiveBirths,
+      {
+        partition_no: partition,
+        transaction_id: transactionId,
+        generation: page.generation,
+        owner_epoch: epoch,
+        source_position: position,
+      },
+      { name: 'semantic_bootstrap_receive_births' },
+    );
+    if (!received.length) return noEffect([]);
+    work.points += received.length;
+    work.bytes += Buffer.byteLength(JSON.stringify(received));
+    recordIdentityEpochNativeCommit(tx, 'bootstrap');
+    return {
+      value: received,
+      events: [{ ...identityBootstrapWake(partition, page.generation), type: IDENTITY_EPOCH_PROGRESS }],
+    };
+  });
+  const done = new Set(result.value);
+  return rows.filter((row) => !done.has(row.original));
 }
 
 async function stepBootstrapHome(
@@ -412,7 +463,10 @@ async function stepBootstrapHome(
   if (identityPage)
     await bootstrapOperation(
       { partition, frontier, phase: retained.phase, operation: 'step-terminal-directory-closure' },
-      () => stepIdentityTerminalClosure(pool, retained.native, retained.rows, work),
+      async () => {
+        const remaining = await receiveRestoredBirths(pool, retained, work);
+        if (remaining.length) await stepIdentityTerminalClosure(pool, retained.native, remaining, work);
+      },
     );
   const mappingEpochs = new Map<string, string>();
   const withdrawals = new Map<number, Row[]>();
@@ -877,6 +931,24 @@ export async function identityBootstrapIdle(client: PoolClient): Promise<boolean
   return !(await bootstrapFrontierHasPendingWork(state.remaining, async () => state.repair_partition));
 }
 
+// Populated homes write the same inventory and receipt indexes. Concurrent
+// serializable scans here repeatedly abort each other, even for different keys.
+// Wait before opening a transaction. Empty-home probes and user reads stay independent.
+const bootstrapWriters = new WeakMap<Pool, Promise<void>>();
+
+async function schedulePopulatedHome<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  const previous = bootstrapWriters.get(pool);
+  const turn = Promise.withResolvers<void>();
+  bootstrapWriters.set(pool, turn.promise);
+  try {
+    if (previous) await previous;
+    return await withSingleCommandAttempt(run);
+  } finally {
+    if (bootstrapWriters.get(pool) === turn.promise) bootstrapWriters.delete(pool);
+    turn.resolve();
+  }
+}
+
 /** One effect claims at most 100 local topology slots, then releases the topology connection.
  * Every selected home still executes its actual retained export/receiving/source-ACK protocol.
  * Selection and custody are amortized over the bounded frontier, never over foreign source rows.
@@ -925,54 +997,57 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
         };
       }),
   );
+  let contention = 0;
+  let deferred = 0;
+  // Never infer success from a lost commit reply. A later pass reads the
+  // retained page or the actual closure receipt before taking custody.
+  function deferHome(error: unknown): boolean {
+    if (error instanceof CommandUnavailableError && error.reason === 'contention') contention++;
+    else if (
+      isUnconfirmedCommandCommit(error) ||
+      (error instanceof CommandUnavailableError && (error.reason === 'deadline' || error.reason === 'overloaded'))
+    )
+      deferred++;
+    else return false;
+    return true;
+  }
   if (!selected.value.length) {
-    // Empty topology selection can still have a repair frontier or a temporarily contended initial home.
-    let issued = 0,
-      done = false,
-      completed = 0,
-      contention = 0;
-    await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        while (!done && issued < 100) {
-          issued++;
-          try {
-            const progress = await bootstrapOperation(
-              {
-                partition: 0,
-                frontier: bootstrapFrontier([]),
-                phase: 'repair-frontier',
-                operation: 'select-and-step-native-home',
-              },
-              () => stepIdentityEpochBootstrapWork(pool, false),
-            );
-            if (!progress) done = true;
-            else if (progress.state === 'caught-up') completed++;
-          } catch (error) {
-            if (error instanceof CommandUnavailableError && error.reason === 'contention') {
-              contention++;
-              continue;
-            }
-            throw error;
-          }
-        }
-      }),
-    );
+    // A contended repair head may still be first on the next lookup. Release it to a fresh turn.
+    let completed = 0;
+    for (let issued = 0; issued < 100; issued++) {
+      try {
+        const progress = await bootstrapOperation(
+          {
+            partition: 0,
+            frontier: bootstrapFrontier([]),
+            phase: 'repair-frontier',
+            operation: 'select-and-step-native-home',
+          },
+          () => schedulePopulatedHome(pool, () => stepIdentityEpochBootstrapWork(pool, false)),
+        );
+        if (!progress) break;
+        if (progress.state === 'caught-up') completed++;
+      } catch (error) {
+        if (!deferHome(error)) throw error;
+        break;
+      }
+    }
     const continuation = await scheduleBootstrapContinuation(pool);
     reportBootstrapProgress({
       frontier: bootstrapFrontier([]),
       selected: 0,
       closed: completed,
       contention,
+      deferred,
       continuation,
     });
     return;
   }
   const frontier = bootstrapFrontier(selected.value);
   const closures: TopologyClosure[] = [];
-  let issued = 0,
-    contention = 0;
-  // At most eight released pipelines; the existing pool and all queues keep their normal limits.
-  await Promise.all(
+  let issued = 0;
+  // Finish all outstanding commands before releasing this worker's connection pool.
+  const pipelines = await Promise.allSettled(
     Array.from({ length: 8 }, async () => {
       while (issued < selected.value.length) {
         const index = issued++;
@@ -1003,15 +1078,16 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
             continue;
           }
           if (empty) continue;
-          await bootstrapOperation(
+          const progress = await bootstrapOperation(
             {
               partition,
               frontier: bootstrapFrontier([partition]),
               phase: 'selected-home',
               operation: 'run-retained-export-receive-ack',
             },
-            () => stepBootstrapHome(pool, partition, false),
+            () => schedulePopulatedHome(pool, () => stepBootstrapHome(pool, partition, false)),
           );
+          if (progress.state !== 'caught-up') continue;
           const evidence = await bootstrapOperation(
             {
               partition,
@@ -1023,46 +1099,48 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
           );
           if (evidence) closures.push(evidence);
         } catch (error) {
-          if (error instanceof CommandUnavailableError && error.reason === 'contention') {
-            contention++;
-            continue;
+          if (!deferHome(error)) {
+            issued = selected.value.length;
+            throw error;
           }
-          throw error;
         }
       }
     }),
   );
-  await bootstrapOperation(
-    {
-      partition: 0,
-      frontier,
-      phase: 'topology-custody',
-      operation: 'commit-closed-source-frontier',
-    },
-    () =>
-      singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
-        await tx.query(bootstrapSelectBootstrapTopology3.sql);
-        await tx.query(takeClosures.sql, [JSON.stringify(closures)]);
-        return {
-          value: null,
-          events: [
-            {
-              type: IDENTITY_EPOCH_PROGRESS,
-              data: {
-                partition: 0,
-                generation: ((await readPartition(tx, 0))!.position + 1n).toString(),
+  for (const result of pipelines) if (result.status === 'rejected') throw result.reason;
+  if (closures.length)
+    await bootstrapOperation(
+      {
+        partition: 0,
+        frontier,
+        phase: 'topology-custody',
+        operation: 'commit-closed-source-frontier',
+      },
+      () =>
+        singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
+          await tx.query(bootstrapSelectBootstrapTopology3.sql);
+          await tx.query(takeClosures.sql, [JSON.stringify(closures)]);
+          return {
+            value: null,
+            events: [
+              {
+                type: IDENTITY_EPOCH_PROGRESS,
+                data: {
+                  partition: 0,
+                  generation: ((await readPartition(tx, 0))!.position + 1n).toString(),
+                },
               },
-            },
-          ],
-        };
-      }),
-  );
+            ],
+          };
+        }),
+    );
   const continuation = await scheduleBootstrapContinuation(pool);
   reportBootstrapProgress({
     frontier,
     selected: selected.value.length,
     closed: closures.length,
     contention,
+    deferred,
     continuation,
   });
 }

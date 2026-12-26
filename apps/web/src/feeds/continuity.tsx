@@ -11,6 +11,7 @@ export { savedFeedPosition } from './reading-place';
 type Group = { position: FeedPlace; ids: readonly string[] };
 type Options = {
   scope: string | undefined;
+  persist?: boolean;
   root: RefObject<HTMLElement | null>;
   rowAttribute: `data-${string}`;
   position: Position;
@@ -24,7 +25,7 @@ type Options = {
   paused?: boolean;
   denied?: boolean;
   returning?: boolean;
-  readHead: (signal: AbortSignal) => Promise<readonly string[] | 'denied' | undefined>;
+  readHead: (signal: AbortSignal, unseen: boolean) => Promise<readonly string[] | 'denied' | 'unchanged' | undefined>;
   onRefused?: () => void;
   move: (position: FeedPlace, latest: boolean) => boolean | void;
 };
@@ -35,6 +36,7 @@ const interval = 60_000;
 // owning reader again, including its current session, filters, admission and cursor validation.
 export function useFeedContinuity({
   scope,
+  persist = true,
   root,
   position,
   ids,
@@ -53,7 +55,7 @@ export function useFeedContinuity({
   move,
 }: Options) {
   const visit = useMemo(() => {
-    const saved = readFeedVisit(scope);
+    const saved = persist ? readFeedVisit(scope) : undefined;
     const same = saved && saved.entry === readingEntry();
     return {
       previous: same || (saved?.current.start && saved.previous) ? saved?.previous : saved?.current,
@@ -64,12 +66,13 @@ export function useFeedContinuity({
       baseline: undefined as Set<string> | undefined,
       observed: undefined as string | undefined,
       checked: Date.now(),
+      delay: interval,
       announced: false,
       inline: false,
       offered: undefined as Set<string> | undefined,
       missing: false,
     };
-  }, [scope]);
+  }, [scope, persist]);
   const [, update] = useState(0);
   const redraw = () => update((i) => i + 1);
   const batches = groups ?? [{ position, ids }];
@@ -102,7 +105,7 @@ export function useFeedContinuity({
     };
   }
   function save(current: FeedPlace) {
-    if (!scope) return;
+    if (!scope || !persist) return;
     writeFeedVisit(scope, { entry: readingEntry(), current, ...(visit.previous && { previous: visit.previous }) });
   }
   const remember = useEffectEvent(() => {
@@ -131,7 +134,7 @@ export function useFeedContinuity({
       if (event.target instanceof Element && event.target.closest('a[href]')) remember();
     }
     function returning(event: PageTransitionEvent) {
-      if (event.persisted) visit.pending = readFeedVisit(scope)?.current;
+      if (event.persisted && persist) visit.pending = readFeedVisit(scope)?.current;
     }
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('pagehide', remember);
@@ -146,14 +149,14 @@ export function useFeedContinuity({
       window.removeEventListener('click', opening, true);
       document.removeEventListener('visibilitychange', leaving);
     };
-  }, [scope]);
+  }, [scope, persist]);
   useLayoutEffect(() => {
     if (!scope || denied) {
       if (scope && denied) {
         visit.pending = visit.previous = visit.last = undefined;
         visit.moving = visit.announced = false;
         visit.baseline = undefined;
-        writeFeedVisit(scope);
+        if (persist) writeFeedVisit(scope);
       }
       return;
     }
@@ -224,13 +227,16 @@ export function useFeedContinuity({
     if (!scope || !ready || busy || denied) return;
     const timer = window.setTimeout(remember, 150);
     return () => window.clearTimeout(timer);
-  }, [scope, ready, busy, denied, order, position.cursor]);
+  }, [scope, persist, ready, busy, denied, order, position.cursor]);
 
-  // Probe the head outside the rendered query. Keep only the membership comparison, never advice
-  // or rows from a background request. A failed probe cannot replace a working timeline.
+  // The owner can fill a waiting, empty head. A reader who has seen or dismissed items gets
+  // only a membership comparison. A failed probe cannot replace a working timeline.
   const probe = useEffectEvent(async (signal: AbortSignal) => {
-    const current = await readHead(signal).catch(() => undefined);
-    if (!current || signal.aborted) return;
+    const unseen = !visit.pending && !visit.moving && !visit.announced && !visit.baseline?.size;
+    const current = await readHead(signal, unseen).catch(() => undefined);
+    if (signal.aborted) return;
+    visit.delay = current ? interval : Math.min(visit.delay * 2, 5 * interval);
+    if (!current || current === 'unchanged') return;
     if (current === 'denied') {
       onRefused?.();
       return;
@@ -251,7 +257,7 @@ export function useFeedContinuity({
     const check = () => {
       window.clearTimeout(timer);
       if (document.hidden) return controller?.abort();
-      const remaining = interval - (Date.now() - visit.checked);
+      const remaining = visit.delay - (Date.now() - visit.checked);
       if (remaining <= 0 && !controller) {
         visit.checked = Date.now();
         controller = new AbortController();
@@ -268,7 +274,7 @@ export function useFeedContinuity({
       document.removeEventListener('visibilitychange', check);
       controller?.abort();
     };
-  }, [scope, ready, busy, paused, denied]);
+  }, [scope, persist, ready, busy, paused, denied]);
 
   function go(latest: boolean) {
     const target = latest ? firstPosition() : visit.previous;
@@ -278,6 +284,7 @@ export function useFeedContinuity({
     // Keep a deep place if the reader checks the first page again before going back.
     if (latest && (!visit.previous || current.cursor || window.scrollY > 0)) visit.previous = current;
     visit.checked = Date.now();
+    visit.delay = interval;
     visit.latest = latest;
     visit.moving = true;
     visit.missing = false;

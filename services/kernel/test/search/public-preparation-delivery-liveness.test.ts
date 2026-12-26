@@ -237,6 +237,36 @@ test('a restarted repair backs off unchanged results and resumes bounded work im
   expect(await read(owner, id)).toBeNull();
 });
 
+test('verified mixed repair progress shares a lease until a retry needs its own revision', async () => {
+  const owner = prefix();
+  const store = createPublicPreparationStore(pool, work, owner);
+  const seed = repairJob();
+  const job = { ...seed, consumer: { ...seed.consumer, physicalTarget: owner + 'discovery-g1' } };
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const original = (await read(owner, id))!;
+  const revisions: string[] = [];
+  const worker = preparation(owner, async () => {
+    const lease = (await read(owner, id))!;
+    revisions.push(lease.revision);
+    expect(Number(lease.lease_until)).toBeGreaterThan(Date.now());
+    if (revisions.length === 3) return { status: 'unready', reason: 'source_pending', cost };
+    return { status: 'progress', job, cost };
+  });
+  try {
+    await worker.run(id, original.revision);
+    const retry = (await read(owner, id))!;
+    expect(revisions).toHaveLength(3);
+    expect(new Set(revisions).size).toBe(1);
+    expect(retry.revision).not.toBe(revisions[0]!);
+    expect(retry.lease_until).toBe('0');
+    expect(retry.locator.retry).toEqual({ reason: 'source_pending', delayMs: 1000 });
+    await worker.run(id, original.revision);
+    expect(revisions).toHaveLength(3);
+  } finally {
+    await worker.stop();
+  }
+});
+
 test('a retired physical generation ends the retained repair delivery', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);
