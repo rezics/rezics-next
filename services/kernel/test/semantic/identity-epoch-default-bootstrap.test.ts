@@ -8,6 +8,7 @@ import {
   worker,
 } from '../community/community-driver.ts';
 import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
+import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import {
   readIdentityEpochCutover,
@@ -59,6 +60,15 @@ test('default Community worker closes every native legacy home and then repairs 
     original: legacy,
     terminal: legacy,
   });
+  // A complete restore must be enumerable by publication even when the
+  // directory was built by bootstrap instead of the native birth command.
+  const keys = createSubjectSourceKeyPages(system.database.pool, system.routeKey, system.access);
+  const page = await keys.read(
+    { partition: home(legacy), after: null, inputLimit: 100 },
+    { deadline: Date.now() + 5000 },
+  );
+  expect(page.status).toBe('eligible');
+  if (page.status === 'eligible') expect(page.ids).toContain(legacy);
   expect(await identityEpochStore().readMapping(system.database.pool, fixture.subject.id)).toMatchObject({
     state: 'mapped',
     original: fixture.subject.id,
