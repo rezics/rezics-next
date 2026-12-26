@@ -8783,16 +8783,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/library/profile-migration-runtime.ts",
-          "edge": "value import \"../access/account-data.ts\" #1 => services/kernel/src/access/account-data.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/profile-migration-runtime.ts",
-          "edge": "value import \"../access/lifecycle-20261025094010-command.ts\" #1 => services/kernel/src/access/lifecycle-20261025094010-command.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/library/profile-source.ts",
           "edge": "value import \"../access/account-data.ts\" #1 => services/kernel/src/access/account-data.ts"
         },

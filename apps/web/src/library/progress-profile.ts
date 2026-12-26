@@ -72,7 +72,7 @@ export type ProgressInputRules =
     })
   | undefined;
 
-/** Resolve only the presentation of this stored pair; legacy labels never enable a write. */
+/** Resolve the presentation and input rules for this exact pair. */
 export function progressSessionProfile(
   release: Release,
   type: string,

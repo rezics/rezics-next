@@ -43,8 +43,9 @@ export function copyLabels(release: Release, type: string, kind: string | null, 
     kindLabel: kind
       ? (libraryCopyKindLabel(release, type, kind, locale)?.text ?? m.library_other())
       : m.library_other(),
-    statusLabel:
-      libraryCopyStatusLabel(release, type, kind ?? 'legacy-unspecified', status, locale)?.text ?? m.library_other(),
+    statusLabel: kind
+      ? (libraryCopyStatusLabel(release, type, kind, status, locale)?.text ?? m.library_other())
+      : m.library_other(),
   };
 }
 

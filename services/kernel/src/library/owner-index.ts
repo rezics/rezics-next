@@ -71,9 +71,9 @@ type Control = { phase: OwnerIndexPhase; subject: string | null; fact: string | 
 type Scope = { subject: string; fact: string; pin: unknown };
 const phases = ['entry', 'session', 'copy', 'label', 'ready'] as const;
 const sources = {
-  entry: ['library.entry', 'subject_id', "COALESCE(library_profile_pin, '{}'::jsonb)"],
-  session: ['library.progress_session', 'session_id', "COALESCE(library_profile_pin, '{}'::jsonb)"],
-  copy: ['library.copy', 'copy_id', "COALESCE(library_profile_pin, '{}'::jsonb)"],
+  entry: ['library.entry', 'subject_id', 'library_profile_pin'],
+  session: ['library.progress_session', 'session_id', 'library_profile_pin'],
+  copy: ['library.copy', 'copy_id', 'library_profile_pin'],
   label: ['library.label_assignment', 'label_id', "'{}'::jsonb"],
 } as const;
 function key(accountId: string): [number, string] {
@@ -256,7 +256,7 @@ export async function stepOwnerIndex(tx: OperationalTransaction, accountId: stri
       ? (
           await tx.query<Scope>(
             `SELECT subject AS "subject",fact AS "fact",pin AS "pin" FROM (
-          (SELECT e.subject_id AS subject,e.subject_id AS fact,COALESCE(e.library_profile_pin,'{}'::jsonb) AS pin
+          (SELECT e.subject_id AS subject,e.subject_id AS fact,e.library_profile_pin AS pin
            FROM library.entry e WHERE e.route=$1 AND e.account_id=$2
              AND ($3::uuid IS NULL OR (e.subject_id,e.subject_id)>($3,$4::uuid))
            ORDER BY e.subject_id,e.subject_id LIMIT 100)

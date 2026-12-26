@@ -2,7 +2,7 @@ import type { Release } from '@rezics/definitions';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { resolveLibraryProfilePin, type LibraryProfilePin } from './profile.ts';
 
-export type BookProfilePin = Extract<LibraryProfilePin, { provenance: 'profile' }>;
+export type BookProfilePin = LibraryProfilePin;
 
 export function readBookProfilePin(value: unknown): BookProfilePin | null {
   try {

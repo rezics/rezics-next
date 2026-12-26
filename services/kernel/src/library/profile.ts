@@ -30,7 +30,6 @@ export function resolveLibraryProfilePin(
   pin: LibraryProfilePin,
 ): LibraryProfileDescriptor | null {
   if (snapshot.digest !== pin.releaseDigest) return null;
-  if (pin.provenance === 'legacy') return profileAt(snapshot.release, 'legacy-fixed-v1');
 
   const type = Object.hasOwn(snapshot.release.types, pin.acceptingType)
     ? snapshot.release.types[pin.acceptingType]

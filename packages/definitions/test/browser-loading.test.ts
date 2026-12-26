@@ -4,7 +4,6 @@ import { releaseDigest, valueSchema, DATA_TYPES, type Release } from '../src/ind
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
 import {
   bundledCompletedUnit,
-  bundledLegacyCopyStatusLabels,
   bundledTypeDescriptions,
   bundledLibraryStateLabels,
 } from '@rezics/definitions/bundled-display';
@@ -17,20 +16,14 @@ import {
 import display from '../release/display.json';
 import { releaseDigest as portableDigest } from '../src/browser.ts';
 
-test('the bundled display entry preserves released descriptions and fixed legacy copy labels', () => {
+test('the bundled display entry preserves released descriptions', () => {
   const descriptions = Object.entries(bundledRelease.types).filter(([, type]) => type.descriptions);
   expect(Object.keys(display.typeDescriptions).sort()).toEqual(descriptions.map(([id]) => id).sort());
   for (const [id, type] of descriptions) expect(bundledTypeDescriptions(id)).toEqual(type.descriptions);
-  const statuses = bundledRelease.libraryProfiles!['legacy-fixed-v1']!.copies!.kinds.find(
-    (kind) => kind.id === 'legacy-unspecified',
-  )!.statuses;
-  expect(Object.keys(display.legacyCopyStatusLabels).sort()).toEqual(statuses.map(({ id }) => id).sort());
-  for (const { id, labels } of statuses) expect(bundledLegacyCopyStatusLabels(id)).toEqual(labels);
   expect(bundledTypeDescriptions('constructor')).toBeUndefined();
-  expect(bundledLegacyCopyStatusLabels('__proto__')).toBeUndefined();
 });
 
-test('the display vocabulary preserves current states, legacy fallback and untrusted identifiers', () => {
+test('the display vocabulary preserves per-type state labels and rejects untrusted identifiers', () => {
   expect(libraryStateDisplay(bundledRelease)).toEqual(display.libraryStateLabels);
   expect(bundledLibraryStateLabels('__proto__', 'constructor')).toBeUndefined();
   const release = structuredClone(bundledRelease);
@@ -45,18 +38,16 @@ test('the display vocabulary preserves current states, legacy fallback and untru
   expect(libraryDisplayLabels(projected, 'schema:Book', extra.id)).toEqual(extra.labels);
   expect(libraryDisplayLabels(projected, 'constructor', extra.id)).toBeUndefined();
   expect(libraryDisplayLabels(projected, 'schema:Movie', original.id)).toEqual(original.labels);
-  const legacy = release.libraryProfiles!['legacy-fixed-v1']!.entryStateSet!.states[1]!;
-  expect(libraryDisplayLabels(projected, 'schema:Book', legacy.id)).toEqual(legacy.labels);
+  expect(libraryDisplayLabels(projected, 'schema:Book', 'in_progress')).toBeUndefined();
 });
 
-test('a stored count takes one current descriptor before considering a legacy unit', () => {
+test('a stored count uses only its accepting type and completed-unit descriptor', () => {
   expect(completedUnitDisplay(bundledRelease)).toEqual(display.completedUnits);
   expect(bundledCompletedUnit('__proto__', 'constructor')).toBeUndefined();
   const release = structuredClone(bundledRelease);
   const id = release.types['schema:Book']!.library!.profileId;
   const current = release.libraryProfiles![id]!;
-  const legacy = release.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed;
-  const page = legacy.find(({ mode }) => mode === 'completed_units')!.units.find(({ id }) => id === 'page')!;
+  const page = current.progress!.allowed[0]!.units[0]!;
   current.progress = {
     allowed: [
       { mode: 'scalar_amount', units: [{ ...page, id: 'chapter', labels: { en: 'Wrong mode' } }] },
@@ -80,8 +71,8 @@ test('a stored count takes one current descriptor before considering a legacy un
     countForms: { en: { one: 'leaf', other: 'leaves' } },
     dimension: 'leaves',
   });
-  expect(completedUnitForType(projected, 'schema:Book', 'chapter')).toEqual(projected.legacy.chapter);
-  expect(completedUnitForType(projected, 'constructor', 'page')).toEqual(projected.legacy.page);
+  expect(completedUnitForType(projected, 'schema:Book', 'chapter')).toBeUndefined();
+  expect(completedUnitForType(projected, 'constructor', 'page')).toBeUndefined();
   expect(completedUnitForType(projected, 'schema:Book', '__proto__')).toBeUndefined();
 });
 

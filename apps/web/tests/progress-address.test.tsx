@@ -81,7 +81,7 @@ test('invalid Progress addresses stop before any native request', async () => {
     { subjectId: id, cursor: 'x'.repeat(4097) },
     { state: 'retired' },
     { mode: 'unknown' },
-    { state: 'active', profileId: 'legacy-fixed-v1' },
+    { state: 'active', profileId: 'book.reading' },
   ]) {
     expect((await loadProgressIndex(client, request(), env, input)).addressIssue).toBeDefined();
   }

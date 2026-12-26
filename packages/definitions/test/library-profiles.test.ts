@@ -6,8 +6,7 @@ import {
   compiledProfile,
   fixture,
   launchProfiles,
-  legacyProfile,
-  LEGACY_UNITS,
+  multiModeProfile,
   libraryProfile,
   LIBRARY_LOCALES,
   MODES,
@@ -57,9 +56,7 @@ test('canonical library profile references inherit without runtime unions or dup
   expect(profileOf(release, 'ex:Child')!.entryStateSet.states).toHaveLength(1);
   expect(profileOf(release, 'ex:Child')!.copies.kinds).toEqual([]);
   expect(referenceOf(release, 'ex:Person')).toBeUndefined();
-  expect(Object.keys(registryOf(release)!).sort()).toEqual(
-    ['fixture.root', parent.id, child.id, 'legacy-fixed-v1'].sort(),
-  );
+  expect(Object.keys(registryOf(release)!).sort()).toEqual(['fixture.root', parent.id, child.id].sort());
   expect(input).toEqual(before);
   const inherited = await compileCatalogue(fixture(parent));
   expect(referenceOf(inherited, 'ex:Child')).toEqual({ profileId: parent.id });
@@ -82,82 +79,16 @@ test('same profile ID with different bodies or labels is rejected, identical bod
   expect(validateRelease(release).some((e) => e.pointer.startsWith('/libraryProfiles/fixture.reading'))).toBe(true);
 });
 
-test('explicit legacy profile data preserves all accepted mode/unit pairs without enabling unrelated types', async () => {
-  const release = await compileCatalogue(fixture());
-  const p = registryOf(release)!['legacy-fixed-v1']!;
-  expect(p).toEqual(compiledProfile(legacyProfile()));
-  expect(p.entryStateSet.states.map((s: ProfileData) => s.id)).toEqual([
-    'planned',
-    'in_progress',
-    'completed',
-    'paused',
-    'dropped',
-  ]);
-  expect(p.progress.allowed.map((m: ProfileData) => m.mode)).toEqual([...MODES]);
-  expect(p.progress.allowed.flatMap((m: ProfileData) => m.units.map((u: ProfileData) => `${m.mode}/${u.id}`))).toEqual(
-    MODES.flatMap((mode) => LEGACY_UNITS.map((unit) => `${mode}/${unit}`)),
-  );
-  for (const m of p.progress.allowed)
-    for (const u of m.units) {
-      expect(u).not.toHaveProperty('precision');
-      expect(u.identity).toEqual({ kind: m.mode === 'completed_units' ? 'session_local' : 'none' });
-      expect(u.structure).toEqual({ kind: 'none' });
-      expect(u.totalPolicy).toBe(m.mode === 'scalar_amount' ? 'optional' : 'forbidden');
-      expect(u.minimum).toBe('0');
-      if (m.mode === 'scalar_amount' && u.id === 'percent') expect(u.maximum).toBe('100');
-      else expect(u).not.toHaveProperty('maximum');
-    }
-  expect(p.copies.kinds).toEqual(compiledProfile(legacyProfile()).copies.kinds);
-  expect(p.copies.kinds[0].id).toBe('legacy-unspecified');
-  expect(p.copies.kinds[0].statuses.map((s: ProfileData) => s.id)).toEqual(['ordered', 'owned', 'lent', 'disposed']);
-  expect(Object.keys(release.types).sort()).toEqual(['ex:Child', 'ex:Parent', 'ex:Person', 'ex:Sibling']);
-  for (const t of Object.keys(release.types)) expect(referenceOf(release, t)?.profileId).not.toBe(p.id);
-  expect(referenceOf(release, 'ex:Person')).toBeUndefined();
-});
-
-test('release-pinned profile bases distinguish unknown historical accepting type from current type', async () => {
-  const a = await compileCatalogue(fixture());
-  const bytes = JSON.stringify(a);
-  const digest = releaseDigest(a);
+test('a profile change keeps the original immutable release independently addressable', async () => {
+  const original = await compileCatalogue(fixture());
+  const digest = releaseDigest(original);
   const changed = libraryProfile();
   changed.entryStateSet.states[0].id = 'interested';
-  const b = await compileCatalogue(fixture(changed));
-  expect(validateRelease(a)).toEqual([]);
-  expect(validateRelease(b)).toEqual([]);
-  expect(releaseDigest(b)).not.toBe(digest);
-  const releases = new Map([
-    [digest, a],
-    [releaseDigest(b), b],
-  ]);
-  const normal = {
-    provenance: 'profile',
-    releaseDigest: digest,
-    acceptingType: 'ex:Child',
-    profileId: 'fixture.reading',
-  } as const;
-  const unknownLegacy = {
-    provenance: 'legacy',
-    releaseDigest: digest,
-    acceptingType: null,
-    profileId: 'legacy-fixed-v1',
-  } as const;
-  const retainedLegacy = { ...unknownLegacy, acceptingType: 'ex:Person' };
-  // Only immutable lookup is demonstrated. No simulated transaction, migration, activation or replay API.
-  for (const availableDigest of [releaseDigest(b), digest]) {
-    expect(releases.has(availableDigest)).toBe(true);
-    const exact = releases.get(normal.releaseDigest)!;
-    expect(referenceOf(exact, normal.acceptingType)).toEqual({ profileId: normal.profileId });
-    expect(registryOf(exact)![normal.profileId]).toEqual(compiledProfile(libraryProfile()));
-    for (const pin of [unknownLegacy, retainedLegacy]) {
-      expect(registryOf(releases.get(pin.releaseDigest)!)![pin.profileId]).toEqual(compiledProfile(legacyProfile()));
-      expect(pin).not.toHaveProperty('profileRevision');
-    }
-    expect(unknownLegacy.acceptingType).toBeNull();
-    expect(referenceOf(b, 'ex:Person')).toBeUndefined();
-    expect(JSON.stringify(exact)).toBe(bytes);
-    expect(releaseDigest(exact)).toBe(digest);
-  }
-  expect(profileOf(b, 'ex:Child')!.entryStateSet.states[0].id).toBe('interested');
+  const current = await compileCatalogue(fixture(changed));
+  expect(releaseDigest(current)).not.toBe(digest);
+  expect(profileOf(current, 'ex:Child')!.entryStateSet.states[0].id).toBe('interested');
+  expect(profileOf(original, 'ex:Child')).toEqual(compiledProfile(libraryProfile()));
+  expect(releaseDigest(original)).toBe(digest);
 });
 
 test('old releases without library stay valid and deterministic with no installed defaults', async () => {
@@ -508,7 +439,7 @@ for (const [name, mutate, pointer] of malformed) {
   });
 }
 
-test('references are closed, present, nonlegacy and registry keys match canonical IDs', () => {
+test('references are closed and present and registry keys match canonical IDs', () => {
   expect(validateRelease(releaseWith())).toEqual([]);
   for (const reference of [
     null,
@@ -524,20 +455,14 @@ test('references are closed, present, nonlegacy and registry keys match canonica
     (release.types['ex:Child'] as unknown as ProfileData).library = reference;
     expect(validateRelease(release).some((e) => e.pointer.startsWith('/types/ex:Child/library'))).toBe(true);
   }
-  const legacy = releaseWith();
-  registryOf(legacy)!['legacy-fixed-v1'] = compiledProfile(legacyProfile());
-  (legacy.types['ex:Child'] as unknown as ProfileData).library = { profileId: 'legacy-fixed-v1' };
-  expect(validateRelease(legacy).some((e) => e.pointer.startsWith('/types/ex:Child/library'))).toBe(true);
 });
 
-test('annotations accept mappings only; legacy declaration stays unattached and inert', async () => {
+test('annotations accept mappings only', async () => {
   for (const value of [null, false, 'fixture.reading', [], {}]) {
     expect(
       (await compilerErrors(fixture(value))).some((e) => e.pointer.startsWith('/classes/Parent/annotations/library')),
     ).toBe(true);
   }
-  const attached = fixture(legacyProfile());
-  expect((await compilerErrors(attached)).some((e) => e.pointer.includes('/annotations/library'))).toBe(true);
 });
 
 test('import mappings are inert closed declarations with duplicate and reference validation', async () => {
@@ -577,8 +502,8 @@ test('import mappings are inert closed declarations with duplicate and reference
 });
 
 test('presentation homes are closed, mode-specific, English-required and bounded', async () => {
-  const p = legacyProfile();
-  const input = fixture();
+  const p = multiModeProfile();
+  const input = fixture(p);
   const home = JSON.parse(input.presentation['fixture/en']!);
   home.libraryProfiles[p.id].units.scalar_amount.percent = 'amount percent';
   home.libraryProfiles[p.id].units.cursor_position.percent = 'position percent';
@@ -650,7 +575,6 @@ test('book anime game visual novel and recipe library profiles are configuration
     ])
       expect(Object.keys(labels).sort()).toEqual([...LIBRARY_LOCALES]);
   }
-  expect(registryOf(release)!['legacy-fixed-v1']).toEqual(compiledProfile(legacyProfile()));
   for (const type of ['schema:Person', 'schema:Organization', 'skos:Concept', 'skos:ConceptScheme'])
     expect(referenceOf(release, type)).toBeUndefined();
 });
@@ -720,7 +644,7 @@ test('repeated declarations in distinct presentation groups deduplicate only ide
   }
   const release = await compileCatalogue(input);
   expect(validateRelease(release)).toEqual([]);
-  expect(Object.keys(registryOf(release)!).sort()).toEqual(['fixture.reading', 'fixture.root', 'legacy-fixed-v1']);
+  expect(Object.keys(registryOf(release)!).sort()).toEqual(['fixture.reading', 'fixture.root']);
   const labels = JSON.parse(input.presentation['extra/en']!);
   labels.libraryProfiles['fixture.reading'].states.planned = 'Different label';
   input.presentation['extra/en'] = JSON.stringify(labels);
@@ -759,23 +683,5 @@ test('source labels cannot duplicate presentation authority at any named leaf', 
         e.pointer.startsWith(`/classes/Parent/annotations/library${path}/labels`),
       ),
     ).toBe(true);
-  }
-});
-
-test('legacy abstract source is forbidden from gaining a class URI or descendants', async () => {
-  for (const edit of [
-    (classes: ProfileData) => {
-      classes.LegacyData.class_uri = 'ex:Legacy';
-    },
-    (classes: ProfileData) => {
-      classes.LegacyChild = { abstract: true, is_a: 'LegacyData' };
-    },
-    (classes: ProfileData) => {
-      classes.LegacyData.abstract = false;
-    },
-  ]) {
-    const input = fixture();
-    editSource(input, edit);
-    expect((await compilerErrors(input)).some((e) => e.pointer.includes('/classes/Legacy'))).toBe(true);
   }
 });

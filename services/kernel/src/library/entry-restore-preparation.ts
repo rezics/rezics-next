@@ -22,7 +22,7 @@ import { resolveSubject } from './subject-anchor.ts';
 type Input = { subjectId: string; deletionId: string; revision: number };
 type Reference = { releaseDigest: string; profileId: string; stateSetId: string; stateId: string };
 export type EntryRestorationPreparation =
-  | { kind: 'ready'; at: AuthoritativeTime; deletion: RetainedEntryDeletion; reference: Reference | null }
+  | { kind: 'ready'; at: AuthoritativeTime; deletion: RetainedEntryDeletion; reference: Reference }
   | { kind: 'deferred'; at: AuthoritativeTime; error: unknown };
 
 const boundedReadOptions = {
@@ -69,29 +69,23 @@ export async function prepareEntryRestoration(
       if (deletion.deletedRevision !== input.revision) throw new (LibraryEntryLifecycleConflictError())('stale');
       // The owner checkout has ended before either immutable Global or source reads.
       requireAccessDeadline(deadline);
-      let reference: Reference | null = null;
       const pin = deletion.libraryProfilePin;
-      if (pin) {
-        const release = await withBoundedReadConnection(
-          deps.pool,
-          deadline,
-          (client) => readRelease(client, pin.releaseDigest),
-          boundedReadOptions,
-        );
-        if (!release) throw new Error('Retained entry definition release is missing');
-        const profile = resolveLibraryProfilePin({ digest: pin.releaseDigest, release }, pin);
-        if (!profile) throw new Error('Retained entry profile is missing');
-        if (profile.entryStateSet && hasEntryState(profile, deletion.state)) {
-          reference = {
-            releaseDigest: pin.releaseDigest,
-            profileId: profile.id,
-            stateSetId: profile.entryStateSet.id,
-            stateId: deletion.state,
-          };
-        } else if (pin.provenance !== 'legacy') {
-          throw new Error('Retained entry state is absent from its accepted profile');
-        }
-      }
+      const release = await withBoundedReadConnection(
+        deps.pool,
+        deadline,
+        (client) => readRelease(client, pin.releaseDigest),
+        boundedReadOptions,
+      );
+      if (!release) throw new Error('Retained entry definition release is missing');
+      const profile = resolveLibraryProfilePin({ digest: pin.releaseDigest, release }, pin);
+      if (!profile?.entryStateSet || !hasEntryState(profile, deletion.state))
+        throw new Error('Retained entry state is absent from its accepted profile');
+      const reference: Reference = {
+        releaseDigest: pin.releaseDigest,
+        profileId: profile.id,
+        stateSetId: profile.entryStateSet.id,
+        stateId: deletion.state,
+      };
       requireAccessDeadline(deadline);
       if (!(await resolveSubject(deps, actor, deletion.subjectId, attempt.time, { pool: deps.pool, deadline })))
         throw new LibraryNotFoundError();

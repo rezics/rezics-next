@@ -23,7 +23,7 @@ export type ProgressAdoptionInput = {
   measures: { field: string; action: 'adopt' | 'clear'; replace?: boolean }[];
 };
 export type ProgressProfileBinding = {
-  pin: Extract<LibraryProfilePin, { provenance: 'profile' }>;
+  pin: LibraryProfilePin;
   epoch: string;
   acceptingType: string;
 };

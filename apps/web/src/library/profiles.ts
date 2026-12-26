@@ -91,7 +91,6 @@ export function libraryStateOptions(release: Release, type: string, locale: stri
     id: state.id,
     label:
       localizedLibraryLabel(state.labels, locale) ??
-      libraryStateLabel(release, type, state.id, locale) ??
       ({ text: m.library_other({}, { locale: locale as Locale }), lang: locale } satisfies LibraryLabel),
   }));
 }
@@ -153,21 +152,9 @@ function index(profile: LibraryProfile): ProfileIndex {
   return result;
 }
 
-function legacyProfile(release: Release): LibraryProfile | undefined {
-  const registry = release.libraryProfiles;
-  return registry && Object.hasOwn(registry, 'legacy-fixed-v1') ? registry['legacy-fixed-v1'] : undefined;
-}
-
-function currentThenLegacy<T>(
-  release: Release,
-  type: string,
-  lookup: (profile: LibraryProfile) => T | undefined,
-): T | undefined {
-  const current = libraryProfile(release, type);
-  const value = current ? lookup(current) : undefined;
-  if (value !== undefined) return value;
-  const legacy = legacyProfile(release);
-  return legacy ? lookup(legacy) : undefined;
+function typeIndex(release: Release, type: string) {
+  const profile = libraryProfile(release, type);
+  return profile && index(profile);
 }
 
 export function localizedLibraryLabel(
@@ -180,42 +167,29 @@ export function localizedLibraryLabel(
   return { text: selected.text, lang: selected.lang };
 }
 
-/** Resolve a stored state ID against the current profile and then the fixed legacy vocabulary. */
+/** Resolve a stored state ID only against the selected type. */
 export function libraryStateLabel(
   release: Release,
   type: string,
   stateId: string,
   locale: string,
 ): LibraryLabel | undefined {
-  const state = currentThenLegacy(release, type, (profile) => index(profile).states.get(stateId));
+  const state = typeIndex(release, type)?.states.get(stateId);
   return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
-/** Resolve a filter title without a subject type by searching released profiles, then the fixed legacy vocabulary. */
+/** Untyped filters can name states from any configured type. */
 export function libraryAnyStateLabel(release: Release, stateId: string, locale: string): LibraryLabel | undefined {
-  const profiles = release.libraryProfiles;
-  if (!profiles) return undefined;
-  for (const [id, profile] of Object.entries(profiles)) {
-    if (id === 'legacy-fixed-v1') continue;
-    const state = index(profile).states.get(stateId);
-    const label = state ? localizedLibraryLabel(state.labels, locale) : undefined;
+  for (const type of Object.keys(release.types)) {
+    const label = libraryStateLabel(release, type, stateId, locale);
     if (label) return label;
   }
-  const legacy = profiles['legacy-fixed-v1'];
-  const state = legacy ? index(legacy).states.get(stateId) : undefined;
-  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
-}
-
-/** Resolve a legacy value when its subject type is unavailable. */
-export function libraryLegacyStateLabel(release: Release, stateId: string, locale: string): LibraryLabel | undefined {
-  const profile = legacyProfile(release);
-  const state = profile ? index(profile).states.get(stateId) : undefined;
-  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
+  return undefined;
 }
 
 /** Return the declared semantic role for a stored state ID; IDs without a role remain roleless. */
 export function libraryStateRole(release: Release, type: string, stateId: string): LibraryStateRole | undefined {
-  const state = currentThenLegacy(release, type, (profile) => index(profile).states.get(stateId));
+  const state = typeIndex(release, type)?.states.get(stateId);
   return state?.role;
 }
 
@@ -238,7 +212,7 @@ export function libraryUnitPresentation(
   unitId: string,
   locale: string,
 ): LibraryUnitPresentation | undefined {
-  const unit = currentThenLegacy(release, type, (profile) => index(profile).units.get(mode)?.get(unitId));
+  const unit = typeIndex(release, type)?.units.get(mode)?.get(unitId);
   return localizedUnitPresentation(unit, locale);
 }
 
@@ -261,18 +235,18 @@ export function localizedUnitPresentation(
   };
 }
 
-/** Resolve a copy kind label from the current profile, followed by the fixed legacy vocabulary. */
+/** Resolve a copy kind label from the current profile. */
 export function libraryCopyKindLabel(
   release: Release,
   type: string,
   kindId: string,
   locale: string,
 ): LibraryLabel | undefined {
-  const kind = currentThenLegacy(release, type, (profile) => index(profile).kinds.get(kindId));
+  const kind = typeIndex(release, type)?.kinds.get(kindId);
   return kind ? localizedLibraryLabel(kind.labels, locale) : undefined;
 }
 
-/** Resolve a status only within the requested kind, then retry that same pair in legacy-fixed-v1. */
+/** Resolve a status only within the requested kind. */
 export function libraryCopyStatusLabel(
   release: Release,
   type: string,
@@ -280,7 +254,7 @@ export function libraryCopyStatusLabel(
   statusId: string,
   locale: string,
 ): LibraryLabel | undefined {
-  const status = currentThenLegacy(release, type, (profile) => index(profile).statuses.get(kindId)?.get(statusId));
+  const status = typeIndex(release, type)?.statuses.get(kindId)?.get(statusId);
   return status ? localizedLibraryLabel(status.labels, locale) : undefined;
 }
 

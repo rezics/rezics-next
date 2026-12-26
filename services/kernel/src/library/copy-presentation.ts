@@ -84,11 +84,7 @@ export function presentCopy(
     return { meaning: 'unavailable', statusEditing: unavailable, ...conditions };
   if (!kindProfile || !statusProfile) return { meaning: 'unknown', statusEditing: unavailable, ...conditions };
   const { kind, status } = fact.copy;
-  // Raw historical IDs, including migrated unspecified holdings, are never inferred from a Type.
-  const original =
-    kind && kind !== 'legacy-unspecified'
-      ? kindProfile.copies?.kinds.find((candidate) => candidate.id === kind)
-      : undefined;
+  const original = kindProfile.copies?.kinds.find((candidate) => candidate.id === kind);
   const acceptedStatus = statusProfile.copies?.kinds
     .find((candidate) => candidate.id === kind)
     ?.statuses.find((candidate) => candidate.id === status);

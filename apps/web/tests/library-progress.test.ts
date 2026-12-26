@@ -1,4 +1,4 @@
-import releaseRecording from '../src/kernel/recorded/definitions-release.json';
+import { recordedReadingProfile } from '../src/kernel/fake/library-progress-labels';
 import { libraryBrowserSuite } from './support/library-browser.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
 import { id, json, problem, progressSessionFixture, stamp, subjectId } from './support/progress-sessions';
@@ -49,9 +49,9 @@ const fake = Bun.serve({
       return json({
         digest: 'progress-test',
         release: {
-          types: { book: { library: { profileId: 'legacy-fixed-v1' } } },
+          types: { book: { library: { profileId: recordedReadingProfile.id } } },
           properties: {},
-          libraryProfiles: { 'legacy-fixed-v1': releaseRecording.release.libraryProfiles['legacy-fixed-v1'] },
+          libraryProfiles: { [recordedReadingProfile.id]: recordedReadingProfile },
         },
       });
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });

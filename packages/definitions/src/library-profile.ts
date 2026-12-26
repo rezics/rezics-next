@@ -41,14 +41,12 @@ export type LibraryProfile = {
   importSources?: { id: string; mappingVersion: string; recordKinds: string[] }[];
 };
 export type LibraryProfileReference = { profileId: string };
-export type LibraryProfilePin =
-  | { provenance: 'profile'; releaseDigest: string; acceptingType: string; profileId: string }
-  | {
-      provenance: 'legacy';
-      releaseDigest: string;
-      acceptingType: string | null;
-      profileId: 'legacy-fixed-v1';
-    };
+export type LibraryProfilePin = {
+  provenance: 'profile';
+  releaseDigest: string;
+  acceptingType: string;
+  profileId: string;
+};
 
 type WithoutLabels<T> = T extends (infer U)[]
   ? WithoutLabels<U>[]

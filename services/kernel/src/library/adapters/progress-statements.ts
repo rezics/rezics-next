@@ -29,7 +29,6 @@ import sessionLock from '../session-lock.sql';
 import discoveryPage from '../progress-discovery-page.sql';
 import discoveryGeneration from '../progress-discovery-generation-read.sql';
 import discoveryReleases from '../progress-discovery-releases.sql';
-import profileMigration from '../profile-migration-progress.sql';
 import receiptRead from '../../command/read-receipt.sql';
 import eventFence from '../../command/fence.sql';
 import noEffectFence from '../../command/no-effect-fence.sql';
@@ -126,7 +125,6 @@ export function createProgressOperationCatalog(): ProgressOperationCatalog {
       discoveryReleases: sqlOf(discoveryReleases),
       meaningInsert: meaningSql,
       meaningRefresh: refreshSql,
-      profileMigration: sqlOf(profileMigration),
     }),
     access: Object.freeze({
       accountRead: copyDescriptor(access['account-read']),

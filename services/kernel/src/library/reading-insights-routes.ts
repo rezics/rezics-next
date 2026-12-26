@@ -22,10 +22,10 @@ const coverage = { initializedSessions: t.Union([count, t.Null()]), retainedSess
 const scope = { scope: t.Literal('selected_reported_year'), year: t.Integer({ minimum: 1, maximum: 9999 }) };
 const profile = t.Object(
   {
-    provenance: t.Union([t.Literal('profile'), t.Literal('legacy')]),
+    provenance: t.Literal('profile'),
     releaseDigest: t.String({ pattern: '^sha256:[0-9a-f]{64}$' }),
     profileId: t.String({ minLength: 1, maxLength: 1024 }),
-    acceptingType: t.Union([t.String({ minLength: 1, maxLength: 1024 }), t.Null()]),
+    acceptingType: t.String({ minLength: 1, maxLength: 1024 }),
   },
   closed,
 );

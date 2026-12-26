@@ -29,11 +29,10 @@ export async function nextOwnerPin(client: Client, accountId: string): Promise<u
   return rows[0]?.pin;
 }
 export async function loadOwnerPinMeaning(pool: Pool, accountId: string, value: unknown): Promise<OwnerPinMeaning> {
-  // Empty is the structural label/unpinned scope, not a fabricated accepted profile.
+  // The empty scope groups labels and personal annotations without a state.
   if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0)
     return { pin: value, states: [] };
   const pin = decodeLibraryProfilePin(value);
-  if (!pin) throw new ProblemError('semantic_not_ready');
   const release = await readRelease(pool, pin.releaseDigest, { composed: false });
   if (!release) throw new ProblemError('semantic_not_ready');
   const profile = resolveLibraryProfilePin({ digest: pin.releaseDigest, release }, pin);

@@ -393,9 +393,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
       ),
     );
   }
-  function migration() {
-    return nativePoint(4 + 1 + 4 + 3, 7, 7, pinBytes(releaseBytes));
-  }
   function memberScope() {
     return repeatBound(nativePoint(1 + 2 + 4 + 4 + 4 + 2 + 2 + 2 + 64, 9, 9, pinBytes(releaseBytes)), 2);
   }
@@ -407,7 +404,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
       insightsYear(),
       assessment(),
       progressRefresh(),
-      migration(),
       memberScope(),
     );
   }
@@ -551,16 +547,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
           }),
         )
       : gate;
-  }
-
-  function sessionProfileMigrationWork(route: number, accountId: string): Bound {
-    return sqlWork(
-      catalog.session.profileMigration,
-      { route, account_id: accountId },
-      1,
-      1,
-      size({ phase: 'progress_meanings', digest: pin.releaseDigest, after: uuid }),
-    );
   }
 
   function sessionPresentationWork(measures: number, sessions = 1): Bound {
@@ -896,7 +882,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     const targetId = original.targetId ?? uuid;
     const pointInput = size({ route, session_id: targetId });
     const read = statementWork(catalog.session.read, pointInput, point(facts));
-    const legacy = sessionProfileMigrationWork(route, accountId);
     const snapshot = sessionSnapshotWork(accountId);
     const partition = sessionPartitionWork(partitionOf(route));
     const parts: Bound[] = [snapshot, sessionBytesWork(size(original))];
@@ -910,7 +895,7 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     }
     switch (kind) {
       case 'read':
-        parts.push(read, legacy, sessionBytesWork(responseSessionBytes));
+        parts.push(read, sessionBytesWork(responseSessionBytes));
         break;
       case 'inspect':
         parts.push(read, sessionBytesWork(facts));
@@ -951,7 +936,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
         const limit = original.limit ?? 20;
         parts.push(
           partition,
-          legacy,
           statementWork(
             catalog.session.ownerGeneration,
             size({ route, account_id: accountId }),
@@ -1008,7 +992,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
         if (kind === 'subject-page') {
           const ranges = next ? 2 : 1;
           parts.push(
-            legacy,
             statementWork(catalog.session.subjectPage, binds, {
               keys: ranges * sent,
               rows: ranges * sent,
@@ -1035,7 +1018,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
           const width = kind === 'unit-page' ? unitBytes : changeBytes;
           parts.push(
             read,
-            legacy,
             statementWork(sql, binds, { keys: sent, rows: sent, points: 1, seeks: 1, output: sent, rowBytes: width }),
           );
           if (limit === SESSION_LIMITS.page)
@@ -1074,7 +1056,6 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     sessionHeadWork,
     sessionActivityWork,
     sessionShelfWork,
-    sessionProfileMigrationWork,
     sessionReadTimeWork,
     sessionReadOperationPlan,
     sessionWorkOf,
