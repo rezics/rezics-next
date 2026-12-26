@@ -116,7 +116,9 @@ export const TileMenuOpen: Story = {
     const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     const page = within(document.body);
     const menu = sheet ? await page.findByRole('dialog', { name: title }) : await page.findByRole('menu');
-    const progress = await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: m.library_entry_progress() });
+    const progress = await within(menu).findByRole(sheet ? 'button' : 'menuitem', {
+      name: m.library_progress_index_list_heading(),
+    });
     await waitFor(() => expect(progress).toBeVisible());
   },
   render: () => renderShelf('grid', 'm'),

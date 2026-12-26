@@ -286,7 +286,7 @@ function EntryMenu({
     if (progressAdmitted)
       entries.push({
         type: 'item',
-        label: m.library_entry_progress(),
+        label: m.library_progress_index_list_heading(),
         onSelect: () => {
           if (controls.isCurrent() && controls.progressAdmitted())
             void navigate({ to: '/library/progress', search: { subjectId } });

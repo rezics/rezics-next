@@ -76,7 +76,7 @@ export function ContinueRow({
       ...(read ? [{ type: 'link' as const, label: m.book_subject_read({}, options), href: read }] : []),
       {
         type: 'link' as const,
-        label: m.home_continue_open_subject({}, options),
+        label: m.library_menu_open({}, options),
         href: details,
       },
     ];

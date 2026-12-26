@@ -281,9 +281,9 @@ test(
         ),
       ).toBe(true);
       await row.getByRole('button', { name: 'More actions', exact: true }).click();
-      expect(
-        await page.getByRole('menuitem', { name: 'Open subject page', exact: true }).getAttribute('href'),
-      ).toContain(subjectId);
+      expect(await page.getByRole('menuitem', { name: 'Work details', exact: true }).getAttribute('href')).toContain(
+        subjectId,
+      );
       await page.keyboard.press('Escape');
       await row.getByRole('link').click();
       await page.waitForURL(new RegExp(`/library/progress/${id(20)}`));
@@ -300,7 +300,10 @@ test(
     layoutSeed(1);
     const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
-      await main(page).locator(`a[href$="/library/progress/${id(20)}"]`).first().click();
+      await main(page)
+        .locator(`a[href$="/library/progress/${id(20)}"]`)
+        .first()
+        .click();
       await main(page).getByRole('button', { name: 'Update progress', exact: true }).click();
       const position = page.getByRole('textbox', { name: 'Position', exact: true });
       await position.fill('43');
@@ -420,7 +423,7 @@ test(
       const box = (await menu.boundingBox())!;
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2 - 21);
       const sheet = page.getByRole('dialog', { name: 'More actions' });
-      await sheet.getByText('Open subject page', { exact: true }).waitFor();
+      await sheet.getByText('Work details', { exact: true }).waitFor();
       expect(new URL(page.url()).pathname).toBe('/en/library/progress');
     } finally {
       await closeContext(page.context());
