@@ -24,9 +24,11 @@ export type GamebookPassageProps = {
   onChoose: (selected: string[]) => void;
   showReturnHint?: boolean;
 };
-type DecisionProps = Pick<GamebookPassageProps, 'locale' | 'passage' | 'disabled' | 'onChoose' | 'showReturnHint'>;
+type DecisionProps = Pick<GamebookPassageProps, 'locale' | 'passage' | 'disabled' | 'onChoose' | 'showReturnHint'> & {
+  previous?: readonly string[] | undefined;
+};
 
-export function GamebookDecision({ locale, passage, disabled, onChoose, showReturnHint }: DecisionProps) {
+export function GamebookDecision({ locale, passage, disabled, onChoose, showReturnHint, previous }: DecisionProps) {
   const [selected, setSelected] = useState<string[]>([]);
   const id = useId();
   const copy = narrataReaderCopy(locale);
@@ -67,7 +69,19 @@ export function GamebookDecision({ locale, passage, disabled, onChoose, showRetu
       </legend>
       {options.map((option, index) => {
         const reason = option.disabled ? option.disabledReason : undefined;
-        const reasonId = id + '-' + index;
+        const prior = !option.disabled && previous?.includes(option.id);
+        const descriptionId = id + '-' + index;
+        const labelId = prior ? descriptionId + '-label' : undefined;
+        const label = (
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            <bdi id={labelId} className="min-w-0 wrap-anywhere">{option.label}</bdi>
+            {prior && (
+              <span id={descriptionId} className="ms-auto text-xs text-muted-foreground">
+                {copy.priorAnswer}
+              </span>
+            )}
+          </span>
+        );
         const checked = selected.includes(option.id);
         return (
           <div key={option.id} className="grid min-w-0 grid-cols-1 gap-1">
@@ -81,24 +95,26 @@ export function GamebookDecision({ locale, passage, disabled, onChoose, showRetu
                 <input
                   type="checkbox"
                   checked={checked}
-                  aria-describedby={reason ? reasonId : undefined}
+                  aria-labelledby={labelId}
+                  aria-describedby={reason || prior ? descriptionId : undefined}
                   disabled={option.disabled || (!checked && selected.length >= max)}
                   className="size-4 shrink-0 accent-teal-700"
                   onChange={(e) =>
                     setSelected(e.target.checked ? [...selected, option.id] : selected.filter((x) => x !== option.id))
                   }
                 />
-                <bdi className="min-w-0 wrap-anywhere">{option.label}</bdi>
+                {label}
               </label>
             ) : (
               <button
                 type="button"
                 className={choiceStyle}
                 disabled={option.disabled}
-                aria-describedby={reason ? reasonId : undefined}
+                aria-labelledby={labelId}
+                aria-describedby={reason || prior ? descriptionId : undefined}
                 onClick={() => onChoose([option.id])}
               >
-                <bdi className="min-w-0 flex-1 wrap-anywhere">{option.label}</bdi>
+                {label}
                 {option.disabled ? (
                   <LockKeyhole aria-hidden className="text-muted-foreground" />
                 ) : (
@@ -107,7 +123,7 @@ export function GamebookDecision({ locale, passage, disabled, onChoose, showRetu
               </button>
             )}
             {reason && (
-              <p id={reasonId} className="px-4 text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+              <p id={descriptionId} className="px-4 text-sm leading-relaxed wrap-anywhere text-muted-foreground">
                 {reason}
               </p>
             )}

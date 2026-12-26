@@ -33,6 +33,8 @@ export type Reading = Stop & {
   passage: Passage;
   /** Null withholds a previous choice. An empty array needs no caption. */
   selection: ChoiceOption[] | null;
+  /** Only the last confirmed fork travels through forced steps in this reading session. */
+  forkAnswer?: { step: number; selected: readonly string[] } | undefined;
   replyUnavailable?: true;
   timeline: Timeline;
   preference: Preference;
@@ -220,6 +222,15 @@ async function readStop(
     return { ...reading, selection: null, replyUnavailable: true };
   }
   return reading;
+}
+
+function confirmedFork(origin: Reading, next: Reading, kind: SaveChange['change']['kind']) {
+  const prior = origin.forkAnswer;
+  if (kind === 'revisit') return prior?.step === next.step ? prior : undefined;
+  const { parent, lastFork, chosenAt, selected } = next.visit;
+  if (kind !== 'visit' || parent !== origin.step) return;
+  if (lastFork !== parent) return prior?.step === lastFork ? prior : undefined;
+  if (chosenAt === origin.chapter.occurrenceId) return { step: parent, selected };
 }
 
 function problem(error: unknown): ReaderFailure['kind'] {
@@ -441,7 +452,11 @@ export class GamebookSession {
         throw new ReaderFailure('conflict');
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
       if (change.kind === 'marker' && 'chapter' in origin) this.show({ reading: { ...origin, timeline } });
-      else this.show({ reading: await readStop(timeline, read, preference, this.mode === 'play') });
+      else {
+        const next = await readStop(timeline, read, preference, this.mode === 'play');
+        if ('chapter' in origin) next.forkAnswer = confirmedFork(origin, next, change.kind);
+        this.show({ reading: next });
+      }
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
