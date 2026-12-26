@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -200,7 +201,7 @@ function ReceivedCopy({
                 <div>
                   <dt className="font-medium">{m.library_copy_compare_id()}</dt>
                   <dd className="break-all">
-                    <code>{copy.id}</code>
+                    <ResourceIdentifier full value={copy.id} label={m.library_copy_compare_id()} />
                   </dd>
                 </div>
                 <div>
@@ -261,7 +262,7 @@ function RetiredObservation({
           <div>
             <dt className="font-medium">{m.library_copy_compare_id()}</dt>
             <dd className="break-all">
-              <code>{observation.id}</code>
+              <ResourceIdentifier value={observation.id} label={m.library_copy_compare_id()} />
             </dd>
           </div>
           <div>

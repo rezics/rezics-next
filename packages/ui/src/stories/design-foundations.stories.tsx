@@ -8,7 +8,7 @@ import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ContentSectionHeader, ContentSectionTitleLink, ContentSectionDescription } from '@rezics/ui/content-section';
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, ShortIdentifier } from '@rezics/ui/short-identifier';
 import { DisclosureLabels, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -663,9 +663,12 @@ const editions = [
     zh: '簡體中文 · 平裝',
   },
 ];
-const paperbackIds = editions.filter((edition) => edition.year === paperback.year).map(({ id }) => id);
-
 function Editions({ chinese }: { chinese: boolean }) {
+  const matches = identityPeers(
+    editions,
+    (edition) => edition.id,
+    (edition) => [edition.title, edition.year, chinese ? edition.zh : edition.detail],
+  );
   const labels = chinese
     ? {
         copy: '複製完整識別碼',
@@ -705,7 +708,7 @@ function Editions({ chinese }: { chinese: boolean }) {
                 <h2 className="text-base font-semibold">{title}</h2>
                 <p className="text-sm text-muted-foreground">{chinese ? zh : detail}</p>
               </div>
-              {paperbackIds.includes(id) && <ShortIdentifier value={id} peers={paperbackIds} labels={labels} />}
+              {matches.has(id) && <ShortIdentifier value={id} peers={matches.get(id)} labels={labels} />}
             </div>
           </li>
         ))}
@@ -748,7 +751,7 @@ export const CopyEditionReference: StoryObj<typeof meta> = {
     try {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
       await userEvent.click(trigger);
-      await expect(await second.findByText(paperbackIds[1]!)).toBeVisible();
+      await expect(await second.findByText(editions[1]!.id)).toBeVisible();
       let copied = '';
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
@@ -761,8 +764,8 @@ export const CopyEditionReference: StoryObj<typeof meta> = {
       trigger.focus();
       await userEvent.keyboard('{Enter}');
       await expect(await second.findByText('Copied')).toBeInTheDocument();
-      await expect(copied).toBe(paperbackIds[1]);
-      await expect(second.queryByText(paperbackIds[1]!)).toBeNull();
+      await expect(copied).toBe(editions[1]!.id);
+      await expect(second.queryByText(editions[1]!.id)).toBeNull();
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');

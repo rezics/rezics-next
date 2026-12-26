@@ -1,4 +1,3 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -65,8 +64,6 @@ async function inspectLine(
   const label = m.statements_line_source_details({}, options);
   await expect(view.queryByText(transaction, { exact: true })).toBeNull();
   const dialog = await openResourceDetails(row, label);
-  if (shortenIdentifier(transaction) !== transaction)
-    await userEvent.click(dialog.getByText(shortenIdentifier(transaction)));
   await expect(dialog.getByText(transaction, { exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(row.querySelector('[data-slot="resource-details"] button')).toHaveFocus());
@@ -327,7 +324,6 @@ export const LaterStaleLines: Story = {
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
     const provenance = await openResourceDetails(context.canvasElement, m.statements_provenance());
-    await userEvent.click(provenance.getByText(shortenIdentifier(paidCreatorStatementFixture.id)));
     await expect(provenance.getByText(paidCreatorStatementFixture.id, { exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));

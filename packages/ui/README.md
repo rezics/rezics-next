@@ -194,6 +194,12 @@ translations through [ResourceIdentifier](../../apps/web/src/resource-identifier
 `copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone value. An optional `label`
 names the target for assistive technology and the copy hint. Use `full` for deliberate exact inspection.
 
+When the need for a reference depends on the surrounding list, call `identityPeers(items, id, visible)`
+once for that list. Return each unique record key from `id` and an array of its displayed facts from
+`visible`. For example, use the printed date at the page's precision, without hidden seconds. The map
+provides `peers` only for records with the same visible facts. Reserve a separate fallback for unnamed
+records when someone must recognize a target even in isolation.
+
 The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
 click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.
 Keep this button outside links, labels and other controls. Inside a selection or navigation control,
