@@ -1,3 +1,4 @@
+import { AccountIdentifier } from './private-account';
 import { startAuthentication, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useEffect, useMemo, useState } from 'react';
@@ -257,7 +258,7 @@ export function ReviewDevice({ review }: { review: string }) {
           <p>{m.auth_device_compare({ fingerprint: details.fingerprint })}</p>
           <AuthNotice>
             <strong>{powers[details.scope]()}</strong>
-            <p>{details.account_id}</p>
+            <AccountIdentifier accountId={details.account_id} />
             <p>{details.label}</p>
             <p>{new Date(details.time).toLocaleString()}</p>
             <p>{[details.client, ...details.scopes].join(' · ')}</p>

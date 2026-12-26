@@ -1,5 +1,5 @@
 import { m } from '../paraglide/messages.js';
-import { SelectionIdentityFacts, useSelectionIdentity } from './selection-identity';
+import { selectionIdentity } from './selection-identity';
 import type { ShelfWorkContext } from './shelf-work-context/context';
 import {
   groupSelectionResults,
@@ -28,19 +28,18 @@ export function SelectionResultView({
   requestedStatus?: string;
   contexts?: ReadonlyMap<string, ShelfWorkContext | null>;
 }) {
-  const { id, toggle, titleFor, showId } = useSelectionIdentity(results);
+  const identity = selectionIdentity(results.map((item) => ({ ...item, context: contexts?.get(item.subjectId) })));
   if (!results.length) return null;
   const groups = groupSelectionResults(results);
   return (
     <section className="min-w-0 max-w-2xl" aria-label={m.library_selection_results()}>
       <div className="flex flex-wrap items-center gap-x-3">
         <h3 className="text-base font-semibold">{m.library_selection_results()}</h3>
-        {toggle}
       </div>
       {requestedStatus ? (
         <p className="mb-2 font-medium wrap-anywhere">{m.library_bulk_status_requested({ status: requestedStatus })}</p>
       ) : null}
-      <div id={id} className="divide-y border-y">
+      <div className="divide-y border-y">
         {selectionResultStates.map((state) => {
           const items = groups[state];
           if (!items.length) return null;
@@ -64,15 +63,7 @@ export function SelectionResultView({
                       ? { 'data-bulk-library-removal-outcome': item.sourceState }
                       : {})}
                   >
-                    <bdi className="font-semibold wrap-anywhere">{titleFor(item)}</bdi>
-                    {showId(item) ? (
-                      <>
-                        <SelectionIdentityFacts context={contexts?.get(item.subjectId)} />
-                        <code dir="ltr" className="mt-1 block text-xs wrap-anywhere text-muted-foreground select-all">
-                          {item.subjectId}
-                        </code>
-                      </>
-                    ) : null}
+                    {identity({ ...item, context: contexts?.get(item.subjectId) })}
                     {item.detail ? <p className="wrap-anywhere">{item.detail}</p> : null}
                   </li>
                 ))}

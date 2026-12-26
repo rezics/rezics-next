@@ -6,7 +6,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
-import { SelectionIdentityFacts, useSelectionIdentity } from './selection-identity';
+import { selectionIdentity } from './selection-identity';
 import type { ShelfWorkContext } from './shelf-work-context/context';
 
 export type SelectionReviewItem = Readonly<{
@@ -24,7 +24,7 @@ type ReviewListProps = {
 };
 
 export function SelectionReviewList(props: ReviewListProps) {
-  // A replacement selection starts with its own first page and disclosure state.
+  // A replacement selection starts with its own first page of results.
   return <ReviewItems key={JSON.stringify(props.items.map((item) => item.subjectId))} {...props} />;
 }
 
@@ -32,11 +32,12 @@ function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
   const [start, setStart] = useState(0);
   const end = Math.min(start + reviewPageSize, items.length);
   const paged = items.length > reviewPageSize;
-  const { id, toggle, titleFor, showId } = useSelectionIdentity(items);
+  const id = useId();
+  const identity = selectionIdentity(items);
   return (
     <div className="min-w-0">
       {paged ? summary : null}
-      {paged || summary || toggle ? (
+      {paged || summary ? (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
           {paged ? (
             <nav aria-label={labelledBy} className="flex items-center gap-2 py-1">
@@ -75,7 +76,6 @@ function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
           ) : (
             summary
           )}
-          {toggle}
         </div>
       ) : null}
       <ol id={id} aria-label={labelledBy} start={start + 1} className="min-w-0 divide-y border-y text-sm">
@@ -89,16 +89,10 @@ function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
               {start + index + 1}
             </span>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-              <bdi className="min-w-0 grow basis-36 font-semibold wrap-anywhere">{titleFor(item)}</bdi>
+              {identity(item)}
               {item.stateLabel ? (
                 <bdi className="min-w-0 max-w-full wrap-anywhere text-muted-foreground">{item.stateLabel}</bdi>
               ) : null}
-            </div>
-            <div className="col-start-2 min-w-0">
-              {showId(item) ? <SelectionIdentityFacts context={item.context} /> : null}
-              <code dir="ltr" hidden={!showId(item)} className="text-xs wrap-anywhere text-muted-foreground select-all">
-                {item.subjectId}
-              </code>
             </div>
           </li>
         ))}

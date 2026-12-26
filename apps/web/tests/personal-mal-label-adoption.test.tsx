@@ -108,7 +108,13 @@ test('confirmation shows exact native version and normalized target; unsupported
 
 test('partial receipt results read current exact Subject assignments independently and ignore departed read', async () => {
   const reads: string[] = [];
-  const assignment = { id: 'native-assignment', labelId: 'native-label', subjectId: row.target!, revision: 2 };
+  const assignment = {
+    id: 'native-assignment',
+    name: 'Winter reading',
+    labelId: 'native-label',
+    subjectId: row.target!,
+    revision: 2,
+  };
   const unavailable = async () => ({ kind: 'unavailable' as const });
   const port: MalImportPort = {
     preview: unavailable,
@@ -165,7 +171,7 @@ test('partial receipt results read current exact Subject assignments independent
   );
   expect(reads).toEqual([row.target!]);
   expect(host.textContent).toContain('receipt-assignment');
-  expect(host.textContent).toContain('native-assignment');
+  expect(host.textContent).toContain('Winter reading');
   expect(host.textContent).toContain('Remaining source indices: 1, 2');
   await act(() => root.render(<p>Departed</p>));
   expect(host.textContent).toBe('Departed');

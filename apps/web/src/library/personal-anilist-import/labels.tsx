@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListLabelSelection, AniListLabelTargetsResult, AniListRowMeta } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
-import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { ImportTargetPicker } from '../personal-list-import/target-picker';
 import { SUBJECT_ID } from './contract';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { AniListLabelResult } from './results';
@@ -144,9 +144,9 @@ export function AniListLabelAdoption({
         <div className="min-w-0 space-y-4">
           <section className="min-w-0 space-y-2" data-anilist-label-subject>
             <ImportTarget target={labels.subjectId} />
-            <ImportTargetById
+            <ImportTargetPicker
               help={m.library_anilist_target_help()}
-              label={m.library_anilist_target_id()}
+              label={m.library_copy_edition()}
               validId={SUBJECT_ID}
               inputMarker="data-anilist-target"
               disabled={locked}

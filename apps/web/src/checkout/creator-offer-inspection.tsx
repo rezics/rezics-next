@@ -1,4 +1,3 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { CreatorOffer } from './creator-offers';
@@ -37,7 +36,6 @@ export function CreatorOfferInspection({
   reading,
   locale,
   restartHref,
-  reference,
   retained,
   managementAvailable,
   offerPageAvailable,
@@ -45,7 +43,6 @@ export function CreatorOfferInspection({
   reading: CreatorOfferReading;
   locale: string;
   restartHref: string;
-  reference: string | undefined;
   retained: CreatorOffer | undefined;
   managementAvailable: boolean;
   offerPageAvailable: boolean;
@@ -97,10 +94,6 @@ export function CreatorOfferInspection({
             {offer.title}
           </h2>
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm [&_dt]:text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <dt>{m.creator_offers_offer_id()}</dt>
-              <dd className="font-mono text-xs">{reference ?? shortenIdentifier(offer.id)}</dd>
-            </div>
             <div className="flex items-baseline gap-2">
               <dt>{m.creator_offers_offer_revision()}</dt>
               <dd className="tabular-nums">{offer.revision}</dd>
