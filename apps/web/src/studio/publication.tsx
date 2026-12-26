@@ -13,7 +13,15 @@ import type { HostedOwnedBook } from './hosted-contract';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
-import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
+import {
+  ChapterActions,
+  ChapterNotes,
+  PublicationChapter,
+  releaseChapters,
+  publicationPeers,
+  useChapterInspection,
+  versionLabel,
+} from './publication-chapter';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
@@ -103,7 +111,7 @@ export function StudioPublication({
 }) {
   const review = state.review;
   const withdrawal = review?.withdrawal;
-  const [inspection, setInspection] = useState<{ review: PublicationReview; occurrenceId: string } | null>(null);
+  const inspect = useChapterInspection(review);
   const includesPosts = review?.target.kind === 'book' && review.entries.some(({ document }) => 'postId' in document);
   const current = state.currentBookPublication;
   const published = releaseChapters(current);
@@ -112,11 +120,15 @@ export function StudioPublication({
     current?.state === 'published' &&
     current.revision === review.expectedPublicationRevision;
   const entry = review?.target.kind === 'book' ? review.target.gamebookEntryId : undefined;
-  const stopsGamebook = comparing && !!current?.gamebookEntryId && !entry && !withdrawal;
-  const sourcePositions =
-    bookOwner && review?.bookOutline && state.structure && !withdrawal
-      ? chapterNumbers(bookTocRows(state.structure))
-      : null;
+  const previousStart = comparing && !entry && !withdrawal ? current.gamebookEntryId : undefined;
+  const stopsGamebook = !!previousStart;
+  const sourceRows =
+    bookOwner && review?.bookOutline && state.structure && !withdrawal ? bookTocRows(state.structure) : [];
+  const sourcePositions = chapterNumbers(sourceRows);
+  const sourcePeers = publicationPeers(sourceRows, true);
+  const reviewedRows =
+    review?.bookOutline && !withdrawal ? bookTocRows({ ...review.bookOutline, canOrganize: false }) : [];
+  const reviewPeers = bookOwner ? publicationPeers(reviewedRows) : undefined;
   const included = new Map(review?.entries.map((entry, index) => [entry.occurrenceId, index + 1]));
   const previousPositions = new Map(current?.entries.map((entry, index) => [entry.occurrenceId, index + 1]));
   const omitted = comparing && !withdrawal ? current.entries.filter((entry) => !included.has(entry.occurrenceId)) : [];
@@ -128,10 +140,6 @@ export function StudioPublication({
     review.notices.length > 0 ||
     includesPosts;
   const outlineId = useId();
-  const inspectedRow = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (inspection) inspectedRow.current?.scrollIntoView?.({ block: 'start' });
-  }, [inspection]);
   const reviewTitles = new Map(review?.entries.map((entry) => [entry.occurrenceId, entry.title] as const));
   const locale = getLocale();
   const options = { locale };
@@ -165,7 +173,6 @@ export function StudioPublication({
     }
   }, [review]);
   useEffect(() => {
-    setInspection(null);
     setConfirmed(false);
     setNow(Date.now());
     if (!review || review.authority === 'local') return;
@@ -333,7 +340,6 @@ export function StudioPublication({
               </strong>
             </p>
           ) : null}
-          {stopsGamebook ? <p>{gamebookReleaseCopy[locale].ordinary}</p> : null}
           {withdrawal && comparing ? (
             <section>
               <h4 className="font-semibold">{m.studio_book_history_current_release({}, options)}</h4>
@@ -359,19 +365,26 @@ export function StudioPublication({
                 <h4 className="font-semibold">{m.studio_release_frozen_outline({}, options)}</h4>
               ) : review.entries.some(
                   (entry) =>
-                    entry.occurrenceId && sourcePositions?.get(entry.occurrenceId) !== included.get(entry.occurrenceId),
+                    entry.occurrenceId && sourcePositions.get(entry.occurrenceId) !== included.get(entry.occurrenceId),
                 ) ? (
                 <h4 className="studio-help mb-2">{copy.next}</h4>
               ) : null}
               <ol className="studio-review-entries">
-                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }, index) => {
-                  const expanded = inspection?.review === review && inspection.occurrenceId === placement.occurrenceId;
+                {reviewedRows.map(({ placement, depth }, index) => {
+                  const inspection = inspect(placement.occurrenceId);
+                  const position = included.get(placement.occurrenceId);
+                  const sourcePeer = sourcePeers.get(placement.occurrenceId);
+                  const peer =
+                    reviewPeers?.get(placement.occurrenceId) ??
+                    (sourcePeer && !included.has(sourcePeer.occurrenceId)
+                      ? { ...sourcePeer, outside: true }
+                      : undefined);
                   const previous = comparing ? published.get(placement.occurrenceId) : undefined;
-                  const sourcePosition = sourcePositions?.get(placement.occurrenceId);
+                  const sourcePosition = sourcePositions.get(placement.occurrenceId);
                   const title = reviewTitles.get(placement.occurrenceId);
                   return (
                     <li
-                      ref={expanded ? inspectedRow : undefined}
+                      ref={inspection.row}
                       className="min-w-0 scroll-mt-20 wrap-anywhere"
                       key={placement.occurrenceId}
                       style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}
@@ -379,51 +392,56 @@ export function StudioPublication({
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <div id={outlineId + index} className="min-w-0">
                           {bookOwner && placement.target.kind === 'chapter' ? (
-                            <span>{included.get(placement.occurrenceId)?.toLocaleString(locale)}. </span>
+                            <span>{position?.toLocaleString(locale)}. </span>
                           ) : null}
                           <strong>{placement.title}</strong>
-                          {sourcePosition && sourcePosition !== included.get(placement.occurrenceId) ? (
+                          {sourcePosition && (sourcePosition !== position || peer?.outside) ? (
                             <p className="studio-help">
                               {m.studio_book_outline_heading({}, options)} · {numbers.format(sourcePosition)}
                             </p>
                           ) : null}
-                          {comparing && placement.target.kind === 'chapter' ? (
-                            <p className="studio-help">{versionLabel(previous, placement.target.document)}</p>
+                          {placement.target.kind === 'chapter' ? (
+                            <ChapterNotes
+                              document={placement.target.document}
+                              peer={peer}
+                              start={entry === placement.occurrenceId ? copy.start : undefined}
+                              version={comparing ? versionLabel(previous, placement.target.document) : undefined}
+                            />
                           ) : null}
                         </div>
                         {placement.target.kind === 'chapter' ? (
                           <>
                             {title && title !== placement.title ? <p>{title}</p> : null}
                             {bookOwner ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className="ui-control"
+                              <ChapterActions
+                                document={placement.target.document}
+                                previous={previous}
+                                peer={peer}
+                                inspection={inspection}
                                 disabled={blocked}
-                                aria-expanded={expanded}
-                                aria-describedby={outlineId + index}
-                                onClick={() =>
-                                  setInspection(expanded ? null : { review, occurrenceId: placement.occurrenceId })
-                                }
-                              >
-                                {expanded
-                                  ? m.studio_workspace_preview_close({}, options)
-                                  : canCompare(previous, placement.target.document)
-                                    ? copy.compare
-                                    : m.studio_book_history_inspect({}, options)}
-                              </Button>
+                                description={outlineId + index}
+                              />
                             ) : null}
                           </>
                         ) : null}
                       </div>
                       {placement.target.kind === 'chapter' ? (
                         <>
-                          {expanded && bookOwner ? (
+                          {inspection.preview && bookOwner ? (
                             <PublicationChapter
                               owner={bookOwner}
                               controller={controller}
                               scope={review}
                               previous={previous}
+                              comparison={
+                                inspection.preview === 'pair' && peer && position
+                                  ? {
+                                      peer,
+                                      position: peer.outside && sourcePosition ? sourcePosition : position,
+                                      title: placement.title,
+                                    }
+                                  : undefined
+                              }
                               manuscriptHref={blocked ? undefined : manuscriptHref}
                               occurrenceId={placement.occurrenceId}
                               document={placement.target.document}
@@ -478,10 +496,28 @@ export function StudioPublication({
             </p>
           ) : null}
           {expired ? <p role="status">{m.studio_release_expired({}, options)}</p> : null}
+          {previousStart ? (
+            <div id={confirmationId + '-impact'} className="grid gap-1 border-s-2 border-foreground ps-3 wrap-anywhere">
+              <strong>{gamebookReleaseCopy[locale].ordinary}</strong>
+              <p>
+                {copy.previousStart} ·{' '}
+                {published.get(previousStart) ? (
+                  <bdi>
+                    {previousPositions.get(previousStart)?.toLocaleString(locale)}.{' '}
+                    {published.get(previousStart)?.title}
+                  </bdi>
+                ) : (
+                  m.studio_book_chapter_unavailable({}, options)
+                )}
+              </p>
+              <p>{copy.readingOnlyEffect}</p>
+            </div>
+          ) : null}
           {needsConfirmation ? (
             <label className="studio-confirm" htmlFor={confirmationId}>
               <Checkbox
                 id={confirmationId}
+                aria-describedby={stopsGamebook ? confirmationId + '-impact' : undefined}
                 checked={confirmed}
                 disabled={blocked || expired}
                 onCheckedChange={(checked) => setConfirmed(checked)}
@@ -489,9 +525,11 @@ export function StudioPublication({
               <span>
                 {withdrawal
                   ? m.studio_withdraw_confirm({}, options)
-                  : review.authority === 'local'
-                    ? m.studio_account_confirm({}, options)
-                    : m.studio_release_confirm({}, options)}
+                  : stopsGamebook
+                    ? copy.confirmReadingOnly
+                    : review.authority === 'local'
+                      ? m.studio_account_confirm({}, options)
+                      : m.studio_release_confirm({}, options)}
               </span>
             </label>
           ) : null}
