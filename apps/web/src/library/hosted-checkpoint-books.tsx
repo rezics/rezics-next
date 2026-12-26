@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
@@ -368,13 +369,13 @@ export function HostedCheckpointBooksView({
                               ? m.book_reader_checkpoint_resume({}, options)
                               : m.library_hosted_chapter_start({}, options)}
                           </span>
-                          {!preview && Number.isFinite(Date.parse(item.activityAt)) ? (
-                            <time className="text-xs text-muted-foreground" dateTime={item.activityAt}>
-                              {new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).format(
-                                Date.parse(item.activityAt),
-                              )}
-                            </time>
-                          ) : null}
+                          {!preview && (
+                            <ActivityTime
+                              value={item.activityAt}
+                              locale={locale}
+                              className="text-xs text-muted-foreground"
+                            />
+                          )}
                         </span>
                       </span>
                     </a>

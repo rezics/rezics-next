@@ -20,9 +20,16 @@ import { Button } from '../shadcn/button.tsx';
 import { Checkbox } from '../shadcn/checkbox.tsx';
 import { Field } from '../shadcn/field.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
-import { Cover, coverRadius, listPresentationForCover, type CoverProps, type CoverRatio } from './cover.tsx';
+import {
+  Cover,
+  coverRadius,
+  listPresentationForCover,
+  listPresentationRatio,
+  type CoverProps,
+  type CoverRatio,
+} from './cover.tsx';
 import { CoverRowControls, type CoverRowNavigation } from './cover-row-navigation.tsx';
-import { coverWidths, defaultCoverRatio, ratioValue } from './cover-model.ts';
+import { coverFrameStyle, coverWidths, defaultCoverRatio, ratioValue } from './cover-model.ts';
 import {
   ContentItemFrame,
   ContentItemHeading,
@@ -72,8 +79,10 @@ export interface CoverCardProps {
   cover: Omit<CoverProps, 'size' | 'maxBlockSize'>;
   title: string;
   titleLang?: string;
-  /** Reserve two lines for a compact cover caption and keep the full title available. */
+  /** Limit a compact cover caption to two lines and keep the full title available. */
   compactTitle?: boolean;
+  /** Overlay controls are positioned relative to the cover, including when its size is capped. */
+  coverControls?: ReactNode;
   /** Match the surrounding page hierarchy. Cover cards default to level 3. */
   headingLevel?: ContentItemHeadingLevel;
   /** The link's accessible name when it says more than the title does ("Continue <title>"); it must contain the title. */
@@ -144,6 +153,7 @@ export function CoverCard({
   title,
   titleLang,
   compactTitle = false,
+  coverControls,
   headingLevel = 3,
   linkLabel,
   secondary,
@@ -175,8 +185,14 @@ export function CoverCard({
   const secondaryContent = meta ?? secondary;
   const titleClass = credit
     ? 'block text-base leading-snug font-medium wrap-anywhere'
-    : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
-  const caption = compactTitle ? <span className="line-clamp-2 min-h-[2lh]">{title}</span> : title;
+    : coverControls
+      ? 'block w-full text-center text-sm leading-snug font-medium wrap-anywhere'
+      : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
+  const caption = compactTitle ? (
+    <span className={cn('line-clamp-2', !coverControls && 'min-h-[2lh]')}>{title}</span>
+  ) : (
+    title
+  );
   const image = (
     <Cover
       {...cover}
@@ -261,6 +277,18 @@ export function CoverCard({
             {image}
           </div>
         )
+      ) : coverControls ? (
+        <div
+          className="relative self-center"
+          style={coverFrameStyle(
+            'fill',
+            listPresentation ? listPresentationRatio(listPresentation) : (previewRatio ?? defaultCoverRatio),
+            maxBlockSize,
+          )}
+        >
+          {image}
+          {coverControls}
+        </div>
       ) : (
         image
       )}
@@ -297,7 +325,7 @@ export function CoverCard({
       {badge != null && <div className="pointer-events-none absolute top-2 right-2 z-10">{badge}</div>}
       <div
         data-slot="cover-card-text"
-        className={`flex min-w-0 flex-1 flex-col ${credit ? (small ? 'gap-0.5' : 'gap-2') : 'gap-1 p-2'}`}
+        className={`flex min-w-0 flex-1 flex-col ${credit ? (small ? 'gap-0.5' : 'gap-2') : coverControls ? 'gap-0 pt-1.5 pb-4' : 'gap-1 p-2'}`}
       >
         <ContentItemHeading
           level={headingLevel}

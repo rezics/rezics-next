@@ -17,7 +17,7 @@ import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pin
 import { m } from '../../../paraglide/messages.js';
 import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { libraryShortcuts, phoneLibrary } from '../navigation';
+import { chooseShelfView, libraryShortcuts, openShelfView, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 import recordedDefinitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateOptions } from '../../../library/profiles';
@@ -560,11 +560,10 @@ export const ChosenColumns: Story = {
   name: 'Chosen table columns retained',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toBeEnabled());
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_columns() }));
-    const picker = within(await within(document.body).findByRole('dialog', { name: m.library_columns() }));
+    const picker = await openShelfView(canvasElement);
     await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -572,9 +571,9 @@ export const ChosenColumns: Story = {
     await userEvent.click(picker.getByRole('checkbox', { name: m.library_column_cover() }));
     await waitFor(() => expect(picker.getByRole('checkbox', { name: m.library_column_cover() })).toBeChecked());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_table() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+    await chooseShelfView(canvasElement, m.library_layout_list());
+    await chooseShelfView(canvasElement, m.library_layout_table());
     await waitFor(() =>
       expect(canvas.getByRole('columnheader', { name: m.library_column_cover() })).toBeInTheDocument(),
     );

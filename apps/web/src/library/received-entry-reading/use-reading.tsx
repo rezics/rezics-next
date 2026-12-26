@@ -125,6 +125,44 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       triggerElements.current.delete(entry.subjectId);
   };
 
+  const open = (row: ShelfRow, opener: HTMLButtonElement) => {
+    const { entry } = row;
+    const observation = receivedEntryObservation(entry);
+    if (!latest.current.isCurrent()) return;
+    const active = readingRef.current;
+    if (
+      active &&
+      active.visit.subjectId === entry.subjectId &&
+      active.visit.entryObservation === observation &&
+      visitCurrent(active.visit)
+    ) {
+      heading.current?.focus();
+      return;
+    }
+    const visit = captureReceivedEntryVisit(latest.current, row);
+    if (!visit) return;
+    focusOrigin.current = { visit, entry, element: opener };
+    readingRef.current = { visit, row };
+    setReading({ visit, row });
+    setFocusRequest((value) => value + 1);
+  };
+  const menu = (row: ShelfRow, opener: () => HTMLButtonElement | null) => {
+    if (
+      !hydrated ||
+      !currentSource.isCurrent() ||
+      !currentSource.population.some((entry) => entry.subjectId === row.entry.subjectId)
+    )
+      return null;
+    return {
+      type: 'item' as const,
+      label: m.library_entry_reading_heading({}, { locale: currentSource.locale as Locale }),
+      onSelect() {
+        const button = opener();
+        if (button?.isConnected) open(row, button);
+      },
+    };
+  };
+
   const trigger = (row: ShelfRow) => {
     const entry = row.entry;
     const observation = receivedEntryObservation(entry);
@@ -151,23 +189,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
         data-received-entry-reading-trigger=""
         onClick={(event) => {
           event.stopPropagation();
-          if (!latest.current.isCurrent()) return;
-          const active = readingRef.current;
-          if (
-            active &&
-            active.visit.subjectId === entry.subjectId &&
-            active.visit.entryObservation === observation &&
-            visitCurrent(active.visit)
-          ) {
-            heading.current?.focus();
-            return;
-          }
-          const visit = captureReceivedEntryVisit(latest.current, row);
-          if (!visit) return;
-          focusOrigin.current = { visit, entry, element: event.currentTarget };
-          readingRef.current = { visit, row };
-          setReading({ visit, row });
-          setFocusRequest((value) => value + 1);
+          open(row, event.currentTarget);
         }}
       >
         {selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
@@ -190,6 +212,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   return {
     shelf,
     trigger,
+    menu,
     surface:
       active && activeRow ? (
         <ReceivedEntryReader

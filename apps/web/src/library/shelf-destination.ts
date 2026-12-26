@@ -8,7 +8,7 @@ import type { ShelfPreferences } from './settings-contract';
 import { displayLibraryTitle } from './title';
 
 type BookAction = NonNullable<ShelfPreferences['bookAction']>;
-type ShelfDestination = { href: string; alternative?: { label: string; href: string } };
+type ShelfDestination = { href: string; alternatives: { label: string; href: string }[] };
 
 export const ShelfBookAction = createContext<BookAction>('read');
 
@@ -18,18 +18,22 @@ export function shelfDestination(
   locale: string,
   action: BookAction,
 ): ShelfDestination {
-  if (!subject) return { href: `/${locale}/library` };
+  if (!subject) return { href: `/${locale}/library`, alternatives: [] };
   const details = subjectHref({ id: subject.id, label: displayLibraryTitle(subject.label, locale).text }, locale).href;
   const read = bookReadLink(details, subject);
-  if (!read) return { href: details };
-  const contents = `${details}/contents${bookContentsFragment}`;
   const options = { locale: locale as Locale };
-  return action === 'read'
-    ? { href: read, alternative: { href: contents, label: m.book_reader_contents({}, options) } }
-    : {
-        href: action === 'contents' ? contents : details,
-        alternative: { href: read, label: m.book_subject_read({}, options) },
-      };
+  const overview = { href: details, label: m.library_menu_open({}, options) };
+  if (!read) return { href: details, alternatives: [overview] };
+  const destinations = {
+    read: { href: read, label: m.book_subject_read({}, options) },
+    contents: { href: `${details}/contents${bookContentsFragment}`, label: m.book_reader_contents({}, options) },
+    details: overview,
+  };
+  const primary = destinations[action];
+  return {
+    href: primary.href,
+    alternatives: Object.values(destinations).filter((target) => target !== primary),
+  };
 }
 
 export function useShelfDestination() {

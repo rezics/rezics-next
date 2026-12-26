@@ -124,16 +124,14 @@ export function ReceivedEntryRecord({
           )}
         </div>
       </section>
-      <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
-        <h3 id={contextId} className="font-medium">
-          {m.library_entry_reading_context_heading({}, options)}
-        </h3>
-        {context?.facts.length ? (
+      {context?.facts.length ? (
+        <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
+          <h3 id={contextId} className="font-medium">
+            {m.library_entry_reading_context_heading({}, options)}
+          </h3>
           <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.library_entry_reading_context_unavailable({}, options)}</p>
-        )}
-      </section>
+        </section>
+      ) : null}
       <ReceivedEntryDates entry={entry} locale={locale} isCurrent={isCurrent} />
     </article>
   );
