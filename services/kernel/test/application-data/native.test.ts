@@ -673,3 +673,63 @@ test('Gamebook trials join across a page boundary and deletion cannot revive an 
     ).data?.revision,
   ).toBe(2);
 });
+
+test('Gamebook clue lookup ignores 896 abandoned visits and a full quota rolls the entire import back', async () => {
+  const accountId = await person(false);
+  const occurrenceId = newId(0x7315);
+  const books = (await website(accountId, 'progress_session:read progress_session:update')).accounts({
+    accountId,
+  }).gamebooks;
+  const slot = books({ catalogueId: newId(0x7315) }).saves({ releaseId: newId(0x7315) });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const signal = (n: number) => 'option:' + n.toString(16).padStart(32, '0');
+  const exact = (n: number) => 'picked:' + occurrenceId + '/' + signal(n);
+  const append = (expectedRevision: number) =>
+    slot.put(
+      {
+        generation: 0,
+        expectedRevision,
+        change: {
+          kind: 'import',
+          trial: {
+            cursor: 128,
+            visits: Array.from({ length: 128 }, (_, parent) => ({
+              parent,
+              chosenAt: occurrenceId,
+              position: { occurrenceId, point: 0 },
+              returns: [],
+              counters: [],
+              selected: [signal(parent ? 0 : expectedRevision + 1)],
+              ended: false,
+            })),
+          },
+        },
+      },
+      options(),
+    );
+  for (let n = 0; n < 8; n++) expect((await append(n)).data?.revision).toBe(n + 1);
+  const hints = (revision: number) =>
+    slot.hints.get({
+      query: {
+        generation: 0,
+        revision,
+        keys: Array.from({ length: 24 }, (_, i) => exact(i + 1)).join(','),
+      },
+    });
+  expect((await hints(8)).data?.chosen).toEqual([exact(8)]);
+  const absent = await slot.hints.get({ query: { generation: 0, revision: 8, keys: exact(25) } });
+  expect(absent.data).toEqual({ chosen: [], writable: true });
+  expect(
+    (await slot.put({ generation: 0, expectedRevision: 8, change: { kind: 'revisit', step: 128 } }, options())).data
+      ?.revision,
+  ).toBe(9);
+  expect((await hints(9)).data?.chosen).toEqual([exact(1)]);
+  // The first page fits, the second does not. Both page writes and the new head must roll back together.
+  await pool.query("UPDATE application_data.namespace SET record_count=4095 WHERE account_id=$1 AND app='gamebook'", [
+    accountId,
+  ]);
+  expect((await append(9)).status).toBe(413);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ revision: 9, count: 1024, cursor: 128, first: 121 });
+  expect((await hints(9)).data?.chosen).toEqual([exact(1)]);
+  expect((await books.get({ query: {} })).data?.usedRecords).toBe(4095);
+}, 30_000);
