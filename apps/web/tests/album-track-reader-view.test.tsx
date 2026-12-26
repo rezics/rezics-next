@@ -1,4 +1,5 @@
-import { installReactGlobals } from './support/dom-globals.ts';
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,11 +20,15 @@ const { m } = await import('../src/paraglide/messages.js');
 async function ui() {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.example/en/subjects/album/title' });
-  const restoreDomGlobals = installReactGlobals(window, {
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
+    KeyboardEvent: window.KeyboardEvent,
+    PointerEvent: window.PointerEvent,
+    CSS: window.CSS,
     Event: window.Event,
     MouseEvent: window.MouseEvent,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
   });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
@@ -119,6 +124,15 @@ test('native rows open one exact membership inspection and accepted navigation c
       m.catalogue_technical_details(),
     );
     expect(inspection.textContent).not.toContain(repeated[0]!.statementId);
+    const details = await openResourceDetails(inspection, m.catalogue_technical_details());
+    const address = (name: string) =>
+      [...details.querySelectorAll('dt')]
+        .find((node) => node.textContent === name)
+        ?.nextElementSibling?.querySelector('button code')?.textContent;
+    expect(address(m.work_parts_holder())).toBe(exampleRecording);
+    expect(address(m.album_tracks_target())).toBe(exampleAddress.id);
+    expect(address(m.album_tracks_membership())).toBe(repeated[0]!.statementId);
+    await closeResourceDetails(details);
     expect(inspection.textContent).toContain('source:unknownPosition');
     expect(inspection.textContent).toContain('A-02?');
     const sourceGroup = Array.from(inspection.querySelectorAll('details')).find(

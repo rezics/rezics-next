@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ArrowLeft } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FactRows } from '../pages/fact-rows';
@@ -668,8 +669,12 @@ function GameCorrection({
                 {m.game_visit_return({}, o)}
               </a>
               <NativeDisclosure label={m.provider_scope_context({}, o)} className="text-muted-foreground open:w-full">
-                <p>{m.game_visit_context({ context: visit.context }, o)}</p>
-                {visit.realm && <p>{m.game_visit_realm({ realm: visit.realm }, o)}</p>}
+                <dl className="space-y-2 py-2">
+                  <IdentifierDetail label={m.context_title({}, o)} value={visit.context} locale={locale} />
+                  {visit.realm && (
+                    <IdentifierDetail label={m.realm_resource_label({}, o)} value={visit.realm} locale={locale} />
+                  )}
+                </dl>
               </NativeDisclosure>
             </div>
           )}
