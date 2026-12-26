@@ -63,8 +63,8 @@ export const ContinueAbsent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_heading() })).toBeVisible();
-    await expect(canvas.queryByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeNull();
-    await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { level: 2, name: m.library_progress_index_list_heading() })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
     const empty = await canvas.findByRole('heading', { level: 3, name: m.library_entries_page_empty() });
     const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
@@ -115,7 +115,9 @@ export const ContinuePresent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const session = recordedContinueSessions(getLocale())[0]!;
-    await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+    ).toBeVisible();
     await expect(
       await canvas.findByRole('link', { name: m.home_continue_label({ title: session.subject.label.value }) }),
     ).toHaveAttribute('href', `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}`);
@@ -128,7 +130,9 @@ function uncertain(state: ContinueView, message: () => string): Story {
     ...example(state),
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
-      await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+      await expect(
+        await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+      ).toBeVisible();
       await expect(await canvas.findByText(message(), { exact: true })).toBeVisible();
       await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
     },

@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
-import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { bookContentsFragment, bookContentsChaptersFragment } from '../../books/reader/book-link';
+import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { appearanceSelection, restoreChapterSearch, type DiscoveryVisit } from '../../books/reader/chapter-discovery';
 import { ChapterSearch } from '../../books/reader/chapter-search';
@@ -27,6 +28,7 @@ type Props = {
   locale: string;
   kind: BookContentsFormat;
   onlineFirst?: boolean;
+  locate?: boolean;
   onlineOnly?: boolean;
   workReturn?: string | undefined;
   children: ReactNode;
@@ -52,7 +54,29 @@ export function BookContentsFormats(props: Props) {
     generation,
     browser,
   ]);
-  return <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />;
+  const contents = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!props.locate || !browser || !ready) return;
+    const frame = requestAnimationFrame(() => {
+      const region = contents.current;
+      if (!region || region.closest('[hidden], [inert]')) return;
+      const active = region.ownerDocument.activeElement;
+      if (active !== region.ownerDocument.body && active !== region) return;
+      region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+      region.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [browser, ready, props.locate, props.subjectId]);
+  return (
+    <section
+      ref={contents}
+      id={(props.onlineFirst ? bookContentsChaptersFragment : bookContentsFragment).slice(1)}
+      data-slot="book-contents-formats"
+      className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5"
+    >
+      <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />
+    </section>
+  );
 }
 
 function Formats({
@@ -119,90 +143,85 @@ function Formats({
   const online = kind === 'manga' ? m.book_contents_manga_chapters({}, options) : m.book_contents_web({}, options);
 
   return (
-    <section data-slot="book-contents-formats" className="min-w-0 space-y-5">
-      <Tabs
-        value={format}
-        onValueChange={(value) => {
-          if (value === 'chapters' || value === 'volumes' || value === 'catalogue') setFormat(value);
-        }}
-        className="min-w-0 gap-5"
-      >
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <TabsList
-            aria-label={m.subject_contents({}, options)}
-            className="group-data-horizontal/tabs:h-auto max-w-full flex-wrap justify-start p-1"
-          >
-            {catalogue && (
-              <TabsTrigger
-                value="catalogue"
-                className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere"
-              >
-                {m.book_contents_chapters({}, options)}
-              </TabsTrigger>
-            )}
-            {!onlineOnly && (
-              <TabsTrigger
-                value="volumes"
-                className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere"
-              >
-                {published}
-              </TabsTrigger>
-            )}
+    <Tabs
+      value={format}
+      onValueChange={(value) => {
+        if (value === 'chapters' || value === 'volumes' || value === 'catalogue') setFormat(value);
+      }}
+      className="min-w-0 gap-5"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <TabsList
+          aria-label={m.subject_contents({}, options)}
+          className="group-data-horizontal/tabs:h-auto max-w-full flex-wrap justify-start p-1"
+        >
+          {catalogue && (
             <TabsTrigger
-              value="chapters"
+              value="catalogue"
               className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere"
             >
-              {catalogue ? m.book_catalogue_read({}, options) : online}
+              {m.book_contents_chapters({}, options)}
             </TabsTrigger>
-          </TabsList>
-          {catalogue && (format === 'catalogue' || format === 'chapters') && (
-            <CataloguePartEditor
-              id={subjectId}
-              type={book.type}
-              label={label}
-              context={book.context}
-              realm={scope.realm}
-              locale={locale}
-            />
           )}
-        </div>
-        {catalogue && (
-          <TabsContent keepMounted={visited.includes('catalogue')} value="catalogue" className="min-w-0 space-y-2">
-            <CatalogueContents
-              scope={scope}
-              label={label}
-              focus={visit ? undefined : chapterFocus}
-              discovery={
-                discovery && {
-                  ...discovery,
-                  source: { kind: 'catalogue' },
-                  start,
-                  visit: visit?.source.kind === 'catalogue' ? visit : undefined,
-                }
-              }
-            />
-          </TabsContent>
+          {!onlineOnly && (
+            <TabsTrigger
+              value="volumes"
+              className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere"
+            >
+              {published}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="chapters" className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere">
+            {catalogue ? m.book_catalogue_read({}, options) : online}
+          </TabsTrigger>
+        </TabsList>
+        {catalogue && (format === 'catalogue' || format === 'chapters') && (
+          <CataloguePartEditor
+            id={subjectId}
+            type={book.type}
+            label={label}
+            context={book.context}
+            realm={scope.realm}
+            locale={locale}
+          />
         )}
-        <TabsContent keepMounted={visited.includes('volumes')} value="volumes" className="min-w-0">
-          <ChapterSearch
-            entry={
-              discovery && kind !== 'book'
-                ? {
-                    ...discovery,
-                    source: { kind: 'volumes' },
-                    start: catalogue ? undefined : start,
-                    visit: visit?.source.kind === 'volumes' ? visit : undefined,
-                  }
-                : undefined
+      </div>
+      {catalogue && (
+        <TabsContent keepMounted={visited.includes('catalogue')} value="catalogue" className="min-w-0 space-y-2">
+          <CatalogueContents
+            scope={scope}
+            label={label}
+            focus={visit ? undefined : chapterFocus}
+            discovery={
+              discovery && {
+                ...discovery,
+                source: { kind: 'catalogue' },
+                start,
+                visit: visit?.source.kind === 'catalogue' ? visit : undefined,
+              }
             }
-          >
-            <NativeContentsContext value={page}>{children}</NativeContentsContext>
-          </ChapterSearch>
+          />
         </TabsContent>
-        <TabsContent keepMounted={visited.includes('chapters')} value="chapters" className="min-w-0">
-          {chapters}
-        </TabsContent>
-      </Tabs>
-    </section>
+      )}
+      <TabsContent keepMounted={visited.includes('volumes')} value="volumes" className="min-w-0">
+        <ChapterSearch
+          entry={
+            discovery && kind !== 'book'
+              ? {
+                  ...discovery,
+                  source: { kind: 'volumes' },
+                  start: catalogue ? undefined : start,
+                  visit: visit?.source.kind === 'volumes' ? visit : undefined,
+                }
+              : undefined
+          }
+        >
+          <NativeContentsContext value={page}>{children}</NativeContentsContext>
+        </ChapterSearch>
+      </TabsContent>
+      <TabsContent keepMounted={visited.includes('chapters')} value="chapters" className="min-w-0">
+        {chapters}
+      </TabsContent>
+    </Tabs>
   );
 }

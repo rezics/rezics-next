@@ -1,4 +1,5 @@
 import { cn } from '@rezics/ui/utils';
+import { bookReadLink } from '../../books/reader/book-link';
 import { continueProgress } from '../../library/continue-source';
 import { shelfProgress } from '../../library/progress-label';
 import { coverOf } from '../../media/summary';
@@ -43,8 +44,13 @@ export function homeFeedItemPresentation(
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
-  const href = homeFeedDestination(item, locale);
+  const details = homeFeedDestination(item, locale);
   const summary = item.summary;
+  const workId = admittedFeedWorkId(item);
+  // Links shared from the overflow still identify the work. Only this personal action opens the reader.
+  const read =
+    item.source === 'continue' && details && workId && 'type' in summary ? bookReadLink(details, summary) : undefined;
+  const href = read ?? details;
   const activity =
     item.key.owner === 'content' && 'conversationActivity' in summary && summary.conversationActivity !== undefined
       ? feedConversationActivity(summary)
@@ -75,7 +81,6 @@ export function homeFeedItemPresentation(
     parent && 'id' in parent ? parent.id : '',
     parent?.state === 'available' ? parent.revisionId : '',
   ].join(':');
-  const workId = admittedFeedWorkId(item);
   const publicOwner = kind === 'collection' || kind === 'realm';
   const progress = item.source === 'continue' ? readingProgress(item, locale) : null;
   return {
@@ -83,7 +88,11 @@ export function homeFeedItemPresentation(
     'data-feed-source': item.source,
     ...(href === undefined ? {} : { href }),
     title,
-    ...(byline ? { primaryLinkLabel: `${title} · ${byline}` } : {}),
+    ...(read
+      ? { primaryLinkLabel: `${m.book_subject_read({}, options)} · ${title}` }
+      : byline
+        ? { primaryLinkLabel: `${title} · ${byline}` }
+        : {}),
     linkPreview,
     ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),

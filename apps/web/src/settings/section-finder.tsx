@@ -20,7 +20,9 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.feed_browsing_continuous(),
         m.feed_browsing_pages(),
         m.editor_preferences_heading(),
-        ...(scope.shelf ? [m.settings_shelf_heading()] : []),
+        ...(scope.shelf
+          ? [m.settings_shelf_heading(), m.settings_shelf_book_action(), m.settings_shelf_book_contents()]
+          : []),
       ];
     case 'search':
       return [m.search_text_operators()];

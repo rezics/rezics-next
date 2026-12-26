@@ -535,7 +535,16 @@ ID even if the row has left the window, or dismiss recovery. A new mute on the s
 ID and survives an earlier retry. Denied access or a change of owner clears recovery and retires pending
 responses. Content owns the delivery cutoff and which notification producers a conversation mute affects.
 
-## Layout defaults by type
+## Shelf defaults
+
+The shelf settings link opens the Display section at `/settings#shelf`. A global `bookAction`
+preference selects Read, Details or Contents for an implicit book open on a personal shelf.
+Read is the default. Follow [the Library destination](../library/shelf-destination.ts) for named
+actions and other work types. Keep opening, layout and size next to Save. Offer per-status sort,
+columns and per-type layout under their own disclosures. Each change uses the same versioned
+shelf patch, including conflict review, reset and retry. An unrelated write preserves the choice.
+
+### Layout defaults by type
 
 The existing shelf editor adds exact type-URI layouts to its versioned dirty-field draft. Global and type layout controls share the current native `shelfAdvice.supported.layouts` and parent label formatter; edit callbacks and dispatch recheck changed choices against current advice. Unsupported stored layouts remain labeled and removable, and untouched values survive unrelated valid edits. Display reads the native preference-page `shelfAdvice` on the same envelope as Reading: current viewer, shared read/update actions, stored-value catalogues, empty native defaults, 32-scope limits and the effective stored shelf. Missing, malformed or stale shelf advice is unavailable for editing; independently valid saved values stay inspectable. Native stored choices such as rating or creator stay distinct from Library execution. A bounded Library owner-index page supplies released type choices and batch-localized names; unavailable discovery never means an empty library and never erases valid global advice. Stored scopes absent from that page remain inspectable and removable, with their original URI and no invented name. Keys longer than the owner-returned preference limit cannot create an override. The merged layout map remains within the owner-returned maximum. Single-type removal sends `{ layouts: { [type]: null } }`; the existing global reset still sends `shelf: null`. Conflict reload refreshes clean fields and advice together and preserves dirty ones for review, including choices no longer admitted. Unknown outcomes keep the original payload and command key until replay and current readback resolve them. A later catalogue cannot rewrite that original. Installed account/credential ownership retires private choices, drafts, advice and late completions on replacement. The Library resolver and score currentness fence remain shared.
 

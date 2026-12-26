@@ -200,6 +200,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
+    open?: 'read';
     realm?: string | undefined;
     board?: string | undefined;
     via?: string | undefined;
@@ -218,6 +219,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     undoRevision?: string;
     undoKey?: string;
   } => {
+    if (search.open === 'read' && Object.keys(search).length === 1) return { open: 'read' };
     // A publisher selects only a public Subject. No Context, command or return address comes with it.
     if (search.slot === 'save') {
       if (Object.keys(search).length !== 1) throw notFound();
@@ -269,6 +271,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     };
   },
   loaderDeps: ({ search }) => ({
+    open: search.open,
     realm: search.realm,
     board: search.board,
     via: search.via,
@@ -285,6 +288,16 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   loader: async ({ params, deps, location, context, abortController }) => {
     const signal = abortController.signal;
     const locale = getLocale();
+    if (deps.open === 'read') {
+      const { openBookFromWork } = await import('../../books/reader/reading-destination');
+      signal.throwIfAborted();
+      throw redirect({
+        href: await openBookFromWork(context.queryClient, params, locale, signal),
+        replace: true,
+        statusCode: 302,
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
     const reader =
       deps.realm || deps.board
         ? await awaitSubjectRoute(signal, () =>

@@ -591,9 +591,17 @@ Responses remain private and uncached. See [where to generate files](../../../..
 ### Chapter contents and publication selection
 
 Book Overview opens a readable saved chapter through **Continue reading** or the first unambiguous chapter
-through **Read**. When the reader needs to choose a publication or part, the action selects Web in the book’s
-Contents tab. A plain Book with an empty native outline shows its hosted list directly. Where both formats are
+through **Read**. When the reader needs to choose a publication or part, **Contents** selects Read online
+in the book’s Contents tab. A plain Book with an empty native outline shows its hosted list directly. Where both formats are
 available, Parts and Web switch between them.
+
+The work route accepts `?open=read` by itself. Resolve it only on activation, including a native
+new tab. [The destination](reading-destination.ts) uses the same checkpoint and publication selection
+as Overview, replaces the intent in history and keeps the private redirect out of shared caches.
+If a checkpoint read fails, require a choice before starting a different chapter. Without an available
+reading option, show the work. Plain `/contents#book-contents` locates the regular Contents selector.
+Use `#book-contents-chapters` for the online chooser. A shared work address carries neither private
+position nor the intent.
 
 The reader outline and the Subject Contents tab share [ChapterContentsList](chapter-contents-list.tsx).
 In the Subject tab, opening a part reveals its children beneath its title. Parents and siblings stay visible.

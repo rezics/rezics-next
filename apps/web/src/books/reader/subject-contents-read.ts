@@ -39,7 +39,10 @@ type PreparedContentReader =
       signal: AbortSignal;
     };
 
-async function preparedContentReader(locale: string, viewer: string | null): Promise<PreparedContentReader> {
+async function preparedContentReader(
+  locale: string,
+  viewer: string | null | undefined,
+): Promise<PreparedContentReader> {
   const request = getRequest();
   setResponseHeader('cache-control', 'private, no-store');
   recordPageReadCacheControl(request, 'private, no-store');
@@ -47,7 +50,7 @@ async function preparedContentReader(locale: string, viewer: string | null): Pro
   const authorization = viewerCredential(request);
   const subject = sessionSubject(request) ?? null;
   if (carriesSession(request) && (!authorization || !subject)) return { state: 'unavailable' };
-  if (subject !== viewer || (authorization !== null && !subject)) return { state: 'denied' };
+  if ((viewer !== undefined && subject !== viewer) || (authorization !== null && !subject)) return { state: 'denied' };
   if (!hasKernelOrigin()) return { state: 'unavailable' };
   request.signal.throwIfAborted();
   return {
@@ -100,7 +103,8 @@ export const readHostedSubjectChildren = createServerFn({ method: 'GET', strict:
 /** Resolve a single action from metadata. Never load a chapter body or walk a tree on Overview. */
 export const readSubjectBookAction = createServerFn({ method: 'GET' })
   .validator((value: unknown) =>
-    v.parse(v.strictObject({ locale: shared.locale, viewer: shared.viewer, subjectId: hostedId }), value),
+    // A native navigation may arrive before the first browser session observation.
+    v.parse(v.strictObject({ locale: shared.locale, viewer: v.optional(shared.viewer), subjectId: hostedId }), value),
   )
   .handler(async ({ data: { subjectId, locale, viewer } }) => {
     const reader = await preparedContentReader(locale, viewer);

@@ -356,7 +356,7 @@ async function resolveSearch(query = '') {
   );
 }
 
-test('Book reading follows the active role and stays separate from editing the shelf', async () => {
+test('Book reading follows the actual destination even when the shelf state is active', async () => {
   props = { ...props, presentation: 'book' };
   const state = {
     ...baseline(),
@@ -375,20 +375,27 @@ test('Book reading follows the active role and stays separate from editing the s
   let visits = 0;
   reading = {
     href: canonical + '/contents',
-    resume: false,
+    kind: 'contents',
     onClick(event) {
       event.preventDefault();
       visits++;
     },
   };
   await paint();
-  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.textContent).toBe(m.book_reader_contents());
   expect(read()?.getAttribute('href')).toBe(reading.href);
   await focusOnly([read()!, trigger(), retained(host.querySelector('[data-add-to-collection]'))]);
   await act(async () => read()!.click());
   expect(visits).toBe(1);
   expect(entries).toHaveLength(0);
   expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
+  reading = { kind: 'read', href: '/en/books/' + id(9) + '/read?view=chapter' };
+  await paint();
+  expect(read()?.textContent).toBe(m.book_subject_read());
+  reading = { kind: 'resume', href: '/en/books/' + id(9) + '/read?occurrence=' + id(6) };
+  await paint();
+  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.getAttribute('href')).toBe(reading.href);
   const shelf = trigger();
   expect(shelf.textContent).toContain('Started');
   await act(async () => shelf.click());

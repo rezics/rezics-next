@@ -16,11 +16,13 @@ export function ClassicBookStory({
   accountId = accounts.accounts[0]!.id,
   view = 'overview',
   query = '',
+  fragment = '',
 }: {
   member?: boolean;
   accountId?: string;
   view?: View;
   query?: string;
+  fragment?: string;
 }) {
   const locale = getLocale();
   const id = classicBook(frontPageClassic).id;
@@ -32,7 +34,7 @@ export function ClassicBookStory({
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query)}
+      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query) + (fragment ? `#${fragment}` : '')}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />

@@ -473,6 +473,18 @@ function SettingsSections({
     hydrated && requestedManagedTarget !== undefined,
   );
   const selected = current.id;
+  useLayoutEffect(() => {
+    if (hash !== 'shelf' || selected !== 'display') return;
+    const heading = document.getElementById('settings-shelf-heading');
+    if (!heading) return;
+    const frame = requestAnimationFrame(() => {
+      if (!heading.isConnected || heading.closest('[hidden], [inert]')) return;
+      if (document.activeElement !== document.body && document.activeElement !== heading) return;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, selected, location.state.__TSR_key]);
   // Only a deliberate selection can claim focus. History and access changes never replay an old activation.
   const activeSelection = selection?.id === selected && selection.search === location.searchStr ? selection : null;
   useLayoutEffect(() => {

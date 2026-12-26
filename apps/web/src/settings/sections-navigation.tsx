@@ -97,7 +97,9 @@ export function selectedSettingsSection(sections: readonly SettingsSection[], ha
       ? 'watches'
       : (!hash && managed) || hash === 'contribution-progress'
         ? 'account'
-        : hash;
+        : hash === 'shelf'
+          ? 'display'
+          : hash;
   return sections.find(({ id }) => id === requested) ?? sections[0]!;
 }
 

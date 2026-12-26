@@ -31,6 +31,7 @@ const movie = 'schema:Movie';
 
 async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction) {
   const main = within(await canvas.findByRole('main'));
+  await userEvent.click(await main.findByText(m.settings_shelf_types_heading(), { selector: 'summary' }));
   const types = within(await main.findByRole('region', { name: m.settings_shelf_types_heading() }));
   const popup = within(canvasElement.ownerDocument.body);
   const save = main.getByRole('button', { name: m.settings_shelf_save() });
@@ -123,6 +124,19 @@ function captureJourneyPage(page: PageStoryContext) {
   };
 }
 
+export const BookOpening: Story = {
+  name: 'Choose how a book opens from the shelf',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={journeyAccount}
+      path="/settings#shelf"
+      prepareFixture={prepareMovieShelfJourney}
+      onReady={captureJourneyPage}
+    />
+  ),
+};
+
 export const SaveMovieLayoutAndOpenLibrary: Story = {
   name: 'Save a Movie layout and open Library',
   tags: ['interaction'],
@@ -185,6 +199,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await canvas.findByRole('heading', { level: 1, name: m.settings_heading() });
     await waitFor(() => expect(preferences.reads()).toBeGreaterThan(readsBeforeSettings));
     const reopened = within(canvas.getByRole('main'));
+    await userEvent.click(await reopened.findByText(m.settings_shelf_types_heading(), { selector: 'summary' }));
     const types = within(await reopened.findByRole('region', { name: m.settings_shelf_types_heading() }));
     await userEvent.click(await types.findByRole('combobox', { name: m.settings_shelf_type() }));
     const popup = within(canvasElement.ownerDocument.body);

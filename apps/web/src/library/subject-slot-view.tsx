@@ -1903,9 +1903,6 @@ function SubjectLibrarySlotView({
 
   const canChooseState =
     data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted;
-  const continuing = entry
-    ? stateOptions.some(({ id, role }) => id === entry.state && role === 'active')
-    : reading?.resume;
   const readAction = reading && (
     <a
       data-book-action="read"
@@ -1917,7 +1914,11 @@ function SubjectLibrarySlotView({
       )}
     >
       <BookOpen aria-hidden className="size-4" />
-      {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
+      {reading.kind === 'resume'
+        ? m.book_reader_checkpoint_resume()
+        : reading.kind === 'contents'
+          ? m.book_reader_contents()
+          : m.book_subject_read()}
     </a>
   );
   const showChooser =

@@ -142,7 +142,7 @@ import { BookContentsFormats } from './book-contents-formats';
 import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
-import { bookContentsChaptersFragment } from './subject-visit-return';
+import { bookContentsChaptersFragment, bookContentsFragment } from '../../books/reader/book-link';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -1406,7 +1406,10 @@ export function SubjectPage({
     detailTop && !readingOverview && !peopleFamily
       ? projectReadingDocument(composition.remaining, (node) => {
           if (node.type === 'Summary' || node.type === 'Sources') return true;
-          if ((recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') && node.type === 'Statements')
+          if (
+            (recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') &&
+            node.type === 'Statements'
+          )
             return true;
           if (viewNavigation && ['ThreadList', 'CollectionList'].includes(node.type)) return true;
           if (software || softwareFacts || music || mangaSubject || isAssetProfile(read.subject.type)) {
@@ -1495,7 +1498,9 @@ export function SubjectPage({
   const directory = view === 'relations' && relatedWorkDirectory(page.document);
   const bookDirectoryAvailable =
     bookWorkOverview && !!viewHref('relations') && page.document.content.some((node) => node.type === 'RelatedWorks');
-  const workRelease = overview ? vocabulary : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
+  const workRelease = overview
+    ? vocabulary
+    : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
   const workConnections = workSubject &&
     workRelease &&
     !page.account &&
@@ -2451,6 +2456,10 @@ export function SubjectPage({
             spoiler={publicationReader.spoilerLevel}
             workReturn={bookContentsReturn}
             onlineFirst={returningToBookChapters}
+            locate={
+              !chapterFocus(currentAddress) &&
+              (returningToBookChapters || currentAddress.endsWith(bookContentsFragment))
+            }
             onlineOnly={
               ['schema:Book', 'schema:PublicationVolume', 'bf:Instance'].includes(bookRead.subject.type) &&
               profileRelationWindows(page).every(
@@ -2673,7 +2682,12 @@ export function SubjectPage({
         read.subject.type === 'rezics:VideoWork' &&
         read.subject.context === factsContext &&
         vocabulary?.types[read.subject.type]?.properties.includes('rezics:watchUrl') ? (
-          <VideoOverview subject={read.subject} locale={locale} reader={publicationReader} realm={realm ?? factsRealm} />
+          <VideoOverview
+            subject={read.subject}
+            locale={locale}
+            reader={publicationReader}
+            realm={realm ?? factsRealm}
+          />
         ) : null}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>

@@ -53,6 +53,19 @@ editing. If it changed or disappeared, refresh the list without recreating the L
 to the same history entry and live reader restores the current page and selected row after a fresh
 read. Retain at most 20 previous cursors in memory. A fresh visit starts on the first page.
 
+## Opening a book
+
+A personal shelf book opens through [the saved preference](../settings/README.md#shelf-defaults),
+including in a label shelf. By default the [reader](../books/reader/README.md#chapter-contents-and-publication-selection)
+tries the saved chapter first. The other choices open the overview or locate Contents. Keep non-books
+on the work page. A named action such as **Continue reading**, **Contents** or **Details** always
+follows its own destination. Open a manual progress record at its measures. Never turn a count into
+a chapter address. Loading a shelf makes no per-work requests for a reading position.
+
+For a same-tab reading intent, retain a return only across the immediate history replacement with
+the same work’s reader. Check the reader, locale and original shelf entry again when going back.
+Preserve filters and focus the activating book if it remains available.
+
 ## Manage one Subject’s status
 
 On a work page, choose the shelf state directly, including playing and watching. Start with
@@ -329,8 +342,8 @@ focus returns to the same action if available or to the first enabled action. Un
 stale reads focus the newest-page action. Pointer activation leaves natural browser focus. Moving focus away or
 replacing the reader, authorization, locale or route visit cancels the pending handoff.
 
-Available metadata supplies chapter titles. Show the local save time in Continue and for missing work labels
-in the preview. The timestamp identifies a save, never a publication date or the current release. Only a separate
+Available metadata supplies chapter titles. Show a compact save age in Continue, with the exact timestamp
+available for inspection. The timestamp identifies a save, never a publication date or the current release. Only a separate
 current publication observation can establish a different release. Withheld rows cross the BFF boundary as an unavailable indicator
 alone, without an identity, timestamp, title, address or open action. Available links use the hosted reader's
 public `hostedBookHref` with the exact saved Subject,

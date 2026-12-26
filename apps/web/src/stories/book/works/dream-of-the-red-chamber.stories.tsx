@@ -39,6 +39,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const OpenSavedBook: Story = {
+  name: 'Open the saved book from a direct reading link',
+  render: () => <ClassicBookStory query="open=read" />,
+};
+
+export const LocateContents: Story = {
+  name: 'Open the table of contents from the shelf',
+  render: () => <ClassicBookStory view="contents" fragment="book-contents" />,
+};
+
 export const SignedOut: Story = {
   name: 'Book',
   render: () => <ClassicBookStory member={false} />,

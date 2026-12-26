@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from 'lucide-react';
+import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
   useCallback,
@@ -68,7 +68,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
   useLayoutEffect(() => {
     const previous = savedChapterOrigin(router);
     const page = previous && previous.current(client, locale, observer.read().subject) ? previous.page : undefined;
-    return controller.start(page);
+    return controller.start(page ?? undefined);
   }, [controller, router, client, locale, observer]);
   useLayoutEffect(() => {
     if (snapshot.busy) return;
@@ -347,7 +347,7 @@ export function HostedCheckpointBooksView({
                     >
                       <span className="min-w-0 flex-1">
                         <bdi
-                          className="block font-medium leading-snug text-destination group-hover:underline"
+                          className="block font-semibold leading-snug text-foreground group-hover:underline"
                           lang={item.work?.language ?? language}
                         >
                           {item.work?.value ?? item.title}
@@ -361,20 +361,21 @@ export function HostedCheckpointBooksView({
                             </>
                           ) : null}
                         </span>
-                        {(!item.work || !preview || item.hasSavedPosition) &&
-                        Number.isFinite(Date.parse(item.activityAt)) ? (
-                          <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <span className="inline-flex items-center gap-1 font-medium text-destination">
+                            <BookOpenIcon aria-hidden className="size-4" />
                             {item.hasSavedPosition
-                              ? m.book_reader_checkpoint_details({}, options)
-                              : m.library_hosted_chapter_start({}, options)}{' '}
-                            ·{' '}
-                            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                              Date.parse(item.activityAt),
-                            )}
-                          </time>
-                        ) : null}
-
-                        <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
+                              ? m.book_reader_checkpoint_resume({}, options)
+                              : m.library_hosted_chapter_start({}, options)}
+                          </span>
+                          {!preview && Number.isFinite(Date.parse(item.activityAt)) ? (
+                            <time className="text-xs text-muted-foreground" dateTime={item.activityAt}>
+                              {new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).format(
+                                Date.parse(item.activityAt),
+                              )}
+                            </time>
+                          ) : null}
+                        </span>
                       </span>
                     </a>
                     {checkChapter && actions ? (
