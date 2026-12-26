@@ -33,7 +33,8 @@ ferryman asks to borrow your lamp.
 2. After the choice, insert a **Conditional passage**. Write a default line about the lamp
    in your hand. Add an alternative about a light moving across the water. Under **Read when**,
    choose **Previous choice**, **This chapter** and “Lend him the lamp”. Leave **Chosen**
-   selected. Apply the passage.
+   selected. Each alternative needs at least one condition. Readers see the first one
+   whose conditions all hold. If none match, they see the default. Apply the passage.
 3. Choose **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
    water. Expand **Story state** on a phone. Choose **Rewind here** beside the decision. Keep the lamp and
    check for the default line. **Back to editing** returns to the chapter. Choose **Replay after
@@ -44,7 +45,9 @@ number. **Create a chapter** lets you write a new destination. **Add to Book** p
 the private outline immediately, even if you later cancel the choice.
 
 A trial includes unsaved edits in this chapter. Other chapters use the versions in the outline.
-Trials and recorded routes last while the editor stays open. When you finish, **Save draft**,
+Choose **Record this route** to keep your sequence of decisions and continue playing.
+**Record and open inspector** also opens the list for replay or removal. Trials and recorded
+routes last while the chapter editor stays open. When you finish, **Save draft**,
 choose **Review outline change** and **Use this version in the outline**.
 
 ## Translate a scene

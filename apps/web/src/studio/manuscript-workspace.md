@@ -133,8 +133,10 @@ led there.
 - Choose **Back to editing** to return to your text. **Resume trial** uses the same versions and
   decisions as before. **Replay after edits** runs the most recent route against the edited draft.
   If a step no longer works, choose **Go to source**, repair it and replay again.
-- Choose **Record route** to keep the path so far. Returning to the editor or rewinding also keeps
-  a completed sequence of decisions. Open **Route inspector** to replay or remove individual routes.
+- Choose **Record this route** to keep the path so far and stay in the trial. **Record and open
+  inspector** keeps it and opens the list for replay or removal. With a recorded route, choose
+  **Open route inspector** to view the list. Returning to the editor or rewinding also keeps
+  a completed sequence of decisions.
   Trials and routes last only while this editor is open. Playing here never publishes the Book or
   changes your reader progress.
 - **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
