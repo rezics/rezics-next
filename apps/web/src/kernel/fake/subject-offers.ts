@@ -2,6 +2,7 @@ import type { SubjectOffer, SubjectOffersData } from '../../checkout/subject-off
 import type { FakeRoute } from '../fake-modules';
 import offer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
+import { purchaseSubject, purchaseSubjectId } from './purchase-subject';
 import { postOfferFixture, recordedStripeUnit } from './creator-offers';
 
 /** The example lists and current terms share one edition. Historical receipts retain their own disclosure. */
@@ -66,6 +67,17 @@ export function subjectOffersStoryPage(state: SubjectPurchaseStoryState): Subjec
   };
 }
 
+let check: { subjectId: string; reads: number } | undefined;
+
+/** Only the mounted offer story stages a directory read and the buyer's subsequent checks. */
+export function prepareOfferCheck(subjectId: string) {
+  const visit = { subjectId, reads: 0 };
+  check = visit;
+  return () => {
+    if (check === visit) check = undefined;
+  };
+}
+
 // Only the transport failure story uses this subject. Ordinary subjects without a shop have no listings.
 export const unavailableOffersSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000009502';
 export const routes: FakeRoute[] = [
@@ -75,6 +87,18 @@ export const routes: FakeRoute[] = [
     story: ({ match, request }) => {
       if (match?.[1] === unavailableOffersSubjectId) return { status: 503, code: 'dependency_unavailable' };
       if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      if (check && check.subjectId === match?.[1]) {
+        check.reads += 1;
+        if (check.reads === 1) return { status: 202 };
+        if (check.subjectId === purchaseSubjectId) {
+          return {
+            status: 200,
+            offers: [purchaseSubject(subjectOfferFixture)],
+            next: null,
+            projectionState: check.reads === 2 ? 'preparing' : 'ready',
+          };
+        }
+      }
       return { status: 200, offers: [], next: null, projectionState: 'ready' };
     },
     fixture: () => ({ status: 503, code: 'dependency_unavailable' }),

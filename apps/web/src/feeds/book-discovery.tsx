@@ -21,9 +21,10 @@ import { bookPreview, type PreviewPosition } from './book-directions';
 import { bookShelfWindow, pinnedBookPlans, savedShelfId, toggleBookShelfPin } from './book-pins';
 import { BookReadNotice } from './book-read-notice';
 import { termName, topicFeedName, topicName } from './interest-label';
+import { removeBookShelfPin } from './model';
 import { SaveSearchFeed } from './search-editor';
-import { InterestEditor, TopicAction } from './topic-editor';
-import { Books, topicHref } from './topic-items';
+import { InterestEditor, TopicAction, UnpinChoices } from './topic-editor';
+import { Books, SharedBooks, topicHref } from './topic-items';
 import {
   bookPlans,
   catalogueQuery,
@@ -127,9 +128,13 @@ function Discovery({
   });
   const [view, setView] = useState<View>(resume?.view ?? initial);
   const [day] = useState(() => resume?.day ?? Math.floor(Date.now() / 86_400_000));
-  const [error, setError] = useState<{ key: string; message: string; pins: string }>();
+  const [error, setError] = useState<{ key: string; message: string; pins: string; limit?: true }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
+  const capacity = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (error?.limit) capacity.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   const nextFocus = useRef<{ key: string; control: 'shelfKey' | 'refreshKey' | 'openKey' } | undefined>(undefined);
   const facets = useQuery(
     {
@@ -247,7 +252,7 @@ function Discovery({
     const element = root.current;
     restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
       const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
-        (a) => a.getAttribute('href') === key,
+        (a) => (a.dataset.historyReturnKey ?? a.getAttribute('href')) === key,
       );
       // Focus the title without opening its keyboard preview over neighboring covers.
       const title = link?.closest('h3');
@@ -266,7 +271,7 @@ function Discovery({
         ? rememberHistoryReturnTarget(router, 'book-directory', href, owner)
         : rememberHistoryReturnFocus(router, 'book-directory', target, owner, {
             link: target.currentTarget,
-            key: href,
+            key: target.currentTarget.dataset.historyReturnKey ?? href,
           });
     if (recorded) {
       returns.set(router, { key, owner, day, view });
@@ -283,7 +288,8 @@ function Discovery({
   async function updateShelf(plan: BookPlan, next: ReturnType<typeof toggleBookShelfPin>, keyboard = false) {
     setError(undefined);
     const report = (message: string) => setError({ key: plan.key, message, pins: pinIds });
-    if (next === 'pin-limit') return report(m.books_discovery_pin_limit());
+    if (next === 'pin-limit')
+      return setError({ key: plan.key, message: m.books_discovery_pin_limit(), pins: pinIds, limit: true });
     if (next === 'feed-limit') return report(m.feeds_limit());
     if (next === 'invalid' || !isSidebarSettings(next)) return report(m.feeds_topic_space());
     if (keyboard) nextFocus.current = { key: plan.key, control: 'shelfKey' };
@@ -444,8 +450,15 @@ function Discovery({
         );
       })}
       {shelves.map((group) => {
-        const { plan, books, source, repeated } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
+        const { plan, books, source, shared } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
         const name = nameOf(plan);
+        const showScope = group.length > 1 || shared.length > 0;
+        const allLabel =
+          plan.kind === 'all' && (!plan.pin || name === m.feeds_topic_catalogue())
+            ? m.books_discovery_full()
+            : showScope && plan.kind !== 'text' && plan.kind !== 'all'
+              ? m.books_discovery_selection({ label: name })
+              : m.subject_view_all({ label: name });
         const reason = shelfReason(plan, interests);
         const term =
           'topic' in plan
@@ -469,6 +482,7 @@ function Discovery({
         const hideLabel = m.books_discovery_hide({ label: name });
         const current = pages.find((item) => item.plan === plan);
         const more = current?.more;
+        const compactPin = plan.pin && !more && !books.length && shared.length > 0;
         const moreLabel = m.books_discovery_more({ label: name });
         const removeLabel = m.books_discovery_remove({ label: name });
         const twoRows = plans.length === 1 && !plan.pin && plan.kind === 'all' && books.length === shelfSize;
@@ -477,7 +491,7 @@ function Discovery({
             key={group[0]!.plan.key}
             aria-label={name}
             className={cn(
-              'min-w-0 space-y-2.5',
+              '@container/shelf min-w-0 space-y-2.5',
               // Reflow the same named row and links, keeping their focus and keyboard behavior.
               twoRows && [
                 'max-sm:[&_[data-slot=cover-row]]:grid max-sm:[&_[data-slot=cover-row]]:grid-cols-3',
@@ -497,36 +511,47 @@ function Discovery({
                     className="ui-touch-target h-auto max-w-full whitespace-normal rounded-full py-1.5 text-start"
                     onClick={() => setView({ ...view, active: option.key })}
                   >
-                    <bdi className="min-w-0 wrap-anywhere">{nameOf(option)}</bdi>
+                    <bdi className="min-w-0 wrap-anywhere">
+                      {option.kind === 'all' ? m.books_discovery_preview() : nameOf(option)}
+                    </bdi>
                   </Button>
                 ))}
               </div>
             )}
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-semibold">
-                  <a
-                    className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-2 text-lg/6 underline-offset-4 hover:underline"
-                    href={href}
-                    data-open-key={plan.key}
-                    aria-label={m.subject_view_all({ label: name })}
-                    onClick={remember}
-                  >
-                    <bdi className="min-w-0 wrap-anywhere">{group.length > 1 ? m.home_see_all() : name}</bdi>
-                    <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                  </a>
-                </h2>
-                <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {reason}
-                  {source && (
-                    <>
-                      {' '}
-                      · <bdi>{source}</bdi>
-                    </>
-                  )}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+              <h2
+                className={cn(
+                  'col-span-2 min-w-0 font-semibold @md/shelf:col-span-1',
+                  compactPin && '@xs/shelf:col-span-1',
+                )}
+              >
+                <a
+                  className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-2 text-lg/6 underline-offset-4 hover:underline"
+                  href={href}
+                  data-open-key={plan.key}
+                  aria-label={allLabel}
+                  onClick={remember}
+                >
+                  <bdi className="min-w-0 wrap-anywhere">{showScope ? allLabel : name}</bdi>
+                  <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                </a>
+              </h2>
+              <p className="col-start-1 text-sm text-muted-foreground wrap-anywhere">
+                {reason}
+                {source && (
+                  <>
+                    {' '}
+                    · <bdi>{source}</bdi>
+                  </>
+                )}
+                {!books.length && shared.length > 0 && ' · ' + m.books_discovery_above()}
+              </p>
+              <div
+                className={cn(
+                  'col-start-2 row-start-2 flex items-center gap-1 @md/shelf:row-span-2 @md/shelf:row-start-1',
+                  compactPin && '@xs/shelf:row-span-2 @xs/shelf:row-start-1',
+                )}
+              >
                 {more && (
                   <Button
                     variant="ghost"
@@ -636,11 +661,26 @@ function Discovery({
               </div>
             </div>
             {error?.key === plan.key && error.pins === pinIds && (
-              <p role="alert" className="text-sm">
-                {error.message}
-              </p>
+              <div ref={capacity} className="scroll-mb-20 space-y-1.5 text-sm">
+                <p role="alert">{error.message}</p>
+                {error.limit && (
+                  <UnpinChoices
+                    pins={sidebar.settings.bookShelfPins ?? []}
+                    locked={sidebar.busy}
+                    unpin={(id, keyboard) => {
+                      // Keep the attempted shelf in view so the reader can finish pinning it.
+                      setView({
+                        ...view,
+                        active: plan.key,
+                        requested: [plan.key, ...view.requested.filter((key) => key !== plan.key)],
+                      });
+                      void updateShelf(plan, removeBookShelfPin(sidebar.settings, id), keyboard);
+                    }}
+                  />
+                )}
+              </div>
             )}
-            {books.length > 0 ? (
+            {books.length > 0 && (
               <Books
                 topic={'topic' in plan ? plan.topic : undefined}
                 books={books}
@@ -648,10 +688,18 @@ function Discovery({
                 preview={name}
                 synopses={plan.kind === 'all' || plan.kind === 'text'}
               />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {repeated ? m.books_discovery_above() : m.concept_explore_page_empty()}
-              </p>
+            )}
+            {shared.length > 0 && (
+              <SharedBooks
+                books={shared}
+                withCovers={books.length > 0}
+                topic={'topic' in plan ? plan.topic : undefined}
+                shelf={plan.key}
+                remember={remember}
+              />
+            )}
+            {!books.length && !shared.length && (
+              <p className="text-sm text-muted-foreground">{m.concept_explore_page_empty()}</p>
             )}
           </section>
         );

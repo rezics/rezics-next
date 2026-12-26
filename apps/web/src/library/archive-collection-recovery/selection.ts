@@ -60,11 +60,35 @@ export function selectionLimitReached(selected: OccurrenceSelection): boolean {
   return selected.size >= RECOVERY_SELECTED_OCCURRENCES;
 }
 
+function mappingSource({ sourceTarget, orderPresent }: RecoveryOccurrence) {
+  return orderPresent && sourceTarget.family === 'subject' && RECOVERY_ID.test(sourceTarget.id)
+    ? sourceTarget.id
+    : null;
+}
+
+/** Selection positions belong to the ordered notes. The request still uses the native source keys. */
+export function reviewOccurrences(selected: OccurrenceSelection) {
+  const ordered = [...selected.values()]
+    .sort((a, b) => {
+      if (a.orderKey !== b.orderKey) return a.orderKey < b.orderKey ? -1 : 1;
+      return a.sourceOccurrenceId.localeCompare(b.sourceOccurrenceId);
+    })
+    .map((row, index) => ({ row, number: index + 1, source: mappingSource(row) }));
+  const groups = new Map<string, typeof ordered>();
+  for (const item of ordered) {
+    if (!item.source) continue;
+    const group = groups.get(item.source);
+    if (group) group.push(item);
+    else groups.set(item.source, [item]);
+  }
+  return { ordered, groups };
+}
+
 export function subjectSources(selected: OccurrenceSelection): string[] {
   const ids = new Set<string>();
-  for (const { sourceTarget, orderPresent } of selected.values()) {
-    if (orderPresent && sourceTarget.family === 'subject' && RECOVERY_ID.test(sourceTarget.id))
-      ids.add(sourceTarget.id);
+  for (const row of selected.values()) {
+    const source = mappingSource(row);
+    if (source) ids.add(source);
   }
   return [...ids].sort();
 }
