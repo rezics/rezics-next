@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
@@ -240,21 +241,19 @@ export function ExactVersionFacts({ exact }: { exact: BookDocument }) {
     <dl>
       {'documentId' in exact ? (
         <>
-          <dt>{bookDocumentCopy[options.locale].book}</dt>
-          <dd>{exact.catalogueId}</dd>
-          <dt>{bookDocumentCopy[options.locale].document}</dt>
-          <dd>{exact.documentId}</dd>
+          <IdentifierDetail label={bookDocumentCopy[options.locale].book} value={exact.catalogueId} />
+          <IdentifierDetail label={bookDocumentCopy[options.locale].document} value={exact.documentId} />
         </>
       ) : (
         <>
-          <dt>{m.studio_revision_post({}, options)}</dt>
-          <dd>{exact.postId}</dd>
+          <IdentifierDetail label={m.studio_revision_post({}, options)} value={exact.postId} />
         </>
       )}
-      <dt>{m.studio_revision_id({}, options)}</dt>
-      <dd>{exact.revisionId}</dd>
-      <dt>{m.studio_revision_digest({}, options)}</dt>
-      <dd>{exact.sha256}</dd>
+      <IdentifierDetail label={m.studio_revision_id({}, options)} value={exact.revisionId} />
+      <div>
+        <dt>{m.studio_revision_digest({}, options)}</dt>
+        <dd className="select-all break-all">{exact.sha256}</dd>
+      </div>
     </dl>
   );
 }
@@ -364,14 +363,7 @@ function useVersionMovement(controller: StudioController, root: RefObject<HTMLEl
   };
 }
 
-function VersionVisit({
-  controller,
-  state,
-  presentation,
-  active = true,
-  headingRef,
-  workingHelp,
-}: VersionProps) {
+function VersionVisit({ controller, state, presentation, active = true, headingRef, workingHelp }: VersionProps) {
   const root = useRef<HTMLElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const retryPage = useRef<HTMLButtonElement>(null);

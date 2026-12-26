@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { workbenchCopy } from '../../../studio/workbench-copy';
 import { bookReleaseCopy } from '../../../studio/book-release-copy';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
@@ -333,6 +334,20 @@ export const WithdrawalReplaced: Story = {
 export const SameTitleDifferentEndings: Story = {
   name: 'Same title, different endings',
   render: () => <ManuscriptPage scenario="endings" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await click(canvas, workbenchCopy[getLocale()].publication);
+    const inspect = await canvas.findAllByRole('button', { name: m.studio_book_history_inspect() });
+    await expect(inspect).toHaveLength(2);
+    await userEvent.click(inspect[1]!);
+    await expect(await canvas.findByText(/We boarded together/)).toBeVisible();
+    const chapters = canvas.getAllByRole('checkbox', {
+      name: m.studio_book_release_chapter({ title: chapter.title }),
+    });
+    await userEvent.click(chapters[1]!);
+    await expect(chapters[0]).not.toBeChecked();
+    await expect(chapters[1]).toBeChecked();
+  },
 };
 
 export const WithdrawOpening: Story = {

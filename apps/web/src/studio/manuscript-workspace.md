@@ -43,7 +43,12 @@ remain in the editor until saved. An upload or an incomplete snapshot blocks pre
 
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
-to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
+to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit outline**.
+
+When two chapters share a title, check their positions and open **Inspect version** to read the
+ending before choosing one for publication. In an outline edit, check the destination and the
+following entry before saving. **Technical details** shows the exact references for your edit.
+Selecting a short reference copies its full value.
 
 After signing in again to the same account, **Resume draft** checks current ownership.
 The editor still requires the same occurrence and outline revision. No draft changes are submitted.
