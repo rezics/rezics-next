@@ -190,8 +190,8 @@ grants, protected non-member and guest.
    rendering before focus returns to the supplying shelf. Preserve its cursor. A replaced
    visitor, deleted target or pending command cannot complete another session’s visit.
 
-[Realm commands](../../services/kernel/src/community/README.md#realm-commands-and-reads) ·
-[Participation](../../services/kernel/src/community/README.md#realm-participation-and-following) ·
+[Realm commands](../../services/kernel/src/community/docs/settings.md#realm-commands-and-reads) ·
+[Participation](../../services/kernel/src/community/docs/my-realms.md#realm-participation-and-following) ·
 [Protected ban](../../services/kernel/test/community/ban-protected-http.test.ts) ·
 [Independent grants](../../services/kernel/test/access/ban-precedence-outcomes.test.ts) ·
 [Subject discussion](../../services/kernel/test/content/realm-subject-discussion.test.ts) ·
@@ -242,7 +242,7 @@ A previously ready figure may keep its published numbers while a replacement is 
 Check privacy after loss of eligibility and publication of the new figure. A provider statistic,
 an individual rating and a benchmark score cannot fill an absent public average.
 
-[Public figures](../../services/kernel/src/rating/README.md#public-figure) ·
+[Public figures](../../services/kernel/src/rating/docs/figures.md#public-figure) ·
 [Vote HTTP](../../services/kernel/test/rating/vote-http.test.ts) ·
 [Aggregate HTTP](../../services/kernel/test/rating/aggregate-http.test.ts) ·
 [Figure publication](../../services/kernel/test/rating/public-figure-http.test.ts) ·
@@ -293,7 +293,7 @@ HTTP problem and exact status. All paths below are relative to `/v1`.
 | Realm aggregate | `GET /subjects/{id}/ratings` with question and population returns the Subject, question and figures. In the protected control, guests and outsiders get 200 with one figure containing the requested population, count zero and `freshness: { asOf: null, updating: false }` only. No histogram, mean, remaining value or score. |
 | Eligibility change | `POST /realms/{realmId}/members` returns a workflow on 202. `POST /accounts/{accountId}:suspend` needs platform authority and returns the suspension on 200. Wait for actual membership and eligibility effects before comparing the resulting populations. |
 
-[Rating HTTP](../../services/kernel/src/rating/README.md#http) ·
+[Rating HTTP](../../services/kernel/src/rating/docs/votes.md#http) ·
 [Search hit](../../services/kernel/src/search/http/catalogue.ts) ·
 [API contract](../../contracts/openapi.json)
 

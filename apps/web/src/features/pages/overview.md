@@ -185,7 +185,7 @@ A missing provider renders nothing. The slot makes no reads and derives no entit
 
 Only the external catalogue choices can appear while native Commerce is closed or unknown.
 The site admits native discovery through `subject_offers.list` and private records through
-`entitlement.list` after hydration and sign-in. [Commerce](../../../../../services/kernel/src/commerce/README.md#subject-offer-entry)
+`entitlement.list` after hydration and sign-in. [Commerce](../../../../../services/kernel/src/commerce/docs/discovery.md#subject-offer-entry)
 owns offer admission, terms, checkout consent and the session-bound reads.
 
 The shared pattern is `Patterns/Subjects/Purchase entry slot` (empty, populated, private pending). It uses

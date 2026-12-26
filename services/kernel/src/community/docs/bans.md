@@ -33,7 +33,7 @@ follow of the Realm in the same account-partition command. Explicit and Library 
 retain their existing intent. The join step checks its exact inverse reservation before
 creating a follow, so delayed delivery cannot recreate an edge for the removed reservation.
 The workflow is keyed by the ban. It may still finish against its original reservation after expiry or early unban.
-Its operation commits the moderator as [durable initiator](../../access/README.md#durable-initiators). Each step needs that moderator's own `realm:ban` on the Realm; the member's
+Its operation commits the moderator as [durable initiator](../../access/authentication-contract.md#durable-initiators). Each step needs that moderator's own `realm:ban` on the Realm; the member's
 permission is irrelevant. A non-member starts no workflow. Retrying a receipted
 ban resumes enqueueing with the same durable key.
 

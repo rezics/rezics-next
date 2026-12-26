@@ -21,7 +21,7 @@ and page authority; a failed target retries exactly without popping history.
 
 ## Producer boundary
 
-The installed [native producer](../../../../../services/kernel/src/community/README.md#realm-member-page) mounts
+The installed [native producer](../../../../../services/kernel/src/community/docs/members.md#realm-member-page) mounts
 `GET /v1/realms/:realmId/members` (`realm.members`, public operation exposure, private `realm:manage` admission), with
 optional exact `accountId` inspection. Its installed schema caps pages at 20 rows, names at 4,096 UTF-16 units, cursors
 at 4,096 characters and serialized responses at 600,000 UTF-8 bytes. It publishes add, remove, ban and unban advice

@@ -96,7 +96,7 @@ fenced source home still fails the step, since it cannot commit even that pendin
 errors also fail rather than being treated as missing proof. The pending update is the same indexed work-key/
 generation CAS used for unavailable source provenance, with no additional scan or receiver write.
 The closed History receiving APIs continue to certify erased artifacts only. The default Commerce factory now
-installs the separate [native live-copy transition](../../access/README.md#native-live-business-copies): the buyer-home
+installs the separate [native live-copy transition](../../access/live-copies-contract.md#native-live-business-copies): the buyer-home
 source transaction stages the exact business/event/transaction/revision and native work generation, original role
 roster and receiver incarnation, together with local role holds. Other role homes are admitted individually after
 release. The factory observes all durable admissions and releases those checkouts. The creator transaction then

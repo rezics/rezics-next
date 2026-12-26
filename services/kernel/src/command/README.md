@@ -2,7 +2,7 @@
 
 [The executor](command.ts) owns native command transactions, principal-scoped idempotency receipts and the
 atomic domain/receipt/outbox envelope. [Access](../access/README.md) owns authorization; this module does not
-duplicate its permission formula. [Commerce](../commerce/README.md#receipt-aware-native-refresh-admission-implementation-pending)
+duplicate its permission formula. [Commerce](../commerce/docs/refresh.md#receipt-aware-refresh-admission)
 owns payment refresh composition. The metadata-only helper below is implemented in this core; Commerce refresh
 admission remains an adopted contract with implementation and native schedule gaps.
 

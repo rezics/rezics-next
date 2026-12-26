@@ -32,7 +32,7 @@ and do not enter public kind, card or index data. The Global standard-question a
 
 The protected producer and its disclosure boundary are defined by
 [the Realm rank source](../../../../services/kernel/src/rating/realm-rank.ts) and
-[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/README.md#protected-realm-rank-source).
+[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/docs/realm-order.md#protected-realm-rank-source).
 The installed [Search rating contract](../../../../services/kernel/src/search/docs/rating-order.md#global-rating-order) retains
 query/filter integration and native cursor ownership.
 

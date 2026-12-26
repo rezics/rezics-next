@@ -16,7 +16,7 @@ The first protected joins can reach publication in reverse permission-time order
 of the shared member role retries the whole command once on its exact grant constraint, under the original
 deadline. The retry restores current initiator consent, membership, grants and ban checks. A persistent conflict
 or revoked permission still refuses publication. Ban publication and its receipt replay pass the actual Realm
-and publication transaction to [Accounts](../../access/README.md#membership-work) for follow cleanup.
+and publication transaction to [Accounts](../../access/memberships-contract.md#membership-work) for follow cleanup.
 [Native role races](../../../test/community/membership.test.ts) and
 [protected membership visits](../../../test/community/membership-publication-authority.test.ts) exercise the grant,
 terminal release, replay and independent explicit follow.

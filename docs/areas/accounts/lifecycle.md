@@ -153,7 +153,7 @@ describes the reached phase only. Availability failure cannot prove an authoriza
    supplies no revision. Check 404 before the offer-specific `order:create` grant, then 201,
    exactly one loopback Stripe Checkout, order readback and persisted buyer, seller and revision.
    Keep both sellers and the native order for erasure. Close the adapter with the fixture.
-   [Commerce admission](../../../services/kernel/src/commerce/README.md#native-order-admission-copy-and-recovery)
+   [Commerce admission](../../../services/kernel/src/commerce/docs/cost.md#native-order-admission-copy-and-recovery)
    owns the order and recovery path.
 
 ### Preserve the worker boundary

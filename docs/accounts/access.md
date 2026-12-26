@@ -54,7 +54,7 @@ Later grants use the permission formula. The `globalReach` array in
 [platform-governance.json](../../services/kernel/src/access/platform-governance.json) determines
 which actions may use the same action held on Global when the target check denies. Each command
 audits that use. [Access](../../services/kernel/src/access/authorization-contract.md#platform-governance-reach)
-owns evaluation and the additional [Realm restoration checks](../../services/kernel/src/community/README.md#realm-removal-and-binding-fences)
+owns evaluation and the additional [Realm restoration checks](../../services/kernel/src/community/docs/erasure.md#realm-removal-and-binding-fences)
 belong to Community.
 
 The original Accounts design limited this exception to `moderation:takedown`,

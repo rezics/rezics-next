@@ -96,7 +96,7 @@ Count each nested Access call where it occurs.
   internal Checkout commands. These feed exact full-key `access.live_copy_transition`, source/role holds,
   immutable receiver gate, `commerce.creator_sale` and account-first inverse inventory. All four historical
   coverage frontiers and durable pending scheduling retain their own work. The live-copy owner lists direct
-  and nested SQL in [Access](../../access/README.md#new-statement-and-row-bounds).
+  and nested SQL in [Access](../../access/live-copies-contract.md#statement-and-row-bounds).
 - Bound: one order per effect, <=64 distinct roles, <=1-KiB effect key, <=8-KiB payload and <=8-KiB roster; each
   foreign-home transaction is released before another home is acquired. Source event-role lookahead is 65;
   raw100 buyer backfill and raw1 historical work/receipt/sale frontiers never turn missing proof into coverage.

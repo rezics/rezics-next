@@ -19,7 +19,7 @@ boundary; moderator removal and account erasure keep their independent native ob
 reauthorize first and return the committed result without performing the new-effect guard again.
 
 When the last owner tries to leave, `communityProblem` preserves `RealmLastOwnerError` for the central
-[HTTP 409 mapping](../../access/README.md#native-realm-ownership). The response carries `realm_last_owner`
+[HTTP 409 mapping](../../access/memberships-contract.md#native-realm-ownership). The response carries `realm_last_owner`
 without owner or grant evidence. Missing sources and unrelated denials retain their own native errors.
 The localized `/access/{resourceId}` page provides the authorized owner grant and transfer controls.
 Leave itself never transfers ownership. See `test/community/owner-leave.test.ts`.
@@ -131,7 +131,7 @@ host and request points, one conditional write and the existing bounded receipt 
 Community's registered account-erasure participant is the only coordinator and acknowledgement writer.
 
 1. On entering the membership phase, `eraseAccountMembershipsPage` calls the installed Access
-   [owner discovery port](../../access/README.md#native-realm-ownership). Creation, transfer, succession and
+   [owner discovery port](../../access/memberships-contract.md#native-realm-ownership). Creation, transfer, succession and
    approved claims can all establish ownership without a join. The participant stages the exact owner keys in
    `member_locator` on the account home, alongside the ordinary membership projector's keys. Repeating a page
    before checkpoint is harmless. The raw Access cursor advances even when no Realm matches.

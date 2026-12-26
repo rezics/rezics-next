@@ -78,7 +78,7 @@ reload starts without prior coordinates. Refusal or closure clears this managerâ
 
 The signed-in route has a private, non-indexed head and no private loader or query payload. Each server read
 uses one prepared credential, one ten-second deadline and at most three native requests. Read the exact
-[Realm settings](../../../../../services/kernel/src/community/README.md#operation-readrealmsettingspage)
+[Realm settings](../../../../../services/kernel/src/community/docs/settings.md#operation-readrealmsettingspage)
 before and after the discussion read. Both require current readership and management of the active, owned,
 writable Realm. A changed head, identity or refusal withholds the observation. These are independent reads.
 

@@ -49,7 +49,7 @@ observed revision, consent and uncertain-creation retry path.
 `checkout/subject-purchase.ts` exports `SubjectOffersRegion` and `SubjectOwnedBenefitsRegion`.
 The ordinary `routes/-subject-purchase.tsx` composition binds the installed session producer to the public region
 and supplies the immutable `subjectPurchaseRegions` configuration. Root admits native discovery through
-the [shared Subject purchase slot](../../../../../apps/web/src/features/pages/README.md#subject-purchase-entry-slot).
+the [shared Subject purchase slot](../../../../../apps/web/src/features/pages/overview.md#subject-purchase-entry-slot).
 Public discovery waits for hydration and session preparation. Actor/session-bound browser queries cancel
 and discard old responses on session change. No personal query or opaque entitlement fact enters shared SSR
 data. Denial, unavailability, preparation and an empty successful page remain separate.

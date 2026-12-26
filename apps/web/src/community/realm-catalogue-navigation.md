@@ -67,7 +67,7 @@ choice cancels restoration.
 A configured Realm offers **Categories** from Home and its discussions. The directory at
 `?view=categories` gives each category a purpose and up to three different names from the current Home
 publication window. It makes no shelf reads. A missing example says nothing about how many entries
-the category holds. The [native category contract](../../../../services/kernel/src/community/README.md#realm-home-publication-shelf)
+the category holds. The [native category contract](../../../../services/kernel/src/community/docs/publications.md#realm-home-publication-shelf)
 determines which published entries belong here.
 
 - **Characters** groups fictional characters. **Works** includes books, films, games and other released

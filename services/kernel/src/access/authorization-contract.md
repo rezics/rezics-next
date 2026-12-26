@@ -209,7 +209,7 @@ checks outside a command write nothing.
 
 #### Restore a Realm
 
-[Community](../community/README.md#realm-removal-and-binding-fences) requires `realm:restore` on
+[Community](../community/docs/erasure.md#realm-removal-and-binding-fences) requires `realm:restore` on
 the Realm. The [local owner and moderator roles](resource-roles.json) include that action.
 Membership and standing alone grant no restoration authority. For a removed Realm,
 [the command](../community/container-lifecycle.ts) also checks who removed it.

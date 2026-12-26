@@ -132,7 +132,7 @@ probe of the same buyer-home Session/context in `money_observation_object`, orde
 `LIMIT 1`. It neither traverses observations nor changes the number of SQL statements or HTTP reads. Internal
 command reads omit that probe. Current entitlement, subject, optional public creator and viewer-action reads retain
 their existing bounds. Rendering never calls Stripe or reads a current offer. Storage and payment semantics remain
-owned by the [native Commerce contract](../services/kernel/src/commerce/README.md#historical-payment-and-current-entitlement).
+owned by the [native Commerce contract](../services/kernel/src/commerce/docs/refresh.md#historical-payment-and-current-entitlement).
 
 Payment and current access have separate labels. Failed, canceled and unresolved orders never render a purchased
 benefit's confirmation. Paid orders retain their receipt after revocation, and an incidental cancel return cannot
@@ -157,7 +157,7 @@ settlement are accounting facts; buyer identity, Library/use data, current entit
 finality are absent. Current Access authorization is checked before and after the private native read; no browser
 selector, privilege, grant or evaluator is added.
 
-The [Commerce owner contract](../services/kernel/src/commerce/README.md#private-creator-sales-accounting) now uses
+The [Commerce owner contract](../services/kernel/src/commerce/docs/creator.md#private-creator-sales-accounting) now uses
 actual committed order effects, a fresh exact buyer-home source and the separate native live-copy hold/gate body.
 Default worker composition performs the positive creator-home write and recovers its exact immutable result before
 consuming source-role holds. Unknown historic coverage stays `preparing`, even on an empty page.

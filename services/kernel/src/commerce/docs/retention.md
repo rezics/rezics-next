@@ -2,13 +2,13 @@
 
 [Kernel Commerce](../README.md)
 
-[Financial erasure](../erasure-participant.md) runs independently of Library. The [account barrier](../../access/README.md#erasure-consumers) requires evidence for both native and shared copies.
+[Financial erasure](../erasure-participant.md) runs independently of Library. The [account barrier](../../access/erasure-contract.md#erasure-consumers) requires evidence for both native and shared copies.
 
 ## Privacy and retention
 
 Orders, entitlements and use history are private; public offer/subject caches exclude private ownership.
 Disclosure/rights stay with existing Access and target owners. [Shared deletion](../../../../../docs/deletion.md) and
-[Accounts erasure](../../access/README.md#erasure-consumers) govern T, restricted retention and fixed-participant completion.
+[Accounts erasure](../../access/erasure-contract.md#erasure-consumers) govern T, restricted retention and fixed-participant completion.
 Financial Commerce is separate from Library's erasure participant. It must acknowledge actual minimized cleanup
 or no applicable data, never mere dispatch; minimal completion outside workflow history prevents late resurrection.
 The native live-copy purpose extends existing lifecycle coordination; it adds no account restore, workflow engine or lifecycle service.

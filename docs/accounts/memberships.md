@@ -126,7 +126,7 @@ episode, a pending request and an eligible claimant. Approval installs the nativ
 orphan state atomically. Global `realm:manage` supplies no bypass.
 
 [Access](../../services/kernel/src/access/memberships-contract.md#native-realm-ownership) owns grant evidence, bounded selection
-and application. [Community](../../services/kernel/src/community/README.md#ownership-succession) owns the erasure
+and application. [Community](../../services/kernel/src/community/docs/ownership.md#ownership-succession) owns the erasure
 participant, Realm state and claim requests. Only their joint Realm transaction can settle succession.
 
 ## Follows boundary

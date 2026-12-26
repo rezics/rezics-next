@@ -247,6 +247,6 @@ committed Realm-home log, not a callback for consumer-supplied records. Every ch
 resolution commits with consecutive Realm generations and the actual executor transaction id. Native source
 versions remain separate from these generations. `projectDiscoveryMutation` and `recoverDiscoveryMutations`
 retain their original source-owned outcome/recovery contract; aggregate callers never acknowledge or abort them.
-See the [Community owner contract](../community/README.md#public-realm-discussion-discovery) for the exact reader,
+See the [Community owner contract](../community/docs/discussion-publication.md#public-realm-discussion-discovery) for the exact reader,
 predecessor, lifecycle binding and consumer obligations. Source qualification and synchronous mutation responses
 are unchanged.

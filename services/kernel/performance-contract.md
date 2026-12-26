@@ -90,7 +90,7 @@ and architecture acceptance remain the later capability repair.
 ## Rating identity repair
 
 Decision: Rating identity-repair Cost is `src/rating/identity-repair-bounds.ts` plus the Cost subsections in
-[Rating](src/rating/README.md#cost-identity-repair-commit). Ordinary installed commands bind Semantic
+[Rating](src/rating/docs/identity-repair.md#cost-identity-repair-commit). Ordinary installed commands bind Semantic
 `createIdentityRatingRepairProducer` through `installIdentityRatingRepairProducer` and
 `createInstalledIdentityRepairCommands`; omitting the producer on the command factory remains the unavailable
 seam. Anchors: 64-vote pages, 100 capped memberships, three counted writes per vote, eight continuation events,

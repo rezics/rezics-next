@@ -86,8 +86,8 @@ interrupted recovery independently.
 
 ## Rating jobs and identity repair
 
-Follow [Rating’s repair protocol](../../../services/kernel/src/rating/README.md#identity-repair)
-and [commit bound](../../../services/kernel/src/rating/README.md#cost-identity-repair-commit).
+Follow [Rating’s repair protocol](../../../services/kernel/src/rating/docs/identity-repair.md#identity-repair)
+and [commit bound](../../../services/kernel/src/rating/docs/identity-repair.md#cost-identity-repair-commit).
 Keep segment, eligibility and re-key pages separate. Measure each delivered
 page at three scales, including interrupted continuation, replay, join or
 leave reversal and empty completion.
@@ -113,7 +113,7 @@ blocks. Keep preparation and outcome reads outside each measured command.
   foreign dependency, pending-event handoff, membership cap and repeated
   empty receipts. Confirm rollback before resumption and preservation of
   the previous checkpoint after withdrawal and repeated cancellation.
-- For [classification cleanup](../../../services/kernel/src/rating/README.md#cost-lifecycle-cleanup),
+- For [classification cleanup](../../../services/kernel/src/rating/docs/assessments.md#cost-lifecycle-cleanup),
   include the command event after an empty Access cleanup, outbox, relay
   and terminal no-effect. Exact replay uses the receipt only. Charge empty,
   repeated-empty and replay under the original actor and request deadline.

@@ -115,7 +115,7 @@ ordinary absence-only terminalization before terminal release. When supplied its
 terminalization also records its cancellation proof in that same transaction. The shared Accounts workflow releases
 the source checkout before consuming proof on the account anchor. Publication retains the membership and inverse.
 
-[Access consumes the transition proof](../../access/README.md#realm-transition-coordination-and-deletion-entry)
+[Access consumes the transition proof](../../access/memberships-contract.md#realm-transition-coordination-and-deletion-entry)
 only after verifying the full native receipt key, transaction and committed response. Missing or conflicting
 evidence leaves the account hold in place. Source proofs remain physical custody obligations until erasure
 producers settle them.

@@ -43,7 +43,7 @@ From a comparison, open the same work's Reviews with `reviewPlace=<Realm UUID>`.
 starts a fresh Content window without selecting an editorial Context. Preserve the place through
 search, ordering, continuation and return from writing. Show the actual publication destination by
 the writing action. Offer Global reviews of that same work even if the placed read fails. Never
-substitute Global rows or writing advice for a refused Realm read. See [ratings](../../services/kernel/src/rating/README.md#display).
+substitute Global rows or writing advice for a refused Realm read. See [ratings](../../services/kernel/src/rating/docs/figures.md#display).
 
 ### Independent reading and population comparison
 

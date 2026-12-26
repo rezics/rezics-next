@@ -16,7 +16,7 @@ A **subject** identifies a public work. An **offer** specifies an acquisition pr
 
 ## One kernel, explicit module ports and native homes
 
-All modules below are inside the existing kernel and durable runtime. A module is an authority and a versioned port, not a deployment, database service or new DBOS process. Existing writes remain one-home commands; foreign work uses named keys, owner authorization and durable effects. The following future ports/homes are **proposals**, except where explicitly described as existing. Names illustrate responsibilities, not exported signatures. The current first target/action/version/current-use Access integration and subject-discovery port remain a Root/Content/Accounts choice with Semantic participation; the [purchase contract](../services/kernel/src/commerce/README.md#subject-offer-entry) owns that boundary. Content images provide no paid-version or creator-sale-authority port.
+All modules below are inside the existing kernel and durable runtime. A module is an authority and a versioned port, not a deployment, database service or new DBOS process. Existing writes remain one-home commands; foreign work uses named keys, owner authorization and durable effects. The following future ports/homes are **proposals**, except where explicitly described as existing. Names illustrate responsibilities, not exported signatures. The current first target/action/version/current-use Access integration and subject-discovery port remain a Root/Content/Accounts choice with Semantic participation; the [purchase contract](../services/kernel/src/commerce/docs/discovery.md#subject-offer-entry) owns that boundary. Content images provide no paid-version or creator-sale-authority port.
 
 | Module / stage                                                                        | Authority and native partition owner                                                                                                                                        | Port and boundary                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -104,7 +104,7 @@ Cross-asset postings balance each asset independently; a price does not let one 
 ## Bounded work and later extraction
 
 Bound offer and entitlement operations by the named account, Subject and benefit.
-[Commerce](../services/kernel/src/commerce/README.md#privacy-lifecycle-and-cost) owns the native reads.
+[Commerce](../services/kernel/src/commerce/docs/retention.md#privacy-and-retention) owns the native reads.
 For a ledger command, cap postings and name the account keys per transaction. Read balances and
 statements through account-leading keysets or bounded time windows.
 

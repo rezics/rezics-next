@@ -56,7 +56,7 @@ it owns same-Realm matching-purpose permanent claims and current download author
 roll back the settings command with uniform 409 `media_unavailable`. No media pipeline or board
 overrides are implemented here.
 
-Content's [community presentation contract](../../content/README.md#community-presentation) owns the shared DTO.
+Content's [community presentation contract](../../content/realm-contract.md#community-presentation) owns the shared DTO.
 `GET /v1/realms/{realmId}/presentation` returns `{community: CommunityPresentation}` under ordinary
 `realm:read`. Two observations compare the same current Realm and source before disclosure. Anonymous readers of
 public Realms and authorized readers of protected Realms use the same protocol. A configured Realm carries its

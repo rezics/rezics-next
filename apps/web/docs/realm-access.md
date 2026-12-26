@@ -15,7 +15,7 @@ validates the closed `{ realms, next }` response. An avatar is null or a same-Re
 published derivatives. Rows use guarded `MediaImage` or initials, preserve empty descriptions and link to
 localized `/realms/{realmId}`. Native image metadata supplies the available presentation without per-row reads.
 
-The [native Community contract](../../../services/kernel/src/community/README.md#public-realm-discovery) owns
+The [native Community contract](../../../services/kernel/src/community/docs/discovery.md#public-realm-discovery) owns
 qualification, ranking, expiry and anonymous disclosure. Popular covers the previous 30 complete UTC days,
 Trending the previous complete UTC day. A sparse page retains its native continuation. One page request can
 be pending. The client supplies the sort and opaque cursor. A failed continuation keeps the last admitted

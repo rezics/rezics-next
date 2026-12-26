@@ -58,7 +58,7 @@ follow a Realm-hosted edition as a signed-in buyer with current publisher consen
 
 ## Offer lifecycle and target receipts
 
-The [seller revision contract](../../services/kernel/src/commerce/README.md#revision-bound-seller-changes)
+The [seller revision contract](../../services/kernel/src/commerce/docs/orders.md#revision-bound-seller-changes)
 binds `offerId`, original intent, `expectedOfferRevision` and retry key.
 Reauthorize the exact seller and target before receipt lookup. Two offers
 in the same partition with the same revised price must remain distinct.
@@ -72,7 +72,7 @@ renewed consent when terms change.
 
 ## Receipt-aware native provider refresh
 
-The [provider protocol](../../services/kernel/src/commerce/README.md#signed-ingress-refresh-and-recovery)
+The [provider protocol](../../services/kernel/src/commerce/docs/refresh.md#signed-ingress-refresh-and-recovery)
 uses native order revisions. Arrival times are metadata. Complete observation A,
 admit B and replay A. The replay must leave B’s work intact.
 

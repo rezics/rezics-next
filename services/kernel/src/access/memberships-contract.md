@@ -165,7 +165,7 @@ The standard HTTP mapping is exactly:
 ```
 
 There is no detail, failure text or owner/role/account/member/grant evidence in this response. Role
-change, revoke and [Community leave](../community/README.md#realm-ownership-continuity) preserve the 409.
+change, revoke and [Community leave](../community/docs/ownership.md#realm-ownership-continuity) preserve the 409.
 Community checks both leave acceptance and publication under the corresponding live command admission and T.
 A private role read cannot authorize leave.
 
@@ -261,7 +261,7 @@ commit or roll back together. Executor finalization also refuses a caught partia
 Replay returns the original operation and source with `replayed:true`, without
 minting a new applied proof, electing again or resetting an episode.
 
-The [registered Community participant](../community/README.md#ownership-succession) resumes pending work.
+The [registered Community participant](../community/docs/ownership.md#ownership-succession) resumes pending work.
 `readAppliedRealmErasureSuccession` is a separate transaction-bound export consumed by Community. Native
 grant cleanup checks up to 100 exact keys on its already selected subject page. A direct Realm owner interval
 at the erasure root holds the page until the Realm transaction settles. Tombstone retirement also checks the

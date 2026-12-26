@@ -101,7 +101,7 @@ catalogue entry or a copy in a private Library cannot stand in for either target
 - **Classification.** Reuse the [Concept and scheme vocabulary](../packages/definitions/catalogue/classification.yaml).
   The owner of the classified thing records the assignment and its evidence. Classifying a private copy
   leaves the shared entry unchanged.
-- **Rating.** Check that the [question](../services/kernel/src/rating/README.md#questions-votes-and-populations)
+- **Rating.** Check that the [question](../services/kernel/src/rating/docs/votes.md#questions-votes-and-populations)
   applies to the target. Preserve its scale and revision. Identify whose votes each aggregate counts.
   A release vote stays separate from the application's score.
 - **Reviews and replies.** Preserve the review's target, author and publication place. A reply addresses
@@ -366,7 +366,7 @@ The content owner assigns the identity of a work, release, document or post. A r
 presentation continues to address that identity. Each product owns its resource identities, lifecycle
 and Access actions.
 
-A [Realm](../services/kernel/src/community/README.md#realm-commands-and-reads) can host discussions,
+A [Realm](../services/kernel/src/community/docs/settings.md#realm-commands-and-reads) can host discussions,
 admit members and enforce moderation decisions from its first day. Its optional Context selects an
 editorial view of the encyclopedia. While the Realm has no Context, catalogue features stay absent.
 Selecting a Context later keeps the same Realm and discussions. A chapter can likewise cite a Subject

@@ -238,7 +238,7 @@ Their own confirmed choice and the public total answer different questions. A re
 the reader's latest choice even while the count catches up.
 
 [Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](../services/kernel/src/content/feed-delivery.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/thread-reading-contract.md#current-thread-reading-page) ·
-[Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
+[Membership and following](../services/kernel/src/community/docs/my-realms.md#realm-participation-and-following) ·
 [Moderation](areas/content.md#done-when) · [Reactions](../services/kernel/src/content/feed-publication.md#content-reaction-summaries)
 
 ## Encyclopedia

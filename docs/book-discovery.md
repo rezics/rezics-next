@@ -192,7 +192,7 @@ curated occurrences and Rating. Label a reporting window in the reader's locale.
 The [configured work cards](../apps/web/src/zones/book-feed-caption.tsx) show the ordered fact returned
 with each work. Preserve the UTC day of a listing or serial start and the recorded Gregorian completion
 day. Omit an unknown chapter count. For Top-Rated Completed, use the published [Global mean and vote
-count](../services/kernel/src/rating/README.md#question-and-public-figure-presentation) on the 0–10 display
+count](../services/kernel/src/rating/docs/figures.md#question-and-public-figure-presentation) on the 0–10 display
 scale. A zero mean is valid. Keep native vote units and the ordering score out of the caption. An incomplete
 ordered response offers a retry at the same selection. A successful empty list retains its empty state.
 
@@ -277,7 +277,7 @@ time. Keep the first release date unknown if its evidence cannot be shown. Count
 chapters in the selected stream, excluding parts and duplicates. Never treat the length of a contents
 page as the chapter count.
 
-For Top-Rated Completed use the [standard Global question](../services/kernel/src/rating/README.md#thresholds-and-privacy)
+For Top-Rated Completed use the [standard Global question](../services/kernel/src/rating/docs/figures.md#thresholds-and-privacy)
 and [Search order](../services/kernel/src/search/docs/rating-order.md#global-rating-order), restricted to
 the scored phase for this chart. Preserve the eligible prior epoch, score descending, normalized name
 and ID ties. A valid zero score is eligible. Exclude missing or stale scores. The displayed mean and
