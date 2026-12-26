@@ -143,7 +143,7 @@ The result estimates that audience's reactions, with no claim that it represents
 
 - **Exact** compares the literal output with the publisher's answer key. The key stays out of reads
   and provider input. A score can reveal a correct guess. Do not use secrets as answer keys.
-- **Rubric** runs a text judge separately on the prompt, answer and published rubric. Inspect its
+- **AI assessment** runs a text judge separately on the prompt, answer and published rubric. Inspect its
   explanation, score and consumption separately from the evaluated model.
 - **Reported metric** records a numeric observation for a specific task and its submitted answer
   in the publisher's stated units and direction. Use [Reports](#reports) for aggregate evidence. Cite the
@@ -177,16 +177,19 @@ changes in model performance.
 ## Optional execution
 
 [Report reads](../services/kernel/src/content/benchmarks/read-reports.ts) take stored observations
-and the current disclosure rules. There is no provider lookup on that path. Publishing a task
-set or contributing an answer also works without a provider. A submitted score remains attributed
-to its source even if a runner later produces the same value.
+and the current disclosure rules. There is no provider lookup on that path. Manual answers, pairs, reader judgments and per-task reported values can also work without
+providers. Evaluations by rubric require a separate text judge. Web only offers publication of a
+version with **AI assessment** when a judge can be selected. Publishing the task definition does not call the
+judge. A submitted score keeps its source even if a runner later produces the same value.
 
 For an authorized account the [model list](../services/kernel/src/benchmarks/availability.ts)
 projects the configured release, provider and output type. Version reads check release visibility.
 Run and match requests check eligibility before queueing. The [worker](../services/kernel/src/content/benchmarks/worker.ts)
 checks the live request and references. Only it calls the [execution adapter](../services/kernel/src/benchmarks/provider.ts),
-which rechecks operator permission, model selection and spending limits. Configuration and network
-replies stay inside that adapter. Only the validated result can settle the claim.
+which rechecks operator permission, model selection and spending limits. Both the list and the
+runner read [operator settings](../services/kernel/src/benchmarks/provider-config.ts). Provider
+credentials and raw network replies stay outside public responses and durable results. The HTTP
+route can load without constructing the runner. Only validated output can settle a successful claim.
 
 Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
 The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs

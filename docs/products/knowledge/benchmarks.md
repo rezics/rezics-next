@@ -11,8 +11,8 @@ is still to be confirmed.
 ## Find the method
 
 Open **Browse by type** and choose **Benchmark methods** to find a method or suite in
-the Catalogue. Check what it measures, who designed
-it, which edition a paper cites and which way the scale runs. A suite may include
+the Catalogue. Check what it measures, who designed it, which edition a paper cites
+and which way the scale runs. A suite may include
 one specific edition of another test. You can [add a missing method](wiki.md)
 with sources before anyone publishes measurements here.
 
@@ -40,8 +40,14 @@ in its original units and cite the source as precisely as possible. Include the
 table or page when available. Leave unknown details open. You can report a
 published total without providing task answers or sending anything to a model.
 
-A citation lets others check the claim. Keep your own declaration distinct from
-published evidence and from measurements made through REZICS.
+Include up to eight releases measured under the same conditions. Add the sample size
+for each release when known. A citation lets others check the claim. Keep your own
+declaration distinct from published evidence and from measurements made through REZICS.
+
+Choose **Private** to keep the report to yourself or **Public** to let others inspect it.
+Choose **Save report**. You can share a comparison link when both reports are public.
+To correct a score, open your report, choose **Withdraw report** and submit the corrected
+values. Withdrawing a report also removes it from comparisons.
 
 ## Inspect individual answers
 
@@ -60,6 +66,7 @@ and any separate judge cost before interpreting a score.
 ## Publish tasks or run a model
 
 Choose **Publish a version** to set the visibility, tasks and scoring method.
-Changing the tasks or judge requires a new version. Running a model needs separate
-provider access. Check what text would leave REZICS before running a task.
+Changing the tasks or judge requires a new version. **AI assessment** needs a configured text
+judge. Other methods can accept contributions without running a model here. Running a
+model needs separate provider access. Check what text would leave REZICS before running a task.
 Withdrawing a version cannot recall material already sent to a provider.
