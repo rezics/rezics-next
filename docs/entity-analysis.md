@@ -47,6 +47,30 @@ a database, event log or aggregate formula.
 
 ## Available readings of catalogue data
 
+### Compare two entries
+
+A film and a recording can credit the same person in different roles. An album and a concert
+can share performers without sharing a date, location or release. The [Subject comparison](../apps/web/src/features/catalogue/README.md#comparing-two-entries)
+reads both entries under the current reader and editorial Context. It keeps each statement,
+credit and source attached to its own side. A name match cannot establish identity.
+
+The [alignment operation](../packages/composition/src/analysis.ts) groups disclosed occurrences
+by a caller-supplied identity. It keeps repeated occurrences in input order. Unknown identities
+do not match one another. A shared linked target can retain two different properties. For
+scalar facts the [comparison model](../apps/web/src/features/catalogue/subject-comparison/model.ts)
+includes the property, type and relevant language, calendar, precision or unit in the key.
+A displayed difference is a reason to inspect the evidence.
+
+### Compare the contents of editions
+
+[Edition comparison](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions)
+uses the same alignment operation with Chapter Subject IDs. Each selected edition supplies its
+own window of placements. One Chapter appearing twice in an edition gives two addressable
+entries and one identity. An unmatched Chapter can have a counterpart on a later page.
+A link to text requires a [specific placement](../services/kernel/src/semantic/chapter-discovery.md).
+[Publication](../services/kernel/src/content/hosted-chapters.md) supplies the readable revision
+when one exists. Comparing indexes never requires text access.
+
 ### Compare a page of results
 
 [Search](search/README.md) supplies the admitted page. On standalone Search, **Analyze this page**
@@ -83,7 +107,8 @@ a source without changing how Search groups a shared identity.
 [Benchmarks → Reports](benchmarks.md#reports) starts from a method or model release. A
 publication can supply an aggregate score directly. This view can answer a question about two
 measurements even when no tasks, answer keys, execution logs or model endpoints are available.
-Its comparison rules belong to Benchmarks.
+The [comparison rules](benchmarks.md#comparison-rules) decide when to subtract values, flag a
+conflict or keep both measurements without computing a difference.
 
 ## Entry and ownership
 
