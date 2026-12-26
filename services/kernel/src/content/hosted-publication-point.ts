@@ -49,9 +49,7 @@ function validatePointRoutes(route: number, operation: HostedPublicationPointInp
   }
 }
 
-/** Prepare only exact point reads and changed targets. The Book store supplies
- * the snapshot-bound reader; the compatibility manifest reader is not used as
- * a publication index or copied into a point version. */
+/** Prepare exact snapshot point reads and changed targets. */
 export async function prepareHostedPublicationPoint(
   deps: HostedDependencies,
   catalogueId: string,

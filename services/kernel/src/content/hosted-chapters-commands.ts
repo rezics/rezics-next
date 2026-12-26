@@ -22,9 +22,9 @@ import { prepareHostedChapterReleases, type ReleaseEvidence } from './hosted-cha
 import { snapshot } from './reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { commitHostedDirectSelection } from './hosted-direct-selection.ts';
-import { appendHostedOrderedRootChapter, hostedOrderedReleasePlacements } from './hosted-ordered-compatibility.ts';
+import { appendHostedOrderedRootChapter, hostedOrderedReleasePlacements } from './hosted-ordered-chapters.ts';
 import { orderHostedPlacements, selectHostedRelease } from './hosted-chapters-tree.ts';
-import { hostedCatalogue, hostedRevision } from './hosted-chapters-store.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,
   type HostedCommandContext,
@@ -366,12 +366,10 @@ async function mutate(
           ? (
               await snapshot(deps, catalogueId, context, async (client) => {
                 const selected = mutation.input;
-                const revision = await hostedRevision(client, catalogueId, selected.expectedRevisionId);
-                if (revision?.kind !== 'structure') throw new ContentNotFoundError();
                 const ordered = await hostedOrderedReleasePlacements(
                   client,
                   catalogueId,
-                  revision.revision_id,
+                  selected.expectedRevisionId,
                   selected.occurrenceIds,
                 );
                 return selectHostedRelease(ordered, selected.occurrenceIds);

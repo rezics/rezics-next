@@ -1,3 +1,4 @@
+import { ContentNotFoundError } from './commands.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { OrderedHostedPlacement } from './hosted-chapters-model.ts';
 import { pageVersionedHostedPlacements, readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
@@ -19,17 +20,19 @@ export type HostedPublicationOrderedSourcePage = Readonly<{
   exhausted: boolean;
 }>;
 
-/** Compatibility revisions return null and continue through their existing readers. */
+/** Pin the explicitly requested draft even for an empty publication selection. */
 export async function resolveHostedPublicationOrderedSource(
   client: AccessClient,
   catalogueId: string,
   revisionId: string,
-): Promise<HostedPublicationOrderedSource | null> {
+): Promise<HostedPublicationOrderedSource> {
   const resolved = await resolveHostedVersionRevision(client, catalogueId, revisionId);
-  if (resolved.kind === 'missing') throw new Error('Pinned hosted source revision is missing');
-  if (resolved.kind === 'compatibility') return null;
-  if (resolved.revisionKind !== 'structure' || resolved.snapshot.generationKind !== 'draft')
-    throw new Error('Pinned hosted source is not an ordered draft snapshot');
+  if (
+    resolved.kind === 'missing' ||
+    resolved.revisionKind !== 'structure' ||
+    resolved.snapshot.generationKind !== 'draft'
+  )
+    throw new ContentNotFoundError();
   return {
     route: resolved.snapshot.route,
     catalogueId: resolved.snapshot.catalogueId,

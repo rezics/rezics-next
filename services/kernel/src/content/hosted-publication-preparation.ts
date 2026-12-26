@@ -49,7 +49,6 @@ import {
   sealHostedVersionReleaseCandidate,
 } from './hosted-version-release-candidate.ts';
 import type { HostedVersionReleaseCandidateCheckpoint } from './hosted-version-release-candidate-model.ts';
-import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 
 export type HostedPublicationPreparationDependencies = HostedDependencies & ContentCommandDependencies;
 
@@ -255,13 +254,6 @@ export function startHostedPublicationPreparation(
     input,
     context,
     async (tx, time) => {
-      const source = await resolveHostedVersionRevision(tx as AccessClient, catalogueId, input.expectedRevisionId);
-      if (
-        source.kind !== 'ordered' ||
-        source.revisionKind !== 'structure' ||
-        source.snapshot.generationKind !== 'draft'
-      )
-        throw new HostedPublicationStagingConflictError('Publication preparation requires the canonical ordered draft');
       const expiresAt = new Date(Date.parse(authoritativeTimeValue(time)) + PREPARATION_LIFETIME_MS);
       const begun = await beginHostedPublicationStaging(tx as AccessClient, actor, {
         catalogueId,

@@ -132,7 +132,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
     });
     await expect(
       resolveHostedVersionRevision(fixture.native.pool, fixture.catalogueId, originalRevisionId),
-    ).resolves.toMatchObject({ kind: 'compatibility', revisionKind: 'structure' });
+    ).resolves.toMatchObject({ kind: 'ordered', revisionKind: 'structure' });
     await expect(
       resolveHostedVersionRevision(fixture.native.pool, fixture.newOccurrenceId(), firstDraftRevisionId),
     ).resolves.toEqual({ kind: 'missing' });
@@ -180,6 +180,9 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
            VALUES ($1,$2,$3,'structure',NULL,$4,$5)`,
           [routeOf(fixture.catalogueId), fixture.catalogueId, staleRevisionId, fixture.newOccurrenceId(), new Date()],
         );
+        expect(await resolveHostedVersionRevision(tx, fixture.catalogueId, staleRevisionId)).toEqual({
+          kind: 'missing',
+        });
         await tx.query(
           `INSERT INTO content.hosted_version_revision
              (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence)

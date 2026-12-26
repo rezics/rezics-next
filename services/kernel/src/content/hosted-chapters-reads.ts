@@ -24,7 +24,7 @@ import {
 } from './hosted-book-revision-disclosure.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
-import { readHostedDraftPointSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
@@ -315,7 +315,7 @@ async function placementAt(
 ) {
   if (routeOf(occurrenceId) !== routeOf(catalogueId)) throw new InvalidHostedStructureError('Invalid occurrence');
   return snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, revisionId);
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, revisionId);
     if (!versioned) throw new ContentNotFoundError();
     return readVersionedHostedPlacement(client, versioned, occurrenceId);
   });
@@ -340,7 +340,7 @@ export async function readHostedPublicationPartPath(
   };
   checkRoute(firstPartId);
   const found = await snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, selected.view.revisionId);
     if (!versioned) throw new ContentNotFoundError();
     return collectHostedPartPath(firstPartId, (id) => {
       checkRoute(id);
@@ -367,8 +367,7 @@ export async function readHostedOccurrenceSelection(
 }
 
 /** Snapshot-bound readers for one publication point command. Each lookup names
- * only its expected immutable version and requested occurrence; compatibility
- * manifests are deliberately not expanded into an ordered candidate here. */
+ * only its expected immutable version and requested occurrence. */
 export function hostedPublicationPointSelectionReads(
   deps: HostedDependencies,
   catalogueId: string,
@@ -381,7 +380,6 @@ export function hostedPublicationPointSelectionReads(
     if (!found) {
       found = snapshot(deps, catalogueId, context, async (client) => {
         const resolved = await resolveHostedVersionRevision(client, catalogueId, revisionId);
-        if (resolved.kind === 'compatibility') throw new RevisionPreconditionError();
         if (resolved.kind === 'missing' || resolved.revisionKind !== kind) throw new ContentNotFoundError();
         const selected = await readHostedVersionSnapshot(
           client,
@@ -640,8 +638,8 @@ async function page(
   if (cursor && cursor.epoch !== selected.epoch) throw new InvalidHostedCursorError();
   const issuedAt = cursor?.issuedAt ?? deps.clock().getTime();
   const mapped = await snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
-    if (!versioned) return null;
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, selected.view.revisionId);
+    if (!versioned) throw new ContentNotFoundError();
     return pageVersionedHostedPlacements(client, versioned, {
       mode: query.mode,
       parentId: query.parentId,
@@ -651,46 +649,43 @@ async function page(
     });
   });
   if (mapped.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
-  if (mapped.value) {
-    if (
-      cursor &&
-      (cursor.origin !== mapped.value.origin ||
-        (query.mode === 'previous' ? cursor.after >= mapped.value.origin : cursor.after <= mapped.value.origin))
-    )
-      throw new InvalidHostedCursorError();
-    const disclosed = await disclosePage(
-      deps,
-      catalogueId,
-      selected.view,
-      mapped.value.placements,
-      context,
-      [mapped.anchor],
-      input,
-      selected.consents,
-    );
-    const lastAfter = mapped.value.lastAfter;
-    const nextCursor =
-      mapped.value.hasMore && lastAfter !== null
-        ? writeHostedCursor(deps, binding, {
-            revisionId: selected.view.revisionId,
-            after: lastAfter,
-            origin: mapped.value.origin,
-            issuedAt,
-            epoch: selected.epoch,
-          })
-        : null;
-    const final = await selected.finishOccurrences(disclosed.items);
-    disclosed.anchors.push(...final.anchors);
-    const { originChapter } = mapped.value;
-    const value: HostedPageView = {
-      ...selected.view,
-      items: final.items,
-      ...(originChapter === undefined ? {} : { originChapter }),
-      nextCursor,
-    };
-    return { value, anchors: disclosed.anchors };
-  }
-  throw new ContentNotFoundError();
+  if (
+    cursor &&
+    (cursor.origin !== mapped.value.origin ||
+      (query.mode === 'previous' ? cursor.after >= mapped.value.origin : cursor.after <= mapped.value.origin))
+  )
+    throw new InvalidHostedCursorError();
+  const disclosed = await disclosePage(
+    deps,
+    catalogueId,
+    selected.view,
+    mapped.value.placements,
+    context,
+    [mapped.anchor],
+    input,
+    selected.consents,
+  );
+  const lastAfter = mapped.value.lastAfter;
+  const nextCursor =
+    mapped.value.hasMore && lastAfter !== null
+      ? writeHostedCursor(deps, binding, {
+          revisionId: selected.view.revisionId,
+          after: lastAfter,
+          origin: mapped.value.origin,
+          issuedAt,
+          epoch: selected.epoch,
+        })
+      : null;
+  const final = await selected.finishOccurrences(disclosed.items);
+  disclosed.anchors.push(...final.anchors);
+  const { originChapter } = mapped.value;
+  const value: HostedPageView = {
+    ...selected.view,
+    items: final.items,
+    ...(originChapter === undefined ? {} : { originChapter }),
+    nextCursor,
+  };
+  return { value, anchors: disclosed.anchors };
 }
 
 const HOSTED_PAGE_DISCLOSURE_CONCURRENCY = 4;

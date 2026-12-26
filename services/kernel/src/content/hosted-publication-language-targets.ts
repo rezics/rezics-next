@@ -8,7 +8,7 @@ import {
 } from './hosted-chapters-attachments.ts';
 import { pageHostedLanguageBindings } from './hosted-chapter-language-store.ts';
 import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
-import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from './hosted-version-draft-write.ts';
 import { readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
 import {
   createHostedLanguageNamespace,
@@ -107,8 +107,7 @@ export async function prepareHostedPublicationLanguageTargets(
       const placements: OrderedHostedPlacement[] = [];
       const snapshots: LanguageRow[] = [];
       const source = candidates[0];
-      const version =
-        source && (await readHostedDraftPointSnapshot(tx, locator.catalogueId, source.source_revision_id));
+      const version = source && (await readHostedRevisionSnapshot(tx, locator.catalogueId, source.source_revision_id));
       for (const candidate of candidates.slice(0, 20)) {
         if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
         const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
