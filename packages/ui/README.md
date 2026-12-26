@@ -379,7 +379,7 @@ Other admitted reactions use the labelled smile-plus picker. Chips retain the te
 - `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
 - `RatingBands` displays the admitted score ranges and counts shared by Subject reviews and the standard rating examples. Supply links for filtering only where a review destination exists. The caller owns scale, population and publication checks.
 - `RatingSummary` shows the headline population and its count. Use `wholePointBands` for the standard ten-point question. Other questions retain their own histogram. Keep other populations and imported scores separate. Below threshold, show the missing votes. An empty population has no score.
-- [StarRating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars) edits a standard work vote in quarter-stars. Pass the stored integer units or `null`. The [Subject editor](../../apps/web/src/features/pages/rating-control.tsx) owns the draft, audience, Save and Clear.
+- [StarRating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars) edits a standard work vote in quarter-stars or by typing a score. Pass the stored integer units or `null` and stage changes locally. The [Subject editor](../../apps/web/src/features/pages/rating-control.tsx) owns the draft, audience, Save and Clear.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.
 
 ## Identity and disclosure

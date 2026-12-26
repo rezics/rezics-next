@@ -375,7 +375,7 @@ function RatingInputDemo({
 const inputArgs = { headline: aggregate(rezics, empty()), scale, locale: 'en' } as const;
 
 function StarRatingDemo() {
-  const [units, setUnits] = useState(17);
+  const [units, setUnits] = useState<number | null>(17);
   return (
     <StarRating
       id={useId()}
@@ -383,8 +383,7 @@ function StarRatingDemo() {
       units={units}
       locale="en"
       unrated="Not rated"
-      decrease="Decrease rating by 0.5"
-      increase="Increase rating by 0.5"
+      scaleLabel="0–10 · step 0.5"
       onChange={setUnits}
     />
   );

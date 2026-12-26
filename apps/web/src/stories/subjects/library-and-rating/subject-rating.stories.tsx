@@ -188,7 +188,7 @@ export const SaveClearZero: Story = {
     await expect(slider).toHaveAttribute('aria-valuetext', `${new Intl.NumberFormat(getLocale()).format(0.5)} / 10`);
     await userEvent.keyboard('{Home}');
     await userEvent.tab();
-    await expect(view.getByRole('button', { name: m.subject_rating_control_increase() })).toHaveFocus();
+    await expect(view.getByRole('button', { name: '0 / 10' })).toHaveFocus();
     await userEvent.tab();
     const audience = view.getByRole('combobox', { name: m.rating_visibility() });
     await expect(audience).toHaveFocus();

@@ -2908,8 +2908,9 @@ For one complete visit, the mounted controller retains only the selected current
 
 Edit the standard work rating with five stars. A quarter-star is half a point on the visible 0–10
 scale. Hover or drag to preview. Release to choose a draft, then save it with the selected audience.
-The step buttons and arrow keys move one quarter-star at a time. Keep all 21 values available,
-including zero. Clearing the answer leaves the work unrated. Custom questions retain their own scales.
+Arrow keys move one quarter-star at a time. Select the number to type a score. Enter or leaving the
+field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
+previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
 Decision: an uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer

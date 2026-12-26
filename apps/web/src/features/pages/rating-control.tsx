@@ -259,7 +259,7 @@ export function RatingControlView({
 
   const value = hideValue ? null : draft;
   const locked = pending || recovering;
-  const choose = (units: number) => {
+  const choose = (units: number | null) => {
     if (locked) return;
     setChoice(audience);
     editing.current = true;
@@ -334,8 +334,10 @@ export function RatingControlView({
               disabled={locked}
               locale={locale}
               unrated={m.subject_rating_control_unrated({}, options)}
-              decrease={m.subject_rating_control_decrease({}, options)}
-              increase={m.subject_rating_control_increase({}, options)}
+              scaleLabel={m.rating_native_scale(
+                { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
+                options,
+              )}
               onChange={choose}
             />
           </>

@@ -226,10 +226,20 @@ export const RateBook: Story = {
     const saved = (score: number) => expectRating(bookRatingText(score, getLocale()));
     await saved(8);
     const reopened = await openRating(context);
-    const two = reopened.editor.getByRole('slider');
-    two.focus();
-    await userEvent.keyboard('{Home}{ArrowRight>4/}');
-    await expect(two).toHaveAttribute('aria-valuenow', '4');
+    await userEvent.click(reopened.editor.getByRole('button', { name: '8 / 10' }));
+    const field = reopened.editor.getByRole('textbox');
+    await expect(field).toHaveFocus();
+    await userEvent.keyboard('2.25{Enter}');
+    const rounded = reopened.editor.getByRole('button', {
+      name: new Intl.NumberFormat(getLocale()).format(2.5) + ' / 10',
+    });
+    await expect(rounded).toHaveFocus();
+    await userEvent.click(rounded);
+    await userEvent.keyboard('1,8');
+    await userEvent.tab();
+    await waitFor(() => expect(reopened.editor.queryByRole('textbox')).toBeNull());
+    await expect(reopened.editor.getByRole('combobox', { name: m.rating_visibility() })).toHaveFocus();
+    await expect(reopened.editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '4');
     await expect(trigger).toHaveTextContent(bookRatingText(8, getLocale()));
     await userEvent.click(reopened.editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await waitFor(() => expect(reopened.trigger).toHaveFocus());
@@ -473,7 +483,8 @@ export const PermissionLimitedInteraction: Story = {
     await bookReady(context);
     const canvas = within(context.canvasElement);
     const { editor } = await openRating(context);
-    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_decrease() }));
+    editor.getByRole('slider').focus();
+    await userEvent.keyboard('{ArrowLeft}');
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await expect(await editor.findByText(m.subject_rating_control_error())).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -512,7 +523,8 @@ export const MemberReadbackInteraction: Story = {
     await expect(editor.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
       m.library_visibility_private(),
     );
-    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_decrease() }));
+    editor.getByRole('slider').focus();
+    await userEvent.keyboard('{ArrowLeft}');
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
     await visit(context, 'editions');

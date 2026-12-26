@@ -1,6 +1,7 @@
-import { Minus, Plus, Star } from 'lucide-react';
-import { useState, type PointerEvent } from 'react';
+import { Pencil, Star } from 'lucide-react';
+import { startTransition, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '../utils.ts';
 
 const stars = [0, 1, 2, 3, 4] as const;
@@ -12,6 +13,24 @@ function pointerUnits(event: PointerEvent<HTMLInputElement>) {
   return Math.max(0, Math.min(quarters, Math.ceil(fraction * quarters)));
 }
 
+function decimal(raw: string) {
+  const text = raw.normalize('NFKC').trim().replace(',', '.');
+  if (!/^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+function typedUnits(raw: string) {
+  const value = decimal(raw);
+  return value === null ? null : Math.max(0, Math.min(quarters, Math.round(value * 2)));
+}
+
+function selectScore(input: HTMLInputElement | null) {
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
 /** The standard work scale has 20 quarter-stars. Zero is a vote and null is unrated. */
 export function StarRating({
   id,
@@ -20,8 +39,7 @@ export function StarRating({
   disabled = false,
   locale,
   unrated,
-  decrease,
-  increase,
+  scaleLabel,
   onChange,
 }: {
   id: string;
@@ -30,17 +48,24 @@ export function StarRating({
   disabled?: boolean;
   locale: string;
   unrated: string;
-  decrease: string;
-  increase: string;
-  onChange: (units: number) => void;
+  scaleLabel: string;
+  onChange: (units: number | null) => void;
 }) {
   const [preview, setPreview] = useState<number | null>(null);
-  const shown = disabled ? units : (preview ?? units);
+  const [editing, setEditing] = useState<{ text: string; original: number | null } | null>(null);
+  const returnFocus = useRef(false);
+  const shown = disabled || editing ? units : (preview ?? units);
   const number = new Intl.NumberFormat(locale);
   const score = (value: number) => number.format(value / 2) + ' / ' + number.format(10);
   const choose = (next: number) => {
     setPreview(null);
     if (!disabled && next !== units) onChange(next);
+  };
+  const finish = (cancel: boolean, focus: boolean) => {
+    if (!editing) return;
+    if (!disabled && (cancel || typedUnits(editing.text) === null)) onChange(editing.original);
+    returnFocus.current = focus;
+    setEditing(null);
   };
   return (
     <div className="mx-auto w-full max-w-72 space-y-2 py-1" data-slot="star-rating" dir="ltr">
@@ -118,46 +143,70 @@ export function StarRating({
           onBlur={() => setPreview(null)}
         />
       </div>
-      <div className="flex items-center justify-center gap-3">
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          className="pointer-coarse:size-11"
-          aria-label={units === null ? score(0) : decrease}
-          disabled={disabled || units === 0}
-          onClick={() => choose(units === null ? 0 : units - 1)}
-        >
-          {units === null ? number.format(0) : <Minus aria-hidden />}
-        </Button>
-        <output
-          data-slot="rating-control-value"
-          htmlFor={id}
-          aria-live={preview === null ? 'polite' : 'off'}
-          className="min-w-0 basis-28 text-center font-medium tabular-nums wrap-anywhere"
-        >
-          {shown === null ? (
-            <span dir="auto" className="text-sm text-muted-foreground">
-              {unrated}
+      <div className="flex min-h-11 items-center justify-center gap-2 tabular-nums">
+        {editing && !disabled ? (
+          <>
+            <Input
+              ref={selectScore}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={label}
+              aria-describedby={id + '-hint'}
+              className="h-11 w-24 rounded-xl px-2 text-center text-2xl font-semibold md:text-2xl"
+              value={editing.text}
+              onChange={(event) => {
+                const text = event.currentTarget.value;
+                setEditing({ ...editing, text });
+                // Keep Save in sync so a click can finish the edit and save in one motion.
+                onChange(typedUnits(text));
+              }}
+              // Leave the input mounted while the dialog hands focus to the next control.
+              onBlur={() => startTransition(() => finish(false, false))}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                finish(event.key === 'Escape', true);
+              }}
+            />
+            <span id={id + '-hint'} className="text-sm text-muted-foreground">
+              {units === null
+                ? scaleLabel
+                : decimal(editing.text) === units / 2
+                  ? '/ ' + number.format(10)
+                  : '→ ' + score(units)}
             </span>
-          ) : (
-            <>
-              <strong className="text-2xl font-semibold">{number.format(shown / 2)}</strong>
-              <span className="text-sm text-muted-foreground"> / {number.format(10)}</span>
-            </>
-          )}
-        </output>
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          className="pointer-coarse:size-11"
-          aria-label={increase}
-          disabled={disabled || units === quarters}
-          onClick={() => choose((units ?? 0) + 1)}
-        >
-          <Plus aria-hidden />
-        </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            ref={(button) => {
+              if (!button || !returnFocus.current) return;
+              returnFocus.current = false;
+              button.focus({ preventScroll: true });
+            }}
+            disabled={disabled}
+            className="h-auto min-h-11 gap-2"
+            onClick={() => {
+              setPreview(null);
+              setEditing({ text: units === null ? '' : number.format(units / 2), original: units });
+            }}
+          >
+            <span data-slot="rating-control-value" dir="auto">
+              {shown === null ? (
+                unrated
+              ) : (
+                <>
+                  <strong className="text-2xl font-semibold">{number.format(shown / 2)}</strong>
+                  <span className="text-sm text-muted-foreground"> / {number.format(10)}</span>
+                </>
+              )}
+            </span>
+            <Pencil aria-hidden className="size-3.5 text-muted-foreground" />
+          </Button>
+        )}
       </div>
     </div>
   );
