@@ -5,7 +5,7 @@ import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
 
-test('Mention seeks across pages with current disclosure, filter-bound cursors and exact acknowledgement', async () => {
+test('Reply and Mention seek across pages with current disclosure, filter-bound cursors and exact acknowledgement', async () => {
   const f = await replyNoticeFixture();
   try {
     const { actor, recipient, access, grant } = f.accounts;
@@ -68,6 +68,25 @@ test('Mention seeks across pages with current disclosure, filter-bound cursors a
     ]);
     expect((await f.call(actor, 'GET', `${base}?kind=mention`)).status).toBe(404);
     expect((await read(`${base}/count`)).value).toMatchObject({ count: unrelated.length + 2, capped: false });
+
+    const replies = `${base}?selection=unread&kind=reply&limit=3`;
+    const recent = await read(replies);
+    expect(recent.value).toMatchObject({
+      selection: 'unread',
+      kind: 'reply',
+      next: expect.any(String),
+      actions: { markSeen: null },
+    });
+    const cursor = encodeURIComponent(recent.value.next);
+    expect((await read(`${base}?selection=unread&kind=mention&limit=3&cursor=${cursor}`)).status).toBe(400);
+    const earlier = await read(`${replies}&cursor=${cursor}`);
+    expect(earlier.value).toMatchObject({ next: null, actions: { markSeen: null } });
+    const items = [...recent.value.items, ...earlier.value.items];
+    expect(items.map((item) => item.actions.open.postId)).toEqual(unrelated.toReversed());
+    for (const item of items) {
+      expect(item.actions.open).toEqual({ kind: 'thread_post', threadId: replyThread.id, postId: item.postId });
+      expect(item.target.place).toMatchObject({ kind: 'realm', id: f.placeId, title: expect.any(String) });
+    }
 
     const scope = `${base}?limit=1&kind=mention`;
     const first = await read(scope);
