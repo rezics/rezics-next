@@ -58711,6 +58711,17 @@
                                 "type": "array",
                                 "uniqueItems": true
                               },
+                              "homeOnly": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
                               "id": {
                                 "anyOf": [
                                   {
@@ -60815,6 +60826,17 @@
                               "type": "array"
                             },
                             "exclude": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "homeOnly": {
                               "items": {
                                 "maxLength": 48,
                                 "minLength": 1,
@@ -63178,6 +63200,17 @@
                                 "type": "array"
                               },
                               "exclude": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "homeOnly": {
                                 "items": {
                                   "maxLength": 48,
                                   "minLength": 1,

@@ -56,6 +56,7 @@ const tuning = Type.Object(
     more: phrases,
     less: phrases,
     keep: phrases,
+    homeOnly: Type.Optional(phrases),
     allOf: Type.Optional(phrases),
     anyOf: Type.Optional(phrases),
     exclude: Type.Optional(phrases),
@@ -252,16 +253,30 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
   }
   for (const id of ['home', 'following', ...sources]) feedIds.add(id);
   const tuned = new Set<string>();
+  const recommendations = new Set([
+    'home',
+    ...(value.feedMixes ?? []).filter((mix) => mix.stream === 'home').map((mix) => mix.id),
+  ]);
+  const reserved = new Set<string>();
+  const normalized = (term: string) => term.normalize('NFKC').toLowerCase();
   for (const rule of value.feedTuning ?? []) {
     if (!feedIds.has(rule.id) || tuned.has(rule.id)) return false;
     tuned.add(rule.id);
     const caps = rule.caps?.map(({ phrase }) => phrase) ?? [];
-    if (new Set(caps.map((term) => term.normalize('NFKC').toLowerCase())).size !== caps.length) return false;
+    if (new Set(caps.map(normalized)).size !== caps.length) return false;
+    // One Home recommendation tab owns a phrase. Explicit subscriptions always keep their own selection.
+    if (rule.homeOnly?.length && !recommendations.has(rule.id)) return false;
+    for (const phrase of rule.homeOnly ?? []) {
+      const key = normalized(phrase);
+      if (reserved.has(key) || rule.exclude?.some((term) => normalized(term) === key)) return false;
+      reserved.add(key);
+    }
     if (
       [
         ...rule.more,
         ...rule.less,
         ...rule.keep,
+        ...(rule.homeOnly ?? []),
         ...(rule.pause?.phrases ?? []),
         ...(rule.allOf ?? []),
         ...(rule.anyOf ?? []),
