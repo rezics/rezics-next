@@ -14,6 +14,7 @@ export type StoryStep = StoryNode & { step: number };
 export type StoryRouteProps = {
   locale: Locale;
   currentStep: number;
+  center?: number | undefined;
   steps: readonly StoryStep[];
   revealedNodes: ReadonlyMap<string, StoryNode>;
   onRevisit: (step: number) => void;
@@ -40,6 +41,7 @@ const lane = (size: number, index: number) => (size === 1 ? 50 : index === 0 ? 2
 function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
   const { copy, currentStep, busy, onRevisit } = view;
   const current = currentStep === visit.step;
+  const centered = !current && visit.step === view.center;
   const locked = !current && (view.canRevisit === false || !visit.href);
   const label = current ? copy.current : locked ? copy.locked : copy.revisit;
   return (
@@ -51,11 +53,18 @@ function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
         '@container/visit gap-1.5 border-teal-700/40 font-medium enabled:hover:bg-teal-700/10 dark:border-teal-300/40',
         busy && 'opacity-60',
         !visit.href && 'border-dashed text-muted-foreground',
+        centered && 'border-teal-700 bg-teal-50 dark:border-teal-300 dark:bg-teal-950',
         current &&
           'border-teal-700 bg-teal-50 font-semibold text-teal-900 dark:border-teal-300 dark:bg-teal-950 dark:text-teal-100',
       )}
       aria-current={current ? 'step' : undefined}
-      aria-label={[copy.visit + ' ' + (visit.step + 1), visit.title, label, visit.ending && copy.ending]
+      aria-label={[
+        copy.visit + ' ' + (visit.step + 1),
+        visit.title,
+        label,
+        centered && copy.viewing,
+        visit.ending && copy.ending,
+      ]
         .filter(Boolean)
         .join(' · ')}
       title={label}
@@ -67,9 +76,9 @@ function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
           {String(visit.step + 1).padStart(2, '0')}
         </span>
         <bdi className="min-w-0 @max-[10rem]/visit:order-last @max-[10rem]/visit:basis-full">{visit.title}</bdi>
-        {current ? (
+        {current || centered ? (
           <span className="shrink-0 rounded-md bg-teal-700 px-1.5 py-0.5 text-xs font-medium text-white">
-            {visit.ending ? copy.ending : copy.current}
+            {centered ? copy.viewing : visit.ending ? copy.ending : copy.current}
           </span>
         ) : (
           <Check aria-hidden className="size-4 shrink-0 text-teal-700 dark:text-teal-300" />

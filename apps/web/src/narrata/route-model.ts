@@ -12,7 +12,12 @@ function positionKey({ occurrenceId, point }: Position) {
 
 /** The reader's recent confirmed visits are distinct, even where the chapter graph joins or loops.
  * Spoiler previews are advisory. They have no save capability and only resolve a requested destination. */
-export async function localRoute(source: GamebookSource, reading: Reading, copy: NarrataReaderCopy) {
+export async function localRoute(
+  source: GamebookSource,
+  reading: Reading,
+  copy: NarrataReaderCopy,
+  center = reading.step,
+) {
   const chapter = chapterReader(source, reading.preference, reading.chapter);
   const targets = new Map<string, { position: Position; visit?: Visit }>();
   const identities = new Map<string, string>();
@@ -31,7 +36,7 @@ export async function localRoute(source: GamebookSource, reading: Reading, copy:
     return id;
   }
   const stops: Stop[] = [];
-  for await (const stop of reading.timeline.path(6)) stops.push(stop);
+  for await (const stop of reading.timeline.path(6, center)) stops.push(stop);
   const rows = await Promise.all(stops.map(({ visit }) => chapter(visit.position.occurrenceId).catch(() => null)));
 
   function node(visit: Visit, body: ChapterRead, taken: readonly string[] = [], returned = false): StoryNode {
@@ -39,7 +44,8 @@ export async function localRoute(source: GamebookSource, reading: Reading, copy:
     function remember(position: Position, selection: string[]) {
       let key: string;
       try {
-        const next = advance(body.program, visit, 0, selection);
+        // A preview inherits the fork and call stack, both bounded by this synthetic parent.
+        const next = advance(body.program, visit, visit.parent, selection);
         key = keyOf(next);
         if (!targets.has(key)) targets.set(key, { position, visit: next });
       } catch {
