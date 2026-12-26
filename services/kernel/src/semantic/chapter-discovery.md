@@ -1,0 +1,59 @@
+# Chapter discovery
+
+Contents opens on the original ordered directory. Its search panel reads chapters only after the reader enters
+a title or chooses a filter. The default directory keeps its jump, neighbouring entries and eight-row reveal.
+
+## Native reads
+
+The two public reads share [closed contracts](../../../../packages/composition/src/chapter-discovery.ts).
+The [client](../../../../packages/client/src/chapter-discovery.ts) accepts the current reader and abort signal.
+Every request supplies the parent Context, an ordered language preference and a spoiler ceiling of 0, 1 or 2.
+Subject and statement permissions still apply. Never persist a private response as public navigation state.
+
+| Operation | Purpose |
+| --- | --- |
+| `POST /v1/subjects/{id}/chapters:search` | Return matching placements in directory order. The page defaults to eight entries and accepts up to twenty. |
+| `POST /v1/subjects/{id}/chapters:facets` | Return distinct disclosed choices scoped to the same chapter population. Open a selector with its own predicate omitted and the others intact. |
+| `GET /v1/subjects/chapter-kinds` | Read the public reviewed chapter type vocabulary for editors, including kinds unused by this book. |
+
+Use `scope.kind = catalogue` for the holder's direct placements and `volumes` for ordered series
+memberships followed by each member's placements. An exact return uses the holder, placement statement and,
+for a volume, the membership statement. Repeated titles, printed positions and Chapter IDs are allowed.
+`hosted` also requires `catalogueId`, `revisionId` and `sourceRevisionId`. Only approved reader links with
+a currently disclosed publication, occurrence and exact body can appear. An ambiguous placement needs an
+explicit `rezics:chapterPlacement` on the reading link. The original Web directory still includes unlinked
+occurrences. A reader link never substitutes for permission to open the text.
+
+## Match rules
+
+Combine the supplied dimensions on the same placement. Search the localized title after Unicode compatibility
+normalization and case folding. Use the ordinary printed-position jump to navigate by number.
+
+* `placementKinds` accepts any selected reviewed Concept on this particular `rezics:chapter` assertion.
+  An omitted kind carries no classification. Independently published side stories keep their work identities.
+* `filter` accepts positive `schema:keywords` predicates from the shared statement grammar. A single
+  `in` selects alternatives. Separate clauses under `and` require all of them.
+* `characters` selects any or all of the supplied Characters. Admit a direct appearance on the Chapter,
+  or a holder assertion whose own `wdt:P518` points to the Chapter. Keep scoped appearances on their
+  exact part. Check the current rank, spoiler level and canonical subject on each assertion.
+
+A missing annotation means the reader has no recorded match. Return matched IDs and their admitted labels
+without inferred cast, total counts or chapter bodies.
+
+## Bounded continuation
+
+A request walks at most four native windows, each with up to 64 placements, or 12 for published readings.
+The relation reader checks ordered membership and current adoption. Batched property and holder-part seeks
+collect at most 1,200 candidate references per window with a 256-reference property bound. An excessive
+expansion returns `unsupported_query`. Pending native coverage remains retryable.
+
+On HTTP 202, pass `next` into `cursor` for search, or the first requested facet's `cursor` for facets.
+Keep the rest of the query unchanged. The opaque checkpoint binds the viewer, subject, effective release and
+selection. It holds bounded native seek coordinates and supporting locators. Resumption rereads the
+evidence under current disclosure. A failed or expired cursor requires a fresh search.
+
+For HTTP 200 each returned facet has an independent continuation. Request that field alone with its
+original size and text, or advance multiple fields together. A combined request shares a twenty-choice
+page budget equally. Choices use canonical ID order so repeated appearances across windows yield one
+entry. The authenticated search cursor resumes at the first unreturned placement. The final page has
+`next = null`.

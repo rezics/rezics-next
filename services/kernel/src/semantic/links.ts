@@ -1688,7 +1688,7 @@ type InverseClose = {
 };
 
 /** Current selected statements, keyed across source homes and never copied from link projections. */
-async function currentRelationStatements(
+export async function currentRelationStatements(
   pool: Pool,
   entries: readonly { subject: string; property: string; statement: string }[],
   context: string,

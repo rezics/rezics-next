@@ -126,6 +126,8 @@ import { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { DefinitionImportRoutes, SubjectReadingApplication } from '../semantic/index.ts';
 import { contextRoutes } from '../semantic/http/contexts.ts';
 import { bulkRoutes } from '../semantic/http/bulk.ts';
+import { chapterDiscoveryRoutes } from '../semantic/http/chapter-discovery.ts';
+import { chapterKindRoutes } from '../semantic/http/chapter-kinds.ts';
 import { sourceRecordRoutes } from '../semantic/http/source-records.ts';
 import type { subjectRoutes } from '../semantic/http/subjects.ts';
 import { providerReviewQueueRoutes } from '../semantic/http/provider-review-queue.ts';
@@ -314,6 +316,15 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       return subjectPageFeed;
     },
   });
+  const chapters = {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    tokens,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+  };
+  chapterDiscoveryRoutes(subjects, chapters);
+  chapterKindRoutes(subjects, chapters);
   sourceRecordRoutes(subjects, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -1163,6 +1174,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof exposureRoutes> &
   ReturnType<typeof subjectPageRoutes> &
   ReturnType<typeof bulkRoutes> &
+  ReturnType<typeof chapterDiscoveryRoutes> &
+  ReturnType<typeof chapterKindRoutes> &
   ReturnType<typeof sourceRecordRoutes> &
   ReturnType<typeof profileRoutes> &
   ReturnType<typeof accessRoutes> &
