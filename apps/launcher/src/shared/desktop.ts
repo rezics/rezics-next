@@ -1,3 +1,4 @@
+import type { SteamShortcutDesktopApi } from './steam-shortcuts';
 import type { ProtectedGameDesktopApi } from './protected-game';
 import type { PlatformChoice } from './library-cloud';
 import type { CloudBridge } from './cloud';
@@ -109,6 +110,7 @@ export type DesktopApi = CreativeToolsApi &
   MinecraftContentDesktopApi &
   MinecraftFolderDesktopApi &
   LibraryImportDesktopApi &
+  SteamShortcutDesktopApi &
   VisualNovelJournalDesktopApi &
   VisualNovelCatalogDesktopApi &
   Omit<

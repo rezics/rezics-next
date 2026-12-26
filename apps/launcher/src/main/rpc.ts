@@ -9,7 +9,7 @@ import {
   type BundledPluginId,
   type LocalInstanceInput,
 } from '@rezics/launcher-contract';
-import { clipboard, dialog, shell, type BrowserWindow } from 'electron';
+import { app, clipboard, dialog, shell, type BrowserWindow } from 'electron';
 import {
   extensionsChangedChannel,
   rezicsDeviceChannel,
@@ -19,6 +19,7 @@ import {
   type Picker,
 } from '../shared/desktop';
 import { workbenchRpc } from './workbench-rpc';
+import { steamShortcutDesktop } from './steam-shortcuts';
 import { libraryImportDesktop } from './library-import';
 import { createRezicsDevice, type DeviceOptions } from './rezics-device';
 import { createRezicsShelf } from './rezics-shelf';
@@ -140,6 +141,11 @@ export function createDesktopRpc(
     device.authorize,
   );
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
+  const steam = steamShortcutDesktop(
+    core.steamShortcuts,
+    pick,
+    app.isPackaged && process.platform === 'win32' && process.arch === 'x64' ? process.execPath : undefined,
+  );
   const cloud = cloudRpc({
     core,
     overlay,
@@ -177,6 +183,7 @@ export function createDesktopRpc(
     ...device.handlers,
     ...shelf.handlers,
     ...gameImport.handlers,
+    ...steam.handlers,
     ...workbench.handlers,
     readGameLibrary: () => core.library.list(),
     listCreativeTools: () => core.creativeTools.list(),
@@ -414,6 +421,7 @@ export function createDesktopRpc(
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
       return Promise.all([
+        steam.abandonRendererRequests(),
         cloud.abandonRendererRequests(),
         packageInstalls.abandon(),
         shelf.abandonRendererRequests(),
