@@ -124,6 +124,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
           : { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
+    listManualModJobs: async () => ({ entries: [], total: 0 }),
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,

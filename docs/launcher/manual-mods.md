@@ -1,14 +1,48 @@
 # Collect missing mod files by hand
 
 Use this when a mod has to be obtained on the publisher's site or you have your own archive.
-The [headless host](../../apps/launcher/README.md#headless-launcher-host) keeps a private queue
-across restarts. It never opens a link, downloads a file, scans Downloads, signs in or uploads
-the collected files. Check the publisher and rights before obtaining a file. A matching digest
-only verifies the specific bytes in the request.
+Launcher keeps a separate copy on this device across restarts. It never scans Downloads, signs in,
+fetches the file or uploads the collected bytes. Check the publisher and licence before obtaining
+a file. Matching a checksum verifies only the bytes in the request.
 
 ## Start or resume
 
-Start from a [Thunderstore share](thunderstore.md#receive-a-shared-profile) or
+- For a [Thunderstore share](thunderstore.md#receive-a-shared-profile), open the imported local
+  game, choose **Mod profiles** and inspect the shared `.r2z` file before collecting its ZIPs.
+- For a [linked game profile](game-profiles.md#reconstruct-mods), compare mods and choose
+  **Collect missing files**. To use a JSON list offline, choose **Task Hub → Portable mod list**,
+  select the installed game and choose **Choose mod list**. Review the comparison before collecting.
+- To return later, open **Task Hub → Mod file collections**. Check the first requested ID, count
+  and collection number, then choose **Open collection**. A saved copy can change on disk. Opening
+  the collection or choosing **Recheck files** verifies the bytes again.
+
+Use **Still needed** on long lists or filter by ID, filename, release or checksum. Expand the
+checksum to inspect the expected digest and source address. **Modrinth** and **Thunderstore**
+open the listed site in your browser only when you choose them. For another source, check the
+address yourself. When no page is supplied, look for an original from your own archive.
+
+Use **Choose file** for a completed download. A different build can have the same filename.
+An incorrect size or digest leaves the request pending. For **Copy changed**, choose a fresh copy
+of the exact file. If a release was withdrawn, leave its request open until you find a trusted
+copy. Closing the picker or leaving Task Hub preserves previously verified files.
+
+## Use a verified file
+
+After every file is verified, return to **Mod profiles** and review the same share. For a
+manager that needs a file picker, choose **Export copy**, choose a new name outside Launcher
+data and away from the game, then check the ID, size, checksum and destination. **Create copy**
+rechecks the file and writes a separate copy without replacing an existing file. Open your
+game's normal mod import review to install it. A managed release may need its original source.
+Compare installed mods again after installation.
+
+Choose **Remove collection** in Task Hub to delete the private copies. Downloads, exported
+files and installed profiles remain. Keep the collection if you need the ZIPs to rebuild a
+profile. Starting the same collection after removal requires collecting the files again.
+
+## Headless host
+
+With the desktop closed, the [headless host](../../apps/launcher/README.md#headless-launcher-host)
+can use the same collections. It never opens a link. Start from a [Thunderstore share](thunderstore.md#receive-a-shared-profile) or
 [portable game profile](game-profiles.md#reconstruct-mods). Keep the returned `job` and use
 the same Launcher data directory for the remaining commands. The examples below use
 `.temp/player` from the repository root.
@@ -38,7 +72,7 @@ echo '{"action":"provide","job":"JOB","id":"Example-Team-Compass-1.2.0","file":"
   bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts
 ```
 
-## Use a verified file
+### Export from the command line
 
 For Thunderstore, feed the complete `job` directly to the profile review. For a manager that
 requires a file picker, export a single verified copy first. Choose a new absolute filename in
@@ -81,14 +115,15 @@ cancellation creates an empty queue.
 
 Call `core.manualMods.begin(requirements)` or send `{"action":"begin","requirements":[...]}`.
 Each requirement has a distinct `id`, an `algorithm` of `sha256` or `sha512`, and a lowercase
-hexadecimal `digest`. Include `size` in bytes, a suggested `filename` and a public HTTPS `page`
-when available. Keep access tokens, expiring links and personal paths out of requirements.
+hexadecimal `digest`. Include `version`, `releaseId`, `size` in bytes, a suggested `filename`
+and a public HTTPS `page` when available. Keep access tokens, expiring links and personal paths out of requirements.
 Page URLs cannot have credentials, a query or a fragment. Up to 512 files of 2 GiB each are
 accepted. Files must be regular, unlinked, complete downloads.
 
 The [core service](../../packages/launcher-core/src/manual-mod-acquisition.ts) derives the job ID
 from the requirements in ID order. Submitting the same set resumes it. A changed source ID or
-fingerprint gets a separate job. `status`, `provide`, `list`, `reviewExport`, `export` and
+fingerprint gets a separate job. `summary` counts saved files without verifying their bytes.
+`requirements` reads the validated request without returning local paths. `status`, `provide`, `list`, `reviewExport`, `export` and
 `cancel` correspond to the operations above. `files(job)` rechecks the complete set and returns
 a map of IDs to private file paths for trusted host code. Recheck the expected digest when
 consuming each file because the cache can change after this read.

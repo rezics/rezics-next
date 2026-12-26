@@ -1,0 +1,154 @@
+import type { Instance } from '@rezics/launcher-contract';
+import type { DesktopApi } from '../shared/desktop';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { manualJobPageSize, type ManualModApi, type PortableModApi } from '../shared/manual-mods';
+import { Failure, Pager, Pending, useRemote } from './actions';
+import { PortableModList } from './portable-mod-list';
+import { ManualModCollection } from './manual-mod-collection';
+
+export type CollectionApi = ManualModApi & PortableModApi & Pick<DesktopApi, 'workbenchContext'>;
+
+export function ManualModJobs({
+  api,
+  games,
+  openGame,
+  empty,
+}: {
+  empty: boolean;
+  api: CollectionApi;
+  games: Instance[];
+  openGame(instance: Instance, panel: string): void;
+}) {
+  const [portable, setPortable] = useState(false);
+  const [target, setTarget] = useState<Instance>();
+  const [offset, setOffset] = useState(0);
+  const [job, select] = useState<string>();
+  const read = useRemote(useCallback(() => api.listManualModJobs(offset), [api, offset]));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const previous = useRef<string>(undefined);
+  const buttons = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (job && job !== previous.current) back.current?.focus();
+    else if (job || read.pending) return;
+    else if (previous.current) (buttons.current.get(previous.current) ?? heading.current)?.focus();
+    previous.current = job;
+  }, [job, read.pending]);
+  if (read.error) return <Failure error={read.error} retry={read.reload} />;
+  if (!read.data) return <Pending>Reading mod file collections…</Pending>;
+  const { entries, total } = read.data;
+  const canChoose = games.some((game) => game.kind !== 'visual-novel');
+  if (!job && !canChoose && !total) return empty ? <p className="muted">No tasks yet.</p> : null;
+  return (
+    <section className="grid min-w-0 gap-2" aria-label="Mod file collections">
+      <div className="section-heading">
+        <h2 tabIndex={-1} ref={heading}>
+          Mod file collections
+        </h2>
+        {!job && canChoose && (
+          <Button size="sm" variant="outline" onClick={() => setPortable(!portable)}>
+            {portable ? 'Back to collections' : 'Portable mod list'}
+          </Button>
+        )}
+      </div>
+      {portable ? (
+        <PortableModList
+          api={api}
+          games={games}
+          collect={(job, game) => {
+            setTarget(game);
+            select(job);
+            setPortable(false);
+            read.reload();
+          }}
+        />
+      ) : job ? (
+        <>
+          <div className="actions">
+            <Button
+              size="sm"
+              ref={back}
+              variant="ghost"
+              onClick={() => {
+                select(undefined);
+                read.reload();
+              }}
+            >
+              <ArrowLeft aria-hidden="true" /> All collections
+            </Button>
+            <span className="muted">Collection {job.slice(0, 10)}</span>
+          </div>
+          {target && (
+            <div className="grid justify-items-start gap-1">
+              <p className="muted">
+                Export files for the usual import review. For managed mods, install the original release to preserve its
+                identity.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-auto max-w-full whitespace-normal wrap-anywhere"
+                onClick={() => openGame(target, target.minecraft ? 'mods' : 'workbench')}
+              >
+                Open {target.minecraft ? 'Mods' : 'Game extensions'} for <bdi>{target.name}</bdi>
+              </Button>
+            </div>
+          )}
+          <ManualModCollection
+            api={api}
+            job={job}
+            onRemoved={() => {
+              select(undefined);
+              if (offset && entries.length === 1) setOffset(offset - manualJobPageSize);
+              else read.reload();
+            }}
+          />
+        </>
+      ) : !total ? (
+        <p className="muted">
+          Start from a shared profile or compare a portable mod list to collect files on this device.
+        </p>
+      ) : (
+        <>
+          <ul className="rows min-w-0">
+            {entries.map((entry) => (
+              <li className="row-item row-content" key={entry.job}>
+                <div className="row-text">
+                  <strong>
+                    <bdi>{entry.first || 'Unreadable collection'}</bdi>
+                  </strong>
+                  <span className="muted">
+                    {entry.count > 0 && entry.saved + ' of ' + entry.count + ' saved · '}
+                    Collection {entry.job.slice(0, 10)}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  ref={(node) => {
+                    if (node) buttons.current.set(entry.job, node);
+                    else buttons.current.delete(entry.job);
+                  }}
+                  aria-label={'Open collection ' + entry.job.slice(0, 10)}
+                  onClick={() => {
+                    setTarget(undefined);
+                    select(entry.job);
+                  }}
+                >
+                  Open collection
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Pager
+            cursor={offset ? String(offset) : undefined}
+            previous={() => setOffset(offset - manualJobPageSize)}
+            next={offset + manualJobPageSize < total ? () => setOffset(offset + manualJobPageSize) : undefined}
+          />
+        </>
+      )}
+    </section>
+  );
+}

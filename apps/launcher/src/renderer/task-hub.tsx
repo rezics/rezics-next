@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { toast } from '@rezics/ui/toaster';
 import { useEffect, useState } from 'react';
+import { ManualModJobs, type CollectionApi } from './manual-mod-jobs';
 import type { DesktopApi } from '../shared/desktop';
 import {
   activeTask,
@@ -218,6 +219,7 @@ export function TaskHubPanel({
   hasPreparations,
   ...destinations
 }: Destinations & {
+  api: TaskHubApi & CollectionApi;
   hub: ReturnType<typeof useTaskHub>;
   hasPreparations: boolean;
 }) {
@@ -244,8 +246,13 @@ export function TaskHubPanel({
       {hub.snapshot && !hub.snapshot.persistent && (
         <Failure error="Could not save task history. New activity is available only until Launcher closes." />
       )}
-      {hub.snapshot && !tasks.length && !hasPreparations && <p className="muted">No tasks yet.</p>}
       {group('In progress', running)}
+      <ManualModJobs
+        api={destinations.api}
+        games={destinations.instances}
+        openGame={destinations.openGame}
+        empty={!!hub.snapshot && !tasks.length && !hasPreparations}
+      />
       {group('Recent tasks', recent)}
     </div>
   );
