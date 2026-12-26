@@ -37,6 +37,7 @@ const changes = t.Object(
     feeds: fields.feeds,
     feedMixes: fields.feedMixes,
     topicFeeds: fields.topicFeeds,
+    zoneFeeds: fields.zoneFeeds,
     searchFeeds: fields.searchFeeds,
     feedTabs: fields.feedTabs,
     bookShelfPins: fields.bookShelfPins,
@@ -86,6 +87,7 @@ function pins(settings: SidebarSettings) {
     ...saved.filter((feed) => !Object.hasOwn(feedEventsBySource, feed.id)),
     ...(settings.feedMixes ?? []),
     ...(settings.topicFeeds ?? []),
+    ...(settings.zoneFeeds ?? []),
     ...(settings.searchFeeds ?? []),
   ];
   return new Map(feeds.map((feed) => [placement(feed), feed]));
@@ -168,6 +170,8 @@ function changeSettings(current: SidebarSettings, patch: Changes) {
     }
     next.searchFeeds = upsert(current.searchFeeds ?? [], patch.searchFeeds ?? [], removed);
   }
+  if (patch.zoneFeeds?.length || current.zoneFeeds?.some(dropping))
+    next.zoneFeeds = upsert(current.zoneFeeds ?? [], patch.zoneFeeds ?? [], removed);
   if (patch.topicFeeds?.length || current.topicFeeds?.some(dropping))
     next.topicFeeds = upsert(current.topicFeeds ?? [], patch.topicFeeds ?? [], removed);
   if (patch.feedTuning?.length || next.feedTuning?.some((item) => clear.has(item.id))) {

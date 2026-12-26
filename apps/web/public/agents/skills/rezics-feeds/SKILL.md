@@ -119,12 +119,15 @@ the next page under identical caps. The preview has no private learning history.
 
 ### What a change means
 
-- `feeds`, `feedMixes`, `searchFeeds` and `topicFeeds` update **complete records by ID**. Copy an
+- `feeds`, `feedMixes`, `searchFeeds`, `zoneFeeds` and `topicFeeds` update **complete records by ID**. Copy an
   existing record, preserve its fields and change only the requested values. Use a fresh UUID for
   each new record. A named mix chooses `home` or `following`. A search stores encoded Search
   parameters only, up to 4096 characters, without a path, cursor or fragment. Use
   `URLSearchParams.sort()` to order keys, preserving the scope and repeated values. A Book topic uses one or two exact property, scheme and concept selections,
-  with their labels and any original Zone list address.
+  with their labels and any original Zone list address. A Zone list record has an ID, title,
+  pinned flag and the original Zone address (Zone ID, route, node and applicable tab group).
+  Use the exact admitted address. An empty route means the Zone home. Do not copy a page cursor
+  or the list contents into the record. The Zone still governs membership on each visit.
 - Source presets use the IDs `channels`, `books`, `authors`, `games`, `studios`, `realms`,
   `collections` and `subjects`. Choose matching events. Channels support posts and replies,
   Authors support releases, Books, Games and Studios support releases and updates, Collections
@@ -164,9 +167,11 @@ Return a single JSON object that the reader can copy.
 
 Use literal phrases in the languages the reader actually sees. Each list accepts up to eight distinct
 phrases of 1–48 characters without commas, semicolons or line breaks. `keep` cancels a matching
-demotion. `variety` asks the browser to spread out similar items. Leave item numbers, private source
+demotion. `variety` asks the browser to spread out similar items. Recipes can also include
+`allOf`, `anyOf`, `exclude`, `caps` and `weights` in the same shape as the preview rule.
+An imported recipe replaces the editable rules. Leave item numbers, private source
 names, credentials, personal history and reasoning out of the recipe.
 
 On the chosen feed, open **Tune feed → Learning and sharing → Paste shared rules**. Choose **Apply**
-to preview the replacement phrases and variety setting. A trial lasts for this session. Saving syncs
+to preview the replacement rules. A trial lasts for this session. Saving syncs
 the phrases to the private account. Only the reader decides where to save them.

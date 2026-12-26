@@ -1,162 +1,146 @@
 # Feeds
 
-Feeds helps each reader decide **what to keep seeing and how to get back to it**. A reader
-who follows thirty novelists can put five at the top of the sidebar, read all thirty authors'
-new releases together and keep a separate feed for a book club. One change to a follow can
-affect several feeds. Moving the book club to the top changes only the layout.
+**Give each reader their own REZICS.** Feeds lets readers choose what they keep seeing,
+how to read it and where to find it again. A reader can follow thirty novelists, keep their
+new releases together, and put a shorter list of favorites in the sidebar. One new follow
+can change several feeds. Moving a group changes only its placement.
 
 ## Product model
 
-A **feed** is a reusable selection. Read it as **Sources** to see the selected people, works,
-Realms or Zones. Read **Activity** to see what those sources published. A saved search can
-open directly on the matching works. Each feed offers the views its selection supports.
+A **feed** is a reusable selection. A **view** presents the result. A **section** places a
+view on a page or in the sidebar. One selection can support several views.
 
-| Choice | Owner | Example |
+| Decision | Owner | Example |
 | --- | --- | --- |
-| What do I follow? | [Follows](products/community/follows.md) | Follow a novelist once. Library manages that relationship. |
-| Which sources or results belong together? | Feeds | Select followed authors, members of a particular Collection or a live query. |
-| What do I read? | Feeds | Read new releases, discussions, or a list of matching works. One selection can have several views. |
-| Where can I return? | Feeds | Pin a source group, move a sidebar section, or put a feed first on Home. |
-| What is inside this destination? | [Zones](zones.md) | Books is a Zone. Its pages, lists and navigation belong to that Zone. |
-| Who can participate? | [Realms](products/community/realms.md) | A Realm admits participants and governs its discussions. |
+| Who or what do I follow? | [Follows](products/community/follows.md) | Follow a novelist once. Manage that relationship in My Library. |
+| Which sources or results belong together? | Feeds | Select followed authors, a Collection's members, or the results of a saved search. |
+| What do I see? | Feeds | **Sources** lists the novelists. **Activity** shows releases. A live query opens its matching results directly. |
+| Where can I get back to it? | Feeds | Pin a group, move a section or put a feed first on Home. |
+| What belongs on the destination page? | [Zones](zones.md) | Books is a Zone. Its owner chooses the routes, lists, fixed sections and places where readers can make choices. |
+| Who can participate? | [Realms](products/community/realms.md) | A Realm admits participants and governs discussions. |
+
+Search defines a query. A Collection groups selected objects. A feed can reuse either one.
+Saving the feed preserves the selection and reads current results on each visit. Following,
+joining, collecting, rating and changing a feed are independent decisions.
 
 ### Sidebar source groups
 
-**Customize sidebar** belongs to Feeds. A group such as Realms or Authors shows a compact
-Sources view. Its heading opens Activity when available. Expand the group to open a source
-directly. The last link opens the complete list for **that selection**, even if there is
-only one shortcut. A link to a search or a named Home feed can stand alone.
+**Customize sidebar** belongs to Feeds. A group like Realms or Authors is a compact Sources
+view. Expand it to visit an individual source. Its last link opens the complete list for that
+selection. If the selection offers Activity, the group title opens it. A search or a named
+Home feed can stand alone as a link.
 
-| Reader | Zone group | Where the reader goes |
+| Reader | Zone group | Last link |
 | --- | --- | --- |
-| Visitor | Fixed site selection, starting with the Zone directory, Realm directory and Books | Enter a Zone directly. There is no personal directory link. |
-| Signed in | Followed Zones, in the reader's chosen order | Enter a Zone or open **All Zones** in Library to manage the complete private list. |
-| Reader of a saved Zone selection | A separately pinned feed | Reopen the selected list within the Zone's current access and scope. |
+| Guest | The site's fixed selection, starting with the Zone directory, the Realm directory and Books. All three are Zones. | None |
+| Signed in | **Followed Zones**, in the reader's chosen order | **All Zones** opens that reader's complete list in My Library. |
 
-The Zone group supplies Sources. Each Zone owns its own content. A reader can also save an
-individual selection as a feed. Opening the Zone group never merges every followed Zone's pages.
-For Realms, the activity view reads discussions and **All Realms** opens the followed Realms.
-An empty, hidden or unavailable private source never selects a public alternative.
+Opening a Zone takes the reader to its pages. To follow a particular list inside it, save the
+selection as a feed where offered. The Zone group itself has no combined activity stream.
+**All Realms** likewise opens followed Realms. A missing private source stays unavailable.
+An empty account never inherits the guest list.
 
-Arrange the groups from Feeds, the desktop rail or the phone menu. Stars, order, visibility,
-collapsed state and preview length affect presentation. Changing a pin preserves the saved feed,
-its independent Home tab and the underlying follows. [The shared shell](../apps/web/src/shell/README.md#global-sidebar)
-renders the layout. [Library](../apps/web/src/library/following-kind-navigation/README.md) handles
-the complete follow directories. [Native feed delivery](../services/kernel/src/content/feed-delivery.md)
-owns Home and Following requests, cursors and disclosure.
+Arrange groups from Feeds, the desktop rail or the phone menu. Stars, order, visibility,
+collapsed state and preview length affect presentation. Unpinning leaves the feed, its Home
+tab and underlying follows intact. [Shell](../apps/web/src/shell/README.md#global-sidebar)
+renders the layout. [My Library](../apps/web/src/library/following-kind-navigation/README.md)
+handles the complete follow directories and the reader's own shelves.
 
 ## Choosing a feed on Home
 
-REZICS Feeds gives one reader several ways to use the same account. Someone following an animation
-studio can open **Following** for the studio's posts, pin **Book updates** for their reading group and
-keep a separate Home tab for topics outside animation. Follow relationships, ratings and Library
-entries remain account-wide. A preference about an animation post never changes the rating of the work.
+**For You** combines new discoveries and activity from follows. Signed-in Home uses the
+Search population available to the reader. With catalogue access alone, discoveries come
+from Books, Series and Editions. **Following** reads only the follow inbox. Type and Realm
+selections narrow the native request. Open a source directly for older activity.
 
-On signed-in Home, **For You** starts from the mixed Home stream. **Following** uses the Following
-inbox exclusively. In **Edit Home tabs**, add personal feeds, hide or reorder tabs, put any feed first
-to make it the default, or restore the original tabs. A new visit uses the default. A return to a
-reading uses its own selection. The two built-ins remain available in the editor when hidden.
-A sidebar pin and a Home tab are independent. A source feed opens its existing timeline with its
-Sources directory. A named Home feed uses the same authorized stream as its parent, with its own
-preferences. Open **Feeds** to find saved feeds outside the tab strip.
+Use **Edit Home tabs** to add, hide or reorder feeds. The first tab opens on a fresh visit.
+Returning from a work restores the reading you left. Hidden built-ins remain available in
+the editor. **Save as new feed** keeps a separate set of rules on the same base stream.
+A named feed has its own tab, independent of any sidebar pin.
 
 ### Book interests and topic feeds
 
-Signed-in readers can **Choose book interests** in Books, Feeds or a configured Book Zone.
-Books and Feeds offer a Concept picker. Choose the scheme when several are available and add
-the Concept as a tag or genre. A Zone offers the terms disclosed for its current list.
-The account keeps up to 16 explicit choices, newest first. Changes affect suggestions across
-these surfaces. Editing interests leaves saved feeds intact. There is no click history or
-learning input to this selection.
+Open **Books** to discover works, see updates, browse the catalogue, resume a chapter or
+open your shelf. The Zone can suggest topics on a first visit. Signed-in readers can choose
+up to 16 interests, hide suggestions, restore them, or try another selection. Genres and tags
+remain distinct. [Books discovery](book-discovery.md#visiting-the-books-zone) owns the
+selection of up to three live shelves.
 
-**Books for you** presents up to three available shelves. The built-in Books Zone selects current catalogue facets and can offer the complete or top-rated list. A configured Zone uses its admitted lists.
-**Other interests** moves to the next pair. [The planner](../apps/web/src/feeds/topics.ts)
-takes up to five works from each first page, skips exhausted empty results and groups
-substantially overlapping previews under a choice of topics. Select a topic to change
-its covers, full list link and save action together. A failed query retains a recovery
-state. A sparse page with a continuation remains reachable.
+Save a topic or exact catalogue search to return to it. A sidebar link, a Home tab and a
+**pin on Books** are three independent choices. Two Books pins leave space for exploration.
+An unavailable pin can still be removed from the interest editor. Unpinning preserves the
+saved feed. An authored Zone list stays with its original Zone, route, list, tab and filters.
+Losing that selection never silently broadens the search.
 
-- Books queries the current Search catalogue for `schema:Book` and the exact Concept predicates.
-  Each result set keeps its source order. **See all** opens the same condition in Search.
-- A [Zone](../apps/web/src/zones/book-interests.tsx) offers suggestions after one admitted
-  Book list on the unfiltered first page. Prefer the list with the most recently selected
-  matching interest. Page order breaks ties. Only a paged list or a preview with a confirmed
-  continuation qualifies. The current classification menu supplies the matching identities
-  and names. A reader can also save one or two filters directly from a filtered list without
-  changing their account-wide interests.
-- [The reader](../apps/web/src/feeds/topic-read.ts) reopens the configured Zone, route, list
-  and tab with those filters. It checks the admitted plan and page before displaying works.
-  A suggestion also checks the host Zone revision. A saved feed follows the current revision.
-  When the saved route is now an alias, the Zone must still admit that spelling. Links use
-  the returned primary route. A missing list, failed refinement or loss of access never
-  triggers a Global lookup.
+### Save a Zone list
 
-**Save as new feed** keeps the live query and a private title. Choose a Home tab and a sidebar
-pin independently. Reopening a feed reads current books and paginates in source order.
-**Edit feed** can rename, pin or delete it even when the source fails. A deleted feed loses
-its tab and pin. Account preferences keep the selected identifiers and short display labels.
-The source sees only the requested conditions, never the feed title, the private feed ID or
-the rest of the interest list. The topic feed URL carries only its ID. Opening or sharing
-the full list uses an ordinary Search or Zone URL containing the chosen filters.
+Open the list inside its Zone and choose **Save list as feed**. This follows the list the
+Zone owner maintains, including the original route and active tab. The Zone supplies its
+current contents and order. The reader can rename, pin or remove the selection even if the
+Zone later withdraws the list. Saving a list and following the entire Zone are independent.
 
 ### Give a direction
 
-Open **Tune feed** on Home or a personal timeline. From a Home item's menu, **See less like this**
-starts a draft with its content type. Edit the phrase to narrow the request to a topic. For example,
-someone who still likes animation might ask for less news about a series while keeping interviews
-with its artists.
+In **Tune feed**, describe your interests or edit a rule directly. From an item, open
+**Why this item?** to see the source and matching signals. Choose a phrase to adjust.
+For example, a reader might want more architecture and music, at most 20% animation,
+and an exception for behind-the-scenes interviews.
 
-- Try **More architecture, less anime, keep production, mix it up** with **Use keywords**. The
-  [local parser](../apps/web/src/feeds/tuning.ts) recognizes explicit directions and literal phrases.
-  Inspect, adjust or clear the result. Phrases match normalized, case-insensitive substrings of the title,
-  excerpt, or displayed kind. Personal activity also includes the current source title. Keep removes a
-  matching demotion. More promotes a match. If both directions apply, Less wins unless Keep applies.
-  Put a phrase in **Less until midnight** for a break that ends at the next local midnight. Saving
-  syncs that instant across devices. The phrase stops affecting rank then, even if the expired rule
-  remains stored until the next edit. It never changes your permanent choices.
-- For a more nuanced request, use [your own AI](../apps/web/src/feeds/model-assist.md). A browser
-  model or a model in another app can judge the meaning of individual items and propose rules.
-  The review includes up to 20 items from one batch. The exact order is temporary and applies only
-  to that selection. Editing phrases discards the proposed order. Later batches use the edited rules.
-  A local agent can also [read Home or Following](../examples/agents/README.md#curate-a-feed-with-your-own-model)
-  using the existing CLI or MCP host, without giving the model account credentials.
-- **Mix topics and sources** reduces repeated titles and source groups. **Try for this session**
-  changes only this feed in this browser session. Undo the trial to recover the stored rules. **Save**
-  syncs the editable rules and learning choice through private account preferences. On For You,
-  Following or a named variant, **Save as new feed** stores a separate tab. The original stays intact.
-  Use the pin beside its name in **Feeds** to put it in the sidebar too.
-  A new tab copies the base stream and tuning. Current list filters and cursors remain reading controls.
-- Under **Learning and sharing**, copy a rule set into another feed, share it with someone else,
-  or import a [recipe from your own agent](../apps/web/public/agents/skills/rezics-feeds/SKILL.md#suggest-reusable-rules).
-  Check the phrases for private information first. Importing produces an editable preview. No follows,
-  private collections, grants, model prompts, temporary breaks, item IDs or learned interests travel with the recipe.
+| Control | Effect |
+| --- | --- |
+| More of, Less of | Promote or demote matching items within each result batch. |
+| Less until midnight | Apply a temporary demotion until the next local midnight. Saving shares the expiry instant across devices. |
+| Exceptions | Cancel the matching demotion. Exclusions and percentage limits still apply. |
+| Include all, Include at least one, Never show | Require every AND term and at least one supplied OR term. An exclusion always wins. |
+| Maximum share | Limit up to four phrases independently. Each limit is 5–95% in steps of five. |
+| Mix topics and sources | Reduce repetition of titles and source groups. |
+| Scoring formula | Set a whole weight from 0 to 100 on each named signal. Inspect the resulting scores before applying. |
+
+**Try for this session** applies a reversible change. **Save** syncs editable rules to the
+account. **Learning and sharing** lets readers copy or import the rules as an editable
+recipe. Review the phrases before sharing. A recipe excludes private source selections,
+account IDs, learning history, temporary breaks, item order, prompts and credentials.
 
 ### How ranking works today
 
-The browser works on the existing, admitted responses. It suppresses duplicates first, then orders
-items **within each batch**. Earlier and later batches do not trade places. A rule cannot add an
-item, remove an item, change disclosure, or refill a sparse page. Less moves a match later. Explicit
-date or title sorting takes precedence until Default is selected or tuning is applied again.
-If every item is about the same subject, sorting cannot supply another subject. Switch sources or
-change the native selection. A topic phrase alone cannot retrieve unseen catalogue items.
+1. Signed-in Home can use up to eight explicit positive phrases for a focused selection
+   alongside other discoveries. Following and source feeds keep their selected sources.
+   A saved Search or Zone query keeps its own predicates and order.
+2. On a tunable feed, match normalized, case-insensitive phrases against the disclosed title,
+   kind and excerpt. Personal activity also includes the source title. Apply the required
+   and excluded phrases before scoring.
+3. Score the current batch. The [shared calculation](../packages/client/src/feed-tuning.ts)
+   combines original position, positive matches and learned affinity, then subtracts
+   demotion and repetition. An explicit sort overrides scoring. A model can reorder only
+   the exact items reviewed. All orders respect the hard filters and limits.
+4. Apply each percentage to the first items, then to every 20 consecutive visible items
+   across pages. At 20%, the first matching item can appear in fifth place. At most four
+   can appear in any 20. If too few other items qualify, show fewer results and offer
+   the next available page or a change of rules.
 
-Learning starts off. With **Only this feed**, opening an item contributes only to that feed.
-**Across feeds that opt in** uses a separate shared history for participating feeds. Only the primary
-link contributes. The browser counts a small number of title terms and source groups, retaining at
-most 96 counters per history during the current signed-in session. Explicit more and less directions
-outweigh learned interest. Clear a history in the same panel. Reloading or changing reader ends the
-session. No click stream goes to a recommendation service. No automatic model calls occur.
+Learning starts off. **Only this feed** keeps separate counts. **Across feeds that opt in**
+shares counts among those feeds. Opening a primary link contributes title terms and source
+groups. Each history has at most 96 counters. Clear it in the panel. Reloading or changing
+reader ends the session. Learned signals stay in the browser.
+
+Use [your own AI](../apps/web/src/feeds/model-assist.md) for requests that depend on
+meaning. A browser model or a model in another app can review up to 20 chosen summaries.
+Inspect the result before applying. REZICS runs no model automatically.
+
+### Configure with an agent
+
+The [Feeds skill](../apps/web/public/agents/skills/rezics-feeds/SKILL.md) describes the same
+controls for CLI and MCP. Read the current configuration and its version, preview a change,
+then save against that version. A stale version requires a fresh review. The owner write
+is confirmed by reading back the stored result. A ranking preview can operate on supplied
+rows without account access. [Agent examples](../examples/agents/README.md#curate-a-feed-with-your-own-model)
+show the inputs and the access each operation needs.
 
 ## Personal feeds
 
-Open **Feeds** in the sidebar or from Library → Following. Choose a preset to read recent activity,
-switch to Sources to inspect the selection, or pin a feed to keep its sources in the sidebar.
-Open the title for activity. Expand the arrow for a bounded preview of Sources and the complete directory.
-
-Follow records who or what a reader follows. A feed selects sources and the activity to read from them.
-The same Subject can supply several feeds. For example, a reader can see a publisher's posts in Channels
-and see its game releases separately, without following every game in advance. Each activity links to its
-own destination. A reader can open a reply at the exact post or resume a chapter at its released occurrence.
+Choose a preset in **Feeds**. Inspect **Sources**, read **Activity**, or duplicate and
+edit the selection. Each selected source must supply at least one selected activity.
+Deleting a feed preserves follows and Collection membership.
 
 | Preset | Activity |
 | --- | --- |
@@ -169,11 +153,6 @@ own destination. A reader can open a reply at the exact post or resume a chapter
 | Collections | The current change time of a followed curated Collection. Dynamic membership supplies no such timestamp. |
 | Subjects | Discussions associated with a followed Subject, including selected Realm discussions. |
 
-Choose **New feed** or duplicate an existing feed. Select sources and activities, name it and save.
-Each selected source has to supply at least one selected activity. Channels starts pinned. Edited presets
-can be restored. Deleting a custom feed leaves its follows, Collections and their members alone.
-Changing a feed never subscribes the reader to a new object or grants access to it.
-
 ### Select particular authors
 
 Duplicate Book updates, add Authors under Sources, then select only Authors under **Use collection members**.
@@ -185,73 +164,22 @@ A missing or inaccessible Collection never widens that selection to everyone the
 
 ### Reading and saving
 
-The [definition](../apps/web/src/feeds/model.ts) stores selectors and a pin. The private
-[account preferences](../services/kernel/src/access/README.md#viewer-preferences) store up to 32
-source feeds, edited presets, named Home variants, saved searches and Book topic feeds together. The compare-and-save operation preserves concurrent sidebar
-edits and unrelated account preferences. Personal feed URLs contain only the preset name or a private
-feed UUID and an optional `?view=sources`. An address selects a definition from the current viewer's
-own settings. Activity uses the shared Continuous scrolling or Pagination preference. Changing it in
-another tab preserves the order and the batch containing the visible reading position. Prefer a
-focused row while it is on screen. Switching modes keeps the current read and its original timestamp.
-Retry a failed continuation in the selected mode. A refused read stays refused until a fresh read
-succeeds.
+**Save as feed** stores a live Search query with its current conditions, languages and sort.
+A new read starts from current results. An unsupported query or withdrawn source stays
+unavailable until the reader changes the selection or the source becomes available again.
+[Account preferences](../services/kernel/src/access/README.md#viewer-preferences) hold up to
+32 saved definitions across edited presets, custom source feeds, named Home mixes, Zone lists,
+topic feeds and saved searches. The account also holds placement and rules. A private link uses
+a preset name or feed ID. It grants no access to someone else's configuration.
 
-Sources is a directory with its own page controls. Switching tabs replaces the query and preserves
-the order and both reading positions. Number pages by successful forward steps from the beginning.
-Readers can return to the beginning, revisit recent positions or advance to the next available page.
-Keep source cursors, events, page numbers and account identities out of the URL and browser history.
+New arrivals show a notice. Keep the current list and scroll position until the reader
+asks to refresh. **Back to my place** returns to the previous reading, including after
+a reload in the same tab when local storage and the native addresses remain available.
+Continuous scrolling keeps a bounded window. Scrolling back rereads older pages. Pagination
+and keyboard controls offer the same return path. A revoked item cannot reappear from a
+cached copy. Expired positions offer a fresh start.
 
-On a normal in-app return, reread the bounded group that supplied the opened link. A viewport across
-a group boundary can also recover the adjacent group. Restore the surviving link and its viewport
-position only while the reader has not moved focus or scrolled. Keep one visit per router in memory,
-scoped to the history entry, definition, locale and reader admission. Keep only positions, order and
-opener identity for return. Discard private rows on exit.
-
-The [reader](../apps/web/src/feeds/read.ts) combines bounded current source pages. Channels advances actor
-and organization cursors independently. Other feeds use the narrowest common Follow target type and a
-separate Collection member cursor when selected. One activity read considers up to eight follows, or four
-when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
-sidebar or Sources view reads up to twelve candidates per population without loading activity.
-A sparse read can advance over two additional empty pages. Refresh rereads the current selection.
-On a transport error while moving, keep the displayed selection and offer retry. A withdrawn
-population during continuation retires earlier private results. An initial read can still show
-an independently admitted population with a partial result notice. Expired cursors offer a fresh start.
-
-Activity starts newest first. Newest, Oldest and Title apply within each page or batch. Later
-sources may contribute newer releases. In continuous mode, advance on downward travel near the
-end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
-repeated results. Keep up to four batches and eight earlier positions per trail. A release found
-through multiple sources keeps its first position and distinct paths while those batches are
-present. Retiring the original batch cannot move an overlapping copy down the timeline.
-
-The timeline combines recent observations and does not provide a complete event archive.
-Authored and discussion reads request five rows per selected list.
-Released work evidence uses the current public catalogue, bounded inverse links, exact day precision
-and [Hosted chapter selection](../services/kernel/src/content/hosted-catalogue-subject.md). An edit
-timestamp cannot stand in for a release date. Distinguish Following from selected Collection membership.
-Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
-An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
-A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
-
-### Reading Book updates
-
-Follow a book to see its direct editions, or a series to see its direct volumes. A single edition
-stays on that edition. A book selected through a Collection follows the same rule. The chapter link
-names the volume or publication when it differs from the source and shows the body language when
-known. It opens the exact publication, occurrence, language and body revision with its digest.
-The timestamp is the occurrence's first release. The reader checks access again on open.
-
-With Updates selected, each activity read takes one page of up to two current direct relationships
-per book. Check the source itself once and each child on its own page. For each target, ask for up to
-two public catalogues and the latest eligible chapter that Content found in each. Use **Load more** or
-the next numbered page to continue, including after a page with no eligible chapters. Finish the
-remaining catalogues for those targets before moving to the next relationships. Other Follow or
-Collection populations can advance independently. Sources and sidebar shortcuts do no chapter reads.
-
-Keep the original source page and relationship position with unfinished catalogue cursors in the
-private reading position. Reread both selections before using those cursors. An expired or repeated
-cursor, a missing source or a lost association with a pending publication requires a fresh start.
-A temporary failure while advancing leaves the last batch in place for retry. Refresh and return
-reread current evidence. A publication without a disclosed chapter supplies no substitute text.
-The [Book updates story](../apps/web/src/stories/library/following/book-updates.stories.tsx)
-follows four volumes, including a later publication of the third volume.
+[Web reading](../apps/web/src/features/feed/home.md#new-items-and-return) owns local
+storage and movement. [Source activity](../apps/web/src/feeds/README.md) owns the source
+and chapter readers. [Native feed delivery](../services/kernel/src/content/feed-delivery.md)
+owns the Home and Following request, work limits and final disclosure.

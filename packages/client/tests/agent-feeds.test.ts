@@ -354,3 +354,31 @@ test('a command receipt cannot confirm a superseded layout', async () => {
   ).rejects.toThrow('changed');
   expect(sent.map((request) => request.method)).toEqual(['GET', 'PATCH', 'GET']);
 });
+
+test('a Zone list can be pinned and removed independently of the followed Zones group', async () => {
+  const zone = { id: crypto.randomUUID(), route: 'releases', node: 'new-games' };
+  const list = { id: crypto.randomUUID(), title: 'Recent games', pinned: true, zone };
+  const feedTabs = ['home', list.id];
+  const current = { ...defaultSidebar, zoneFeeds: [list], feedTabs };
+  const { agent } = host([preferences(current), preferences(current), preferences(current)], {
+    ...account,
+    access: 'draft',
+  });
+  expect(await agent.call('feed_configuration_read', {})).toMatchObject({ configuration: { zoneFeeds: [list] } });
+  expect(
+    await agent.call('feed_configuration_preview', {
+      expectedVersion: 5,
+      changes: {
+        zoneFeeds: [{ ...list, pinned: false }],
+      },
+    }),
+  ).toMatchObject({ proposed: { zoneFeeds: [{ ...list, pinned: false }] } });
+  expect(
+    await agent.call('feed_configuration_preview', {
+      expectedVersion: 5,
+      changes: {
+        removeFeeds: [list.id],
+      },
+    }),
+  ).toMatchObject({ proposed: { zoneFeeds: [], feedTabs: ['home'] } });
+});
