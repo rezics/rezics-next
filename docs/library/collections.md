@@ -83,7 +83,7 @@ The first authorized write that materializes the Collection changes logical revi
 atomically with native resource grants and the account fence. Denied writes leave no storage.
 Opaque references support discovery. Every read still requires native authorization.
 
-The [owner query plan](owner-queries.md#native-candidate-support-and-complete-observations) uses
+The [owner query plan](owner-observations.md#native-candidate-support-and-complete-observations) uses
 one private candidate and support directory across built-ins and eligible owner queries.
 It helps locate candidates. Keep exact facts with their native owners and avoid membership caches
 per built-in. Missing support coverage yields preparation or readiness, never a false empty page.

@@ -754,7 +754,7 @@ store, restore an Actor, substitute generic Source locators for admission or mod
 
 One ordered owner step admits quota 1..99 and quota+1 <= budget <= 100, within the supplied candidateKeys
 reservation. Every raw key, duplicate, reject, lookahead and reread is charged; unused lookahead never advances
-coveredThrough. All [filtered-list budgets](../../../../docs/filtered-lists.md#cost) still apply: direct
+coveredThrough. All [filtered-list budgets](../../../../docs/search/filtered-list-cost.md#cost) still apply: direct
 `min(600,6s+3)` candidates and at most three refill rounds, ready `2s+2`, composed 16 reads/128 total slots, with
 their independent work axes. The returned receipt settles the actual supplied root once. Native Source
 availability and Library's missing admitted preparation fields/ports remain explicit integration dependencies.
@@ -2138,7 +2138,7 @@ source key equality, copy completeness, late-write pruning or erasure. No name/U
   state, current source and disclosure dependencies, summaries, preparation frontier/result writes when needed.
 - Bound: derive page work for filter + source + order, then aggregate the composed page (16 distinct reads,
   128 total output slots). Each page/step supplies the internal cost object and harness evidence specified by
-  [Filtered lists](../../../../docs/filtered-lists.md#cost). Otherwise use admitted bounded preparation or reject
+  [Filtered lists](../../../../docs/search/filtered-list-cost.md#cost). Otherwise use admitted bounded preparation or reject
   before enumeration. No raw candidate256 or fixed-home sweep requirement is carried forward.
 - Decision: execute compatible installed Book TypeLists through one native page request. Share the request's
   authority and immutable publication inputs across the lists. Read each current Subject and summary key once per

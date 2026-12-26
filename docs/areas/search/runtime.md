@@ -163,7 +163,7 @@ from the same revision established a result for registration, removal or acknowl
 
 ## Measure the work
 
-Use [current budgets](../../filtered-lists.md#budgets) at 64, 512 and 4,096. At fixed output
+Use [current budgets](../../search/filtered-list-cost.md#budgets) at 64, 512 and 4,096. At fixed output
 size vary population, matching rows, sparse gaps, duplicates, history, aliases, owner pools,
 depth and privacy traffic independently. Include 4,096 actual originals in one group.
 Exercise direct and prepared public and owner reads plus an aggregate page with 16 distinct

@@ -265,7 +265,7 @@ revision ETags and `If-Match`; missing/malformed or `*` is 400, stale is 412. Re
 its original status/body/ETag only after current actor/action admission; conflicting idempotency payload is 422. CAS, grants, receipt and outbox commit together in the existing command partition. [Zones](../zones.md).
 
 These are existing ceilings, not new Source discriminants or an executable counter ABI. The latest
-[filtered-list budgets](../filtered-lists.md#budgets) supersede universal raw-256/final-replay prescriptions;
+[filtered-list budgets](../search/filtered-list-cost.md#budgets) supersede universal raw-256/final-replay prescriptions;
 unrelated native raw batch, string, byte and cursor limits remain independently binding.
 
 | Boundary                                            | Existing bound to preserve                                                                                                                                                                                                                                                                                                   |

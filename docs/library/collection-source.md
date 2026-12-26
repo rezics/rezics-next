@@ -213,7 +213,7 @@ this does not promise a simultaneous cross-owner snapshot at network delivery.
 
 ## Scoped subject-search integration
 
-[Owner consumer requirements](owner-queries.md#scoped-subject-search-consumption-required-runtime-pending)
+[Owner consumer requirements](owner-search.md#scoped-subject-search-consumption-required-runtime-pending)
 adopt Library/Collection conditions in existing `subject.search`, without another source or interpreter.
 The sole [Search conditions](../search/conditions.md) authority covers universal mixed-kind requests; existing
 `subjects:search` is its first producer. Integrate actual delivered shared grammar and source producers. Manual membership is eligible canonical occurrence EXISTS, including subjects
@@ -356,7 +356,7 @@ erasure remains composed through Accounts 27af; this operation does not grant an
   Collection/source and original/terminal Access, complete disclosure dependencies, summaries and control/epoch reads.
 - Bound: per-plan candidates/keys, native points, examined/removed rows, buffers, statements/connections, bytes,
   backend engine work and output slots. Compose within 16 reads and 128 TOTAL output slots. Each page/step supplies
-  the internal cost object and separate shared harness evidence defined in [Filtered lists](../filtered-lists.md#cost).
+  the internal cost object and separate shared harness evidence defined in [Filtered lists](../search/filtered-list-cost.md#cost).
   Owner-native specifications must bind actual counters; no executable counter ABI is invented here.
 - Growth check: real API/native first/deep/sparse pages at three geometric scales, all owner pools, unrelated
   history/population and alias/duplicate axes. Performance supplies numeric allowances and captures; old 256-proof

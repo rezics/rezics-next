@@ -77,6 +77,16 @@
       "bytes": 40000
     },
     {
+      "path": "docs/economy/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/knowledge/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
       "path": "docs/catalogue/**/*.md",
       "kind": "file",
       "bytes": 40000

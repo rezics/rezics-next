@@ -267,7 +267,7 @@ executed or modified. The API acceptance gaps report supplies evidence; adopted 
 - Bound: fixed named subjects and three curated controls; each family executes only explicit finite setup calls.
   Native errors propagate. Provider, metadata, Auth, setup and worker work are separate from measured requests;
   none is hidden as a free query counter. No automatic retry or raw SQL fallback exists.
-- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/filtered-lists.md#three-scale-checks)
+- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/search/filtered-list-cost.md#three-scale-checks)
   and their counted-unit harness. This population acceptance claims neither composed numeric cost nor completion
   of the unbound owner suites or parent capabilities.
 

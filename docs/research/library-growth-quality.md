@@ -52,7 +52,7 @@ distinguishes implemented registration from complete cleanup. Neither inventory 
 
 ## Three scales, populations and physical ceilings
 
-The [filtered-list growth contract](../filtered-lists.md#three-scale-checks) says:
+The [filtered-list growth contract](../search/filtered-list-cost.md#three-scale-checks) says:
 “Use three geometric scales, **64, 512 and 4,096** (ratio 8; 4,096 is the growth harness cap).”
 It also requires: “Keep the page's own neighbourhood fixed and write one check per axis”.
 These are the owning filtering scales. Other existing Library suites have their own admitted geometric scales;
@@ -79,7 +79,7 @@ derived-state readiness, seeding writes and operation-induced history. A scale l
 
 Paths beginning `test/` in this report are relative to `services/kernel/`.
 
-The physical filtering ceilings are owned by [filtered lists, Budgets](../filtered-lists.md#budgets):
+The physical filtering ceilings are owned by [filtered lists, Budgets](../search/filtered-list-cost.md#budgets):
 
 - Whole common page: at most 16 reads and 128 total output slots. Per read, `1 <= s <= 100`, at most 32 leaves.
 - Direct candidates `c <= min(600, 6s + 3)`; at most 6 catalogue searches and 3 owner keyset seeks. Up to three
@@ -102,7 +102,7 @@ therefore insufficient to certify the current tighter candidate-derived ceiling 
 execution or impossible spec pair is claimed; retain the frozen assertions and obtain the missing owning
 measurement/derivation instead of treating the looser assertions as authority.
 
-The [follow-count bound](../library/private-follow-counts.md#cost-bounds-and-operational-limits) requires a constant-row
+The [follow-count bound](../library/follow-count-maintenance.md#cost-bounds-and-operational-limits) requires a constant-row
 indexed total read, one management evaluation (zero for resolved self), two constant-size health reads and O(log N)
 indexed work independent of followers, identity-group size and history. Reconciliation/cleanup pages are <=100;
 segments <=100 pages. [Library lifecycle](../library/lifecycle.md#lifecycle-and-terminal-erasure) requires

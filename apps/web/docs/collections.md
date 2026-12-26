@@ -82,7 +82,7 @@ owns the current producer requirements. Earlier handoff assumptions are [recorde
 
 - A preview can use up to three admitted summaries in native order. A missing preview cannot trigger member
   or detail requests for each Collection. Use admitted media for covers. Never infer a type from the first page.
-- For [batch removal and transfer](../../../docs/library/collection-presentation.md#batch-removal-and-cross-collection-move),
+- For [batch removal and transfer](../../../docs/library/collection-editor.md#batch-removal-and-cross-collection-move),
   use distinct occurrence IDs, current parent revisions and same-curator authorization. Copying a member
   and deleting its source loses the original identity.
 - Built-in rules remain immutable. Change the current view through Filters. A [saved dynamic rule](../../../docs/library/collection-presentation.md#saved-dynamic-rule)

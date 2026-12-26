@@ -261,7 +261,7 @@ focused heading or returning control only while their action remains current.
 
 Design sources: `history-panel.tsx`, `history.ts`, the editor caller in `private-page.tsx`, this owner document,
 existing `knowledge-history` tests/harness/stories, the private history contract in
-[Knowledge workspaces](../../../../docs/knowledge-workspaces.md#native-first-loop-contract), and the read-only main
+[Knowledge workspaces](../../../../docs/knowledge/objects.md#native-first-loop-contract), and the read-only main
 reference index. Source fixtures cover bounded previous/next, sparse continuation, failed exact retry, comparison
 return and deliberate focus. Test execution, typing, builds, native acceptance and keyboard/phone/desktop browser
 acceptance remain unverified until the separate integration verifier runs them; the single publisher owns publication.
@@ -307,7 +307,7 @@ private document reads. Mounted, native and browser acceptance remains separate.
 The native [lifecycle owner](../../../../services/kernel/src/content/README.md#trash-and-restore-lifecycle),
 [implementation](../../../../services/kernel/src/content/knowledge-lifecycle.ts), installed generated
 [client declaration](../../../../packages/client/src/kernel/http/kernel.d.ts) and
-[access and lifecycle contract](../../../../docs/knowledge-workspaces.md#access-and-lifecycle) were read before this
+[access and lifecycle contract](../../../../docs/knowledge/access.md#access-and-lifecycle) were read before this
 adapter design. The native [routes](../../../../services/kernel/src/content/knowledge-routes.ts) and
 [schemas](../../../../services/kernel/src/content/knowledge-schemas.ts) own the HTTP contract.
 

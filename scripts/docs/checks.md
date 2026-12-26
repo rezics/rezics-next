@@ -133,7 +133,7 @@ Root, Kernel and Auth classify check-host loss, signals, timeout and placed
 infrastructure exits 75, 124, 130 or 143 as infrastructure status 75 and retain
 the raw status and placement phase. Preserve database setup, cleanup and launch
 exceptions. An ordinary compiler failure keeps its own status. See
-[failure classification](../../docs/development/compiler-check-placement.md#execution-failure-classification)
+[failure classification](../../docs/development/checks/compiler-failures.md#execution-failure-classification)
 and [typing evidence](workers.md#compiler-input-receipts).
 
 ## Gate selection and reuse

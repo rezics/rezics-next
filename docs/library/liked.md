@@ -204,7 +204,7 @@ bun scripts/worker-check.ts -- bun run --cwd services/kernel check test/library/
 
 - Touches: current owner-partition Content subject-reaction index, shared canonical epoch and native
   original/terminal eligibility, and the common owner result plan.
-- Bound: [filtered-list direct/ready/preparation and useful-page budgets](../filtered-lists.md#cost), including
+- Bound: [filtered-list direct/ready/preparation and useful-page budgets](../search/filtered-list-cost.md#cost), including
   raw, rejected, duplicate, lookahead and current-disclosure work. No actor-history sort/count, per-page group
   sweep, free permission work or independent Liked budget.
 - Growth check: native 64/512/4,096 population, matches, sparse matches, unrelated history, owner pools,

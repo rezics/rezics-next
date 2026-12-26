@@ -306,7 +306,7 @@ before those dictionaries are sorted or retained; undeclared diagnostic units wi
 The admitted name index is reused for slack membership, missing-unit checks and the report. A missing counted unit
 remains unreported.
 The harness provides `connections` as the number of distinct backend processes used by the operation when
-`includeBackends` is enabled. The filtered-list plan counts live in [Filtered lists](../../docs/filtered-lists.md#cost),
+`includeBackends` is enabled. The filtered-list plan counts live in [Filtered lists](../../docs/search/filtered-list-cost.md#cost),
 under Cost.
 Reylo freshness probes (statements selecting `fresh_table`, `fresh_column` and `fresh_type` with a catalog-only plan)
 remain counted as catalog statements. The harness adds one finite allowance per distinct non-catalog SQL text and

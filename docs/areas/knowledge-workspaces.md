@@ -34,7 +34,7 @@ The first-public scope is the complete first row of the product contract's relea
 notebooks, primary outline, subject attachments, same-page audience composition, exact/live navigation references,
 revision publication and useful public Subject discovery, single-document copy/export and full lifecycle.
 
-The explicitly granted [private-collaboration pilot](../knowledge-workspaces.md#private-notebook-collaboration-pilot)
+The explicitly granted [private-collaboration pilot](../knowledge/access.md#private-notebook-collaboration-pilot)
 is a follow-on development increment with its own acceptance. Local databases, rich math, general team sharing,
 reference placements, synced content, realtime/offline editing, formulas, bulk import and formal proof integrations
 are subsequent versions with their own acceptance gates. Existing

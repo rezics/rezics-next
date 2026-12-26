@@ -3249,7 +3249,7 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
   [runtime inventory](../zones/README.md) for callable methods and explicit ordered-owner unavailability.
 - Bound: original 16 scopes and 16 mounts; structural UUID work shares aggregate 256 raw keys including aliases,
   rejects, lookahead and final rereads. Name/count output uses the independently named direct/ready operation
-  classes in [Filtered lists](../../../../docs/filtered-lists.md#cost), not UUID post-sorting or a universal 256.
+  classes in [Filtered lists](../../../../docs/search/filtered-list-cost.md#cost), not UUID post-sorting or a universal 256.
   Common admission retains 16 reads/128 slots and native independent receipts; the shared summary cost stays in
   the Cost table above. Retained locators have bounded slots/bytes and use Accounts' unchanged encrypted profile.
 - Growth check: original native Zone source/union/current-target/cursor/finite outcomes and three-scale controller

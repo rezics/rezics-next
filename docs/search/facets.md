@@ -176,7 +176,7 @@ These are implementation closure requirements, not native cases supplied or pass
   contributors and targets; original/terminal own rows, Access, consent and foreign dependencies; current labels;
   physical/identity/meaning context; safety start/final observations; retained preparation, repair and cursor work.
   Charge all sibling facets, metadata, permission work, rejected/duplicate/lookahead candidates, retries and rereads.
-- Bound: admit filter + source + value order together under the current [Filtered lists budgets](../filtered-lists.md#budgets).
+- Bound: admit filter + source + value order together under the current [Filtered lists budgets](filtered-list-cost.md#budgets).
   Derive actual per-plan and whole-request units before execution, without treating each sibling as a free read or
   granting an independent allowance. Direct plans require page-derived bounds including engine work; match-linear
   sorting/counting is not direct. Otherwise use bounded retained preparation with finite input progress, quota and
@@ -195,7 +195,7 @@ These are implementation closure requirements, not native cases supplied or pass
 - Touches: configured metadata, designated-leaf transformation, broader source authorization/population,
   maintained evidence or checked witnesses, whole-query safety, original/terminal support and retained cursor work.
 - Bound: share [Universal search Cost](conditions.md#mixed-kind-ranked-page-and-kind-counts) and
-  [Filtered lists budgets](../filtered-lists.md#budgets); no per-kind/source allowance. Counts include raw rejects,
+  [Filtered lists budgets](filtered-list-cost.md#budgets); no per-kind/source allowance. Counts include raw rejects,
   duplicates, lookahead, shard/iterator work, SQL, Access and bytes. Proposed C=2 permits one physical enumeration
   only in a spare third round, at most `min(C,2*remaining+1)` raw candidates total across kinds; a full page
   permits one. Never reset remaining slots. Hit refill or a broader source set that cannot fit means unavailable

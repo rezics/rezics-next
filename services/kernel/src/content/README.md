@@ -5787,7 +5787,7 @@ Subject. Notebook size is uncapped; canonical bytes use the existing 2 MiB valid
 
 ### Trash and restore lifecycle
 
-[Access and lifecycle](../../../../docs/knowledge-workspaces.md#access-and-lifecycle) owns the product contract.
+[Access and lifecycle](../../../../docs/knowledge/access.md#access-and-lifecycle) owns the product contract.
 Native `documents/{id}:trash` and `:restore` require expected structure revision and lifecycle generation. They lock
 the notebook then the keyed document and authorize current ownership/retention before receipts. Trash updates the
 selected root immediately; current ancestor eligibility conceals every descendant without walking it. Leaf restore

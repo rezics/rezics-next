@@ -133,7 +133,7 @@ background attribution; a compatible/inconclusive result is not complete native 
 
 ## Cross-cutting audit page: composed-discovery-cost
 
-**Authority and evidence.** [Filtered lists](../filtered-lists.md#cost) owns meaning and numeric
+**Authority and evidence.** [Filtered lists](../search/filtered-list-cost.md#cost) owns meaning and numeric
 budgets; [Library and Collections](../library/README.md),
 [owner queries](../library/owner-queries.md), [Dynamic Collections](../library/dynamic-collections.md),
 [Zones](../zones.md) and the Search README own their runtime boundaries. The

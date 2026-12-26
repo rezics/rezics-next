@@ -146,7 +146,7 @@ positive sequence columns on live and archived entries and a native owner counte
 live states with clears. Unknown existing order blocks ready canonical state results. Use complete
 authoritative evidence and verified locators for a bounded cutover or obtain genuine owner reassertion.
 Dates, source positions, transaction UUIDs and zero cannot fill a gap. Independent complete presence,
-label, session and holding reads can proceed. [Owner query readiness](owner-queries.md#sequencing-cutover-bounded-cuts-and-native-proof)
+label, session and holding reads can proceed. [Owner query readiness](owner-observations.md#sequencing-cutover-bounded-cuts-and-native-proof)
 owns the required evidence beyond the allocator.
 
 [Owner fact version](../../services/kernel/src/library/owner-fact-version.md) reads a separate native

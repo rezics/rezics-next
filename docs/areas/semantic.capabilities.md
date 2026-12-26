@@ -298,7 +298,7 @@ readable fact. Inspect unchanged state after refusal.
   writes must affect the next read. Include duplicates, deep sparse matches and interruption
   after durable progress. Expect full or final pages, or finite visible preparation. Repeating
   empty windows or restarting a sparse scan on every attempt fails.
-- Apply the [work budgets](../filtered-lists.md#cost) at 64, 512 and 4,096 with unrelated and
+- Apply the [work budgets](../search/filtered-list-cost.md#cost) at 64, 512 and 4,096 with unrelated and
   selected populations varied independently. Measure rows, blocks, statements, bytes and engine
   work for direct and prepared public and owner plans, plus shared 16-read and 128-slot limits
   on composition. Include empty projections, which cost zero returned bytes but still consume

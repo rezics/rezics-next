@@ -34,7 +34,7 @@ published occurrences. Unlisted output cannot survive.
 The [native retention inventory](../../services/kernel/src/library/README.md#retention-inventory)
 covers the whole graph. Include directories, support and change records, registrations, work frontiers,
 preparations, intents, retained commands and receipts, first-apply records and acknowledgement
-evidence. [Owner query dependencies](owner-queries.md#shared-operational-identity-and-disclosure-producers)
+evidence. [Owner query dependencies](owner-observations.md#shared-operational-identity-and-disclosure-producers)
 identify related identity and disclosure producers. Erasing entries, Copies and follows alone leaves
 other stores unaccounted for.
 
@@ -173,7 +173,7 @@ keyboard and touch.
 The [growth review](../research/library-growth-quality.md#three-scales-populations-and-physical-ceilings)
 preserves the original relation populations, same- and other-partition histories and repetitions,
 including filtering at 64, 512 and 4,096. Compare first and deep pages with duplicate history,
-stale labels and sparse filters under [three-scale checks](../filtered-lists.md#three-scale-checks).
+stale labels and sparse filters under [three-scale checks](../search/filtered-list-cost.md#three-scale-checks).
 Include private indexes, native fact points, disclosure and catalogue checks, statements, rows,
 buffers, bytes and bounded background and epoch maintenance. Charge discarded and repeated work.
 An unavailable counter cannot be recorded as zero.
@@ -183,7 +183,7 @@ requires a complete finite sum before admission. Members (16 statements), Histor
 receiving (429) already total 909 before executor, Source, Access, cleanup and retry costs.
 This subtotal alone cannot authorize preparation.
 
-Direct Source pages admit at most 100 candidates. [Filter budgets](../filtered-lists.md#budgets)
+Direct Source pages admit at most 100 candidates. [Filter budgets](../search/filtered-list-cost.md#budgets)
 allow 32 leaves and 16 reads totaling 128 output slots per common page. Per read of size
 `s <= 100`, bound candidates by `c <= min(600, 6s + 3)`. Two reads with two slots and 15 candidates
 each allow 608 examined rows, 3,648 blocks, 161,792 request bytes and 155,648 response bytes in

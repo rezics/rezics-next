@@ -233,7 +233,7 @@ The route visit retains at most eight accepted predecessor cursors, the current 
 
 - Touches: owner-local indexed active-role/session candidates, accepted meaning/current disclosure, canonical
   epoch and bounded BASIC session projection. Indexes remain derived discovery, never personal truth or permission.
-- Bound: [filtered-list](../filtered-lists.md#cost) direct/ready/preparation and useful-page budgets, including actual
+- Bound: [filtered-list](../search/filtered-list-cost.md#cost) direct/ready/preparation and useful-page budgets, including actual
   candidates/rejects/lookahead, original/source/terminal Access, rows, buffers, statements, connections and bytes.
   No growing owner/session-history sort/count, per-page original-home sweep or private public mirror. Use indexed
   top-active probes for emitted subjects, not sparse-unit/history enumeration.

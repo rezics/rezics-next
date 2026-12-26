@@ -345,7 +345,7 @@ seek/equivalence evidence is insufficient. Complete authorized retained evaluati
 
 ## Current authority and preparation
 
-[Library preparation admission](../library/owner-queries.md#native-preparation-admission) is the sole existing
+[Library preparation admission](../library/owner-search.md#native-preparation-admission) is the sole existing
 owner exception: exactly ONE viewer-owned `collection.id` OR one positive viewer-self presence, never both or
 several, may reuse Members GET derived preparation. The complete Boolean population must be eligible; a presence
 inside OR does not authorize dropping the outside branch or constraining it to Everything.
@@ -505,7 +505,7 @@ kinds render the generic base. Inaccessible parents, erased text and private cou
 
 ## Cost
 
-Every operation uses [Filtered lists budgets](../filtered-lists.md#budgets), without per-source/kind/leaf allowances.
+Every operation uses [Filtered lists budgets](filtered-list-cost.md#budgets), without per-source/kind/leaf allowances.
 Charge fixed metadata, authorization, counts, cursor, failed/rejected/duplicate/lookahead/discarded work and rereads.
 These are acceptance obligations; native SQL, Access and engine feasibility are not established by this adoption.
 

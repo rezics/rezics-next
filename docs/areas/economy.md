@@ -51,7 +51,7 @@ instrument contention. Reconcile independent totals and restore in-flight obliga
 
 ### Timed item auction
 
-The [Economy auction contract](../economy.md#timed-item-auction) owns the adopted rules, currency, fee, custody,
+The [Economy auction contract](../economy/trading.md#timed-item-auction) owns the adopted rules, currency, fee, custody,
 funds and close invariants. The increment uses the existing test-book Market handoff and private Economy admission.
 
 - Economy owns a native witness for two admitted bidders and an unfunded bidder using one exact item generation

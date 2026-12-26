@@ -85,9 +85,9 @@ below. Dev history and the current Goal status were consulted to avoid parallel 
 reference `INDEX.md` was consulted; no external implementation or legacy source is needed for this interface split.
 
 [web]: ../areas/web.md#second-scope-interfaces
-[dynamic]: ../library/dynamic-collections.md#saved-queries-and-execution-admission
-[dynamic-disclosure]: ../library/dynamic-collections.md#access-and-disclosure
-[collection-editor]: ../library/collection-presentation.md#dynamic-editor-boundary
+[dynamic]: ../library/dynamic-rules.md#saved-queries-and-execution-admission
+[dynamic-disclosure]: ../library/dynamic-disclosure.md#access-and-disclosure
+[collection-editor]: ../library/collection-editor.md#dynamic-editor-boundary
 [facets]: ../search/facets.md#transport-and-values
 [filtered]: ../filtered-lists.md#meaning-and-indexed-observations
 [collection-filters]: ../../apps/web/src/library/README.md

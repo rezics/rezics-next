@@ -26,7 +26,7 @@ Library state and Collection controls. At `1165b3679a247` each control measured 
 245.75 × 44 px on the 1440 px desktop. The phone Collection drawer returned focus on Escape. Below the tabs the
 overview showed the first author, related works, ratings and community reviews. The Atlas fixture at
 `dad75d0e4d0f4` showed ten opening reviews at both widths. [Subject layout](../catalogue/overview.md#reading-first-overview)
-· [Mounted fixture matrix](../development/detail-page-story-acceptance.md#book)
+· [Mounted fixture matrix](../development/storybook/subject-outcomes.md#book)
 
 Match the reference at first load, then activate the actual control. The first review page and the expanded review
 answer different questions. Measure the controls themselves, follow a tab through its href, return, and compare

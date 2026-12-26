@@ -386,7 +386,7 @@ Repository source is AGPL-3.0-only. Recommend designs in this stack, not copying
 [old-deep]: identity-store-cutover-deep.md
 [filtered]: ../filtered-lists.md
 [library]: ../../services/kernel/src/library/README.md
-[directory]: ../library/owner-queries.md#one-structural-directory-over-native-truth
+[directory]: ../library/owner-observations.md#one-structural-directory-over-native-truth
 [command]: ../../services/kernel/src/command/command.ts
 [operational]: ../../services/kernel/src/command/operational.ts
 [command-doc]: ../../services/kernel/src/command/README.md

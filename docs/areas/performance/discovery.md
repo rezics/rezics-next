@@ -1,6 +1,6 @@
 # Find a Book or Recipe across lists
 
-[Performance capabilities](../performance.capabilities.md) · [Filtered-list budgets](../../filtered-lists.md#budgets)
+[Performance capabilities](../performance.capabilities.md) · [Filtered-list budgets](../../search/filtered-list-cost.md#budgets)
 
 A reader looking for a long light novel should get the same eligible Books from a
 prepared catalogue filter as from the direct query. A cook excluding recipes she
@@ -100,7 +100,7 @@ slots initially (`2 × remaining + 1`). The composed case uses eight slots per r
 Include preparation, overlap, rereads, rejection, lookahead, nested Access and
 engine work, even when the final answer is short.
 
-At [64, 512 and 4,096](../../filtered-lists.md#three-scale-checks), grow each of
+At [64, 512 and 4,096](../../search/filtered-list-cost.md#three-scale-checks), grow each of
 catalogue size, matching population, sparse nonmatches, unrelated history, owner
 pools, aliases and duplicates, cursor depth and privacy reductions independently.
 Fix the selected neighborhood. Enforce all counted ceilings without slack,

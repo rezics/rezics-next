@@ -977,7 +977,7 @@ extra uncharged query and substitute its profile for the executed read.
 
 The pinned reference source read for this proposal was OpenSearch 3.9.0
 `QueryTimingType.java` and `Timer.java` at the revision linked by
-[Filtered lists](../../filtered-lists.md#budgets), from the read-only reference clone
+[Filtered lists](../filtered-list-cost.md#budgets), from the read-only reference clone
 `/home/edge/projects/rezics/rezics-next/.reference/search-rating-populations/opensearch`.
 The former names NEXT_DOC/ADVANCE, and the latter serializes invocation counts
 with `_count`. This source reading fixes counter names, not measured complexity.

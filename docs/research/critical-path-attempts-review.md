@@ -137,7 +137,7 @@ asynchronous bounded reverse enrollment, original registration-local summaries, 
 and a contiguous ACK backed by actual Source and Search repair. It avoids synchronous per-definition fanout and
 putting a 4,096-home sweep in each query.
 
-That complexity addresses real requirements in [filtered lists](../filtered-lists.md#cost): exact negatives,
+That complexity addresses real requirements in [filtered lists](../search/filtered-list-cost.md#cost): exact negatives,
 current reductions, original/terminal authority, retained cuts and mixed Account/Subject currentness. An ACK that
 clears pending while erasing evidence of a change after the old cut would be incorrect. So would simply deleting
 Account validation. The baseline across all logical homes belongs in resumable preparation, not request-time scans.

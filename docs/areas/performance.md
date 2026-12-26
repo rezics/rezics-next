@@ -34,7 +34,7 @@ visible. No timing target changes access, recovery, disclosure, precision or pro
   operation growth suites and comparisons across owners. Each module owns its algorithms,
   Cost derivations, native fixtures and fixes.
 - [Kernel](../../services/kernel/performance-contract.md) defines measured units.
-  [Filtered lists](../filtered-lists.md#cost) and [Library](../../services/kernel/src/library/performance-contract.md)
+  [Filtered lists](../search/filtered-list-cost.md#cost) and [Library](../../services/kernel/src/library/performance-contract.md)
   define their work budgets. [Operation coverage](performance/operations.md) connects callers
   to producers. [Lifecycle work](performance/lifecycle.md) covers Imports, Work, Rating and Auth.
 - Web owns the shell and interaction. [Settings](../../apps/web/src/settings/README.md),

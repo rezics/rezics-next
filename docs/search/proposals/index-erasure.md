@@ -16,7 +16,7 @@ the fixed participant version, native receipt custody and publication.
 selected input, source epochs, reductions and native scope truth.
 [Consumer](../../../services/kernel/src/search/public-filter-consumer-contract.md) and
 [custody](../../../services/kernel/src/search/public-filter-custody.md) own retained queried observations.
-[Filtered lists](../../filtered-lists.md#cost) owns page/preparation budgets and current disclosure.
+[Filtered lists](../filtered-list-cost.md#cost) owns page/preparation budgets and current disclosure.
 [Kernel bounded steps](../../../services/kernel/README.md#bounded-job-steps) own durable continuation limits.
 Those authorities remain single sources; this document binds their Search implementation boundary.
 

@@ -1085,7 +1085,7 @@ dispatch. Search does not import Library owner SQL or reimplement its native fac
 
 ### Scoped subject-search status
 
-[Owner consumer requirements](../../../../docs/library/owner-queries.md#scoped-subject-search-consumption-required-runtime-pending)
+[Owner consumer requirements](../../../../docs/library/owner-search.md#scoped-subject-search-consumption-required-runtime-pending)
 adopt existing `subject.search` with Library/Collection scope plus all owner/catalogue/text conditions.
 The [Search conditions contract](../../../../docs/search/conditions.md) is pending adoption here; Semantic's one pure request
 grammar producer follows its freeze. Verified request/logical-owner authorization bridges, native owner text
@@ -1095,7 +1095,7 @@ owns exact one-Library-scope preparation, Everything basis reuse, Cost and futur
 ### Required built-ins and personal space
 
 Use one Collection members service/surface for curated, Everything, state and Liked. Native personal facts remain
-truth. The [native owner plan](../../../../docs/library/owner-queries.md#native-candidate-support-and-complete-observations)
+truth. The [native owner plan](../../../../docs/library/owner-observations.md#native-candidate-support-and-complete-observations)
 owns the ONE private OWNER candidate/support directory, native indexed truth and complete selective dependency/
 repair design, shared by Everything/state/Continue/Liked and admitted owner queries. No per-built-in membership
 cache or copied exact-fact-witness store. Every qualifying producer must insert discovery coverage atomically or establish
@@ -1208,7 +1208,7 @@ OWNER candidate/support directory and concurrent first-apply rekey custody. Its 
 transactionId AND component/job/epoch/version/scope and every prior removal/addition/fence, current terminal/
 account/source admission and stale destination rejection. Follow-only completion is insufficient; no third
 participant or independent ACK. Consume the semantic scoped concurrent closure through the
-[owner plan](../../../../docs/library/owner-queries.md#shared-operational-identity-and-disclosure-producers);
+[owner plan](../../../../docs/library/owner-observations.md#shared-operational-identity-and-disclosure-producers);
 actual native participant, whole-query Source2a and custody proofs remain required pending.
 
 ### Working Source generation replacement
@@ -1417,7 +1417,7 @@ The delivered [`allocateOwnerWriteSeq` contract](owner-write-sequence.md) owns t
 private counter/columns and integrated native set/clear/Undo callers on that same authorized command, including the
 original-keyed clear register. Null is legacy/unsequenced, with no default/backfill.
 Bounded legacy NULL migration/cutover/readiness, epoch consumer and complete terminal/shared-custody cleanup remain separate producers. Existing unsequenced values must not be ordered by dates, transaction UUIDs, source-type positions or fabricated zero.
-The [native cutover plan](../../../../docs/library/owner-queries.md#sequencing-cutover-bounded-cuts-and-native-proof)
+The [native cutover plan](../../../../docs/library/owner-observations.md#sequencing-cutover-bounded-cuts-and-native-proof)
 requires complete authoritative native state-write evidence, exact verified locators and bounded live-write cutover,
 or explicit real owner reassertion. Affected winner/NOT-state/Continue state stays unready; independent complete
 original/presence/label/session/holding paths need not all wait. Fresh supported writers must set real sequences
@@ -1981,7 +1981,7 @@ Fence every producer/apply at T; erase child work before parents and heads/count
 Core/DBOS intent artifacts belong to actual shared-history custody, not a Library JSON scan or extra intent store.
 Missing native producer, redrive, reclamation or store-owner ACK proof stays pending; empty Library rows do not
 establish shared payload erasure. Public complete A retains fixed membership/current disclosure; pending B cannot
-complete from private facts. The [owner plan](../../../../docs/library/owner-queries.md#shared-operational-identity-and-disclosure-producers)
+complete from private facts. The [owner plan](../../../../docs/library/owner-observations.md#shared-operational-identity-and-disclosure-producers)
 owns the design, while this inventory must gain exact native locators with each implementation cut.
 
 | Native data                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Required cleanup and current gap                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2571,7 +2571,7 @@ refusal behavior and preserved output. This subsection remains the owner anchor 
   work, universal candidate multiplier or universal raw-key budget. Direct page-bounded execution, prepared indexed
   results or rejection before enumeration must preserve filled/final pages or preparing.
 - Growth check: actual first/deep pages under
-  [the shared three-scale checks](../../../../docs/filtered-lists.md#three-scale-checks), with duplicate histories, stale label parents
+  [the shared three-scale checks](../../../../docs/search/filtered-list-cost.md#three-scale-checks), with duplicate histories, stale label parents
   and sparse filters are required. This increment supplies the request-owned completed-session predicate on curated,
   Everything and own-state Collections; unrelated built-in families and the native measurements remain open. Native
   receiving was not run in minimal verification.
@@ -2780,7 +2780,7 @@ COMMIT and cleanup; uncertain clients are discarded without post-expiry rollback
 candidates. Its adapter entry owns request/context/dependency/result types; the serializable card summary lives at
 the Library contract entry for Content and Client consumers. Content and Web must obtain a ready
 native card before displaying a Collection. It has no candidate-source import or dependency. See the precise
-[consumer union and omission contract](../../../../docs/library/dynamic-collections.md#native-public-discovery-card-hydration).
+[consumer union and omission contract](../../../../docs/library/dynamic-disclosure.md#native-public-discovery-card-hydration).
 
 The optional fourth `query` argument adds private Search operands to the same two-snapshot hydration: explicit
 presentation kind, canonical curator account ID, exact Subject membership, public follow popularity and sort
@@ -3638,7 +3638,7 @@ Cost: source/target work touches indexed original, support, total and exact rece
 account pages examine at most 100 immutable keys. Terminal work withdraws at most 100 exact locators or source rows
 per phase and retains source evidence until receiving commit. A count reads constant root metadata at both ends and
 one indexed total (or own counter), with O(log N) index depth independent of followers/history/group size. Health
-sampling follows the [all-home idle and fallback rules](../../../../docs/library/private-follow-counts.md#kernel-maintenance-readiness).
+sampling follows the [all-home idle and fallback rules](../../../../docs/library/follow-count-maintenance.md#kernel-maintenance-readiness).
 The ordinary sweep samples up to 32 homes together and reduces at most 16 children on each of three levels.
 Only groups with unfinished homes need a child. Each child rechecks
 up to eight homes. A failed sample keeps every group eligible and the sweep reports failure after sibling recovery.

@@ -274,11 +274,11 @@ and [credential cases](bindings.md#shared-personas-and-released-fixture-contract
 ## Composed native cost, progress and privacy
 
 A useful page includes the cost of looking for it. The
-[filtered-list budgets](../../filtered-lists.md#budgets) include examined
+[filtered-list budgets](../../search/filtered-list-cost.md#budgets) include examined
 and removed rows, buffers, statements, connection holds, transferred bytes,
 Access and dependency work, aliases, rejected candidates, lookahead, rereads
 and engine requests. The composed case uses 16 reads and 128 total output
-slots. At [64, 512 and 4,096](../../filtered-lists.md#three-scale-checks),
+slots. At [64, 512 and 4,096](../../search/filtered-list-cost.md#three-scale-checks),
 grow unrelated populations, history, matches, nonmatches, aliases, owner
 pools and cursor depth independently.
 

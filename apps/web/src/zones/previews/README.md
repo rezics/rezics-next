@@ -126,6 +126,6 @@ stories. Settings can change the featured carousel, daily picks, home shelves, n
 The settings preview follows the ordinary sample routes and uses the same renderer in the Web shell.
 Each save belongs to the current Storybook visit. Catalogue facts and artwork come from the source fixtures.
 The editor can reorder sample result arrays. In Books, changing a category's preview works does not
-rewrite its destination list. Use the [native configuration requirements](../../../../../docs/book-discovery.md#a-bounded-native-page)
+rewrite its destination list. Use the [native configuration requirements](../../../../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page)
 when connecting these controls to saved Zones.
 The shared configuration editor continues to own settings for Zones built from native composition blocks.
