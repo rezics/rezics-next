@@ -211,12 +211,32 @@ export const SavedAreas: Story = {
   ),
 };
 
+// The inventory knows a boundary while the new search returned only a point for the same Subject.
+export const PointInsteadOfSavedBoundary: Story = {
+  ...SavedAreas,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_new_heading() }));
+    await userEvent.type(await canvas.findByRole('combobox', { name: m.geography_areas() }), cityLabel);
+    await userEvent.click(await body.findByRole('option', { name: new RegExp(cityLabel) }));
+    expect(await canvas.findByRole('button', { name: m.geo_subscription_fixed_radius() })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.settings_notification_save() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.geo_subscription_change_area() }));
+    await userEvent.type(await canvas.findByRole('combobox', { name: m.geography_areas() }), '/subjects/' + area);
+    await userEvent.click(await body.findByRole('option', { name: new RegExp(cityLabel) }));
+    expect(await canvas.findByRole('button', { name: m.settings_notification_save() })).toBeEnabled();
+    expect(canvas.queryByText(area)).toBeNull();
+    mapReturn(canvas);
+  },
+};
+
 export const FollowArea: Story = {
   render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(await canvas.findByRole('heading', { name: cityLabel })).toBeVisible();
-    expect(canvas.getByText(area, { selector: 'code' })).toBeVisible();
+    expect(canvas.queryByText(area)).toBeNull();
     mapReturn(canvas);
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
@@ -302,7 +322,7 @@ export const CancelAreaPrefill: Story = {
     await canvas.findByText(m.geo_subscription_unavailable());
     await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
     expect(await canvas.findByRole('heading', { name: cityLabel })).toBeVisible();
-    expect(canvas.getByText(area, { selector: 'code' })).toBeVisible();
+    expect(canvas.queryByText(area)).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
     await waitFor(() => expect(create).toHaveFocus());
@@ -319,8 +339,8 @@ export const OriginalAreaFromDraft: Story = {
   render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_area_id() }));
-    const input = await canvas.findByLabelText(m.geo_subscription_area_id());
+    await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_change_area() }));
+    const input = await canvas.findByRole('combobox', { name: m.geography_areas() });
     await userEvent.clear(input);
     await userEvent.type(input, id(32));
     mapReturn(canvas);
@@ -379,7 +399,10 @@ export const OpeningRevision: Story = {
       await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.geo_annotations_discussion() }),
     );
     await canvas.findByText(m.rw_geography_opening());
-    await userEvent.type(canvas.getByRole('textbox'), post);
+    await userEvent.type(
+      canvas.getByRole('textbox'),
+      '/en/threads/' + annotation.source.threadId + '?post=' + post + '#post-' + post,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.search_submit() }));
     const revision = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(revision.getAttribute('href')).toContain('/posts/' + post + '/revisions/' + annotation.source.revisionId);
@@ -391,11 +414,13 @@ export const OpeningRevision: Story = {
     fits(canvasElement);
     await userEvent.click(next);
     await canvas.findByText(m.geo_annotations_empty());
-    expect(canvas.getByRole('textbox')).toHaveValue(post);
+    expect(canvas.queryByRole('textbox')).toBeNull();
+    expect(canvas.getByRole('button', { name: m.geo_annotations_change() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: m.av_first_page() }));
     const reopened = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(reopened.getAttribute('href')).toBe(revision.getAttribute('href'));
-    expect(canvas.getByRole('textbox')).toHaveValue(post);
+    expect(canvas.queryByRole('textbox')).toBeNull();
+    expect(canvas.getByRole('button', { name: m.geo_annotations_change() })).toBeVisible();
     fits(canvasElement);
   },
 };
@@ -535,7 +560,7 @@ export const InventoryViewerChanged: Story = {
     expect(canvas.queryByText(area)).toBeNull();
     expect(canvas.queryByRole('link', { name: m.geography_view_map() })).toBeNull();
     expect(canvas.queryByText(/121\.5654/u)).toBeNull();
-    expect(canvas.queryByLabelText(m.geo_subscription_area_id())).toBeNull();
+    expect(canvas.queryByLabelText(m.geo_subscription_area_link())).toBeNull();
     expect(canvas.queryByRole('button', { name: m.geo_subscription_resume() })).toBeNull();
   },
 };
