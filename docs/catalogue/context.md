@@ -39,7 +39,7 @@ unavailable.
 
 ### Current authority and dispatch
 
-Use `community/publication.ts`'s `readPagePublication` for both opening and closing selection.
+Use [`readPagePublication`](../../services/kernel/src/community/publication.ts) for both opening and closing selection.
 First obtain an authorized Realm anchor through the ordinary Realm eligibility and protected-ban
 check. An unknown, denied or unconfigured Realm conceals the page with 404 before any publication
 lookup. A protected ban takes precedence over an independent grant. A Realm with a null
@@ -53,8 +53,9 @@ configured readable Realm can select Global. The ordinary nullable publication l
 distinguish that case from lost authority. Authorize Global independently and keep all Realm
 metadata out of the fallback.
 
-A publication pointer and a Realm grant do not authorize the Context. Use `readContext`,
-`publicContextEligibility` and native Context lifecycle authority. Current Subject deletion, hiding,
+A publication pointer and a Realm grant do not authorize the Context. [Selected pages](../../services/kernel/src/presentation/selected-page.ts)
+use [`readPageContext` and `publicContextEligibility`](../../services/kernel/src/semantic/context.ts)
+with native Context lifecycle authority. Current Subject deletion, hiding,
 candidate moderation and Context deletion remain effective. Apply the selected Context's existing
 inherit, replace and suppress semantics.
 
@@ -74,35 +75,27 @@ substitution, special permission header, second client request or profile/cache 
 existing 16 distinct reads, 128 read-cost slots, concurrency and request deadline bounds; charge actual Realm,
 publication and Context points as well as subject and links work within those bounds.
 
-Use the delivered sticky `withPublicStatementReader` export from `semantic/statement-disclosure.ts` for the whole
-aggregate. `presentation/reads.ts` applies it to actual probe and planned dispatch through `readPage`. Its
-sole purpose is to exclude publisher-private candidates and related ids from public page output.
-It does not resolve Realm or publication, grant Context access or make protected Realm metadata globally public.
-Standalone permitted private hydration retains the same current caller and its existing behavior. The frozen
-[aggregate authority suite](../../services/kernel/test/presentation/aggregate-authority-user-cases.test.ts) remains
-unchanged.
+Keep the public statement audience with [`withPublicStatementReader`](../../services/kernel/src/semantic/statement-disclosure.ts)
+through the Subject probe and planned [read dispatch](../../services/kernel/src/presentation/reads.ts).
+This excludes publisher-private candidates and related IDs from the page. It preserves the caller's
+Realm and Context permissions and leaves later authorized standalone reads independent.
+See the [aggregate authority cases](../../services/kernel/test/presentation/aggregate-authority-user-cases.test.ts).
 
 ### Native acceptance and ownership
 
-The [native Realm page cases](../../services/kernel/test/presentation/realm-context-user-cases.md) use the existing
-Semantic driver and its real composed kernel, Auth and Access. They freeze public subjects, distinct Context A/B
-facts, actual protected readable Realms and publication, Global fallback without Realm disclosure, current bans,
-lifecycle, candidate audience, subject/links/session consistency, validation, agent canonical behavior and the
-Context A-to-B race. Four additional during-read schedules cover an early protected ban, late publication
-withdrawal and rejection separately, and a late protected ban. Late barriers hold the actual links completion only
-after both selected subject and links responses succeeded; they never hold the subject probe waiting for links.
-Mutations use native writes outside page observation, with unchanged Realm Context/head controls for late schedules.
-All authorization delegates real Access with the same opaque native time, actor, evidence and session. A
-suspended account uses its genuine pre-suspension bearer: 401 `invalid_credentials` with
-`Bearer error="invalid_token"`, never a manufactured bearer.
+The [native Realm cases](../../services/kernel/test/presentation/realm-context-user-cases.md)
+compare the composed page with standalone Subject and links reads. Use the
+[during-read schedules](../../services/kernel/test/presentation/realm-context-user-cases.md#during-read-authority-schedules)
+to distinguish a changed publication or Realm binding from a loss of authority. Check both occupied
+and empty slots. A rename, a ban or removal followed by restoration can leave the publication ID intact.
 
 | Decision | Source of authority |
 | --- | --- |
-| Which facts and links can the page show? | The native page request and the Context it actually returned. Exercise [the composed Realm cases](../../services/kernel/test/presentation/realm-context-user-cases.md) for the deployed integration. |
-| Can the owner remove or restore this Context? | Semantic exposes [deletion and restoration](../../services/kernel/src/semantic/README.md#deletion-and-retention) for community Contexts. The [native routes](../../services/kernel/src/semantic/http/contexts.ts) apply the current grants. |
+| Which facts and links can the page show? | Trace the [native page response](../../services/kernel/test/presentation/realm-context-user-cases.md#trace-a-published-page) and the Context it actually returned. |
+| Can the owner remove or restore this Context? | Semantic exposes [deletion and restoration](../../services/kernel/src/semantic/docs/lifecycle.md) for community Contexts. The [native routes](../../services/kernel/src/semantic/http/contexts.ts) apply the current grants. |
 | Which statements are public? | `statement-disclosure.ts` fixes the audience for the observation. `presentation/reads.ts` applies it to the probe and planned dispatch. |
 | Whose ratings are these? | Use the [rating question and population](scores.md) with a separately authorized Realm label. |
-| Where was a review or discussion published? | Content selects [Subject threads by publication place](../../services/kernel/src/content/README.md#realm-subject-discussion) and returns current entry advice. Keep the [mixed feed](../../services/kernel/src/content/README.md#subject-community-feed) separate. |
+| Where was a review or discussion published? | Content selects [Subject threads by publication place](../../services/kernel/src/content/discussions-contract.md#realm-subject-discussion) and returns current entry advice. Keep the [mixed feed](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) separate. |
 | Is this list scoped to the Realm? | Require an explicit [Library](../library/README.md) population. A Global list cannot answer that question. |
 
 Global thread and review previews retain their own Content and Search admission.
