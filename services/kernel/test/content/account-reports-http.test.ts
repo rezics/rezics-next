@@ -200,6 +200,7 @@ test('current public Account reports keep exact private receipts and use indepen
     evidence: body.evidence,
     reporterId: reporter.actor.accountId,
     targetAvailability: 'available',
+    currentAccountHandle: handle,
     outcome: null,
   });
   expect(own.body.report).not.toHaveProperty('profileVersion');
@@ -220,6 +221,7 @@ test('current public Account reports keep exact private receipts and use indepen
   expect(generalQueue.body.reports).toEqual([]);
   const inspection = await call('GET', path, moderatorReader);
   expect(inspection.status).toBe(200);
+  expect(inspection.body.report).not.toHaveProperty('currentAccountHandle');
   expect(inspection.body.inspection).toMatchObject({
     currentTarget: {
       state: 'available',
@@ -294,7 +296,12 @@ test('current public Account reports keep exact private receipts and use indepen
   expect((await submit(currentBody)).status).toBe(404);
   const renamedReceipt = await call('GET', receiptPath, reporterReader);
   expect(renamedReceipt.status).toBe(200);
-  expect(renamedReceipt.body.report).toMatchObject({ id: reportId, target, outcome: 'dismissed' });
+  expect(renamedReceipt.body.report).toMatchObject({
+    id: reportId,
+    target,
+    currentAccountHandle: renamedHandle,
+    outcome: 'dismissed',
+  });
   const renamedHistory = await call('GET', historyPath, reporterReader);
   expect(renamedHistory.status).toBe(200);
   expect(renamedHistory.body.entries.find((entry: { id: string }) => entry.id === reportId)).toMatchObject({
@@ -306,7 +313,9 @@ test('current public Account reports keep exact private receipts and use indepen
   await deletePersona({ pool, auth: deletion.auth }, account);
   expect((await call('GET', `/v1/accounts?handle=${encodeURIComponent(renamedHandle)}`)).body.accounts).toEqual([]);
   expect((await submit({ ...body, profileVersion: renamed.reportProfileVersion })).status).toBe(404);
-  expect((await call('GET', receiptPath, reporterReader)).body.report).toMatchObject({
+  const removed = await call('GET', receiptPath, reporterReader);
+  expect(removed.body.report).not.toHaveProperty('currentAccountHandle');
+  expect(removed.body.report).toMatchObject({
     id: reportId,
     target,
     targetAvailability: 'unavailable',
