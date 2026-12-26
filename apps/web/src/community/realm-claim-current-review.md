@@ -49,13 +49,13 @@ approved receipt after re-orphaning never requests ownership in the new episode 
 
 ## Recognition and return
 
-The queue identifies pending requests once. Preserve native order and keep each account ID and request time
-visible beside its review action. Use short, expandable account IDs with exact copy and compare
-against the rest of the queue to avoid ambiguous abbreviations. If the Realm name is unavailable, show
-its reference on admitted queues. Show exact request and Realm targets before approval or withdrawal.
-Display each event once in UTC and preserve its original precision in the time element and tooltip. Long display names can share a prefix. Keep the complete claimant label in
-request details and the complete Realm name in the review guidance. Confirmation shows both the Realm and
-account IDs even when names are available. Cancellation returns focus to the same request on the retained
+Preserve native queue order. Place the claimant name, admitted handle and original request time beside
+the review action. Use a short copyable reference when the handle is missing or shared by different accounts.
+Compare against the admitted queue to avoid ambiguous abbreviations. A missing Realm name falls back
+to its reference. Keep the exact request, Realm and account references available in details through review.
+Display each event once in UTC and preserve its original precision in the time element and tooltip.
+Long display names can share a prefix. Keep the complete claimant label in request details and the
+complete Realm name in the review guidance. Cancellation returns focus to the same request on the retained
 page. Staff tools returns to the claims entry. The Realm link opens the admitted Realm.
 
 The requester follows the exact request link and returns to the same Realm. Distinguish a previous pending
@@ -64,6 +64,6 @@ request from a current one before the chronology. Only a current pending request
 On the Realm home, put ownership recovery beside the Realm identity before rules and publications.
 An admitted exact requester read can show the title from the final matching Realm read. Keep its ID
 available even when a title is present. A staff queue uses the handle from the admitted claimant
-profile link alongside the display name and account ID. Keep that distinction through confirmation
+profile link alongside the display name. Keep that distinction through confirmation
 and receipt. A missing profile link supplies no handle. The Realm title and claimant identity precede
 the exact approval references and original dates.
