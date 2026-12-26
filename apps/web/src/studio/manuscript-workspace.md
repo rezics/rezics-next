@@ -57,6 +57,9 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
+**Choice wording** lists each option in manuscript order, including those hidden on some paths.
+To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
+
 For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
 **Reader choice** or `/choice`. You can create a private destination while editing the choice.
 **Add to Book** places that destination at the end of the outline immediately. Save and place

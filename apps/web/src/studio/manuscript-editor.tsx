@@ -10,9 +10,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
-import { StudioDraftPreview } from './draft-preview';
+import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import { useAuthoringSelection } from './workbench-region';
 import { OpeningReaderLink, OpeningReviewContent, openingDecision } from './manuscript-editor-opening';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
@@ -817,7 +816,7 @@ function Editor({
                   locale={locale}
                 >
                   <DocumentBody
-                    renderExtension={previewBookAtlas}
+                    renderExtension={previewStudioExtension}
                     document={working.body}
                     renderImage={renderImage}
                     locale={locale}

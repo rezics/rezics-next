@@ -16,7 +16,6 @@ import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-r
 import { Button } from '@rezics/ui/shadcn/button';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { Input } from '@rezics/ui/shadcn/input';
-import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { uploadReplyImage, UploadRefusal } from '../threads/upload';
 import { atlasEditor } from './atlas-editor';
@@ -62,7 +61,7 @@ import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { WorkbenchRegion, useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
 import { DeviceDraftControl, type StudioDeviceDraftViewer } from './device-draft-control';
-import { StudioDraftPreview } from './draft-preview';
+import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import type { ChoiceOutline } from './narrata-choice';
 import { chapterEditor } from './chapter-editor';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
@@ -1649,7 +1648,7 @@ function WorkingPreview({
         </p>
       ) : (
         <PostReadingBody
-          renderExtension={previewBookAtlas}
+          renderExtension={previewStudioExtension}
           {...presentation.reader?.(source.revision.exact)}
           document={selected.dirty ? body : source.revision.body}
           readerIdentity={readerIdentity}
