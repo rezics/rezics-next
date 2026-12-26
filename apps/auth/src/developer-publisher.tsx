@@ -1,5 +1,7 @@
+import { AuthIdentifier } from './auth-identifier';
+import { AccountDisclosure } from './private-account';
 import { isDeveloperOrganizationId, type DeveloperOrganization } from '@rezics/auth-contract';
-import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Building2, UserRound } from 'lucide-react';
@@ -43,24 +45,8 @@ export function DeveloperPublisher({
           </a>
         ) : null}
       </div>
-      {accountId ? (
-        <details className="text-sm text-muted-foreground">
-          <NativeDisclosureSummary className="auth-disclosure">
-            {organization ? m.auth_account_identity_heading() : m.auth_home_account_id()}
-          </NativeDisclosureSummary>
-          <code dir="ltr" className="select-all">
-            {accountId}
-          </code>
-        </details>
-      ) : null}
-      {organizationId ? (
-        <p className="grid gap-1 text-sm">
-          <span className="text-muted-foreground">{t.orgId}</span>
-          <code dir="ltr" className="select-all">
-            {organizationId}
-          </code>
-        </p>
-      ) : null}
+      {accountId ? <AccountDisclosure accountId={accountId} /> : null}
+      {organizationId && !organization ? <AuthIdentifier value={organizationId} label={t.orgId} /> : null}
       {organization ? <p className="text-sm text-muted-foreground">{t.orgOwnership}</p> : null}
       {!editing ? (
         <div className="flex flex-wrap items-start justify-between gap-x-4">

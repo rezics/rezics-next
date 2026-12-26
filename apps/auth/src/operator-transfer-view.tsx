@@ -1,4 +1,5 @@
-import { PrivateAccount } from './private-account';
+import { AuthIdentifier } from './auth-identifier';
+import { PrivateAccount, AccountIdentifier } from './private-account';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { flushSync } from 'react-dom';
 import { rememberTransferReturn, type TransferReturnEntry } from './operator-transfer-return';
@@ -1102,11 +1103,7 @@ export function OperatorTransferPage({
             accountId={session.accountId}
             email={null}
             label={m.auth_account_identity_heading()}
-            fallback={
-              <code dir="ltr" className="select-all text-sm">
-                {session.accountId}
-              </code>
-            }
+            fallback={<AccountIdentifier accountId={session.accountId} />}
           />
         ) : null}
         <div
@@ -1205,7 +1202,9 @@ export function OperatorTransferPage({
             <h2>{m.auth_transfer_current()}</h2>
             <dl>
               <dt>{m.auth_transfer_source()}</dt>
-              <dd>{current.previous.operatorAccountId}</dd>
+              <dd>
+                <AccountIdentifier accountId={current.previous.operatorAccountId} />
+              </dd>
             </dl>
             <details>
               <NativeDisclosureSummary className="auth-disclosure">
@@ -1334,15 +1333,33 @@ export function OperatorTransferPage({
             <dl className="grid gap-3 rounded-xl bg-muted/60 p-4">
               <div>
                 <dt>{m.auth_transfer_handoff_subject()}</dt>
-                <dd>{attempt.request.previous.subjectAccountId}</dd>
+                <dd>
+                  <AuthIdentifier
+                    full
+                    value={attempt.request.previous.subjectAccountId}
+                    label={m.auth_transfer_handoff_subject()}
+                  />
+                </dd>
               </div>
               <div>
                 <dt>{m.auth_transfer_handoff_request_operator()}</dt>
-                <dd>{attempt.request.previous.operatorAccountId}</dd>
+                <dd>
+                  <AuthIdentifier
+                    full
+                    value={attempt.request.previous.operatorAccountId}
+                    label={m.auth_transfer_handoff_request_operator()}
+                  />
+                </dd>
               </div>
               <div>
                 <dt>{m.auth_transfer_handoff_destination()}</dt>
-                <dd>{attempt.request.operatorAccountId}</dd>
+                <dd>
+                  <AuthIdentifier
+                    full
+                    value={attempt.request.operatorAccountId}
+                    label={m.auth_transfer_handoff_destination()}
+                  />
+                </dd>
               </div>
               <div>
                 <dt>{m.auth_transfer_version()}</dt>

@@ -1,6 +1,6 @@
+import { AccountDisclosure, AccountIdentifier } from './private-account';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
@@ -80,17 +80,10 @@ export function AccountData(ports: AccountDataPorts) {
                   <CircleUserRound size={18} aria-hidden="true" />
                   {m.auth_account_identity_heading()}
                 </h2>
-                <bdi className="text-lg font-semibold">{page.email ?? page.accountId}</bdi>
-                {page.email ? (
-                  <details className="text-sm text-muted-foreground">
-                    <NativeDisclosureSummary className="auth-disclosure">
-                      {m.auth_home_account_id()}
-                    </NativeDisclosureSummary>
-                    <code dir="ltr" className="select-all">
-                      {page.accountId}
-                    </code>
-                  </details>
-                ) : null}
+                <bdi className="text-lg font-semibold">
+                  {page.email ?? <AccountIdentifier accountId={page.accountId} />}
+                </bdi>
+                {page.email ? <AccountDisclosure accountId={page.accountId} /> : null}
                 <a className={authLinkClass('outline')} href={login + '&prompt=select_account'}>
                   {m.auth_login_switch_account()}
                 </a>
