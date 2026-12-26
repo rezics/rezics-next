@@ -59,12 +59,12 @@ acknowledgement might increase the oldest pending change. Measure both through r
 
 Choose the workload before preparing data.
 
-- The [public catalogue run](../../../scripts/performance/README.md#mixed-api) uses frozen
+- The [public catalogue run](../../../scripts/performance/mixed-api.md#mixed-api) uses frozen
   requests, full Detail digests and independently captured orders on the selected catalogue.
   A later import can displace titles even if the selection is deterministic. Preserve the
   order and external bindings across both arms. Restore the complete database and serving
   indexes. A different population needs its own reference.
-- The [native Book run](../../../scripts/performance/README.md#native-book-capacity-run)
+- The [native Book run](../../../scripts/performance/book-capacity.md#native-book-capacity-run)
   isolates contention with a known catalogue. One Search means First, Next, exact exhaustion
   and the chosen Detail. The two winners must remain ordered across ties. Titles with the
   wrong tag, absent quantity or a word count one below the threshold stay excluded. Each
@@ -100,7 +100,7 @@ The [single-A floor](../../areas/performance.md#acceptance) needs 750, 150 and 1
 ## Repeat the comparison
 
 Use a disposable, [approved check host](../verification.md#check-placement) with the
-[pinned issuer](../../../scripts/performance/README.md#native-book-capacity-run).
+[pinned issuer](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
 From the repository root this reproduces the live workload on A. It adds 3,500 Books
 through signed requests four at a time before measuring the opening and two repeats.
 Keep the deployment intact across all three offers. Use a fresh label and a fresh
@@ -128,7 +128,7 @@ for sharing and `--primary 0-10 --publisher 12-15` for the split. Supply these i
 of `--reserve`. A different CPU set needs its own comparison.
 Keep the [actual run limit](../../../scripts/docs/hosts.md#compute-capacity) separate from
 the scheduler reservation. Record both. The ordinary
-[confirmation run](../../../scripts/performance/README.md#native-book-capacity-run) offers
+[confirmation run](../../../scripts/performance/book-capacity.md#native-book-capacity-run) offers
 1,050/s for 60 seconds and retains its own pass conditions.
 
 Reduce each private return with Python 3.10 or newer. Each command reads the directory
@@ -156,7 +156,7 @@ divide the complete cost by the original offer duration, so a slow drain cannot 
 ## Measure the serving thread
 
 For diagnosis alone enable `REZICS_CAPACITY_COSTS=1`. Use the same `tools` and `result`
-variables with [listener attribution](../../../scripts/performance/README.md#native-book-capacity-run).
+variables with [listener attribution](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
 For example, run `python3 -B "$tools/parallel_service.py" schedulers series="$result"`.
 
 | Reducer and arguments in the models directory | Question |

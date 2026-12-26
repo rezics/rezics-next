@@ -58,7 +58,7 @@ Pin hardware, population, request mix and durability. The three controls have se
 | --- | ---: | ---: |
 | [Indexed database reads](../../scripts/performance/README.md#database-controls) | 2,000/s | 2,000–15,000/s |
 | [Durable database commits](../../scripts/performance/README.md#database-controls) | 500/s | 500–5,000/s |
-| [Mixed API](../../scripts/performance/README.md#mixed-api) | 1,000/s | 1,000–8,000/s |
+| [Mixed API](../../scripts/performance/mixed-api.md#mixed-api) | 1,000/s | 1,000–8,000/s |
 
 Use the two pgbench controls independently of the fixed-arrival API workload. The API floor needs
 750 exact Detail reads, 150 correct ranked Search results and 100 unique committed Book creates

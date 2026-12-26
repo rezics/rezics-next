@@ -19,7 +19,7 @@ Separate three kinds of work when pricing a shared [Discovery population](../../
    Test missing coverage, another locale and a generation swap. Keep fallback costs.
 3. **After the visit.** Count retained readers, memory, release calls and cleanup through
    drain. Measure application CPU separately. Sharing an engine reader saves only the
-   openings it displaces. Compare [overlapping requests](../../../scripts/performance/README.md#overlapping-published-search-pages)
+   openings it displaces. Compare [overlapping requests](../../../scripts/performance/search-capacity.md#overlapping-published-search-pages)
    with independent openings. A missing or ambiguous reader proof cannot establish equality.
 
 ## Expiry under load
@@ -50,7 +50,7 @@ for new Subjects, healthy edits and lag that requires readiness.
 
 For each physical target and home count opening debt plus births minus first confirmed
 covers. Reconcile the result with closing debt and the oldest unresolved input. Inspect
-the [worker receipts](../../../scripts/performance/README.md#search-worker-capacity-receipts)
+the [worker receipts](../../../scripts/performance/search-capacity.md#search-worker-capacity-receipts)
 for retries, idle intervals and lag during issuance. Charge preparation, command and
 checkpoints, engine writes, refresh and closing verification separately. A cheaper
 projection can still leave the worker behind. If a candidate abandons a fast read,

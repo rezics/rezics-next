@@ -104,7 +104,7 @@ credits and attached reasons cannot establish membership. Accounts, Collections 
 discussions have no membership.
 
 The [native bridge](../../services/kernel/src/search/README.md#review-backed-question-admission)
-resolves the identity. [Home’s current review witnesses](../../services/kernel/src/content/feed-delivery.md#native-review-question-witnesses)
+resolves the identity. [Home’s current review witnesses](../../services/kernel/src/content/feed-reactions.md#native-review-question-witnesses)
 apply only to candidates in the original bounded Discovery, Following and Continue windows.
 Keep the kind and Space predicates on that same primary. A Subject may have different
 witness threads for Realm discussion and the question. Resolve the current question before

@@ -82,6 +82,21 @@
       "bytes": 40000
     },
     {
+      "path": "apps/web/src/**/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "services/kernel/src/**/docs/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "scripts/performance/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
       "path": "docs/knowledge/**/*.md",
       "kind": "file",
       "bytes": 40000

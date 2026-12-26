@@ -143,7 +143,7 @@ Do not silently change command replay behavior based on this fixture.
 - **Votes, counts and distribution.** The confirmed choice, public aggregate and feed ordering can change
   at different times. A retry of an earlier vote must not undo the newer choice. The
   [thread page](../../services/kernel/src/content/README.md#current-thread-reading-page) can omit unavailable
-  reaction data. [Following](../../services/kernel/src/content/feed-delivery.md#content-reaction-summaries) can withhold an affected batch and retry
+  reaction data. [Following](../../services/kernel/src/content/feed-publication.md#content-reaction-summaries) can withhold an affected batch and retry
   at the old position. A new design must preserve those separate outcomes unless their owners change them.
 
 ## First architectural pilot
