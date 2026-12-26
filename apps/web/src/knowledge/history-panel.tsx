@@ -2,7 +2,7 @@ import { ResourceDetails } from '../resource-details';
 import { knowledgeControl, KnowledgeIdentity } from './workspace';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -41,6 +41,8 @@ export function KnowledgeHistoryPanel({
   admission,
   compareAdmission,
   comparisonOnly = false,
+  returnWhenUnavailable,
+  onReturnToDocument,
   operations,
   backlinks,
   conflictPair,
@@ -57,6 +59,8 @@ export function KnowledgeHistoryPanel({
   admission: Admission;
   compareAdmission: Admission;
   comparisonOnly?: boolean;
+  returnWhenUnavailable: ReactNode;
+  onReturnToDocument: () => void;
   operations: KnowledgeHistoryOperations | undefined;
   backlinks?: KnowledgeHistoryBacklinks | undefined;
   conflictPair: KnowledgeHistoryPair | null;
@@ -258,21 +262,28 @@ export function KnowledgeHistoryPanel({
     setShowComparison(false);
     arrive(ticket, 'return');
   }
+  const failedPage = !showComparison && !pending ? attempt : null;
   function close(event: MouseEvent<HTMLElement>) {
     if (!live.current || !isCurrent()) return;
     const target = editorReturnTarget.current ?? historyTrigger.current;
     invalidate();
     clearHistory();
+    if (failedPage) {
+      onReturnToDocument();
+      return;
+    }
     const ticket = sequence.current;
     requestFocus(event, ticket);
     returnTarget.current = target;
     arrive(ticket, 'return');
   }
-  const failureText = (state: string) => {
+  const failureText = (state: string, operation: 'history' | 'page' | 'compare') => {
     if (state === 'preparing' || state === 'unknown') return m.knowledge_private_preparing({}, options);
     if (state === 'stale') return m.knowledge_history_stale({}, options);
     if (state === 'not-found') return m.knowledge_private_not_found({}, options);
     if (state === 'denied') return m.knowledge_private_denied({}, options);
+    if (operation === 'compare') return m.knowledge_history_compare_unavailable({}, options);
+    if (operation === 'page') return m.knowledge_history_page_unavailable({}, options);
     return m.knowledge_history_unavailable({}, options);
   };
   function transferAction(revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'>, description: string) {
@@ -302,7 +313,18 @@ export function KnowledgeHistoryPanel({
   const leftSelectId = `${id}-history-left`;
   const rightSelectId = `${id}-history-right`;
   const historyIntroId = `${id}-history-intro`;
-  const admissionStatusId = `${id}-admission`;
+  const canRead = admission === 'available' && !!operations;
+  const firstPage = (
+    <Button
+      type="button"
+      variant="outline"
+      className={control}
+      disabled={pending || !canRead}
+      onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
+    >
+      {m.knowledge_history_restart({}, options)}
+    </Button>
+  );
   const compareStatusId = `${id}-compare-status`;
   const compareHelpId = `${id}-compare-help`;
   const compareDescribedBy =
@@ -341,15 +363,23 @@ export function KnowledgeHistoryPanel({
       className="min-w-0 scroll-mt-6 space-y-5 border-t border-border pt-6 [overflow-wrap:anywhere]"
       aria-label={m.knowledge_history_heading({}, options)}
     >
-      <div className="flex min-w-0 flex-wrap gap-3">
-        {!comparisonOnly && (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        {!comparisonOnly && !canRead && (
+          <>
+            <p role="status" className="text-sm text-muted-foreground">
+              {failureText(admission, 'history')}
+            </p>
+            {returnWhenUnavailable}
+          </>
+        )}
+        {!comparisonOnly && canRead && (
           <Button
             ref={historyTrigger}
             type="button"
             variant="outline"
             className={control}
-            disabled={pending || open || admission !== 'available' || !operations}
-            aria-describedby={admission !== 'available' ? admissionStatusId : undefined}
+            hidden={open}
+            disabled={pending || open}
             onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
           >
             {m.knowledge_history_open({}, options)}
@@ -369,14 +399,9 @@ export function KnowledgeHistoryPanel({
           </Button>
         ) : null}
       </div>
-      {admission !== 'available' && !comparisonOnly ? (
-        <p id={admissionStatusId} role="status">
-          {failureText(admission)}
-        </p>
-      ) : null}
       {compareAdmission !== 'available' && (open || conflictPair) ? (
         <p id={compareStatusId} role="status">
-          {failureText(compareAdmission)}
+          {failureText(compareAdmission, 'compare')}
         </p>
       ) : null}
       {open ? (
@@ -418,9 +443,22 @@ export function KnowledgeHistoryPanel({
             {m.knowledge_history_intro({}, options)}
           </p>
           {!['idle', 'ready'].includes(state) ? (
-            <p role={state === 'preparing' ? 'status' : 'alert'}>{failureText(state)}</p>
+            <p role={state === 'preparing' ? 'status' : 'alert'}>
+              {failureText(state, showComparison ? 'compare' : 'page')}
+            </p>
           ) : null}
+          {failedPage && canRead && (
+            <div className="flex min-w-0 flex-wrap gap-3">
+              {pageState === 'unavailable' && (
+                <Button type="button" className={control} onClick={(event) => void load(failedPage, event)}>
+                  {m.knowledge_private_retry({}, options)}
+                </Button>
+              )}
+              {(failedPage.cursor !== null || pageState === 'stale') && firstPage}
+            </div>
+          )}
           <section
+            hidden={!showComparison && !page}
             className="min-w-0 space-y-5 border-y border-border py-5"
             aria-label={m.knowledge_history_comparison({}, options)}
           >
@@ -578,7 +616,7 @@ export function KnowledgeHistoryPanel({
               />
             ) : null
           ) : null}
-          <div hidden={showComparison} className="min-w-0 space-y-5">
+          <div hidden={showComparison || !page} className="min-w-0 space-y-5">
             {page ? (
               <>
                 <ol className="min-w-0 divide-y divide-border">
@@ -693,7 +731,7 @@ export function KnowledgeHistoryPanel({
                   type="button"
                   variant="outline"
                   className={control}
-                  disabled={pending || admission !== 'available' || !operations || !page || !navigation.previous.length}
+                  disabled={pending || !canRead || !navigation.previous.length}
                   onClick={(event) => void load(previousKnowledgeHistoryPage(navigation), event)}
                 >
                   {m.knowledge_history_previous({}, options)}
@@ -703,32 +741,13 @@ export function KnowledgeHistoryPanel({
                     type="button"
                     variant="outline"
                     className={control}
-                    disabled={pending || admission !== 'available' || !operations}
+                    disabled={pending || !canRead}
                     onClick={(event) => void load(nextKnowledgeHistoryPage(navigation, page.next!), event)}
                   >
                     {m.knowledge_history_more({}, options)}
                   </Button>
                 ) : null}
-                {pageState === 'unavailable' && attempt ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={pending || admission !== 'available' || !operations}
-                    onClick={(event) => void load(attempt, event)}
-                  >
-                    {m.knowledge_private_retry({}, options)}
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={pending || admission !== 'available' || !operations}
-                  onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
-                >
-                  {m.knowledge_history_restart({}, options)}
-                </Button>
+                {page && firstPage}
               </div>
               {page && navigation.truncated && !navigation.previous.length ? (
                 <p role="status" className="max-w-prose text-sm text-muted-foreground">

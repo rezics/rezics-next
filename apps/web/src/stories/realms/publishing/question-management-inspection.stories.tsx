@@ -234,11 +234,12 @@ export const CaptionHistory: Story = {
     await expect(history.getByText('Translation accuracy')).toBeVisible();
     await expect(history.getByText('Mira Okabe @mira')).toBeVisible();
     await expect(history.queryByText(page.viewer.accountId)).toBeNull();
-    await expect(history.getByText('Translation clarity')).toBeVisible();
+    await expect(within(history.getByRole('list')).getByText('Translation clarity')).toBeVisible();
+    await expect(history.getByText(shortenIdentifier(retiredId))).toBeVisible();
     const back = canvas.getByRole('button', { name: m.rwcriteria_back_to_definition() });
-    await expect(back).toHaveAccessibleDescription('Translation clarity');
+    await expect(back).toHaveAccessibleDescription(/Translation clarity/);
     await userEvent.click(back);
-    await expect(canvas.getByRole('heading', { name: 'Translation clarity' })).toHaveFocus();
+    await expect(canvas.getByRole('heading', { name: /Translation clarity/ })).toHaveFocus();
   },
 };
 
@@ -284,8 +285,8 @@ export const UnavailableCaptionHistory: Story = {
     await expect(history.getByText(m.realm_question_history_unavailable())).toBeVisible();
     await expect(history.queryByText(m.realm_question_history_empty())).toBeNull();
     await userEvent.click(history.getByRole('button', { name: m.home_questions_retry() }));
-    await expect(await history.findByText('Translation clarity')).toBeVisible();
-    await expect(canvas.getByRole('heading', { name: 'Translation clarity' })).toBeVisible();
+    await expect(within(await history.findByRole('list')).getByText('Translation clarity')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: /Translation clarity/ })).toBeVisible();
   },
 };
 
@@ -416,15 +417,35 @@ const longQuestion = {
   label: 'Continuity of terminology across editions · ' + '翻訳用語の一貫性'.repeat(12),
   meaning: 'Consider names, place names and terms shared by all editions.',
 };
+const alternate = {
+  ...page.directory.ratingQuestions[0]!,
+  id: '019a1b2c-3d4e-7f00-8a00-5ab1ec702104',
+  meaning: 'Judge technical terms against the original.',
+};
+
+export const SelectedOnAnotherPage: Story = {
+  args: {
+    page: { ...activePage, directory: { ratingQuestions: [alternate], next: null } },
+    address: { selectedQuestionId: activeId, cursor: 'second directory page' },
+    onPrevious: () => {},
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const other = await canvas.findByRole('button', { name: /Judge technical terms/ });
+    await expect(other).not.toHaveAttribute('aria-current');
+    await expect(other).toHaveTextContent(shortenIdentifier(alternate.id));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_question_retire() }));
+    const review = canvasElement.querySelector<HTMLElement>('#realm-question-lifecycle-heading')!;
+    await expect(review).toHaveTextContent(shortenIdentifier(activeId));
+    await expect(review.parentElement).toHaveTextContent(activePage.selected!.question.meaning);
+    await expect(review.parentElement).not.toHaveTextContent(alternate.meaning);
+  },
+};
+
 function DirectoryStory() {
   const router = useRouter();
   const search = useRouterState({ select: (state) => state.location.search as { selectedQuestionId?: string } });
   const selected = search.selectedQuestionId === activeId ? activePage.selected : null;
-  const alternate = {
-    ...page.directory.ratingQuestions[0]!,
-    id: '019a1b2c-3d4e-7f00-8a00-5ab1ec702104',
-    meaning: 'Judge technical terms against the original.',
-  };
   const directory = { ratingQuestions: [...page.directory.ratingQuestions, alternate, longQuestion], next: null };
   const other = [alternate, longQuestion].find((item) => item.id === search.selectedQuestionId);
   const exact = other
@@ -464,7 +485,8 @@ export const DirectoryToDefinition: Story = {
     ).toHaveAttribute('href', expect.stringContaining(`/realms/${realmId}/manage?section=publishing`));
     const rows = await canvas.findAllByRole('button', { name: /Translation accuracy/ });
     await expect(rows).toHaveLength(2);
-    const row = rows[0]!;
+    const row = canvas.getByRole('button', { name: /independently from enjoyment/ });
+    await expect(canvas.getByRole('button', { name: /Judge technical terms/ })).toBeVisible();
     await expect(row).toHaveTextContent(shortenIdentifier(activeId));
     row.focus();
     await userEvent.keyboard('{Enter}');

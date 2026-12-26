@@ -53,6 +53,7 @@ import {
 import { CandidateValue, pageText } from '../pages/data';
 import { isRecord } from '../pages/shared';
 import { m } from '../../paraglide/messages.js';
+import { canSaveCounts, isBookCount } from './book-counts';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
@@ -61,7 +62,7 @@ import { ContributionLifecycle } from './contribution-lifecycle-view';
 import type { ContributionAddress, ContributionTransport } from './contribution-lifecycle';
 import {
   applyEditorReload,
-  chapterCountInput,
+  bookCountInput,
   correctionInspectionAvailability,
   correctionProposalAvailability,
   editableScalar,
@@ -214,9 +215,11 @@ function ScalarControl({
   ariaLabel,
   unitLabel,
   compactDate = false,
+  directCount = false,
   languageLabel,
 }: {
   compactDate?: boolean;
+  directCount?: boolean;
   languageLabel?: string | undefined;
   feedback?: ScalarFeedback | undefined;
   ariaLabel?: string | undefined;
@@ -270,7 +273,7 @@ function ScalarControl({
         <p className="text-muted-foreground">{m.correction_preserved({}, o)}</p>
       </div>
     );
-  const chapterCount = chapterCountInput(part, definition);
+  const bookCount = bookCountInput(part, definition);
   const field = (
     key: ScalarField | 'year' | 'month' | 'day',
     label: string,
@@ -287,7 +290,7 @@ function ScalarControl({
         {...(key === 'year' || key === 'month' || key === 'day' ? { id: id(key), ...invalid('date') } : control(key))}
         aria-label={ariaLabel ?? label}
         type={type}
-        inputMode={chapterCount && key === 'amount' ? 'numeric' : undefined}
+        inputMode={bookCount && key === 'amount' ? 'numeric' : undefined}
         onKeyDown={(event) => {
           // Enter in a scalar field must not submit the entire correction or creation.
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
@@ -369,6 +372,18 @@ function ScalarControl({
       )}
     </div>
   );
+  const countField = () =>
+    field(
+      'amount',
+      m.correction_amount({}, o),
+      typeof record.amount === 'string' ? record.amount.replace(/^\+(?=\d)/, '') : '',
+      (value) =>
+        onChange({
+          type: 'value',
+          content: { ...record, unit: '1', amount: /^\d+$/.test(value) ? `+${value}` : value },
+        }),
+    );
+  if (directCount && bookCount) return countField();
   const unitName = (id: string) =>
     id === '1' ? m.correction_unitless({}, o) : (unitLabel?.(id) ?? quantityUnitLabel(id, read.public.related, locale));
   const units = (
@@ -434,17 +449,8 @@ function ScalarControl({
         </Select>
       </Field>
       {part.value.type === 'value' &&
-        (chapterCount ? (
-          field(
-            'amount',
-            m.correction_amount({}, o),
-            typeof record.amount === 'string' ? record.amount.replace(/^\+(?=\d)/, '') : '',
-            (value) =>
-              onChange({
-                type: 'value',
-                content: { ...record, unit: '1', amount: /^\d+$/.test(value) ? `+${value}` : value },
-              }),
-          )
+        (bookCount ? (
+          countField()
         ) : definition.datatype === 'quantity' ? (
           <>
             {field(
@@ -869,6 +875,7 @@ export function StatementFields({
   partControl,
   feedback,
   localDraft = false,
+  directCount = false,
   stablePartAddresses = false,
   creation = false,
   referencesOnly = false,
@@ -893,6 +900,8 @@ export function StatementFields({
   heading?: 'h2' | 'h3' | 'h4' | 'parent';
   /** Make the current unsent controls removable, including the URL-first citation placeholder. */
   localDraft?: boolean;
+  /** Direct saves accept a number. Clearing is a separate, explicit edit. */
+  directCount?: boolean;
   /** Keep nested control IDs attached to their statement holder as earlier rows are removed. */
   stablePartAddresses?: boolean;
   /** Use creation copy for the primary value heading. */
@@ -1184,6 +1193,7 @@ export function StatementFields({
     );
   }
   const definition = current.release.properties[draft.property.id];
+  const bookCount = definition && bookCountInput(draft, definition);
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
@@ -1270,6 +1280,7 @@ export function StatementFields({
                   (valueControl ?? (
                     <ScalarControl
                       part={draft}
+                      directCount={directCount}
                       feedback={scalarFeedback('fact')}
                       definition={definition}
                       read={current}
@@ -1302,7 +1313,7 @@ export function StatementFields({
                     }}
                   />
                 )}
-                {!introduction && (
+                {!introduction && !bookCount && (
                   <p className="text-sm text-muted-foreground">
                     {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
                   </p>
@@ -1394,7 +1405,9 @@ export function StatementFields({
           {m.correction_references({}, o)}
         </ContentItemHeading>
         {(!classification || !!draft.references.length) && (
-          <p className="text-sm text-muted-foreground">{m.correction_citation_hint({}, o)}</p>
+          <p className="text-sm text-muted-foreground">
+            {bookCount ? m.correction_count_source({}, o) : m.correction_citation_hint({}, o)}
+          </p>
         )}
         {draft.references.map((reference, index) => (
           <fieldset
@@ -1888,6 +1901,18 @@ function StatementEditorLive({
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
           {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
         </div>
+        {!guestReturnTo &&
+          current?.source &&
+          href &&
+          canSaveCounts(current) &&
+          isBookCount(current, current.source.property.id) && (
+            <a
+              className={linkClassName}
+              href={`${href}/edit?${new URLSearchParams({ property: current.source.property.id })}`}
+            >
+              {m.book_count_edit({}, o)}
+            </a>
+          )}
         {!guestReturnTo && proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}
@@ -2032,7 +2057,9 @@ function StatementEditorLive({
               {proposalSummary}
               <p className="text-sm text-muted-foreground">
                 {proposalAvailability === 'allowed'
-                  ? m.correction_intro({}, o)
+                  ? definition && bookCountInput(draft, definition)
+                    ? m.facts_intro({}, o)
+                    : m.correction_intro({}, o)
                   : proposalAvailability === 'denied'
                     ? m.correction_denied({}, o)
                     : m.correction_actions_unavailable({}, o)}

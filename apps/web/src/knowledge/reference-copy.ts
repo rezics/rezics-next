@@ -16,6 +16,8 @@ export function referenceCopy(locale: string) {
     fact: m.knowledge_reference_fact({}, options),
     factCurrent: m.knowledge_reference_factCurrent({}, options),
     factChanged: m.knowledge_reference_factChanged({}, options),
+    factReview: m.knowledge_reference_factReview({}, options),
+    factNotAdded: m.knowledge_reference_factNotAdded({}, options),
     factCheck: m.knowledge_reference_factCheck({}, options),
     turn: m.knowledge_reference_turn({}, options),
     conversationId: m.knowledge_reference_conversationId({}, options),
