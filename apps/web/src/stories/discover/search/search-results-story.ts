@@ -18,13 +18,16 @@ export async function openStoryFilters(canvasElement: HTMLElement) {
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
   const trigger = await within(page).findByRole('button', { name: new RegExp(`^${m.search_filters()}`) });
   if (trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
-  return waitFor(() => {
+  const form = await waitFor(() => {
     const editor = desktop
       ? page.querySelector<HTMLFormElement>('#desktop-filter-form')
       : canvasElement.ownerDocument.querySelector<HTMLFormElement>('form#search-filters');
     expect(editor).toBeVisible();
     return editor!;
   });
+  const more = within(form).queryByText(m.search_book_other_filters(), { selector: 'summary' });
+  if (more && !more.closest('details')?.open) await userEvent.click(more);
+  return form;
 }
 
 export function searchStoryField(canvasElement: HTMLElement) {

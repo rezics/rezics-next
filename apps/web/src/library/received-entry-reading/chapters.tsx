@@ -9,6 +9,7 @@ import { PersonalShelfOrigin } from '../personal-shelf-origin';
 import type { OpenShelfChapter } from '../shelf-return';
 import type { ShelfRow } from '../shelf-rows';
 import { chaptersSinceEntry, readEntryChapters, type ChapterPage } from './chapter-read';
+import { shelfEdition } from './edition';
 import { entryChapterTime } from './chapter-time';
 
 type ChapterWindow = {
@@ -30,15 +31,14 @@ export function EntryChapters({
   const origin = useContext(PersonalShelfOrigin);
   const viewer = origin?.viewer();
   const { entry } = row;
-  const { subjectId, subject } = entry;
+  const { subjectId } = entry;
   const created = entryChapterTime(entry.createdAt);
   if (
     !origin ||
     !viewer ||
     !created ||
     !entry.incarnationId ||
-    subject?.id !== subjectId ||
-    (subject.type !== 'bf:Instance' && !subject.types?.includes('bf:Instance')) ||
+    !shelfEdition(entry) ||
     row.conflict ||
     row.unknownRemove ||
     row.unknownIntent ||

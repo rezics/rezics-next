@@ -198,7 +198,9 @@ test('the discussion link follows current participation independently of members
     for (const section of [joined, eligible]) {
       const link = section!.querySelector('a')!;
       expect(link.textContent).toContain(m.board_start_thread());
-      expect(link.getAttribute('href')).toBe(`/discussions/new/${targetId}`);
+      expect(link.getAttribute('href')).toBe(
+        `/discussions/new/${targetId}?returnTo=${encodeURIComponent(`/en/realms/${targetId}`)}`,
+      );
       expect(link.getAttribute('role')).not.toBe('button');
     }
     const atlasSelector = 'a[href*="/atlases"]';

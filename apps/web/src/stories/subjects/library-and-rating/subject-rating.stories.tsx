@@ -1,12 +1,10 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import {
-  ClassificationAssessmentView,
-  classificationInspectHref,
-  classificationChangesHref,
-} from '../../../features/pages/subject-classification-assessment-view';
-import { emptyClassificationSnapshot } from '../../../features/pages/subject-classification-assessment-controller';
-import type { ClassificationAssociationIdentity } from '../../../features/pages/subject-classification-assessment';
+import { ClassificationReaderContext } from '../../../features/pages/subject-classification-assessment-view';
+import { SubjectConceptTags } from '../../../features/pages/subject-slots';
+import type { Related, Subject } from '../../../subject/read-contract';
+import type { Release } from '@rezics/definitions';
+import recordedRelease from '../../../kernel/recorded/definitions-release.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -182,75 +180,85 @@ export const ImportedRecord: Story = {
 };
 
 const associationIds = ['00000000-0000-8000-8000-000000000031', '00000000-0000-8000-8000-000000000032'];
-function AssessmentExample() {
-  const locale = getLocale();
-  const [selected, select] = useState<ClassificationAssociationIdentity | null>(null);
-  const title = 'The Left Hand of Darkness';
-  const associations = associationIds.map((associationId, index) => {
-    const identity = {
-      subjectId: subject,
-      associationId,
-      contextId: PAGE_GLOBAL_CONTEXT,
-      property: 'schema:keywords',
-      targetId: index ? '00000000-0000-8000-8000-000000000040' : '00000000-0000-8000-8000-000000000041',
-      qualifiersKey: '[]',
-      spoilerLevel: 0,
-      revision: 1,
-    };
-    return {
-      ...identity,
-      propertyLabel: 'Keywords',
-      targetLabel: 'Science fiction',
-      inspectHref: classificationInspectHref(identity, title, locale),
-      changesHref: classificationChangesHref(subject, title, locale),
-    };
-  });
-  const returnTo = `/${locale}/subjects/${subject}/the-left-hand-of-darkness`;
-  return (
-    <main className="mx-auto max-w-3xl p-4 sm:p-6">
-      <ClassificationAssessmentView
-        associations={associations}
-        snapshot={{
-          ...emptyClassificationSnapshot('signed-out', selected),
-          ...(selected
-            ? {
-                aggregate: {
-                  kind: 'ready' as const,
-                  value: {
-                    associationId: selected.associationId,
-                    state: 'suppressed' as const,
-                    pending: 'unknown' as const,
-                  },
-                },
-              }
-            : {}),
-        }}
-        locale={locale}
-        title={title}
-        returnTo={returnTo}
-        sourcesHref={returnTo + '/sources'}
-        statistics={[record]}
-        csrfToken={null}
-        onSelect={select}
-        onCommand={() => {}}
-        onRetry={() => {}}
-      />
-    </main>
-  );
-}
+const targets = associationIds.map((_, index) => '00000000-0000-8000-8000-00000000004' + index);
+const taggedWork = {
+  id: subject,
+  type: 'schema:Book',
+  context: PAGE_GLOBAL_CONTEXT,
+  revision: 1,
+  release: 'example',
+  labels: { en: 'The Left Hand of Darkness' },
+  statements: {
+    'schema:keywords': associationIds.map((id, index) => ({
+      id,
+      rank: 'normal',
+      property: { id: 'schema:keywords', data_type: 'wikibase-item' },
+      value: { type: 'value', content: targets[index] },
+      qualifiers: [],
+      references: [],
+      rezics: { release: 'example', revision: 1 },
+    })),
+  },
+} as unknown as Subject;
+const concepts = Object.fromEntries(
+  targets.map((target) => [target, { type: 'skos:Concept', labels: { en: 'Science fiction' } }]),
+) as Related;
 export const SimilarClassifications: Story = {
-  render: () => <AssessmentExample />,
+  render: () => (
+    <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <ClassificationReaderContext.Provider
+        value={{
+          session: 'signed-out',
+          reader: null,
+          csrfToken: null,
+          transport: {
+            read: async ({ identity }) => ({
+              reader: null,
+              identity,
+              own: { kind: 'signed-out' },
+              aggregate: {
+                kind: 'ready',
+                value: {
+                  associationId: identity.associationId,
+                  state: 'suppressed',
+                  pending: 'unknown',
+                },
+              },
+              cost: { nativeCalls: 0, valuesProcessed: 1, bytesRetained: 0 },
+            }),
+            write: async () => {
+              throw new Error('Signed-out readers cannot vote');
+            },
+          },
+        }}
+      >
+        <SubjectConceptTags
+          subject={taggedWork}
+          related={concepts}
+          definitions={recordedRelease.release as unknown as Release}
+          locale={getLocale()}
+          spoilerThreshold={0}
+          standalone
+        />
+      </ClassificationReaderContext.Provider>
+    </main>
+  ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const choices = view.getAllByRole('button', { name: /Science fiction/ });
-    await expect(choices).toHaveLength(2);
-    await expect(choices[1]).toHaveTextContent(shortenIdentifier(associationIds[1]!));
-    await userEvent.click(choices[1]!);
-    await expect(choices[1]).toHaveAttribute('aria-pressed', 'true');
+    const links = view.getAllByRole('link', { name: /Science fiction/ });
+    await expect(links).toHaveLength(2);
+    await expect(links[1]).toHaveTextContent(shortenIdentifier(targets[1]!));
+    await userEvent.click(view.getByRole('button', { name: m.subject_classification_assessment() }));
+    const choice = view.getAllByRole('button', { name: /Science fiction/ })[1]!;
+    await userEvent.click(choice);
+    await expect(choice).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(view.getByText(m.subject_classification_assessment_provenance()));
     await expect(view.getByText(associationIds[1]!)).toBeVisible();
     await expect(view.queryByText(associationIds[0]!)).toBeNull();
-    await expect(view.getByText(shortenIdentifier(observation.digest))).toBeVisible();
+    await expect(view.getByText(m.subject_classification_assessment_signed_out())).toHaveAttribute(
+      'href',
+      expect.stringContaining(associationIds[1]!),
+    );
   },
 };
 

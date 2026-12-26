@@ -46,6 +46,7 @@ import type { ManuscriptView } from './manuscript-contract';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
 import { ManuscriptPaste } from './manuscript-editor-paste';
+import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptRecovery } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
@@ -65,6 +66,7 @@ export type OpeningObservation = { owner: HostedOwnedBook; summary: OpeningSumma
 
 type Props = {
   fromChapterList?: boolean;
+  creation?: ManuscriptSubjectReturn | undefined;
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
@@ -159,6 +161,7 @@ function Editor({
   owner,
   bookHref,
   fromChapterList,
+  creation,
   onBack,
   onOpening,
   reopen,
@@ -169,6 +172,12 @@ function Editor({
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
+  const metadata = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (!creation?.pending || !saved) return;
+    if (creation.pending.id && saved.subjectIds.includes(creation.pending.id)) creation.dismiss();
+    else if (metadata.current) metadata.current.open = true;
+  }, [creation?.pending, saved]);
   const [preview, setPreview] = useState(false);
   const writing = useRef<HTMLDivElement>(null);
   const caret = useAuthoringSelection(writing, id);
@@ -754,7 +763,7 @@ function Editor({
                 onChange={(body) => visit.edit({ body }, 'ready')}
                 onSave={() => form.current?.requestSubmit()}
               />
-              <NativeDisclosure label={m.studio_native_metadata({}, options)}>
+              <NativeDisclosure label={m.studio_native_metadata({}, options)} ref={metadata}>
                 <div className="studio-stack">
                   <Field>
                     <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
@@ -772,6 +781,7 @@ function Editor({
                     <ManuscriptSubjects
                       key={imageSource?.revisionId ?? 'new'}
                       subjectIds={working.subjectIds}
+                      creation={stale ? undefined : creation}
                       locale={locale}
                       current={visit.isCurrent}
                       disabled={busy}
@@ -942,8 +952,13 @@ function Editor({
           <Subheading>{decision?.confirm ?? reviewLabel}</Subheading>
           {review.kind === 'opening' ? (
             <>
-              <p>{decision?.help}</p>
-              <OpeningReviewContent review={review} binding={binding} current={visit.isCurrent} />
+              {review.action !== 'withdraw' ? <p>{decision?.help}</p> : null}
+              <OpeningReviewContent
+                review={review}
+                binding={binding}
+                current={visit.isCurrent}
+                retryDetails={phase === 'review' ? () => void visit.retryWithdrawalDetails(review) : undefined}
+              />
             </>
           ) : (
             <>

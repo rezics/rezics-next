@@ -87,7 +87,7 @@ async function publishOpening(page: Page, id: string) {
   await button(page, 'Book opening').click();
   await button(editor(page), 'Review visibility').click();
   await button(editor(page), 'Publish opening').click();
-  await button(editor(page), 'Review opening withdrawal').waitFor();
+  await button(editor(page), 'Hide entire book…').waitFor();
   const head = await read<ManuscriptView>(`${documents(id)}/${id}`);
   expect(head).toMatchObject({ visibility: 'published', publishedRevisionId: head.revisionId, openingChanged: false });
   expect(await read(`${catalogue(id)}/opening`, 'anonymous')).toMatchObject({

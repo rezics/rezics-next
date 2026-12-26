@@ -17,6 +17,7 @@ import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { browserObservation } from '../reader/lifetime/index';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { languageName } from '../subject/language';
 import { useLibraryApplication, useSession } from './application';
@@ -61,8 +62,8 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
   const { locale, preview } = props;
   const controller = useMemo(
-    () => new HostedCheckpointWindow(observer, locale, preview ? readPreview : read),
-    [observer, locale, preview],
+    () => new HostedCheckpointWindow(observer, locale, preview ? readPreview : read, browserObservation(client).publish),
+    [observer, locale, preview, client],
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);

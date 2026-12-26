@@ -3209,9 +3209,9 @@ nativeTest(
           const disclosure = withdrawalPage.getByRole('button', { name: 'Prepare and publish', exact: true });
           if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
           const publication = withdrawalPage.getByRole('region', { name: 'Publication', exact: true });
-          await publication.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
+          await publication.getByRole('button', { name: 'Withdraw current chapter release…', exact: true }).click();
           await publication
-            .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
+            .getByRole('heading', { name: 'Withdraw current chapter release', exact: true })
             .waitFor({ state: 'visible' });
           await publication.locator('summary').filter({ hasText: 'Current release' }).click();
           await publication.locator('summary').filter({ hasText: 'Structure version' }).click();
@@ -3221,7 +3221,7 @@ nativeTest(
           await publication
             .getByText(`Structure revision: ${before.item.headRevisionId}`, { exact: true })
             .waitFor({ state: 'visible' });
-          const withdraw = publication.getByRole('button', { name: 'Withdraw reviewed Book', exact: true });
+          const withdraw = publication.getByRole('button', { name: 'Withdraw chapter release', exact: true });
           expect(await withdraw.isEnabled()).toBe(false);
           await publication
             .getByRole('checkbox', {
@@ -3230,7 +3230,7 @@ nativeTest(
             })
             .click();
           await withdraw.click();
-          await withdrawalPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
+          await withdrawalPage.getByText('Chapter release withdrawn. The opening keeps its current visibility.', { exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });

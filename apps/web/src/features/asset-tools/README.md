@@ -1,9 +1,17 @@
 # Asset preview tools
 
 Open the tools from Discover or visit `/{locale}/catalogue/tools` with a `tool` query value from the
-table below. An asset or version can also open a tool in its Overview. The selected format and kind
-guide that choice. Each pane starts with a built-in example. Choose a local file or drop it on the
-file controls. Compare keeps pane A open and adds an independent pane B. Closing B discards its state.
+table below. Discover starts with a built-in example. The [asset lead](../pages/asset-overview.tsx)
+uses the visible kind and format to offer **Preview local file**. This opens an empty picker so a
+published version never appears to load an example automatically. Choose **Open local file**, drop
+one file on the controls or explicitly select **Use sample**.
+
+**Add a second local file** keeps A mounted and opens an empty B. At narrow widths **Go to A**
+and **Go to B** focus the other picker and bring its label and file controls into view.
+Cancelling keeps the selection. A failed parse stays in its pane,
+where the file can be replaced. **Close pane B** releases B. Closing the preview releases both
+panes and returns focus to the entry. [Published comparisons](../pages/asset-version-comparison.md)
+supply neither pane with a file.
 
 | Tool | What to try |
 | --- | --- |
@@ -31,3 +39,11 @@ expected unit for each supported parameter. Pane A can use emission rate, lifeti
 limit for a starting effect, or grid size and frame rate for a selected image. Pane B opens with
 its own defaults. Reuse the ordinary [Catalogue workflow](../../../../../examples/assets/README.md)
 to find assets and record sourced properties.
+
+## Mounted examples
+
+In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
+to inspect the glTF lighthouse, compare it with the OBJ sailboat or replace an unreadable second model.
+[Reusable lantern model](../../stories/subjects/games/game-showcase.stories.tsx) starts from
+the published version. The recovery interaction there opens both original files through the
+pickers, checks that A survives a failure and replacement in B, and returns to the version.

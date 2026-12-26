@@ -10,13 +10,29 @@ release for the full asset workflow. The [Shop](../economy/shop.md) requires pri
 
 ## Inspect a version
 
-Open the asset's overview and follow the link to a version. **Compare versions** shows
-differences in reported formats, technical details and terms. Check the source and licence
-for the version you need. Permission to display a preview can cover only that preview.
+Open an artwork from the game gallery. **Versions of this illustration** looks up
+the artwork itself. For a model shown in the artwork or included in a kit, follow the
+component link first. Check the model's version, format and licence under its title.
 
-Where available, open a preview tool from **Discover** or the overview. Try the example
-or select a file on your device. Choose **Compare** to keep the first pane while opening
-a second one.
+Choose **Versions of this model** to look for published versions. When two are
+visible, compare their reported formats, specifications and terms. Follow a version
+to see its sources. Use the return link to retrace your steps to the artwork.
+
+Where the item lists files or terms, **Files and reuse** takes you to that item's
+evidence. A linked file record and a gallery preview can each have their own licence.
+An unreported licence leaves permission to reuse the file unknown.
+
+## Inspect a local file
+
+Choose **Preview local file** on a supported item, then **Open local file** to select
+a file on your device. **Use sample** opens a built-in example. The tools in **Discover**
+start with that example.
+
+**Add a second local file** opens an empty pane B. On a phone, choose **Go to B** or
+**Go to A** to move between files. If B cannot read the file, choose another one
+there or select **Close pane B**.
+Your first file and view stay in place. Closing the preview returns you to the item
+and releases both files.
 
 | Tool | What to check |
 | --- | --- |
@@ -25,8 +41,9 @@ a second one.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
-Files and preview adjustments stay in the browser. A local preview leaves the public
-catalogue entry unchanged.
+The tools work in your browser without fetching publisher files or uploading yours.
+Measurements describe the open file or sample. Even identical counts cannot establish
+that a file belongs to a published version. Previewing leaves the catalogue unchanged.
 
 ## Keep track of what you use
 

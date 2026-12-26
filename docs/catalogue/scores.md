@@ -13,6 +13,21 @@ Arrow keys move one quarter-star at a time. Select the number to type a score. E
 field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
 previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
+On a work, choose **Answer this question** beside a community's question to see your own answer.
+The named members are the population for that figure. Following the community or answering a question
+does not establish that your vote counts in that population. An admitted question can have zero ratings.
+Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
+Reopen that question to edit or confirm a clear. The cover keeps the separate overall rating.
+For example, 8.5/10 for a book and 4/4 for how distinct its two narrators sound can coexist.
+
+To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
+ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
+Use the current Realm or choose a community you have joined. Select an active release question
+whose wording fits this version. A page can have no matching questions even when another page follows.
+Realm managers maintain these questions under Publishing. The directory can span books and software.
+Return to the same edition or release, community and question to reopen the answer. A title match
+never transfers a vote between versions.
+
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
 observations change; a new choice creates a new intent. Reloading the current answer preserves the unresolved request
@@ -138,16 +153,30 @@ property and statement through its Concept link, including later windows. A chan
 intent; missing or newly concealed selections focus the section. Unknown spoiler evidence contributes no row, count
 or unavailable-status hint. Source weights retain exact decimal range comparisons and their original citation groups.
 
-A person assesses one currently disclosed canonical Global classification association from the ordinary Subject page.
-This is never classification proposal, fact acceptance or native enjoyment rating. Semantic classification editors and
-the current-reading owner stay authoritative. Realm-local associations are named unavailable until native disclosure
-admits them. Display labels, redirected subjects and a concept alone cannot identify a ballot.
+The book overview stays a short list of Concept links. In Categories and the full work tag reader,
+**Assess tags** adds an action to eligible rows. It uses the reader's own disclosed window. A selected row
+opens one editor in place. Close and Escape return focus to its opener. Other Subjects retain their classification
+entry with the rating evidence. Only the selected disclosed Global association can be assessed. An assessment
+expresses whether that tag fits. Catalogue correction stays with the original statement review, while
+whole-work provider scores stay with Ratings.
 
-Association identity binds subject, candidate (`associationId`), released property, concept target, Global context,
-qualifier key (including spoiler) and optional release/revision supplied by native admission. Inspecting meaning reuses
-the existing value-explanation and Changes destinations. Matching property and concept labels carry a short
-association reference through selection. Association and provenance gives the exact reference, property,
-and supplied release and revision. The private assessment keeps its original operands when a linked summary moves.
+Show a short Concept reference when different Concepts have the same name. A repeated Concept on the
+same property keeps a separate assertion reference for each occurrence. The name opens the full Concept.
+During assessment, **Definition and schemes** reads only the selected original Concept on request. It shows
+the supplied definition and readable scheme names after checking each membership against the current
+spoiler preference. The [Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md)
+owns that disclosure. Closing the dialog returns focus to its button and retains the unsent assessment
+in the original form. Changing the reader or association retires the inspection and its pending response.
+
+Keep the source weight and citation beside the originating tag. **Inspect this association** opens the
+original statement's value explanation. Changes and the original references remain under Association
+and provenance.
+
+Association identity binds subject, candidate (`associationId`), released property, concept target, Global
+context, qualifier key (including spoiler) and supplied statement release and revision. Wait for the reader's
+own answer before enabling changes. Leave an empty ballot unselected. After a successful request, read the
+current slot and aggregate once. Withdrawing removes the whole answer, including its independent flag.
+A disclosed retained answer links to My classification assessments when the private inventory is available.
 
 Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
 
@@ -155,11 +184,11 @@ Installed typed methods, bound after the native ballots and SourceStatistics pro
   `{ assessment: "support" | "oppose", falsePositive: boolean }`. Response `{ associationId, revision, delivery }` where
   `delivery` is `enqueued` or `unchanged`. Acknowledgement does not establish committed own state or a new aggregate.
 - `DELETE` on the same path withdraws the whole ballot (`204`).
-- `GET` on the same path (`classification_ballot:read-own`) returns only the authenticated person's slot:
+- `GET` on the same path (`classification_ballot:read_own`) returns only the authenticated person's slot:
   `{ associationId, hasBallot, assessment, falsePositive, revision, pending }`. Own `pending` compares that person's slot
   revision with their retained contribution.
 - `GET /v1/subjects/{id}/classification-associations/{associationId}/aggregate`
-  (`classification_ballot:read-aggregate`). Below five eligible ballots the aggregate is `{ associationId, state:
+  (`classification_ballot:read_aggregate`). Below five eligible ballots the aggregate is `{ associationId, state:
   "suppressed", pending: "unknown" }` with no count, denominator, fraction, flag count, progress or ordering hint.
   Missing numbers are not zero. At five or more, `state: "published"` includes support and oppose counts, an independent
   false-positive count, `supportFraction = supportCount / (supportCount + opposeCount)`, `asOf`, `generation` and
@@ -173,10 +202,8 @@ Installed typed methods, bound after the native ballots and SourceStatistics pro
   per-person ballots. A concealed VNDB row cannot remove an independently disclosed Bangumi row. Record links use the
   admitted Subject Sources route, never an arbitrary URL.
 
-The generated KernelClient nested types do not yet export `classification-associations`; Web binds the installed HTTP
-paths through the same seam used for own reactions, and names the producer unavailable when the handle is missing. Native
-authorization alone admits controls. Ballots never enter `rating.vote`, the public headline, JSON-LD, ranking or native
-rating counts.
+The Web receiver binds the generated classification-associations methods. Native authorization admits
+the read and write independently. Ballots do not affect enjoyment ratings or public rankings.
 
 Own states: preparing, signed-out, absent, acknowledged, actor-local pending, denied, concealed, unavailable, conflict
 and stale. Subject, association, viewer or session replacement retires public/private rows, callbacks and effects.

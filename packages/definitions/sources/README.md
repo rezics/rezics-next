@@ -57,8 +57,8 @@ source conditions on the affected columns.
 
 ## Reviewed binding and producer status
 
-The owning [classification and measurement contract](../docs/evidence.md#public-classification-and-genuine-measurements)
-is the sole authority for count meanings and word-count discovery eligibility. The
+Follow [classification](../docs/evidence.md#classify-a-work) and
+[basic book counts](../docs/evidence.md#edit-book-and-edition-counts) for field meanings. The
 [mapping report](../../../docs/research/index/metadata-filters.md) records
 revision/source evidence. Inventory statuses describe a pinned schema, not released
 property admission, native Concept adoption receipts, executable conversion, admitted
@@ -82,28 +82,19 @@ producer inputs, complete projections or admitted indexed execution.
   explicit assertion needs actual holder and adopted Concept bindings first.
   Genre's exact P136 remains distinct from keywords; P921 stays close inventory
   correspondence, never executable exact mapping or automatic double-emission.
-- Words use `schema:wordCount`, exact P6570; characters require a distinct named
-  local property without an invented external exact mapping. Word-count discovery
-  requires admitted producer input that machine-readably declares whole-holder
-  coverage, exact holder identity, language and version; a text-supplied input also
-  carries its digest. An actual reviewed producer may declare its own whole-work or
-  serial total, including a web-novel platform's 字数 convention or a publisher's
-  stated length, without full-text ingestion. Do not infer the declaration from a
-  source label, platform name, alias, title, genre or excerpt. Partial, unknown or
-  unsupported multilingual coverage omits the evidence; a summary count covers only
-  that summary. Missing evidence cannot mean false absence or a positive exclusion
-  under `NOT`. Exact amount structure and property mapping alone establish no scope or
-  producer eligibility. Character counts, pages and estimates never become words.
-  Preserve every actual measurement qualifier losslessly on the same statement, or
-  withhold the entire measurement if any qualifier would be skipped, unsupported,
-  unresolved or semantically narrowed. Current item-qualifier dropping makes enabling
-  P6570 alone unsafe. Narou character metadata is not an approved word-count producer.
+- Map words to `schema:wordCount` (P6570), characters to `rezics:characterCount`
+  and published chapters to `rezics:chapterCount`. When a provider uses 字数 for
+  characters, record that value as characters. Use the provider’s documented unit. Do not
+  assume a character or chapter mapping from P6570. Bind the work or edition
+  independently for each record.
+- Use the existing [source-record import](../docs/imports.md) to retain the record
+  identity, revision, conversion details and references for automatic updates.
+  Preserve meaningful qualifiers together or withhold a claim if conversion would
+  erase its scope. Basic edits and discovery do not depend on an import or a
+  verified measurement.
 
-At the report pin no harem metadata-tag converter, explicit light-novel producer,
-qualifying native million-word Book batch or genuine character producer is delivered.
-Trusted contributor/publisher cited assertions through propose/adopt are feasible
-future producers, not existing measurements. Wikidata executable mappings come from
-catalogue exact mappings; no separate Wikidata inventory registry is introduced.
+The pinned report supplies no executable harem metadata-tag converter or explicit
+light-novel producer. Wikidata mappings come from catalogue exact mappings.
 Concepts/schemes use ordinary create/resolve/adopt and external claims, with returned
 real IDs/receipts and same-ID replay before binding conversion. Use actual
 `record-bindings`/`resolvedReferences`; optional identifier lookup is not CLI wiring.

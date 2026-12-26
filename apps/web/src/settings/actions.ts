@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { directKernelFetch } from '../kernel/direct-fetch';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { parseAccountExport, type AccountExportResult } from './account-export';
@@ -48,7 +49,7 @@ export const readAccountExport = createServerFn({ method: 'POST' })
     if (!hasKernelOrigin()) return { state: 'unavailable', categories: data.categories };
     const { loadAccountExport } = await import('./account-export-data');
     return loadAccountExport(getRequest(), env as Partial<SessionEnv>, data, (authorization) =>
-      kernelClient(undefined, authorization),
+      kernelClient(undefined, authorization, directKernelFetch),
     );
   });
 
