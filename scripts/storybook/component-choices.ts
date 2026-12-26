@@ -65,6 +65,8 @@ export const decisions: Decision[] = [
   {
     task: 'Find a choice by typing',
     terms: [
+      'select',
+      'dropdown',
       'picker',
       'search field',
       'searchable select',
@@ -138,16 +140,19 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Choose a list layout',
+    rule: 'packages/ui/README.md#list-presentation',
     related: 'Try in Collections',
     example: 'pages-collections-showcase--books',
     choices: [
       {
         name: 'LayoutSelect',
+        caller: 'apps/web/src/library/collection-reading-toolbar.tsx',
         use: 'Let readers switch between the views a page supports.',
         example: 'data-display-shelves-layout-select--collection-layout',
       },
       {
         name: 'MemberReadingItem',
+        caller: 'apps/web/src/library/collection-reading.tsx',
         label: 'Inspect a grid member',
         use: 'Show a collection in a list or grid with Inspect on each entry.',
         example: 'data-display-list-presentation--collection-reading-grid',
@@ -180,16 +185,19 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Present results',
+    rule: 'packages/ui/README.md#content-items',
     related: 'Compare in Search',
     example: 'pages-discovery-search--same-title',
     choices: [
       {
         name: 'ContentItem',
+        caller: 'apps/web/src/features/feed/feed-results.tsx',
         use: 'Link a feed title and keep row actions independent.',
         example: 'data-display-content-item--composed',
       },
       {
         name: 'SearchResultRow',
+        caller: 'apps/web/src/search/results.tsx',
         use: 'Show why a search result matched, including credits.',
         example: 'data-display-search-result--with-match-and-credit',
       },
@@ -197,16 +205,19 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Show account identity',
+    rule: 'packages/ui/README.md#identity-and-disclosure',
     related: 'See in Inbox',
     example: 'pages-account-inbox--mixed',
     choices: [
       {
         name: 'AccountAvatar',
+        caller: 'apps/web/src/accounts/account-picker.tsx',
         use: 'Put a decorative monogram beside a visible name.',
         example: 'media-account-avatar--account-identities',
       },
       {
         name: 'ResourcePreview',
+        caller: 'apps/web/src/shell/path-link.tsx',
         use: 'Offer more context on an existing profile link.',
         example: 'overlays-resource-preview--account',
       },
@@ -214,11 +225,13 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Preview a public profile and follow',
+    rule: 'packages/ui/README.md#identity-and-disclosure',
     related: 'Read a review',
     example: 'community-reviews-review-section--reviewer',
     choices: [
       {
         name: 'ProfilePreview',
+        caller: 'apps/web/src/features/pages/author-preview.tsx',
         use: 'Attach an interactive preview to a profile link.',
         example: 'community-profiles-profile-card--on-hover-or-focus',
         webExample: true,
@@ -233,12 +246,14 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Adjust a value with a slider',
+    rule: 'packages/ui/README.md#bounded-values',
     related: 'Name both ends of a range',
     example: 'forms-slider--named-range',
     ui: true,
     choices: [
       {
         name: 'Slider',
+        caller: 'apps/web/src/settings/profile-avatar-crop.tsx',
         label: 'Zoom an avatar crop',
         use: 'Show the current value and update a preview as the slider moves.',
         example: 'forms-slider--default',
@@ -254,6 +269,7 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Display or change a rating',
+    rule: 'docs/subject-pages.md#scores-on-pages',
     related: 'Try on a Subject',
     example: 'patterns-subjects-subject-rating--ready',
     choices: [
@@ -264,6 +280,7 @@ export const decisions: Decision[] = [
       },
       {
         name: 'StarRating',
+        caller: 'apps/web/src/features/pages/rating-control.tsx',
         use: 'Edit a standard work rating on five stars before saving.',
         example: 'forms-rating--quarter-stars',
       },
@@ -300,14 +317,28 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Offer actions',
+    terms: ['more', 'more actions', 'ellipsis', 'overflow menu', 'copy link', 'secondary actions'],
+    rule: 'packages/ui/README.md#menu',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
     choices: [
-      { name: 'Button', use: 'Give a frequent command a visible label.', example: 'actions-button--variants' },
+      {
+        name: 'Button',
+        use: 'Give a frequent command a visible label.',
+        example: 'actions-button--variants',
+        caller: 'apps/web/src/threads/thread-activity/view.tsx',
+      },
+      {
+        name: 'ContentActionMenu',
+        use: 'Put custom commands and links behind a compact More button. Give repeated buttons a content title.',
+        example: 'actions-content-actions--custom-commands',
+        caller: 'apps/web/src/threads/thread-activity/view.tsx',
+      },
       {
         name: 'ContentActions',
-        use: 'Group secondary actions such as sharing and reporting.',
+        use: 'Use the standard copy, report or owner commands with their dialogs.',
         example: 'actions-content-actions--menu-open',
+        caller: 'apps/web/src/report/content-actions.tsx',
       },
     ],
   },
@@ -320,6 +351,7 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'useContinuousList',
+        caller: 'apps/web/src/features/pages/home-feed.tsx',
         label: 'Keep reading while scrolling',
         use: 'Use continuous scrolling (infinite scroll) with a stable reading position and a keyboard action at the end.',
         example: 'pages-discovery-home--continuous',

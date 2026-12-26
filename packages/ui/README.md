@@ -261,7 +261,8 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 
 Use `label` for a complete field. With an existing label, pass its target `id`, `aria-labelledby` or an
 accessible name on the trigger. Use `defaultValue` for an uncontrolled form. It defaults to the first enabled
-item. An explicit empty item clears to `''` and submits that string. It fails `required` validation.
+item. Resetting that form restores the default value and its label. An explicit empty item clears to `''` and submits
+that string. It fails `required` validation.
 Keep a retained unavailable value in the list with its label and `disabled`. The caller owns availability,
 validation, saving and the route. [Gallery](src/components/gallery.tsx) updates its media immediately
 while retaining the choice.
@@ -331,6 +332,8 @@ pending, confirmation or close behavior.
 ## Menu
 
 Choose [Menu](src/components/menu.tsx) for a list of commands, such as the Library shelf’s status submenu.
+[ContentActionMenu](src/components/content-actions.tsx) gives custom commands and links a compact More
+button, as in [thread activity](../../apps/web/src/threads/thread-activity/view.tsx).
 [ContentActions](src/components/content-actions.tsx) adds the standard content commands and their dialogs.
 In Web, use [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) for a resource with a
 canonical destination and reader permissions. See [Home](../../apps/web/src/features/feed/home-feed-actions.tsx).
