@@ -43,7 +43,14 @@ test('the mounted route resumes descendants and clears filters without resurrect
   expect(selected).toMatchObject(visit.works);
   const outer = '/en/subjects/00000000-0000-4000-8000-000000000004/work';
   const partial = patchConceptWorksSearch({ ...initial, returnTo: outer }, { sort: 'rating' }, visit);
-  expect(conceptWorksRouteFor(validate(partial), undefined)).toMatchObject({ ...visit.works, sort: 'rating' });
+  const validated = validate(partial);
+  expect(validated).toMatchObject({
+    condition: visit.works.conditionText,
+    tagQualifiers: visit.works.tagQualifiersText,
+  });
+  expect(validated).not.toHaveProperty('conditionText');
+  expect(validated).not.toHaveProperty('tagQualifiersText');
+  expect(conceptWorksRouteFor(validated, undefined)).toMatchObject({ ...visit.works, sort: 'rating' });
   expect(partial.returnTo).toBe(outer);
   expect(validate(partial).returnTo).toBe(outer);
   const changed = patchConceptWorksSearch(

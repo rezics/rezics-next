@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { createKernelClient } from '@rezics/client';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -209,7 +210,7 @@ export const Unavailable: Story = {
   globals: {},
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.managed_actions_unavailable());
+    await canvas.findByText(m.managed_actions_profile_unknown());
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
@@ -223,7 +224,7 @@ export const FailedThenReady: Story = {
     await expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(retry);
     await expect(retry).toBeDisabled();
-    await canvas.findByText(m.managed_actions_loading());
+    await canvas.findByText(m.managed_actions_profile_loading());
     const link = await canvas.findByRole('link', { name: m.managed_actions_profile() });
     await expect(canvas.getAllByRole('link')).toHaveLength(1);
     await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
@@ -239,7 +240,7 @@ export const DelayedRetry: Story = {
     await expect(await canvas.findByRole('button', { name: m.managed_actions_retry() })).toBeDisabled();
     await expect(canvas.getByText(m.settings_retry_wait())).toBeVisible();
     await expect(canvas.queryByRole('link')).toBeNull();
-    const status = canvas.getByText(m.managed_actions_unavailable());
+    const status = canvas.getByText(m.managed_actions_profile_unknown());
     await expect(status).toHaveAttribute('data-response-status', '503');
     await expect(status).toHaveAttribute('data-response-code', 'dependency_unavailable');
     await expect(status).toHaveAttribute('data-retry-after', '60');
@@ -271,10 +272,11 @@ export const OrganizationWorkflows: Story = {
       'href',
       `https://auth.test/organizations/members?organizationId=${organizationId}`,
     );
-    await expect(canvas.getByRole('link', { name: m.managed_actions_delete() })).toHaveAttribute(
-      'href',
-      `https://auth.test/organizations/delete?organizationId=${organizationId}`,
-    );
+    await expect(
+      canvas.getByRole('link', {
+        name: m.managed_actions_delete({ organization: shortenIdentifier(organizationId, [viewerId]) }),
+      }),
+    ).toHaveAttribute('href', `https://auth.test/organizations/delete?organizationId=${organizationId}`);
     await expect(canvas.queryByRole('link', { name: m.managed_actions_transfer() })).toBeNull();
   },
 };
@@ -301,7 +303,11 @@ export const AuthEntryUndeployed: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('link', { name: m.managed_actions_profile() });
     await expect(canvas.queryByRole('link', { name: m.managed_actions_members() })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.managed_actions_delete() })).toBeNull();
+    await expect(
+      canvas.queryByRole('link', {
+        name: m.managed_actions_delete({ organization: shortenIdentifier(organizationId, [viewerId]) }),
+      }),
+    ).toBeNull();
   },
 };
 

@@ -20,18 +20,19 @@ async function remove(search: OpenSearch, path: string) {
   }
 }
 
+export const installationNames = [
+  SEARCH_TEMPLATE,
+  HIT_TEMPLATE,
+  EVIDENCE_SEARCH_TEMPLATE,
+  EVIDENCE_HIT_TEMPLATE,
+  SCOPE_HIT_TEMPLATE,
+  SUGGEST_TEMPLATE,
+  'subjects-suggest-v2',
+  FACET_TEMPLATE,
+];
+
 export async function removeOwnedTemplates(search: OpenSearch, prefix: string) {
-  for (const template of [
-    SEARCH_TEMPLATE,
-    SUGGEST_TEMPLATE,
-    FACET_TEMPLATE,
-    HIT_TEMPLATE,
-    SCOPE_HIT_TEMPLATE,
-    EVIDENCE_SEARCH_TEMPLATE,
-    EVIDENCE_HIT_TEMPLATE,
-    'subjects-suggest-v2',
-  ])
-    await remove(search, `/_scripts/${prefix}${template}`);
+  for (const template of installationNames) await remove(search, `/_scripts/${prefix}${template}`);
 }
 
 /** Only after the worker joined. Use this fixture's physical generations, never a wildcard. */

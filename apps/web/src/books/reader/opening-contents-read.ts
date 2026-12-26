@@ -9,7 +9,7 @@ import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { createHostedCatalogueApi, hostedId } from './native-api';
+import { createHostedCatalogueApi, hostedId, hostedEstimatesSchema, type HostedEstimates } from './native-api';
 import { HOSTED_BOOK_PAGE_LIMIT } from './native-mapper';
 import { hostedBookViewerSchema } from './native-read';
 
@@ -20,7 +20,15 @@ const input = v.strictObject({
   viewer: hostedBookViewerSchema,
 });
 
-export type OpeningContentsResult = { release: string } | { unavailable: true } | null;
+export type OpeningObservation = {
+  sourceRevisionId: string;
+  estimates: HostedEstimates;
+  observedAt: number;
+};
+export type OpeningContentsResult =
+  | { release: string; observation?: OpeningObservation }
+  | { unavailable: true }
+  | null;
 
 /** No link is normal before publication or after withdrawal. Only a failed read offers a retry. */
 export const readOpeningContents = createServerFn({ method: 'GET' })
@@ -58,7 +66,9 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         // An admitted continuation can lead past a whole page of unavailable chapters. Offer the
         // root contents only. The reader obtains its own viewer-bound cursors and chapter admission.
         (!nextCursor && !items.some((row) => row.availability === 'available')) ||
-        items.some((row, index) => row.parentId !== null || (index > 0 && row.position <= items[index - 1]!.position)) ||
+        items.some(
+          (row, index) => row.parentId !== null || (index > 0 && row.position <= items[index - 1]!.position),
+        ) ||
         new Set(items.map((row) => row.occurrenceId)).size !== items.length ||
         nextCursor === ''
       )
@@ -67,7 +77,7 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
       // Close on the current publication. A frozen historical release can still resolve after withdrawal.
       signal.throwIfAborted();
       const current = await client.hostedCatalogues({ id: catalogueId }).get({
-        query: { kind: 'publication', includeTitle: '1' },
+        query: { kind: 'publication', includeTitle: '1', includeEstimates: '1' },
         fetch: { signal, cache: 'no-store', redirect: 'manual' },
       });
       if (current.status === 429 || current.status >= 500) return { unavailable: true };
@@ -82,7 +92,13 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         current.data.sourceRevisionId !== sourceRevisionId
       )
         return null;
-      return { release: revisionId };
+      const estimates = v.safeParse(hostedEstimatesSchema, current.data.estimates);
+      return {
+        release: revisionId,
+        ...(estimates.success && {
+          observation: { sourceRevisionId, estimates: estimates.output, observedAt: Date.now() },
+        }),
+      };
     } catch (error) {
       return request.signal.aborted || isPlatformClosedError(error) ? null : { unavailable: true };
     }

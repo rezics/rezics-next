@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { BookSubjects } from './book-subjects';
+import { contentsEstimate } from './estimates';
 import { hostedBookHref } from './address';
 import type { HostedBookViewer } from './native-read';
 import { readOpeningContents, type OpeningContentsResult } from './opening-contents-read';
 
 export function OpeningContents({
   catalogueId,
+  title,
+  subjectIds,
   revisionId,
   viewer,
   locale,
@@ -16,6 +20,8 @@ export function OpeningContents({
 }: {
   hrefForRelease?: ((release: string) => string) | undefined;
   catalogueId: string;
+  title: string;
+  subjectIds: readonly string[];
   revisionId: string;
   viewer: HostedBookViewer;
   locale: Locale;
@@ -42,41 +48,58 @@ export function OpeningContents({
     return () => controller.abort();
   }, [request, attempt]);
 
-  if (observation?.request !== request || !observation.result || !isCurrent()) return null;
-  const link = observation.result;
-  if ('unavailable' in link) {
-    const pending = observation.attempt !== attempt;
-    return (
-      <div className="grid justify-items-start gap-2" aria-busy={pending}>
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.studio_book_outline_unavailable({}, { locale })}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={pending}
-          onClick={() => {
-            if (request.isCurrent()) setAttempt(attempt + 1);
-          }}
-        >
-          {m.arc_opening_retry_contents({}, { locale })}
-        </Button>
-      </div>
-    );
-  }
+  if (!isCurrent()) return null;
+  const link = observation?.request === request ? observation.result : null;
+  const related =
+    link && 'release' in link && link.observation
+      ? viewer.kind === 'session'
+        ? { ...link.observation, catalogueId, revisionId, release: link.release, title, reader: viewer.subject, locale }
+        : { signInTo: hostedBookHref(catalogueId, locale, { view: 'opening', openingRevision: revisionId }) }
+      : undefined;
   return (
-    <a
-      href={
-        hrefForRelease?.(link.release) ??
-        hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })
-      }
-      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-      onClick={(event) => {
-        if (!isCurrent()) event.preventDefault();
-      }}
-    >
-      {m.book_reader_contents({}, { locale })}
-    </a>
+    <>
+      {link &&
+        ('unavailable' in link ? (
+          <div className="grid justify-items-start gap-2" aria-busy={observation?.attempt !== attempt}>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.studio_book_outline_unavailable({}, { locale })}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={observation?.attempt !== attempt}
+              onClick={() => {
+                if (request.isCurrent()) setAttempt(attempt + 1);
+              }}
+            >
+              {m.arc_opening_retry_contents({}, { locale })}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a
+              href={
+                hrefForRelease?.(link.release) ??
+                hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })
+              }
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+              onClick={(event) => {
+                if (!isCurrent()) event.preventDefault();
+              }}
+            >
+              {m.book_reader_contents({}, { locale })}
+            </a>
+            {link.observation && (
+              <span className="text-sm text-muted-foreground">
+                {m.book_reader_here({}, { locale })} · {contentsEstimate(link.observation.estimates, locale)}
+              </span>
+            )}
+          </div>
+        ))}
+      {subjectIds.length > 0 && (
+        <BookSubjects subjectIds={subjectIds} locale={locale} isCurrent={isCurrent} estimate={related} />
+      )}
+    </>
   );
 }

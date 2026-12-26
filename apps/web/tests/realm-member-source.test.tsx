@@ -96,6 +96,25 @@ test('production source binds native viewer and page bound, preserves cursor and
   });
 });
 
+test('the protected self-join explanation requires an explicit refusal for this viewer', async () => {
+  const self = member({
+    accountId: viewerId,
+    identity: { id: viewerId, kind: 'actor', state: 'active', handle: 'owner', displayName: 'Owner' },
+    displayName: 'Owner',
+    membership: 'none',
+  });
+  self.actions.addMember = { state: 'prohibited', reason: 'not_authorized' };
+  const source = nativeRealmMembersSource(viewerId, async (input) => response(input.accountId ? self : null, []), {
+    findAccountId: async () => viewerId,
+  });
+  await source.readPage({ realmId, cursor: null });
+  expect(source.pageBound).toBe(20);
+  const address = { realmId, accountId: viewerId, authority: 'mra1.0.authority-proof' };
+  expect(await source.readSelected(address)).toMatchObject({ advice: { add: 'another-manager' } });
+  self.actions.addMember = { state: 'uncertain', reason: 'authority_unavailable' };
+  expect(await source.readSelected(address)).toMatchObject({ advice: { add: 'unknown' } });
+});
+
 test('none stays absence, carries the exact episode, and never falls back to a concealed identity', async () => {
   let current: NativeRealmMembersRead = response(
     member({

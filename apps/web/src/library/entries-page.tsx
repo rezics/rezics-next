@@ -267,9 +267,12 @@ export function PersonalLibraryPage({
   const readContinue = useCallback(() => readContinueEntries({ data: {} }), []);
   const resume = useContinueRefresh(continueState, continueRead ?? readContinue, continueScope ?? locale);
   const currentContinue = continueState ? resume.result : undefined;
-  // Only a successful exhausted source establishes absence; readiness and failed reads remain visible.
+  // An unavailable read only recovers on request. Keep its empty answer and keyboard focus in place.
   const continueAbsent =
-    currentContinue?.state === 'loaded' && currentContinue.entries.length === 0 && currentContinue.next === null;
+    continueState?.state !== 'unavailable' &&
+    currentContinue?.state === 'loaded' &&
+    currentContinue.entries.length === 0 &&
+    currentContinue.next === null;
 
   if (!page.signedIn)
     return (

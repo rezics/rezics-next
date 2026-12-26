@@ -25,13 +25,19 @@ export function RealmMembersEntry({
     nativeCanManage ??
     (appearance || (setup?.kind === 'ready' && setup.realm?.id === realmId && setup.permitted.settings));
   if (!canManage) return null;
+  return <RealmMembersLink realmId={realmId} label={m.realm_members_heading()} />;
+}
+
+/** The private destination verifies current management access on every visit. */
+export function RealmMembersLink({ realmId, label }: { realmId: string; label: string }) {
   return (
     <Link
       to="/realms/$id/members"
       params={{ id: realmId }}
+      preload={false}
       className={cn(buttonVariants({ variant: 'outline' }), 'ui-control')}
     >
-      {m.realm_members_heading()}
+      {label}
     </Link>
   );
 }
