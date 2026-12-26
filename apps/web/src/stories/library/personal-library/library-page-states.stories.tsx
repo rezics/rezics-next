@@ -7,7 +7,13 @@ import { prepareFirstLibrary } from './first-library';
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { chapterReaderId, prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import {
+  chapterReaderId,
+  prepareEditionChapters,
+  prepareLibraryChapter,
+} from '../../../kernel/fake/library-checkpoint-story';
+import { memberShelfFixture } from '../../../kernel/fake/library-member-fixture';
+import { atlasEditions, book, bookSubjectMap, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import { releaseStoryChapter, releaseStoryChapterTitle } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareIndependentSession, setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
@@ -21,7 +27,15 @@ const meta = {
   id: 'pages-library-personal-library',
   parameters: {
     layout: 'fullscreen',
-    admitted: ['selling', 'purchases', 'agent_verification', 'personal_library', 'reading_progress', 'collections'],
+    admitted: [
+      'selling',
+      'purchases',
+      'agent_verification',
+      'personal_library',
+      'reading_progress',
+      'library_continue.list',
+      'collections',
+    ],
   },
 } satisfies Meta;
 export default meta;
@@ -168,6 +182,85 @@ export const ChapterWithoutEntries: Story = {
     await expect(await main.findByText(m.library_shelf_no_entries())).toBeVisible();
     expect(main.queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     expect(main.queryByText(m.library_continue_empty())).toBeNull();
+  },
+};
+
+function prepareEditionShelf() {
+  setLibraryMemberStoryState('first-use');
+  setContinueStorySize('unavailable');
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  const release = prepareEditionChapters();
+  const editions = atlasEditions.slice(0, 2).map(({ id, description }) => {
+    const original = bookSubjectMap.get(id)!;
+    const item = { ...original, labels: { en: book.label }, descriptions: { en: description } };
+    bookSubjectMap.set(id, item);
+    const date = '2026-10-20T12:00:00Z';
+    memberShelfFixture.acceptFirstSave(id, {
+      subjectId: id,
+      subject: { ...bookSummary(id), cover: null },
+      incarnationId: crypto.randomUUID(),
+      audience: 'private',
+      state: recordedBookState('planned')!,
+      revision: 1,
+      createdAt: date,
+      updatedAt: date,
+      lastActivityAt: date,
+      finishedAt: null,
+      activeProgressSession: null,
+    });
+    return { item, original };
+  });
+  return () => {
+    setContinueStorySize(6);
+    for (const { item, original } of editions)
+      if (bookSubjectMap.get(item.id) === item) bookSubjectMap.set(item.id, original);
+    memberShelfFixture.select(null);
+    release();
+  };
+}
+
+export const SavedEditionDuringOutage: Story = {
+  name: 'Resume a saved paragraph while works in progress are unavailable',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareEditionShelf}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const selected = { name: /The Atlas of Borrowed Days.*Bunko edition.*帰港/ };
+    const chapter = await canvas.findByRole('link', selected);
+    const href = chapter.getAttribute('href')!;
+    expect(new URL(href, window.location.origin).searchParams.get('subject')).toBe(atlasEditions[1].id);
+    const progress = within(await canvas.findByRole('region', { name: m.library_progress_index_list_heading() }));
+    const retry = await progress.findByRole('button', { name: m.library_follow_retry() });
+    await expect(retry).toHaveAccessibleDescription(m.library_continue_unavailable());
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(progress.getByRole('button', { name: m.library_follow_retry() })).toHaveFocus());
+    await expect(progress.getByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
+    await expect(chapter).toBeVisible();
+    chapter.focus();
+    await userEvent.keyboard('{Enter}');
+    const passage = await canvas.findByText(/^鍵は店の扉/, { selector: '[data-block-id]' });
+    const opening = canvas.getByText(/^十年ぶり/, { selector: '[data-block-id]' });
+    await waitFor(() => {
+      // A tall viewport can reach the end before the saved paragraph reaches the reading edge.
+      if (Math.ceil(window.scrollY + window.innerHeight) < document.documentElement.scrollHeight)
+        expect(opening.getBoundingClientRect().bottom).toBeLessThan(0);
+      const top = passage.getBoundingClientRect().top;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(window.innerHeight);
+    });
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_hosted_return_shelf() }));
+    const returned = await canvas.findByRole('link', selected);
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(returned).toHaveAttribute('href', href);
+    // Leave the failed section visible. The reader's next retry can now recover to an empty result.
+    setContinueStorySize(0);
   },
 };
 
