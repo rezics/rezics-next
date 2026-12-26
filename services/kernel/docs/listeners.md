@@ -45,7 +45,7 @@ existing single-use scheduling credit. A full scheduler refuses excess work with
 the other side is idle. Both sides share ingress bytes, CPU and, by default, the foreground pool. Compare
 ordinary reading tails and complete Search journeys during a burst and after drain at fixed total budgets.
 The
-[earlier queue rotation](../../../docs/development/performance/neon-qualification.md#search-and-create-under-shared-native-admission)
+[earlier queue rotation](../../../docs/development/performance/product-serving.md#admission-and-placement)
 lost timely results. This split still needs a matched measurement before selecting a default.
 
 ## Separate checkout queues
@@ -75,7 +75,7 @@ array of active home numbers, one cell per configured Normal permit.
 Stale and missing hints can affect order only. A retry retains its writer
 position. New arrivals, denials, aborts, replay and retry still use the
 original queue budget, deadline, route, authority and transaction.
-See the [physical overlap measurements](../../../docs/development/performance/parallel-diagnosis.md).
+See the [physical overlap measurements](../../../docs/development/performance/product-serving.md#measure-the-serving-thread).
 
 ## Share a port on Linux
 
@@ -155,7 +155,7 @@ The transfer limit is 96 per destination at each entry. Budget memory
 for headers, waiting job state and outstanding replies separately. Check
 the first burst, p95/p99, refusals and sustained drain with the intended
 traffic before selecting a deployment budget. The
-[live Book deployment](../../../docs/development/performance/product-serving.md#should-publication-own-four-cpus)
+[live Book deployment](../../../docs/development/performance/product-serving.md#admission-and-placement)
 keeps separate listener and publisher limits on a shared CPU set. Its
-[process settings and reproduction](../../../docs/development/performance/product-serving.md#how-to-repeat-the-placement-comparison)
+[process settings and reproduction](../../../docs/development/performance/product-serving.md#repeat-the-comparison)
 include the worker, database placement and both publication deadlines.

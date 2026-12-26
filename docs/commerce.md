@@ -173,7 +173,7 @@ neither a worker principal nor financial truth from its response.
 
 The REZICS service can have an ordinary [Platform Subject](../packages/definitions/docs/software.md#platforms-and-distribution).
 Its catalogue identity, operating organization and client application are independent of sale authority.
-An author or imprint may run multiple storefront [Zones](zones.md#recreating-the-configured-examples)
+An author or imprint may run multiple storefront [Zones](zones/examples.md#recreating-the-configured-examples)
 while using REZICS for distribution. Publishing a Zone, setting its name or adding a listing never creates
 a payment processor, grants checkout or proves ownership.
 

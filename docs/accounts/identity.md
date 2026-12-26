@@ -38,7 +38,7 @@ handles, including earlier punctuation-ending names. Display names are independe
 
 Path resolves `u/name` and `@name` through the same public handle claim, including the forwarding window.
 Both return the stable Account ID and its current handle. An independent [Realm address](../../services/kernel/src/community/README.md)
-or [Zone name](../zones.md#configuration-publication-and-access) can use the same spelling. Matching names imply no affiliation.
+or [Zone name](../zones/configuration.md#configuration-publication-and-access) can use the same spelling. Matching names imply no affiliation.
 
 The reviewed [registry][handle-policy] reserves platform names, authority roles and special mentions
 across every claim path. Registry changes require a reason. Ordinary signup cannot bypass it. Only

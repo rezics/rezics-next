@@ -28,7 +28,7 @@ with 16 distinct TypeLists and checks the same 128 visible slots for an anonymou
 includes the installed Search handles, engine transport and Kernel SQL through final disclosure.
 [Performance](../performance/support/composed-discovery-bounds.ts) supplies the bounds.
 
-The [original wrappers and stage requirements](../../../../docs/areas/search.capabilities.md#original-suite-ledger)
+The [original wrappers and stage requirements](../../../../docs/areas/search.capabilities.md#native-search-and-page-checks)
 retain their scoped commands. The [paging assertions](../../../../specs/search-outcomes.test.ts) check stable ties,
 principal-bound continuations and omitted public totals. The engine handle retains its own count contract.
 Follow with the [installed CJK analyzer](cjk-engine.test.ts), [physical index identity](physical-incarnation.test.ts),

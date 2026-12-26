@@ -302,7 +302,7 @@ work/retention infrastructure, not a new scheduler. Its batch examines at most `
 lookahead, limit 1–100, charging held/ineligible keys before filtering and retaining retries/checkpoints.
 Recheck hold/lifecycle CAS immediately before effect; preserve protected originals and late erasure work.
 The existing [`work/modules.ts`](../../services/kernel/src/work/modules.ts) is the registration surface.
-[Zones: durable cleanup](../zones.md#deletion-restoration-withholding-and-durable-cleanup).
+[Zones: durable cleanup](../zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 
 There is already a Zone branch in
 [`semantic/account-erasure.ts`](../../services/kernel/src/semantic/account-erasure.ts), plus Semantic locator

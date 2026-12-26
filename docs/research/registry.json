@@ -5,7 +5,7 @@
       "topic": "knowledge-serving",
       "researcher": "codex",
       "state": "adopted",
-      "decision": "docs/development/performance/product-serving.md#decisions-after-the-trials"
+      "decision": "docs/development/performance/product-serving.md#admission-and-placement"
     },
     {
       "path": "docs/research/shared-index-capabilities-codex.md",
@@ -2133,7 +2133,7 @@
       "topic": "zone-protected-cleanup-transaction",
       "researcher": "unknown",
       "state": "adopted",
-      "decision": "docs/zones.md#deletion-restoration-withholding-and-durable-cleanup"
+      "decision": "docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup"
     },
     {
       "path": "docs/research/zone-scopes-and-mounts.md",
@@ -2304,7 +2304,7 @@
       "topic": "wiki-zone-capability-benchmark",
       "researcher": "unknown",
       "state": "adopted",
-      "decision": "docs/zones.md#publish-a-thematic-fan-encyclopedia"
+      "decision": "docs/zones/examples.md#publish-a-thematic-fan-encyclopedia"
     },
     {
       "path": "docs/research/work-encyclopedia-structure.md",

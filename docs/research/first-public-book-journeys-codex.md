@@ -93,7 +93,7 @@ selects separate published and mixed coverage. The same endpoint does not imply 
 The [startup fixture](../../apps/web/tests/native/search-startup.host.test.ts) can exercise
 the header on the Books page. Record the submitted form and actual body in addition to the URL.
 
-The [receiver study](../development/performance/product-serving.md#incremental-catalogue-receiver)
+The [receiver study](../development/performance/search-service.md#incremental-catalogue-receiver)
 established that one direct hide could settle for several attached filters on a fresh,
 opted-in store. It also reproduced three failures with ordinary settings on both the control
 and candidate. Neither result measures how often a guest can use the Book form to choose the
@@ -124,7 +124,7 @@ as removable serial time would save at most 143 ms here. The measured delay befo
 link includes work outside Library. Separate sign-in, session restoration, document startup
 and the actual Library read before assigning a cause. Never trade away proof of the owner.
 
-The [chapter comparison](../development/performance/web-visits.md#does-a-faster-part-path-help-the-reader)
+The [chapter comparison](../development/performance/web-visits.md#edition-paragraph-and-return)
 also removed 72 SQL submissions on each Next without establishing a faster stable paragraph.
 All four sessions lacked proof on the final changed-publication visit. Close that observation
 gap separately from timing. The existing [mixed workload](../areas/performance.capabilities.md#product-mix)
@@ -134,8 +134,8 @@ independent return observation before drawing conclusions about reading.
 ## The smallest decision worth funding next
 
 Use **one retained, approved environment and two visits**. Start with the existing
-[release sequence](../scope.md#release-sequence). Reuse the [edition and reading journey](../development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
-and [author and guest checks](../development/performance/web-visits.md#j5-and-j6--author-and-guest-observations).
+[release sequence](../scope.md#release-sequence). Reuse the [edition and reading journey](../development/performance/web-visits.md#edition-paragraph-and-return)
+and [author and guest checks](../development/performance/web-visits.md#author-and-guest).
 Keep fixtures clearly separated from contributed inventory. These are proposed diagnostics.
 The existing [acceptance criteria](../areas/performance.md#acceptance) remain in force.
 
@@ -183,7 +183,7 @@ the loss and raw work. A low average cannot cancel a disclosure failure.
 | Readers return for a club or a correction more often than for the shelf | Reorder the next investigation around the conversation or citation and preserve an independent route back to the book. |
 | Prompted tasks succeed yet people do not choose to return | Revisit content selection, audience and author participation before committing to a new serving architecture. |
 
-The [restored mixed runs](../development/performance/product-serving.md#restored-mixed-visits)
+The [restored mixed runs](../development/performance/journey-status.md#joint-arrivals)
 still warrant separate attention to discussion availability. In the first attempt 90 of
 99 issued failures were forum 503s. That result matters for operating a community and cannot
 estimate the fraction of future readers who will use one.

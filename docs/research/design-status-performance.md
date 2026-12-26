@@ -111,7 +111,7 @@ including negative predicates and order, rather than only returned-hit checks.
 
 The [public-filter native study](public-filter-native-cut-current.md) explains why ordinary
 checkpoints, refresh completion or current positive-hit checks cannot certify stale exclusion.
-The [Search closure proposal](../search/proposals/composed-closure.md) consumes the existing source
+The [Search closure proposal](../areas/search.capabilities.md#observe-six-connected-journeys) consumes the existing source
 and consumer protocols; it does not implement them. Keep the existing source, consumer,
 owner-observation and coverage writers and shared summary repair as the sole implementation
 owners. Missing composed proof does not establish that their delivered source is missing.

@@ -324,7 +324,7 @@ undo, protected material, takedown and account erasure independently under each
    contribution loses personal attribution. A page, history or citation can retain only the
    permitted public skeleton. A private export, label, session or copy cannot survive by virtue
    of its old release pin.
-3. Inspect the [Zone cleanup branches](../zones.md#deletion-restoration-withholding-and-durable-cleanup)
+3. Inspect the [Zone cleanup branches](../zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
    separately. Lock the exact parent before admitting cleanup. Recheck grant pages, protected
    originals, retained copies, current authorization and each receiving owner. Include a held
    release, late effect, late registration, failed or archived copy, stale revision, concurrent

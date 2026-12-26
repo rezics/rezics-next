@@ -1,6 +1,6 @@
 # Reading while people add to the index
 
-2026-12-14 · [Serving decisions](../development/performance/product-serving.md#decisions-after-the-trials)
+2026-12-14 · [Serving decisions](../development/performance/product-serving.md#admission-and-placement)
 
 A reader following clues between the Wiki, a discussion and a work should be able to keep reading
 when someone contributes. Two questions matter. Can the reader continue safely? Can the system serve
@@ -118,7 +118,7 @@ Both files failed and the runner repeated each once. Echoed failure output count
 Complete means correct within five seconds of the scheduled arrival. The milestone column counts
 the earlier forum, Wiki, chapter, Search and reply deadlines out of 35/25/15/10/4. The last two
 columns show outstanding maintenance before and after the block and the time to verify the user work
-had drained. [Protocol and deadlines](../development/performance/product-serving.md#restored-mixed-visits)
+had drained. [Protocol and deadlines](../development/performance/journey-status.md#joint-arrivals)
 
 | Revision | Attempt | Offered/s | Issued | Complete | Milestones | Maintenance | Drain ms |
 | --- | ---: | ---: | ---: | ---: | --- | --- | ---: |
@@ -177,7 +177,7 @@ cases kept the strict restoration deadline local to its case. Both cases passed 
 
 ## Can a shared catalogue recover?
 
-I used the [five-property fixture](../development/performance/product-serving.md#incremental-catalogue-receiver)
+I used the [five-property fixture](../development/performance/search-service.md#incremental-catalogue-receiver)
 with `KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1`. On A at `ba483f17ca58c` the worker resumed after a
 pause and settled thirteen direct withdrawals in different homes in 6,386 ms. The native test
 checked the original publication, deletion receipts and acknowledgement at every home. These were
@@ -282,12 +282,12 @@ degree and rejection density before drawing conclusions about tail latency or sc
 
 Two failures on C happened before the first candidate. With no additional enrolled properties,
 the mixed filter returned 503 after 813 capture inputs and one frontier write. With the five
-[trial properties](../development/performance/product-serving.md#filtered-catalogue-and-recovery)
+[trial properties](../development/performance/search-service.md#withdrawal-and-restart)
 and a privacy reduction, both edits and the privacy case passed. All five later filters
 returned 503 on capture. Host pressure interrupted the command after it printed those results.
 The refill rule cannot help before capture. Enrolling properties alone did not recover this run.
 
-On B, the same five properties with [withdrawal tracking and restart](../development/performance/product-serving.md#incremental-catalogue-receiver)
+On B, the same five properties with [withdrawal tracking and restart](../development/performance/search-service.md#incremental-catalogue-receiver)
 passed all eight selected cases. Restart took 10,548 ms. The four fresh keyword reads completed
 by 11,986 ms and the receipt closed by 11,995 ms. The mixed query took 363 ms to first page and
 855 ms through all three pages and six Subjects. The five-property and receiver controls differ
@@ -422,7 +422,7 @@ attempt. Never price incomplete visits or a failed publication crossing as a che
 * For 100 delivered originals, divide listener CPU ms by 100 to obtain `D`. At rate `R`,
   one listener with 20% reserve needs `D ≤ 800/R`. Equal-cost listener equivalents are
   `R × D / 800`. These include startup work during replay and assume unchanged costs. Check
-  [lost sharing with more processes](../development/performance/shared-subject-journeys.md#process-count-at-fixed-total-resources)
+  [lost sharing with more processes](../development/performance/product-serving.md#admission-and-placement)
   before using the arithmetic for placement.
 * Separately sum foreground action slot-ms inside the offer and in the drain. Their sum divided
   by 100 gives `H`. At fixed prices, mean client slots required are `R × H / 1000`. Remove all
@@ -577,7 +577,7 @@ revocation. Expanding the number of remote calls with the number of Posts fails 
 At 40.657 listener CPU ms per original and 251.85 mean client ms, the same prices at 60/s
 require 3.049 listener equivalents with reserve and 15.11 client slots. One listener would
 need 67.21% less CPU. These are sensitivities on a short run. The separate
-[single-A control](../development/performance/unified-capacity.md#book-control-on-one-a)
+[single-A control](../development/performance/product-serving.md#which-book-visits-count)
 requires 900 Details, 300 Search pages and 100 Creates per second. Neither that workload nor
 the 60/s block is qualified by this replay.
 
@@ -748,7 +748,7 @@ repository root. The [calculation](../development/performance/models/decision_fr
 at `b7c1cac3fbb30` separates three populations. All projections below hold named
 prices fixed. A changed queue, hardware or hit distribution can change those prices.
 
-**Original single-A workload.** At [750 Details, 150 ranked visits and 100 Creates](../development/performance/unified-capacity.md#book-control-on-one-a)
+**Original single-A workload.** At [750 Details, 150 ranked visits and 100 Creates](../development/performance/product-serving.md#which-book-visits-count)
 per second, pay for 900 Details, 300 Search pages and 100 Creates. Counting one leader
 per call at the [historical 20/s holds](../development/performance/models/offer_pressure.csv)
 would require 25.21, 62.54 and 15.31 simultaneous Normal permits respectively. Allow 25.6
@@ -788,12 +788,12 @@ core at 60/s, leaving 8.02 CPU ms per original for added dispatch or lost sharin
 The shared issuer would use 24.76 of 25.6 planned client slots. At 120/s this becomes
 1.335 cores on the busiest listener and 49.52 client slots. The original arrival targets
 failed even at 20/s. Compare four listeners as a control for queueing only. The earlier
-[fixed-resource trials](../development/performance/shared-subject-journeys.md#process-count-at-fixed-total-resources)
+[fixed-resource trials](../development/performance/product-serving.md#admission-and-placement)
 lost sharing. Track duplicate leaders and preserve every admission cap.
 
 ### Why the size of a repair matters
 
-**Proposed single-A protocol.** Reuse the [hypothetical service budget](../development/performance/unified-capacity.md#a-falsifiable-budget-for-the-replacement)
+**Proposed single-A protocol.** Reuse the [hypothetical service budget](../development/performance/product-serving.md#when-to-reopen-capacity-work)
 and [permit replay](../development/performance/models/book_schedule.py). Keep every
 fast path the same. Let f be the fraction of affected calls per route, and r the extra
 cost per affected call as a fraction of the old slow surcharge. Hold f × r at 0.005.

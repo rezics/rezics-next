@@ -1261,7 +1261,7 @@ Accounts admits identities.
   first connection before mounting the private reading tree. Keep the page owner, position and
   recovery controls mounted. Once the window has shown a current page, preserve its draft
   lifetime through the ordinary concealment and refresh paths. Public hydration, reader-bound
-  cursors and the current page check still apply. [Browser evidence](../../../../docs/development/performance/web-visits.md#following-the-same-links-after-the-member-target-change)
+  cursors and the current page check still apply. [Browser evidence](../../../../docs/development/performance/web-visits.md#read-and-reply-as-a-member)
   includes the wait for the member view before continuation.
 - **Growth check:** `thread-page-reading.test.ts` and `seeded-content-reading.test.ts` verify all four installed
   projections, Board generation/advice, original-page return, optional-source behavior and absence of second

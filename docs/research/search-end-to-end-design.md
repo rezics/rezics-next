@@ -532,7 +532,7 @@ outcomes are materialized by the later implementation brief, not claimed by this
 
 ### 1. Default native Search, preparation and useful-page recovery
 
-Continue [search-native-runtime-plan](../search/proposals/native-runtime.md). Bind actual Source,
+Continue [search-native-runtime-plan](../search/publication.md#capture-and-publication). Bind actual Source,
 consumer operations and custody into `server.ts`, the existing work modules and all three mounted
 Subject endpoints; give the actual completion scope the real deadline and summary fill before final
 safety. Initialize/populate every admitted generation from complete owner keys, reconcile key content,
@@ -548,7 +548,7 @@ SQL/Access/engine/bytes, source-to-searchable freshness, 4,096-home privacy and 
 
 ### 2. Exact copies, late writers and native erasure
 
-Continue [search-index-erasure-plan](../search/proposals/index-erasure.md). Join physical generations,
+Continue [search-index-erasure-plan](../search/publication.md#account-erasure). Join physical generations,
 PIT/prepared locators, registrations, execution leases and retained copies to the existing identity
 participant and event-free fenced operational transaction. Enumerate, drain, delete and prove
 absence of every owned copy, including an old worker resuming after deletion and name reuse.
@@ -562,7 +562,7 @@ cleanup work. It closes a real retained-copy lifecycle, not just an HTTP omissio
 
 ### 3. Account population through mixed search to the right factual page
 
-Continue [search-mixed-kind-plan](../search/proposals/mixed-kind.md), retaining its two whole briefs:
+Continue [search-mixed-kind-plan](../search/conditions.md#one-request-and-configured-kinds), retaining its two whole briefs:
 native Account population/projection, then mixed request/current disclosure. Accounts must supply
 the complete retained population cut, replay and active/unfenced current guard at native T, including
 handle claims and avatar/verification reductions. Search evolves `subjects-gN`, rebuilds the mixed
@@ -579,7 +579,7 @@ navigation. Charge all native SQL/Access/engine/bytes and privacy work to this w
 
 ### 4. Complete count-free refinement and retained value continuation
 
-Continue [search-facet-runtime-plan](../search/proposals/facet-runtime.md), retaining native catalogue
+Continue [search-facet-runtime-plan](../search/facets.md), retaining native catalogue
 closure plus continuation runtime. Semantic supplies a complete released per-subject value source,
 including overflow values and target/contributor dependencies. Search builds the deduplicated native
 retained value population, orders canonical keys and serves the adopted
@@ -595,7 +595,7 @@ retention and exact-copy handoff to erasure. Preserve the already count-free pub
 
 ### 5. Search result to selected authored body, Context and continued discussion
 
-Continue [search-page-document-plan](../search/proposals/page-document.md), retaining its authored-document
+Continue [search-page-document-plan](../catalogue/reading.md#public-data-and-failure-states), retaining its authored-document
 and Context/thread aggregate briefs. Composition adds the adopted property-bound descriptor;
 presentation supplies shared selection, exact Content read/public DTO, final guard, Realm selection
 and node continuation in `POST /v1/pages:read`. Semantic hands off current selected facts/Context;
@@ -611,7 +611,7 @@ behavior; it does not claim Web's In row or use a Search hit as permission.
 
 ### 6. One semantic journey across all composed catalogue consumers
 
-Continue [search-composed-closure-plan](../search/proposals/composed-closure.md). Use the existing released
+Continue [search-composed-closure-plan](../areas/search.capabilities.md#observe-six-connected-journeys). Use the existing released
 fixture/receipt producer and real Auth personas across catalogue search, curated common Members,
 Everything, own-state, mounted Zone and configured TypeList. Consume their actual existing native
 routes/descriptors and stores; extend TypeList's optional filter only through adopted shared grammar.

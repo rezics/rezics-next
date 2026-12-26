@@ -105,7 +105,7 @@ decisions. Never fill a denied or unready list with Global results or sample dat
 
 ## One identity from the homepage to the catalogue
 
-The [Zone Hero count](zones.md#hero-statistics) uses the current selection of works on Home and Works.
+The [Zone Hero count](zones/reading.md#hero-statistics) uses the current selection of works on Home and Works.
 The separate Editions list has its own unit. Both rely on complete native observations. Clearing the optional
 label or losing the evidence removes the link. An editorial preview uses its own complete fixture catalogue.
 
@@ -139,7 +139,7 @@ Only call it site-wide when the host actually admits that population.
 ```
 
 Use one configured works destination with bounded selections. Generating a page per tag would
-exhaust the [16-page configuration](zones.md#configuration-publication-and-access) and lose
+exhaust the [16-page configuration](zones/configuration.md#configuration-publication-and-access) and lose
 the relationship between a shortcut and the active list. The Zone reader must resolve the selection
 against the declared list. The Search [Zone condition](search/conditions.md#conditions-and-resource-meaning)
 selects configured page predicates and cannot stand in for B. The current
@@ -368,7 +368,7 @@ with the [responsible owner](development/tasks/books.md).
 ### Journeys shared by the nine regions
 
 - **Edit and revisit.** The [editor](../apps/web/src/features/pages/editor-config.ts) and
-  [Zone configuration](zones.md#configuration-publication-and-access) have separate validation
+  [Zone configuration](zones/configuration.md#configuration-publication-and-access) have separate validation
   boundaries. Check concurrent saves, changed release pins and independent visitor disclosure.
   Keep calculated membership out of editable content.
 - **Refine and return.** Exercise the [configured catalogue](../apps/web/tests/native/books-zone-catalogue.host.test.ts)

@@ -141,7 +141,7 @@ Its listed story IDs and old source checks are historical claims, not new images
 [integrated review](commerce-integrated-done-review.md#what-the-native-evidence-actually-proves) reports an old
 23-pass/562-expectation log and a different failed verification revision; neither raw artifact was opened here
 because it is in the read-only main checkout outside the permitted reference directories.
-[Web's adopted evidence boundary](../areas/web.md#adopted-quality-round-three-requirements) also rejects reuse of
+[Web's adopted evidence boundary](../areas/web.md#experience-requirements) also rejects reuse of
 historical captures as current proof. No unknown-revision deployed Storybook was treated as current dev.
 
 ## Exact unmeasured clauses and bounded next proposals

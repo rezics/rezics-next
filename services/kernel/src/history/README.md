@@ -113,9 +113,9 @@ for the focused owner regression.
 
 Decision: register the ten Zone receipt kinds and eleven ID/revision events and keep the absent Zone durable-work
 family open until its native producer and closure owner land. The single cleanup policy is
-[Zones](../../../../docs/zones.md#deletion-restoration-withholding-and-durable-cleanup).
+[Zones](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 
-Before calling History receiving, the [Zone lifecycle owner](../../../../docs/zones.md#deletion-restoration-withholding-and-durable-cleanup)
+Before calling History receiving, the [Zone lifecycle owner](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
 must bind the committed barrier, original owner/transaction custody, lifecycle and protection revisions, and durable
 source/copy progress under the Zone parent lock. Keep original
 command source custody through native consumer release, then run the selected physical minimizers. History

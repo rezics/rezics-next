@@ -290,7 +290,7 @@ mutable checkout. Private controller artifacts are operational evidence with no 
 established here; this report paraphrases them and publishes no credentials or allowance data.
 
 - [Architecture](../architecture.md), [filtered lists](../filtered-lists.md), [feeds](../feeds.md),
-  [mixed Home delivery](../areas/web.md#mixed-home-delivery), [Accounts](../accounts.md),
+  [mixed Home delivery](../areas/web.md#mixed-home), [Accounts](../accounts.md),
   [Commerce](../../services/kernel/src/commerce/README.md#private-creator-sales-accounting) and
   [delivery efficiency](../development/efficiency.md) own the durable requirements used in the judgement.
 - Source API/binding: `services/kernel/src/semantic/public-filter-source-contract.ts`,

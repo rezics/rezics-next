@@ -1099,7 +1099,7 @@ admitted stacks start a signed Stripe fixture so purchase settles through `check
 Decision: admitted walk processes bind `KERNEL_ORIGIN`, `AUTH_ORIGIN` and `KERNEL_PORT` to the slot. Seed talks to
 that Kernel; an inherited default-port `KERNEL_ORIGIN` is the observed import-transport setup failure. Bun
 `--env-file` does not override an existing `KERNEL_ORIGIN`, so the walker merges persona `seed.env` after the slot
-origins. [First-public acceptance](../../../../docs/areas/commerce.capabilities.md#first-public-journeys-on-dev).
+origins. [Separate Commerce and Library outcomes](../../../../docs/areas/commerce.capabilities.md#mixed-commerce-and-library-checks).
 Decision: walk stacks always retire leftover seed journals because a new database reuses the slot's PostgreSQL
 identity string. The walker then waits for identity-epoch topology remaining to reach zero, then an importer fence
 and a subject write before seed, and seed bun uses `--no-env-file` so slot `KERNEL_ORIGIN` stays. Fewest

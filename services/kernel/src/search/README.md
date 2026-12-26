@@ -437,7 +437,7 @@ The version-1 `search` account-erasure wakeup is registered in the existing work
 indexing-config return. It validates native envelopes, rereads the exact Access obligation, persists Search's
 account-home progress and enqueues the participant on the effects queue. Missing configuration stays pending even
 when indexing is disabled. This is not final participant closure. The
-[implementation contract](../../../../docs/search/proposals/index-erasure.md#brief-actual-account-erasure-participation-and-all-copy-closure)
+[implementation contract](../../../../docs/search/publication.md#account-erasure)
 requires owner inventory with source-disposition and receiving receipts, plus the existing identity
 participant's durable writer guard. The delivered native Source page and terminal-proof ports are consumed
 from their canonical module paths. `SubjectSource.read/count`, Semantic local erasure and callback
@@ -1523,7 +1523,7 @@ close and recompute it on one read-only transaction within the original deadline
 A previously accepted sibling cannot cross that boundary. Metered callers keep
 distinct transaction controls. Fixed statements can reuse plans under the
 database's normal planner. No permission, prior result or selected key survives
-a read. [Publication costs](../../../../docs/development/performance/projection-span.md)
+a read. [Publication costs](../../../../docs/development/performance/search-service.md#publication-work)
 
 Ordinary, unmetered creation on the native rated Source and Library reader
 can request the [complete first revision](../semantic/book-index-opening.ts)
@@ -2576,7 +2576,7 @@ allocation a name-ordered Home or Kind page can use an original only after the o
 kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
 the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
 verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
-keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
+keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/search-service.md#prepare-public-lists)
 
 While the first Discovery allocation is populating, [maintenance](runner.ts)
 lets pending foreign Account claims drain before either mixed enrollment.
@@ -2626,7 +2626,7 @@ with the [packaged receiver](../../db/search/opensearch/Dockerfile). That receiv
 registers the Discovery route independently of signed Book ranking. The live shard
 proof remains mandatory. A missing receiver or malformed response aborts the borrow.
 An explicit multi-primary configuration keeps independent openings. The
-[public visit comparison](../../../../docs/development/performance/shared-subject-journeys.md#preparing-public-lists-before-the-first-request)
+[public visit comparison](../../../../docs/development/performance/search-service.md#prepare-public-lists)
 prices initial compilation, release and application CPU separately.
 
 The [membership statements](discovery-reader-lease.ts) reserve a donor with a durable, expiring
@@ -2662,7 +2662,7 @@ prefix. Leave the group and later keys for an ordinary retry with a fresh observ
 No row lock spans an Access operation. A lost response resumes on the next remaining page. Neither a
 partial claim nor a fully consumed mixed page proves retirement. Retirement still needs a new empty
 observation and a final transaction that proves no copies remain.
-[Mixed page evidence](../../../../docs/development/performance/shared-placement.md#retiring-mixed-pages-in-order)
+[Mixed page evidence](../../../../docs/development/performance/search-service.md#retirement-and-catch-up)
 
 The [removal trigger](../../db/search/migrations/20261225185303_search_baseline.sql)
 uses the deleted rows of **one statement**. Group by the exact physical index and the existing
@@ -2684,7 +2684,7 @@ pages, up to 24 pages within a 100 ms dispatch window. Every page reacquires the
 the allocation, Book binding and physical identity, and releases its connection. Stop on pause,
 changed eligibility, an Account, an incomplete page or the enclosing deadline. Explicit refresh,
 custom timers, concurrent retirements and rebuilds retain one page per turn.
-[Placement and catch-up costs](../../../../docs/development/performance/shared-placement.md#locality-and-catch-up)
+[Placement and catch-up costs](../../../../docs/development/performance/search-service.md#retirement-and-catch-up)
 remain conditional on current foreground load and the mix of locators.
 
 Identical anonymous first pages can share an ordinary complete Book rank. The group queues one native dispatch.
@@ -2999,7 +2999,7 @@ new publication before doing native work. Expiry or cancellation removes
 only the caller's own waiting record. A current, disclosed First with
 no Next, or a current second page with more results, retires the empty
 scheduling hint. No signed continuation or newer publication is removed.
-See the [recovery trial](../../../../docs/development/performance/search-service.md#can-an-expired-window-be-rebuilt-under-load).
+See the [recovery trial](../../../../docs/development/performance/search-service.md#expiry-under-load).
 
 When there is no single waiting position, a previously published predicate
 may use a First roster on its own Normal grant. The bounded First directory

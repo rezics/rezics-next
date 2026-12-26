@@ -118,17 +118,17 @@ Algolia, Discourse, OpenSearch and HTTP/accessibility/JSON-LD sources, with prov
 
 The six existing artifacts are selected proposals pending owner adoption, not six completed journeys:
 
-1. [Native runtime](../search/proposals/native-runtime.md): bind the one Source/consumer/custody path to
+1. [Native runtime](../search/publication.md#capture-and-publication): bind the one Source/consumer/custody path to
    default reads and workers; populate, reconcile keys, activate, repair and recover useful pages.
-2. [Index erasure](../search/proposals/index-erasure.md): connect exact retained/physical copy custody,
+2. [Index erasure](../search/publication.md#account-erasure): connect exact retained/physical copy custody,
    late-writer fencing and erasure to the existing identity participant.
-3. [Mixed kinds](../search/proposals/mixed-kind.md): Accounts supplies native active/unfenced discovery;
+3. [Mixed kinds](../search/conditions.md#one-request-and-configured-kinds): Accounts supplies native active/unfenced discovery;
    Search evolves the same engine family and Web consumes typed mixed navigation and kind metadata.
-4. [Facet runtime](../search/proposals/facet-runtime.md): complete native value sources and retained,
+4. [Facet runtime](../search/facets.md): complete native value sources and retained,
    count-free canonical pages, including values beyond the current source sample and Web continuation.
-5. [Page documents](../search/proposals/page-document.md): bind selected Content body and JSON-LD,
+5. [Page documents](../catalogue/reading.md#public-data-and-failure-states): bind selected Content body and JSON-LD,
    current Context/Realm authority and subject-thread/node continuation with Web and native owners.
-6. [Composed closure](../search/proposals/composed-closure.md): connect catalogue, Members, Everything,
+6. [Composed closure](../areas/search.capabilities.md#observe-six-connected-journeys): connect catalogue, Members, Everything,
    own-state, mounted Zone and configured TypeList through the same admitted semantics and budgets.
 
 Source-present/callable, owner-reported typechecked, exposed and native-outcome-proven are distinct

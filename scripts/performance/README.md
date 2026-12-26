@@ -130,7 +130,7 @@ credit, unexpected fallback or incomplete child fails the original even on HTTP 
 `wikiVisits` links each planned scope and its child statuses and verdicts to the zero-based `rows`
 index. Children remain null without a decoded page. `wikiViews` splits the same 25 arrivals by scope
 at the 100 ms budget, including unissued visits. Direct Character Detail remains a separate
-[diagnostic](../../docs/development/performance/character-journeys.md).
+[diagnostic](../../docs/development/performance/journey-status.md#shared-subjects).
 
 ## Mixed record placement
 
@@ -240,7 +240,7 @@ previous title. Rerunning it on the later 7,271-Subject archive selected only 38
 IDs and reproduced zero positions. Filtering the draw to externally claimed Subjects recovered
 all 72 positions in that archive. Retain the complete scoring population, including unclaimed
 works. Fresh imports can allocate new UUIDs even for identical provider input. A new substrate
-needs its own frozen requests and independent reference captures. [Historical workload and native draw](../../docs/development/performance/single-a-work-bounds.md#comparing-the-same-public-workload)
+needs its own frozen requests and independent reference captures. [Historical workload and native draw](../../docs/development/performance/product-serving.md#which-book-visits-count)
 
 When a fresh import assigns new Subject IDs, keep the original query texts and request order using the provider alias and external ID. Save the original roster, its provider identity sidecar (rows with `historicalSubject`, `provider`, `externalId`, `kind`), and acknowledged destination bindings (rows with `source`, `external_id`, `ack_id`). Repeated ACKs for the same binding are accepted. Using the reference fixture’s normal libpq connection settings, capture the destination claim, visible source, exact current label and redirect state in one PostgreSQL statement. Finish verifies every ordered row before writing the driver input.
 
@@ -542,7 +542,7 @@ Use the `wal` entries in the three table snapshots to compare WAL writes and syn
 by backend type and context. Check timing, reset timestamps and increasing counters
 before differencing. The client aggregate includes writers and relay work. Allow
 for delayed statistics at the end of the offer and report the drained delta too.
-The same cost capture includes optional [serving thread samples](../../docs/development/performance/listener-overlap.md#measure-the-serving-thread).
+The same cost capture includes optional [serving thread samples](../../docs/development/performance/product-serving.md#measure-the-serving-thread).
 After drain the diagnostic matches the original creation IDs against the private
 Link holders and active Subject writer. The resulting `settlements.json` counts the
 retained receipts and their intersection. Retained coverage is a work observation.
@@ -709,7 +709,7 @@ When the publisher sampler was enabled, run
 `python3 -B docs/development/performance/models/publication_work.py series=PATH`
 on the same directory. This charges worker calls, CPU, SQL conflicts and
 original events through the last observed sample. Compare these with the
-[fixed proportions and joint observations](../../docs/development/performance/unified-capacity.md#can-reads-acknowledged-originals-and-both-indexes-keep-up-together).
+[fixed proportions and joint observations](../../docs/development/performance/product-serving.md#score-one-offer).
 
 For separate controls on the same installation, set
 `REZICS_CAPACITY_ARMS=read,write,mixed,mixed,mixed` alongside
