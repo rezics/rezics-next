@@ -181,7 +181,7 @@ function EditionCheck({
       )}
       {membership === albumEditionProperty && (
         <div className="space-y-2 pb-2">
-          {forward('schema:track') && (
+          {forward('schema:track') ? (
             <PressingTracks
               {...choice}
               title={title}
@@ -197,8 +197,9 @@ function EditionCheck({
               returnTo={returnTo}
               retire={() => setRetired(true)}
             />
+          ) : (
+            <EditionCopies edition={row.subject} title={title} />
           )}
-          <EditionCopies edition={row.subject} title={title} />
         </div>
       )}
       {track && (

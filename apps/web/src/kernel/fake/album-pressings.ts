@@ -15,7 +15,7 @@ export const delta = item(
   'schema:MusicAlbum',
   'Delta',
   [date('2024-07-26')],
-  'Two runs of the same double album. Check the number on the spine and the last track on the second disc.',
+  'Three runs of the same double album. Check the number on the spine and the last track on the second disc.',
 );
 const opening = item(2, 'schema:MusicRecording', 'Blue channel');
 const alternative = item(3, 'schema:MusicRecording', 'Blue channel');

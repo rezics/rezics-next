@@ -7,6 +7,7 @@ import { spoilerLevel } from '../../pages/shared';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { musicListingIdentity } from '../music-listing-row';
 import { albumEditionProperty } from '../music-reader';
+import { EditionCopies } from './copies';
 import { loadMusicRelease } from './actions';
 import { musicReleaseMatchesAddress, musicReleasePreviousLimit, type MusicReleaseAddress } from './model';
 import { musicReleaseReturnHref } from './navigation';
@@ -43,7 +44,7 @@ export function PressingTracks(props: Props) {
 
   return (
     <div
-      className="min-w-0 flex-1 basis-full"
+      className="min-w-0"
       onKeyDown={(event) => {
         if (!event.defaultPrevented && event.key === 'Escape' && (picking || recording)) {
           event.preventDefault();
@@ -75,7 +76,7 @@ export function PressingTracks(props: Props) {
               ? m.music_pressing_change({}, o)
               : m.music_pressing_compare({}, o)}
         </Button>
-        {recording && (
+        {recording && comparison.source === source && (
           <Button
             type="button"
             variant="ghost"
@@ -89,6 +90,7 @@ export function PressingTracks(props: Props) {
             {m.music_pressing_close({}, o)}
           </Button>
         )}
+        <EditionCopies edition={props.address.id} title={title} />
       </div>
       {(picking || recording) && (
         <TrackWindow
@@ -120,6 +122,8 @@ function TrackWindow({
   const [history, setHistory] = useState<MusicReleaseAddress[]>([address]);
   const current = history.at(-1)!;
   const intro = useRef<HTMLParagraphElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const keyboard = useRef(false);
   const read = useQuery({
     queryKey: ['pressing-tracks', source, current],
     queryFn: ({ signal }) => loadMusicRelease({ data: current, signal }),
@@ -151,6 +155,11 @@ function TrackWindow({
   useLayoutEffect(() => {
     if (invalid) retire();
   }, [invalid, retire]);
+  useLayoutEffect(() => {
+    if (!keyboard.current || read.isFetching || read.isPending) return;
+    keyboard.current = false;
+    if (document.activeElement === document.body) (retry.current ?? intro.current)?.focus();
+  }, [read.isFetching, read.isPending, current]);
   if (invalid) return null;
   if (read.isFetching || read.isPending) return <p role="status">{m.subject_relation_loading({}, o)}</p>;
   if (!page || read.isError)
@@ -159,7 +168,16 @@ function TrackWindow({
         <p role="alert" className="text-sm">
           {m.music_release_unavailable({}, o)}
         </p>
-        <Button type="button" variant="outline" className="ui-control" onClick={() => void read.refetch()}>
+        <Button
+          ref={retry}
+          type="button"
+          variant="outline"
+          className="ui-control"
+          onClick={(event) => {
+            keyboard.current = event.detail === 0;
+            void read.refetch();
+          }}
+        >
           {m.catalogue_create_retry({}, o)}
         </Button>
       </div>
@@ -177,6 +195,7 @@ function TrackWindow({
       (recording && recording.id !== target.id)
     )
       return [];
+    const name = target.label.value;
     const identity = musicListingIdentity(row, page, locale);
     const href = musicReleaseReturnHref({
       address: page.address,
@@ -202,9 +221,9 @@ function TrackWindow({
             type="button"
             variant="ghost"
             className="ui-control h-auto w-full flex-wrap justify-between gap-x-3 px-1 text-start whitespace-normal"
-            onClick={() => onPick(target.id, target.label!.value)}
+            onClick={() => onPick(target.id, name)}
           >
-            <bdi lang={target.label.language}>{target.label.value}</bdi>
+            <bdi lang={target.label.language}>{name}</bdi>
             <span className="text-muted-foreground">{identity}</span>
           </Button>
         )}
@@ -225,7 +244,12 @@ function TrackWindow({
       )}
       {!page.caughtUp && <p role="status">{m.work_parts_pending({}, o)}</p>}
       {(page.next || current.cursor) && (
-        <div className="flex flex-wrap gap-2">
+        <div
+          className="flex flex-wrap gap-2"
+          onClickCapture={(event) => {
+            keyboard.current = event.detail === 0;
+          }}
+        >
           {history.length > 1 && (
             <Button
               type="button"
