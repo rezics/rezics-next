@@ -206,7 +206,7 @@ function StudioCanvas({
     <div
       className={
         manuscript === 'chapter'
-          ? 'mx-auto w-full max-w-3xl px-1 pb-6 sm:px-4'
+          ? 'studio-chapter-canvas mx-auto w-full max-w-3xl px-1 pb-6 sm:px-4'
           : 'mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4'
       }
     >

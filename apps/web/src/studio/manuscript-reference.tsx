@@ -52,7 +52,7 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
   const [answer, setAnswer] = useState<Answer>();
   const [filter, setFilter] = useState('');
   const chapters = useRef(initialVersionNavigation());
-  const documentPeers = useRef<string[]>([]);
+  const [documentPeers, setDocumentPeers] = useState<string[]>([]);
   const chapter = request.kind === 'list' ? request.chapter : undefined;
   const item = request.kind === 'read' ? request.item : undefined;
   const source = item ?? chapter;
@@ -178,28 +178,28 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
         <>
           {source ? (
             <div className="grid gap-1">
-              <strong dir="auto" className="text-lg leading-tight wrap-anywhere">
-                {source.title}
-              </strong>
-              <div className="studio-help flex flex-wrap items-center gap-x-2">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <strong dir="auto" className="text-lg leading-tight wrap-anywhere">
+                  {source.title}
+                </strong>
                 <ResourceIdentifier
                   label={m.knowledge_private_document_id({}, options)}
                   value={source.documentId}
-                  peers={documentPeers.current}
+                  peers={documentPeers}
                   locale={locale}
                 />
-                {request.kind === 'read' && (
-                  <>
-                    <time dateTime={source.updatedAt}>{new Date(source.updatedAt).toLocaleString(locale)}</time>
-                    <ResourceIdentifier
-                      label={m.studio_revision_id({}, options)}
-                      value={source.revisionId}
-                      peers={request.peers}
-                      locale={locale}
-                    />
-                  </>
-                )}
               </div>
+              {request.kind === 'read' && (
+                <div className="studio-help flex flex-wrap items-center gap-x-2">
+                  <time dateTime={source.updatedAt}>{new Date(source.updatedAt).toLocaleString(locale)}</time>
+                  <ResourceIdentifier
+                    label={m.studio_revision_id({}, options)}
+                    value={source.revisionId}
+                    peers={request.peers}
+                    locale={locale}
+                  />
+                </div>
+              )}
               <div className="-ms-2 flex flex-wrap">
                 <ToolbarButton
                   label={copy.swap}
@@ -286,7 +286,7 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
                         variant="ghost"
                         className="h-auto w-full flex-col items-start gap-1 rounded-lg px-2 py-2 text-start whitespace-normal wrap-anywhere"
                         onClick={() => {
-                          if (!chapter) documentPeers.current = peers;
+                          if (!chapter) setDocumentPeers(peers);
                           load({ kind: 'read', item: row, peers: chapter ? peers : [] });
                         }}
                       >
