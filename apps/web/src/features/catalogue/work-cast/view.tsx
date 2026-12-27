@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Info } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -450,24 +451,30 @@ export function WorkCastWindow({
         </div>
       )}
       {projected.groups.length > 0 && (
-        <div role="group" aria-label={m.work_cast_presentation({}, options)} className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={presentation === 'character'}
-            className={optionClass(presentation === 'character')}
-            onClick={() => choosePresentation('character')}
-          >
-            {m.work_cast_group_by_character({}, options)}
-          </button>
-          <button
-            type="button"
-            aria-pressed={presentation === 'credit-order'}
-            className={optionClass(presentation === 'credit-order')}
-            onClick={() => choosePresentation('credit-order')}
-          >
-            {m.work_cast_by_performer({}, options)}
-          </button>
-        </div>
+        <ListToolbar
+          label={m.work_cast_presentation({}, options)}
+          className="gap-2"
+          view={
+            <>
+              <button
+                type="button"
+                aria-pressed={presentation === 'character'}
+                className={optionClass(presentation === 'character')}
+                onClick={() => choosePresentation('character')}
+              >
+                {m.work_cast_group_by_character({}, options)}
+              </button>
+              <button
+                type="button"
+                aria-pressed={presentation === 'credit-order'}
+                className={optionClass(presentation === 'credit-order')}
+                onClick={() => choosePresentation('credit-order')}
+              >
+                {m.work_cast_by_performer({}, options)}
+              </button>
+            </>
+          }
+        />
       )}
       {projected.groups.length > 0 &&
         presentation === 'character' &&

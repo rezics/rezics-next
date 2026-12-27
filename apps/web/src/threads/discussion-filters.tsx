@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -165,6 +166,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
           label={
             mounted ? (
               <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
+                <ListFilter aria-hidden className="size-4 shrink-0" />
                 {m.search_filters({}, options)}
                 {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
                 {value.questionStatus && <QuestionStatus status={value.questionStatus} />}

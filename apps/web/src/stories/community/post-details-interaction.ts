@@ -6,10 +6,14 @@ export async function openConversationTool(post: HTMLElement, label = m.conversa
     name: (name) => name === m.report_more() || name.startsWith(m.report_more() + ': '),
   });
   await userEvent.click(more);
-  await userEvent.click(
-    await within(post.ownerDocument.body).findByText(label, { selector: '[data-slot="menu-entry-label"]' }),
-  );
-  return more;
+  const entry = await within(post.ownerDocument.body).findByText(label, { selector: '[data-slot="menu-entry-label"]' });
+  // Opening the touch sheet replaces the initial dropdown trigger. Follow the live return target.
+  const trigger = more.isConnected
+    ? more
+    : post.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]');
+  if (!trigger) throw new Error('Missing the post actions trigger');
+  await userEvent.click(entry);
+  return trigger;
 }
 
 export async function openPostDetails(canvasElement: HTMLElement) {

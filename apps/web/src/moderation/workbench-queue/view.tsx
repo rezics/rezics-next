@@ -1,3 +1,5 @@
+import { ReportOrder } from '../report-order';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Assignment } from '../triage-panel';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -259,6 +261,7 @@ export function WorkbenchView({
     (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
   const windowControls = isWindowQueue && !!onWindowMove;
+  const queueFilters = !search.case && scope.kind !== 'catalogue';
   const usesCursorPaging = search.queue === 'appeals' || scope.kind === 'catalogue';
   const showFirst = usesCursorPaging && Boolean(search.cursor);
   const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
@@ -408,37 +411,71 @@ export function WorkbenchView({
       ) : null}
       {(admitted || (search.history && page.state !== 'ready')) && queueScope ? (
         <section className="min-w-0 space-y-5" aria-labelledby={headingId}>
-          {admitted && !search.history && !search.case && scope.kind !== 'catalogue' ? (
-            <div className="flex min-w-0 flex-wrap items-end gap-3 sm:gap-5">
-              {scope.kind === 'board' ? (
-                <div
-                  role="group"
-                  className="flex min-w-0 flex-wrap gap-1 self-start sm:self-end rounded-lg bg-muted/40 p-1"
-                  aria-label={m.moderation_scope_label()}
-                >
-                  {(['discussion', 'review'] as const).map((kind) => (
-                    <Button
-                      key={kind}
-                      type="button"
-                      className="ui-control"
-                      variant={(search.publicationKind ?? 'discussion') === kind ? 'secondary' : 'ghost'}
-                      aria-pressed={(search.publicationKind ?? 'discussion') === kind}
-                      onClick={() =>
-                        (search.publicationKind ?? 'discussion') !== kind &&
-                        changeSearch(
-                          workbenchSearch({ ...workbenchWithoutContinuation(search), publicationKind: kind }),
-                        )
-                      }
-                    >
-                      {kind === 'discussion' ? m.board_directory_discussion() : m.realm_board_purpose_reviews()}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-              {search.queue !== 'appeals' ? (
-                <fieldset className="flex min-w-0 flex-1 basis-64 flex-wrap gap-3">
-                  <legend className="sr-only">{m.moderation_filter_label()}</legend>
-                  {queueScope.kind === 'board' ? (
+          {!search.history && (
+            <ListToolbar
+              label={m.moderation_filter_label()}
+              className="items-end gap-x-3 gap-y-2 empty:hidden"
+              scope={
+                queueFilters && scope.kind === 'board' ? (
+                  <div
+                    role="group"
+                    className="flex min-w-0 flex-wrap gap-1 self-start sm:self-end rounded-lg bg-muted/40 p-1"
+                    aria-label={m.moderation_scope_label()}
+                  >
+                    {(['discussion', 'review'] as const).map((kind) => (
+                      <Button
+                        key={kind}
+                        type="button"
+                        className="ui-control"
+                        variant={(search.publicationKind ?? 'discussion') === kind ? 'secondary' : 'ghost'}
+                        aria-pressed={(search.publicationKind ?? 'discussion') === kind}
+                        onClick={() =>
+                          (search.publicationKind ?? 'discussion') !== kind &&
+                          changeSearch(
+                            workbenchSearch({ ...workbenchWithoutContinuation(search), publicationKind: kind }),
+                          )
+                        }
+                      >
+                        {kind === 'discussion' ? m.board_directory_discussion() : m.realm_board_purpose_reviews()}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null
+              }
+              filters={
+                <>
+                  {search.queue === 'reports' && (
+                    <div role="group" aria-label={m.staff_triage_team()} className="flex min-w-0 flex-wrap gap-2">
+                      {(
+                        [
+                          ['all', m.staff_triage_all()],
+                          ['urgent', m.staff_triage_urgent()],
+                          ['unassigned', m.staff_triage_unassigned()],
+                          ['mine', m.staff_triage_mine()],
+                        ] as const
+                      ).map(([value, label]) => {
+                        const selected = (search.triage ?? 'all') === value;
+                        return (
+                          <Button
+                            key={value}
+                            type="button"
+                            variant={selected ? 'secondary' : 'outline'}
+                            className={control}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              if (!selected)
+                                changeSearch(
+                                  workbenchSearch({ ...workbenchWithoutContinuation(search), triage: value }),
+                                );
+                            }}
+                          >
+                            {label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {queueFilters && search.queue !== 'appeals' && queueScope.kind === 'board' && (
                     <Field className="min-w-0 max-w-xs flex-1 basis-28 space-y-1 text-sm">
                       <FieldLabel htmlFor={`${filterId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
                       <Select
@@ -469,74 +506,35 @@ export function WorkbenchView({
                         </SelectContent>
                       </Select>
                     </Field>
-                  ) : null}
-                  <Field className="min-w-0 max-w-xs flex-1 basis-28 space-y-1 text-sm">
-                    <FieldLabel htmlFor={`${filterId}-order`}>{m.moderation_filter_order()}</FieldLabel>
-                    <Select
-                      items={[
-                        { value: 'newest', label: m.moderation_filter_newest() },
-                        { value: 'oldest', label: m.moderation_filter_oldest() },
-                      ]}
-                      value={search.order}
-                      onValueChange={(value) =>
-                        changeSearch(workbenchSearch({ ...workbenchWithoutContinuation(search), order: value! }))
-                      }
-                    >
-                      <SelectTrigger id={`${filterId}-order`} className="w-full min-w-0 max-w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="newest">{m.moderation_filter_newest()}</SelectItem>
-                          <SelectItem value="oldest">{m.moderation_filter_oldest()}</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </fieldset>
-              ) : null}
-            </div>
-          ) : null}
-          {!search.history && search.queue === 'reports' ? (
-            <div role="group" aria-label={m.staff_triage_team()} className="flex min-w-0 flex-wrap gap-2">
-              {(
-                [
-                  ['all', m.staff_triage_all()],
-                  ['urgent', m.staff_triage_urgent()],
-                  ['unassigned', m.staff_triage_unassigned()],
-                  ['mine', m.staff_triage_mine()],
-                ] as const
-              ).map(([value, label]) => {
-                const selected = (search.triage ?? 'all') === value;
-                return (
+                  )}
+                </>
+              }
+              sort={
+                queueFilters &&
+                search.queue !== 'appeals' && (
+                  <ReportOrder
+                    value={search.order}
+                    onChange={(order) =>
+                      changeSearch(workbenchSearch({ ...workbenchWithoutContinuation(search), order }))
+                    }
+                  />
+                )
+              }
+              actions={
+                !search.case && usesCursorPaging && onRefresh ? (
                   <Button
-                    key={value}
                     type="button"
-                    variant={selected ? 'secondary' : 'outline'}
                     className={control}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      if (!selected)
-                        changeSearch(workbenchSearch({ ...workbenchWithoutContinuation(search), triage: value }));
-                    }}
+                    variant="outline"
+                    disabled={refreshBlocked}
+                    onClick={() => void onRefresh()}
                   >
-                    {label}
+                    {m.moderation_queue_refresh()}
                   </Button>
-                );
-              })}
-            </div>
-          ) : null}
-          {!search.history && !search.case && usesCursorPaging && onRefresh ? (
-            <Button
-              type="button"
-              className={control}
-              variant="outline"
-              disabled={refreshBlocked}
-              onClick={() => void onRefresh()}
-            >
-              {m.moderation_queue_refresh()}
-            </Button>
-          ) : null}
+                ) : null
+              }
+            />
+          )}
           {search.history && scope.kind === 'board' ? (
             <WorkbenchHistory
               page={page.history ?? { state: page.state, entries: [], next: null }}

@@ -42,9 +42,9 @@ workspace or choose **Workspaces** to change where that installation appears. **
 an installed game or tool into this workspace. Adding a tool keeps the game list and its controls.
 The workspace search finds both games and tools. Game filters apply only to games.
 
-Each workspace remembers its own search, selected game collection and sort while Launcher is open.
-The game list can group by collection, by game type or by title. Grouping, grid or list view and
-extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
+Each workspace remembers its search, selected game collection, shelf order and shelf grouping while Launcher is open.
+The sidebar can group by collection or game type, or show a single alphabetical list. Sidebar grouping, grid or list
+view and extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
 search and layout across sections. Open a collection there to use its game controls.
 
 Collection counts, cover mosaics and reading shortcuts show games in the current workspace.
@@ -52,7 +52,11 @@ Editing a collection, its filters or its cover changes it across workspaces. **A
 in a collection can select games from the entire library. Adding a game to a collection leaves its
 workspace choices intact. A saved search updates as games are added, reconfigured or archived.
 
-**All games** shows a portrait grid or a list. Sort by title, game type or most recent play.
+**All games** shows a portrait grid or a list. Use the sort button above the games to choose **Title**,
+**Last played** or **Game type**, then choose a direction. Unplayed games follow games with play dates in
+either direction. With several game types, **Group by → Game type** adds headings and orders games within
+each type. **No grouping** removes the headings and applies the order across the whole shelf. Changing
+the shelf leaves the sidebar groups alone. An extension layout supplies its own order and grouping.
 When installations share a title, compare their local IDs in the sidebar, game grid or list and game details.
 Generated artwork follows the installation across renames. Several games can use the same illustration.
 Games appear in batches of 60. Returning from a game restores focus to it in the current sort

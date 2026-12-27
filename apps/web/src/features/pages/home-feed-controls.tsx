@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import {
   createContext,
   useCallback,
@@ -41,6 +42,7 @@ export function HomeFeedControls({
   pendingStream,
   onSelect,
   sort,
+  actions,
   hasFilters,
   open,
   onOpenChange,
@@ -58,6 +60,7 @@ export function HomeFeedControls({
   pendingStream?: FeedStream | undefined;
   onSelect: SelectHomeFeed | undefined;
   sort?: ReactNode;
+  actions?: ReactNode;
   hasFilters: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -190,23 +193,26 @@ export function HomeFeedControls({
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
   return (
     <div ref={wrapper} className="relative min-w-0">
-      <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border">
-        {signedIn && onSelect ? (
-          <FeedNavigation
-            locale={locale}
-            active={tabId}
-            busy={busy}
-            pendingStream={pendingStream}
-            onSelect={onSelect}
-          />
-        ) : (
-          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
-          </h2>
-        )}
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {sort}
-          {hasFilters ? (
+      <ListToolbar
+        label={streamLabel}
+        className="min-h-11 border-b border-border"
+        scope={
+          signedIn && onSelect ? (
+            <FeedNavigation
+              locale={locale}
+              active={tabId}
+              busy={busy}
+              pendingStream={pendingStream}
+              onSelect={onSelect}
+            />
+          ) : (
+            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
+            </h2>
+          )
+        }
+        filters={
+          hasFilters ? (
             <Button
               ref={trigger}
               type="button"
@@ -225,9 +231,11 @@ export function HomeFeedControls({
                 </span>
               ) : null}
             </Button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+        sort={sort}
+        actions={actions}
+      />
       {!open && selections.length > 0 && (
         <div className="pt-3">
           <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />

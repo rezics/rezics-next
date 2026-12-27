@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { useContext, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -253,141 +254,155 @@ function ReviewSearch({
   return (
     <>
       {introduction}
-      <div data-slot="book-review-controls" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        {!inHeader && (
-          <form
-            role="search"
-            aria-label={label}
-            method="get"
-            action={base.pathname}
-            onSubmit={(event) => {
-              if (!router) return;
-              event.preventDefault();
-              const query = new URLSearchParams();
-              for (const [name, value] of new FormData(event.currentTarget)) {
-                if (typeof value === 'string') query.append(name, value);
-              }
-              void navigate(queryHref(query));
-            }}
-            className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
-          >
-            {[...withCriterion].map(([name, value]) => (
-              <input key={name} type="hidden" name={name} value={value} />
-            ))}
-            <Input
-              type="search"
-              aria-label={label}
-              placeholder={label}
-              name="q"
-              required
-              pattern={String.raw`.*\S.*`}
-              maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
-              defaultValue={active?.q ?? ''}
-              className="min-w-0 flex-1"
-            />
-            <Button type="submit" variant="outline" className="ui-control">
-              {m.search_submit({}, options)}
-            </Button>
-            {active?.q && (
-              <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
-                {m.subject_book_review_search_clear({}, options)}
-              </a>
-            )}
-          </form>
-        )}
-        {listControls}
-        {request && (
-          <details
-            className="group/criterion min-w-0 max-w-full scroll-mt-24 open:basis-full"
-            onToggle={(event) => {
-              const details = event.currentTarget;
-              setFiltersOpen(details.open);
-              if (details.open && details.getBoundingClientRect().top > window.innerHeight / 2)
-                details.scrollIntoView({ block: 'start', behavior: 'instant' });
-            }}
-          >
-            <DisclosureSummary
-              data-review-criteria=""
-              className={cn(
-                buttonVariants({ variant: 'ghost' }),
-                'ui-control cursor-pointer font-normal text-muted-foreground',
-              )}
-            >
-              {chart ? m.rating_population_source_question({}, options) : m.search_filters({}, options)}
-              <ChevronDown aria-hidden="true" className="size-4 group-open/criterion:rotate-180" />
-            </DisclosureSummary>
-            {active?.stars !== undefined && (
-              <p className="mt-2 text-sm text-muted-foreground">{m.review_rating_replace_range({}, options)}</p>
-            )}
-            <ReviewCriteria
-              {...questions}
-              locale={locale}
-              active={active?.ratingQuestionId}
-              href={criterionHref}
-              follow={followFilter}
-              actionClass={actionClass}
-            />
-            {!chart && (
-              <p className="mt-3 text-sm font-medium">
-                {m.review_rating_overall({}, options)}
-                {custom && <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>}
-              </p>
-            )}
-            {!chart && (
-              <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
-                {BOOK_REVIEW_STAR_BANDS.map((stars) => (
-                  <li key={stars}>
-                    <a
-                      className={actionClass}
-                      href={starFilter.href(stars)}
-                      onClick={followFilter}
-                      aria-current={active?.stars === stars || undefined}
-                    >
-                      {bookReviewBandLabel(stars, locale)}
+      <div data-slot="book-review-controls">
+        <ListToolbar
+          label={m.subject_reviews({}, options)}
+          className="gap-x-3 gap-y-1"
+          filters={
+            <>
+              {!inHeader && (
+                <form
+                  role="search"
+                  aria-label={label}
+                  method="get"
+                  action={base.pathname}
+                  onSubmit={(event) => {
+                    if (!router) return;
+                    event.preventDefault();
+                    const query = new URLSearchParams();
+                    for (const [name, value] of new FormData(event.currentTarget)) {
+                      if (typeof value === 'string') query.append(name, value);
+                    }
+                    void navigate(queryHref(query));
+                  }}
+                  className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
+                >
+                  {[...withCriterion].map(([name, value]) => (
+                    <input key={name} type="hidden" name={name} value={value} />
+                  ))}
+                  <Input
+                    type="search"
+                    aria-label={label}
+                    placeholder={label}
+                    name="q"
+                    required
+                    pattern={String.raw`.*\S.*`}
+                    maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+                    defaultValue={active?.q ?? ''}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button type="submit" variant="outline" className="ui-control">
+                    {m.search_submit({}, options)}
+                  </Button>
+                  {active?.q && (
+                    <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
+                      {m.subject_book_review_search_clear({}, options)}
                     </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-        )}
-        {active?.ratingQuestionId && (
-          <a data-review-criterion="" className={removeClass} href={criterionHref()} onClick={followFilter}>
-            <span className="sr-only">{m.subject_book_review_any_criterion({}, options)}</span>
-            {questions.current ? (
-              <CriterionLabel item={questions.current} />
-            ) : active.ratingQuestionId === BOOK_REVIEW_QUESTION_ID ? (
-              m.review_rating_overall({}, options)
-            ) : (
-              m.subject_book_review_filtered({}, options)
-            )}
-            <X aria-hidden="true" className="size-4 shrink-0" />
-          </a>
-        )}
-        {active?.stars !== undefined && (
-          <a
-            data-slot="book-review-active-stars"
-            data-stars={active.stars}
-            className={removeClass}
-            href={queryHref(clearStars)}
-            onClick={followFilter}
-          >
-            {m.work_reviews_citing({ range: bookReviewBandLabel(active.stars, locale) }, options)}
-            <span className="sr-only">{m.work_rating_clear_range({}, options)}</span>
-            <X aria-hidden="true" className="size-4 shrink-0" />
-          </a>
-        )}
-        {request?.cursor && (
-          <a className={actionClass} href={queryHref(firstPage)} onClick={followFilter}>
-            {m.subject_book_review_first({}, options)}
-          </a>
-        )}
-        {[active?.q, active?.reviewTagId, active?.ratingQuestionId, active?.stars].filter(Boolean).length >
-          (result?.threads.length === 0 ? 0 : 1) && (
-          <a className={actionClass} href={queryHref(reset)} onClick={followFilter}>
-            {m.subject_book_review_reset({}, options)}
-          </a>
-        )}
+                  )}
+                </form>
+              )}
+              {request && (
+                <details
+                  className="group/criterion min-w-0 max-w-full scroll-mt-24 open:order-last open:basis-full"
+                  onToggle={(event) => {
+                    const details = event.currentTarget;
+                    setFiltersOpen(details.open);
+                    if (details.open && details.getBoundingClientRect().top > window.innerHeight / 2)
+                      details.scrollIntoView({ block: 'start', behavior: 'instant' });
+                  }}
+                >
+                  <DisclosureSummary
+                    data-review-criteria=""
+                    className={cn(
+                      buttonVariants({ variant: 'ghost' }),
+                      'ui-control cursor-pointer font-normal text-muted-foreground',
+                    )}
+                  >
+                    {chart ? m.rating_population_source_question({}, options) : m.search_filters({}, options)}
+                    <ChevronDown aria-hidden="true" className="size-4 group-open/criterion:rotate-180" />
+                  </DisclosureSummary>
+                  {active?.stars !== undefined && (
+                    <p className="mt-2 text-sm text-muted-foreground">{m.review_rating_replace_range({}, options)}</p>
+                  )}
+                  <ReviewCriteria
+                    {...questions}
+                    locale={locale}
+                    active={active?.ratingQuestionId}
+                    href={criterionHref}
+                    follow={followFilter}
+                    actionClass={actionClass}
+                  />
+                  {!chart && (
+                    <p className="mt-3 text-sm font-medium">
+                      {m.review_rating_overall({}, options)}
+                      {custom && (
+                        <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>
+                      )}
+                    </p>
+                  )}
+                  {!chart && (
+                    <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
+                      {BOOK_REVIEW_STAR_BANDS.map((stars) => (
+                        <li key={stars}>
+                          <a
+                            className={actionClass}
+                            href={starFilter.href(stars)}
+                            onClick={followFilter}
+                            aria-current={active?.stars === stars || undefined}
+                          >
+                            {bookReviewBandLabel(stars, locale)}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              )}
+            </>
+          }
+          sort={listControls}
+          actions={
+            <>
+              {active?.ratingQuestionId && (
+                <a data-review-criterion="" className={removeClass} href={criterionHref()} onClick={followFilter}>
+                  <span className="sr-only">{m.subject_book_review_any_criterion({}, options)}</span>
+                  {questions.current ? (
+                    <CriterionLabel item={questions.current} />
+                  ) : active.ratingQuestionId === BOOK_REVIEW_QUESTION_ID ? (
+                    m.review_rating_overall({}, options)
+                  ) : (
+                    m.subject_book_review_filtered({}, options)
+                  )}
+                  <X aria-hidden="true" className="size-4 shrink-0" />
+                </a>
+              )}
+              {active?.stars !== undefined && (
+                <a
+                  data-slot="book-review-active-stars"
+                  data-stars={active.stars}
+                  className={removeClass}
+                  href={queryHref(clearStars)}
+                  onClick={followFilter}
+                >
+                  {m.work_reviews_citing({ range: bookReviewBandLabel(active.stars, locale) }, options)}
+                  <span className="sr-only">{m.work_rating_clear_range({}, options)}</span>
+                  <X aria-hidden="true" className="size-4 shrink-0" />
+                </a>
+              )}
+              {request?.cursor && (
+                <a className={actionClass} href={queryHref(firstPage)} onClick={followFilter}>
+                  {m.subject_book_review_first({}, options)}
+                </a>
+              )}
+              {[active?.q, active?.reviewTagId, active?.ratingQuestionId, active?.stars].filter(Boolean).length >
+                (result?.threads.length === 0 ? 0 : 1) && (
+                <a className={actionClass} href={queryHref(reset)} onClick={followFilter}>
+                  {m.subject_book_review_reset({}, options)}
+                </a>
+              )}
+            </>
+          }
+        />
       </div>
     </>
   );

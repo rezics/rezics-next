@@ -1,3 +1,4 @@
+import { chooseSortOption } from '../../support/sort-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -580,7 +581,8 @@ export const CreditOrder: Story = {
     const link = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-creators"] > a')!;
     await userEvent.click(link);
     await atView(context, 'credits');
-    const select = await within(canvasElement).findByRole('combobox', { name: m.rw_collections_page_order() });
+    const sort = () =>
+      within(canvasElement).findByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) });
     const authorOrder = () =>
       Array.from(
         canvasElement.querySelectorAll('[data-slot="relation-stream"] [data-slot="cover-card-title"]'),
@@ -588,11 +590,15 @@ export const CreditOrder: Story = {
       ).filter((name) => name === bookAuthor.label || name === bookCoauthor.label);
     const original = [bookAuthor.label, bookCoauthor.label];
     await expect(authorOrder()).toEqual(original);
-    await chooseSelectOptionByName(select, m.subject_credit_name_asc());
+    const portraitRow = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="credit-role"] [data-slot="cover-card"]:has([data-slot="cover"])',
+    )!;
+    await expect(portraitRow.scrollWidth).toBeLessThanOrEqual(portraitRow.clientWidth + 1);
+    await chooseSortOption(await sort(), m.people_names_label());
     await waitFor(() => expect(authorOrder()).toEqual([...original].reverse()));
-    await chooseSelectOptionByName(select, m.subject_credit_name_desc());
+    await chooseSortOption(await sort(), m.sort_descending());
     await waitFor(() => expect(authorOrder()).toEqual(original));
-    await chooseSelectOptionByName(select, m.work_cast_original_order());
+    await chooseSortOption(await sort(), m.work_cast_original_order());
     await waitFor(() => expect(authorOrder()).toEqual(original));
   },
 };

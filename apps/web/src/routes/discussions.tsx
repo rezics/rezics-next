@@ -1,5 +1,5 @@
 import { SortOption } from '@rezics/ui/sort-selector';
-import { DiscussionSort, type DiscussionOrder } from '../threads/discussion-sort';
+import { DiscussionToolbar, DiscussionSort, type DiscussionOrder } from '../threads/discussion-sort';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -245,25 +245,31 @@ function GlobalWindow() {
         ) : null}
       </header>
       {state !== 'closed' ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 border-b pb-1 [&:has(>details[open])>nav]:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
-          <DiscussionSort order={sort}>
-            {(option, label) => (
-              <DiscussionSortLink
-                key={option}
-                option={option}
-                label={label}
-                selected={option === sort}
-                filters={filters}
-              />
-            )}
-          </DiscussionSort>
-          <DiscussionFilters
-            origin={rowOrigin}
-            value={filters}
-            questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
-            href={filterHref}
-            locale={locale}
-          />
+        <DiscussionToolbar
+          className="border-b pb-1"
+          filters={
+            <DiscussionFilters
+              origin={rowOrigin}
+              value={filters}
+              questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
+              href={filterHref}
+              locale={locale}
+            />
+          }
+          sort={
+            <DiscussionSort order={sort}>
+              {(option, label) => (
+                <DiscussionSortLink
+                  key={option}
+                  option={option}
+                  label={label}
+                  selected={option === sort}
+                  filters={filters}
+                />
+              )}
+            </DiscussionSort>
+          }
+        >
           {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
               label={m.thread_search_replies()}
@@ -286,7 +292,7 @@ function GlobalWindow() {
             </time>
           ) : null}
           {pages && <DiscussionPages {...pages} top ranked={page.state === 'ready' && !!page.rankRefreshedAt} />}
-        </div>
+        </DiscussionToolbar>
       ) : null}
       <section
         ref={region}

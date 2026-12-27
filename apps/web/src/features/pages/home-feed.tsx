@@ -127,7 +127,7 @@ function FollowingSort({
   };
   return (
     <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-      <span aria-hidden className="hidden sm:inline">
+      <span aria-hidden className={order === 'default' ? 'hidden sm:inline' : undefined}>
         {scope}
       </span>
       <SortSelector label={scope} current={labels[order]}>
@@ -781,28 +781,29 @@ export function HomeFeed({
               else onSelect(target, id);
             })
           }
-          sort={
+          actions={
             <>
               {tuning.button}
               {readingSession.refresh}
-              {items.length > 1 && stream === 'following' && !tuning.active ? (
-                <FollowingSort
-                  batchLabel={batchLabel}
-                  order={order === 'new' ? 'default' : order}
-                  onChange={setOrder}
-                  locale={options.locale}
-                />
-              ) : items.length > 1 ? (
-                <PageSort<StreamOrder>
-                  scope={batchLabel}
-                  compact
-                  orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
-                  order={order}
-                  onChange={setOrder}
-                  locale={options.locale}
-                />
-              ) : null}
             </>
+          }
+          sort={
+            items.length > 1 && stream === 'following' && !tuning.active ? (
+              <FollowingSort
+                batchLabel={batchLabel}
+                order={order === 'new' ? 'default' : order}
+                onChange={setOrder}
+                locale={options.locale}
+              />
+            ) : items.length > 1 ? (
+              <PageSort<StreamOrder>
+                scope={batchLabel}
+                orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
+                order={order}
+                onChange={setOrder}
+                locale={options.locale}
+              />
+            ) : null
           }
           hasFilters={hasFilters}
           open={filtersOpen}

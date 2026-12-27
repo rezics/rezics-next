@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { useContext } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { OverviewContext } from './overview-context';
@@ -45,8 +46,9 @@ function CommunityList({ kind, paged, questionsHref, ...props }: RegionProps) {
   const title = review ? m.subject_reviews({}, options) : m.subject_discussion({}, options);
   return (
     <CommunityFrame visit={visit}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <ListToolbar
+        label={title}
+        scope={
           <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
             <OverviewTitle
               title={title}
@@ -54,14 +56,19 @@ function CommunityList({ kind, paged, questionsHref, ...props }: RegionProps) {
               link={CommunityDirectoryLink}
             />
           </StreamHeading>
-          <CommunityOrder visit={visit} title={title} />
-        </div>
-        {!paged && !review && questionsHref && region.state === 'ready' && (
-          <a className={actionClass} href={questionsHref}>
-            {m.subject_questions({}, options)}
-          </a>
-        )}
-      </div>
+        }
+        sort={<CommunityOrder visit={visit} title={title} />}
+        actions={
+          !paged &&
+          !review &&
+          questionsHref &&
+          region.state === 'ready' && (
+            <a className={actionClass} href={questionsHref}>
+              {m.subject_questions({}, options)}
+            </a>
+          )
+        }
+      />
       {reviewThemesForWindow(visit)}
       <CommunityFeed visit={visit} />
     </CommunityFrame>

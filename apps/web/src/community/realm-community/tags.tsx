@@ -2,6 +2,7 @@ import type { RealmThreadTagPage } from '@rezics/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
@@ -85,31 +86,34 @@ function TaggedDiscussions({
           panelTarget={selected.name}
           disabled={!current()}
         />
-        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
-          <a
-            className="inline-flex ui-control items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-            href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
-            data-history-return-key="concept"
-          >
-            {m.rw_discover_concept()}
-            <ArrowUpRight aria-hidden="true" className="size-3.5" />
-          </a>
-          <TagReference id={selected.id} path={path} current={current} />
-          {selected.discussions.length > 1 && (
-            <PageOrderSelect
-              compact
-              label={m.rw_collections_page_order()}
-              value={order}
-              orders={[
-                { value: 'original', label: m.rw_collections_original() },
-                { value: 'title', label: m.rw_collections_title() },
-              ]}
-              onChange={(value) => {
-                if (current() && value !== 'title-desc') remember({ order: value, query });
-              }}
-            />
-          )}
-        </div>
+        <ListToolbar
+          label={selected.name}
+          className="basis-full gap-2 sm:gap-x-4"
+          scope={
+            <>
+              <a
+                className="inline-flex ui-control items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
+                data-history-return-key="concept"
+              >
+                {m.rw_discover_concept()}
+                <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </a>
+              <TagReference id={selected.id} path={path} current={current} />
+            </>
+          }
+          sort={
+            selected.discussions.length > 1 && (
+              <PageOrderSelect
+                value={order}
+                reversible={false}
+                onChange={(value) => {
+                  if (current() && value !== 'title-desc') remember({ order: value, query });
+                }}
+              />
+            )
+          }
+        />
       </header>
       {control}
       {matches.length ? (

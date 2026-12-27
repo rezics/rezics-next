@@ -1,3 +1,4 @@
+import { chooseSortOption } from '../../support/sort-option';
 import { openConversationTool } from '../post-details-interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -221,15 +222,12 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(editor);
   await userEvent.type(editor, 'Unsent writing stays mounted while following this page.');
   const sort = canvas.getByRole('button', { name: `${m.search_sort_label()} ${m.sort_best()}` });
-  await userEvent.click(sort);
-  await userEvent.click(
-    await within(canvasElement.ownerDocument.body).findByRole('menuitem', {
-      name: m.collection_discovery_order_recent(),
-    }),
-  );
+  await chooseSortOption(sort, m.collection_discovery_order_recent());
   await expect(displayOrder().slice(0, 4)).toEqual([0, 2, 3, 11]);
-  await userEvent.click(sort);
-  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.sort_best() }));
+  await chooseSortOption(
+    canvas.getByRole('button', { name: `${m.search_sort_label()} ${m.collection_discovery_order_recent()}` }),
+    m.sort_best(),
+  );
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   const path = await openConversationTool(origin);

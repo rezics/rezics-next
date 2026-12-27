@@ -1,3 +1,4 @@
+import { chooseSortOption } from '../../support/sort-option';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -336,7 +337,11 @@ export const ManagePrivateNote: Story = {
 
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_move_first() }));
     await expect(canvas.getAllByRole('listitem')[0]).toBe(unavailable);
-    await chooseSelectValue(canvas.getByLabelText(m.favorites_sort()), 'newest');
+    const sort = () => canvas.getByRole('button', { name: (name) => name.startsWith(m.favorites_sort()) });
+    await chooseSortOption(sort(), m.library_sort_created());
+    await expect(sort()).toHaveAccessibleName(
+      `${m.favorites_sort()} ${m.library_sort_created()} ${m.favorites_order_newest()}`,
+    );
     await expect(within(canvas.getAllByRole('listitem')[0]!).getByRole('link')).toHaveAttribute(
       'href',
       post.getAttribute('href'),
@@ -355,7 +360,7 @@ export const ManagePrivateNote: Story = {
 export const Empty: Story = {
   args: { empty: true },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByLabelText(m.favorites_sort())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: (name) => name.startsWith(m.favorites_sort()) })).toBeNull();
     await expect(canvas.queryByRole('searchbox')).toBeNull();
     await expect(await canvas.findByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
       'href',
@@ -368,8 +373,10 @@ export const ReadOnly: Story = {
   args: { readOnly: true },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/How did the annotated edition/)).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
-    await chooseSelectValue(canvas.getByLabelText(m.favorites_sort()), 'oldest');
+    await expect(within(canvas.getByRole('list')).queryByRole('button')).toBeNull();
+    const sort = () => canvas.getByRole('button', { name: (name) => name.startsWith(m.favorites_sort()) });
+    await chooseSortOption(sort(), m.library_sort_created());
+    await chooseSortOption(sort(), m.favorites_order_oldest());
     await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(3);
     await expect(canvas.getAllByRole('listitem')[0]).toHaveTextContent(m.favorites_content_unavailable());
   },
@@ -380,7 +387,7 @@ export const Closed: Story = {
   render: () => <PageStory path="/favorites?sort=newest" visitor="Signed In" credentialMode="session" />,
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole('heading', { name: m.platform_closed_heading() })).toBeVisible();
-    await expect(canvas.queryByLabelText(m.favorites_sort())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: (name) => name.startsWith(m.favorites_sort()) })).toBeNull();
     await expect(canvas.queryByRole('textbox', { name: m.favorites_private_note() })).toBeNull();
   },
 };

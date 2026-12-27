@@ -220,7 +220,7 @@ test('players choose a community library, keep local search and fall back when i
     const order = () => [...window.document.querySelectorAll('.game-card')].map((card) => card.id);
     const layout = () => window.document.querySelector('.library-grid')?.getAttribute('data-layout');
     await act(async () => root.render(<Library key="first" />));
-    expect(order()).toEqual(['installed-z', 'installed-a', 'installed-b']);
+    expect(order()).toEqual(['installed-a', 'installed-b', 'installed-z']);
     await click('Library layout');
     const choices = window.document.querySelectorAll<import('happy-dom').HTMLElement>('[role="option"]');
     const choice = [...choices].find((option) => option.textContent.includes('Alphabetical'));

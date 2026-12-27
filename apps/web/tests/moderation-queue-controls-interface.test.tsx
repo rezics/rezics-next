@@ -120,11 +120,12 @@ function controls(host: HTMLElement) {
   const fieldset = host.querySelector('fieldset')!;
   fieldset.closest('details')!.open = true;
   const selects = [...fieldset.querySelectorAll<HTMLButtonElement>('[role=combobox]')];
+  const order = fieldset.querySelector<HTMLButtonElement>('[data-slot="sort-selector"]')!;
   const reset = [...fieldset.querySelectorAll('button')].find(
     (button) => button.textContent === m.moderation_filter_reset(),
   )!;
   const summary = host.ownerDocument.getElementById(fieldset.getAttribute('aria-describedby')!)!;
-  return { fieldset, selects, reset, summary };
+  return { fieldset, selects, order, reset, summary };
 }
 
 test('Moderator queue navigation and filter controls remain independently accessible across supplied states', async () => {
@@ -166,18 +167,14 @@ test('Moderator queue navigation and filter controls remain independently access
       expect(links[tab === 'reports' ? 0 : 1]!.getAttribute('aria-current')).toBe('page');
       const back = host.querySelector('header a')!;
       expect(back.getAttribute('href')).toBe('/en/realms/community%20%2F%3F');
-      const { fieldset, selects, reset, summary } = controls(host);
+      const { fieldset, selects, order, reset, summary } = controls(host);
       expect(fieldset.querySelector('legend')?.textContent).toBe(m.moderation_filter_label());
-      expect(selects.map(selectedLabel)).toEqual([
-        m.moderation_filter_pending(),
-        m.moderation_queue_post(),
-        m.moderation_filter_oldest(),
-      ]);
+      expect(selects.map(selectedLabel)).toEqual([m.moderation_filter_pending(), m.moderation_queue_post()]);
       expect(selects.map((select) => host.querySelector(`label[for="${select.id}"]`)?.textContent)).toEqual([
         m.moderation_filter_status(),
         m.moderation_filter_kind(),
-        m.moderation_filter_order(),
       ]);
+      expect(order.getAttribute('aria-label')).toBe(`${m.moderation_filter_order()} ${m.moderation_filter_oldest()}`);
       expect(summary.textContent).toBe(
         m.moderation_controls_details_summary({
           status: m.moderation_filter_pending(),
@@ -185,7 +182,7 @@ test('Moderator queue navigation and filter controls remain independently access
           order: m.moderation_filter_oldest(),
         }),
       );
-      for (const control of [back, ...links, ...selects, reset]) {
+      for (const control of [back, ...links, ...selects, order, reset]) {
         expect(control.closest('a a, a button, button a')).toBeNull();
         expect(control.tabIndex).toBe(0);
       }
@@ -230,9 +227,14 @@ test('Moderator queue navigation and filter controls remain independently access
           }}
         />,
       );
-      const { selects, summary } = controls(host);
+      const { selects, order, summary } = controls(host);
       const originalSummary = summary.textContent;
-      await chooseSelect(selects[change.index]!, change.value);
+      if (change.index === 2) {
+        const { within } = await import('@testing-library/dom');
+        await act(async () => user.click(order));
+        const choice = await within(host.ownerDocument.body).findByRole('menuitemradio', { name: change.value });
+        await act(async () => user.click(choice));
+      } else await chooseSelect(selects[change.index]!, change.value);
       expect(calls.at(-1)).toEqual(change.expected);
       expect(summary.textContent).toBe(originalSummary); // Display follows supplied props only.
       await render(
@@ -247,6 +249,7 @@ test('Moderator queue navigation and filter controls remain independently access
         />,
       );
       const supplied = controls(host);
+      expect(supplied.summary.textContent).toContain(supplied.order.textContent!);
       for (const select of supplied.selects) expect(supplied.summary.textContent).toContain(selectedLabel(select));
     }
     await render(
@@ -270,10 +273,8 @@ test('localized report filters describe the active selection without exposing pr
   await withView(async ({ host, render }) => {
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      await render(
-        <ModerationReportsView key={locale} {...scope} reports={[]} targets={[]} next="PRIVATE_CURSOR" />,
-      );
-      const { selects, summary } = controls(host);
+      await render(<ModerationReportsView key={locale} {...scope} reports={[]} targets={[]} next="PRIVATE_CURSOR" />);
+      const { selects, order, summary } = controls(host);
       expect(summary.textContent).toBe(
         m.moderation_controls_details_summary({
           status: m.moderation_filter_all_status(),
@@ -281,6 +282,7 @@ test('localized report filters describe the active selection without exposing pr
           order: m.moderation_filter_newest(),
         }),
       );
+      expect(summary.textContent).toContain(order.textContent!);
       for (const select of selects) expect(summary.textContent).toContain(selectedLabel(select));
       expect(host.textContent).not.toContain('PRIVATE_CURSOR');
     }

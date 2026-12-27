@@ -4,6 +4,8 @@ import { ArrowLeft, Check, ChevronRight, GitMerge, KeyRound, Users } from 'lucid
 import type { Entry, State, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
+import { ListToolbar } from '@rezics/ui/toolbar';
+import { SortMenu } from '@rezics/ui/sort-selector';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Prompt, useClient } from './ui';
 import type { LoginSelection } from './site-login-conflict';
@@ -203,6 +205,8 @@ export function LoginLibrary({
   const exceptions = siteControls ? state.siteExceptions : undefined;
   const list = useItemList(24);
   const [review, setReview] = useState(false);
+  const [sort, setSort] = useState<'title' | 'vault'>('title');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
   const { rows, occurrences, sources, itemPrefixes, vaultPrefixes, incompleteCount } = useMemo(
     () => library(state.vaults, profile, exceptions),
     [state.vaults, profile, exceptions],
@@ -220,8 +224,13 @@ export function LoginLibrary({
         );
         return label ? [{ ...row, ...label }] : [];
       })
-      .sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name) || a.item.localeCompare(b.item));
-  }, [rows, list.query, review]);
+      .sort((a, b) => {
+        const title = a.title.localeCompare(b.title);
+        const vault = a.name.localeCompare(b.name) || a.vault.localeCompare(b.vault);
+        const order = sort === 'title' ? title || vault : vault || title;
+        return (direction === 'asc' ? 1 : -1) * (order || a.item.localeCompare(b.item));
+      });
+  }, [rows, list.query, review, sort, direction]);
   const [editing, edit] = useState<{ vault: string; draft: Draft }>();
   const detail = useRef<HTMLElement>(null);
   const origin = useRef<HTMLButtonElement>(null);
@@ -295,24 +304,61 @@ export function LoginLibrary({
               />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-[1_1_17rem]">
-              {list.input('Search logins', 'Site, username, vault or folder')}
-            </div>
-            {(incompleteCount > 0 || review) && (
-              <Button
-                type="button"
-                variant={review ? 'secondary' : 'outline'}
-                aria-pressed={review}
-                onClick={() => {
-                  list.first();
-                  setReview(!review);
-                }}
-              >
-                {review && <Check aria-hidden />} Incomplete logins ({incompleteCount})
-              </Button>
-            )}
-          </div>
+          <ListToolbar
+            label="Login list controls"
+            className="gap-2"
+            filters={
+              <>
+                <div className="min-w-0 flex-[1_1_17rem]">
+                  {list.input('Search logins', 'Site, username, vault or folder')}
+                </div>
+                {(incompleteCount > 0 || review) && (
+                  <Button
+                    type="button"
+                    variant={review ? 'secondary' : 'outline'}
+                    className="ui-control"
+                    aria-pressed={review}
+                    onClick={() => {
+                      list.first();
+                      setReview(!review);
+                    }}
+                  >
+                    {review && <Check aria-hidden />} Incomplete logins ({incompleteCount})
+                  </Button>
+                )}
+              </>
+            }
+            sort={
+              results.length > 1 && (
+                <SortMenu<'title' | 'vault'>
+                  label="Sort logins"
+                  value={sort}
+                  options={
+                    state.vaults.length > 1 || sort === 'vault'
+                      ? [
+                          { value: 'title', label: 'Title' },
+                          { value: 'vault', label: 'Vault' },
+                        ]
+                      : [{ value: 'title', label: 'Title' }]
+                  }
+                  onValueChange={(field) => {
+                    list.first();
+                    setSort(field);
+                  }}
+                  direction={{
+                    label: 'Direction',
+                    ascending: 'A to Z',
+                    descending: 'Z to A',
+                    value: direction,
+                    onValueChange: (value) => {
+                      list.first();
+                      setDirection(value);
+                    },
+                  }}
+                />
+              )
+            }
+          />
         </div>
         {review && incompleteCount > 0 && (
           <p className="pb-3 text-sm text-muted-foreground">
