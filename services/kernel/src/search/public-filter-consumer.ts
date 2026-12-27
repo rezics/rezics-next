@@ -10,6 +10,7 @@ import {
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
+import { assetCoveragePlan } from './asset-population.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
@@ -807,6 +808,8 @@ import type {
   PublicFilterConsumerStatus,
 } from './public-filter-consumer-contract.ts';
 import type {
+  AssetClose,
+  AssetCloseStage,
   CustodyRegistration,
   CustodyUse,
   CustodyCost,
@@ -822,6 +825,7 @@ import {
 } from './public-filter-preparation-segment.ts';
 import {
   createPublicFilterCustody,
+  publicFilterRegistrationIdentity,
   closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
@@ -1570,6 +1574,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m?: Meter,
     retireBookSource?: true,
     committedFence?: true,
+    assetClose?: AssetClose,
   ) {
     const result = await custody.closeObservation(
       q,
@@ -1578,11 +1583,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       release,
       retireBookSource,
       committedFence,
+      assetClose,
     );
     m?.add(result.cost);
     if (result.status !== 'closed') throw new ConsumerFailure('observation_lost');
     owned.delete(q.snapshot.observation);
     if (abortSource && bootstrapBinding(binding) && result.consumerWork && !result.sourceRetired) {
+      assetClose?.stage?.('source');
       const aborted = await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
       m?.add(aborted.cost);
       return aborted.status === 'aborted';
@@ -1646,6 +1653,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext;
     observeRank?: ObserveBookRank;
     ownsCapture: boolean;
+    assetPit?: string;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
     bookRankCut?: 'strict' | 'scoped';
@@ -2268,14 +2276,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       isDeepStrictEqual([...kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort())
     );
   }
-  async function mixedGeneration(m: Meter): Promise<void> {
+  async function mixedGeneration(m: Meter) {
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
     const match = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!match) throw new ConsumerFailure('dependency_unavailable');
     const [, prefix, generation] = match;
     const row = (
-      await m.sql<{ kinds: string[]; index_uuid: string | null; incarnation: string }>(
-        `SELECT kinds,index_uuid,incarnation::text FROM search.discovery_generation
+      await m.sql<{ kinds: string[]; index_uuid: string | null; incarnation: string; state: string }>(
+        `SELECT kinds,index_uuid,incarnation::text,state FROM search.discovery_generation
        WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND
          (state IN ('ready','active','retiring') OR ($3 AND state IN ('populating','replaying','reconciling')))`,
         [prefix, generation, Boolean(config.discoveryPreparation)],
@@ -2290,6 +2298,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       ))
     )
       throw new ConsumerFailure('incarnation_changed');
+    return row.state;
   }
   async function readBookTargetBinding(
     scope: NonNullable<typeof config.discoveryTarget>,
@@ -4568,6 +4577,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       )
         return m.unavailable('registration_missing');
       let bookScope: Parameters<PublicFilterCustody['register']>[0]['bookScope'];
+      let activeDiscovery = false;
       if ('representation' in canonical) {
         if (!config.registry) return m.unavailable('dependency_unavailable');
         const scope = config.discoveryTarget;
@@ -4582,15 +4592,31 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             incarnation,
             kinds: config.registry.entries.map((entry) => entry.kind),
           };
-        } else await mixedGeneration(m);
+        } else activeDiscovery = (await mixedGeneration(m)) === 'active';
       }
+      const assetEnrollment = config.discoveryPreparation === 'enrollment';
+      const assetPlan =
+        activeDiscovery &&
+        mixedPage &&
+        snapshot === 'pit' &&
+        !publication &&
+        config.discoveryTarget &&
+        config.registry &&
+        (assetEnrollment || !config.discoveryPreparation) &&
+        'representation' in canonical
+          ? assetCoveragePlan(canonical, config.registry, meaning.release, assetEnrollment)
+          : undefined;
+      // Keep the worker and numeric readers in the same consumer generation.
+      // Unrelated Book, Home and type-only reads cannot borrow this broader proof.
+      const configuration = resolved.definition.source.configuration;
+      const consumerGeneration = assetPlan ? 'asset-numbers-v1:' + configuration : configuration;
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
       const registered = m.take(
         await custody.register(
           {
             definition: { ...resolved.definition, meaning },
             physicalTarget: target,
-            consumerGeneration: publication?.consumer.consumerGeneration ?? resolved.definition.source.configuration,
+            consumerGeneration: publication?.consumer.consumerGeneration ?? consumerGeneration,
             projectionGeneration: resolved.definition.readDefinition,
             catalogue: null,
             ...(bookScope ? { bookScope } : {}),
@@ -4856,6 +4882,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
       if (mixedPage) mixedPage.captureWitness = { stage: 'begin' };
+      let assetRegistration: string | null | undefined;
+      if (assetPlan && assetEnrollment) assetRegistration = registration.id;
+      else if (assetPlan) {
+        // Resolve only the worker's exact released definition. A visitor never creates it.
+        const parent = m.takePreparation(
+          await binding.resolve({ source: config.source, meaning, capture: assetPlan, readOnly: true }, context),
+        );
+        if (parent.status === 'resolved') {
+          const definition = parent.definition;
+          if (
+            !isDeepStrictEqual(definition.source, resolved.definition.source) ||
+            !isDeepStrictEqual(definition.capture, assetPlan) ||
+            !isDeepStrictEqual(definition.meaning, meaning)
+          )
+            return m.unavailable('registration_missing');
+          assetRegistration = publicFilterRegistrationIdentity(
+            { definition, physicalTarget: target, consumerGeneration, projectionGeneration: definition.readDefinition },
+            registered.consumer.incarnation,
+          ).identity.id;
+        } else if (parent.reason === 'definition_missing') assetRegistration = null;
+        else return m.unavailable(parent.reason === 'deadline' ? 'deadline' : 'source_pending');
+      }
       const inputLimit = availablePreparationInputs();
       const group =
         page && !publication && snapshot === 'pit' && 'bookTypeList' in canonical && canonical.bookTypeList
@@ -4894,6 +4942,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...(reserveFacet && { reserveFacet }),
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
             ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
+            ...(assetRegistration !== undefined && { assetRegistration }),
             ...(!publication &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)
@@ -5071,7 +5120,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
           : undefined,
       );
-      if (result.status === 'captured') unpublished = undefined;
+      if (result.status === 'captured') {
+        if (
+          assetPlan &&
+          initializeAtOpen &&
+          page?.ownsCapture &&
+          unpublishedPits.has(result.queried) &&
+          unpublished?.bootstrap === result.queried.snapshot.observation
+        )
+          page.assetPit = unpublished.bootstrap;
+        unpublished = undefined;
+      }
       return result;
     } catch (error) {
       return failure(error, m);
@@ -6130,6 +6189,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ? {
                 status: 'progress' as const,
                 job: result.repair,
+                ...(work.bootstrap.snapshot === 'prepared' &&
+                  m.enrollmentAdvanced && { preparedAdvanced: true as const }),
                 cost: m.cost,
               }
             : result;
@@ -6296,7 +6357,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             : (await mixedRepairProjection(q, m)).prepareRepair(source.subject, source.position),
         );
       };
-      const progress = () => ({ status: 'progress' as const, job, cost: m.cost });
+      // Beyond adoption, progress follows a saved repair page or a verified settlement advance.
+      const progress = () => ({
+        status: 'progress' as const,
+        job,
+        ...(work.facetPopulation !== undefined && { preparedAdvanced: true as const }),
+        cost: m.cost,
+      });
       let advanced = 0;
       let nextScan: Readonly<{ inputKeys: number; bytes: number }> | undefined;
       const offerScan = (allowance: NonNullable<typeof nextScan>) => {
@@ -7788,7 +7855,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           else if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),
-      closeExhausted() {
+      ownsAssetPit(q: PublicFilterQueriedObservation) {
+        return (
+          page.finished &&
+          !page.failed &&
+          !page.disposed &&
+          !page.busy &&
+          page.finalPrefix !== undefined &&
+          page.assetPit !== undefined &&
+          owned.has(page.assetPit) &&
+          page.use?.observation === page.assetPit &&
+          q.snapshot.kind === 'pit' &&
+          q.snapshot.observation === page.assetPit &&
+          isDeepStrictEqual(q, page.queried)
+        );
+      },
+      closeExhausted(observe?: (stage: AssetCloseStage) => void) {
         if (page.busy || !page.finished || !page.queried)
           return Promise.reject(new ConsumerFailure('observation_lost'));
         if (exhaustion) return exhaustion;
@@ -7802,6 +7884,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               }));
         page.disposed = true;
         const use = page.bookCloseFence ?? page.use;
+        let released = false;
+        const assetClose: AssetClose | undefined =
+          page.assetPit === undefined
+            ? undefined
+            : {
+                released(cost) {
+                  released = true;
+                  observe?.('meter');
+                  // The release is page work. Inventory, deletion and Source retirement
+                  // keep their own custody budgets as on the separate close path.
+                  page.m.take({ cost });
+                },
+                ...(observe && { stage: observe }),
+              };
         page.use = null;
         const scheduled =
           lease?.status === 'claimed' &&
@@ -7822,23 +7918,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           owned.delete(q.snapshot.observation);
           return (exhaustion = disposal = Promise.resolve());
         }
+        const close = async () => {
+          await closeExact(
+            q,
+            context,
+            true,
+            use ?? undefined,
+            assetClose ? undefined : page.m,
+            config.discoveryBookView,
+            page.bookCloseFence ? true : undefined,
+            assetClose,
+          );
+        };
         return (exhaustion = disposal =
-          (async () => {
-            try {
-              await closeExact(
-                q,
-                context,
-                true,
-                use ?? undefined,
-                page.m,
-                config.discoveryBookView,
-                page.bookCloseFence ? true : undefined,
-              );
-            } catch (error) {
-              if (use && !page.bookCloseFence) await releaseUse(use, context, page.m);
-              throw error;
-            }
-          })());
+          (assetClose ? track(context, close) : close()).catch(async (error) => {
+            if (use && !page.bookCloseFence && !released) await releaseUse(use, context, page.m);
+            throw error;
+          }));
       },
       dispose() {
         if (page.busy) return Promise.reject(new ConsumerFailure('observation_lost'));

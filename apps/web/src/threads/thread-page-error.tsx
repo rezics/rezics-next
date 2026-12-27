@@ -1,9 +1,55 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { PageHeading } from '../shell/page-heading';
 import { threadLocation } from './thread-href';
 
 const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The requested fragment has no focus target. Do not substitute another post. */
+export function UnavailableInboxPost({
+  back,
+  opening,
+  isCurrent,
+}: {
+  back: ReactNode;
+  opening: { title: string; href: string } | undefined;
+  isCurrent: () => boolean;
+}) {
+  const status = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const target = heading.current;
+    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [opening?.href]);
+  return (
+    <section className="mx-auto max-w-3xl space-y-3 p-4">
+      {opening ? (
+        <PageHeading ref={heading} tabIndex={-1} aria-describedby={status} className="w-fit text-2xl sm:text-3xl">
+          {opening.title}
+        </PageHeading>
+      ) : null}
+      <p id={status} role="status">
+        {opening ? m.thread_post_notice_unavailable() : m.thread_post_unavailable()}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {back}
+        {opening ? (
+          <a
+            className="ui-control inline-flex items-center font-medium underline underline-offset-4"
+            href={opening.href}
+            onClick={(event) => {
+              if (!isCurrent()) event.preventDefault();
+            }}
+          >
+            {m.thread_reading_position_restart()}
+          </a>
+        ) : null}
+      </div>
+    </section>
+  );
+}
 
 export function ThreadPageError({
   threadId,

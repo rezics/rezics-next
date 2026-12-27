@@ -20,6 +20,7 @@ import { RealmAuthorResults } from '../../../search/realm-author-results';
 import { ReleaseResultRow } from '../../../search/release-child-row';
 import type { ReleaseSearchCard } from '../../../search/release-search-query';
 import { ResultList, type ResultHit } from '../../../search/results';
+import { ericWork, miraWork, pocketEdition, siege } from './glass-almanac';
 import { lanternBooks, namesake } from './book-namesakes';
 
 const book = reviewBooks[0]!;
@@ -219,32 +220,17 @@ export const GlassAlmanac: Story = {
   name: 'Compare the length of works and editions',
   render: () => {
     const count = (amount: number) => ({ kind: 'quantity' as const, amount: String(amount), unit: '1' });
-    const work = namesake(10, 'The Glass Almanac', 'Mira Vale');
-    const other = namesake(11, 'The Glass Almanac', 'Eric Lin');
-    const pocket = namesake(12, 'The Glass Almanac · Pocket edition', 'Eric Lin');
+    const locale = getLocale();
     return (
       <ResultList
         hits={[
-          {
-            ...work,
-            facts: { ...work.facts, 'rezics:characterCount': [count(1400000)], 'rezics:chapterCount': [count(120)] },
-          },
-          {
-            ...namesake(13, 'Glass Almanac of the Siege'),
-            facts: { 'rezics:characterCount': [count(1300000)], 'rezics:chapterCount': [count(110)] },
-          },
-          { ...other, facts: { ...other.facts, 'rezics:characterCount': [count(1100000)] } },
-          {
-            ...pocket,
-            type: 'bf:Instance',
-            summary: { id: pocket.id, type: 'bf:Instance' },
-            facts: {
-              ...pocket.facts,
-              'schema:exampleOfWork': [{ kind: 'item', id: other.id, labels: other.labels }],
-              'rezics:characterCount': [count(1250000)],
-              'rezics:chapterCount': [count(105)],
-            },
-          },
+          ...[miraWork, siege, ericWork, pocketEdition].map((entry) => ({
+            id: entry.id,
+            type: entry.type,
+            labels: entry.labels,
+            summary: reviewSummary(entry, locale),
+            facts: reviewFacts(entry),
+          })),
           {
             ...namesake(14, 'Glass Almanac Field Notes'),
             facts: { 'schema:wordCount': [count(23000)], 'rezics:chapterCount': [count(0)] },

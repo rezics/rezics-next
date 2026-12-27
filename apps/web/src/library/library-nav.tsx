@@ -12,7 +12,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { builtinCollectionDestinations, type BuiltinCollectionRecord } from './builtin-collections';
 import type { LibraryPinsRead } from './pins-read';
-import { compareCollectionTitles } from './collection-comparison';
+import { compareCollectionTitles, type CollectionComparison } from './collection-comparison';
 import { dynamicCollectionTitle } from './dynamic-collection';
 
 export type LibraryDestination =
@@ -44,6 +44,7 @@ export function libraryNavigationEntries(
   collections: readonly BuiltinCollectionRecord[],
   locale: string,
   progressAvailable = false,
+  directoryComparisons?: ReadonlyMap<string, CollectionComparison>,
 ) {
   const seen = new Set<string>();
   const pinned: LibraryNavigationEntry[] = [];
@@ -117,14 +118,17 @@ export function libraryNavigationEntries(
     overflow.push(collectionEntry(collection));
   }
   // Pins and overflow are choices in the same picker. Missing targets must stay unavailable.
-  const descriptions = new Map(collections.map((row) => [row.id, row.description]));
-  if (pins.state === 'loaded') {
-    for (const { target } of pins.pins) if (target) descriptions.set(target.id, target.description);
-  }
   const choices = [...primary, ...pinned, ...overflow].filter((entry) => entry.href && seen.has(entry.id));
-  const comparisons = compareCollectionTitles(
-    choices.map(({ id, label }) => ({ id, title: label, description: descriptions.get(id) })),
-  );
+  let comparisons = directoryComparisons;
+  if (!comparisons) {
+    const descriptions = new Map(collections.map((row) => [row.id, row.description]));
+    if (pins.state === 'loaded') {
+      for (const { target } of pins.pins) if (target) descriptions.set(target.id, target.description);
+    }
+    comparisons = compareCollectionTitles(
+      choices.map(({ id, label }) => ({ id, title: label, description: descriptions.get(id) })),
+    );
+  }
   for (const entry of choices) entry.label = comparisons.get(entry.id)?.label ?? entry.label;
   return { primary, pinned, tools: managementDestinations(current, locale, progressAvailable), overflow };
 }
@@ -334,6 +338,7 @@ export function LibraryNavigation({
   besideTitle = false,
   pins,
   collections,
+  comparisons,
   locale = getLocale(),
   collectionsCount,
   collectionsState = 'loaded',
@@ -348,6 +353,7 @@ export function LibraryNavigation({
   besideTitle?: boolean;
   pins: LibraryPinsRead;
   collections: readonly BuiltinCollectionRecord[];
+  comparisons?: ReadonlyMap<string, CollectionComparison>;
   locale?: string;
   collectionsState?: CollectionsState;
   /** A leaf page can explain its own Collection read while retaining independent pin notices. */
@@ -361,6 +367,7 @@ export function LibraryNavigation({
     collections,
     locale,
     progressAvailable,
+    comparisons,
   );
   if (templateMode !== 'off')
     tools.unshift({

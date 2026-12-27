@@ -38,7 +38,6 @@ import { readCollectionWindow, type CollectionWindow } from './mine-collections-
 import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './mine-collections-route';
 import {
   CollectionBrowseList,
-  collectionActionTarget,
   distinguishCollections,
   CollectionLayoutSelect,
   type CollectionBrowseLayout,
@@ -488,8 +487,12 @@ export function MineCollectionsPageView({
     if (windows.consumeFocus(windowAuthorityKey)) (trail.positionRef.current ?? collectionRegion.current)?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent, trail.positionRef]);
   const matches = page.collections;
-  const collections = loaded ? distinguishCollections(browseRecords(matches, currentHref, viewerId)) : [];
-  const navigationCollections = page.navigationCollections ?? page.collections;
+  const navigationCollections = loaded ? (page.navigationCollections ?? matches) : [];
+  const { collections, comparisons, pinLabels } = distinguishCollections(
+    loaded ? browseRecords(matches, currentHref, viewerId) : [],
+    navigationCollections,
+    pins,
+  );
   const firstPageEmpty = loaded && !title && !page.collections.length && !currentCursor && !page.next;
   const createAction =
     loaded && canCreate ? (
@@ -519,7 +522,8 @@ export function MineCollectionsPageView({
               current="collections"
               currentHref={title || currentCursor || layout !== 'rows' ? currentHref : undefined}
               pins={pins}
-              collections={loaded ? navigationCollections : []}
+              collections={navigationCollections}
+              comparisons={comparisons}
               collectionsState={page.state ?? 'loaded'}
               showCollectionsNotice={false}
             />
@@ -639,7 +643,7 @@ export function MineCollectionsPageView({
               menuFor={(collection: CollectionBrowseRecord) => (
                 <PinControl
                   collectionId={collection.id}
-                  target={collectionActionTarget(collection)}
+                  target={pinLabels.get(collection.id)}
                   pins={pins}
                   mode="collection"
                   origin={pinsOrigin}
@@ -711,6 +715,7 @@ export function MineCollectionsPageView({
     <MineCollectionsWorkspace
       directory={directory}
       pins={pins}
+      pinLabels={pinLabels}
       pinsOrigin={pinsOrigin}
       signedIn={page.signedIn}
       returnTo={loaded && viewerId ? currentHref : undefined}

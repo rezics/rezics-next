@@ -214,8 +214,11 @@ new ones. An install, repair or version change keeps the source it had when queu
 setting. Changing the source starts no downloads and leaves verified files in place.
 
 During preparation and when you return, **Overview** shows the last install or repair for this instance.
-**Version** shows a version change on its source instance. The report separates files verified in the cache
-from files verified after transfer. It shows how many files came from each source, how often Launcher
+**Version** shows a version change on its source instance. Task Hub links back to the instance and panel.
+Check the result above the file count. If the repair finished **Ready**, a rejected mirror file alone
+does not require another repair. Expand the count for download details when available.
+The report separates files verified in the cache from files verified after transfer.
+It shows how many files came from each source, how often Launcher
 tried [BMCLAPI](https://bmclapidoc.bangbang93.com/), rejected mirror files that failed verification or
 retried the original source. A cache-only repair can finish without a mirror request. A cancelled or failed
 attempt can include verified files, and an interrupted attempt shows the last saved counts.
@@ -264,7 +267,8 @@ The previous failure remains in Logs until another launch.
 The host requires the recorded SHA-256 of each normalized descriptor and a valid inheritance chain.
 It checks all replacement sources before writing, binds the reviewed repair to the instance, selection,
 profile digests and affected files, and rechecks under the shared Minecraft resource lock. Each cache
-entry is written by atomic replacement. If interrupted, choose **Check again** to identify the remaining
-files. A changed or absent local source cannot supply a replacement. Use **Review full repair** on
-Version to reach **Verify and repair** once connected. An installation without recorded checksums also
-needs an online verification to record them.
+entry is written by atomic replacement. If interrupted, choose **Recheck local profiles** to identify
+the remaining files. A changed or absent local source cannot supply a replacement. On **Version**,
+choose **Open Installation for repair** to go to **Overview** without starting a download. Once
+connected, choose **Verify and repair** to check the installation and replace missing or damaged
+files. An installation without recorded checksums also needs an online verification to record them.
