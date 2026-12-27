@@ -1,3 +1,4 @@
+import { realmAuthorHref } from '../search/realm-author';
 import { useDiscussionForm } from '../threads/discussion-form';
 import { RevisionReference } from './version-reference';
 import { RealmName, type RealmChoice } from '../community/realm-picker';
@@ -156,8 +157,12 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
   const unresolved = controller.hasUnresolvedCommand();
   const blocked = Boolean(state.operation) || unresolved;
   const form = useDiscussionForm({
-    realmId:snapshot.realm?.id, accountId:snapshot.realm?.accountId ?? '',
-    current:()=>controller.current() && isCurrent(), disabled:blocked, promotion:true,
+    realmId: snapshot.realm?.id,
+    accountId: snapshot.realm?.accountId ?? '',
+    current: () => controller.current() && isCurrent(),
+    disabled: blocked,
+    promotion: true,
+    externalConsent: true,
   });
   const confirmed = consent !== null && consent.form === form.observation && form.ready;
   const selected = state.selected;
@@ -209,6 +214,19 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
           <div className="studio-stack" role="status">
             <p className="font-medium">{m.studio_article_uncertain({}, options)}</p>
             <p>{m.studio_article_retry_help({}, options)}</p>
+            {snapshot.realm ? (
+              <p>
+                {m.rfc_verify({}, options)}{' '}
+                <a
+                  className="underline underline-offset-4"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={realmAuthorHref(options.locale, { realm: snapshot.realm.id, scope: 'self' })}
+                >
+                  {m.my_realms_contributions({}, options)}
+                </a>
+              </p>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -243,7 +261,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
             className={control}
             disabled={!confirmed || blocked || Boolean(unsaved)}
             onClick={() => {
-              if (confirmed && isCurrent()) void controller.publish(form.classification);
+              if (confirmed && isCurrent()) void controller.publish(form.classification, form.recheck);
             }}
           >
             {m.studio_release_publish_article({}, options)}

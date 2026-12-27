@@ -1,3 +1,5 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareChangedDiscussionForm } from '../../../kernel/fake/discussion-form';
 import { comparingEditions } from '../../../kernel/fake/managed-classification';
 import { managedHref } from '../../../community/realm-community/managed-address';
 import type { Meta } from '@storybook/react-vite';
@@ -273,5 +275,49 @@ export const EditFilteredRealm = {
     await expect(writer.queryByRole('checkbox', { name: /Comparing editions/ })).toBeNull();
     await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
     await expect(await writer.findByText('Book club', { selector: 'summary bdi' })).toBeVisible();
+  },
+};
+
+function prepareFormChange() {
+  const requests = prepareStoryServerRequests();
+  const release = prepareChangedDiscussionForm();
+  return () => {
+    release();
+    requests();
+  };
+}
+
+export const ChangedDiscussionForm = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/discussions/new/${interfaceRealmId}`}
+      prepareFixture={prepareFormChange}
+    />
+  ),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    await newThreadReady(context);
+    const writer = within(context.canvasElement);
+    const title = writer.getByRole('textbox', { name: m.thread_title_label() });
+    const editor = await writer.findByRole('textbox', { name: m.thread_new_body_label() });
+    const send = writer.getByRole('button', { name: m.own_drafts_publish() });
+    await userEvent.type(title, 'Comparing the French editions');
+    await userEvent.click(editor);
+    await userEvent.keyboard('Which translation do you prefer?');
+    await waitFor(() => expect(send).toBeEnabled());
+    await userEvent.click(send);
+    const change = await writer.findByText(m.rfc_changed());
+    await waitFor(() => expect(change).toHaveFocus());
+    await expect(title).toHaveValue('Comparing the French editions');
+    await expect(editor).toHaveTextContent('Which translation do you prefer?');
+    await expect(send).toBeDisabled();
+    await userEvent.click(writer.getByRole('checkbox', { name: /Comparing editions/ }));
+    await expect(send).toBeDisabled();
+    await userEvent.click(writer.getByRole('checkbox', { name: m.rfc_confirm() }));
+    await expect(send).toBeEnabled();
+    await userEvent.click(writer.getByRole('checkbox', { name: /Book club/ }));
+    await expect(send).toBeDisabled();
   },
 };

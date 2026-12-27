@@ -1,3 +1,4 @@
+import type { FormResult } from '../../src/threads/discussion-form-transport';
 import type { DiscussionClassificationsPage } from '@rezics/client';
 export const realmWithForm = '0192f3a0-6c1e-7b2a-9d4e-000000000087';
 export const optionId = '0192f3a0-6c1e-7b2a-9d4e-000000000088';
@@ -28,6 +29,6 @@ export function discussionForm(realmId: string): DiscussionClassificationsPage {
       : [],
   };
 }
-export async function readDiscussionForm({ data }: { data: { realmId: string } }) {
+export async function readDiscussionForm({ data }: { data: { realmId: string } }): Promise<FormResult> {
   return { kind: 'ready', page: discussionForm(data.realmId), typeLabels: {} };
 }

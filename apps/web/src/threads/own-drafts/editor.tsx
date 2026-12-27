@@ -46,6 +46,7 @@ export function OwnDraftEditor({
 }) {
   const key = useRef(crypto.randomUUID());
   const controller = useRef<AbortController | null>(null);
+  const uncertainPublication = useRef<string | null>(null);
   const [uncertain, setUncertain] = useState<AbortSignal | null>(null);
   const [lockedThread, setLockedThread] = useState<string>();
   const [readback, setReadback] = useState<{ sequence: number; result: OwnDraftReadback } | 'reading' | null>(null);
@@ -119,6 +120,20 @@ export function OwnDraftEditor({
       if (title !== undefined && (initialTitle === undefined || next.profile !== 'blocks'))
         return { ok: false as const, reason: 'invalid' as const };
       const request = new AbortController();
+      const filing = writeAction === 'publish' ? publication.classification : undefined;
+      const unknown = () => {
+        if (!request.signal.aborted && current()) {
+          if (
+            writeAction === 'publish' &&
+            entry.board.realmId &&
+            entry.documentKind === 'opening' &&
+            entry.kind === 'discussion'
+          )
+            uncertainPublication.current = idempotencyKey;
+          setUncertain(request.signal);
+        }
+        return { ok: false as const, reason: 'unavailable' as const };
+      };
       controller.current?.abort();
       controller.current = request;
       setUncertain(null);
@@ -128,9 +143,7 @@ export function OwnDraftEditor({
         const result = await commands.write(
           {
             action: writeAction,
-            ...(writeAction === 'publish' && publication.classification
-              ? { classification: publication.classification }
-              : {}),
+            ...(filing ? { classification: filing } : {}),
             postId: entry.id,
             threadId: entry.threadId,
             body: next,
@@ -142,7 +155,9 @@ export function OwnDraftEditor({
           request.signal,
         );
         if (request.signal.aborted || !current()) return { ok: false as const, reason: 'unavailable' as const };
-        if (!result.ok && result.reason === 'unavailable') setUncertain(request.signal);
+        // A denied replay cannot decide whether the first promotion was committed.
+        if (!result.ok && (result.reason === 'unavailable' || uncertainPublication.current === idempotencyKey))
+          return unknown();
         if (!result.ok && result.reason === 'thread-locked') setLockedThread(entry.threadId);
         if (!result.ok && result.reason === 'stale' && result.currentPost) {
           const post = result.currentPost;
@@ -158,8 +173,7 @@ export function OwnDraftEditor({
         }
         return result;
       } catch {
-        if (!request.signal.aborted && current()) setUncertain(request.signal);
-        return { ok: false as const, reason: 'unavailable' as const };
+        return unknown();
       }
     };
 

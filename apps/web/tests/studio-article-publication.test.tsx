@@ -1,3 +1,4 @@
+import { discussionForm, readDiscussionForm } from './helpers/discussion-form';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
@@ -5,6 +6,8 @@ import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import type { PublicationReview, StudioPort, StudioResult, StudioSelection } from '../src/studio/contract';
 import { installPostReadingDom } from './post-reading-dom';
 
+const loadForm = mock(readDiscussionForm);
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
@@ -17,6 +20,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
   await dom.restore();
+  mock.restore();
 });
 
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
@@ -49,7 +53,8 @@ function structuredBody() {
   });
 }
 
-async function fixture(unknown = false) {
+const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000133';
+async function fixture(unknown = false, realm = false) {
   const body = structuredBody();
   let current: StudioSelection = {
     revision: {
@@ -88,6 +93,7 @@ async function fixture(unknown = false) {
         notices: [],
         entries: [{ occurrenceId: null, title: current.revision.title, document: current.revision.exact }],
         articleSnapshot: {
+          ...(realm ? { realm: { id: realmId, accountId: 'account' } } : {}),
           boardId: 'exact-board',
           licence: 'CC-BY-4.0',
           subjectIds: ['exact-subject'],
@@ -100,6 +106,17 @@ async function fixture(unknown = false) {
     async publish(command) {
       commands.push(structuredClone(command));
       if (gate) await gate;
+      if (realm) {
+        if (commands.length === 1) {
+          const page = discussionForm(realmId);
+          page.policyRevision = 1;
+          loadForm.mockImplementation(async () => ({ kind: 'ready', page, typeLabels: {} }));
+          return { ok: false, error: { kind: 'stale', message: 'Conflict', recheckClassification: true } };
+        }
+        if (commands.length === 2) return { ok: false, error: { kind: 'uncertain', message: 'Lost reply' } };
+        if (commands.length === 3)
+          return { ok: false, error: { kind: 'withdrawn', message: 'Concealed', recheckClassification: true } };
+      }
       if (unknown && commands.length === 1) return { ok: false, error: { kind: 'uncertain', message: 'Lost reply' } };
       current = {
         ...current,
@@ -340,6 +357,41 @@ test('sending and uncertain publication replay the same frozen intent without re
     expect(f.unused).not.toHaveBeenCalled();
   } finally {
     publishes.mockRestore();
+    await view.close();
+  }
+});
+
+test('a refreshed empty Realm policy retires Studio consent while a refused replay preserves the original article command', async () => {
+  const f = await fixture(false, true);
+  const view = await mount(f);
+  const publish = () => button(view.host, m.studio_release_publish_article());
+  const retry = () => button(view.host, m.studio_article_retry());
+  const frozen = f.controller.snapshot().review;
+  try {
+    await act(async () => consent(view.host).click());
+    await act(async () => publish().click());
+    expect(f.commands[0]?.classification).toEqual({ policyRevision: 0, choices: [] });
+    expect(f.controller.snapshot().review).toBe(frozen);
+    expect(view.host.textContent).toContain(m.rfc_changed());
+    expect(view.host.textContent).toContain(m.rfc_none());
+    expect(consent(view.host).checked).toBe(false);
+    expect(publish().disabled).toBe(true);
+    await act(async () => consent(view.host).click());
+    await act(async () => publish().click());
+    expect(f.commands[1]?.classification).toEqual({ policyRevision: 1, choices: [] });
+    expect(f.commands[1]?.idempotencyKey).not.toBe(f.commands[0]?.idempotencyKey);
+    const reads = loadForm.mock.calls.length;
+    await act(async () => retry().click());
+    expect(f.controller.hasUnresolvedCommand()).toBe(true);
+    expect(f.commands[2]).toEqual(f.commands[1]);
+    expect(loadForm.mock.calls.length).toBe(reads);
+    expect(view.host.textContent).toContain(m.rfc_verify());
+    expect(publish().disabled).toBe(true);
+    await act(async () => retry().click());
+    expect(f.commands[3]).toEqual(f.commands[1]);
+    expect(f.controller.hasUnresolvedCommand()).toBe(false);
+  } finally {
+    loadForm.mockImplementation(readDiscussionForm);
     await view.close();
   }
 });

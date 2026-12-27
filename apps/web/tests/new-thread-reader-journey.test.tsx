@@ -1,4 +1,4 @@
-import { readDiscussionForm, realmWithForm, optionId } from './helpers/discussion-form';
+import { discussionForm, readDiscussionForm, realmWithForm, optionId } from './helpers/discussion-form';
 import { deferReviewRatings } from './helpers/review-rating-reader';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { fromPlainText } from '@rezics/document';
@@ -12,7 +12,8 @@ import type { startThread } from '../src/threads/actions';
 import type { SessionEnv } from '../src/session/client';
 
 // Exercise the real QueryClient, admission adapter, reader preparation and composition.
-mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm }));
+const loadForm = mock(readDiscussionForm);
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -1052,7 +1053,128 @@ test('a required Realm assignment gates a direct publication and stays frozen th
     await act(async () => browser.user.click(retry()!));
     await browser.settle(() => browser.writes.length === 2);
     expect(browser.writes[1]!.data).toEqual(original.data);
+    const observed = loadForm.mock.calls.length;
+    await browser.setEntries([
+      {
+        key: 'classified',
+        page: { ...page, destination: { ...page.destination, visibility: 'protected' } },
+      },
+    ]);
+    await act(async () =>
+      browser.writes[1]!.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }),
+    );
+    await browser.settle(() => !!retry() && !retry()!.disabled);
+    expect(loadForm.mock.calls.length).toBe(observed);
+    expect(browser.host.querySelector('a[target="_blank"][href*="realm-author"]')?.getAttribute('href')).toBe(
+      '/en/search/realm-author?realm=' + realmWithForm + '&scope=self',
+    );
+    await browser.submit();
+    expect(browser.writes).toHaveLength(2);
+    await act(async () => browser.user.click(retry()!));
+    await browser.settle(() => browser.writes.length === 3);
+    expect(browser.writes[2]!.data).toEqual(original.data);
   } finally {
+    await browser.dispose();
+    client.clear();
+  }
+});
+
+test('a new required field and a later protected Realm each require fresh confirmation while keeping the Subject and prose', async () => {
+  const client = await queryClientWith(ownerA);
+  const subject = { kind: 'discussion' as const, id: id(30), label: 'Faye Valentine' };
+  const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
+  const browser = await mountCompositions(client, [{ key: 'new-field', page }]);
+  const { m } = await import('../src/paraglide/messages.js');
+  const confirm = () =>
+    Array.from(browser.host.querySelectorAll('label')).find((label) => label.textContent?.trim() === m.rfc_confirm());
+  const empty = { ...discussionForm(realmWithForm), policyRevision: 0, fields: [] };
+  loadForm.mockImplementation(async () => ({ kind: 'ready', page: empty, typeLabels: {} }));
+  try {
+    await browser.render();
+    await browser.fill('Parallel editions', 'An opening about two translations.');
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const first = browser.writes[0]!;
+    expect(first.data).toMatchObject({ subjectId: subject.id, classification: { policyRevision: 0, choices: [] } });
+    loadForm.mockImplementation(readDiscussionForm);
+    await act(async () => first.work.resolve({ ok: false, reason: 'conflict', recheckClassification: true }));
+    await browser.settle(() => !!confirm());
+    expect(browser.host.textContent).toContain(m.rfc_changed());
+    const choice = browser.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!;
+    await act(async () => browser.user.click(choice));
+    await browser.submit();
+    expect(browser.writes).toHaveLength(1);
+    await act(async () => browser.user.click(confirm()!));
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 2);
+    const second = browser.writes[1]!;
+    expect(second.data).toMatchObject({
+      subjectId: subject.id,
+      classification: { policyRevision: 7, choices: [optionId] },
+    });
+    expect(second.data.idempotencyKey).not.toBe(first.data.idempotencyKey);
+    loadForm.mockImplementation(async () => ({ kind: 'protected' }));
+    await act(async () => second.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }));
+    await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_protected()));
+    expect(browser.host.textContent).not.toContain('Compare editions');
+    await browser.submit();
+    expect(browser.writes).toHaveLength(2);
+    await act(async () => browser.user.click(confirm()!));
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 3);
+    const last = browser.writes[2]!;
+    expect(last.data).not.toHaveProperty('classification');
+    expect(last.data.idempotencyKey).not.toBe(second.data.idempotencyKey);
+    for (const write of [second, last]) {
+      expect(write.data).toMatchObject({ subjectId: subject.id, title: first.data.title, body: first.data.body });
+    }
+  } finally {
+    loadForm.mockImplementation(readDiscussionForm);
+    await browser.dispose();
+    client.clear();
+  }
+});
+
+test('an unrelated refusal stays separate from a manual refresh that removes every public field', async () => {
+  const client = await queryClientWith(ownerA);
+  const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
+  const browser = await mountCompositions(client, [{ key: 'refresh', page }]);
+  const { m } = await import('../src/paraglide/messages.js');
+  try {
+    await browser.render();
+    await browser.fill('Two editions', 'How do these translations compare?');
+    const choice = browser.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!;
+    await act(async () => browser.user.click(choice.closest('details')!.querySelector('summary')!));
+    await act(async () => browser.user.click(choice));
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const original = browser.writes[0]!;
+    const reads = loadForm.mock.calls.length;
+    await act(async () => original.work.resolve({ ok: false, reason: 'conflict', recheckClassification: true }));
+    await browser.settle(() => loadForm.mock.calls.length > reads);
+    expect(browser.host.textContent).not.toContain(m.rfc_changed());
+    const empty = { ...discussionForm(realmWithForm), policyRevision: 8, fields: [] };
+    loadForm.mockImplementation(async () => ({ kind: 'ready', page: empty, typeLabels: {} }));
+    const refresh = [...browser.host.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === m.rfc_refresh(),
+    )!;
+    await act(async () => browser.user.click(refresh));
+    await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_none()));
+    expect(browser.host.textContent).toContain(m.rfc_changed());
+    await browser.submit();
+    expect(browser.writes).toHaveLength(1);
+    const confirm = [...browser.host.querySelectorAll('label')].find(
+      (label) => label.textContent?.trim() === m.rfc_confirm(),
+    )!;
+    await act(async () => browser.user.click(confirm));
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 2);
+    expect(browser.writes[1]!.data).toMatchObject({
+      classification: { policyRevision: 8, choices: [] },
+      body: original.data.body,
+    });
+  } finally {
+    loadForm.mockImplementation(readDiscussionForm);
     await browser.dispose();
     client.clear();
   }
