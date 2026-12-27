@@ -1,4 +1,4 @@
-import { archiveOffers, publicArchiveOffer, issuePrice } from './creator-offers';
+import { archiveOffers, delistedCreatorOfferFixture, publicArchiveOffer, issuePrice } from './creator-offers';
 import { historyId, historySlice } from './commerce-history';
 import { storyAccountId, storyViewerId } from './identities';
 import { purchaseSubject } from './purchase-subject';
@@ -6,6 +6,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import { fixedEditionTerms, mappedEntitlement, setPurchaseHistory } from './entitlements';
 import { fixedOfferTerms, postSubjectOffer } from './subject-offers';
+import { shellErrorOfferId, shellOfferFailure } from './shell-errors';
 import history from '../recorded/thread-history-thread.json';
 import pending from '../recorded/order-pending.json';
 import paid from '../recorded/order-paid.json';
@@ -266,13 +267,19 @@ export const routes: FakeRoute[] = [
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
       const item = issues?.find((row) => row.offer.id === id);
-      if (item) return { status: 200, offer: { ...item.offer, subject: item.order.subject } };
-      const archived = publicArchiveOffer(id);
+      const archived = item ? { ...item.offer, subject: item.order.subject } : publicArchiveOffer(id);
+      if (id === delistedCreatorOfferFixture.id || archived?.state === 'delisted')
+        return { status: 404, code: 'not_found' };
       if (archived) return { status: 200, offer: archived };
+      const recovering = id === shellErrorOfferId;
+      if (recovering) {
+        const failure = shellOfferFailure();
+        if (failure) return failure;
+      }
       const post = id === postSubjectOffer.id;
       const sold = similar ? purchases.find((record) => record.offerId === id) : undefined;
       const recording =
-        post || sold
+        post || sold || recovering
           ? recordings.offer
           : Object.values(recordings).find((candidate) => {
               const offer = candidate.offer;
@@ -286,7 +293,7 @@ export const routes: FakeRoute[] = [
       if (!localized) return;
       const currency = offer.currency;
       const current =
-        [recordings.offer, recordings['offer-cjk'], recordings['offer-delisted']].includes(recording) &&
+        [recordings.offer, recordings['offer-cjk']].includes(recording) &&
         offer.targetSubjectId === fixedEditionTerms.targetSubjectId &&
         (currency === 'usd' || currency === 'jpy' || currency === 'eur');
       return {
@@ -303,7 +310,7 @@ export const routes: FakeRoute[] = [
             : post
               ? { ...localized, ...postSubjectOffer }
               : current
-                ? { ...localized, ...fixedOfferTerms(currency) }
+                ? { ...localized, ...fixedOfferTerms(currency), id }
                 : localized,
         ),
       };
