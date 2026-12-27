@@ -8,6 +8,7 @@ import {
   prepareManagedDiscussions,
   readingSection,
 } from '../../../kernel/fake/managed-classification';
+import { prepareDiscussionViews } from '../../../kernel/fake/discussion-views';
 import { linkedModel } from '../../../kernel/fake/realm-discovery';
 import {
   interfaceRealmId,
@@ -17,6 +18,7 @@ import {
 } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../../paraglide/messages.js';
+import { notificationPreferenceTarget } from '../../../settings/notification-target';
 import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory, pageReady } from '../../page';
@@ -28,13 +30,16 @@ function render(
   query: ManagedFilters | 'thread',
   scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
   accountId: string | null = realmSettingsOwnerId,
+  views: Parameters<typeof prepareDiscussionViews>[1] = 'current',
 ) {
   const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
   const prepareFixture = () => {
     const requests = prepareStoryServerRequests();
     const release = prepareManagedDiscussions(scenario);
     const leave = accountId === participationAccountId ? prepareRealmParticipationFixture(true) : undefined;
+    const clearViews = accountId && prepareDiscussionViews(accountId, views);
     return () => {
+      if (clearViews) clearViews();
       leave?.();
       release();
       requests();
@@ -155,6 +160,55 @@ export const Section: Story = { render: render({ filters: comparingEditions }) }
 export const Combined: Story = {
   render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),
 };
+export const SaveFirstView: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'empty') };
+export const LostViewChange: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'lost') };
+const relatedQuestions = {
+  filters: readingSection + ',' + featured,
+  subjectId: linkedModel.id,
+  descendants: 'yes',
+  questionsOnly: 'yes',
+  query: 'side by side',
+} satisfies ManagedFilters;
+export const RelatedQuestions: Story = { render: render(relatedQuestions) };
+export const RetrySavedView: Story = {
+  render: render(relatedQuestions, 'current', realmSettingsOwnerId, 'lost'),
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const { canvas, userEvent, canvasElement } = context;
+    const body = within(canvasElement.ownerDocument.body);
+    const open = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.rcv_title() }));
+      return within(await body.findByRole('dialog', { name: m.rcv_title() }));
+    };
+    const panel = await open();
+    const name = 'Featured model comparisons';
+    await userEvent.type(await panel.findByLabelText(m.rcv_name()), name);
+    await userEvent.click(panel.getByRole('button', { name: m.rcv_save() }));
+    await waitFor(() => expect(panel.getByText(m.rcv_unknown())).toBeVisible());
+    await userEvent.click(panel.getByRole('button', { name: m.rcm_close() }));
+    await waitFor(() => expect(body.queryByRole('dialog', { name: m.rcv_title() })).toBeNull());
+    const retry = await open();
+    await userEvent.click(await retry.findByRole('button', { name: m.board_watch_retry_exact() }));
+    await waitFor(() => expect(retry.getByText(m.rcv_saved())).toBeVisible());
+    const saved = retry.getByRole('link', { name });
+    const url = new URL(saved.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(url.searchParams.get('subject')).toBe(linkedModel.id);
+    await expect(url.searchParams.get('filters')).toBe(relatedQuestions.filters);
+    await expect(url.searchParams.get('query')).toBe(relatedQuestions.query);
+    await expect(url.searchParams.get('questionsOnly')).toBe('yes');
+    await expect(url.searchParams.get('descendants')).toBe('yes');
+    await expect(url.searchParams.has('cursor')).toBe(false);
+    const row = () => within(retry.getByRole('group', { name }));
+    await userEvent.click(row().getByRole('button', { name: m.rcv_start() }));
+    await waitFor(() => expect(retry.getByText(m.rcv_started())).toBeVisible());
+    await expect(row().getByRole('button', { name: m.rcv_stop() })).toBeVisible();
+    await expect(retry.getByText(m.rcv_alerts(), { exact: false })).toBeVisible();
+    const settings = retry.getByRole('link', { name: m.thread_watch_preferences() });
+    await expect(notificationPreferenceTarget(settings.getAttribute('href')!)).toBe('discussion_view');
+  },
+};
+export const FullViewList: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'full') };
 export const FindInOpenings: Story = {
   parameters: publicDirectory,
   render: render({ ...combined, query: 'side by side' }, 'current', null),

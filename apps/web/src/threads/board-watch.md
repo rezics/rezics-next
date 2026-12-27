@@ -3,7 +3,9 @@
 Realm Home, Global and Realm discussion lists, and the managed classification directory use the
 [same private watch](../../../../services/kernel/src/content/watches-contract.md#publication-watches-and-private-management).
 A reader has one publication watch per place and publication kind. In-app notification preferences
-and Thread watches for replies remain independent.
+and Thread watches for replies remain independent. To combine Bugs with a tag and an opening
+Subject, use [Saved views](../community/realm-catalogue-navigation.md#saved-discussion-views).
+Subscribing or unsubscribing there leaves the place watch and account notification settings unchanged.
 
 ## Choose the scope
 

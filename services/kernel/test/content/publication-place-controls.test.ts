@@ -4,7 +4,8 @@ import { documentText, fromPlainText } from '@rezics/document';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import recipients from '../../src/content/board-watch-recipients.sql';
-import { processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
+import { createBoardWatchNoticeEffect, processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
+import { VIEW_ENROLLMENT_BUDGET } from '../../src/content/discussion-view-notices.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -492,6 +493,237 @@ test('independent direct watch choices preserve continuous enrollment and delive
       [routeOf(reader.accountId), reader.accountId],
     );
     expect(cleared.rowCount).toBe(0);
+  } finally {
+    await w.close();
+  }
+}, 120_000);
+
+test('a private saved intersection enrolls separately and all overlapping views share one live publication decision', async () => {
+  const w = await realmBoardWorld();
+  try {
+    const reader = await w.person();
+    const viewer = { bearer: reader.bearer };
+    const realmId = w.realm.realmId as string;
+    const path = '/v1/accounts/' + reader.accountId + '/discussion-views';
+    const directory = '/v1/realms/' + realmId + '/discussionClassifications';
+    const grant = (id: string) => ({
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id },
+      actions: ['gate:realm_discussion_classification'],
+      valid: '(,)',
+    });
+    await w.checked('POST', '/v1/grants', grant(w.owner.accountId));
+    const field = { source: 'assignment', required: false, maximum: 1 };
+    const option = (label: string) => ({ id: crypto.randomUUID(), label, managerOnly: false });
+    const bugs = option('Bugs');
+    await w.checked(
+      'PUT',
+      '/v1/realms/' + realmId + '/discussionFields',
+      {
+        policyRevision: 0,
+        fields: [
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Section',
+            options: [bugs, { ...option('Editor'), parentId: bugs.id }],
+          },
+          { ...field, id: crypto.randomUUID(), name: 'Topic', options: [option('Translation')] },
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Verified',
+            source: 'approval',
+            options: [{ id: crypto.randomUUID(), subjectId: w.conceptId, managerOnly: true }],
+          },
+        ],
+      },
+      200,
+    );
+    const { policyRevision, fields } = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
+    const [section, topic, verified] = fields;
+    const choices = [section.options[0].id, topic.options[0].id] as string[];
+    const selection = { subjectId: w.conceptId, filters: choices.join(','), sort: 'oldest' };
+    const save = {
+      action: 'save',
+      realmId,
+      policyRevision,
+      expectedRevision: 0,
+      name: 'Translation issues',
+      selection,
+    };
+    const list = async () => (await w.checked('GET', path, undefined, 200, viewer)).views;
+    const put = (input: unknown, status = 200, key = crypto.randomUUID()) =>
+      w.checked('PUT', path, input, status, { ...viewer, key });
+    await put(save, 403);
+    await w.checked('POST', '/v1/grants', grant(reader.accountId));
+    await put({ ...save, selection: { ...selection, phrase: 'private reply' } }, 400);
+    await put({ ...save, selection: { ...selection, cursor: 'old result page' } }, 400);
+    const key = crypto.randomUUID();
+    const receipt = await put(save, 200, key);
+    expect(await put(save, 200, key)).toEqual(receipt);
+    const { viewId } = receipt;
+    const quiet = { viewId, revision: 1, name: save.name, selection, realmId, subscribed: false, supportsAlerts: true };
+    expect(await list()).toEqual([quiet]);
+    await w.checked('GET', path, undefined, 404);
+    await w.checked('PUT', path, { action: 'remove', viewId, expectedRevision: 1 }, 404);
+    const effect = createBoardWatchNoticeEffect(w.db.pool, w.kernel.testAccess, w.routeKey);
+    async function publish({
+      filed = choices,
+      subject = w.conceptId,
+      title = 'A new report',
+      body = 'Translation',
+      question = false,
+    } = {}) {
+      const { thread } = await w.checked('POST', '/v1/threads', {
+        placeId: realmId,
+        title,
+        visibility: 'published',
+        body: fromPlainText(body),
+        licence: 'MIT',
+        ...(question ? { question: true, subjectId: subject } : { subjectIds: [subject] }),
+        classification: { policyRevision, choices: filed },
+      });
+      const post = thread.firstPost;
+      const [event] = await recordedEvents(w, post.id, 'com.rezics.content.post.published.v1');
+      return {
+        post,
+        async deliver() {
+          await effect.run(event!);
+          return (
+            await w.db.admin.query(
+              'SELECT kind FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3',
+              [routeOf(reader.accountId), reader.accountId, post.id],
+            )
+          ).rows;
+        },
+      };
+    }
+    const approval = await put({ ...save, name: 'Confirmed reports', selection: { filters: verified.options[0].id } });
+    await put({ action: 'subscribe', viewId: approval.viewId, expectedRevision: 1 }, 400);
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ viewId: approval.viewId, supportsAlerts: false, subscribed: false }),
+    );
+    await put({ action: 'remove', viewId: approval.viewId, expectedRevision: 1 });
+
+    // An Editor report qualifies through its parent only if it is a question without a Topic.
+    const search = await put({
+      ...save,
+      name: 'Unfiled freeze questions',
+      selection: {
+        filters: section.options[0].id,
+        descendants: 'yes',
+        subjectId: w.conceptId,
+        questionsOnly: 'yes',
+        emptyFieldId: topic.id,
+        query: 'FrEeZe',
+      },
+    });
+    await put({ action: 'subscribe', viewId: search.viewId, expectedRevision: 1 });
+    const editor = { filed: [section.options[1].id], question: true };
+    const titleHit = { title: 'Why does the editor FREEZE?' };
+    const bodyHit = { body: 'It can freeze while saving.' };
+    for (const match of [titleHit, bodyHit]) {
+      expect(await (await publish({ ...editor, ...match })).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    }
+    for (const miss of [
+      { title: 'Another editor question' },
+      { question: false },
+      { subject: w.schemeId },
+      { filed: [] },
+      { filed: [section.options[1].id, topic.options[0].id] },
+    ]) {
+      expect(await (await publish({ ...editor, ...titleHit, ...miss })).deliver()).toEqual([]);
+    }
+    // Dispatch the original event after an edit. Both the first publication and current text must qualify.
+    const absent = { title: 'A new report', body: 'Translation' };
+    for (const match of [titleHit, bodyHit]) {
+      for (const [before, after] of [
+        [absent, match],
+        [match, absent],
+      ] as const) {
+        const opening = await publish({ ...editor, ...before });
+        const { title, body } = { ...absent, ...after };
+        await w.checked(
+          'POST',
+          '/v1/posts/' + opening.post.id + '/revisions',
+          { ...('title' in match ? { title } : {}), body: fromPlainText(body), licence: 'MIT' },
+          200,
+          { headers: { 'if-match': JSON.stringify(opening.post.revisionId) } },
+        );
+        expect(await opening.deliver()).toEqual([]);
+      }
+    }
+    // The Subject key above must not be the only route to a descendant match.
+    await put({
+      ...save,
+      viewId: search.viewId,
+      expectedRevision: 2,
+      name: 'Bugs and subcategories',
+      selection: { filters: section.options[0].id, descendants: 'yes' },
+    });
+    await put({ action: 'subscribe', viewId: search.viewId, expectedRevision: 3 });
+    expect(await (await publish(editor)).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    await put({ action: 'remove', viewId: search.viewId, expectedRevision: 4 });
+
+    const earlier = await publish();
+    await put({ action: 'subscribe', viewId, expectedRevision: 1 });
+    expect(await earlier.deliver()).toEqual([]);
+    expect(await (await publish({ filed: choices.slice(0, 1) })).deliver()).toEqual([]);
+    expect(await (await publish({ subject: w.schemeId })).deliver()).toEqual([]);
+    const revised = await publish();
+    await w.checked(
+      'POST',
+      '/v1/posts/' + revised.post.id + '/revisions',
+      { body: fromPlainText('Removed the reference'), licence: 'MIT', subjectIds: [] },
+      200,
+      { headers: { 'if-match': JSON.stringify(revised.post.revisionId) } },
+    );
+    expect(await revised.deliver()).toEqual([]);
+    const due = await publish();
+    expect(await due.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    expect(await due.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    const pending = await publish();
+    const update = { ...save, viewId, name: 'Current reports', expectedRevision: 2 };
+    await put({ ...update, expectedRevision: 1 }, 409);
+    await put(update);
+    expect(await list()).toEqual([{ ...quiet, name: update.name, revision: 3 }]);
+    await put({ action: 'subscribe', viewId, expectedRevision: 3 });
+    expect(await pending.deliver()).toEqual([]);
+
+    // The only matching view for this recipient can lie beyond the first raw enrollment page.
+    for (let n = 0; n < VIEW_ENROLLMENT_BUDGET; n++) {
+      const another = await put({
+        ...save,
+        name: 'Alternative ' + n,
+        selection: {
+          ...selection,
+          ...(n === VIEW_ENROLLMENT_BUDGET - 1 ? { match: 'any' } : {}),
+        },
+      });
+      await put({ action: 'subscribe', viewId: another.viewId, expectedRevision: 1 });
+    }
+    const late = await publish({ filed: choices.slice(1) });
+    expect(await late.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    const overlap = await publish();
+    expect(await overlap.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    expect(
+      (
+        await w.db.admin.query(
+          'SELECT views_done, view_cursor_id FROM content.publication_watch_notice_work WHERE route=$1 AND post_id=$2',
+          [routeOf(overlap.post.id), overlap.post.id],
+        )
+      ).rows,
+    ).toEqual([{ views_done: true, view_cursor_id: expect.any(String) }]);
+    const revoked = await publish();
+    await w.checked('POST', '/v1/grants:revoke', grant(reader.accountId), 200);
+    expect(await revoked.deliver()).toEqual([]);
+    await put({ action: 'unsubscribe', viewId, expectedRevision: 4 });
+    await put({ action: 'subscribe', viewId, expectedRevision: 5 }, 403);
+    await put({ action: 'remove', viewId, expectedRevision: 5 });
+    expect(await list()).toHaveLength(VIEW_ENROLLMENT_BUDGET);
+    await w.checked('POST', '/v1/grants', grant(reader.accountId));
+    expect(await revoked.deliver()).toEqual([]);
   } finally {
     await w.close();
   }

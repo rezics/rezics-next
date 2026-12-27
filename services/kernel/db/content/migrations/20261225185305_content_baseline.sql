@@ -2365,6 +2365,40 @@ CREATE TABLE content.creator_edition (
     CONSTRAINT creator_edition_pkey PRIMARY KEY (route, creator_account_id, edition_id)
 );
 
+CREATE TABLE content.discussion_view (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    view_id uuid NOT NULL,
+    slot smallint NOT NULL CHECK (slot BETWEEN 1 AND 20),
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
+    realm_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    selection jsonb NOT NULL CHECK (jsonb_typeof(selection) = 'object' AND octet_length(selection::text) <= 4096),
+    revision integer NOT NULL CHECK (revision > 0),
+    supports_alerts boolean NOT NULL,
+    enrolled_at timestamp with time zone,
+    CHECK (route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))),
+    CHECK (route = ((get_byte(uuid_send(view_id), 10) * 256) + get_byte(uuid_send(view_id), 11))),
+    CHECK (enrolled_at IS NULL OR (supports_alerts AND isfinite(enrolled_at))),
+    PRIMARY KEY (route, account_id, view_id),
+    UNIQUE (route, account_id, slot),
+    UNIQUE (route, account_id, name)
+);
+
+-- One necessary anchor for a conjunction, one range per alternative for a union.
+CREATE TABLE content.discussion_view_alert (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    view_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    anchor_id uuid NOT NULL,
+    enrolled_at timestamp with time zone NOT NULL CHECK (isfinite(enrolled_at)),
+    PRIMARY KEY (route, account_id, view_id, anchor_id),
+    FOREIGN KEY (route, account_id, view_id) REFERENCES content.discussion_view(route, account_id, view_id) ON DELETE CASCADE
+);
+
+CREATE INDEX discussion_view_alert_fanout ON content.discussion_view_alert (board_id, anchor_id, enrolled_at, view_id) INCLUDE (route, account_id);
+
 CREATE TABLE content.discussion_list (
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -4560,6 +4594,10 @@ CREATE TABLE content.publication_watch_notice_work (
     published_at timestamp with time zone CONSTRAINT board_watch_notice_work_published_at_not_null NOT NULL,
     cursor_created_at timestamp with time zone,
     cursor_watch_id uuid,
+    view_cursor_time timestamp with time zone,
+    view_cursor_id uuid,
+    views_done boolean DEFAULT false NOT NULL,
+    CHECK ((view_cursor_time IS NULL) = (view_cursor_id IS NULL)),
     done boolean DEFAULT false CONSTRAINT board_watch_notice_work_done_not_null NOT NULL,
     CONSTRAINT board_watch_notice_work_check CHECK (((cursor_created_at IS NULL) = (cursor_watch_id IS NULL))),
     CONSTRAINT board_watch_notice_work_check1 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -5358,6 +5396,9 @@ CREATE TABLE content.thread (
     classification_revision integer DEFAULT 0 NOT NULL,
     classification_opening uuid,
     publication_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    -- Edges from original choices to parents and fields, at most 64 pairs of UUIDs.
+    publication_lineage jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(publication_lineage) = 'object' AND octet_length(publication_lineage::text) <= 5120),
+    publication_title_unchanged boolean DEFAULT true NOT NULL,
     CONSTRAINT thread_publication_choices_check CHECK (cardinality(publication_choices) <= 32 AND array_position(publication_choices, NULL) IS NULL AND publication_choices <@ classification_choices),
     CONSTRAINT thread_classification_check CHECK (classification_revision >= 0 AND cardinality(classification_choices) <= 32 AND array_position(classification_choices, NULL) IS NULL AND ((kind = 'discussion' AND classification_revision > 0) OR (classification_revision = 0 AND classification_choices = '{}'::uuid[] AND classification_opening IS NULL))),
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),

@@ -18,6 +18,7 @@ import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
+import { DiscussionViews } from '../community';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
 import { useClassificationRefresh } from '../community/realm-community/classification-refresh';
@@ -112,6 +113,7 @@ export function WatchesSection({
   return (
     <OwnedWatches
       accountId={owner.subject ?? ''}
+      current={owner.readCurrent}
       controller={entry.controller}
       initialReturn={initialReturn}
       onVisitTarget={onVisitTarget}
@@ -121,11 +123,13 @@ export function WatchesSection({
 
 function OwnedWatches({
   accountId,
+  current,
   controller,
   initialReturn,
   onVisitTarget,
 }: {
   accountId: string;
+  current: () => boolean;
   controller: WatchController;
   initialReturn: WatchReturnReceipt | null;
   onVisitTarget?: WatchesSectionProps['onVisitTarget'];
@@ -381,6 +385,7 @@ function OwnedWatches({
             >
               {m.settings_watches_board()}
             </Button>
+            <DiscussionViews accountId={accountId} current={current} />
           </div>
           {state.returnOutcome === 'restored' ? (
             <p role="status">{m.settings_watches_returned()}</p>

@@ -53,6 +53,7 @@ import {
   choiceIds,
   type ManagedFilters,
 } from './managed-address';
+import { DiscussionViews } from './discussion-views';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
@@ -69,6 +70,7 @@ const textLink =
   'inline-flex ui-control max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 function Conditions({
+  summary,
   path,
   query,
   labels,
@@ -78,6 +80,7 @@ function Conditions({
   query: ManagedFilters;
   labels: Map<string, ClassificationLabel>;
   page: ManagedPage;
+  summary?: boolean;
 }) {
   const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
   const selected = choiceIds(filters);
@@ -126,6 +129,25 @@ function Conditions({
       text: unique ? option.value : fullLabel(option),
       href: managedHref(path, next),
     });
+  }
+  if (summary) {
+    const order: string = query.sort ?? 'newest';
+    const options = [
+      ...list.map(({ title }) => title),
+      selected.length > 1 ? (query.match ? m.rcm_any() : m.rcm_all()) : '',
+      query.descendants ? m.rcm_descendants() : '',
+      order === 'oldest'
+        ? m.library_sort_oldest()
+        : order === 'active'
+          ? m.board_sort_active()
+          : m.library_sort_newest(),
+    ];
+    return (
+      <details className="text-muted-foreground">
+        <summary className="ui-control-sm cursor-pointer py-1.5">{m.rcv_current()}</summary>
+        <p className="pb-2">{options.filter(Boolean).join(' · ')}</p>
+      </details>
+    );
   }
   if (!list.length) return null;
   return (
@@ -237,6 +259,7 @@ function Directory({
 }
 
 function Results({
+  accountId,
   canConfigure,
   listing,
   labels,
@@ -252,6 +275,7 @@ function Results({
   coverSrc,
 }: {
   coverSrc: CommunityVisitApplication['coverSrc'];
+  accountId: string | undefined;
   canConfigure: boolean;
   listing: DiscussionStarters & { page: ManagedPage };
   labels: Map<string, ClassificationLabel>;
@@ -275,6 +299,21 @@ function Results({
     active: m.discussion_sort_active(),
   };
   const first = { ...selection, ...(sort ? { sort } : {}) };
+  const views =
+    accountId && 'policyRevision' in page ? (
+      <DiscussionViews
+        accountId={accountId}
+        current={current}
+        scope={{
+          realmId,
+          policyRevision: page.policyRevision,
+          path,
+          selection: first,
+          submit: (href, document) => (href === managedHref(path, query) ? reload() : submit(href, document)),
+          summary: <Conditions summary path={path} page={page} query={query} labels={labels} />,
+        }}
+      />
+    ) : null;
   const selected = choiceIds(query.filters);
   const only =
     selected.length === 1 &&
@@ -307,6 +346,7 @@ function Results({
         >
           {m.rcm_managed()}
         </h2>
+        {views}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4">
           <a
             data-history-return-key="linked"
@@ -643,6 +683,7 @@ function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & 
           )}
         >
           <Results
+            accountId={publicRead || updating ? undefined : viewer?.subject}
             canConfigure={!publicRead && !!session.csrfToken && writeFields === 'available'}
             path={path}
             listing={listing}
