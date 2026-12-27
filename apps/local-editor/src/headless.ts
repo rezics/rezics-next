@@ -4,9 +4,20 @@ import { byteLimit, fileError, openGrantedDraft, type MarkdownGrant } from './he
 import { manuscriptChanges, type Passage } from './manuscript-changes.ts';
 import { ManuscriptNavigation, lineAnchor } from './manuscript-navigation.ts';
 import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
+import { indexSections, type Section } from './outline-index.ts';
+import {
+  opening,
+  placement,
+  prepareProof,
+  sectionContext,
+  sectionIndex,
+  sectionTitle,
+  toggleSection,
+  type ChapterProof,
+} from './proof-selection.ts';
+import { rawBoundary, textSize } from './text-window.ts';
 import { PassageSearch, queryLimit, pageSize } from './passage-search.ts';
 
-const textSize = 32_768;
 const version = 'Current state.version';
 const range = { from: 'Start in Source, zero-based UTF-16', to: 'Exclusive end in Source' };
 
@@ -37,6 +48,23 @@ export const editorOperations = {
   compare: {
     params: { version, offset: 'Optional change index, default 0' },
     effect: 'Read one changed passage per side or use read for full text.',
+  },
+  chapters: {
+    params: { version, offset: 'Optional heading index, default 0', selectedOnly: 'Optional boolean, default false' },
+    effect: 'List heading ranges in manuscript order. Follow nextOffset. Use line to choose an occurrence.',
+  },
+  chooseChapter: {
+    params: { version, line: 'Heading line from chapters', include: 'Boolean selection state' },
+    effect: 'Include or remove the entire section with its subheadings. Overlaps are refused. Editing clears choices.',
+  },
+  readProof: {
+    params: { version, chapter: 'Zero-based position in proof order', offset: 'Optional raw UTF-16 offset, default 0' },
+    effect: 'Review exact Markdown. Follow nextOffset, then nextChapter. A change of version requires fresh review.',
+  },
+  saveProof: {
+    params: { version },
+    effect:
+      'After readProof, write the entire selection to the one new copy. Keep editing the draft. Inspect verification.',
   },
   saveCopy: {
     params: { version },
@@ -75,6 +103,10 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
   let closed = false;
   let cache: { search: PassageSearch; matchCase: boolean } | undefined;
   let changes: ReturnType<typeof manuscriptChanges> | undefined;
+  let outline: Section[] | undefined;
+  let selected: Section[] = [];
+  let review: { version: string; proof: ChapterProof } | undefined;
+  let copyWritten = false;
 
   function location(from: number, to: number) {
     const line = editor.doc.lineAt(from);
@@ -87,6 +119,8 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
       version: revision,
       closed,
       dirty: session.dirty,
+      copyWritten,
+      selectedChapters: selected.length,
       length: editor.doc.length,
       lines: editor.doc.lines,
       selection: location(from, to),
@@ -102,12 +136,16 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
     };
   }
 
+  function available<T extends Operation | 'request-grant'>(next: T[]) {
+    return copyWritten ? next.filter((id) => id !== 'saveProof' && id !== 'saveCopy') : next;
+  }
+
   function success<T>(data: T, ...next: Operation[]) {
-    return { ok: true as const, state: state(), data, next };
+    return { ok: true as const, state: state(), data, next: available(next) };
   }
 
   function failure(error: string, ...next: (Operation | 'request-grant')[]) {
-    return { ok: false as const, state: state(), error, next };
+    return { ok: false as const, state: state(), error, next: available(next) };
   }
 
   function validPosition(at: unknown): at is number {
@@ -120,10 +158,7 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
     if (raw == null) return failure('no-external-text', 'check');
     const length = side === 'source' ? editor.doc.length : raw.length;
     if (offset > length) return failure('invalid-offset', 'read');
-    const boundary = (at: number) =>
-      side === 'source'
-        ? validPosition(at)
-        : !/[\uDC00-\uDFFF]/.test(raw[at] ?? '') && !(raw[at] === '\n' && raw[at - 1] === '\r');
+    const boundary = (at: number) => (side === 'source' ? validPosition(at) : rawBoundary(raw, at) === at);
     if (!boundary(offset)) return failure('invalid-offset', 'read');
     let end = Math.min(length, offset + textSize);
     if (!boundary(end)) end--;
@@ -196,12 +231,81 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
     );
   }
 
+  function describe(item: Section) {
+    const { line, lastLine, level, number, descendants } = item;
+    return {
+      line,
+      lastLine,
+      level,
+      number,
+      descendants,
+      title: sectionTitle(item),
+      context: sectionContext(item),
+      opening: opening(session.source, item),
+      selected: placement(selected, item).checked,
+    };
+  }
+
+  function readProof(chapter: unknown, offset: number) {
+    if (!index(chapter) || !selected[chapter]) return failure('invalid-chapter', 'chapters');
+    const proof = review?.version === revision ? review.proof : prepareProof(session.source, selected);
+    const part = proof.parts[chapter]!;
+    if (offset >= part.length || rawBoundary(part, offset) !== offset) return failure('invalid-offset', 'readProof');
+    const end = rawBoundary(part, offset + textSize);
+    review = { version: revision, proof };
+    return success(
+      {
+        chapter,
+        section: describe(selected[chapter]),
+        offset,
+        text: part.slice(offset, end),
+        length: part.length,
+        nextOffset: end < part.length ? end : null,
+        nextChapter: chapter + 1 < selected.length ? chapter + 1 : null,
+      },
+      'readProof',
+      'chooseChapter',
+      'saveProof',
+    );
+  }
+
   async function execute(input: Request, signal?: AbortSignal) {
     const { id, from, to, insert, offset = 0, side = 'source' } = input;
     if (!index(offset)) return failure('invalid-offset', id);
     switch (id) {
       case 'state':
-        return success(null, 'read', 'find', 'check');
+        return success(null, 'read', 'find', 'check', 'chapters');
+      case 'chapters': {
+        const { selectedOnly = false } = input;
+        if (typeof selectedOnly !== 'boolean') return failure('invalid-arguments', 'chapters');
+        const rows = selectedOnly ? selected : (outline ??= indexSections(session.source));
+        if (offset && offset >= rows.length) return failure('invalid-offset', 'chapters');
+        const chapters = rows.slice(offset, offset + pageSize).map(describe);
+        const end = offset + chapters.length;
+        return success(
+          { offset, chapters, total: rows.length, nextOffset: end < rows.length ? end : null },
+          'chapters',
+          'chooseChapter',
+          ...(selected.length ? ['readProof' as const] : []),
+        );
+      }
+      case 'chooseChapter': {
+        const { line, include } = input;
+        if (!index(line) || typeof include !== 'boolean') return failure('invalid-arguments', 'chapters');
+        const rows = (outline ??= indexSections(session.source));
+        const item = rows[sectionIndex(rows, line)];
+        if (!item || item.line !== line) return failure('invalid-chapter', 'chapters');
+        const { checked, overlap } = placement(selected, item);
+        if (include && overlap) return failure('overlap', 'chapters', 'chooseChapter');
+        if (include !== checked) {
+          selected = toggleSection(selected, item);
+          revision = crypto.randomUUID();
+          review = undefined;
+        }
+        return success(describe(item), 'chapters', 'chooseChapter', ...(selected.length ? ['readProof' as const] : []));
+      }
+      case 'readProof':
+        return readProof(input.chapter, offset);
       case 'read':
         return read(side, offset);
       case 'find':
@@ -225,6 +329,9 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
           editor = transaction.state;
           navigation.map(transaction.changes);
           session.edit(source);
+          outline = undefined;
+          selected = [];
+          review = undefined;
           cache = undefined;
           changes = undefined;
         }
@@ -249,15 +356,33 @@ function start({ session, refresh, verification }: Awaited<ReturnType<typeof ope
       case 'compare':
         return compare(offset);
       case 'saveCopy':
-        await session.saveAs();
-        if (session.failure) {
-          const reason = fileError(session.failure.reason);
+      case 'saveProof':
+        if (copyWritten) return failure('copy-written', 'read', 'request-grant');
+        try {
+          if (id === 'saveProof') {
+            if (review?.version !== revision) return failure('review-required', 'chapters', 'readProof');
+            await session.saveProof(review.proof);
+          } else {
+            await session.saveAs();
+            if (session.failure) throw session.failure.reason;
+          }
+        } catch (error) {
+          const reason = fileError(error);
           if (reason === 'original-changed') {
             revision = crypto.randomUUID();
             changes = undefined;
-            return failure(reason, session.conflict?.externalSource != null ? 'compare' : 'check', 'saveCopy');
+            return failure(
+              reason,
+              session.conflict?.externalSource != null ? 'compare' : 'check',
+              id === 'saveProof' ? 'readProof' : 'saveCopy',
+            );
           }
           return failure(reason, 'read', 'request-grant');
+        }
+        copyWritten = true;
+        if (id === 'saveProof') {
+          revision = crypto.randomUUID();
+          return success({ saved: true, verification }, 'read', 'chapters', 'find');
         }
         closed = true;
         return success({ saved: true, verification });

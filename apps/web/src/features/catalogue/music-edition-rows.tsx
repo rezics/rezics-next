@@ -2,13 +2,12 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { useContext, useId, useState } from 'react';
+import { useContext, useId, useState, type ContextType } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { contextHref } from '../pages/context-navigation';
 import { OverviewContext } from '../pages/overview-context';
-import type { OverviewValue } from '../pages/overview';
 import { subjectPageQuery } from '../pages/subject-queries';
 import { subjectBody } from '../pages/subject-read';
 import { fieldLabel, pageText, spoilerLevel, type PageLink } from '../pages/shared';
@@ -49,7 +48,7 @@ function EditionCheck({
   title: string;
   returnTo: string;
   row: Edition;
-  overview: OverviewValue;
+  overview: NonNullable<ContextType<typeof OverviewContext>>;
   address: AlbumEditionAddress;
 }) {
   const instance = useId();

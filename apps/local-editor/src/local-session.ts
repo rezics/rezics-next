@@ -1,3 +1,5 @@
+import type { ChapterProof } from './proof-selection.ts';
+
 export type LocalFile = {
   handle: string;
   name: string;
@@ -22,7 +24,12 @@ export interface LocalFilePort {
   release(handle: string): Promise<void>;
   save(handle: string, source: string): Promise<SaveManuscript>;
   saveAs(suggestedName: string, source: string): Promise<LocalFile | null>;
+  writeProof(suggestedName: string, source: string): Promise<string | null>;
 }
+
+export type EditorFilePort = LocalFilePort & {
+  check(handle: string): Promise<FileComparison['conflict'] | null>;
+};
 
 export type FileOperation = 'new' | 'open' | 'save' | 'saveAs';
 export type LocalFailure = { operation: FileOperation; reason: unknown };
@@ -34,15 +41,15 @@ type Draft = { length: number; read: () => string };
 export class LocalSession {
   #file: LocalFile | null = null;
   #source: string | Draft = '';
-  #savedSource = '';
+  #savedSource: string | null = '';
   #savedLength = 0;
   #visit = 0;
-  #pending: FileOperation | null = null;
+  #pending: FileOperation | 'proof' | null = null;
   #conflict: Extract<SaveManuscript, { status: 'conflict' }> | null = null;
   #failure: LocalFailure | null = null;
   #mode: 'source' | 'preview' = 'source';
 
-  constructor(private readonly files: LocalFilePort) {}
+  constructor(private readonly files: LocalFilePort | EditorFilePort) {}
 
   get hasFile() {
     return this.#file !== null;
@@ -72,7 +79,11 @@ export class LocalSession {
   get mode() {
     return this.#mode;
   }
+  get reviewed() {
+    return this.#savedSource === null;
+  }
   get dirty() {
+    if (this.#savedSource === null) return true;
     if (typeof this.#source !== 'string' && this.#source.length !== this.#savedLength) return true;
     return this.source !== this.#savedSource;
   }
@@ -95,6 +106,25 @@ export class LocalSession {
     return (
       comparison.visit === this.#visit && comparison.conflict === this.#conflict && comparison.edits === this.source
     );
+  }
+
+  async recheck(comparison: FileComparison, signal: AbortSignal) {
+    if (this.#pending || !this.#file || !this.isCurrent(comparison) || !('check' in this.files)) return false;
+    const latest = await this.files.check(this.#file.handle);
+    if (signal.aborted || this.#pending || !this.isCurrent(comparison)) return false;
+    if (
+      latest?.externalSource !== comparison.conflict.externalSource ||
+      latest?.recoveryName !== comparison.conflict.recoveryName
+    ) {
+      this.#conflict = latest;
+      return false;
+    }
+    return true;
+  }
+
+  markReviewed() {
+    // Even a result matching the opening bytes may no longer exist on disk.
+    this.#savedSource = null;
   }
 
   // A read-only host can check the opened revision without attempting an in-place save.
@@ -151,6 +181,19 @@ export class LocalSession {
       const file = await this.files.saveAs(this.name, source);
       if (file) this.#acceptSave(file, source);
     });
+  }
+
+  // A proof uses a new destination without accepting a save of the draft.
+  // Keep the visit, active file, baseline and any unresolved conflict intact.
+  async saveProof(proof: ChapterProof) {
+    if (this.#pending || !proof.parts.length || proof.source !== this.source) throw new Error('Invalid proof');
+    this.#pending = 'proof';
+    try {
+      const name = this.name.replace(/\.(md|markdown)$/i, '') + '-proof.md';
+      return await this.files.writeProof(name, proof.parts.join(''));
+    } finally {
+      this.#pending = null;
+    }
   }
 
   #startVisit(file: LocalFile | null, source: string) {

@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ContextType, type Dispatch, type SetStateAction } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import type { OverviewValue } from '../../pages/overview';
+import type { OverviewContext } from '../../pages/overview-context';
 import { spoilerLevel } from '../../pages/shared';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { musicListingIdentity } from '../music-listing-row';
@@ -20,7 +20,7 @@ export type RecordingChoice = {
 
 type Props = RecordingChoice & {
   title: string;
-  overview: OverviewValue;
+  overview: Pick<NonNullable<ContextType<typeof OverviewContext>>, 'locale' | 'subject' | 'reader' | 'realm'>;
   membership: string;
   address: MusicReleaseAddress;
   returnTo: string;
