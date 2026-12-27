@@ -1,19 +1,18 @@
 /** Library-owned, disposable structural order. Nothing here grants read access.
- * The scheduler advances one due Collection. A failed turn yields its place immediately
- * and an expired appointment can be taken over on another worker. */
+ * List turns are independent of the shared change publisher. Failed claims
+ * rotate and an expired appointment can be taken over on another worker. */
 import { randomUUID } from 'node:crypto';
 import { sumBounds, type Bound } from '@rezics/bounds';
 import type { Pool, PoolClient } from 'pg';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
-import { openCollectionBarrier, readCollectionChanges } from '../semantic/collection-changes.ts';
 import { selectedCost } from '../work/selected-runtime-cost.ts';
 import { CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { CollectionSourceLedger } from './collection-native-work.ts';
 import { readNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
-import type { CollectionTitleProjector, WorkDimensions } from './contract/index.ts';
+import type { CollectionTitleProjector } from './contract/index.ts';
 import { cutCost, readCuratedHead } from './direct-collection-head.ts';
 import { resumeCollection, settleCollection } from './direct-collection-groups.ts';
 import { unavailable } from './direct-collection-proof.ts';
@@ -21,7 +20,10 @@ import range from './direct-collection-range.sql';
 import apply from './collection-title-apply.sql';
 import drain from './collection-title-drain.sql';
 import due from './collection-title-due.sql';
-import intersect from './collection-title-intersect.sql';
+import dirty from './collection-title-dirty.sql';
+import register from './collection-title-register.sql';
+
+export { publishCollectionTitleChanges } from './collection-title-publication.ts';
 
 type Input = Readonly<{ pool: Pool; deadline: number; projector(): Promise<CollectionTitleProjector> }>;
 type Ticket = {
@@ -34,21 +36,21 @@ type Ticket = {
   version: string;
   state: 'pending' | 'scan' | 'repair' | 'ready' | 'drain';
   format: string | null;
-  lineage: string | null;
-  stamp: string | null;
+  publication: string | null;
+  epoch: string | null;
   frontier: string | null;
   more: boolean;
 };
 
 const width = 100;
 const hex = /^[a-f0-9]{64}$/;
-// Two structural transactions (read, settle). On source loss the second
-// may have reserved a whole write packet before switching to bounded drain.
+// Each support pays a range read, two reverse edges and one key write.
+// A losing final cut can owe the first withdrawal page in that same turn.
 function allowance() {
   return sumBounds(CANONICAL_SOURCE_RECEIVING_COST().metadata, {
-    ...selectedCost(8192, 2048, 48, 1024 * 1024),
-    candidateKeys: 2 * width + 64,
-    witnessKeys: 2 * width,
+    ...selectedCost(8192, 3072, 48, 1024 * 1024),
+    candidateKeys: 4 * width + 64,
+    witnessKeys: 4 * width,
   });
 }
 
@@ -62,7 +64,7 @@ function locator(ticket: Ticket) {
 
 async function retire(input: Input, ledger: CollectionSourceLedger, ticket: Ticket) {
   return ledger.bounded(
-    { statements: 1, nativeRows: 768, nativePoints: 208, emptySeeks: 5, candidateKeys: 64, bytes: 8192 },
+    { statements: 1, nativeRows: 1024, nativePoints: 280, emptySeeks: 8, candidateKeys: 64, bytes: 8192 },
     () =>
       withBoundedCommandConnection(input.pool, input.deadline, async (client) => {
         const row = await nativeSourceQuery(client, drain, locator(ticket));
@@ -98,12 +100,10 @@ type Page = {
   state: 'scan' | 'repair' | 'ready';
   frontier: string | null;
   terminals: string[];
-  stamp: string;
-  repair: boolean;
-  idle: boolean;
+  changed: { subject: string; mark: string }[];
 };
 
-async function scan(client: PoolClient, ticket: Ticket, stamp: string): Promise<Page> {
+async function scan(client: PoolClient, ticket: Ticket, epoch: string): Promise<Page | null> {
   const { route, collectionId, generation, basis } = ticket;
   const after = resumeCollection(ticket.frontier, basis, route);
   const rows = await nativeSourceQuery(client, range, {
@@ -125,95 +125,46 @@ async function scan(client: PoolClient, ticket: Ticket, stamp: string): Promise<
     rows,
     rows.map(() => true),
   );
+  // Register before leaving this transaction. A publisher that already
+  // passed a new edge necessarily predates our later title observation.
+  const edges = new Map<string, string>();
+  for (const { original, terminal } of rows) {
+    for (const subject of [original, terminal]) {
+      if (edges.has(subject) && edges.get(subject) !== terminal) return null;
+      edges.set(subject, terminal);
+    }
+  }
+  const registered = await nativeSourceQuery(client, register, {
+    ...locator(ticket),
+    epoch,
+    subjects: [...edges.keys()],
+    terminals: [...edges.values()],
+  });
+  if (!registered?.owned) unavailable();
+  if (registered.registered !== edges.size) return null;
   return {
     state: page.next ? 'scan' : 'repair',
     frontier: page.next,
-    terminals: page.witnesses.map((r) => r.terminal),
-    stamp,
-    repair: false,
-    idle: false,
+    terminals: page.witnesses.map((row) => row.terminal),
+    changed: [],
   };
 }
 
-async function touched(client: PoolClient, ticket: Ticket, ids: string[]) {
-  if (!ids.length) return [];
-  const rows = await nativeSourceQuery(client, intersect, {
-    route: ticket.route,
-    collection_id: ticket.collectionId,
-    generation: ticket.generation,
-    ids,
-  });
-  const pending = new Set(ids);
+async function repair(client: PoolClient, ticket: Ticket): Promise<Page> {
+  const rows = await nativeSourceQuery(client, dirty, { build: ticket.build });
+  if (rows.length > width) unavailable();
   const terminals = new Set<string>();
-  for (const { id, original, terminal } of rows) {
-    if (!id || !pending.delete(id) || (terminal && terminal !== id) || (terminal && original && terminal !== original))
-      unavailable();
-    const target = terminal ?? original;
-    if (target !== null) {
-      if (routeOf(target) === null) unavailable();
-      terminals.add(target);
-    }
-  }
-  if (pending.size) unavailable();
-  return [...terminals];
-}
-
-async function prepare(
-  input: Input,
-  ledger: CollectionSourceLedger,
-  ticket: Ticket,
-  metadata: NativeCollectionMetadata,
-) {
-  const observe = {
-    pool: input.pool,
-    deadline: input.deadline,
-    charge: (used: WorkDimensions) => ledger.take({ reservationId: ledger.initial.reservationId, used }),
-  };
-  const read = <T>(body: Bound, run: (client: PoolClient) => Promise<T>) =>
-    pinned(input, ledger, ticket, metadata, body, run);
-  if (ticket.state === 'scan' || ticket.state === 'pending') {
-    const barrier = ticket.state === 'pending' ? await openCollectionBarrier(observe) : ticket;
-    const { stamp, lineage } = barrier;
-    if (!stamp || !lineage) unavailable();
-    const page = await read(packet(width, selectedCost(808, 101, 1, 65536)), (client) => scan(client, ticket, stamp));
-    return page && { page, lineage };
-  }
-  if (!ticket.stamp || !ticket.lineage) unavailable();
-  const barrier = await openCollectionBarrier(observe);
-  if (barrier.lineage !== ticket.lineage) return null;
-  if (!barrier.stamp) unavailable();
-  if (BigInt(barrier.stamp) < BigInt(ticket.stamp)) return null;
-  // No upper filter. A changed key can have been overwritten past the new
-  // barrier. Only the first paid prefix, capped at the barrier, can advance.
-  const changes = await readCollectionChanges({ ...observe, after: ticket.stamp, limit: width + 1, statements: false });
-  if (changes.reset || changes.lineage !== ticket.lineage) return null;
-  const prefix = changes.changes.slice(0, width);
-  const more = changes.changes.length > width;
-  const last = prefix.at(-1)?.stamp;
-  const stamp = more && last && BigInt(last) < BigInt(barrier.stamp) ? last : barrier.stamp;
-  const ids = [...new Set(prefix.map((r) => r.id))];
-  const terminals = ids.length
-    ? await read(packet(ids.length, selectedCost(8 + 16 * ids.length, 2 * ids.length, 1, 16384)), (client) =>
-        touched(client, ticket, ids),
-      )
-    : [];
-  if (!terminals) return null;
-  const repair = terminals.length > 0;
-  const idle = !more && !repair;
-  // After touching any support, require one more fully observed suffix to
-  // cover concurrent changes. A disjoint stamp alone preserves the order.
-  const page: Page = {
-    state: idle || (ticket.state === 'ready' && !repair) ? 'ready' : 'repair',
-    frontier: null,
-    stamp,
-    terminals,
-    repair,
-    idle,
-  };
-  return { page, lineage: barrier.lineage };
+  const changed = rows.map(({ subject, terminal, mark }) => {
+    if (!mark || !subject || !terminal || routeOf(subject) === null || routeOf(terminal) === null) unavailable();
+    terminals.add(terminal);
+    return { subject, mark };
+  });
+  // An empty dirty prefix after EOF or correction must still hold on commit.
+  return { state: changed.length ? 'repair' : 'ready', frontier: null, terminals: [...terminals], changed };
 }
 
 async function advance(
+  epoch: string,
   input: Input,
   ledger: CollectionSourceLedger,
   ticket: Ticket,
@@ -222,11 +173,22 @@ async function advance(
   const projector = await input.projector();
   if (!hex.test(projector.format)) unavailable();
   if (ticket.format !== null && ticket.format !== projector.format) return retire(input, ledger, ticket);
-  const target = await prepare(input, ledger, ticket, metadata);
-  if (!target) return retire(input, ledger, ticket);
-  const { page, lineage } = target;
+  const building = ticket.state === 'pending' || ticket.state === 'scan';
+  // A raw range contributes at most two distinct reverse edges per row.
+  const page = await pinned(
+    input,
+    ledger,
+    ticket,
+    metadata,
+    building
+      ? packet(3 * width, sumBounds(selectedCost(808, 101, 1, 65536), selectedCost(2432, 1408, 1, 65536)))
+      : packet(width, selectedCost(408, 2, 1, 16384)),
+    (client) => (building ? scan(client, ticket, epoch) : repair(client, ticket)),
+  );
+  if (!page) return retire(input, ledger, ticket);
   const ids = page.terminals;
   const values = ids.length ? await projector.keys(ids) : [];
+  if (values === 'withdrawn') return retire(input, ledger, ticket);
   if (values.length !== ids.length) unavailable();
   const encoded = values.map((key) => {
     if (
@@ -240,24 +202,27 @@ async function advance(
   });
   await projector.confirm();
   const n = ids.length;
+  const d = page.changed.length;
+  const idle = page.state === 'ready';
   const result = await pinned(
     input,
     ledger,
     ticket,
     metadata,
-    packet(n, selectedCost(32 + 12 * n, 12 + 8 * n, 1, 8192 + 4096 * n)),
+    packet(n + d, selectedCost(48 + 12 * n + 12 * d, 16 + 8 * n + 4 * d, 1, 8192 + 4096 * n + 128 * d)),
     async (client) => {
       const moved = await nativeSourceQuery(client, apply, {
         ...locator(ticket),
         generation: ticket.generation,
         basis: ticket.basis,
         format: projector.format,
-        lineage,
+        epoch,
         state: page.state,
         frontier: page.frontier,
-        stamp: page.stamp,
-        repair: page.repair,
-        idle: page.idle,
+        subjects: page.changed.map((c) => c.subject),
+        marks: page.changed.map((c) => c.mark),
+        repair: d > 0,
+        idle,
         ids,
         encoded,
       });
@@ -266,7 +231,7 @@ async function advance(
     },
   );
   if (!result) return retire(input, ledger, ticket);
-  return !page.idle || ticket.more;
+  return !idle || ticket.more;
 }
 
 export async function maintainCollectionTitles(input: Input): Promise<boolean> {
@@ -274,7 +239,7 @@ export async function maintainCollectionTitles(input: Input): Promise<boolean> {
   if (!Number.isFinite(deadline) || Date.now() >= deadline) unavailable();
   const ledger = new CollectionSourceLedger({ reservationId: randomUUID(), remaining: allowance() }, deadline);
   const ticket = await ledger.bounded(
-    { statements: 1, nativeRows: 24, nativePoints: 8, emptySeeks: 2, bytes: 8192 },
+    { statements: 1, nativeRows: 28, nativePoints: 10, emptySeeks: 3, bytes: 8192 },
     () =>
       withBoundedCommandConnection(pool, deadline, async (client) => {
         const result = await client.query<Ticket>(
@@ -286,6 +251,8 @@ export async function maintainCollectionTitles(input: Input): Promise<boolean> {
   );
   if (!ticket) return false;
   if (ticket.state === 'drain') return retire(input, ledger, ticket);
+  if (!ticket.epoch && !ticket.publication && ticket.state === 'pending') return ticket.more;
+  if (!ticket.epoch || ticket.publication !== ticket.epoch) return retire(input, ledger, ticket);
   const { route, collectionId } = ticket;
   if (
     (ticket.state === 'scan') !== (ticket.frontier !== null) ||
@@ -310,5 +277,5 @@ export async function maintainCollectionTitles(input: Input): Promise<boolean> {
   );
   if (!head || head.generation !== ticket.generation || head.basis.digest !== ticket.basis)
     return retire(input, ledger, ticket);
-  return advance(input, ledger, ticket, metadata);
+  return advance(ticket.epoch, input, ledger, ticket, metadata);
 }

@@ -43,27 +43,56 @@ after publication it can [seed](collection-title-seed.sql) one pending build und
 cut. Only active, public or unlisted stored Collections qualify. The existing recovery sweep covers interrupted
 setup. No reader can enqueue preparation or supply title bytes.
 
-Each [worker turn](collection-title-index.ts) rotates one of the two earliest due headers under a version check.
-An abandoned ticket becomes due at the deadline. The next turn reopens native metadata and checks the complete
-source, including current identity. Each local transaction reacquires that cut. The Search projector opens
-lazily and confirms outside every transaction. One Library database assumes one active installation format.
+One [publisher](collection-title-publication.ts) owns the base-change prefix for the installation. A fresh
+turn observes one barrier and at most 101 changes with no upper filter. It [seeks by Subject](collection-title-fanout.sql)
+for up to 100 of them, paying one exhaustion probe per Subject and one successor per affected build.
+At 100 matches the next turn resumes that exact Subject strictly after the last build. Even an overwritten
+marker leaves the original change and its ceiling intact. The [same commit](collection-title-publish.sql)
+marks affected registrations, wakes ready builds and moves the checkpoint only through exhausted Subjects
+and never past the opening barrier. A stale version moves nothing. Reset or lineage loss replaces the epoch.
+An empty directory needs no barrier.
 
-- Record a Semantic barrier before the first range. Read at most 100 strict raw successors, including duplicates
-  and hidden supports. Carry a split group's emitted bit. Upsert a single binary name key per distinct terminal
-  and commit its frontier with the same build and version. Keep supports in the canonical generation. A million
-  distinct single-support groups need 10,000 full ranges, an empty range and a clean change suffix.
-- After exhaustion, read up to 101 base changes after the last stamp without an upper filter. Intersect at most
-  100 IDs with both original and terminal prefixes. Each ID contributes at most one affected terminal under
-  the same identity cut. Recompute just those keys. Advance no further than the new barrier or the covered
-  prefix. Require a clean suffix after corrections. A disjoint stamp advance preserves the order revision.
-  A ready header still needs the visitor's fresh change, disclosure and source checks.
-- Beyond [metadata](canonical-source-bounds.ts), reserve at most 264 candidates (100 read, 100 settlement,
-  64 possible withdrawal), 200 witness keys, 8192 native rows, 2048 points and possible misses, 48 statements
-  and 1 MiB per Library turn including change observation. Search separately bounds projection and confirmation.
-  The [ordered index](../../db/library/migrations/20261227085622_collection_title_index.sql) stores the same
-  1–1537 bytes as the terminal record. Storage grows with distinct terminals per prepared Collection. These
-  bounds establish neither physical cost nor completion under continual edits.
-- [Retire obsolete orders](retention-inventory.md#retention-inventory) independently of setup and projection.
+The [Search worker](../search/collection-title-maintenance.ts) runs change publication and
+list maintenance independently, with one turn in flight per task per worker. Each has a
+three-second deadline. When behind, allow at least 25 ms after work or 250 ms with a waiting
+pool client. When caught up, publication waits 250 ms and list maintenance one second.
+Failures back off independently to ten seconds. The extra publisher can consume a second
+worker connection. A slow title analyzer cannot hold the publisher's turn.
+
+At 100 distinct unrelated changes/s, 100-key batches must complete more than once per
+second to clear a backlog while writes continue. With `r` complete batches/s, an hour
+of such changes needs at least `3,600 / (r − 1)` seconds to drain for `r > 1`.
+Count fan-out continuations, busy barriers and lost claims against the same service time.
+One thousand ready lists on a ten-minute audit cycle add about 1.67 list turns/s before
+any actual edits. Measure each rate separately under the [mixed workload](../../../../docs/areas/performance.md#acceptance).
+
+- One publisher turn reserves 301 candidate keys (101 changes, 100 reverse hits and 100 settlements),
+  100 witnesses, 8192 native rows, 2048 points and possible misses, eight statements and 256 KiB.
+  Over U disjoint changes the publisher needs U reverse misses plus prefix lookaheads, independent of list
+  count. Fan-out adds one hit per affected registration and an extra seek at each continuation. A popular
+  Subject can affect every build. A changed original and terminal can both require proof.
+- Each [list turn](collection-title-index.ts) rotates one due header. Failures leave the lease reclaimable.
+  Ready lists get a source and format audit after ten minutes. Active work, withdrawal and corrections
+  rejoin the due order immediately. The first scan registers up to two [reverse edges](collection-title-register.sql)
+  per raw support before observing its title. An earlier missed edit is covered by that later observation.
+  Replay cannot clear dirty stamps. Settlement acknowledges only the exact stamps read before projection.
+  Scans and corrections require an empty dirty prefix under the same build and epoch before serving.
+  Reader-specific change checks and fresh authorization still apply, including at close.
+- Each list turn reserves [metadata](canonical-source-bounds.ts) plus 464 candidates (100 supports, up to 200
+  registrations, 100 key writes and 64 possible withdrawals), 400 witnesses, 8192 rows, 3072 points and
+  possible misses, 48 statements and 1 MiB. Projection and confirmation run outside transactions and have
+  their own limits. A missing native title point retires a build. A transport failure preserves progress.
+- Setup scales with the raw population, including duplicates. A million distinct single-support groups cost
+  10,000 full scans, an empty scan and a clean proof before corrections. Scans are shared even if no one
+  visits. Store one 1–1537 byte key and its ordered index entry per terminal, and a registration with two
+  lookup orders and a partial dirty index per distinct original or terminal. See [withdrawal](retention-inventory.md#retention-inventory).
+
+At [100 distinct Book creations/s](../../../../docs/development/performance/product-serving.md#score-one-offer)
+with no affected lists, a sustained full-batch rate r above one successful pass/s is necessary for recovery.
+One hour of backlog adds 3600 full passes. While writes continue, allow roughly 3600 / (r − 1) seconds
+plus final probes. This excludes resets, true fan-out, reader work and physical qualification. A reader with
+an older selection still owes its own change prefix. Neither ongoing edits nor a saturated worker guarantee
+completion.
 
 ## Ordered Collection Search
 
@@ -119,11 +148,12 @@ a barrier and two change reads. This SQL subtotal exceeds the
 resource checks and catalogue dependencies. Two name batches before and after projection add four
 analyzer requests when each fits a single dispatch.
 
-A ready curated [title order](direct-collection-title.ts) pays one exact header point at open and close.
+A ready curated [title order](direct-collection-title.ts) pays three points at open and close for the header,
+shared publication and absence of outstanding repairs.
 Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
-four points for header, title, reference and live member. At most 100 further steps each seek the next
+six points including the publication and dirty guard. At most 100 further steps each seek the next
 support, then on exhaustion the next title and its first support, and verify the live member. Each probe
-pays its own index descent. For f further steps the range reserves 24 + 16f rows and the statement
+pays its own index descent. For f further steps the range reserves 32 + 16f rows and the statement
 plus 8 KiB + 4f KiB. The inclusive lookahead counts toward the requested width. An exclusive
 resume charges one extra anchor candidate and witness. Both use the same reader and proof prices above.
 With one readable support per title and no residual, 100 plus one costs 304 candidate keys across both

@@ -2,6 +2,7 @@ import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
+import { COLLECTION_CHANGE_SUFFIX_POINTS } from '../semantic/collection-changes.ts';
 import { accessRoot } from './access-port.ts';
 import type { CollectionSourceLedger } from './collection-native-work.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
@@ -91,11 +92,14 @@ export async function openVisitorSource(
     // store and both disclosure packets. Dispatch still pays actual work on every axis.
     const rolePoints = roles?.work.nativePoints ?? 0;
     const closingReader = actor.kind === 'anonymous' ? 0 : 9 + 3 + rolePoints + 3 * (roles?.active.length ?? 0);
-    const lateChanges = 12 + 8 + (sealed ? 3 : 2) * ORDINARY_COLLECTION_PAGE_LIMIT;
+    const lateChanges = COLLECTION_CHANGE_SUFFIX_POINTS + 8 + (sealed ? 3 : 2) * ORDINARY_COLLECTION_PAGE_LIMIT;
     const observations = 2 * (actor.kind === 'anonymous' ? 1 : 7 + rolePoints);
     // A title turn may have to reserve one private spill slot. Each raw step
     // needs four seeks instead of a reference plus an order insertion.
-    const fixed = initial.used.nativePoints + closingReader + lateChanges + observations + 32 + (title ? 264 : 0);
+    // Reserve both title seeds (including the lookahead batch), the closing
+    // header and the worst-case private slot claim.
+    const titlePoints = title ? 2 * 6 + 3 + 264 : 0;
+    const fixed = initial.used.nativePoints + closingReader + lateChanges + observations + 32 + titlePoints;
     const perPair = (title ? 4 : 1 + 7) + 2 + 4 * (6 + (roles?.probeCount ?? 0));
     const limit = Math.min(requested, Math.floor((ledger.allowance().remaining.nativePoints - fixed) / perPair));
     if (limit < 1) unavailable();

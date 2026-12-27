@@ -9,6 +9,7 @@ import { currentOperationalResources, type OperationalTransaction } from '../com
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { COLLECTION_CHANGE_SUFFIX_POINTS } from '../semantic/collection-changes.ts';
 import { observePrivateSubjectDisclosure } from '../semantic/private-subject-disclosure.ts';
 import { accessRoot } from './access-port.ts';
 import { unbuiltCollectionSource } from './canonical-source-wake.ts';
@@ -267,7 +268,7 @@ export async function openOrderedSource(
           // Every operation still charges actual work. A full funded range is never EOF.
           const visitPoints = ledger.receipt().used.nativePoints + cutCost.nativePoints;
           const closingReader = 9 + 3 + roles.work.nativePoints + 3 * roles.active.length;
-          const lateChanges = 12 + 8 + visitPoints + 2 * ORDINARY_COLLECTION_PAGE_LIMIT;
+          const lateChanges = COLLECTION_CHANGE_SUFFIX_POINTS + 8 + visitPoints + 2 * ORDINARY_COLLECTION_PAGE_LIMIT;
           const commit = 13 + 12;
           const observations = 2 * (7 + roles.work.nativePoints);
           const fixed = 1 + cutCost.nativePoints + visitPoints + observations + closingReader + lateChanges + commit;

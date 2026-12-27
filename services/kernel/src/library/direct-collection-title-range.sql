@@ -4,6 +4,7 @@
 WITH RECURSIVE walk AS (
   SELECT 0 AS step,k.name_key,k.terminal,r.stored_subject_id,r.driver,r.fact_id
   FROM library.collection_title_index h
+  JOIN library.collection_title_publication p ON p.singleton AND p.epoch=h.publication
   LEFT JOIN library.collection_title_key k
     ON (k.route,k.collection_id,k.build,k.terminal)=(h.route,h.collection_id,h.build,:terminal::nullable(uuid))
   LEFT JOIN library.canonical_source_reference r
@@ -13,7 +14,8 @@ WITH RECURSIVE walk AS (
     AND h.owner_account_id=:owner_id::uuid AND h.generation=:generation::uuid
     AND h.basis=:basis::text AND h.format=:format::text AND h.state='ready'
     AND h.build=:build::uuid AND h.revision=:revision::text::bigint
-    AND h.lineage=:lineage::text AND h.stamp>=:stamp::text::bigint
+    AND p.lineage=:lineage::text AND p.stamp>=:stamp::text::bigint
+    AND NOT EXISTS (SELECT 1 FROM library.collection_title_interest i WHERE i.build=h.build AND i.dirty IS NOT NULL)
     AND (:terminal IS NULL OR r.fact_id IS NOT NULL)
   UNION ALL
   SELECT w.step+1,coalesce(t.name_key,w.name_key),coalesce(t.terminal,w.terminal),

@@ -4326,19 +4326,28 @@ CREATE TABLE library.collection_title_index (
     build uuid NOT NULL,
     state text NOT NULL,
     format text,
-    lineage text,
-    stamp bigint,
     revision bigint DEFAULT 0 NOT NULL,
     version bigint DEFAULT 0 NOT NULL,
     frontier text,
     due_at timestamp with time zone DEFAULT now() NOT NULL,
+    publication uuid,
     CONSTRAINT collection_title_index_basis_check CHECK ((octet_length(basis) = 64)),
-    CONSTRAINT collection_title_index_check CHECK (((state = ANY (ARRAY['pending'::text, 'drain'::text])) OR ((format IS NOT NULL) AND (lineage IS NOT NULL) AND (stamp IS NOT NULL)))),
     CONSTRAINT collection_title_index_format_check CHECK ((octet_length(format) = 64)),
     CONSTRAINT collection_title_index_frontier_check CHECK ((octet_length(frontier) <= 2048)),
-    CONSTRAINT collection_title_index_lineage_check CHECK ((octet_length(lineage) = 64)),
-    CONSTRAINT collection_title_index_stamp_check CHECK ((stamp > 0)),
     CONSTRAINT collection_title_index_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'scan'::text, 'repair'::text, 'ready'::text, 'drain'::text])))
+);
+
+
+--
+-- Name: collection_title_interest; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.collection_title_interest (
+    subject uuid NOT NULL,
+    build uuid NOT NULL,
+    terminal uuid NOT NULL,
+    dirty bigint,
+    CONSTRAINT collection_title_interest_dirty_check CHECK ((dirty > 0))
 );
 
 
@@ -4353,6 +4362,28 @@ CREATE TABLE library.collection_title_key (
     terminal uuid NOT NULL,
     name_key bytea NOT NULL,
     CONSTRAINT collection_title_key_name_key_check CHECK (((octet_length(name_key) >= 1) AND (octet_length(name_key) <= 1537)))
+);
+
+
+--
+-- Name: collection_title_publication; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.collection_title_publication (
+    singleton boolean NOT NULL,
+    epoch uuid NOT NULL,
+    version bigint NOT NULL,
+    lineage text NOT NULL,
+    stamp bigint NOT NULL,
+    pending_subject uuid,
+    pending_stamp bigint,
+    pending_through bigint,
+    resume_build uuid,
+    CONSTRAINT collection_title_publication_cursor CHECK ((num_nonnulls(pending_subject, pending_stamp, pending_through, resume_build) = ANY (ARRAY[0, 4]))),
+    CONSTRAINT collection_title_publication_lineage_check CHECK ((octet_length(lineage) = 64)),
+    CONSTRAINT collection_title_publication_progress CHECK (((stamp <= pending_through) AND (pending_through <= pending_stamp))),
+    CONSTRAINT collection_title_publication_singleton_check CHECK (singleton),
+    CONSTRAINT collection_title_publication_stamp_check CHECK ((stamp > 0))
 );
 
 
@@ -8642,6 +8673,14 @@ ALTER TABLE ONLY library.collection_structure_pending_change
 
 
 --
+-- Name: collection_title_index collection_title_index_build_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_index
+    ADD CONSTRAINT collection_title_index_build_key UNIQUE (build);
+
+
+--
 -- Name: collection_title_index collection_title_index_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -8658,11 +8697,27 @@ ALTER TABLE ONLY library.collection_title_index
 
 
 --
+-- Name: collection_title_interest collection_title_interest_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_interest
+    ADD CONSTRAINT collection_title_interest_pkey PRIMARY KEY (subject, build);
+
+
+--
 -- Name: collection_title_key collection_title_key_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
 ALTER TABLE ONLY library.collection_title_key
     ADD CONSTRAINT collection_title_key_pkey PRIMARY KEY (route, collection_id, build, terminal);
+
+
+--
+-- Name: collection_title_publication collection_title_publication_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_publication
+    ADD CONSTRAINT collection_title_publication_pkey PRIMARY KEY (singleton);
 
 
 --
@@ -10614,10 +10669,24 @@ CREATE INDEX collection_structure_history_member_operation ON library.collection
 
 
 --
+-- Name: collection_title_dirty; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_title_dirty ON library.collection_title_interest USING btree (build, dirty, subject) WHERE (dirty IS NOT NULL);
+
+
+--
 -- Name: collection_title_due; Type: INDEX; Schema: library; Owner: -
 --
 
 CREATE INDEX collection_title_due ON library.collection_title_index USING btree (due_at, route, collection_id);
+
+
+--
+-- Name: collection_title_interest_build; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_title_interest_build ON library.collection_title_interest USING btree (build, subject);
 
 
 --
@@ -13404,6 +13473,14 @@ ALTER TABLE ONLY library.collection_structure_history
 
 ALTER TABLE ONLY library.collection_title_index
     ADD CONSTRAINT collection_title_index_route_collection_id_fkey FOREIGN KEY (route, collection_id) REFERENCES library.collection(route, collection_id);
+
+
+--
+-- Name: collection_title_interest collection_title_interest_build_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_interest
+    ADD CONSTRAINT collection_title_interest_build_fkey FOREIGN KEY (build) REFERENCES library.collection_title_index(build);
 
 
 --

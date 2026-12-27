@@ -284,24 +284,28 @@ test('private pin cleanup advances its retained preference revision once and pre
   expect(after).toEqual({ revision: String(Number(before.revision) + 1), ids: [other.id] });
 }, 120000);
 
-test('public custody retains the source after draining the last two title pages and their header', async () => {
+test('public custody retains the source after draining the title keys, reverse interests and their header', async () => {
   const row = await make('public');
   await f.pool.query(
     `WITH h AS (
        INSERT INTO library.collection_title_index
-         (route,collection_id,owner_account_id,generation,basis,build,state,format,lineage,stamp)
-       VALUES ($1,$2,$3,gen_random_uuid(),repeat('a',64),gen_random_uuid(),'ready',repeat('b',64),repeat('c',64),1)
+         (route,collection_id,owner_account_id,generation,basis,build,state,format,publication)
+       VALUES ($1,$2,$3,gen_random_uuid(),repeat('a',64),gen_random_uuid(),'ready',repeat('b',64),gen_random_uuid())
        RETURNING route,collection_id,build
+     ), keys AS (
+       INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key)
+       SELECT h.*, gen_random_uuid(), decode('7a','hex') FROM h CROSS JOIN generate_series(1,65)
+       RETURNING build,terminal
      )
-     INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key)
-     SELECT h.*, gen_random_uuid(), decode('7a','hex') FROM h CROSS JOIN generate_series(1,65)`,
+     INSERT INTO library.collection_title_interest (build,terminal,subject,dirty)
+     SELECT build,terminal,terminal,1 FROM keys`,
     [routeOf(row.id), row.id, owner.actor.accountId],
   );
   await remove(row.id, row.revision);
   const key = await locator(row.id),
     before = await snapshot(row.id);
   now += 720 * 3600 * 1000;
-  for (const removed of [64, 1, 1])
+  for (const removed of [64, 1, 64, 1, 1])
     expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({ status: 'progress', removed });
   expect(
     (

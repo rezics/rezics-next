@@ -16,6 +16,8 @@ type Visit = Readonly<{ pool: Pool; deadline: number; charge(work: WorkDimension
 type Change = Readonly<{ stamp: string; id: string }>;
 type Suffix = ReturnType<typeof collectionRatingSuffix>;
 type KeywordScope = ReturnType<typeof prepareDirectIdentitySubjectScope>;
+/** Includes the writer-turn sequence in the common lineage proof. */
+export const COLLECTION_CHANGE_SUFFIX_POINTS = 13;
 type SemanticRow = {
   lineage: string | null;
   reset: boolean;
@@ -62,7 +64,7 @@ async function observe<T>(
   // and issuance, or one routed loss probe and one bounded change seek.
   // All observations pin the turn sequence. Opening also pays for leader
   // election, both lane probes and rotation even on a busy attempt.
-  const controls = plan ? 13 : 16;
+  const controls = plan ? COLLECTION_CHANGE_SUFFIX_POINTS : 16;
   charge({
     candidateKeys: 0,
     nativeRows: controls + 4 + limit + identity + (rated ? rated.rows + limit : 0),

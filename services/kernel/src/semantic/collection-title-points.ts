@@ -7,6 +7,13 @@ import points from './collection-title-points.sql';
 
 const maxBytes = 8192;
 
+/** A completed native observation lost its title authority. Transport failures
+ * and expired checkouts never establish that distinction. */
+export class CollectionTitlePointMissing extends Error {}
+function missing(): never {
+  throw new CollectionTitlePointMissing('Incomplete Collection terminal title observation');
+}
+
 function incomplete(): never {
   throw new Error('Incomplete Collection terminal title observation');
 }
@@ -43,13 +50,14 @@ export async function readCollectionTitlePoints(
     },
     readLifetimeOptions,
   );
-  if (rows.length !== ids.length) incomplete();
+  requireCollectionTitleRead(pool, deadline);
+  if (rows.length !== ids.length) missing();
   return rows.map(({ id, visibility, title }, i) => {
-    if (id !== ids[i]) incomplete();
+    if (id !== ids[i]) missing();
     if (visibility === 'hidden' || visibility === 'taken_down') return null;
-    if (visibility !== 'visible') incomplete();
+    if (visibility !== 'visible') missing();
     if (title !== null && (typeof title !== 'string' || !title.isWellFormed() || Buffer.byteLength(title) > maxBytes))
-      incomplete();
+      missing();
     return title;
   });
 }

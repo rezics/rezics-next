@@ -18,11 +18,18 @@ preparation results/headers/owner associations use its existing appended owned-g
 Shared curated [title orders](cost-collection-reads.md#maintaining-shared-titles) retain a curator locator,
 source and installation commitments, progress and recoverable normalized name bytes. Withheld inputs use only
 the missing-name sentinel. The header holds no native generation slot or viewer state. A different source,
-identity, installation, lost change history, withdrawal or erasure invalidates the order. The [worker](collection-title-index.ts)
-and locked [Collection cleanup](collection-retention.ts) can both [drain](collection-title-drain.sql) the first
-64 remaining `collection_title_key` rows and then the `collection_title_index` parent on an empty pass.
-Cleanup precedes the public custody decision. The owner-leading [erasure probe](erasure-probe.sql) keeps both
-stores pending while the foreign-key root remains. A missed appointment delays physical removal.
+identity, installation, lost title evidence, change reset, withdrawal or erasure invalidates the order.
+The [worker](collection-title-index.ts) and locked [Collection cleanup](collection-retention.ts) can both
+[drain](collection-title-drain.sql) the first 64 remaining `collection_title_key` rows, then the first 64
+`collection_title_interest` records per page, then the `collection_title_index` parent. A drain cannot be
+reawakened. Cleanup precedes the public custody decision. The owner-leading [erasure probe](erasure-probe.sql)
+keeps all three stores pending until the foreign-key root disappears. A missed appointment delays removal.
+
+The [shared publication](collection-title-publication.ts) retains one structural epoch, lineage and covered
+position in `collection_title_publication`. A partial fan-out holds a single catalogue Subject, its stamp,
+original ceiling and random build cursor. It stores no title, account, Collection locator or reader input.
+Exhaustion or replacement clears the cursor. An empty directory permits conditional deletion of the singleton.
+No publisher row pins its last build.
 
 [Curated turnover](native-source-custody.md#native-capture-retirement) may detach an old
 public working scope from the active index. Its full primary key, identity, frontier, committed revision and
