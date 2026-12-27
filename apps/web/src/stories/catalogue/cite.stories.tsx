@@ -3,11 +3,14 @@ import { citationFinder } from '../../features/catalogue/cite/find';
 import { projectSource } from '../../features/catalogue/cite/source';
 import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
 import { literaryDirection } from '../../features/catalogue/literary-reader/examples';
+import { prepareBookShowcase } from '../../kernel/fake/book-showcase';
 import { musicSubjects } from '../../kernel/fake/music-showcase';
 import { bookEditions, bookShowcaseDefinitions, bookSubjectRead } from '../../kernel/fixtures/book-showcase';
 import { getLocale } from '../../paraglide/runtime.js';
 import { defaultReader } from '../../subject/reader';
 import type { Related } from '../../subject/types';
+import { PageStory } from '../page';
+import { musicLookup } from '../support/subject-lookup';
 
 function WriterStory({ start }: { start?: 'edition' | 'missing' }) {
   const locale = getLocale();
@@ -82,3 +85,27 @@ type Story = StoryObj<typeof meta>;
 export const Writer: Story = {};
 export const Returning: Story = { args: { start: 'edition' } };
 export const Missing: Story = { args: { start: 'missing' } };
+
+export const PublicEntries: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      audienceFixture="music"
+      ratingsFixture="subject-ratings-global"
+      path={`/${getLocale()}/cite`}
+      prepareFixture={musicLookup}
+    />
+  ),
+};
+const sameNameEditions = () => prepareBookShowcase('isbn-comparison');
+export const PublicEditions: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      audienceFixture="book"
+      ratingsFixture="book-showcase-ratings"
+      path={`/${getLocale()}/cite`}
+      prepareFixture={sameNameEditions}
+    />
+  ),
+};

@@ -56,6 +56,8 @@ export interface EntityPickerProps {
   name?: string | undefined;
   required?: boolean | undefined;
   errorId?: string | undefined;
+  /** Explain a locally rejected query when search resolves no items. Failed requests keep their retry action. */
+  validationMessage?: string | undefined;
   /** Configures an optional query action. Omit its query until a suggestion is available. */
   suggestedSearch?: { query?: string | undefined; label: string };
   /** Keep suggestions in the form's normal flow when a popup would obscure nearby controls. */
@@ -192,6 +194,7 @@ export function EntityPicker({
   name,
   required,
   errorId,
+  validationMessage,
   suggestedSearch,
   inlineResults = false,
   multiple = false,
@@ -209,6 +212,7 @@ export function EntityPicker({
   const selectedKey = selectionKey(selected);
   const selectedTitle = selected[0]?.title ?? '';
   const detailId = useId();
+  const statusId = useId();
   const [choice, setChoice] = useState<EntityPickerDistinction | null>(null);
   const isDisabled = !!disabled;
   const [open, setOpen] = useState(false);
@@ -374,6 +378,7 @@ export function EntityPicker({
   const resultRatio = sharedRatio(currentResults.items);
   const selectedRatio = sharedRatio(selected);
   const busy = currentResults.phase === 'searching';
+  const invalid = currentResults.phase === 'done' && !currentResults.items.length && !!validationMessage;
   const status =
     currentResults.phase === 'idle'
       ? t.hint
@@ -382,7 +387,7 @@ export function EntityPicker({
         : busy
           ? t.searching
           : currentResults.items.length === 0
-            ? t.empty.replace('{query}', currentResults.query)
+            ? validationMessage || t.empty.replace('{query}', currentResults.query)
             : null;
   const suggestedQuery = suggestedSearch?.query?.trim();
   const Results = inlineResults ? 'div' : ComboboxContent;
@@ -508,8 +513,10 @@ export function EntityPicker({
           ref={inputRef}
           id={inputId}
           aria-label={label}
-          aria-invalid={!!errorId || undefined}
-          aria-describedby={[selectedChoice && detailId, errorId].filter(Boolean).join(' ') || undefined}
+          aria-invalid={!!errorId || invalid || undefined}
+          aria-describedby={
+            [selectedChoice && detailId, errorId, invalid && statusId].filter(Boolean).join(' ') || undefined
+          }
           placeholder={placeholder}
           disabled={isDisabled}
           showTrigger={false}
@@ -553,7 +560,7 @@ export function EntityPicker({
             )}
           >
             {busy ? <Spinner role="presentation" aria-hidden="true" aria-label={undefined} /> : null}
-            <span role="status" className="min-w-0">
+            <span id={statusId} role="status" className="min-w-0">
               {status}
             </span>
             {currentResults.phase === 'failed' && !isDisabled ? (

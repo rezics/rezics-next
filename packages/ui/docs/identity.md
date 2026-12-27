@@ -102,7 +102,10 @@ characters. Copy and exact inspection preserve the full original value, includin
   keep the committed object visible beside the query and provide a way to replace or remove it. Dismissing
   the search returns to that title. In multiple mode, the remove buttons return to the Tab order when the
   results popup closes.
-- An empty answer says nothing matches the text. A failed search says so in words and offers Try again. While a search is running the earlier results stay but cannot be chosen.
+- For a query that needs correction, resolve an empty list and supply a localized `validationMessage`.
+  Clear it when the query changes. The input is marked invalid and describes the correction. An ordinary
+  empty list reports no matches. A failed request still offers Try again. While a search is running the
+  earlier results stay but cannot be chosen.
 - Long result and selected titles wrap to at most two lines; type metadata clips to one line. Status text wraps,
   the popup fits the available viewport, and selected rows reserve space for their remove control. A disabled
   picker disables both its native input and removal. Display only admitted results and IDs.

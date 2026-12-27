@@ -89,16 +89,30 @@ Return here to check again after editing. **Reviewed this visit** is a reversibl
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
 
+## Finding a public entry
+
+[Cite](cite/find.ts) and [Compare](subject-comparison/lookup.ts) use one [input parser](entry-lookup.ts)
+before asking for suggestions. It accepts exact Subject IDs and local or canonical REZICS overview links
+with no scope or a single explicit Global Context. Only the ID reaches the anonymous page reader. Reject
+foreign, malformed and scoped links locally. A rejected reference never becomes a title query.
+Explain the correction through the [picker](../../../../../packages/ui/docs/identity.md#entity-picker).
+A failed request keeps its retry action.
+
+A name uses up to 64 code points and returns up to eight suggestions. Cite keeps the
+[Subject picker](../../subject/choice-search.ts) and its Edition or Recording filter. Compare keeps
+[Header Search](../../search/header-search/subject-lookup.ts) and its public summaries. Each choice
+still needs a current anonymous reading of the selected ID.
+
+The [Catalogue ISBN reader](../../books/catalogue/isbn-intake.ts) normalizes a checked number before
+lookup. Keep the format, language and ISBN alongside each disclosed edition. Incomplete coverage
+leaves a warning on multiple choices and cannot establish a sole match or an empty result. Cite skips
+ISBN reads in Recording mode. One result still requires a deliberate choice. Never prefetch every match.
+
 ## Comparing two entries
 
 The [Compare page](subject-comparison/page.tsx) opens at `/catalogue/compare` with two empty
 [choices](subject-comparison/setup.tsx). Each uses the shared EntityPicker and the same
-[lookup](subject-comparison/lookup.ts) as the page’s replacement dialog. A name uses the
-[public Header Search reader](../../search/header-search/subject-lookup.ts) for up to eight
-suggestions. Parse an exact ID or unscoped Subject link locally. Only its ID reaches the
-anonymous page reader. A recognized ISBN uses the [Catalogue parser](../../books/catalogue/isbn-intake.ts)
-and public Edition lookup. Keep incomplete coverage explicit even on an empty response.
-One result still requires a deliberate choice. Never prefetch every matching entry.
+[lookup](subject-comparison/lookup.ts) as the page’s replacement dialog.
 
 A selected ID opens one anonymous preview with up to four visible fields. Keep short identifiers
 through confirmation for indistinguishable names. A direct `left` or `right` alone opens the same

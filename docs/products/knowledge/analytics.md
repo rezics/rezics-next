@@ -34,8 +34,9 @@ translations without a digital copy, or check two labs’ scores without running
 ## Compare two entries
 
 Open **Compare entries** at `/catalogue/compare`. In each field, type a name, paste a public
-REZICS entry link or enter an exact ID. For an edition you can also use its ISBN. Pick a
-result on each side. If one entry was already supplied, check its preview first.
+REZICS entry link or enter an exact ID. Use a plain Global entry link without filters.
+For an edition you can also use its ISBN. Pick a result on each side. If one entry was
+already supplied, check its preview first.
 
 A title or ISBN can lead to several records. Check the short ID, format, date and publisher
 in the previews. **Change** lets you correct either choice before comparing. An incomplete

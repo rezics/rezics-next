@@ -1,5 +1,3 @@
-import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { catalogueIsbn } from '../../../books/catalogue/isbn-intake';
 import { readBookIsbn } from '../../../books/catalogue/server';
 import { readWithin } from '../../../kernel/read-deadline';
 import { coverOf, coverSubject } from '../../../media/summary';
@@ -8,18 +6,12 @@ import { lookupEntries } from '../../../search/header-search/subject-lookup';
 import { readHeaderSuggestions } from '../../../search/header-search/suggestions';
 import { hitYear, localizedLabel } from '../../../search/results';
 import { searchReadTimeout } from '../../../search/search-read-timeout';
-import { validSuggestionText } from '../../../search/typeahead';
 import { csrfHeaders } from '../../../session/browser-state';
-import { pollSubjectLookup } from '../../../threads/community-poll-subject';
-import { siteLink } from '../../../threads/post-link';
-import { subjectId, type ComparisonRecord } from './model';
+import { entryInput, editionChoices, type EntryChoice, type EntryMatches } from '../entry-lookup';
+import type { ComparisonRecord } from './model';
 import { loadComparisonEntry } from './query';
 
-export type Match = EntityPickerSubject & { record?: ComparisonRecord };
-
-export type Matches =
-  | { kind: 'invalid' | 'failed' | 'unavailable' | 'limit' }
-  | { kind: 'ready'; items: Match[]; incomplete?: boolean };
+export type Match = EntryChoice & { record?: ComparisonRecord };
 
 export function readEntry(id: string, locale: string, signal: AbortSignal) {
   return readWithin(
@@ -29,16 +21,13 @@ export function readEntry(id: string, locale: string, signal: AbortSignal) {
   );
 }
 
-/** Keep the public prefix lookup separate from exact identities. A pasted address never becomes a public title query. */
-export async function findEntries(text: string, locale: string, signal: AbortSignal): Promise<Matches> {
-  const query = text.trim();
-  if (!query || query.length > 2048 || !query.isWellFormed()) return { kind: 'invalid' };
-  const exact = pollSubjectLookup(query, location.origin);
-  if (exact.kind === 'exact') {
-    const link = siteLink(query, location.origin);
-    if (link && (link.search.size || link.hash || link.parts.length > 3)) return { kind: 'invalid' };
-    const record = await readEntry(exact.subjectId, locale, signal);
-    if (!record || record.id !== exact.subjectId) return { kind: 'unavailable' };
+export async function findEntries(text: string, locale: string, signal: AbortSignal): Promise<EntryMatches<Match>> {
+  signal.throwIfAborted();
+  const input = entryInput(text);
+  if (input.kind === 'isbn') return editionChoices(input.isbn, locale, readBookIsbn, signal);
+  if (input.kind === 'exact') {
+    const record = await readEntry(input.id, locale, signal);
+    if (!record || record.id !== input.id) return { kind: 'unavailable' };
     return {
       kind: 'ready',
       items: [
@@ -53,31 +42,9 @@ export async function findEntries(text: string, locale: string, signal: AbortSig
       ],
     };
   }
-  const isbn = catalogueIsbn(query);
-  if (isbn) {
-    const page = await readWithin((signal) => readBookIsbn(isbn, locale, signal), signal, searchReadTimeout);
-    if (page.state !== 'ready') return { kind: 'failed' };
-    const items = page.editions.map(({ id, label }) => ({
-      id,
-      title: label || m.subject_value_unlabelled({}, { locale: locale as never }),
-      types: ['bf:Instance'],
-      typeLabel: '',
-      cover: null,
-    }));
-    if (items.some(({ id }) => !subjectId.test(id)) || new Set(items.map(({ id }) => id)).size !== items.length)
-      return { kind: 'failed' };
-    return { kind: 'ready', items, incomplete: !page.complete };
-  }
-  if (
-    exact.kind === 'invalid' ||
-    isbn === null ||
-    /^\d{9}[\dX]$/i.test(query.replace(/[\s-]/g, '')) ||
-    /^[a-f\d]{8}-[a-f\d]{4}-/i.test(query)
-  )
-    return { kind: 'invalid' };
-  if (!validSuggestionText(query)) return { kind: 'limit' };
+  if (input.kind !== 'name') return input;
   const result = await readWithin(
-    (signal) => readHeaderSuggestions(lookupEntries, query, locale, signal),
+    (signal) => readHeaderSuggestions(lookupEntries, input.text, locale, signal),
     signal,
     searchReadTimeout,
   );
