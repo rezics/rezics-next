@@ -120,6 +120,8 @@ preview in that position. Omitted fields can be filled in, invalid links get a f
 equal IDs require an explicit change. Picker drafts and previews live only within the active visit.
 Suspension retires previews and returning checks each selected ID again. The final **Compare entries**
 action always reads both records afresh. Only an admitted pair may publish a link.
+Choose **Compare** in the header to start a new comparison. Invalid or unavailable pairs also
+offer a new comparison beside the recovery action.
 
 **Compare with another entry** opens on an ordinary Subject overview. Pick an entry by name,
 site link or exact ID. Both [page reads](subject-comparison/query.ts) must still return the selected

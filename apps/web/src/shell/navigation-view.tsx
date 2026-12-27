@@ -86,7 +86,7 @@ export const defaultNavigation = createNavigation([
     order: 23,
     href: '/atlases',
     icon: MapPinned,
-    label: ({ locale }) => m.atlas_gallery_title({}, { locale }),
+    label: ({ locale }) => productName('worlds', locale),
   },
   {
     id: 'atlas.create',
@@ -191,7 +191,7 @@ export const defaultNavigation = createNavigation([
     group: 'personal',
     order: 16,
     href: '/studio',
-    label: ({ locale }) => m.studio_title({}, { locale }),
+    label: ({ locale }) => productName('studio', locale),
     icon: FilePenLine,
     signedIn: true,
     match: 'prefix',

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -18,8 +18,10 @@ export function FinderField({
   locale,
   find,
   choose,
+  action,
 }: {
   locale: Locale;
+  action?: ReactNode;
   find: Finder;
   choose: (id: string, isbn?: string) => void;
 }) {
@@ -29,9 +31,12 @@ export function FinderField({
   const [feedback, setFeedback] = useState<EntryFeedback>();
   return (
     <div className="grid min-w-0 gap-3">
-      <h2 className="text-xl font-semibold tracking-tight">
-        <label htmlFor={id}>{m.cite_find({}, o)}</label>
-      </h2>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold tracking-tight">
+          <label htmlFor={id}>{m.cite_find({}, o)}</label>
+        </h2>
+        {action}
+      </div>
       <div className="flex flex-wrap gap-1">
         {(['all', 'bf:Instance', 'schema:MusicRecording'] as const).map((kind) => (
           <Button

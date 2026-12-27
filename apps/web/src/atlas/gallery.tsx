@@ -13,7 +13,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { ResourceIdentifier } from '../resource-identifier';
-import { PageHeading } from '../shell/page-heading';
+import { PageHeading, ProductHeading } from '../shell/page-heading';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref, useAtlasList, useAtlasSession } from './api';
@@ -292,8 +292,35 @@ export function GalleryContent({
     scopes.push({ label: m.atlas_gallery_realm(), destination: { scope: 'realm', realmId: query.realmId } });
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <PageHeading>{query.realmId ? m.atlas_gallery_realm() : m.atlas_world_title()}</PageHeading>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        {query.realmId ? (
+          <PageHeading className="w-full">{m.atlas_gallery_realm()}</PageHeading>
+        ) : (
+          <ProductHeading product="worlds" />
+        )}
+        <nav aria-label={m.atlas_gallery_title()} className="flex flex-wrap items-center gap-x-1 gap-y-1">
+          {scopes.map(({ label, destination }) => (
+            <a
+              key={destination.scope}
+              aria-current={scope === destination.scope ? 'page' : undefined}
+              href={atlasListHref(destination)}
+              className={buttonVariants({
+                variant: scope === destination.scope ? 'secondary' : 'ghost',
+                className: control,
+              })}
+            >
+              {label}
+            </a>
+          ))}
+          {!signedOut ? (
+            <a
+              className={buttonVariants({ variant: 'ghost', className: control })}
+              href={localizeHref('/library/exploration')}
+            >
+              {m.atlas_entry_exploration()}
+            </a>
+          ) : null}
+        </nav>
         {canCreate ? (
           <a
             className={buttonVariants({ className: control })}
@@ -311,29 +338,6 @@ export function GalleryContent({
           </a>
         ) : null}
       </header>
-      <nav aria-label={m.atlas_gallery_title()} className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        {scopes.map(({ label, destination }) => (
-          <a
-            key={destination.scope}
-            aria-current={scope === destination.scope ? 'page' : undefined}
-            href={atlasListHref(destination)}
-            className={buttonVariants({
-              variant: scope === destination.scope ? 'secondary' : 'ghost',
-              className: control,
-            })}
-          >
-            {label}
-          </a>
-        ))}
-        {!signedOut ? (
-          <a
-            className={buttonVariants({ variant: 'ghost', className: control })}
-            href={localizeHref('/library/exploration')}
-          >
-            {m.atlas_entry_exploration()}
-          </a>
-        ) : null}
-      </nav>
       {needsLogin ? (
         <p role="status">{m.atlas_gallery_login()}</p>
       ) : (

@@ -31,6 +31,13 @@ Use `ShellPathLink` for these exits so the router can apply departure guards and
 Start links carry no document, selection or query. The directory restores focus to the chosen link on Back.
 Use `productName`, `productPaths` and [productIcons](product-icons.ts) for the same labels, links and marks elsewhere.
 
+Use [productHead](head.ts) with the existing head context and the start route’s metadata options.
+It uses the same name for the browser tab and link previews. Keep authored titles, descriptions and
+disclosure checks on record routes. Preserve a visible [PageHeading](page-heading.tsx) for a section,
+current document or recovery action. When the only heading would repeat the app bar, use
+`<ProductHeading product="rank" />` in main. It keeps the localized heading available to screen readers
+and displays it when the page renders outside the matching shell.
+
 Product pages give the rail and phone drawer to admitted route navigation only. The page owns its main action.
 The header keeps search and account access, including Inbox for members. The account menu holds admitted
 Messages and guest Sign up. A scoped list keeps its editable field below the first row on phones. Product
@@ -64,7 +71,7 @@ use the ordinary route retry with its existing session, deadline and refusal che
 ## Global sidebar
 
 The desktop rail and phone drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
-More and the reader’s sections. More includes public Collection discovery, admitted Templates, Atlases,
+More and the reader’s sections. More includes Lists, admitted Templates, Worlds,
 [Benchmarks](../benchmarks/README.md) and the encyclopedia. Primary contributions default to More so
 visitors can reach them without an account. Search stays in the header. Create and Inbox use the header
 or the phone tabs.
@@ -226,7 +233,8 @@ the declaration, so drawer and collapse changes cannot discard an editor draft. 
 router Links for selection, with their existing blocked-departure behavior. Menu owns dismissal and opener focus
 return, including physical DOM capture for links rendered through a portal.
 
-Use `WorkspaceSectionButton` for a phone section selector inside an admitted workspace. It opens the same
+Use `WorkspaceSectionButton` when a phone needs a local selector, such as a manuscript outline.
+The product header already opens ordinary workspace sections. The selector opens the same
 navigation Menu as the header. Escape and Done return focus to the actual opener if the visit remains current.
 A selection moves focus to its destination. Keep the editor outside the panel and keep the section title in
 the main page hierarchy even while the selector is visible.

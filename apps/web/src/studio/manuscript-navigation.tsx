@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
+import { productName } from '../shell/product-navigation';
 import { ShellPathLink } from '../shell/path-link';
 import { bookTocRows, chapterNumbers, manuscriptBookLink, manuscriptPlacementLink } from './book-toc';
 import type { BookStructure } from './contract';
@@ -63,7 +64,7 @@ export function ManuscriptNavigation({
   const { bookHref, locale } = book;
   const copy = manuscriptCopy[locale];
   return (
-    <ShellContextNavigation workspace label={m.studio_title({}, { locale })}>
+    <ShellContextNavigation workspace label={productName('studio', locale)}>
       <ManuscriptBookHome {...book} />
       <nav className="grid min-w-0 gap-0.5" aria-label={copy.manuscript}>
         <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref)}>

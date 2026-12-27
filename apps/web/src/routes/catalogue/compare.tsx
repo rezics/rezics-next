@@ -1,7 +1,8 @@
 import { createFileRoute, notFound, useRouterState } from '@tanstack/react-router';
 import { ComparisonPage, comparisonSearch, InvalidComparison } from '../../features/catalogue/subject-comparison/page';
 import { preparePrivatePage } from '../../kernel/client';
-import { m } from '../../paraglide/messages.js';
+import { productHead } from '../../shell/head';
+import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 
 export const Route = createFileRoute('/catalogue/compare')({
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/catalogue/compare')({
     if (search.left === '' || search.right === '') throw notFound();
   },
   notFoundComponent: () => <InvalidComparison locale={getLocale()} />,
-  head: () => ({ meta: [{ title: m.subject_compare_title() }, { name: 'robots', content: 'noindex,nofollow' }] }),
+  head: ({ match }) => productHead('compare', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
   component: CompareRoute,
 });
 

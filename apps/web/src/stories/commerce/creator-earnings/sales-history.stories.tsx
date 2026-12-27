@@ -5,6 +5,7 @@ import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { CreatorSalesPage } from '../../../checkout/creator-sales-page';
 import { creatorSaleFixture, creatorSalesStoryPage, type CreatorSalesStory } from '../../../kernel/fake/creator-sales';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { productName } from '../../../shell/product-navigation';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory, pageReady } from '../../page';
@@ -56,7 +57,10 @@ async function checkWorkspace(canvasElement: HTMLElement, selling: boolean) {
   const body = within(document.body);
   const region = await body.findByRole('region', { name: m.creator_sales_navigation() });
   const links = within(region);
-  await expect(links.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
+  await expect(links.getByRole('link', { name: productName('studio', getLocale()) })).toHaveAttribute(
+    'href',
+    `/${getLocale()}/studio`,
+  );
   await expect(links.getByRole('link', { name: m.creator_sales_heading() })).toHaveAttribute('aria-current', 'page');
   for (const name of [m.creator_offers_heading(), m.statements_heading()]) {
     if (selling) await expect(links.getByRole('link', { name })).toBeVisible();

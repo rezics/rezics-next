@@ -1,4 +1,6 @@
-import { BookOpenText, Compass, Download, Flag, FolderPlus, Image, Import, ListChecks, Star } from 'lucide-react';
+import { BookOpenText, Download, Flag, FolderPlus, Image, Import, ListChecks, Star } from 'lucide-react';
+import { productName } from '../shell/product-navigation';
+import { productIcons } from '../shell/product-icons';
 import type { NavigationContribution } from '../shell/navigation';
 import { m } from '../paraglide/messages.js';
 
@@ -32,8 +34,8 @@ export const libraryNavigation: readonly NavigationContribution[] = [
     group: 'primary',
     order: 20,
     href: '/collections',
-    label: ({ locale }) => m.collection_discovery_nav({}, { locale }),
-    icon: Compass,
+    label: ({ locale }) => productName('lists', locale),
+    icon: productIcons.lists,
   },
   {
     id: 'library.private-diary',

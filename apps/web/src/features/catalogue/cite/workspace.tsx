@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { FolderOpen, Quote } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import { normalizeBookIsbn } from '../../../books/catalogue/isbn-intake';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import { browserPublicOrigin } from '../../../shell/origin';
-import { PageHeading } from '../../../shell/page-heading';
+import { ProductHeading } from '../../../shell/page-heading';
+import { productName } from '../../../shell/product-navigation';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
 import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft } from './editor';
@@ -19,13 +20,11 @@ type Task = 'checking' | 'reading' | 'opening';
 type Focus = 'search' | 'location' | 'list' | 'output';
 
 export function CiteWorkspace({
-  product,
   locale,
   find,
   read,
   initial,
 }: {
-  product: string;
   locale: Locale;
   find: Finder;
   read: ReadSource;
@@ -164,7 +163,8 @@ export function CiteWorkspace({
         setFocus('output');
       } else setFocus('list');
     } catch {
-      if (!signal.aborted) setNotice(input ? m.cite_invalid_file({ product }, o) : m.cite_unavailable({}, o));
+      if (!signal.aborted)
+        setNotice(input ? m.cite_invalid_file({ product: productName('cite', locale) }, o) : m.cite_unavailable({}, o));
     } finally {
       if (!signal.aborted) setTask(undefined);
     }
@@ -192,36 +192,25 @@ export function CiteWorkspace({
     <article
       className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated ? 'max-w-6xl' : 'max-w-2xl'}`}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-        <PageHeading className="flex items-center gap-3">
-          <Quote className="size-7 fill-current" aria-hidden />
-          {product}
-        </PageHeading>
-        {!rows.length && !active && (
-          <>
-            <input
-              type="file"
-              ref={file}
-              hidden
-              accept=".json,application/json"
-              onChange={(event) => {
-                const selected = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (selected) void recheck('restore', selected);
-              }}
-            />
-            <Button type="button" variant="outline" className="ui-control" onClick={() => file.current?.click()}>
-              <FolderOpen aria-hidden />
-              {m.cite_open({}, o)}
-            </Button>
-          </>
-        )}
-        {populated && (
-          <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => setFocus('list')}>
-            {m.cite_bibliography({}, o)} ({rows.length})
-          </Button>
-        )}
-      </header>
+      <ProductHeading product="cite" locale={locale} />
+      {!rows.length && !active && (
+        <input
+          type="file"
+          ref={file}
+          hidden
+          accept=".json,application/json"
+          onChange={(event) => {
+            const selected = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (selected) void recheck('restore', selected);
+          }}
+        />
+      )}
+      {populated && (
+        <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => setFocus('list')}>
+          {m.cite_bibliography({}, o)} ({rows.length})
+        </Button>
+      )}
       <div
         className={`grid min-w-0 items-start gap-8 ${populated ? 'lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10' : ''}`}
       >
@@ -292,6 +281,20 @@ export function CiteWorkspace({
               <FinderField
                 locale={locale}
                 find={find}
+                action={
+                  !rows.length &&
+                  !active && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      onClick={() => file.current?.click()}
+                    >
+                      <FolderOpen aria-hidden />
+                      {m.cite_open({}, o)}
+                    </Button>
+                  )
+                }
                 choose={(id, isbn) => void inspect(id, draft?.position ?? null, draft?.location ?? '', isbn)}
               />
               {!populated && (
