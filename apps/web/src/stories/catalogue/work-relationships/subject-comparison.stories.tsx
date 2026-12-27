@@ -377,11 +377,11 @@ function observeVisit(context: PageStoryContext) {
   };
 }
 
-function editionContents(prepare: () => () => void) {
+function editionContents(prepare: () => () => void, visitor: 'Signed Out' | 'Signed In' = 'Signed Out') {
   prepareLongSerial();
   return (
     <PageStory
-      visitor="Signed Out"
+      visitor={visitor}
       onReady={observeVisit}
       prepareFixture={prepare}
       audienceFixture="classic"
@@ -407,6 +407,11 @@ function interruptedContents() {
 export const EditionContents: Story = {
   name: 'Translations · selected and expanded editions',
   render: () => editionContents(prepareClassicBookFixture),
+};
+
+export const ChapterSelection: Story = {
+  name: 'Translations · compare one chapter with both entries numbered 3 as a member',
+  render: () => editionContents(prepareClassicBookFixture, 'Signed In'),
 };
 
 export const InterruptedEdition: Story = {
