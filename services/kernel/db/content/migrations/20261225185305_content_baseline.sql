@@ -2365,6 +2365,56 @@ CREATE TABLE content.creator_edition (
     CONSTRAINT creator_edition_pkey PRIMARY KEY (route, creator_account_id, edition_id)
 );
 
+-- Realm-home identities only. Related pairs are ordered, duplicates point to the canonical Thread.
+CREATE TABLE content.discussion_link (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    duplicate boolean NOT NULL,
+    link_id uuid NOT NULL,
+    PRIMARY KEY (route, realm_id, source_id, target_id),
+    CHECK (route = get_byte(uuid_send(realm_id), 10) * 256 + get_byte(uuid_send(realm_id), 11)),
+    CHECK (route = get_byte(uuid_send(link_id), 10) * 256 + get_byte(uuid_send(link_id), 11)),
+    CHECK (source_id <> target_id AND (duplicate OR source_id < target_id))
+);
+CREATE UNIQUE INDEX discussion_link_pair ON content.discussion_link
+    (route, realm_id, (LEAST(source_id, target_id)), (GREATEST(source_id, target_id)));
+CREATE UNIQUE INDEX discussion_link_canonical ON content.discussion_link
+    (route, realm_id, source_id) WHERE duplicate;
+CREATE INDEX discussion_link_reverse ON content.discussion_link
+    (route, realm_id, target_id, source_id);
+CREATE INDEX discussion_link_duplicates ON content.discussion_link
+    (route, realm_id, target_id) WHERE duplicate;
+
+-- An existing candidate can move across a saved seek even when this reader
+-- cannot see the reply. Keep one witness per source, independent of list size.
+CREATE TABLE content.discussion_order_generation (
+    route integer NOT NULL,
+    owner_kind text NOT NULL CHECK (owner_kind IN ('board', 'subject')),
+    owner_id uuid NOT NULL,
+    generation uuid NOT NULL DEFAULT gen_random_uuid(),
+    CHECK (route = get_byte(uuid_send(owner_id), 10) * 256 + get_byte(uuid_send(owner_id), 11)),
+    PRIMARY KEY (route, owner_kind, owner_id)
+);
+
+CREATE FUNCTION content.record_discussion_order_move() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    source_id uuid;
+BEGIN
+    IF TG_ARGV[0] = 'board' THEN
+        source_id := NEW.board_id;
+    ELSE
+        source_id := NEW.subject_id;
+    END IF;
+    INSERT INTO content.discussion_order_generation (route, owner_kind, owner_id)
+    VALUES (NEW.route, TG_ARGV[0], source_id)
+    ON CONFLICT (route, owner_kind, owner_id) DO UPDATE SET generation = EXCLUDED.generation;
+    RETURN NULL;
+END;
+$$;
+
 CREATE TABLE content.discussion_view (
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -4128,6 +4178,8 @@ CREATE TABLE content.post (
     draft_locator_pending boolean DEFAULT true NOT NULL,
     hosted_locator_pending boolean,
     takedown_revision bigint,
+    -- Direct replies use created_at. Drafts enter the order on first publication.
+    published_from_draft_at timestamp with time zone CHECK (isfinite(published_from_draft_at)),
     CONSTRAINT post_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT post_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
     CONSTRAINT post_check1 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -5803,6 +5855,16 @@ CREATE INDEX publication_frequency_window_expiry_idx ON content.publication_freq
 
 CREATE INDEX publication_frequency_window_route_expiry_idx ON content.publication_frequency_window (route, expires_at);
 
+CREATE INDEX discussion_reply_activity_idx ON content.post
+  (route, thread_id, (COALESCE(published_from_draft_at, created_at)) DESC, post_id DESC)
+  WHERE availability='available' AND visibility IN ('published','protected');
+CREATE INDEX board_discussion_activity_idx ON content.publication_policy_thread
+  (route, board_id, last_activity_at DESC, thread_id DESC) WHERE published_at IS NOT NULL;
+CREATE INDEX subject_discussion_activity_idx ON content.subject_thread
+  (route, subject_id, kind, question, last_activity_at DESC, thread_id DESC) WHERE published_at IS NOT NULL;
+CREATE INDEX subject_place_activity_idx ON content.subject_thread
+  (route, subject_id, place_id, kind, last_activity_at DESC, thread_id DESC) WHERE published_at IS NOT NULL;
+
 CREATE INDEX publication_policy_community_feed_idx ON content.publication_policy_thread (route, board_id, published_at DESC, thread_id DESC) WHERE ((published_at IS NOT NULL) AND (NOT question));
 
 CREATE INDEX reaction_liked_subject ON content.reaction (route, actor_account_id, target_id) WHERE ((target_kind = 'subject'::text) AND (kind = ANY (ARRAY['like'::text, 'love'::text])));
@@ -5939,6 +6001,17 @@ CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy
 
 CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER board_discussion_order_move
+AFTER UPDATE OF last_activity_at ON content.publication_policy_thread
+FOR EACH ROW WHEN (OLD.published_at IS NOT NULL AND NEW.last_activity_at IS DISTINCT FROM OLD.last_activity_at)
+EXECUTE FUNCTION content.record_discussion_order_move('board');
+
+CREATE TRIGGER subject_discussion_order_move
+AFTER UPDATE OF last_activity_at ON content.subject_thread
+FOR EACH ROW WHEN (OLD.kind = 'discussion' AND OLD.published_at IS NOT NULL
+                   AND NEW.last_activity_at IS DISTINCT FROM OLD.last_activity_at)
+EXECUTE FUNCTION content.record_discussion_order_move('subject');
 
 CREATE TRIGGER realm_subject_thread_source AFTER INSERT OR DELETE OR UPDATE OF visibility, availability, published_at ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
