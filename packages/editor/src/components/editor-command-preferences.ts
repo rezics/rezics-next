@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { editorShortcutIssue, type ResolvedEditorPreferences } from '../preferences.ts';
+import { editorShortcutIssue, type ResolvedEditorPreferences } from '@rezics/editor/preferences';
 
 // Install only on opted-in surfaces. Explicit assignments (including disabled keys)
 // and a writer's existing use of either chord always take precedence.
