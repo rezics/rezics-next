@@ -24,6 +24,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.apache.lucene.index.FilterDirectoryReader;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.StandardDirectoryReader;
+import org.opensearch.action.ActionRunnable;
 import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchType;
@@ -65,6 +66,7 @@ import org.opensearch.rest.RestChannel;
 import org.opensearch.rest.RestController;
 import org.opensearch.rest.RestHandler;
 import org.opensearch.rest.RestRequest;
+import org.opensearch.rest.action.RestActionListener;
 import org.opensearch.rest.action.RestStatusToXContentListener;
 import org.opensearch.script.ScriptService;
 import org.opensearch.search.builder.SearchSourceBuilder;
@@ -282,7 +284,60 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     ) {
         var boundPit = new BoundBookPit(writeables);
         if (!enabled) return List.of(boundPit, discoveryPit);
-        return List.of(boundPit, discoveryPit, new Control(), new Rank(), new Winners());
+        return List.of(boundPit, discoveryPit, new Control(), new Rank(), new Winners(), new LiteralStep());
+    }
+
+    /** Signed worker operation only. A Discovery grant cannot be used to read Subject postings. */
+    private final class LiteralStep extends BaseRestHandler {
+        private static final String PURPOSE = "subject_literal_step";
+        private final SubjectLiteralStep.Admission admission = new SubjectLiteralStep.Admission();
+
+        @Override public String getName() { return PURPOSE; }
+        @Override public List<Route> routes() {
+            return List.of(new Route(RestRequest.Method.GET, PATH + "/" + PURPOSE),
+                new Route(RestRequest.Method.POST, PATH + "/" + PURPOSE));
+        }
+
+        @Override
+        protected RestChannelConsumer prepareRequest(RestRequest request, NodeClient client) throws IOException {
+            if (request.method() == RestRequest.Method.GET) return channel -> json(channel, Map.of("boot", boot));
+            var verified = envelope(request, PURPOSE);
+            var claims = verified.fields();
+            requireKeys(claims, "boot", "index", "index_uuid", "pit_id", "binding", "literal", "type",
+                "after", "limit", "attempt", "expires");
+            var step = new SubjectLiteralStep(label(claims, "index"), label(claims, "index_uuid"),
+                label(claims, "pit_id", 4096), label(claims, "binding"), label(claims, "literal", 4096),
+                label(claims, "type"), bounded(claims, "after", -1, Integer.MAX_VALUE - 1),
+                bounded(claims, "limit", 1, 100), canonicalUuid(claims.get("attempt")), positive(claims, "expires"));
+            var requestDigest = HEX.formatHex(digest(verified.claims()));
+            return channel -> {
+                var listener = new RestActionListener<Optional<SubjectLiteralStep.Page>>(channel) {
+                    @Override public void processResponse(Optional<SubjectLiteralStep.Page> result) throws IOException {
+                        step.checkTime();
+                        if (result.isEmpty()) {
+                            sendRankRefusal(channel, requestDigest, "subject_literal_unsupported", RestStatus.CONFLICT);
+                            return;
+                        }
+                        var page = result.get();
+                        try (var body = JsonXContent.contentBuilder()) {
+                            body.startObject().field("request", requestDigest)
+                                .field("examined", page.examined()).field("next", page.next()).field("eof", page.eof())
+                                .field("hits", page.hits()).field("leaves", page.leaves()).field("steps", page.steps())
+                                .endObject();
+                            sendSigned(channel, "subject_literal_receipt", body);
+                        }
+                    }
+                };
+                client.threadPool().executor(ThreadPool.Names.SEARCH).execute(ActionRunnable.supply(listener, () -> {
+                    admission.enter(step);
+                    try {
+                        return discoveryPit.readSubject(step);
+                    } finally {
+                        admission.leave();
+                    }
+                }));
+            };
+        }
     }
 
     private static final class WinnerRead {
@@ -595,7 +650,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         try (var input = request.contentParser()) { outer = input.map(); }
         requireKeys(outer, "claims", "mac");
         String claims = label(outer, "claims", 120_000);
-        if (kind.equals("search_signed") && !StandardCharsets.UTF_8.newEncoder().canEncode(claims))
+        if ((kind.equals("search_signed") || kind.equals(LiteralStep.PURPOSE))
+                && !StandardCharsets.UTF_8.newEncoder().canEncode(claims))
             throw refuse("invalid_claims_encoding", RestStatus.BAD_REQUEST);
         byte[] provided;
         try { provided = HEX.parseHex(label(outer, "mac", 64)); }
