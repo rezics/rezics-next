@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { AccountActionDialog } from '../../session/account-action-dialog';
 import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
 import type { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
+import { isPublicationScopeId } from '../../threads/publication-scope';
 import { publicationReturnForPlace } from '../../threads/publication-return';
 import type { RealmDiscussionAccess } from '../realm-home-actions';
 import type { RealmHome } from '../realm-page-model';
@@ -33,15 +34,21 @@ export function ManagedEmpty(props: Props) {
   // A continuation can be empty on either side of a page of readable matches.
   const complete = !more && !query.cursor && page.coverage === 'current';
   const message = more
-    ? query.query ? m.board_discussion_search_sparse() : m.board_threads_page_empty()
+    ? query.query
+      ? m.board_discussion_search_sparse()
+      : m.board_threads_page_empty()
     : query.cursor
       ? m.board_discussion_search_end()
       : query.query || query.subjectId || page.fields.length
         ? m.rcm_no_matches()
-        : 'canManage' in page ? m.rcm_no_fields() : m.rcfd_empty();
+        : 'canManage' in page
+          ? m.rcm_no_fields()
+          : m.rcfd_empty();
   return (
     <>
-      {query.query ? replies.empty(message) : (
+      {query.query && query.replyStatus !== 'no-replies' ? (
+        replies.empty(message)
+      ) : (
         <p role="status" className="max-w-prose py-4 text-sm text-muted-foreground">
           {message}
         </p>
@@ -63,7 +70,8 @@ function ContextualStart({ realm, discussion, page, query, labels, locale, origi
     if (!choiceIds(query.filters).every((id) => labels.get(id)?.field.source === 'assignment')) return null;
     if ('policyRevision' in page && !initialDiscussionChoices(page, returnTo, locale).length) return null;
   }
-  if (!discussion.start) return <p className="text-sm text-muted-foreground">{m.board_start_unavailable()}</p>;
+  if (!discussion.start || (subject && !isPublicationScopeId(subject.item.id)))
+    return <p className="text-sm text-muted-foreground">{m.board_start_unavailable()}</p>;
   if (!subject && query.questionsOnly) return <DiscussionQuestionEntry placeId={placeId} returnTo={returnTo} />;
 
   const href = subject
@@ -77,14 +85,19 @@ function ContextualStart({ realm, discussion, page, query, labels, locale, origi
     event.preventDefault();
     event.stopPropagation();
   }
-  const className = 'ui-control h-auto max-w-full py-2 text-start whitespace-normal wrap-anywhere';
+  const className = 'ui-control h-auto max-w-full py-1.5 text-start whitespace-normal wrap-anywhere';
+  const variant = query.query && query.replyStatus !== 'no-replies' ? 'outline' : 'default';
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pb-4">
       {discussion.start === 'sign-in' ? (
         <AccountActionDialog
           action={{ label, target }}
           returnTo={href}
-          trigger={<Button type="button" className={className} onClickCapture={guard}>{label}</Button>}
+          trigger={
+            <Button type="button" variant={variant} className={className} onClickCapture={guard}>
+              {label}
+            </Button>
+          }
         />
       ) : (
         <a
@@ -93,7 +106,7 @@ function ContextualStart({ realm, discussion, page, query, labels, locale, origi
           onClick={guard}
           onAuxClick={guard}
           onContextMenu={guard}
-          className={buttonVariants({ className })}
+          className={buttonVariants({ className, variant })}
         >
           {label}
         </a>

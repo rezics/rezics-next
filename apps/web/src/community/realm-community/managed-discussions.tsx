@@ -569,7 +569,13 @@ function Results({
   );
 }
 
-function ManagedDiscussions({ realm, discussion, params, coverSrc, onPrivateRead }: Props & { params: URLSearchParams }) {
+function ManagedDiscussions({
+  realm,
+  discussion,
+  params,
+  coverSrc,
+  onPrivateRead,
+}: Props & { params: URLSearchParams }) {
   const { id: realmId } = realm;
   const fields = params.get('source') === 'fields';
   const address = fields ? fieldsAddress(params) : undefined;
