@@ -171,7 +171,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
 
   function tile(choice: (typeof starterOptions)[number]) {
     const name = pickText(choice.labels, locale);
-    const simple = choice.id === 'simple';
+    const writing = !!choice.writingHelp;
     const Icon = choice.icon;
     const description = starterId + '-' + choice.id;
     return (
@@ -179,17 +179,15 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         key={choice.id}
         className={cn(
           'relative flex min-w-0 w-full items-center gap-3 hover:bg-muted',
-          simple
-            ? 'rounded-xl bg-muted/60 p-4 @min-[48rem]/create-zone:flex-col @min-[48rem]/create-zone:items-start @min-[48rem]/create-zone:p-6'
-            : 'py-3 border-b border-border',
+          writing ? 'rounded-xl bg-muted/60 p-4' : 'py-3 border-b border-border',
         )}
       >
-        <Icon className={cn('size-5 shrink-0', simple && '@min-[48rem]/create-zone:size-10')} aria-hidden />
+        <Icon className="size-5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 space-y-1">
           <button
             type="button"
             value={choice.id}
-            ref={simple ? choose : undefined}
+            ref={choice.id === 'simple' ? choose : undefined}
             aria-describedby={description}
             onClick={() => changeStarter(choice.id)}
             className="block text-start font-semibold after:absolute after:inset-0 after:z-[1] after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
@@ -197,18 +195,12 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             <bdi lang={name.lang}>{name.text}</bdi>
           </button>
           <span id={description} className="block text-sm text-muted-foreground">
-            {simple
-              ? m.zones_create_simple_help({}, options)
+            {choice.writingHelp
+              ? choice.writingHelp({}, options)
               : choice.pages.map(({ route }) => pageLabel(route)).join(' · ')}
           </span>
         </span>
-        <ChevronRight
-          className={cn(
-            'size-4 shrink-0 text-muted-foreground rtl:rotate-180',
-            simple && '@min-[48rem]/create-zone:absolute @min-[48rem]/create-zone:end-6 @min-[48rem]/create-zone:top-7',
-          )}
-          aria-hidden
-        />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
       </div>
     );
   }
@@ -437,13 +429,15 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                       {m.zones_create_choose({}, options)}
                     </h2>
                     {hasAuthoredNames && <p role="status">{m.rwzonestart_resume({}, options)}</p>}
-                    <div className="grid items-start gap-5 @min-[48rem]/create-zone:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] @min-[48rem]/create-zone:gap-8">
-                      {starterOptions.filter((choice) => choice.id === 'simple').map(tile)}
+                    <div className="grid items-start gap-5 @min-[48rem]/create-zone:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @min-[48rem]/create-zone:gap-8">
+                      <div className="grid min-w-0 gap-3">
+                        {starterOptions.filter((choice) => choice.writingHelp).map(tile)}
+                      </div>
                       <div className="min-w-0 space-y-1">
                         <h3 className="font-semibold">{m.zones_create_catalogues({}, options)}</h3>
                         <p className="text-sm text-muted-foreground">{m.zones_create_starter_help({}, options)}</p>
                         <div className="grid gap-x-6 @min-[36rem]/create-zone:grid-cols-2">
-                          {starterOptions.filter((choice) => choice.id !== 'simple').map(tile)}
+                          {starterOptions.filter((choice) => !choice.writingHelp).map(tile)}
                         </div>
                       </div>
                     </div>
@@ -526,9 +520,9 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   </ul>
                 </div>
                 <FieldDescription id={`${starterId}-zone-starter-help`} className="text-sm leading-relaxed">
-                  {selectedStarter.id === 'simple'
-                    ? m.zones_create_simple_help({}, options)
-                    : m.zones_create_starter_help({}, options)}
+                  {selectedStarter.writingHelp && selectedStarter.pages.length > 1
+                    ? m.zone_guide_whole({}, options)
+                    : (selectedStarter.writingHelp ?? m.zones_create_starter_help)({}, options)}
                 </FieldDescription>
               </section>
             ) : null}
