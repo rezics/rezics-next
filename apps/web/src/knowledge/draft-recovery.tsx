@@ -253,7 +253,7 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
           {message}
         </p>
       )}
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 bg-popover py-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {clean && (
           <>
             <input
