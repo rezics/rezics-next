@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "「{label}」を入れ替える",
   "books_discovery_temporary": "今回の閲覧中のみ",
   "books_discovery_text": "「{label}」の書籍検索",
+  "books_discovery_topics_empty": "おすすめのタグやジャンルはまだありません。",
+  "books_discovery_topics_preparing": "タグとジャンルは準備中です。",
   "books_discovery_unhide": "再表示",
   "books_discovery_unpin": "「{label}」の固定を解除",
   "bulk_operation_cancel_effect": "キャンセルすると、可能な範囲で残りの処理が止まります。すでに行った変更はそのまま残ります。",

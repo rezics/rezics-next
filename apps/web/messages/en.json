@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "Replace {label}",
   "books_discovery_temporary": "Just for this visit",
   "books_discovery_text": "Book search for “{label}”",
+  "books_discovery_topics_empty": "No tags or genres to suggest yet.",
+  "books_discovery_topics_preparing": "Tags and genres aren’t ready yet.",
   "books_discovery_unhide": "Show again",
   "books_discovery_unpin": "Unpin {label}",
   "bulk_operation_cancel_effect": "Cancellation stops remaining work where possible. Changes already made stay.",

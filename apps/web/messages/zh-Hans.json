@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "更换“{label}”",
   "books_discovery_temporary": "仅本次浏览生效",
   "books_discovery_text": "图书搜索「{label}」",
+  "books_discovery_topics_empty": "暂无可推荐的标签或类型。",
+  "books_discovery_topics_preparing": "标签和类型仍在准备中。",
   "books_discovery_unhide": "重新显示",
   "books_discovery_unpin": "取消置顶「{label}」",
   "bulk_operation_cancel_effect": "取消会尽可能停止剩余工作。已经做出的更改会保留。",

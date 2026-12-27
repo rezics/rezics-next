@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "‘{label}’ 바꾸기",
   "books_discovery_temporary": "이번 방문에만 적용",
   "books_discovery_text": "‘{label}’ 도서 검색",
+  "books_discovery_topics_empty": "아직 추천할 태그나 장르가 없습니다.",
+  "books_discovery_topics_preparing": "태그와 장르를 준비 중입니다.",
   "books_discovery_unhide": "다시 표시",
   "books_discovery_unpin": "{label} 고정 해제",
   "bulk_operation_cancel_effect": "취소하면 가능한 범위에서 남은 작업이 중지됩니다. 이미 적용된 변경은 유지됩니다.",

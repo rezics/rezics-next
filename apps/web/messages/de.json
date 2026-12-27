@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "„{label}“ ersetzen",
   "books_discovery_temporary": "Nur für diesen Besuch",
   "books_discovery_text": "Buchsuche nach „{label}“",
+  "books_discovery_topics_empty": "Es gibt keine Vorschläge für Tags oder Genres.",
+  "books_discovery_topics_preparing": "Tags und Genres sind noch nicht verfügbar.",
   "books_discovery_unhide": "Wieder anzeigen",
   "books_discovery_unpin": "„{label}“ lösen",
   "bulk_operation_cancel_effect": "Der Abbruch stoppt die verbleibende Arbeit, wo das möglich ist. Bereits vorgenommene Änderungen bleiben bestehen.",

@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "更換「{label}」",
   "books_discovery_temporary": "僅本次瀏覽生效",
   "books_discovery_text": "搜尋「{label}」相關圖書",
+  "books_discovery_topics_empty": "目前沒有可推薦的標籤或類型。",
+  "books_discovery_topics_preparing": "標籤和類型仍在準備中。",
   "books_discovery_unhide": "重新顯示",
   "books_discovery_unpin": "取消置頂「{label}」",
   "bulk_operation_cancel_effect": "取消會盡可能停止剩餘工作。已經完成的變更會保留。",

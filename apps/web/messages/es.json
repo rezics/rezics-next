@@ -1723,6 +1723,8 @@
   "books_discovery_swap": "Cambiar «{label}»",
   "books_discovery_temporary": "Solo durante esta visita",
   "books_discovery_text": "Búsqueda de libros de «{label}»",
+  "books_discovery_topics_empty": "Aún no hay etiquetas ni géneros para sugerir.",
+  "books_discovery_topics_preparing": "Las etiquetas y los géneros aún no están disponibles.",
   "books_discovery_unhide": "Volver a mostrar",
   "books_discovery_unpin": "Desfijar «{label}»",
   "bulk_operation_cancel_effect": "La cancelación detiene el trabajo pendiente cuando es posible. Los cambios ya realizados se mantienen.",
