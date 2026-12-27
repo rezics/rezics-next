@@ -10,7 +10,11 @@ export type CollectionCopySelection = Readonly<{
 }>;
 
 export type CollectionPrivateCopy = CollectionCopySelection &
-  Readonly<{ sourceCollectionId: string; previewSha256: string }>;
+  Readonly<{
+    sourceCollectionId: string;
+    previewSha256: string;
+    notes?: readonly { memberId: string; note: string }[];
+  }>;
 
 export type CollectionCopyPreview = Readonly<{
   source: { id: string; revision: number; title: string };
@@ -34,7 +38,10 @@ export function parseCollectionCopySelection(input: CollectionCopySelection): Co
   return { sourceRevision: input.sourceRevision, memberIds };
 }
 
-export function parseCollectionPrivateCopy(input: CollectionPrivateCopy): CollectionPrivateCopy {
+export function parseCollectionPrivateCopy(
+  input: CollectionPrivateCopy,
+  readNote: (value: unknown) => string,
+): CollectionPrivateCopy {
   if (
     typeof input.sourceCollectionId !== 'string' ||
     routeOf(input.sourceCollectionId) === null ||
@@ -42,8 +49,20 @@ export function parseCollectionPrivateCopy(input: CollectionPrivateCopy): Collec
     !/^[0-9a-f]{64}$/.test(input.previewSha256)
   )
     throw new ProblemError('invalid_request');
+  const selection = parseCollectionCopySelection(input);
+  const notes = new Map<string, string>();
+  if (input.notes !== undefined) {
+    if (!Array.isArray(input.notes) || !input.notes.length || input.notes.length > selection.memberIds.length)
+      throw new ProblemError('invalid_request');
+    for (const entry of input.notes) {
+      const id = typeof entry?.memberId === 'string' ? entry.memberId.toLowerCase() : null;
+      if (!id || !selection.memberIds.includes(id) || notes.has(id)) throw new ProblemError('invalid_request');
+      notes.set(id, readNote(entry.note));
+    }
+  }
   return {
-    ...parseCollectionCopySelection(input),
+    ...selection,
+    ...(notes.size ? { notes: Array.from(notes, ([memberId, note]) => ({ memberId, note })) } : {}),
     sourceCollectionId: input.sourceCollectionId.toLowerCase(),
     previewSha256: input.previewSha256,
   };
