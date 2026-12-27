@@ -237,6 +237,10 @@ export function SubjectChronology({
       }
       closeLabel={m.post_sections_close()}
       finalFocus={finalFocus}
+      onOpenChangeComplete={(open) => {
+        const target = !open && finalFocus();
+        if (target) target.scrollIntoView({ block: 'center' });
+      }}
       className="sm:max-w-2xl"
     >
       {definition && current && id && <Events definition={definition} selected={current.key} id={id} edit={edit} />}
