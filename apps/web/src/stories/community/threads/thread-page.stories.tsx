@@ -19,6 +19,7 @@ import {
   conversationReview,
   conversationThreadCursor,
   conversationUntitled,
+  interruptReplyContinuation,
   interruptReplyCount,
   discussionReaderId,
   largeConversationThread,
@@ -673,12 +674,22 @@ export const ContinueReading: Story = {
     await userEvent.keyboard(draft);
     const replies = () => canvasElement.querySelectorAll<HTMLElement>('[data-reply-id]');
     const first = replies()[0]!;
-    await expect(canvas.queryByRole('button', { name: m.thread_replies_more() })).toBeNull();
     replies()[conversationPageSize - 1]!.scrollIntoView({ block: 'end' });
     await waitFor(() => expect(replies()).toHaveLength(conversationPageSize * 2), { timeout: 10000 });
     await expect(replies()[0]).toBe(first);
     await expect(canvasElement.querySelectorAll('[data-slot="conversation-opening"]')).toHaveLength(1);
     await expect(editor).toHaveFocus();
+    await expect(await mountedReplyEditor(canvas)).toBe(editor);
+    await expect(editor).toHaveTextContent(draft);
+
+    interruptReplyContinuation();
+    replies()[conversationPageSize * 2 - 1]!.scrollIntoView({ block: 'end' });
+    const retry = await canvas.findByRole('button', { name: m.thread_replies_retry_more() });
+    await expect(replies()).toHaveLength(conversationPageSize * 2);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(replies()).toHaveLength(conversationPageSize * 3));
+    await expect(replies()[conversationPageSize * 2]).toContainElement(canvasElement.ownerDocument.activeElement);
     await expect(await mountedReplyEditor(canvas)).toBe(editor);
     await expect(editor).toHaveTextContent(draft);
   },

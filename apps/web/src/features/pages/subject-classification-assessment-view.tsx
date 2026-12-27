@@ -2,6 +2,7 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail } from '../../resource-identifier';
 import {
   ClassificationAnswer,
+  classificationCountStatus,
   ClassificationFields,
   ConfirmClassificationWithdrawal,
 } from '../../ratings/classification-ballot';
@@ -52,18 +53,18 @@ function localeOptions(locale: string) {
   return { locale: locales.find((item) => item === locale) ?? 'en' };
 }
 
-function ownStatusText(own: ClassificationOwnOutcome, locale: string): string {
+function ownStatusText(own: ClassificationOwnOutcome, locale: string, snapshot = false): string {
   const options = localeOptions(locale);
   if (own.kind === 'preparing') return m.subject_classification_assessment_preparing({}, options);
   if (own.kind === 'signed-out') return m.subject_classification_assessment_signed_out({}, options);
   if (own.kind === 'absent') return m.subject_classification_assessment_absent({}, options);
-  if (own.kind === 'pending' && !own.value.hasBallot)
-    return m.subject_classification_assessment_withdrawing({}, options);
+  if (own.kind === 'pending')
+    return classificationCountStatus(own.value.hasBallot ? 'pending' : 'withdrawing', snapshot, options.locale);
   if (own.kind === 'denied' || own.kind === 'concealed') return m.subject_classification_assessment_denied({}, options);
   if (own.kind === 'unavailable') return m.subject_classification_assessment_unavailable({}, options);
   if (own.kind === 'conflict') return m.subject_classification_assessment_conflict({}, options);
   if (own.kind === 'stale') return m.subject_classification_assessment_stale({}, options);
-  return own.kind === 'pending' ? m.subject_classification_assessment_pending({}, options) : '';
+  return '';
 }
 
 function AggregateResult({
@@ -201,13 +202,14 @@ function Ballot({
   }, [movement]);
   if (!dirty && !busy && !uncertain) movement.current = null;
   if (!current) return null;
+  const previous = busy || uncertain;
   const saved = (
     <>
       {current.hasBallot && (
-        <ClassificationAnswer kind={busy || uncertain ? 'loaded' : 'saved'} value={current} locale={o.locale} />
+        <ClassificationAnswer kind={previous ? 'loaded' : 'saved'} value={current} locale={o.locale} />
       )}
-      {(own.kind === 'pending' || (!current.hasBallot && !dirty && !busy && !uncertain)) && (
-        <p className="text-muted-foreground">{ownStatusText(own, locale)}</p>
+      {(own.kind === 'pending' || (!current.hasBallot && !dirty && !previous)) && (
+        <p className="text-muted-foreground">{ownStatusText(own, locale, previous)}</p>
       )}
     </>
   );

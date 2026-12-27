@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CitationPart, FactCitations, SourceFactValue } from '../features/catalogue/source-value';
 import type { PageLink } from '../features/pages/shared';
 import type { FactInspection } from './fact-read';
@@ -5,7 +6,15 @@ import { referenceCopy } from './reference-copy';
 
 const EvidenceLink: PageLink = (props) => <a {...props} target="_blank" rel="noreferrer" />;
 
-export function FactPreview({ result, locale }: { result: FactInspection; locale: string }) {
+export function FactPreview({
+  result,
+  locale,
+  children,
+}: {
+  result: FactInspection;
+  locale: string;
+  children?: ReactNode;
+}) {
   const copy = referenceCopy(locale);
   if (result.state === 'changed') return <p role="status">{copy.factChanged}</p>;
   const { title, field, fact, related } = result;
@@ -21,6 +30,7 @@ export function FactPreview({ result, locale }: { result: FactInspection; locale
       <div className="flex flex-wrap items-baseline gap-x-2">
         <bdi className="text-sm text-muted-foreground">{field || result.target.property}</bdi>
         <SourceFactValue fact={fact} {...reading} />
+        {children}
       </div>
       {fact.qualifiers.map((part, index) => (
         <CitationPart openInNewTab key={index} part={part} {...reading} />

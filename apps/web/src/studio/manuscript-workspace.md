@@ -201,7 +201,9 @@ at that address, even before a catalogue entry exists. The separate chapter link
 
 **Full title lookup settings** loads the author's [discovery decision](../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
 on demand. Compare the exact published revision and title before offering consent. A changed
-decision requires a fresh read. Withdrawal of consent leaves the public opening link intact.
+decision requires a fresh read. Before turning off lookup and after the setting is confirmed off,
+explain that the link still works while the opening is public. Point authors to **Book opening** →
+**Hide entire book…** for the separate withdrawal review.
 **Check this title in Books** opens a separate catalogue search with only the published title
 and the Book type. Review the [reference](#link-a-public-work-to-the-opening) independently.
 

@@ -544,8 +544,12 @@ export const DiscoverOpening: Story = {
     await click(dialog, labels.settings);
     await click(dialog, labels.enable);
     await expect(await dialog.findByText(labels.on)).toBeVisible();
+    const access = labels.linkAccess(copy().opening, copy().reviewWithdrawal);
+    await expect(dialog.getByRole('button', { name: labels.disable })).toHaveAccessibleDescription(access);
     await click(dialog, labels.disable);
-    await expect(await dialog.findByRole('button', { name: labels.enable })).toBeVisible();
+    await expect(await dialog.findByText(labels.off + ' ' + labels.explain)).toBeVisible();
+    await expect(dialog.getByText(access)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.enable })).toBeVisible();
   },
 };
 

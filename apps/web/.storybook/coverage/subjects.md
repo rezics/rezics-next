@@ -123,12 +123,14 @@ An unsupported view can return to Overview. An empty Gallery still opens its own
 | apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Check the same application’s release Credits for Lin Wu. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#ReleaseCredits |
 | apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | From release history, inspect the ZIP and return to the exact second-page row. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#ReleaseFileReturn |
 | apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Return to changed release history after that row is withdrawn. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#WithdrawnHistoryRow |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Recover from an initial named view loader failure on a routed subject. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Keep the requested view and valid selection after an old slug changes. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Open a reading group’s old Editions bookmark after a rename. Find the illustrated anniversary edition on the second page. | anonymous | apps/web/src/stories/book/works/edition-bookmark.stories.tsx#RenamedWork |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Choose between retrying that bookmark and starting again when the first read fails. | member | apps/web/src/stories/book/works/edition-bookmark.stories.tsx#Interrupted |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Retry, check ISBN 9784991000133 in the same reading group and return to the focused edition under the new title. | member | apps/web/src/stories/book/works/edition-bookmark.stories.tsx#RetryAndReturn |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Start again after the failed read. Reach the group’s first Editions page without a missing-row warning or a previous page. | anonymous | apps/web/src/stories/book/works/edition-bookmark.stories.tsx#StartAgain |
 
 The isolated router in apps/web/src/stories/subjects/subject-page/subject-view-error.stories.tsx#DependencyUnavailable
 uses an Editions address. Try again keeps the rejected cursor. Start again drops that cursor and retains the Realm,
-node and fragment. Its loader always fails. The actual named view owns this error component.
+node and fragment. Its loader always fails. The routed bookmark above fails once and can recover.
 
 ## Relations by ID and slug
 

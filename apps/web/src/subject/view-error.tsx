@@ -94,6 +94,11 @@ export function SubjectViewError({ reset }: ErrorComponentProps) {
           search={(previous) => {
             const next = { ...previous };
             delete next.cursor;
+            if (publicAddress.hash === '#literary-reader') {
+              // A row and its previous windows belong to the interrupted reading position.
+              if ('focus' in next) delete next.focus;
+              if ('history' in next) delete next.history;
+            }
             return next;
           }}
           hash={location.hash}

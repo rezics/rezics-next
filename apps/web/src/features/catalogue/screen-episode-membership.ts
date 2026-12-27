@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import { subjectHref } from '../../subject/subject-href';
+import type { Stmt } from '../pages/shared';
 import type { CreateResult, CreatedReader } from './create-subject';
 import type { StatementInput } from './statement-editor';
 import type { PartRow } from './work-parts';
@@ -13,6 +14,26 @@ export function createScreenPartHref(series: string, locale: string, part: Scree
   return `/${locale}/catalogue/screen?${query}`;
 }
 export const episodeMembershipProperty = 'schema:isPartOf';
+export const wholeScreenNumber = /^[1-9][0-9]{0,5}$/;
+
+/** A position belongs to one particular membership, even when the episode has several parents. */
+export function matchesScreenMembership(statement: Stmt, membershipId: string, parentId: string) {
+  return (
+    statement.id === membershipId &&
+    statement.property.id === episodeMembershipProperty &&
+    statement.value.type === 'value' &&
+    statement.value.content === parentId
+  );
+}
+
+export function screenMembershipPosition(statement: Stmt): string | undefined {
+  const positions = statement.qualifiers.filter((part) => part.property.id === 'schema:position');
+  const [position] = positions;
+  if (positions.length !== 1 || position?.property.data_type !== 'string' || position.value.type !== 'value') return;
+  const text = position.value.content;
+  return typeof text === 'string' && text.trim() ? text : undefined;
+}
+
 export const seriesUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type MembershipDraft = { target: string; position: string };

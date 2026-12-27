@@ -18,6 +18,17 @@ turntable are independent. Models with bones also offer a skeleton overlay. Anim
 Choose an embedded clip and playback rate. Scrubbing pauses the player at the chosen time.
 Save PNG renders the current view, including the selected overlays, into a local file.
 
+For an opened GLB or glTF, the clip selector reports whether a position, rotation or scale track
+[directly targets a joint](joint-tracks.ts) in a mesh's bound skeleton. In the
+[robot example](../../../stories/catalogue/files-and-evidence/joint-tracks.stories.tsx), Turn rotates
+the parent of the skeleton. Bend targets the elbow on that same robot. The lantern handle moves
+without a bound skeleton. A direct target alone cannot establish visible deformation or compatibility
+with another rig.
+
+The viewer matches loaded track keys against names and UUIDs in the default scene. One unambiguous
+direct target is enough. Without one, an unresolved target, a collision or incomplete binding evidence
+leaves the answer unknown. The bone total includes unbound nodes and is independent of this indication.
+
 Measurements cover the imported default scene. The axis-aligned X, Y and Z extents use the original
 scene units at load time. A parent scales the preview for navigation. Vertex and triangle totals count
 repeated mesh placements and instances. Points and lines contribute vertices only. Materials and textures
@@ -51,4 +62,4 @@ materials, textures, skeletons, geometries and the lighting environment. A late 
 the current preview. The host retains file selection and reset after an error.
 
 [Source coverage](../../../../tests/asset-model.test.ts) includes all five file shapes, nested URLs,
-allocation bounds, cyclic nodes and the sample lantern's animated handle.
+allocation bounds, cyclic nodes, ambiguous joint targets and the sample lantern's animated handle.

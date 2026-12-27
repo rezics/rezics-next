@@ -1,4 +1,4 @@
-import { ClassificationAnswer } from '../classification-ballot';
+import { ClassificationAnswer, classificationCountStatus } from '../classification-ballot';
 import { IdentifierDetail } from '../../resource-identifier';
 import { AssociationDetails } from '../association-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -69,7 +69,7 @@ export function ClassificationInspection({
               {m.own_classifications_technical({}, options)}
             </NativeDisclosureSummary>
             <div className="min-w-0 space-y-3 pt-3">
-              {row.own.pending === 'current' ? <p>{m.own_classifications_current({}, options)}</p> : null}
+              {row.own.pending === 'current' ? <p>{m.own_classifications_snapshot_current({}, options)}</p> : null}
               <dl className="grid min-w-0 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <IdentifierDetail
                   label={m.own_classifications_subject({}, options)}
@@ -138,13 +138,7 @@ export function OwnState({ row, locale, snapshot }: { row: OwnClassification; lo
     <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed">
       <ClassificationAnswer kind={snapshot ? 'loaded' : 'saved'} value={row.own} locale={options.locale} />
       {row.own.pending !== 'current' || row.state !== 'available' ? (
-        <p className="text-muted-foreground">
-          {row.own.pending === 'current'
-            ? m.own_classifications_current({}, options)
-            : row.own.pending === 'pending'
-              ? m.subject_classification_assessment_pending({}, options)
-              : m.own_classifications_unknown({}, options)}
-        </p>
+        <p className="text-muted-foreground">{classificationCountStatus(row.own.pending, snapshot, options.locale)}</p>
       ) : null}
     </div>
   );

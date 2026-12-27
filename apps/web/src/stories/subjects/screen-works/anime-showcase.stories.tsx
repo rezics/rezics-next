@@ -642,6 +642,30 @@ export const SeasonContents: Story = {
   name: 'Season contents · episodes',
   render: () => <AnimeStory entry="season" view="contents" member={false} />,
 };
+export const SeasonEpisodePositions: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <AnimeStory entry="season" view="contents" member={false} scenario="mixed-episode-positions" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const numbered = (position: string) =>
+      m.screen_episode_reader_numbered({ kind: m.screen_episode_reader_episode(), position });
+    async function card(index: number) {
+      const name = animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+      const link = await page.findByRole('link', { name, exact: true }, { timeout: 15000 });
+      return link.closest<HTMLElement>('[data-statement]')!;
+    }
+    await expect(within(await card(1)).getByText(numbered('2'))).toBeVisible();
+    canvasElement.querySelector<HTMLAnchorElement>('a[rel="next"]')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(await card(12)).getByText(numbered('13'))).toBeVisible();
+    for (const index of [13, 14]) {
+      const name = animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+      await expect((await card(index)).innerText.trim()).toBe(name);
+    }
+    await expect(within(await card(15)).getByText('SP 1')).toBeVisible();
+    await expect(within(await card(16)).getByText(numbered('28'))).toBeVisible();
+  },
+};
 export const Episode: Story = { render: () => <AnimeStory entry="episode" /> };
 export const LaterEpisodeWindow: Story = { name: 'Later episodes', render: () => <AnimeStory entry="later-window" /> };
 export const SparseSeason: Story = {

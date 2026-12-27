@@ -532,6 +532,11 @@ function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer
   return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
 }
 let concluded = false;
+let continuationInterrupted = false;
+export function interruptReplyContinuation() {
+  continuationInterrupted = true;
+}
+
 let countInterrupted = false;
 export function interruptReplyCount() {
   countInterrupted = true;
@@ -560,6 +565,7 @@ export function resetConversationExamples() {
   votes.clear();
   follows.clear();
   concluded = false;
+  continuationInterrupted = false;
   countInterrupted = false;
   replyAccess = undefined;
 }
@@ -1016,6 +1022,10 @@ export const routes: FakeRoute[] = [
       if (!value) return;
       if (match?.[2] === '/reading-page') {
         const page = readingPage(value, request);
+        if (continuationInterrupted && value.id === largeConversationThread.id && page?.query.cursor) {
+          continuationInterrupted = false;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         return page ? { status: 200, __responseBody: page } : { status: 400, code: 'invalid_cursor' };
       }
       if (match?.[2] === '/reaction') return { status: 200, kind: null };
