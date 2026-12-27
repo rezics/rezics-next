@@ -102,21 +102,42 @@ DECLARE
   new_route integer;
   old_key uuid;
   new_key uuid;
+  old_context uuid;
+  new_context uuid;
+  global_context constant uuid := '00000000-0000-8000-8000-000000000000';
   local_key boolean := TG_ARGV[0] IN ('base','statement');
-  statements_only boolean := TG_ARGV[0] IN ('statement','source','composite');
+  statements_only boolean := TG_ARGV[0] IN ('statement','source','context','composite');
 BEGIN
   IF TG_ARGV[0]='reset' THEN
     RAISE EXCEPTION 'Collection change floors cannot be removed' USING ERRCODE='23514';
   END IF;
   IF TG_OP<>'INSERT' THEN
-    IF TG_ARGV[0]='composite' THEN old_route := OLD.extension_route;
-    ELSE old_route := OLD.route; END IF;
+    IF TG_ARGV[0]='composite' THEN
+      old_route := OLD.extension_route;
+      old_context := OLD.extension_context_id;
+    ELSE
+      old_route := OLD.route;
+      IF TG_ARGV[0]='context' THEN old_context := OLD.context_id; END IF;
+    END IF;
     IF local_key THEN old_key := OLD.subject_id; END IF;
   END IF;
   IF TG_OP<>'DELETE' THEN
-    IF TG_ARGV[0]='composite' THEN new_route := NEW.extension_route;
-    ELSE new_route := NEW.route; END IF;
+    IF TG_ARGV[0]='composite' THEN
+      new_route := NEW.extension_route;
+      new_context := NEW.extension_context_id;
+    ELSE
+      new_route := NEW.route;
+      IF TG_ARGV[0]='context' THEN new_context := NEW.context_id; END IF;
+    END IF;
     IF local_key THEN new_key := NEW.subject_id; END IF;
+  END IF;
+  -- Ordered predicates admit only published roots and registered Global
+  -- ancestors. A mixed move still fences both sides. Holder changes,
+  -- imported fences, erasure and truncation keep their independent cuts.
+  IF TG_ARGV[0] IN ('context','composite') AND
+     (TG_OP='INSERT' OR old_context<>global_context) AND
+     (TG_OP='DELETE' OR new_context<>global_context) THEN
+    RETURN NULL;
   END IF;
   -- Lock a moved pair in key order. A same-key change needs one allocation.
   IF old_route IS NOT NULL AND (new_route IS NULL OR old_route<new_route OR
@@ -193,9 +214,9 @@ BEGIN
     ('semantic.retraction','statement'),
     ('semantic.definition_activation','wide'),
     ('semantic.definition_release','wide'),
-    ('semantic.context','source'),
-    ('semantic.context_extension','source'),
-    ('semantic.context_extension_activation','source'),
+    ('semantic.context','context'),
+    ('semantic.context_extension','context'),
+    ('semantic.context_extension_activation','context'),
     ('semantic.release_composite','composite'),
     ('content.source_fences','source'),
     ('access.erasure','wide'),

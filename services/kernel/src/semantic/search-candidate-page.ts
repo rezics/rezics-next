@@ -42,6 +42,7 @@ import {
 } from './events.ts';
 import {
   activeRelease,
+  orderedStatementDigests,
   ownsActiveRelationReleaseObserver,
   readBaseReleases,
   readRelease,
@@ -384,7 +385,9 @@ async function readCandidateContent(
     active,
     retainBookFingerprint,
     collection,
+    orderedProperties,
   }: {
+    orderedProperties?: ReadonlySet<string>;
     collection?: CollectionCandidateCharge;
     one?: { route: number; id: string } | undefined;
     active?: { digest: string; release: Release } | undefined;
@@ -485,7 +488,10 @@ async function readCandidateContent(
   const releases = await readBaseReleases(client, digests, !!collection, collection ? 1 : undefined);
   if (collection && digests.some((digest) => !releases.get(digest))) return false;
   if (active) releases.set(active.digest, active.release);
-  for (const digest of digests) if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
+  const required = orderedStatementDigests(visible, orderedProperties);
+  for (const digest of digests)
+    if (!releases.has(digest))
+      releases.set(digest, await readRelease(client, digest, required?.has(digest) ? { composed: 'global' } : {}));
   const normalized = visible.flatMap((row) => {
     const release = releases.get(row.release);
     if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
@@ -684,6 +690,7 @@ export function searchCandidatePage(
     bookPositions?: BookSourcePositions,
     closeClient?: AccessClient,
     subjectType: 'schema:Book' | 'bf:Instance' = 'schema:Book',
+    orderedProperties?: ReadonlySet<string>,
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
     const ids = [...new Set(input)];
@@ -809,6 +816,7 @@ export function searchCandidatePage(
         !(await readCandidateContent(client, headers, subjects, properties, routeKey, {
           one,
           active: runtime ?? undefined,
+          ...(orderedProperties && { orderedProperties }),
         }))
       )
         return null;
@@ -966,8 +974,8 @@ export function searchCandidatePage(
     bookPositions,
     subjectType,
   ) => anchorsOnly((await read(ids, undefined, deadline, bookPositions, client, subjectType))!);
-  const readCandidateTerms: NonNullable<SubjectSource['readCandidateTerms']> = (ids, deadline) =>
-    read(ids, textProperties, deadline);
+  const readCandidateTerms = (ids: readonly string[], deadline?: number, orderedProperties?: ReadonlySet<string>) =>
+    read(ids, textProperties, deadline, undefined, undefined, undefined, orderedProperties);
   const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>
     read(ids, bookFilterProperties, deadline);
   return {

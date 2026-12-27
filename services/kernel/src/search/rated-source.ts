@@ -40,7 +40,11 @@ export function createRatedSubjectSource(
   const ratings = createPublicRatingSource(pool);
   const semantic = nativePorts.subjectSource(pool, routeKey);
   const native = creditSearch === undefined ? semantic : { ...semantic, creditSearch };
-  const decorate = (capture?: (emptyBookCredit?: object) => void, indexing = false) =>
+  const decorate = (
+    capture?: (emptyBookCredit?: object) => void,
+    indexing = false,
+    orderedProperties?: ReadonlySet<string>,
+  ) =>
     withPublicRatings(
       native,
       ratings,
@@ -58,6 +62,7 @@ export function createRatedSubjectSource(
           },
           capture !== undefined,
           indexing,
+          orderedProperties,
         );
         // Historical producers can deliver a complete snapshot without an in-transaction observer.
         return [subjects, rating ?? (await ratings.read(partition, ids))];
@@ -66,6 +71,22 @@ export function createRatedSubjectSource(
   const rated = decorate();
   const indexBatch = decorate(undefined, true);
   const keywordReader = native.prepareBookKeywords;
+  const readCandidateTerms = native.readCandidateTerms?.bind(native);
+
+  const forOrderedSelection: NonNullable<SubjectSource['forOrderedSelection']> = function (
+    this: SubjectSource,
+    properties,
+  ) {
+    if (this.read !== rated.read) return null;
+    const { read } = decorate(undefined, false, properties);
+    return {
+      read,
+      ...(readCandidateTerms &&
+        this.readCandidateTerms === readCandidateTerms && {
+          readCandidateTerms: (ids, deadline) => readCandidateTerms(ids, deadline, properties),
+        }),
+    };
+  };
 
   const readCollectionCandidates: NonNullable<SubjectSource['readCollectionCandidates']> = async function (
     this: SubjectSource,
@@ -191,6 +212,7 @@ export function createRatedSubjectSource(
       ...(keywordReader &&
         ownsNativeBookKeywordReader(pool, routeKey, keywordReader) && { prepareBookKeywords: keywordReader }),
       readForIndex,
+      forOrderedSelection,
       readCollectionCandidates,
       ...(creditSearch?.confirmEmptyBookIndexCohort && { readBookIndexCohort }),
       canonicalNames: native.canonicalNames,
@@ -203,7 +225,7 @@ export function createRatedSubjectSource(
       ...(native.readBookAnchorsOnSnapshot
         ? { readBookAnchorsOnSnapshot: native.readBookAnchorsOnSnapshot.bind(native) }
         : {}),
-      ...(native.readCandidateTerms ? { readCandidateTerms: native.readCandidateTerms.bind(native) } : {}),
+      ...(readCandidateTerms && { readCandidateTerms }),
       ...(native.readBookFilterCandidates
         ? { readBookFilterCandidates: native.readBookFilterCandidates.bind(native) }
         : {}),

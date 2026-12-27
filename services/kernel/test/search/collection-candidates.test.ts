@@ -4,6 +4,7 @@ import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import {
   collectionPredicate,
   openCollectionPage,
+  orderedSelectionInputs,
   type CollectionOrderInput,
 } from '../../src/search/collection-order.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
@@ -177,6 +178,8 @@ test('a missing count stays out of both polarities and a known zero satisfies th
       { not: { statement: { property, range: { type: 'quantity', unit: '1', gte: '9007199254740993' } } } },
     ],
   };
+  // The native packet already proves roots. A guarded fallback is unnecessary.
+  input.prepared = orderedSelectionInputs(collectionPredicate(input.filter, release), release, false);
   expect((await read()).page.map(({ subject }) => subject.id)).toEqual([key(2), key(3)]);
 });
 

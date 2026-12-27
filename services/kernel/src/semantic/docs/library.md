@@ -11,7 +11,7 @@ Compare the same store, topology, restore, installation and allocator identities
 control is unavailable. A different identity retires the old observation. Keep [scoped identity](identity-readers.md),
 Collection generation, reader authority, deadlines and the selected rating population independently current.
 
-Each [mutation hook](../../../db/semantic/migrations/20261227061500_collection_changes.sql) takes a shared
+Each relevant [mutation hook](../../../db/semantic/migrations/20261227061500_collection_changes.sql) takes a shared
 transaction fence before allocating a unique stamp. Rating uses the same function. Each key change costs a
 sequence allocation, an issued-floor check and one indexed upsert. A local holder also costs a Subject point
 and the foreign key check on insertion. A key move visits both endpoints in key order. Count every underlying
@@ -22,13 +22,17 @@ base inputs and all inputs. Preserve the greatest stamp even if a writer with a 
 Use the base seek for names and Types. Include statements for scalar, relation and text predicates. Public
 text includes [statement names](../../search/document-names.ts). Check changed keys against both the original
 and terminal reference indexes including excluded supports. An incoming relation or other foreign target needs
-its full dependency check or conservative invalidation on external changes. Historical non-Global composed
-definitions also require current Context owner and temporal authority. Mutation stamps cannot prove elapsed
-grant boundaries. Read display-only values afresh.
+its full dependency check or conservative invalidation on external changes. A bare string code compares
+holder values directly. [Prepared selection](../../search/collection-order.ts) admits published roots and
+compositions registered entirely through Global, including for excluded candidates. A historical community
+owner grant can expire without a mutation. Follow the registered parents even when Global copied the same
+term. Read display-only values afresh.
 
-A hard deletion releases the key and raises a route-local loss floor. Imported fences and composed releases
-invalidate statement-dependent results. An erasure can hide a personal agent and its uses as an item or qualifier.
-It raises the general floor without recording account details. Base release changes also invalidate both seeks.
+A hard deletion releases the key and raises a route-local loss floor. Imported fences and changes involving
+Global definitions invalidate statement-dependent results. Changes solely to another Context, its extensions
+or its composite registrations skip this reset. Holder and truncation hooks remain independent.
+An erasure can hide a personal agent and its uses as an item or qualifier. It raises the general floor
+without recording account details. Base release changes also invalidate both seeks.
 Truncation rotates installation identity. Keep both sequences logged, noncycling and at CACHE 1. Never reset
 allocator or issued state in place. Restore must rotate the native restore generation. A clock behind the last
 issued barrier refuses a write. The issued floor cannot serve as a read watermark.

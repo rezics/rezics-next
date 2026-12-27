@@ -69,6 +69,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookCandidateNames } from './search-source-book-names.ts';
 import { currentTerms, readCatalogueTextCandidate } from './search-source-terms.ts';
 import { searchCandidatePage } from './search-candidate-page.ts';
+import { orderedStatementDigests } from './definition-release-read.ts';
 
 export { readPartition };
 
@@ -264,6 +265,7 @@ async function readSearchSourceContent(
   noActiveStatements: boolean,
   statementLimit: number,
   retained?: { terms?: BookTerms; releases?: ReadonlyMap<string, Release> },
+  orderedProperties?: ReadonlySet<string>,
 ) {
   const retainedTerms = retained?.terms;
   const present = rows.map(({ id, route }) => ({ id, route }));
@@ -304,7 +306,9 @@ async function readSearchSourceContent(
   const found = new Map(rows.filter(({ id }) => !exceeded.has(id)).map((row) => [row.id, row]));
 
   const entries: StatementEntry[] = currentRows.flatMap((row) => {
-    if (exceeded.has(row.id) || !row.candidate_id || !row.property || !row.release) return [];
+    if (exceeded.has(row.id) || !row.candidate_id || !row.property) return [];
+    // A missing meaning on a relevant row must survive to disclosure, then fail closed.
+    if (!row.release && !orderedProperties?.has(row.property)) return [];
     const body = object(row.body) ? row.body : {};
     const rank = selectedRank(row.rank) ?? selectedRank(body.rank);
     if (rank === null) return [];
@@ -319,7 +323,7 @@ async function readSearchSourceContent(
         rank,
         ordinal: row.log_seq,
         body: row.body,
-        release: row.release,
+        ...(row.release !== null && { release: row.release }),
       },
     ];
   });
@@ -354,8 +358,10 @@ async function readSearchSourceContent(
   for (const row of rows) if (row.currentRelease) digests.add(row.currentRelease);
   for (const row of statements) digests.add(row.release);
   const releases = new Map(retained?.releases);
+  const required = orderedStatementDigests(statements, orderedProperties);
+  if (required) for (const digest of required) releases.delete(digest);
   const missingReleases = [...digests].filter((digest) => !releases.has(digest));
-  for (const [digest, release] of await loadReleases(client, missingReleases)) releases.set(digest, release);
+  for (const [digest, release] of await loadReleases(client, missingReleases, required)) releases.set(digest, release);
 
   const termRows = new Map<string, FactRow[]>();
   for (const row of factRows) {
@@ -439,8 +445,8 @@ function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSou
 export function subjectSource(
   pool: Pool,
   routeKey?: Uint8Array,
-): Omit<SubjectSource, 'read' | 'readCollectionCandidates'> &
-  Partial<Pick<ReturnType<typeof searchCandidatePage>, 'readCollectionCandidates'>> &
+): Omit<SubjectSource, 'read' | 'readCollectionCandidates' | 'readCandidateTerms'> &
+  Partial<Pick<ReturnType<typeof searchCandidatePage>, 'readCollectionCandidates' | 'readCandidateTerms'>> &
   SubjectSourceKeyPages & {
     read(
       partition: number,
@@ -448,6 +454,7 @@ export function subjectSource(
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit?: boolean,
       indexing?: boolean,
+      orderedProperties?: ReadonlySet<string>,
     ): Promise<SubjectSnapshot>;
     readBookIndexSources(
       ids: readonly string[],
@@ -633,6 +640,7 @@ export function subjectSource(
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit = false,
       indexing = false,
+      orderedProperties?: ReadonlySet<string>,
     ): Promise<SubjectSnapshot> {
       assertPartition(partition);
       if (ids.length > SEARCH_SOURCE_SUBJECT_BATCH) throw new TypeError('A subject snapshot accepts at most 256 ids');
@@ -707,6 +715,7 @@ export function subjectSource(
             noActiveStatements,
             CURRENT_STATEMENT_LIMIT,
             retainedTerms && { terms: retainedTerms },
+            orderedProperties,
           );
           if ('ambiguous' in content) throw new Error('A native Subject home cannot return cohort ambiguity');
           if ('pending' in content)

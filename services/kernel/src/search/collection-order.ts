@@ -58,6 +58,7 @@ export type CollectionOrderInput = {
   source: SubjectSource;
   termsDeadline?: number;
   requirePacket?: boolean;
+  prepared?: ReturnType<typeof orderedSelectionInputs>;
   filter?: FilterDocument;
   spoilerThreshold?: SpoilerThreshold;
   release: CurrentRelationRelease;
@@ -85,6 +86,37 @@ export function collectionPredicate(filter: FilterDocument | undefined, release:
   };
 }
 
+/**
+ * Both polarities of every admitted leaf contribute to the same prepared cut.
+ * Text also consumes statement names. Plain label ordering and presentation
+ * need no historical authority. Live relation probes prove their own roots.
+ */
+export function orderedSelectionInputs(
+  predicate: ReturnType<typeof collectionPredicate>,
+  release: CurrentRelationRelease,
+  text: boolean,
+) {
+  const properties = new Set<string>(text ? ['schema:name', 'schema:alternateName'] : []);
+  let foreign = false;
+  for (const leaf of predicate.clauses.values()) {
+    if (leaf.facet === 'type') continue;
+    if (!predicate.relationProperties.includes(leaf.property)) properties.add(leaf.property);
+    if ('values' in leaf) {
+      const definition = release.release.properties[leaf.property];
+      // Only bare literal codes are independent of external aliases and targets.
+      if (
+        definition?.datatype !== 'string' ||
+        definition.relation ||
+        leaf.inverse ||
+        leaf.concept ||
+        leaf.qualifiers?.length
+      )
+        foreign = true;
+    } else if (leaf.qualifiers?.some((qualifier) => 'in' in qualifier)) foreign = true;
+  }
+  return { properties, foreign, statements: properties.size > 0 || predicate.relationProperties.length > 0 };
+}
+
 /** Start from every authorized terminal, including manual-only members and current negatives.
  * The first disclosure read consumes that exact snapshot. Any closing read must be fresh. */
 async function select(
@@ -94,11 +126,14 @@ async function select(
 ) {
   const { source, filter, currentText, spoilerThreshold } = input;
   const homes = Map.groupBy(ids, subjectPartition);
+  const properties = input.prepared?.properties;
+  const reader = properties?.size ? source.forOrderedSelection?.(properties) : source;
+  const read = (partition: number, keys: readonly string[]) => (reader ?? unready()).read(partition, keys);
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
   // Keep display facts on the full reader when no projection deadline was supplied.
   const terms =
     ids.length && input.termsDeadline !== undefined && input.order.kind !== 'global' && predicate.termsOnly
-      ? await source.readCandidateTerms?.(ids, input.termsDeadline)
+      ? await reader?.readCandidateTerms?.(ids, input.termsDeadline)
       : undefined;
   if (input.requirePacket && ids.length && !terms) unready();
   const projection = terms
@@ -118,7 +153,7 @@ async function select(
   const hits: Hit[] = [];
   const anchors = [];
   for (const [partition, keys] of homes) {
-    const snapshot = snapshots ? (snapshots.get(partition) ?? unready()) : await source.read(partition, keys);
+    const snapshot = snapshots ? (snapshots.get(partition) ?? unready()) : await read(partition, keys);
     const subjects = validateRequestSourceSnapshot(snapshot, partition, keys);
     openings.set(partition, snapshot);
     for (const id of keys) {
@@ -138,7 +173,7 @@ async function select(
         // An advanced anchor needs another complete cut. A full home read has
         // different coverage and cannot certify this projection on its own.
         if (projection || input.requirePacket) unready();
-        return source.read(partition, keys);
+        return read(partition, keys);
       }
       openings.delete(partition);
       return opening;
