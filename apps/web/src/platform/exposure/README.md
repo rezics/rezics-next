@@ -10,8 +10,8 @@ Only a supplied continuation leads to more groups.
 | Goal | Where to act | Exact target |
 | --- | --- | --- |
 | Let readers browse discussion filters for public Realms | Public availability → Public Realm discussion directory → Open | `realm_discussion_directory` |
-| Give an account access to discussion fields and filing | Platform administration → Direct product access | `gate:realm_discussion_classification` |
-| Give an account access to Realm Book labels | Platform administration → Direct product access | `gate:realm_book_labels` |
+| Allow someone to use discussion classifications | Platform administration → Direct product access → Realm discussion classification | `gate:realm_discussion_classification` |
+| Allow someone to use a Realm’s book labels | Platform administration → Direct product access → Realm book labels | `gate:realm_book_labels` |
 
 Opening the directory preserves existing visibility and action checks. The two private groups cannot
 open to the public. Closing a public group keeps its grants. To remove a grant, revoke it separately.
