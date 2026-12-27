@@ -1,4 +1,5 @@
 import { ShareOpening } from './manuscript-opening-share';
+import { ManuscriptExport } from './manuscript-export';
 import {
   useCallback,
   useEffect,
@@ -482,6 +483,7 @@ function ManuscriptTools({
                 ) : null}
               </>
             ) : null}
+            <ManuscriptExport owner={owner} title={summary?.title} binding={binding} current={current} />
           </ActionBar>
           {listing ? (
             <ManuscriptList

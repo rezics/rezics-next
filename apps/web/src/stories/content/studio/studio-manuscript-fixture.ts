@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { revisedDesk } from './narrata-author-fixture';
 import { signalDesk, trialChapters } from './narrata-trial-fixture';
 import { manuscriptPreparations } from './studio-manuscript-preparation';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromMarkdown, fromPlainText, serializeDocument } from '@rezics/document';
 import { choiceBlock, compileChapter, decision, InvalidStoryBlock, start, storyMismatch } from '@rezics/narrata';
 import type { GamebookProblem } from '../../../studio/gamebook-release';
 import * as v from 'valibot';
@@ -87,6 +87,9 @@ type Scenario =
   | 'branching'
   | 'empty'
   | 'placed'
+  | 'export'
+  | 'export-long'
+  | 'export-changed'
   | 'saved'
   | 'endings'
   | 'serial'
@@ -115,6 +118,10 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
   const bilingual = problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
+  const exportBook = scenario === 'export' || scenario === 'export-changed';
+  let changeAfterReview = scenario === 'export-changed';
+  let readingExport = false;
+  const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
   const released = scenario === 'release' || scenario === 'serial' || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
@@ -183,7 +190,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
     }
   }
 
-  if (scenario === 'placed') {
+  if (manyPlaced) {
     await save(id(73), {
       title: chapter.title,
       body: fromPlainText(
@@ -201,7 +208,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
       subjectIds: [],
     });
   }
-  if (scenario === 'placed' || released || correction || scenario === 'endings') {
+  if (manyPlaced || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -213,7 +220,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
     });
   }
 
-  if (scenario === 'placed') {
+  if (manyPlaced) {
     const chapters = [
       'The landing lamps',
       'Across the strait',
@@ -236,24 +243,72 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
       'A bell in the fog',
       'The return ticket',
     ];
+    if (scenario === 'export-long') {
+      for (let day = 22; day <= 521; day++) chapters.push('Crossing ' + day);
+    }
     for (const [index, title] of chapters.entries()) {
-      const documentId = id(300 + index);
+      const documentId = id((scenario === 'export-long' ? 3000 : 300) + index);
       await save(documentId, {
         title,
-        body: fromPlainText(`Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`, 'blocks'),
+        body:
+          exportBook && index === 0
+            ? fromMarkdown(
+                [
+                  'The lamps lit one by one, starting at the far end of the pier.[^lamps]',
+                  '![A sketch of the five lamps](' + id(711) + ')',
+                  '* * *',
+                  'By morning the fifth lamp had gone out.',
+                  '[^lamps]: My father counted four in his log that winter.',
+                ].join('\n\n'),
+              )
+            : fromPlainText(`Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
       });
       items.push({
         kind: 'chapter',
         availability: 'available',
-        occurrenceId: id(500 + index),
+        occurrenceId: id((scenario === 'export-long' ? 5000 : 500) + index),
         parentId: null,
         position: items.length,
         title,
         target: target(versions.get(documentId)![0]!),
       });
     }
+  }
+
+  if (exportBook) {
+    // A private working save made after the first chapter was pinned.
+    await save(id(73), {
+      title: chapter.title,
+      body: fromPlainText('This later ending stays in my private notebook.', 'blocks'),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+    await save(id(80), {
+      title: 'Un billet pour deux',
+      body: fromPlainText(
+        'Le premier soir de gel, j’ai trouvé deux billets sous le loquet du guichet désert.',
+        'blocks',
+      ),
+      licence: 'CC-BY-4.0',
+      subjectIds: [],
+    });
+    const part = id(710);
+    for (const item of items) {
+      if (item.availability !== 'available' || item.kind !== 'chapter') continue;
+      item.selectedLanguage = 'en';
+      item.parentId = part;
+    }
+    items.unshift({
+      kind: 'part',
+      availability: 'available',
+      occurrenceId: part,
+      parentId: null,
+      position: 0,
+      title: 'Winter service',
+      target: null,
+    });
   }
 
   if (bilingual) {
@@ -440,7 +495,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
     }
   }
 
-  let translation = bilingual ? versions.get(id(80))?.[0] : undefined;
+  let translation = bilingual || exportBook ? versions.get(id(80))?.[0] : undefined;
   const structures = new Map<string, { items: typeof items; translation: ManuscriptView | undefined }>();
   const rememberStructure = () => structures.set(headRevisionId, { items: [...items], translation });
   rememberStructure();
@@ -735,7 +790,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
       });
     }
     if (
-      (scenario === 'serial' || scenario === 'placed') &&
+      (scenario === 'serial' || manyPlaced) &&
       method === 'GET' &&
       (pathname === documents || pathname === catalogue + '/outline')
     ) {
@@ -775,6 +830,16 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
         const locator = sealedStageLocator(owner);
         const previous = locator.read();
         if (previous) locator.forget(previous);
+      }
+      if (changeAfterReview && readingExport) {
+        // Another tab renames the part just after the closing review read.
+        changeAfterReview = false;
+        const part = items[0];
+        if (part?.kind === 'part' && part.availability === 'available') {
+          items[0] = { ...part, title: 'The last winter crossing' };
+          headRevisionId = id(++sequence);
+          rememberStructure();
+        }
       }
       return Response.json(owner);
     }
@@ -921,7 +986,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
         !versions.get(pinned.documentId)?.some((view) => sameHostedTarget(view, pinned))
       )
         return stale();
-      if (items.length >= 20 && scenario !== 'placed') return missing();
+      if (items.length >= 20 && !manyPlaced) return missing();
       items.push({
         kind: 'chapter',
         availability: 'available',
@@ -938,7 +1003,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && (scenario === 'returning-author' || scenario === 'placed' || versions.size <= 20)) {
+      if (method === 'POST' && (scenario === 'returning-author' || manyPlaced || versions.size <= 20)) {
         const draft = v.parse(manuscriptInput, await request.json());
         const documentId = id(++sequence);
         const receipt = await save(documentId, draft);
@@ -972,6 +1037,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
       if (method === 'GET' && pathname === `${documents}/${documentId}/revisions`) return page(history);
       if (pathname !== `${documents}/${documentId}`) return missing();
       if (method === 'GET') {
+        if (changeAfterReview && documentId === catalogueId && searchParams.has('revisionId')) readingExport = true;
         if (interruptedPreview && documentId === id(76) && searchParams.has('revisionId')) {
           interruptedPreview = false;
           return Response.json({}, { status: 503 });
