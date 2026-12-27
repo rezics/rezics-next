@@ -273,7 +273,27 @@ export const BugsAndModel: Story = {
 export const NoAcceptedAnswer: Story = {
   render: render({ filters: featured, questionsOnly: 'yes', answerStatus: 'no-accepted-answer' }),
 };
+export const RepliesWithoutAnswerPolicy: Story = {
+  render: render({ replyStatus: 'unaccepted' }, 'answers-off'),
+};
 export const Parent: Story = { render: render({ filters: readingSection, descendants: 'yes' }) };
+export const ReopenParentWithoutChildren: Story = {
+  render: render({ filters: comparingEditions, descendants: 'yes', sort: 'oldest' }),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.collection_filters() }));
+    const filters = within(await within(document.body).findByRole('dialog', { name: m.collection_filters() }));
+    await expect(filters.getByRole('checkbox', { name: m.rcm_descendants() })).toBeChecked();
+    await userEvent.click(filters.getByRole('checkbox', { name: m.board_discussion_questions_only() }));
+    const apply = filters.getByRole('link', { name: m.footprint_filter() });
+    const next = new URL(apply.getAttribute('href')!, 'https://rezics.invalid').searchParams;
+    await expect(next.get('filters')).toBe(comparingEditions);
+    await expect(next.get('descendants')).toBe('yes');
+    await expect(next.get('questionsOnly')).toBe('yes');
+    await expect(next.get('sort')).toBe('oldest');
+  },
+};
 export const Sparse: Story = { render: render({ filters: readingSection, descendants: 'yes' }, 'sparse') };
 export const Empty: Story = { render: render({}, 'none') };
 export const Incomplete: Story = { render: render({}, 'incomplete') };

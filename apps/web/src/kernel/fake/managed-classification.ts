@@ -43,7 +43,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
     realmId,
     canManage: storyAccountId() === realmSettingsOwnerId,
     policyRevision: 3,
-    supportsAnswerStatus: true,
+    supportsAnswerStatus: active?.scenario !== 'answers-off',
     coverage: 'current',
     fields: [
       {
@@ -122,6 +122,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
 
 type Scenario =
   | 'current'
+  | 'answers-off'
   | 'bugs'
   | 'edition'
   | 'lost'
@@ -186,6 +187,9 @@ function discussionPage(params: URLSearchParams, signedIn = false) {
   }
   if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
   const threadId = params.get('threadId');
+  if (threadId) page.supportsAnswerStatus = false;
+  if (!page.supportsAnswerStatus && (params.has('answerStatus') || params.get('replyStatus') === 'answered'))
+    return { status: 400, code: 'invalid_request' };
   const fold = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
   const raw = params.get('query');
   const term = fold(raw ?? '');
@@ -236,7 +240,7 @@ function discussionPage(params: URLSearchParams, signedIn = false) {
     }
     const question = item.question === true;
     if (params.has('questionsOnly') && !question) continue;
-    const accepted = index === 0 ? interfaceRealmReplies[0] : undefined;
+    const accepted = page.supportsAnswerStatus && index === 0 ? interfaceRealmReplies[0] : undefined;
     const latest = realmDiscussionReplies(item.id, signedIn).at(-1);
     const replyStatus = accepted
       ? 'answered'

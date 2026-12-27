@@ -177,6 +177,11 @@ filter as another reader exposes neither a subscription nor the private name. Re
 after losing Realm access. The private owner can still stop delivery. No read, save or
 subscription silently creates a Follow or rewrites an account preference.
 
+Move the last child out of a selected parent. Reopen a view that includes descendants
+and change only the question filter. The next child still belongs to this selection.
+Turn off acceptance. A view for accepted answers must offer recovery. A filter for
+visible replies remains usable.
+
 ## Finish a sparse read
 
 Use the [sparse cases](../../research/communities/forum-classification.md#where-the-rezics-reader-stopped)

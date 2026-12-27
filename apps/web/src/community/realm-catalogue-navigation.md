@@ -240,6 +240,13 @@ The [dialog](realm-community/discussion-views.tsx) uses the applied selection an
 It never sends a cursor, unsubmitted filters or a private reply search. Opening the name starts a
 fresh directory read. The ordinary selection link carries no private name, view ID or subscription.
 
+Suppose **Bugs** has a single child, **Translation**. After the manager moves that child,
+an existing selection of **Bugs** with **Include child options** keeps the switch checked.
+Changing just **Questions only** preserves the choice for future children. Clear the switch
+or remove the parent to narrow the view. If the Realm turns answer acceptance off, a saved
+accepted-answer filter needs a new selection. An empty list would incorrectly suggest that
+the old question was still being asked.
+
 To revise the view, apply the desired filters, choose **Update view** on its row and confirm the
 name and replacement. Each save leaves the view unsubscribed. **Subscribe** enrolls that view
 for the first match on each new Thread. **Unsubscribe** keeps the saved view. Neither changes your

@@ -106,7 +106,11 @@ function Conditions({
   if (query.questionsOnly)
     list.push({ key: 'questions', title: m.board_discussion_questions_only(), href: remove('questionsOnly') });
   if (query.replyStatus)
-    list.push({ key: 'reply-status', title: replyLabel(query.replyStatus), href: remove('replyStatus') });
+    list.push({
+      key: 'reply-status',
+      title: replyLabel(query.replyStatus, page.supportsAnswerStatus),
+      href: remove('replyStatus'),
+    });
   if (query.answerStatus)
     list.push({
       key: 'status',
@@ -455,6 +459,7 @@ function Results({
                     <DiscussionActivity
                       thread={row}
                       activity={row.activity}
+                      answersEnabled={page.supportsAnswerStatus}
                       acceptedAnswer={row.acceptedAnswer}
                       placeReturn={origin}
                     />

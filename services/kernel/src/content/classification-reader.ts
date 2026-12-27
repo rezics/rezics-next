@@ -284,7 +284,7 @@ async function readClassificationWindow(
   const active = query.sort === 'active';
   if (query.answerStatus && query.replyStatus) invalid();
   const supportsAnswerStatus = !fieldsOnly && !query.threadId && initial.value.answerMode !== 'off';
-  if (query.answerStatus && !supportsAnswerStatus) invalid();
+  if ((query.answerStatus || query.replyStatus === 'answered') && !supportsAnswerStatus) invalid();
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
     route: directory ? 'realm.public_discussion_classifications' : 'realm.discussion_classifications',

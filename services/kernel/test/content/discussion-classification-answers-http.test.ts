@@ -53,6 +53,8 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     expect((await configure(otherId)).supportsAnswerStatus).toBe(false);
     await list(otherId, 'questionsOnly=yes');
     await list(otherId, 'answerStatus=no-accepted-answer', 400);
+    await list(otherId, 'replyStatus=unaccepted');
+    await list(otherId, 'replyStatus=answered', 400);
 
     const directory = await configure(realmId);
     expect(directory).toMatchObject({ supportsAnswerStatus: true, discussions: [] });

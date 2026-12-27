@@ -148,6 +148,8 @@ use [`replyStatus`](discussions-contract.md#visible-discussion-activity) instead
 `answerStatus`. Either can narrow the question selection. The two **no accepted answer**
 cases qualify together under `answerStatus=no-accepted-answer`. Only the former matches
 `replyStatus=no-replies`. An unfinished reply read cannot establish a negative result.
+When acceptance is off, `replyStatus=unaccepted` selects any discussion with visible
+replies. Only places with `supportsAnswerStatus` admit `replyStatus=answered`.
 Order by `newest` or `oldest` for first publication or `active` for the latest contribution
 visible to this visitor.
 The [literal opening search](managed-search.md) adds one `query` against a visible title or

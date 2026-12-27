@@ -41,7 +41,7 @@ export function matchesAcceptance(
   status: 'accepted' | 'no-accepted-answer' | undefined,
   replyStatus?: string,
 ) {
-  if (!page.supportsAnswerStatus && status) return false;
+  if (!page.supportsAnswerStatus && (status || replyStatus === 'answered')) return false;
   return page.discussions.every(
     (row) =>
       (!replyStatus || row.activity.replyStatus === replyStatus) &&
