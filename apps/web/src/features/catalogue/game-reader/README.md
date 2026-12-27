@@ -235,9 +235,18 @@ from the date, format and publisher. Only a native missing language field suppli
 When there is no match but unspecified releases satisfy the other filters, let the reader explicitly switch
 the language filter to that option. Keep the platform and other selections. Do not treat a withheld field,
 an unreadable release card or a hidden language as evidence of missing data. The two Windows releases can
-be compared directly in `pages-library-visual-novel-detail--windows-releases`. Exact links open a separate
-tab so the selection survives.
-Each fixture tab mounts the real Subject route, including its source address.
+be compared directly in `pages-library-visual-novel-detail--windows-releases`. Choose Traditional Chinese
+to narrow the list to August. **Show all languages** keeps Windows selected and restores focus to
+Language. Open June in the same tab. Its source link leads back to Releases.
+
+The following stories share the `pages-library-visual-novel-detail` prefix and mount the real Subject route.
+
+| Story suffix | Decision |
+| --- | --- |
+| `--language-pack` | Follow the separate translation to its package release and return to the exact requirement. |
+| `--exact` | Check August’s translator and the font patch’s stated version range. |
+| `--cartridge` | Inspect an empty page without making a claim about other releases. |
+| `--package-pages` | Advance past 20 Linux mods, retry the failed page for Vollkorn and return to the first 20. |
 
 See [Visual novel characters](../../pages/work-readers.md#visual-novel-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
