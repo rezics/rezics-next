@@ -113,7 +113,11 @@ A pending request stays available until its response. A lost response remains un
 without independent readback remains acknowledged. Fresh current observations cannot settle either. The original
 body, viewer, credential, revision, key and comparison remain unchanged for exact Retry. Fields remain editable
 after dispatch, but cannot create a second command before the first settles. Success clears only the submitted
-selections; selections edited after dispatch remain local drafts. Reading current values stays an explicit action.
+selections. When later edits remain, name their fields in editor order on the receipt. Continue editing
+returns to the first one, including Clear or an unfinished field. Review uses the current journal revision
+for a separate save. Replace the receipt's ordinary Cancel with an explicit discard decision. Dismissing
+that decision keeps the later edits. Confirming drops only those edits and leaves the saved entry intact.
+Reading current values stays an explicit action.
 
 Account, credential, occurrence, source lifetime or return-context replacement retires the caller. Retirement cancels
 an open departure decision and suppresses focus return to old controls. Late command results cannot restore that
