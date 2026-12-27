@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AccountActionDialog } from '../session/account-action-dialog';
-import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
+import { useDiscussionVisit } from '../community/realm-discussion-return';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Trash2Icon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
@@ -296,7 +296,7 @@ export function ThreadReading({
 }) {
   const phone = useIsMobile();
   const location = useLocation();
-  const visitRealm = useDiscussionRealmVisit();
+  const visitRealm = useDiscussionVisit('realm');
   const router = useRouter();
   const {
     cursor,

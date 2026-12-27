@@ -7,6 +7,8 @@ import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
+import { DiscussionReturn } from '../community/realm-discussion-return';
+import { ThreadLinks } from './thread-links';
 import { ThreadClassification } from './thread-classification';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
@@ -250,6 +252,9 @@ export function ThreadReadingHeader(
   return (
     <header data-slot="conversation-header" className="min-w-0 scroll-mt-24 space-y-2 [overflow-wrap:anywhere]">
       <div data-slot="conversation-navigation" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        {publicationReturnCurrent && isCurrent && (
+          <DiscussionReturn kind="thread" id={page.thread.id} current={isCurrent} />
+        )}
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
@@ -311,12 +316,24 @@ export function ThreadReadingHeader(
       page.thread.availability === 'available' &&
       page.thread.firstPost.availability === 'available' &&
       page.thread.firstPost.visibility === 'published' ? (
-        <ThreadClassification
-          realmId={publication.id}
-          threadId={page.thread.id}
-          openingRevisionId={page.thread.firstPost.revisionId}
-          isCurrent={isCurrent}
-        />
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+          <ThreadClassification
+            realmId={publication.id}
+            threadId={page.thread.id}
+            openingRevisionId={page.thread.firstPost.revisionId}
+            isCurrent={isCurrent}
+          />
+          <ThreadLinks
+            key={JSON.stringify([page.thread.id, page.thread.firstPost.revisionId, page.viewerId])}
+            realmId={publication.id}
+            threadId={page.thread.id}
+            title={title}
+            openingRevisionId={page.thread.firstPost.revisionId}
+            publicRealm={page.realm?.visibility === 'public'}
+            origin={origin}
+            isCurrent={isCurrent}
+          />
+        </div>
       ) : null}
       {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
         <DiscussionPositionEntry

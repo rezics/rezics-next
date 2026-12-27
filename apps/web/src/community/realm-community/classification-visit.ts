@@ -18,7 +18,7 @@ const standaloneSubscribe = () => () => {};
 const standaloneCurrent = () => true;
 const serverCurrent = () => false;
 
-type Operation = 'realm.discussion_subjects' | 'realm.discussion_classifications';
+type Operation = 'realm.discussion_subjects' | 'realm.discussion_classifications' | 'realm.discussion_links';
 
 // Direct Thread reads and both directory sources must retire together with their audience.
 export function useClassificationVisit<Private extends { kind: string }, Public extends { kind: string }>(

@@ -30,7 +30,11 @@ const histories = new WeakMap<QueryClient, History>();
 const idle = () => () => {};
 const empty = () => undefined;
 
-export function hasSubjectAccess(client: QueryClient, reader: ViewerObservation, operation: DirectoryRead) {
+export function hasSubjectAccess(
+  client: QueryClient,
+  reader: ViewerObservation,
+  operation: DirectoryRead | 'realm.discussion_links',
+) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
   return (
     exposure?.status === 'success' &&

@@ -18,7 +18,7 @@ export const DiscussionLinksResponse = t.Object(
       t.Object(
         {
           id,
-          title: t.Union([t.String({ maxLength: 512 }), t.Null()]),
+          title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
           openingRevisionId: id,
           linkId: id,
           relation,

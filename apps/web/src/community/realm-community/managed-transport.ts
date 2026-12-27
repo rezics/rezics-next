@@ -1,6 +1,8 @@
+import { linkChange } from './discussion-links-schema';
 import {
   isPlatformClosedError,
   type DiscussionAssignmentInput,
+  type DiscussionLinkInput,
   type DiscussionClassificationsPage,
   type DiscussionClassificationsQuery,
   type KernelClient,
@@ -183,5 +185,30 @@ export const setDiscussionClassification = createServerFn({ method: 'POST' })
       return { kind: 'saved', revision: result.data.revision };
     } catch (error) {
       return { kind: isPlatformClosedError(error) ? 'denied' : 'unknown' };
+    }
+  });
+
+export const setDiscussionLink = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(linkChange, input))
+  .handler(async ({ data }): Promise<'saved' | 'denied' | 'conflict' | 'unknown'> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { subject, realmId, threadId, key, ...input } = data;
+    try {
+      const client = await forViewer(getRequest(), subject);
+      if (!client) return 'denied';
+      const body: DiscussionLinkInput = input;
+      const result = await client
+        .realms({ realmId })
+        .discussionLinks({ threadId })
+        .put(body, {
+          headers: { 'idempotency-key': JSON.stringify(key) },
+        });
+      if (result.status === 401 || result.status === 403 || result.status === 404) return 'denied';
+      if (result.status === 400 || result.status === 409 || result.status === 422) return 'conflict';
+      return result.status === 200 && !result.error && result.data?.linked === !input.removeLinkId
+        ? 'saved'
+        : 'unknown';
+    } catch (error) {
+      return isPlatformClosedError(error) ? 'denied' : 'unknown';
     }
   });

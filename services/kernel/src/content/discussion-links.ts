@@ -9,7 +9,7 @@ import {
   type CommandAuthorization,
 } from '../command/command.ts';
 import { realmGovernanceAuthorization } from '../community/realm-governance.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, Actor, Resource } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -35,7 +35,11 @@ import policy from './read-publication-policy.sql';
 import { ContentNotFoundError, prepareDiscussionHeads, snapshot } from './reads.ts';
 
 async function board(client: AccessClient, realm: Resource) {
-  const row = await policy.run(client, { route: realm.route, realm_id: realm.id, purpose: 'discussion' });
+  const row = await nativeSourceQuery(client, policy, {
+    route: realm.route,
+    realm_id: realm.id,
+    purpose: 'discussion',
+  });
   if (!row?.board_id) throw new ContentNotFoundError();
   return row.board_id;
 }
@@ -91,15 +95,19 @@ export async function readDiscussionLinks(
     const authority = await verify(client);
     const boardId = await board(client, realm);
     const key = { route: realm.route, realm_id: realmId, thread_id: threadId };
-    const end = through ?? (await ceiling.run(client, key))?.other_id ?? after;
-    const rows = await page.run(client, {
+    const end = through ?? (await nativeSourceQuery(client, ceiling, key))?.other_id ?? after;
+    const rows = await nativeSourceQuery(client, page, {
       ...key,
       first: !query.cursor,
       after_id: after,
       through_id: end,
       size: LINK_WINDOW + 1,
     });
-    const window = rows.slice(0, LINK_WINDOW);
+    const window = rows.slice(0, LINK_WINDOW).map(({ link_id, other_id, duplicate, outgoing }) => {
+      if (!link_id || !other_id || duplicate == null || outgoing == null)
+        throw new ProblemError('dependency_unavailable');
+      return { link_id, other_id, duplicate, outgoing };
+    });
     const heads = await disclose(client, boardId, [threadId, ...window.map((row) => row.other_id)]);
     if (heads.get(threadId)?.openingRevisionId !== openingRevisionId) throw new ContentNotFoundError();
     const links: LinkPage['links'] = [];
@@ -198,7 +206,7 @@ export async function setDiscussionLink(
       const source = relation === 'related' ? lower : relation === 'duplicateOf' ? threadId : targetId;
       const target = source === threadId ? targetId : threadId;
       const duplicate = relation !== 'related';
-      const current = await pair.run(tx, { ...home, lower_id: lower, upper_id: upper });
+      const current = await nativeSourceQuery(tx, pair, { ...home, lower_id: lower, upper_id: upper });
       if (current && (current.source_id !== source || current.duplicate !== duplicate))
         throw new ProblemError('conflict');
       if (removeLinkId && current?.link_id !== removeLinkId) throw new ProblemError('conflict');
