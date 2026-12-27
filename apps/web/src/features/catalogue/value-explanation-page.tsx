@@ -455,7 +455,7 @@ export function ValueExplanationPage({
                     <ChangeExplanation detail={detail} revision={detail.revision} locale={locale} />
                   ) : (
                     <p>
-                      {change?.kind === 'denied' ? m.value_metadata_denied({}, o) : m.value_change_unavailable({}, o)}
+                      {change?.kind === 'denied' ? m.changes_denied({}, o) : m.value_change_unavailable({}, o)}
                     </p>
                   )}
                   {detail && revisionHref && (

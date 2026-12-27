@@ -55,6 +55,16 @@ export function NewCollectionForm({
   const [textSubmitted, setTextSubmitted] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const notice = feedback.current;
+    if (!notice || pending) return;
+    const doc = notice.ownerDocument;
+    if (doc.activeElement !== doc.body && doc.activeElement !== submit.current) return;
+    notice.focus({ preventScroll: true });
+    notice.parentElement?.scrollIntoView?.({ block: 'nearest' });
+  }, [failure, pending]);
   const lifetime = useRef({ active: false, locked: false, intent: null as CreateIntent | null });
   useLayoutEffect(() => {
     const current = { active: true, locked: false, intent: null as CreateIntent | null };
@@ -137,7 +147,7 @@ export function NewCollectionForm({
         current.intent = null;
         setUncertain(false);
         setIdempotencyKey(crypto.randomUUID());
-        setFailure(m.error_message());
+        setFailure(m.library_collection_create_refused());
       }
     } catch {
       if (current.active) {
@@ -224,25 +234,38 @@ export function NewCollectionForm({
         </aside>
       </fieldset>
       {kind ? <CollectionPresentationSummary kind={kind} types={types} /> : null}
-      {failure ? <p role="alert">{failure}</p> : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
-        <Button
-          className="ui-control"
-          disabled={retired || pending || visibility === ''}
-          aria-busy={pending}
-          type="submit"
-        >
-          {pending
-            ? m.library_collection_save_pending()
-            : uncertain
-              ? m.library_collection_create_retry()
-              : m.library_collection_create()}
-        </Button>
-        {visibility && (
-          <span data-collection-create-review className="text-sm text-muted-foreground">
-            {visibilityLabel(visibility)}
-          </span>
+      <div className="min-w-0 scroll-my-20 space-y-3 border-t border-border py-3">
+        {title && <bdi className="block font-medium wrap-anywhere whitespace-pre-wrap">{title}</bdi>}
+        {failure && (
+          <p
+            ref={feedback}
+            role="alert"
+            tabIndex={-1}
+            className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {failure}
+          </p>
         )}
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Button
+            ref={submit}
+            className="ui-control scroll-mb-20"
+            disabled={retired || pending || visibility === ''}
+            aria-busy={pending}
+            type="submit"
+          >
+            {pending
+              ? m.library_collection_save_pending()
+              : uncertain
+                ? m.library_collection_create_retry()
+                : m.library_collection_create()}
+          </Button>
+          {visibility && (
+            <span data-collection-create-review className="text-sm text-muted-foreground">
+              {visibilityLabel(visibility)}
+            </span>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -109,7 +109,9 @@ export const UnavailableReference: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('link')).toBeNull();
-    await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await expect(
+      canvas.getByText(m.discussion_provenance_details_subject_unavailable(), { selector: 'li' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
     await expect(canvas.getByText(shortenIdentifier(subjectId))).toBeVisible();
   },
@@ -126,16 +128,18 @@ export const PrivateReadUnavailable: Story = { args: { currentVote: null } };
 export const UnchangedVote: Story = { args: { currentVote: citation } };
 
 const longSubjectId = `${subjectId}-source-${'0123456789'.repeat(6)}`;
+const otherSubjectId = `${subjectId}-target-${'0123456789'.repeat(6)}`;
 const longQuestionId = `${STANDARD_QUESTION_ID}-question-${'q'.repeat(48)}`;
 const longSubjectTitle = 'A supplied subject title that remains complete while it wraps across a narrow reading column';
 export const LongLocalizedReferences: Story = {
   args: {
     revision: {
       ...revision,
-      subjectIds: [subjectId, longSubjectId],
+      subjectIds: [longSubjectId, subjectId, otherSubjectId],
       voteCitation: { ...citation, questionId: longQuestionId },
     },
     subjects: [
+      { id: otherSubjectId, types: ['schema:Book'], label: null, labels: {}, cover: null },
       {
         id: subjectId,
         types: ['schema:Book'],
@@ -157,12 +161,19 @@ export const LongLocalizedReferences: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: longSubjectTitle })).toBeVisible();
-    await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
-    await expect(canvas.getByText(shortenIdentifier(longSubjectId))).toBeVisible();
+    const peers = [longSubjectId, otherSubjectId];
+    for (const [position, id] of [
+      [1, longSubjectId],
+      [3, otherSubjectId],
+    ] as const) {
+      const label = `${position} · ${m.discussion_provenance_details_subject_unavailable()}`;
+      await expect(canvas.getByText(label, { selector: 'li' })).toBeVisible();
+      const term = canvas.getByText(label, { selector: 'dt' });
+      const name = `${m.resource_id_copy()} · ${label} · ${shortenIdentifier(id, peers)}`;
+      await expect(within(term.parentElement!).getByRole('button', { name })).toBeVisible();
+    }
     await expect(canvas.getAllByText(shortenIdentifier(longQuestionId))).toHaveLength(2);
-    const details = canvasElement.querySelector('details');
-    if (!details) throw new Error('The long source example has no native details region.');
-    await expect(details.className).toContain('overflow-wrap:anywhere');
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

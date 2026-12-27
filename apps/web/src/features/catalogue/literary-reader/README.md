@@ -95,6 +95,20 @@ fact. It can differ from the chapter entries shown or the text published here. I
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
 the original node, cursor and assertion focus.
 
+With two current `bf:Instance` columns, a signed-in reader can open [Ratings](edition-ratings.tsx)
+in Details. Use the current Realm or choose one joined Realm, then choose one active Release question
+by its meaning. Keep Next available on pages with no Release questions. Both columns use that exact
+question ID, its literal scale and only that Realm's member population. A reader decides whether the
+question fits both editions. The comparison grants no reading or voting rights.
+
+Reconfirm the active definition on selection, refresh and retry. Each edition needs its own disclosed
+population and [admitted aggregate](../../pages/subject-rating-populations.ts). A zero average differs
+from zero ratings, an unmet threshold and an updating figure. Retry a temporary failure in its column.
+Refresh both to see applied withdrawals. They can update at different times. Losing the question or
+Realm clears both figures. Keep the choice and results local to this reader, history entry and pair.
+The [translation example](../../../stories/book/works/edition-ratings.stories.tsx) follows two English
+editions and two questions with the same caption.
+
 Open [Chapters](edition-chapters.tsx) to compare the current editions’ disclosed contents. Each column
 requires its own admitted forward chapter relation. It requests eight direct placements at a time through
 [chapter discovery](../../../../../../services/kernel/src/semantic/chapter-discovery.md). Continue one

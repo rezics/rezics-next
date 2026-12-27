@@ -162,6 +162,19 @@ export const PublishedZero: Story = {
   tags: ['!dev'],
   render: () => <Figures figure={{ ...ready.figure, mean: 0, score: null }} />,
 };
+export const FirstRating: Story = {
+  render: () => (
+    <Figures
+      data={{
+        ...ratingsFixtures['subject-ratings-below-threshold'].preview,
+        figure: { ...ready.figure, count: 1, state: 'insufficient_data', mean: null, score: null },
+        figures: [{ population: GLOBAL, count: 1, remaining: 4 }],
+        statistics: [{ ...independentSourceStatistics[0]!, count: 1, mean: 8 }, independentSourceStatistics[1]!],
+      }}
+    />
+  ),
+};
+
 export const Imported: Story = {
   tags: ['!dev'],
   render: () => <Figures imported />,
@@ -563,21 +576,24 @@ export const ManySuppliedContexts: Story = {
 };
 
 export const ContextStates: Story = {
-  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
         ...ready,
         realms: [
-          { id: 'missing', name: 'Figure not supplied' },
-          { id: 'empty', name: 'No ratings yet' },
-          { id: 'threshold', name: 'Below publication threshold' },
-          { id: 'updating', name: 'Publication updating' },
+          { id: 'missing', name: 'Archive Readers' },
+          { id: 'empty', name: 'The Quiet Novel Club' },
+          { id: 'first', name: 'Small Press Discussion' },
+          { id: 'threshold', name: 'Night Shift Translators' },
+          { id: 'almost', name: 'Weekend Readers' },
+          { id: 'updating', name: 'Hearth and Skillet' },
         ],
         figures: [
           ...ready.figures,
           { population: 'empty', count: 0 },
+          { population: 'first', count: 1, remaining: 4 },
           { population: 'threshold', count: 3, remaining: 2 },
+          { population: 'almost', count: 4, remaining: 1 },
           { population: 'updating', count: 12, mean: 17, freshness: { asOf: null, updating: true } },
         ],
       }}

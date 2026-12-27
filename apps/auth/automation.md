@@ -172,6 +172,13 @@ An unconfirmed switch shows the requested account and prioritizes checking the a
 live result out of the earlier history until retirement or an intentional restart. Returned history follows the
 current decision in a disclosure. Submitted return and explicit Retry call only `GET /session`. A matching automated session is displayed in a separate current-state region and is labelled as an observation; it does not prove which request created that session. Unknown issuance is never replayed. A new opening uses a fresh human step-up, current metadata, and a new explicit confirmation.
 
+On a confirmed switch or a matching session check, show the active software account's full copyable ID.
+The current proof supplies that ID, the operator sign-in method and the exact permissions to display.
+Do not reuse earlier human or operator details. Explain that the software account keeps its own authority.
+Describe `account:manage` as requesting management actions, without promising any specific operation.
+Keep unfamiliar permission codes visible with one explanation. An empty list stays empty even if the
+opening requested management access.
+
 ## Check an opened session
 
 Opening readback consumes the admitted `trustedSecurityResponseConfiguration` and

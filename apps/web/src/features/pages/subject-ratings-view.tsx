@@ -6,6 +6,7 @@ import { createContext, useContext, useState, type ContextType, type ReactNode }
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { voteDisplayNumber, voteDisplayScale } from '../../ratings/question-contract';
 import { locales } from '../../paraglide/runtime.js';
 import { useRetryWait } from '../../kernel/use-retry-wait';
@@ -451,6 +452,7 @@ export function RatingAggregate({
   const updating = figure.freshness?.updating;
   if (!updating && figure.count === 0) return <p>{m.subject_ratings_empty({}, options)}</p>;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale, number);
   const threshold = ['episode', 'character'].includes(question.grain) ? 10 : 5;
   const remaining = figure.remaining ?? threshold - figure.count;
   const display = voteDisplayScale(question);
@@ -460,7 +462,7 @@ export function RatingAggregate({
       {updating ? (
         <span role="status">{m.rating_public_updating({}, options)}</span>
       ) : remaining > 0 ? (
-        <span>{m.subject_ratings_remaining({ count: number.format(remaining) }, options)}</span>
+        <span>{counts.remaining(remaining)}</span>
       ) : mean !== undefined &&
         Number.isFinite(mean) &&
         mean >= question.scale.min &&
@@ -475,9 +477,7 @@ export function RatingAggregate({
       ) : (
         <span>{m.subject_ratings_figure_unavailable({}, options)}</span>
       )}
-      <span className="text-muted-foreground">
-        {m.work_rating_count({ count: number.format(figure.count) }, options)}
-      </span>
+      <span className="text-muted-foreground">{counts.total(figure.count)}</span>
     </div>
   );
 }
@@ -493,8 +493,9 @@ function ImportedRatingSources({
   locale: string;
 }) {
   const options = { locale: locale as never };
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const mean = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale, number);
   const date = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -517,12 +518,10 @@ function ImportedRatingSources({
           >
             <h4 className="font-semibold">{providerStatisticLabel(item.source)}</h4>
             <p className="text-muted-foreground">
-              <strong className="text-2xl font-semibold text-foreground tabular-nums">{number(item.mean, 2)}</strong> (
-              {number(item.scale.min)}–{number(item.scale.max)})
+              <strong className="text-2xl font-semibold text-foreground tabular-nums">{mean.format(item.mean)}</strong>{' '}
+              ({number.format(item.scale.min)}–{number.format(item.scale.max)})
             </p>
-            <p className="text-xs text-muted-foreground">
-              {m.subject_ratings_imported({ count: number(item.count), date: date(item.asOf) }, options)}
-            </p>
+            <p className="text-xs text-muted-foreground">{counts.imported(item.count, date(item.asOf))}</p>
             <ResourceDetails label={m.rating_source_details({}, options)} locale={locale}>
               <div className="mt-4 space-y-2 pb-2">
                 {item.sourceRecordId &&
@@ -560,8 +559,6 @@ function ImportedRatingSources({
 function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; locale: string }) {
   const [expanded, setExpanded] = useState(false);
   const options = { locale: locale as never };
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
   const figures = new Map(data.figures.map((item) => [item.population, item]));
   const seen = new Set([GLOBAL]);
   const comparisons = data.realms
@@ -634,7 +631,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
           >
             {expanded
               ? m.subject_ratings_fewer_comparisons({}, options)
-              : m.subject_ratings_more_comparisons({ count: number(remaining.length) }, options)}
+              : ratingCounts(locale).moreContexts(remaining.length)}
           </Button>
         </>
       )}

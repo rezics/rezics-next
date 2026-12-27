@@ -3,6 +3,7 @@ import { searchCardProperties } from '@rezics/filter';
 import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
+import { assetScope } from './asset-scope';
 import {
   bookCatalogueSearchRequest,
   isFilteredBookSearch,
@@ -361,7 +362,16 @@ async function assemblePage(
   const orderedFacets = roster
     .filter((entry) => entry.mode === 'values' || entry.mode === 'types')
     .sort((left, right) => priority(left.property) - priority(right.property));
-  const keepType = requiresCurrentReader || Boolean(data.facetValues.type?.length);
+  // The standalone picker gets both alternatives from the release. Embedded consumers at the same
+  // address still use native Type values. Keep the Type predicate in Discovery and every facet query.
+  const releasedAssetPicker =
+    data.standalone === true &&
+    data.panel === undefined &&
+    reader === undefined &&
+    data.reader === undefined &&
+    assetScope(queryState)?.length === 2 &&
+    refinedTypes?.length === 2;
+  const keepType = requiresCurrentReader || (Boolean(data.facetValues.type?.length) && !releasedAssetPicker);
   const facetQuery = (() => {
     if (!body || !orderedFacets.length || data.geo) return;
     try {
@@ -433,8 +443,7 @@ async function assemblePage(
     (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) &&
     requestedFacets.length
   ) {
-    // The type picker uses released definitions. Native type options only back an existing type facet selection.
-    // Keep the current admission request and the same remaining properties in the bounded public batch.
+    // Match the preview after applicability and truncation. Keep a sole Type request for admission.
     const options =
       !keepType && requestedFacets.length > 1
         ? requestedFacets.filter(({ property }) => property !== 'type')
