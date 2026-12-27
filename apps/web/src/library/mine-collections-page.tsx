@@ -457,6 +457,7 @@ export function MineCollectionsPageView({
   const currentHref = `/${getLocale()}${path}?${search}`;
   // Never put a private title search or a search-bound cursor on a work or list address.
   const returnHref = lists && title ? `/${getLocale()}${path}` : currentHref;
+  const creationReturn = loaded && !title && (currentCursor || layout !== 'rows') ? returnHref : undefined;
   const exploreHref = `/${getLocale()}${canReadLibrary ? '/library' : '/search'}`;
   const exploreLabel = canReadLibrary ? m.library_heading() : m.search_heading();
   const setLayout = (next: CollectionBrowseLayout) => {
@@ -474,9 +475,9 @@ export function MineCollectionsPageView({
   const collectionRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (loaded && viewerId && collectionRegion.current && windowCurrent?.()) {
-      restoreCollection(router, collectionRegion.current, viewerId, returnHref);
+      restoreCollection(router, collectionRegion.current, viewerId, currentHref);
     }
-  }, [loaded, viewerId, returnHref, router, windowCurrent]);
+  }, [loaded, viewerId, currentHref, router, windowCurrent]);
   const currentCoordinate = currentCursor ?? null;
   const hasCurrentCoordinate =
     windowSnapshot.current === currentCoordinate && windowSnapshot.coordinates.at(-1) === currentCoordinate;
@@ -555,7 +556,7 @@ export function MineCollectionsPageView({
     <section aria-labelledby="mine-collections-directory-heading" className="min-w-0 space-y-4" data-current-directory>
       {lists ? (
         <>
-          <ListsStart mine firstList={firstPageEmpty} />
+          <ListsStart mine firstList={firstPageEmpty} returnTo={creationReturn} />
           {loaded && !firstPageEmpty ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-y py-1">
               <a
@@ -660,9 +661,11 @@ export function MineCollectionsPageView({
             tone={page.state === 'preparing' ? 'default' : 'attention'}
             actions={
               page.state === 'denied' ? (
-                <a href={exploreHref} className={buttonVariants({ variant: 'outline' })}>
-                  {exploreLabel}
-                </a>
+                lists ? null : (
+                  <a href={exploreHref} className={buttonVariants({ variant: 'outline' })}>
+                    {exploreLabel}
+                  </a>
+                )
               ) : onRetry ? (
                 <Button
                   className="ui-control"
@@ -735,7 +738,7 @@ export function MineCollectionsPageView({
                     : m.library_collections_start()
                   : m.library_collections_start_unavailable()
               }
-              actions={lists && canCreate ? <NewListLink /> : createAction}
+              actions={lists && canCreate ? <NewListLink returnTo={creationReturn} /> : createAction}
             />
           ) : (
             <ResultEmptyState
@@ -793,7 +796,7 @@ export function MineCollectionsPageView({
       signedIn={page.signedIn}
       returnTo={loaded && viewerId ? returnHref : undefined}
       onVisit={(event) => {
-        if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, returnHref);
+        if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref, returnHref);
       }}
     />
   );

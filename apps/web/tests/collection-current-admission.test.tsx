@@ -56,6 +56,8 @@ window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
   HTMLButtonElement: window.HTMLButtonElement,
+  HTMLAnchorElement: window.HTMLAnchorElement,
+  HTMLFormElement: window.HTMLFormElement,
 });
 const { createRoot } = await import('react-dom/client');
 const { LibraryQueryProvider } = await import('./helpers/library-query');

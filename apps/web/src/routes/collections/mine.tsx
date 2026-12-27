@@ -13,7 +13,12 @@ export const Route = createFileRoute('/collections/mine')({
   staticData: { readingWindowSearch: /^(cursor|layout)$/ },
   validateSearch: admitMineCollectionsAddress,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps, abortController }) => readCollectionWindow(deps, abortController?.signal),
+  // An old owner page can consume return focus before a creation or withdrawal is reflected.
+  codeSplitGroupings: [['component']],
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: ({ deps, abortController }) => readCollectionWindow(deps, abortController?.signal),
+  },
   head: ({ match }) =>
     pageHead({ title: m.collection_lists_mine(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: () => <OwnedCollectionDirectory initial={Route.useLoaderData()} path="/collections/mine" />,

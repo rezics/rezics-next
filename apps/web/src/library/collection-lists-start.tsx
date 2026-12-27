@@ -62,11 +62,17 @@ function OpenReadingLink() {
   );
 }
 
-export function NewListLink() {
+export function NewListLink({ returnTo }: { returnTo?: string | undefined }) {
   const create = useOperationAdmission('collection.create');
   if (create !== 'available') return null;
+  const query = new URLSearchParams({ from: 'lists' });
+  if (returnTo) query.set('returnTo', returnTo);
   return (
-    <a className={buttonVariants({ className: 'ui-control' })} href={`/${getLocale()}/collections/new?from=lists`}>
+    <a
+      data-new-list
+      className={buttonVariants({ className: 'ui-control' })}
+      href={`/${getLocale()}/collections/new?${query}`}
+    >
       <Plus aria-hidden />
       {m.collection_lists_new()}
     </a>
@@ -76,11 +82,13 @@ export function NewListLink() {
 export function ListsStart({
   mine = false,
   firstList = false,
+  returnTo,
   headingRef,
   introductory = false,
 }: {
   mine?: boolean;
   firstList?: boolean;
+  returnTo?: string | undefined;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   introductory?: boolean;
 }) {
@@ -102,7 +110,7 @@ export function ListsStart({
           >
             {mine ? m.collection_discovery_heading() : m.collection_lists_mine()}
           </a>
-          {!firstList && <NewListLink />}
+          {!firstList && <NewListLink returnTo={returnTo} />}
         </div>
       </div>
       {!mine && (

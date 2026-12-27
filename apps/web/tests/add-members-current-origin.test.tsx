@@ -78,6 +78,9 @@ async function mountForm() {
   const window = new Window({ url: 'https://site.test/en/collections/one' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    HTMLFormElement: window.HTMLFormElement,
+    location: window.location,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     Document: window.Document,
@@ -88,6 +91,13 @@ async function mountForm() {
   });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
+  });
+  await router.load();
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { sessionQuery } = await import('../src/session/query');
   const edits = await import('../src/library/collection-edit');
@@ -158,18 +168,20 @@ async function mountForm() {
       const tree = (
         <StrictMode>
           <QueryClientProvider client={client}>
-            <Suspense fallback={null}>
-              {visible ? (
-                <CollectionAddMembers
-                  collectionId={collectionId}
-                  title="Summer reading"
-                  visibility="public"
-                  onReview={async () => 'public'}
-                  {...handlers}
-                />
-              ) : null}
-              <CommitGate suspend={suspend} />
-            </Suspense>
+            <RouterContextProvider router={router}>
+              <Suspense fallback={null}>
+                {visible ? (
+                  <CollectionAddMembers
+                    collectionId={collectionId}
+                    title="Summer reading"
+                    visibility="public"
+                    onReview={async () => 'public'}
+                    {...handlers}
+                  />
+                ) : null}
+                <CommitGate suspend={suspend} />
+              </Suspense>
+            </RouterContextProvider>
           </QueryClientProvider>
         </StrictMode>
       );
