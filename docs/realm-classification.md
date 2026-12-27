@@ -82,9 +82,14 @@ and the actor's membership in another Realm cannot change the scope.
    link can suggest unambiguous writable choices. Inspect the destination and actual choices
    before sending. An inherited match, union, exclusion or approval supplies no unique default.
 3. To change an existing classification, submit the observed policy, opening and classification
-   revisions with the full new set. A participating author can edit ordinary choices. Acting
-   for management requires `realm:manage`. A moderation title alone is insufficient. Keep
-   unrelated protected choices in place. Reject stale or invalid changes atomically.
+   revisions with the full new set. After publication, the [private read and write operations](../services/kernel/src/access/gates/README.md)
+   require the platform grant and separate client scopes. Read the current choices with
+   `realm:read_discussion_classifications` and change them with `thread:classify`. Both
+   require `realm:read`. The opening author also needs current participation to edit ordinary
+   choices. A manager acts with `realm:manage`. Preserve unrelated protected choices and
+   reject stale or invalid changes atomically. If an existing selection is unavailable, no one
+   can safely replace the full set. Restore access or retire the unavailable option before
+   trying again.
 4. A new manager edits the same decision. Record the operator as provenance. A lost response
    calls for the original command and fresh authority. Read back the current decision before
    showing it as current. A previous receipt cannot restore a withdrawn choice.
@@ -115,7 +120,8 @@ selection without private cursors. Returning to the discussion list requires a c
 the returning visitor. [Web navigation](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
 and [bounded reads and repair](../services/kernel/src/content/realm-discussions-contract.md#repair-managed-discussion-classifications)
 describe the two paths. A [watch](../apps/web/src/threads/board-watch.md#choose-the-scope) has
-its own scope. Subscribe to the whole place or up to 32 direct choices. Matching two choices
+its own scope. Subscribe to the whole place or, with private classification access, up to
+32 direct choices. Matching two choices
 qualifies the new publication once. A filter on an opening reference or a search term cannot
 create a narrower subscription. Moving an old report cannot turn it into a new publication.
 

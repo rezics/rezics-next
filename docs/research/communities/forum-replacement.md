@@ -56,8 +56,10 @@ for manager-only choices.
 The [Content routes](../../../services/kernel/src/content/routes.ts) and
 [Web reader](../../../apps/web/src/community/realm-catalogue-navigation.md#realm-classifications)
 support combined filters, atomic filing and reassignment. A writer can start with writable
-defaults, review the real destination and publish. A manager can move the Thread and leave
-its replies together. A [club endorsement](../../../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
+defaults, review the real destination and publish. Changing a published selection requires
+[private access and classification permission](../../realm-classification.md#change-a-classification)
+even when everyone can read it. A manager can move the Thread and leave its replies together.
+A [club endorsement](../../../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
 connects a Book and a label on the Realm's behalf. Following that Book into discussions
 finds opening references. It says nothing about which writers support the label.
 

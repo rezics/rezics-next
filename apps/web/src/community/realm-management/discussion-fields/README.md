@@ -50,10 +50,11 @@ All listed conditions must apply together. A child counts toward its parent. Two
 in the same field need two choices. If lowering a maximum makes a combination impossible,
 edit the named option to remove a condition or raise the limit before reviewing the change.
 
-A writer can change a branch while keeping the protected combination. For example, if “Bugs”
-together with “Confirmed” is protected and the Section field is full, choose **Replace** beside
-“Bugs › Title layout”, select “Bugs › Line wrapping”, then **Save classification**. This keeps
-“Confirmed” and the other selections. Manager-only choices and approvals still require a manager.
+A writer can switch from “Bugs › Title layout” to “Bugs › Line wrapping” while keeping
+“Bugs + Confirmed” intact. In a single-choice field, select the new child. In a full
+multi-choice field, removing the original first could break the pairing. Choose **Replace**
+beside the original and select the new child in one step. Review the other choices, then
+**Save classification**. Manager-only choices and approvals still require a manager.
 
 If removing an option leaves a broken parent or condition, edit each affected choice before saving.
 An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.

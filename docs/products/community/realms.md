@@ -100,14 +100,17 @@ search. **Back** from a discussion returns to the list.
 **Copy link** shares the selection, including a submitted search. Recipients start at the
 first page they can read.
 
-If notifications are available, select a single direct option, open **Discussion notifications**
-and start watching. Repeat with a second option and choose **Add this option**. A new discussion
-matching both qualifies once. Moving an existing discussion into the section sends no new alert.
+With private classification access and notifications enabled, select a single direct
+option, open **Discussion notifications** and start watching. Public browsing alone
+does not enable option watches. Repeat with a second option and choose **Add this option**.
+A new discussion matching both qualifies once. Moving an existing discussion into the
+section sends no new alert.
 A search, approval or combination of filters cannot become a watch.
 
 ### Set up sections and tags
 
-If you manage the Realm and have access, open **Manage Realm → Discussion classification**.
+In a public Realm you manage, open **Manage Realm → Discussion classification**.
+This section requires access to both the private list and field settings.
 Create a **Section** field with **Direct selection**, make it required and allow one choice.
 Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
 managers only. Create an optional **Topics** field with several choices for tags. Pick an
@@ -119,11 +122,26 @@ A required field can depend entirely on shared entries. If all eligible entries 
 writers must wait for a manager to repair the field. To keep filing open, add an unrestricted
 local choice such as **Other**, with no shared entry or restriction above it.
 
+To reserve just **Bugs + Confirmed**, create **Bugs** in **Section** and **Confirmed** in
+a separate **Status** field. Leave **Managers only** off for both. Edit **Confirmed**
+and choose **Bugs** under **Manager-only combination**. A writer can choose either one
+alone. Only a manager can put them together or break that pairing. Choose **Done**
+after each option and field, then **Review changes** and **Confirm and save**.
+
 Use **Manager approval** when you need to check what a writer actually linked. Editing the
-opening ends that approval. A direct selection survives. To move a report, open the
-discussion and choose **Edit classification** or **Classify discussion**. Review the
-whole selection before saving. The conversation and its replies stay together. Restricting
-who may choose a label leaves the discussion's readership unchanged.
+opening ends that approval. A direct selection survives.
+
+### Change a discussion's classification
+
+You can choose a section when posting even if you have no private directory access.
+After publication, editing requires private access and permission to classify.
+Open the discussion and choose **Edit classification** or **Classify discussion**.
+Authors who can still participate may change ordinary choices. If the change is
+reserved or the control is missing, ask a Realm manager. If a current choice is
+unavailable, even a manager must first restore access or retire that option in settings.
+
+Review the whole selection before saving. The conversation and its replies stay
+together. Restricting who may choose a label leaves the discussion's readership unchanged.
 
 ### Endorse a book label for the group
 
