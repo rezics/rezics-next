@@ -8820,6 +8820,8 @@ CREATE TABLE semantic.account_agent_moved_link (
     present boolean,
     source_type text,
     order_key text,
+    outbound_order text,
+    suppressed boolean,
     reversal_prepared boolean DEFAULT false NOT NULL,
     reversed boolean DEFAULT false NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
@@ -11592,6 +11594,8 @@ CREATE TABLE semantic.inbound_link (
     erasure_roles jsonb DEFAULT '[]'::jsonb NOT NULL,
     source_published_at timestamp with time zone,
     source_key_revision integer DEFAULT 0 NOT NULL,
+    outbound_order text,
+    source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
     CONSTRAINT inbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT inbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT inbound_link_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -11709,6 +11713,8 @@ CREATE TABLE semantic.outbound_link (
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     erasure_roles jsonb DEFAULT '[]'::jsonb NOT NULL,
     source_key_revision integer DEFAULT 0 NOT NULL,
+    source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
+    target_date_version bigint DEFAULT '-1'::bigint NOT NULL,
     CONSTRAINT outbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT outbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT outbound_link_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -12904,6 +12910,7 @@ CREATE TABLE semantic.subject_page_publication (
     witnesses jsonb DEFAULT '[]'::jsonb NOT NULL,
     initial_changes jsonb,
     initial_effective_at timestamp with time zone,
+    link_date_version bigint DEFAULT 0 NOT NULL,
     CONSTRAINT subject_page_initial_clock CHECK ((((initial_changes IS NULL) = (initial_effective_at IS NULL)) AND ((initial_changes IS NULL) OR (change_position >= jsonb_array_length(initial_changes))))),
     CONSTRAINT subject_page_publication_check CHECK (((evidence = 'known'::text) = (public_effective_at IS NOT NULL))),
     CONSTRAINT subject_page_publication_evidence_check CHECK ((evidence = ANY (ARRAY['known'::text, 'missing'::text]))),
@@ -13325,6 +13332,7 @@ CREATE INDEX inbound_link_count_unfiltered ON semantic.inbound_link_count (route
 CREATE UNIQUE INDEX inbound_link_erasure_key ON semantic.inbound_link (erasure_key, route);
 
 CREATE INDEX inbound_link_key_reemit ON semantic.inbound_link (route, subject_id, property, source_subject_id, statement_id, filter_value, context_id) WHERE present;
+CREATE INDEX inbound_link_ordered_reemit ON semantic.inbound_link (route, subject_id, outbound_order, property, source_subject_id, statement_id, filter_value, context_id) WHERE present AND outbound_order IN ('name','date');
 
 CREATE INDEX inbound_link_present ON semantic.inbound_link (route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id) INCLUDE (source_type, suppressed) WHERE present;
 
@@ -13345,6 +13353,7 @@ CREATE UNIQUE INDEX outbound_link_erasure_key ON semantic.outbound_link (erasure
 CREATE INDEX outbound_link_identity ON semantic.outbound_link (route, subject_id, context_id, property, statement_id, filter_value) WHERE present;
 
 CREATE INDEX outbound_link_key_reemit ON semantic.outbound_link (route, subject_id, property, target_subject_id, statement_id, filter_value, context_id) WHERE (present AND relation);
+CREATE INDEX outbound_link_ordered_reemit ON semantic.outbound_link (route, subject_id, outbound_order, property, target_subject_id, statement_id, filter_value, context_id) WHERE (present AND relation) AND outbound_order IN ('name','date');
 
 CREATE INDEX outbound_link_maintenance ON semantic.outbound_link (route, subject_id, property, target_subject_id, statement_id, filter_value, context_id) WHERE present;
 
@@ -13352,7 +13361,7 @@ CREATE INDEX outbound_link_present ON semantic.outbound_link (route, subject_id,
 
 CREATE INDEX outbound_link_source_rows ON semantic.outbound_link (route, subject_id, statement_id, erasure_key);
 
-CREATE INDEX outbound_link_statement ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, statement_id, source_revision DESC, source_security_revision DESC, target_revision DESC);
+CREATE INDEX outbound_link_statement ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, statement_id, source_revision DESC, source_security_revision DESC, present DESC, target_date_version DESC, target_revision DESC);
 
 CREATE INDEX partition_subjects_canonical_delivery ON semantic.partition_subjects (partition_no) WHERE canonical_delivery_pending;
 

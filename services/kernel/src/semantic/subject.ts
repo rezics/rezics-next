@@ -791,6 +791,7 @@ export async function updateSubjectIdentity(
               data: {
                 subject,
                 direction,
+                cause: type !== before.type ? 'type' : 'name',
                 revision,
                 security_revision: Number(latest[0]!.security_revision),
                 cursor: [],

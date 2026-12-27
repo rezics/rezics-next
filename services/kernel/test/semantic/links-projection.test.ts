@@ -474,7 +474,7 @@ test('holder key source pages preserve payloads and every filter and Context cur
         relation: true,
         source_type: 'schema:Book',
         source_order_key: '0holder',
-        outbound_order: 'name',
+        outbound_order: index % 2 ? 'name' : 'position',
         source_revision: 3,
         source_security_revision: '2',
         target_revision: 4,
@@ -517,7 +517,7 @@ test('holder key source pages preserve payloads and every filter and Context cur
   // Exercise the nil target, filter and Context ties as well as the native 100-row continuation boundary.
   for (const after of [-1, 0, 1, 99, 199, 219]) {
     const cursor = after < 0 ? ['', nil, nil, nil, nil] : tuple(rows[after]!);
-    const page = await listOutboundKeyReemit.run(pool, {
+    const input = {
       route,
       subject_id: subject,
       after_property: cursor[0]!,
@@ -525,8 +525,12 @@ test('holder key source pages preserve payloads and every filter and Context cur
       after_statement: cursor[2]!,
       after_filter: cursor[3]!,
       after_context: cursor[4]!,
-    });
-    expect(page).toEqual(rows.slice(after + 1, after + 102));
+    };
+    for (const cause of ['type', 'name', 'date']) {
+      const page = await listOutboundKeyReemit.run(pool, { ...input, cause });
+      const remaining = rows.slice(after + 1).filter((row) => cause === 'type' || row.outbound_order === cause);
+      expect(page).toEqual(remaining.slice(0, 101));
+    }
   }
 });
 

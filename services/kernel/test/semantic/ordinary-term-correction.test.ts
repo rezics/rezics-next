@@ -507,6 +507,7 @@ test('a normalized label change reorders both name projections, preserves author
       ['holder', 'target'].map((direction) => ({
         subject,
         direction,
+        cause: 'name',
         revision: 2,
         security_revision: 0,
         cursor: [],

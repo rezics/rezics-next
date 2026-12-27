@@ -251,7 +251,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
         {
           type: LINK_KEYS_CHANGED,
           subject,
-          data: { subject, direction, revision, security_revision: data.security_revision, cursor: [] },
+          data: { subject, direction, cause: 'type', revision, security_revision: data.security_revision, cursor: [] },
         },
       ],
     }));

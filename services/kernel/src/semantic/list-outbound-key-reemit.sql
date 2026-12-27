@@ -5,6 +5,7 @@ WITH RECURSIVE page AS (
     SELECT links.*, 1 AS ordinal
     FROM semantic.outbound_link AS links
     WHERE route = :route::integer AND subject_id = :subject_id::uuid AND present AND relation
+      AND (:cause::text = 'type' OR (links.outbound_order IN ('name','date') AND links.outbound_order = :cause::text))
       AND (property, target_subject_id, statement_id, filter_value, context_id) >
         (:after_property::text, :after_target::uuid, :after_statement::uuid, :after_filter::uuid, :after_context::uuid)
     ORDER BY links.property, links.target_subject_id, links.statement_id, links.filter_value, links.context_id
@@ -17,6 +18,7 @@ WITH RECURSIVE page AS (
     SELECT links.*
     FROM semantic.outbound_link AS links
     WHERE links.route = page.route AND links.subject_id = page.subject_id AND links.present AND links.relation
+      AND (:cause::text = 'type' OR (links.outbound_order IN ('name','date') AND links.outbound_order = :cause::text))
       AND (links.property, links.target_subject_id, links.statement_id, links.filter_value, links.context_id) >
         (page.property, page.target_subject_id, page.statement_id, page.filter_value, page.context_id)
     ORDER BY links.property, links.target_subject_id, links.statement_id, links.filter_value, links.context_id

@@ -41,6 +41,8 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
+import checkLinkDate from './link-date-check.sql';
+import { installedDate, readLinkDate, type DateCopy } from './link-date.ts';
 import { holderFacts, holderKeys, labelOrderKey, positionKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
 import { contextLinkChanges, contextRelationMembership, linkChanges, relationRepairPayload } from './link-changes.ts';
@@ -180,6 +182,8 @@ type RelationProjectionInput = {
 type LinkKeysChanged = {
   subject: string;
   direction: 'holder' | 'target';
+  cause: 'name' | 'date' | 'type';
+  installed?: DateCopy;
   revision: number;
   security_revision: number;
   cursor: (string | number)[];
@@ -203,6 +207,8 @@ type StoredChange = {
   sourceRevision: number;
   sourceSecurityRevision: number;
   sourceKeyRevision?: number;
+  outboundOrder?: LinkChangeRow['outbound_order'];
+  sourceDateVersion?: string;
   refreshKeys?: boolean;
   present: boolean;
   position: bigint;
@@ -232,6 +238,8 @@ type StoredOutboundChange = {
   sourceRevision: number;
   sourceSecurityRevision: number;
   sourceKeyRevision?: number;
+  sourceDateVersion?: string;
+  targetDateVersion?: string;
   refreshKeys?: 'holder' | 'target';
   present: boolean;
   position: bigint;
@@ -272,6 +280,7 @@ function newestChanges(envelopes: readonly RelationProjectionInput[]): StoredCha
           subjectId: change.target,
           property: change.property,
           sourceSubjectId: data.subject,
+          outboundOrder: change.outbound_order ?? null,
           statementId: change.statement,
           sourceRevision: data.revision,
           sourceSecurityRevision: security,
@@ -429,6 +438,16 @@ async function applyChangesAtHome(
     const page = changes.slice(offset, offset + 100);
     const pageKey = `in:${partition}:${offset}`;
     if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
+    const dates = new Map<string, LinkDate>();
+    for (const change of page) {
+      if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') continue;
+      const date = dates.get(change.sourceSubjectId) ?? await readLinkDate(pool, change.sourceSubjectId);
+      dates.set(change.sourceSubjectId, date);
+      change.sourceDateVersion = date.version;
+      change.sourceKeyRevision = date.revision;
+      change.sourceType = date.type;
+      change.orderKey = date.date;
+    }
     const quotations = new Map<string, string>();
     const quotationIds = [
       ...new Set(
@@ -515,6 +534,8 @@ async function applyChangesAtHome(
               source_revision: change.sourceRevision,
               source_security_revision: change.sourceSecurityRevision,
               source_key_revision: change.sourceKeyRevision,
+              outbound_order: change.outboundOrder,
+              source_date_version: change.sourceDateVersion,
               refresh_keys: change.refreshKeys,
               present: change.present,
               source_type: change.sourceType,
@@ -538,6 +559,7 @@ async function applyChangesAtHome(
                 type: LINKS_PROJECTED,
                 data: { subjects: [...new Set(local.map((change) => change.subjectId))].sort() },
               },
+              ...local.flatMap(dateInstall),
             ]
           : [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
       };
@@ -568,6 +590,18 @@ async function applyOutboundChanges(
       const page = routeChanges.slice(offset, offset + 100);
       const pageKey = `out:${route}:${offset}`;
       if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
+      const dates = new Map<string, LinkDate>();
+      for (const change of page) {
+        if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') continue;
+        const holder = dates.get(change.subjectId) ?? await readLinkDate(pool, change.subjectId);
+        dates.set(change.subjectId, holder);
+        setHolderDate(change, holder);
+        if (change.target) {
+          const target = dates.get(change.target) ?? await readLinkDate(pool, change.target);
+          dates.set(change.target, target);
+          setTargetDate(change, target);
+        }
+      }
       const typeTargets = page.flatMap((change) =>
         change.target && change.targetType === undefined ? [change.target] : [],
       );
@@ -578,24 +612,10 @@ async function applyOutboundChanges(
             : [],
         ),
       );
-      const dateTargets = [
-        ...new Set(
-          page.flatMap((change) =>
-            change.target && change.targetOrderKey === undefined && change.outboundOrder === 'date'
-              ? [change.target]
-              : [],
-          ),
-        ),
-      ];
       const [types, namedTargets] = await Promise.all([
         readItemTypes(pool, [...new Set(typeTargets.filter((target) => !nameTargets.has(target)))]),
         readLinkTargetNames(pool, [...nameTargets]),
       ]);
-      const dateKeys = new Map(
-        await Promise.all(
-          dateTargets.map(async (target) => [target, (await readHolderKeys(pool, target)).date] as const),
-        ),
-      );
       const roleSources = page.map(({ subjectId, statementId }) => ({ subjectId, candidateId: statementId }));
       const partition = partitionOf(route);
       const options = {
@@ -654,7 +674,7 @@ async function applyOutboundChanges(
                   : change.outboundOrder === 'position'
                     ? change.outboundOrderKey
                     : change.outboundOrder === 'date'
-                      ? (dateKeys.get(target) ?? '1')
+                      ? '1'
                       : target);
             return {
               erasure_roles: roles[page.indexOf(change)] ?? [],
@@ -675,6 +695,8 @@ async function applyOutboundChanges(
               source_security_revision: change.sourceSecurityRevision,
               source_key_revision: change.sourceKeyRevision,
               refresh_keys: change.refreshKeys,
+              source_date_version: change.sourceDateVersion,
+              target_date_version: change.targetDateVersion,
               target_revision: change.targetRevision ?? 0,
               target_type: change.targetType ?? namedTarget?.type ?? (target === null ? '' : (types.get(target) ?? '')),
               external,
@@ -685,7 +707,10 @@ async function applyOutboundChanges(
         });
         return {
           value: null,
-          events: [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
+          events: [
+            { type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } },
+            ...page.flatMap(dateInstall),
+          ],
         };
       };
       const receive = () => runSemanticCopyCommand(pool, options, install);
@@ -698,11 +723,25 @@ async function applyOutboundChanges(
   }
 }
 
-function sourceOrder(order: string | null, keys: { name: string; date: string }, prior: string): string {
-  if (order === 'name') return keys.name;
-  if (order === 'date') return keys.date;
-  if (order === 'position') return prior;
-  return '';
+function dateInstall(change: StoredChange | StoredOutboundChange) {
+  if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') return [];
+  const inbound = 'sourceSubjectId' in change;
+  return [
+    installedDate(
+      {
+        holder: inbound ? change.sourceSubjectId : change.subjectId,
+        target: inbound ? change.subjectId : change.target,
+        property: change.property,
+        statement: change.statementId,
+        context: change.context_id ?? GLOBAL_CONTEXT,
+        filter: change.filterValue,
+        suppressed: change.suppressed ?? false,
+      },
+      inbound ? 'inbound' : 'outbound',
+      change.sourceRevision,
+      change.sourceSecurityRevision,
+    ),
+  ];
 }
 
 type OutboundProjectionRow = {
@@ -761,6 +800,94 @@ function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange
   };
 }
 
+type LinkDate = Awaited<ReturnType<typeof readLinkDate>>;
+
+function setHolderDate(row: StoredOutboundChange, date: LinkDate) {
+  row.sourceOrderKey = date.date;
+  row.sourceDateVersion = date.version;
+  row.sourceKeyRevision = date.revision;
+  row.sourceType = date.type;
+}
+
+function setTargetDate(row: StoredOutboundChange, date: LinkDate) {
+  row.targetOrderKey = date.date;
+  row.targetDateVersion = date.version;
+  row.targetRevision = date.revision;
+  row.targetType = date.type;
+}
+
+/** A walk can pass before its reverse path exists. Whichever receiver commits last
+ * must also notice a stale first copy. Neither probe grants a membership write. */
+async function reconcileInstalledDate(pool: Pool, data: LinkKeysChanged, copy: DateCopy) {
+  if (data.subject !== (data.direction === 'holder' ? copy.target : copy.holder))
+    throw new Error('Wrong date receiver');
+  const stale = await checkLinkDate.run(pool, {
+    holder_route: routeOf(copy.holder)!,
+    holder: copy.holder,
+    target_route: copy.target ? routeOf(copy.target)! : 0,
+    target: copy.target ?? NIL_UUID,
+    context_id: copy.context,
+    property: copy.property,
+    statement_id: copy.statement,
+    filter_value: copy.filter,
+    revision: data.revision,
+    security: String(data.security_revision),
+    suppressed: copy.suppressed,
+  });
+  if (!stale.length) return;
+  const date = stale.some((row) => row.refresh_holder) ? await readLinkDate(pool, copy.holder) : null;
+  if (date && copy.target && stale.some((row) => row.side === 'inbound')) {
+    await applyChanges(pool, [{
+      route: routeOf(copy.target)!,
+      subjectId: copy.target,
+      sourceSubjectId: copy.holder,
+      context_id: copy.context,
+      suppressed: copy.suppressed,
+      property: copy.property,
+      statementId: copy.statement,
+      filterValue: copy.filter,
+      sourceRevision: data.revision,
+      sourceSecurityRevision: data.security_revision,
+      sourceKeyRevision: date.revision,
+      sourceDateVersion: date.version,
+      sourceType: date.type,
+      outboundOrder: 'date',
+      orderKey: date.date,
+      refreshKeys: true,
+      position: 0n,
+      present: true,
+    }]);
+  }
+  const forward = stale.find((row) => row.side === 'outbound');
+  if (!forward) return;
+  const [raw] = (await readOutboundForTargetReemit.run(pool, {
+    route: routeOf(copy.holder)!,
+    links: [{
+      subject_id: copy.holder,
+      context_id: copy.context,
+      property: copy.property,
+      statement_id: copy.statement,
+      filter_value: copy.filter,
+    }],
+  })) as OutboundProjectionRow[];
+  if (
+    !raw || raw.outbound_order !== 'date' || raw.target !== copy.target ||
+    raw.source_revision !== data.revision || Number(raw.source_security_revision) !== data.security_revision ||
+    raw.suppressed !== copy.suppressed
+  ) return;
+  const change = outboundProjectionRow(raw);
+  if (date && forward.refresh_holder) {
+    change.refreshKeys = 'holder';
+    setHolderDate(change, date);
+    await applyOutboundChanges(pool, [change]);
+  }
+  if (copy.target && forward.refresh_target) {
+    change.refreshKeys = 'target';
+    setTargetDate(change, await readLinkDate(pool, copy.target));
+    await applyOutboundChanges(pool, [change]);
+  }
+}
+
 async function enqueueKeyContinuation(pool: Pool, data: LinkKeysChanged): Promise<void> {
   const route = routeOf(data.subject);
   if (route === null) return;
@@ -776,6 +903,7 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   const rows = (await listOutboundKeyReemit.run(pool, {
     route,
     subject_id: data.subject,
+    cause: data.cause,
     after_property: typeof afterProperty === 'string' ? afterProperty : '',
     after_target: typeof afterTarget === 'string' ? afterTarget : NIL_UUID,
     after_statement: typeof afterStatement === 'string' ? afterStatement : NIL_UUID,
@@ -784,13 +912,18 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   })) as Omit<OutboundProjectionRow, 'route' | 'subject_id'>[];
   const page = rows.slice(0, 100);
   if (page.length === 0) return;
-  const keys = await readHolderKeys(pool, data.subject);
+  const date = page.some((row) => row.outbound_order === 'date') ? await readLinkDate(pool, data.subject) : null;
+  const keys = data.cause === 'date' ? null : await readHolderKeys(pool, data.subject);
   const outbound = page.map((raw) => {
     const row = outboundProjectionRow({ ...raw, subject_id: data.subject, route });
-    row.sourceType = keys.source_type;
-    row.sourceOrderKey = sourceOrder(row.outboundOrder, keys, row.sourceOrderKey);
-    row.sourceRevision = data.revision;
-    row.sourceSecurityRevision = data.security_revision;
+    // Match the membership we actually observed. Security-only changes advance the
+    // public date version, never the installed relation's membership version.
+    if (date && row.outboundOrder === 'date') setHolderDate(row, date);
+    else if (keys) {
+      row.sourceKeyRevision = data.revision;
+      row.sourceType = keys.source_type;
+      if (row.outboundOrder === 'name') row.sourceOrderKey = keys.name;
+    }
     row.refreshKeys = 'holder';
     return row;
   });
@@ -809,12 +942,15 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
               property: change.property,
               sourceSubjectId: data.subject,
               statementId: change.statementId,
-              sourceRevision: data.revision,
-              sourceSecurityRevision: data.security_revision,
+              sourceRevision: change.sourceRevision,
+              sourceSecurityRevision: change.sourceSecurityRevision,
+              sourceKeyRevision: change.sourceKeyRevision!,
+              ...(change.sourceDateVersion !== undefined && { sourceDateVersion: change.sourceDateVersion }),
+              outboundOrder: change.outboundOrder,
               refreshKeys: true,
               present: true,
               position: 0n,
-              sourceType: keys.source_type,
+              sourceType: change.sourceType,
               orderKey: change.sourceOrderKey,
               filterValue: change.filterValue,
             },
@@ -842,6 +978,7 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   const inboundRows = await listInboundKeyReemit.run(pool, {
     route,
     subject_id: data.subject,
+    cause: data.cause,
     after_property: typeof afterProperty === 'string' ? afterProperty : '',
     after_source: typeof afterSource === 'string' ? afterSource : NIL_UUID,
     after_statement: typeof afterStatement === 'string' ? afterStatement : NIL_UUID,
@@ -856,8 +993,7 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     filter_value: string;
   }[];
   if (page.length === 0) return;
-  const keys = await readHolderKeys(pool, data.subject);
-  const targetType = keys.source_type;
+  const keys = data.cause === 'date' ? null : await readHolderKeys(pool, data.subject);
   const byRoute = new Map<number, typeof page>();
   for (const row of page) {
     const holderRoute = routeOf(row.source);
@@ -882,19 +1018,20 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
       ),
     )
   ).flat() as OutboundProjectionRow[];
-  const outbound = found.map((raw) => {
+  const current = found.filter(
+    (row) => row.target === data.subject && (data.cause === 'type' || row.outbound_order === data.cause),
+  );
+  const date = current.some((row) => row.outbound_order === 'date') ? await readLinkDate(pool, data.subject) : null;
+  const outbound = current.map((raw) => {
     const row = outboundProjectionRow(raw);
     row.refreshKeys = 'target';
-    row.targetType = targetType;
-    row.targetRevision = data.revision;
-    row.targetOrderKey =
-      row.outboundOrder === 'name'
-        ? keys.name
-        : row.outboundOrder === 'date'
-          ? keys.date
-          : row.outboundOrder === 'position'
-            ? row.outboundOrderKey
-            : data.subject;
+    if (date && row.outboundOrder === 'date') setTargetDate(row, date);
+    else if (keys) {
+      row.targetType = keys.source_type;
+      row.targetRevision = data.revision;
+      row.targetOrderKey =
+        row.outboundOrder === 'name' ? keys.name : row.outboundOrder === 'position' ? row.outboundOrderKey : data.subject;
+    }
     return row;
   });
   await applyOutboundChanges(pool, outbound);
@@ -1026,6 +1163,7 @@ async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Pr
               statementId: change.statementId,
               sourceRevision: data.revision,
               sourceSecurityRevision: data.security_revision,
+              outboundOrder: change.outboundOrder,
               present: change.present,
               ...(change.sourceKeyRevision === undefined ? {} : { sourceKeyRevision: change.sourceKeyRevision }),
               position: 0n,
@@ -1390,7 +1528,8 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
     for (const event of envelope.events) {
       if (event.type === LINK_KEYS_CHANGED) {
         const data = event.data as LinkKeysChanged;
-        if (data.direction === 'holder') await reemitHolderKeys(pool, data);
+        if (data.installed) await reconcileInstalledDate(pool, data, data.installed);
+        else if (data.direction === 'holder') await reemitHolderKeys(pool, data);
         else await reemitTargetKeys(pool, data);
       } else if (event.type === LINKS_VISIBILITY_CHANGED) {
         await applyVisibilityPage(pool, event.data as LinksVisibilityChanged);

@@ -4,7 +4,8 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
   FROM jsonb_to_recordset($3::jsonb) AS change(
     context_id uuid, suppressed boolean, subject_id uuid, property text, filter_value uuid, order_key text, target_subject_id uuid,
     statement_id uuid, slot_id uuid, relation boolean, source_type text, source_order_key text, outbound_order text,
-    source_revision integer, source_security_revision bigint, source_key_revision integer, target_revision integer, target_type text,
+    source_revision integer, source_security_revision bigint, source_key_revision integer, source_date_version bigint, target_date_version bigint,
+    target_revision integer, target_type text,
     external text, value text, present boolean
   )
 ), sources AS MATERIALIZED (
@@ -15,17 +16,23 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
 ), checked AS MATERIALIZED (
   SELECT c.*, old.ctid AS old_tid, old.order_key AS old_order_key, old.target_subject_id AS old_target_subject_id,
     old.present AS was_present, old.source_type AS old_source_type, old.source_order_key AS old_source_order_key,
+    CASE WHEN c.outbound_order IS DISTINCT FROM old.outbound_order THEN COALESCE(c.source_date_version,-1)
+         ELSE GREATEST(COALESCE(c.source_date_version,-1),old.source_date_version) END AS holder_date,
+    c.outbound_order IS DISTINCT FROM old.outbound_order OR
+      COALESCE(c.source_date_version,-1) >= COALESCE(old.source_date_version,-1) AS use_date,
+    old.target_date_version AS old_target_date,
     old.target_revision AS old_target_revision, old.target_type AS old_target_type,
     GREATEST(COALESCE(c.source_key_revision, c.source_revision), old.source_key_revision) AS key_revision,
     COALESCE(c.source_key_revision, c.source_revision) >= COALESCE(old.source_key_revision, 0) AS use_source_keys,
     (old.source_revision IS NULL OR c.target_subject_id <> old.target_subject_id OR
-      c.outbound_order IS DISTINCT FROM old.outbound_order OR c.target_revision >= old.target_revision) AS use_target_keys
+      c.outbound_order IS DISTINCT FROM old.outbound_order OR
+      (COALESCE(c.target_date_version,-1),c.target_revision) >= (old.target_date_version,old.target_revision)) AS use_target_keys
   FROM changes c CROSS JOIN input
   LEFT JOIN LATERAL (
     SELECT old.*, old.ctid FROM semantic.outbound_link old
     WHERE old.route = input.route AND old.subject_id = c.subject_id AND old.context_id = c.ctx AND old.property = c.property
       AND old.filter_value = c.filter_value AND old.statement_id = c.statement_id
-    ORDER BY old.source_revision DESC, old.source_security_revision DESC, old.target_revision DESC, old.present DESC
+    ORDER BY old.source_revision DESC, old.source_security_revision DESC, old.present DESC, old.target_date_version DESC, old.target_revision DESC
     LIMIT 1
   ) old ON true
   WHERE old.source_revision IS NULL
@@ -45,20 +52,23 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
   INSERT INTO semantic.outbound_link (
     route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id, slot_id,
     relation, source_type, source_order_key, outbound_order, source_revision, source_security_revision, source_key_revision,
-    target_revision, target_type, external, value,
+    source_date_version, target_date_version, target_revision, target_type, external, value,
     present, suppressed, recorded_transaction_id
   )
   SELECT input.route, subject_id, ctx, property, filter_value,
     CASE WHEN use_target_keys OR outbound_order = 'position' THEN order_key ELSE old_order_key END, target_subject_id, statement_id, slot_id,
     relation, CASE WHEN use_source_keys THEN source_type ELSE old_source_type END,
-    CASE WHEN use_source_keys THEN source_order_key ELSE old_source_order_key END, outbound_order,
+    CASE WHEN (CASE WHEN outbound_order='date' THEN use_date ELSE use_source_keys END)
+      THEN source_order_key ELSE old_source_order_key END, outbound_order,
     source_revision, source_security_revision, key_revision,
+    holder_date, CASE WHEN use_target_keys THEN COALESCE(target_date_version,-1) ELSE old_target_date END,
     CASE WHEN use_target_keys THEN target_revision ELSE old_target_revision END,
     CASE WHEN use_target_keys THEN target_type ELSE old_target_type END, external, value,
     present, suppression, transaction_id FROM checked CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id)
   DO UPDATE SET slot_id = EXCLUDED.slot_id, relation = EXCLUDED.relation, source_type = EXCLUDED.source_type,
     source_order_key = EXCLUDED.source_order_key, outbound_order = EXCLUDED.outbound_order,
+    source_date_version = EXCLUDED.source_date_version, target_date_version = EXCLUDED.target_date_version,
     source_revision = EXCLUDED.source_revision,
     source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
     target_revision = EXCLUDED.target_revision,

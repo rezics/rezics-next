@@ -335,6 +335,53 @@ test('inverse and forward relation pages return the shared display summary and o
   expect(concealed.body.relations[0]).not.toHaveProperty('date');
 });
 
+test('a disclosed date can move an edition into page one from outside the requested range', async () => {
+  const work = await create('schema:Book', 32144, 'Two editions');
+  const property = 'schema:exampleOfWork';
+  const published = 'schema:datePublished';
+  const edition = (route: number, year: number) =>
+    create('bf:Instance', route, String(year), {
+      [property]: [value(property, work.id)],
+      [published]: [date('+' + year + '-00-00T00:00:00Z', 9)],
+    });
+  const early = await edition(32160, 2000);
+  const later = await edition(32176, 2010);
+  const ids = [early.id, later.id, work.id];
+  for (const id of ids) await access.grant({ route: routeOf(id)!, id }, 'reader', 'subject:read');
+  const membership = async () => {
+    const result = await admin.query(
+      `SELECT source_revision, source_security_revision, present, statement_id
+       FROM semantic.inbound_link WHERE route=$1 AND subject_id=$2 AND property=$3 AND source_subject_id=$4`,
+      [routeOf(work.id), work.id, property, early.id],
+    );
+    return result.rows;
+  };
+  const first = async (subject: string) => {
+    await catchUp(ids);
+    const page = await request('/v1/subjects/' + work.id + '/links?property=schema%3AexampleOfWork&limit=1');
+    expect(page.response.status).toBe(200);
+    expect(page.body.links.map((row: { subject: string }) => row.subject)).toEqual([subject]);
+  };
+  await first(early.id);
+  const original = await membership();
+  expect(original).toMatchObject([{ present: true }]);
+  for (const action of ['hide', 'restore'] as const) {
+    await moderateStatement(pool, {
+      actor,
+      subject: early.id,
+      candidate: early.statements[published]![0]!.id,
+      action,
+      body: { reason: 'Review the date only' },
+      idempotencyKey: randomUUID(),
+      digest: createHash('sha256').update(action + early.id).digest(),
+      authorization: await authorize('moderation:hide'),
+      deadline: deadlineFor(30_000),
+    });
+    await first(action === 'hide' ? later.id : early.id);
+    expect(await membership()).toEqual(original);
+  }
+});
+
 test('software history keeps same-name releases distinct and drops withdrawn evidence', async () => {
   const app = await create('schema:SoftwareApplication', 32416, 'Fieldnotes');
   const member = 'rezics:releaseOfSoftware';

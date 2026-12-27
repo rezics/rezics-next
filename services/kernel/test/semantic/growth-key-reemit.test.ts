@@ -70,6 +70,7 @@ function relations(holder: string, target: string, holderRoute: number, targetRo
       subject_id: target,
       property: 'schema:author',
       source_subject_id: holder,
+      outbound_order: 'name',
       statement_id: statement,
       source_revision: 1,
       source_security_revision: 0,
@@ -511,8 +512,8 @@ async function prepareDirection(direction: 'holder' | 'target', route: number, m
         console.log(`${direction} preparation ${scale}: ${JSON.stringify(cost)}`);
         assertUnforcedIndexes(`${direction} key re-emission`, scale, measured.capture, {
           ...(direction === 'holder'
-            ? { 'semantic.outbound_link': 'outbound_link_maintenance' }
-            : { 'semantic.inbound_link': 'inbound_link_key_reemit' }),
+            ? { 'semantic.outbound_link': ['outbound_link_ordered_reemit', 'outbound_link_maintenance'] }
+            : { 'semantic.inbound_link': ['inbound_link_ordered_reemit', 'inbound_link_key_reemit'] }),
         });
         failures.push(...pageViolations(measured.capture, scale));
         await catchUp();
