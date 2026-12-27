@@ -190,6 +190,28 @@ Open the Markdown text for manual copying. No previews, assessments, claim, conc
 location enter the file. A downloaded file retains this public metadata after withdrawal. Each link
 still needs an independent public read. See [the source notebook comparison](../../../../docs/research/product-visits/claimbook.md).
 
+For a [dated evidence report](../../../../docs/research/product-visits/evidencefile.md), choose
+**Preview report** below the list. Each selected citation retains its comparison number,
+title, locator, licence, publication date, exact address and version status at the recorded
+check time. Failed exact reads appear only by number and reason. Deliberately deselected
+citations are absent. Each URL stands alone, with a comparison link at the end when it fits.
+Use **Review again** for a fresh check before making another report.
+
+The report starts without private writing. With writing access, opt into a claim and
+individual observations. Each observation pairs the assessment with its reasoning.
+Only a complete selection offers the conclusion. Check the plain text, including anything
+you typed about other sources or spoilers. Anyone with the clipboard text or file can read it.
+Closing resets the choices. Keeping a file leaves the unsaved comparison on this page.
+
+[Report preparation](research/report-text.ts) takes the host’s selection of at most four
+[reviewed public citations](research/citations.ts), optional approved writing and public origin.
+It never reads the source body. It adds no requests or stored state. A change to the selection
+or departure aborts pending preparation. The [visitor file check](memo-visitor-export.ts)
+reads the UTF-8 text back through the memo reader before offering a download. If delivery fails,
+select the full text and copy it manually. [Import the file](memo-import.md) to save one new
+private memo. The addresses stay ordinary text. Paste the comparison address in a browser to
+check the publications again. An offline copy can outlive public access.
+
 With private writing access, state a claim, judge each source and write a conclusion. A change to
 the passage clears that source’s assessment and keeps the explanation for revision. After review,
 **Continue in a private note** starts the existing new-note editor with the first source’s Subject.
