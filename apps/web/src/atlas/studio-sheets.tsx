@@ -264,7 +264,7 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
   const map = data?.map;
   const { markers, choices, records, label } = useMarkerChoices(sheet, map, revealed);
   const selected = markers.find((marker) => marker.key === active.marker);
-  const choose = (marker: string | undefined) => select({ ...active, marker });
+  const choose = (marker: string | undefined) => select({ sheet: sheet.key, marker });
   return (
     <>
       {map && data ? (

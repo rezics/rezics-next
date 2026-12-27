@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import {
   isAtlasSource,
@@ -10,7 +11,7 @@ import {
 } from '@rezics/document/atlas';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -25,25 +26,26 @@ import {
   atlasHref,
   atlasListHref,
   atlasNewHref,
+  currentAtlasSession,
   useAtlasCommand,
   useAtlasDetail,
   useAtlasList,
   useAtlasSession,
 } from './api';
-import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
+import { AtlasFailure, AtlasPending, previewDialog, previewTitle, usePageWindow } from './gallery-parts';
 import { AtlasReader } from './reader';
 import type { StudioSelection } from './studio-events';
-import { actionSize, CalendarFields, AtlasKeyField, sheetOptions, fieldStyle } from './studio-fields';
+import { actionSize, CalendarFields, fieldStyle } from './studio-fields';
 import {
   draftCommand,
   newSheet,
   prepareDraft,
-  sheetLimit,
   startDraft,
   type StudioIssue,
   type StudioOrigin,
   studioDestination,
 } from './studio-model';
+import { StudioOutline } from './studio-outline';
 import { SheetEditor } from './studio-sheets';
 import { PickSheets } from './studio-sources';
 
@@ -73,12 +75,14 @@ function problemText({ reason }: StudioIssue) {
 
 export function StudioEditor({
   initial,
+  resume,
   onSaved,
   reader,
   write,
 }: {
   initial: StudioOrigin;
-  onSaved: (target: AtlasReference) => void;
+  resume?: StudioSelection | undefined;
+  onSaved: (target: AtlasReference, resume?: StudioSelection) => void;
   reader: string;
   write: ReturnType<typeof useAtlasCommand>;
 }) {
@@ -88,11 +92,16 @@ export function StudioEditor({
   const realmId = atlas ? atlas.realmId : origin.realmId;
   const [seed] = useState(() => startDraft(origin, m.correction_day()));
   const [draft, setDraft] = useState(seed);
-  const [active, select] = useState<StudioSelection>(() =>
-    view?.sheet && seed.definition.sheets.some((item) => item.key === view.sheet)
-      ? { sheet: view.sheet, marker: view.marker }
-      : { sheet: seed.definition.sheets[0]?.key },
+  const [active, select] = useState<StudioSelection>(
+    () =>
+      resume ??
+      (view?.sheet && seed.definition.sheets.some((item) => item.key === view.sheet)
+        ? { sheet: view.sheet, marker: view.marker }
+        : { sheet: seed.definition.sheets[0]?.key }),
   );
+  const [leaving, setLeaving] = useState(false);
+  const busy = write.busy || leaving;
+  const current = !copy && !write.error && draft === seed && atlas && atlas.latest === atlas.revision ? atlas : null;
   const [preview, show] = useState<AtlasDetail | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
   const fields = useRef<HTMLFieldSetElement>(null);
@@ -100,6 +109,10 @@ export function StudioEditor({
   useEffect(() => {
     if (write.error) failure.current?.focus();
   }, [write.error]);
+  useEffect(() => {
+    if (resume?.event)
+      fields.current?.querySelector<HTMLElement>('[data-studio="event"] input[aria-required]')?.focus();
+  }, [resume]);
   const departure = useAuthoringDeparture(
     draft !== seed || write.busy || !!write.error,
     write.busy,
@@ -133,15 +146,15 @@ export function StudioEditor({
   }, [problem]);
 
   function edit(next: AtlasDraft) {
-    if (write.busy) return;
+    if (busy) return;
     report(null);
     setDraft(next);
   }
   function update(next: AtlasDefinition) {
     edit({ ...draft, definition: next });
   }
-  async function review(action: 'preview' | 'save' | 'copy') {
-    if (write.busy) return;
+  async function review(action: 'preview' | 'save' | 'stay' | 'copy') {
+    if (busy) return;
     const result = prepareDraft(draft);
     if ('issue' in result) {
       if (result.issue.sheet)
@@ -174,12 +187,13 @@ export function StudioEditor({
       draftCommand(action === 'copy' ? { ...origin, copy: true } : origin, result.draft),
     );
     if (!saved) return;
+    setLeaving(true);
     departure.release();
-    onSaved({
-      id: saved.id,
-      revision: saved.revision,
-      ...studioDestination(result.draft.definition, active, view),
-    });
+    const place = studioDestination(result.draft.definition, active, view);
+    onSaved(
+      { id: saved.id, revision: saved.revision, ...place },
+      action === 'stay' ? { sheet: place.sheet, marker: place.marker, event: active.event } : undefined,
+    );
   }
 
   return (
@@ -196,7 +210,12 @@ export function StudioEditor({
         </a>
       ) : null}
 
-      <fieldset ref={fields} disabled={write.busy} className="grid min-w-0 gap-3">
+      {resume && draft === seed ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {realmId ? m.atlas_gallery_updated() + ' ' + m.atlas_world_managers() : m.studio_workspace_saved()}
+        </p>
+      ) : null}
+      <fieldset ref={fields} disabled={busy} className="grid min-w-0 gap-3">
         <label data-studio="title" className={fieldStyle}>
           {m.library_collection_title()} *
           <Input
@@ -209,16 +228,12 @@ export function StudioEditor({
             onChange={(e) => edit({ ...draft, title: e.currentTarget.value })}
           />
         </label>
+        <CalendarFields definition={definition} update={update} />
         <FormSection data-studio="empty" className="gap-3 sm:gap-3" aria-label={m.atlas_studio_sheets()}>
-          <div className="flex min-w-0 flex-wrap items-end justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             {sheet ? (
               <div className="min-w-0 flex-1 basis-32">
-                <AtlasKeyField
-                  label={m.atlas_studio_sheets() + ' · ' + sheets.length + '/' + sheetLimit}
-                  options={sheetOptions(sheets)}
-                  value={sheet.key}
-                  change={(key) => select({ sheet: key })}
-                />
+                <StudioOutline fields={fields} definition={definition} active={active} select={select} />
               </div>
             ) : (
               <h2 className="self-center text-base font-semibold">{m.atlas_studio_sheets()}</h2>
@@ -279,10 +294,8 @@ export function StudioEditor({
                   update={(subjectIds) => edit({ ...draft, subjectIds })}
                 />
               </fieldset>
-              {copy ? <p className="text-sm text-muted-foreground">{m.atlas_studio_copy_help()}</p> : null}
             </div>
           </NativeDisclosure>
-          <CalendarFields definition={definition} update={update} />
         </div>
       </fieldset>
       {copy ? <p className="text-sm text-muted-foreground">{m.atlas_studio_copy_help()}</p> : null}
@@ -312,7 +325,12 @@ export function StudioEditor({
           ) : null}
         </div>
       ) : null}
-      <FormActions className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 justify-end gap-2 bg-background py-3">
+      <FormActions className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 justify-end gap-1 bg-background py-2 sm:gap-2">
+        {!problem && draft !== seed ? (
+          <p role="status" className="me-auto hidden text-sm text-muted-foreground md:block">
+            {m.studio_workspace_unsaved()}
+          </p>
+        ) : null}
         {problem ? (
           <p className="me-auto min-w-0 flex-1 basis-full text-sm text-destructive sm:basis-52" role="alert">
             {problemText(problem)}
@@ -320,18 +338,40 @@ export function StudioEditor({
         ) : null}
         <Button
           type="button"
-          variant="outline"
-          className={actionSize}
-          disabled={write.busy}
+          variant="ghost"
+          className={actionSize + ' max-sm:px-2'}
+          disabled={busy}
           onClick={() => void review('preview')}
         >
           <Eye aria-hidden />
-          {m.studio_workspace_preview()}
+          <span className="max-sm:sr-only">{m.studio_workspace_preview()}</span>
         </Button>
-        <Button type="button" className={actionSize} disabled={write.busy} onClick={() => void review('save')}>
-          <Save aria-hidden />
-          {write.busy ? m.studio_workspace_saving() : m.studio_workspace_save()}
+        <Button
+          type="button"
+          variant="outline"
+          className={actionSize + ' max-sm:px-2'}
+          disabled={busy || !!current}
+          onClick={() => void review('stay')}
+        >
+          {m.atlas_world_save_continue()}
         </Button>
+        {current ? (
+          <a
+            className={buttonVariants({ className: actionSize })}
+            href={atlasHref({
+              ...studioDestination(current.definition, active, view),
+              id: current.id,
+              revision: current.revision,
+            })}
+          >
+            {m.authored_review_step()}
+          </a>
+        ) : (
+          <Button type="button" className={actionSize} disabled={busy} onClick={() => void review('save')}>
+            <Save aria-hidden className="max-sm:hidden" />
+            {busy ? m.studio_workspace_saving() : m.atlas_world_save_review()}
+          </Button>
+        )}
       </FormActions>
       {preview ? (
         <Dialog
@@ -340,14 +380,18 @@ export function StudioEditor({
             if (!open) show(null);
           }}
         >
-          <DialogContent className="sm:max-w-5xl">
-            <DialogTitle className="pe-7 wrap-anywhere">
+          <DialogContent className={previewDialog}>
+            <DialogTitle className={previewTitle}>
               {m.studio_workspace_preview()} · <bdi>{preview.title}</bdi>
             </DialogTitle>
             <AtlasReader
               atlas={preview}
               preview
-              view={{ id: preview.id, ...studioDestination(preview.definition, active, view) }}
+              view={{
+                id: preview.id,
+                revision: preview.revision,
+                ...studioDestination(preview.definition, active, view),
+              }}
             />
           </DialogContent>
         </Dialog>
@@ -356,9 +400,40 @@ export function StudioEditor({
   );
 }
 
+// One pending transition per router. Only keep the selected keys until the saved revision has been read.
+const resumes = new WeakMap<AnyRouter, { identity: string; href: string; selection: StudioSelection }>();
+
 function ConnectedEditor(props: { initial: StudioOrigin; reader: string }) {
   const write = useAtlasCommand();
-  return <StudioEditor {...props} write={write} onSaved={(target) => window.location.assign(atlasHref(target))} />;
+  const router = useRouter();
+  const [resume] = useState(() => {
+    const next = resumes.get(router);
+    const { view, copy, atlas } = props.initial;
+    if (
+      !next ||
+      copy ||
+      !view ||
+      !atlas ||
+      next.identity !== currentAtlasSession().identity ||
+      next.href !== atlasHref(view, 'edit') ||
+      atlas.revision !== view.revision
+    )
+      return;
+    return next.selection;
+  });
+  useEffect(() => {
+    resumes.delete(router);
+  }, [router]);
+  function onSaved(target: AtlasReference, selection?: StudioSelection) {
+    if (!selection) return window.location.assign(atlasHref(target));
+    const href = atlasHref(target, 'edit');
+    const identity = currentAtlasSession().identity;
+    resumes.set(router, { identity, href, selection });
+    void router.navigate({ href, replace: true }).catch(() => {
+      if (currentAtlasSession().identity === identity) window.location.replace(href);
+    });
+  }
+  return <StudioEditor {...props} write={write} resume={resume} onSaved={onSaved} />;
 }
 
 function StudioVisit({ view, copy = false, source, realmId, reader }: Props & { reader: string }) {
@@ -369,11 +444,16 @@ function StudioVisit({ view, copy = false, source, realmId, reader }: Props & { 
   const { page: atlas } = usePageWindow(detail.status, detail.data);
   const { page: realm } = usePageWindow(home.status, home.data);
   const page = id ? atlas : realm;
+  const frame = (children: React.ReactNode) => (
+    <StudioFrame view={view} copy={copy} realmId={atlas?.realmId ?? realmId}>
+      {children}
+    </StudioFrame>
+  );
   if (required && !page && (required.status === 'idle' || required.status === 'loading')) {
-    return <AtlasPending />;
+    return frame(<AtlasPending />);
   }
   if (required && !page) {
-    return (
+    return frame(
       <div className="flex flex-wrap items-center gap-3">
         <AtlasFailure unavailable={required.status === 'unavailable'} retry={required.retry} />
         {id ? (
@@ -381,7 +461,7 @@ function StudioVisit({ view, copy = false, source, realmId, reader }: Props & { 
             {m.tpl_gallery_latest()}
           </a>
         ) : null}
-      </div>
+      </div>,
     );
   }
   if (
@@ -389,13 +469,13 @@ function StudioVisit({ view, copy = false, source, realmId, reader }: Props & { 
     (atlas && (atlas.retired || (!atlas.editable && (!copy || !!atlas.realmId)))) ||
     (!id && (copy || (realmId && !realm?.canManageRealm) || (source && !isAtlasSource(source))))
   )
-    return <p role="alert">{m.atlas_studio_denied()}</p>;
-  return (
+    return frame(<p role="alert">{m.atlas_studio_denied()}</p>);
+  return frame(
     <AuthoringDepartureBoundary>
       <PreviewScope>
         <ConnectedEditor initial={{ atlas, copy, source, realmId, view }} reader={reader} />
       </PreviewScope>
-    </AuthoringDepartureBoundary>
+    </AuthoringDepartureBoundary>,
   );
 }
 
@@ -403,16 +483,18 @@ export function AtlasStudio(props: Props) {
   const visit = useAtlasSession();
   const { view, copy, source, realmId } = props;
   const address = view ? atlasHref(view, copy ? 'copy' : 'edit') : atlasNewHref(source, realmId);
+  if (visit.ready && visit.reader && visit.writable)
+    return (
+      <StudioVisit key={JSON.stringify([visit.identity, getLocale(), address])} {...props} reader={visit.reader} />
+    );
   return (
     <StudioFrame {...props}>
       {!visit.ready ? (
         <AtlasPending />
       ) : !visit.reader ? (
         <SignInPrompt returnTo={address} />
-      ) : !visit.writable ? (
-        <p role="alert">{m.atlas_studio_denied()}</p>
       ) : (
-        <StudioVisit key={JSON.stringify([visit.identity, getLocale(), address])} {...props} reader={visit.reader} />
+        <p role="alert">{m.atlas_studio_denied()}</p>
       )}
     </StudioFrame>
   );
@@ -426,15 +508,15 @@ export function StudioFrame({ copy, view, realmId, children }: Props & { childre
         ? m.atlas_gallery_new_realm()
         : m.atlas_gallery_new();
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-2 py-2 sm:px-6">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-2 px-3 py-2 sm:px-6">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{heading}</h1>
         <a
           className="inline-flex w-fit items-center gap-1 text-sm"
-          href={atlasListHref(realmId ? { realmId, scope: 'realm' } : {})}
+          href={atlasListHref(realmId ? { realmId, scope: 'realm' } : { scope: 'mine' })}
         >
           <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />
-          {realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}
+          {realmId ? m.atlas_gallery_realm() : m.atlas_gallery_mine()}
         </a>
       </header>
       {children}

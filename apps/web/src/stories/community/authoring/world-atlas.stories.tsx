@@ -151,6 +151,21 @@ export const PublicDirectory: Story = {
   ),
 };
 
+export const MyWorlds: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory visitor="Signed In" path="/atlases?scope=mine">
+      <AtlasJourney atlas={atlas} drawings={drawings} unavailable={unavailable} workspace="mine" />
+    </PatternStory>
+  ),
+};
+export const EmptyWorkspace: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory visitor="Signed In" path="/atlases?scope=mine">
+      <AtlasJourney atlas={atlas} drawings={drawings} unavailable={unavailable} workspace="empty" />
+    </PatternStory>
+  ),
+};
+
 export const TransferReturn: Story = {
   ...PublicDirectory,
   play: async ({ canvasElement }) => {

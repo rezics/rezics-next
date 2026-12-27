@@ -1,6 +1,8 @@
-# Discover and publish an atlas
+# Worlds · discover and publish an atlas
 
-The public gallery shows personal releases. **My atlases** opens the signed-in author's personal
+Worlds at `/{locale}/atlases` opens on personal releases. **New atlas** starts from an exact
+Post revision. An empty personal workspace also leads to public atlases that can be copied.
+**Exploration** reopens the signed-in reader’s [Library journal](progress.md). **My atlases** opens the signed-in author's personal
 workspace. Open **Realm atlases** from a Realm to see its own selection. Members see releases.
 Managers can also create atlases, open drafts and restore retired work there. Opening a Subject
 filter keeps the current gallery. The header searches titles and descriptions in that gallery. Clearing
@@ -8,7 +10,17 @@ text keeps the exact Subject. Switching to global search opens a blank query. Su
 the Subject or clearing filters starts on the first page. The address records the filters and page for browser
 history. Each page requests up to 20 summaries and previews at most two Subjects per result.
 
+The title points to the exact row version. Dates show the publication time for public rows
+and the administrative update time for managed rows, at day precision. A short identifier
+distinguishes matching names with the same date and version state. An authorized editor can
+open the listed draft directly. An older public version beside it opens separately.
+
 ## Read a version
+
+Choose **Preview** on a release to explore its [reader](reader.md) without opening a playthrough.
+Only the open preview requests an exact released definition, using the same audience lookup as
+[an embed](embed.md). No gallery row fetches a drawing or history on its own. Each active sheet
+requires the usual exact Post read. **Open this view** opens the chosen place as a dated link.
 
 Each result opens the version shown. The title, description and related Subjects belong to that
 version. Return through the gallery link or browser Back to resume the original filters and page.
@@ -28,6 +40,15 @@ manager can copy a Realm atlas within that Realm. The original version link appe
 the server discloses it.
 
 ## Manage publication
+
+Editors open **Publication and versions** from the status line. When the chosen revision differs
+from the live release, one fresh audience read must match the named current release for comparison.
+A failed read offers retry. The editor can still withdraw a release. For the current release or a
+private atlas, review lists the selected contents. The comparison indexes each bounded definition
+by sheet and event key and by sheet plus marker, preserving sheet order and event tie order. It
+compares authored metadata, calendars, references, navigation, reveal rules and event notes.
+It never loads a drawing or a journal. Search covers the full comparison, with eight rows mounted
+per page. No comparison data goes into the address.
 
 Editing an earlier version starts a new version. Publishing selects the version under review for
 public readers or Realm members. The same audience can then follow links to earlier releases.

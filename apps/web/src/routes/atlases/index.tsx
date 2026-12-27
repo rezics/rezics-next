@@ -12,7 +12,7 @@ export const Route = createFileRoute('/atlases/')({
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
-    pageHead({ title: m.atlas_gallery_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+    pageHead({ title: m.atlas_world_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   validateSearch: gallerySearch,
   beforeLoad: () => {
     preparePrivatePage();
