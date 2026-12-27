@@ -51,9 +51,13 @@ export type PassagePage = v.InferOutput<typeof page>;
 export type PassageRead = v.InferOutput<typeof requestSchema>;
 export type PassageResult =
   | { state: 'listed'; page: PassagePage }
-  | { state: 'inspected'; title: string; book?: string; language?: string }
+  | { state: 'inspected'; address: PassageBookmarkAddress; title: string; book?: string; language?: string }
   | { state: 'answer'; excerpt: string; steps?: PassageSteps; title: string; book?: string; language?: string }
-  | { state: 'open'; address: PassageBookmarkAddress }
+  | {
+      state: 'open';
+      address: PassageBookmarkAddress;
+      position?: { title: string; index: number; total: number; bookmark: string };
+    }
   | { state: 'denied' | 'stale' | 'missing' | 'withheld' | 'unavailable' };
 
 /** Neither a page nor a preview grants permission to jump. Resolve the ID afresh on every activation. */
@@ -111,7 +115,7 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
         ...(snapshot?.title && { book: snapshot.title }),
         ...(row.selectedLanguage && { language: row.selectedLanguage }),
       };
-      if (action.kind === 'inspect') return { state: 'inspected', ...source };
+      if (action.kind === 'inspect') return { state: 'inspected', address, ...source };
       const preview = await studyPassage(
         api,
         admitted,
@@ -121,8 +125,13 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
       if (!preview) return { state: 'withheld' };
       if (action.kind === 'open') {
         const blockId = action.target.blockId;
-        if (!blockId) return { state: 'withheld' };
-        return { state: 'open', address: { ...address, documentPosition: { blockId, offset: 0 } } };
+        if (!blockId || !preview.steps) return { state: 'withheld' };
+        const { index, total, bookmark } = preview.steps;
+        return {
+          state: 'open',
+          position: { title: row.title, index, total, bookmark },
+          address: { ...address, documentPosition: { blockId, offset: 0 } },
+        };
       }
       return { state: 'answer', ...preview, ...source };
     } catch {

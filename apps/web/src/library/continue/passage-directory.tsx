@@ -19,6 +19,7 @@ import {
 } from './passage-directory-read';
 import type { ComparisonKey } from './comparison-key';
 import { useComparisonNotes } from './comparison-notes-view';
+import { useReadingReport } from '../passage-notebook/report-view';
 import { ComparePassage, ParallelReading } from './parallel-reading';
 import { useStudyCards, type StudyAction } from './study-cards';
 import { passageId as keyOf } from './study-deck';
@@ -206,6 +207,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
             target,
             source,
             ...(pair && { comparison: pair }),
+            ...(report.rows.length && { report: report.rows }),
             ...(source === 'study' && practice && { practice }),
           },
           response.address,
@@ -227,6 +229,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   const {
     finder,
     note,
+    observation,
     editing: editingNote,
   } = useComparisonNotes({
     reader: session.subject,
@@ -259,6 +262,15 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     denied,
   });
   const editing = editingNote || editingCard;
+  const report = useReadingReport({
+    locale,
+    resume: visit?.origin.report,
+    disabled: opening || editing,
+    request,
+    denied,
+    change,
+    revoked: result?.state === 'denied',
+  });
   const refresh = () => {
     heading.current?.focus();
     if (pair) setPair(pair.length === 2 ? [{ ...pair[0] }, { ...pair[1] }] : [{ ...pair[0] }]);
@@ -316,6 +328,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       </h2>
       {expanded && (
         <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
+          {report.dialog}
           {studyPanel}
           {/* A comparison can give away the answer. Resume it with fresh reads after recall. */}
           {studying && studyPanel && pair && (
@@ -328,7 +341,16 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           {!studying && pair && (
             <ParallelReading
               pair={pair}
-              note={note}
+              note={
+                <>
+                  {note}
+                  {!editing &&
+                    report.add(
+                      pair.map((target) => ({ target })),
+                      observation,
+                    )}
+                </>
+              }
               locale={locale}
               returning={returning.current?.origin}
               request={request}
@@ -352,9 +374,12 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     )}
                   </p>
                 )}
-                <Button variant="ghost" size="sm" className="ms-auto" disabled={editing} onClick={refresh}>
-                  {m.library_passage_refresh({}, options)}
-                </Button>
+                <div className="ms-auto flex flex-wrap items-center gap-2">
+                  {report.control}
+                  <Button variant="ghost" size="sm" disabled={editing} onClick={refresh}>
+                    {m.library_passage_refresh({}, options)}
+                  </Button>
+                </div>
               </div>
               <div inert={editing} className="grid min-w-0 items-start gap-3 inert:opacity-50 md:grid-cols-2">
                 {page.items.map((group) => (
@@ -362,6 +387,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     key={group.catalogueId + '/' + group.publicationRevisionId}
                     pair={pair}
                     change={change}
+                    add={report.add}
                     studyAction={studyAction}
                     group={group}
                     page={page}
@@ -410,6 +436,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
 function PassageGroup({
   pair,
   change,
+  add,
   studyAction,
   group,
   page,
@@ -424,6 +451,7 @@ function PassageGroup({
 }: {
   pair: Comparison | undefined;
   change: (pair: Comparison | undefined) => void;
+  add: ReturnType<typeof useReadingReport>['add'];
   studyAction: StudyAction;
   group: PassagePage['items'][number];
   page: PassagePage;
@@ -517,10 +545,14 @@ function PassageGroup({
                           opening={opening}
                         />
                         {studyAction(target)}
+                        {add([{ target, address: detail.address }], '', name)}
                       </div>
                     </>
                   ) : (
-                    retry(detail, target)
+                    <>
+                      {retry(detail, target)}
+                      {detail.state === 'withheld' && add([{ target }], '', name)}
+                    </>
                   )}
                 </div>
               )}
