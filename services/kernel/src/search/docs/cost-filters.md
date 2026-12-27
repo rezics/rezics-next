@@ -126,6 +126,31 @@ For [1,001 results](../../../test/search/subject-literal-pages.test.ts) and 20 s
 49 × 41 + 21 + 1 = 2,031 candidates over 51 pages without rejects. Count the 42-candidate
 allowance per page. Charge a replacement when the old observation cannot be used.
 
+**Ready handoff.** For a warm base release and a transferred generation-one literal,
+[First](../subject-literal-delivery.sql) reads the exact registration, observation, target
+and sealed build together (four points, ten input keys). Decode the posting frontier.
+Release authority, native definition, adopted bootstrap and serving coverage add four
+reads. This replaces ten recovery statements, five more opening reads and two frontier
+reads. Only the same capture can use that definition once, after matching the fresh
+enrollment bytes. The registration pointer, preflight, START, leased seek, completed
+child comparison and FINAL remain independent. An unavailable native handoff leaves
+ordinary recovery in place. A mismatched proof withholds the page.
+
+Count the [definition lookup](../../semantic/public-filter-source-binding-lookup.sql)
+and registration replay once as preparation inputs only after both match the delivery.
+These already paid reads contribute at most 12 and 8 keys respectively. Together
+with the five reads (47 keys on the warm base release), this gives 67 preparation
+inputs in place of 72 for generic recovery. The page still pays actual work, including
+every distinct home at FINAL, against the same overall limits.
+
+For the 20-slot case above, count SQL statements including transaction controls on
+one uncontended window with no repair. [Completing and saving](../book-page-controls.ts)
+the paid child costs one statement. Sealing the final consumed prefix costs one more.
+Keep a separate consume before refill. A busy owner adds separate completion and save.
+The custody subtotal falls from 48 to 34 on First and 32 to 30 on Next. This excludes
+build, projection and other caller work. Even custody alone exceeds the 12-statement
+page target. Exhaustive direct hits do not enter this handoff.
+
 **Expire.** An expired [delivery](../subject-literal-expiry.ts) can drain its own unfinished
 build without a visitor. Recheck the original registration, publication and elapsed PIT,
 then close through custody. Each Source abort seeks 17 witnesses and removes up to 16.

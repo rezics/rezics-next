@@ -352,6 +352,43 @@ test('empty filtered windows charge hidden raw prefixes and never certify EOF', 
   expect(result.continuation).toEqual({ execution: 'round-3', consumed: 3 });
 });
 
+test('a scored refill persists rejects first and seals only the consumed prefix or proved empty end', async () => {
+  for (const empty of [false, true]) {
+    const prefixes: unknown[] = [];
+    const page = await collectRetainedUsefulPage({
+      limit: 2,
+      prepared: true,
+      check,
+      canonicalId: (id) => id,
+      async read(_size, refill) {
+        if (!refill)
+          return {
+            execution: 'hidden',
+            hits: [],
+            window: { scoredLiteral: true as const, positions: [], examined: 3, exhausted: false },
+          };
+        expect(prefixes).toEqual([{ execution: 'hidden', consumed: 3, final: false }]);
+        const hits = empty ? [] : [hit('a', 4), hit('b', 5), hit('c', 6)];
+        return {
+          execution: 'end',
+          hits,
+          window: {
+            scoredLiteral: true as const,
+            positions: hits.map((_, i) => i),
+            examined: hits.length,
+            exhausted: true,
+          },
+        };
+      },
+      async consume(prefix, final) {
+        prefixes.push({ ...prefix, final });
+      },
+    });
+    expect(page.status).toBe(empty ? 'exhausted' : 'filled');
+    expect(prefixes.at(-1)).toEqual({ execution: 'end', consumed: empty ? 0 : 2, final: true });
+  }
+});
+
 test('only consumed native end evidence exhausts and malformed raw ordinals fail', async () => {
   const result = await collectRetainedUsefulPage({
     limit: 1,
