@@ -35,7 +35,6 @@ import {
   searchBoardReplies,
   searchSubjectReplies,
 } from './discussion-search-sources.ts';
-import { SelectionSearchResponse } from './selection-search-schema.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
 import {
   AuthorContributionActionsInputSchema,
@@ -1843,11 +1842,12 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: strictContentSchema(BoardSearchInput),
         response: {
           200: withHeaders(strictContentSchema(SelectionSearchResponse), sessionHeader()),
-          ...readFailures(),
+          ...directoryFailures(),
           400: problemSchema('invalid_request', 'invalid_cursor'),
-          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          413: problemSchema('content_too_large'),
         },
         detail: {
+          'x-private-response': true,
           operationId: 'publication_place.search_discussions',
           'x-read-only': true,
           'x-resource-types': ['content.thread', 'content.post'],
@@ -2199,11 +2199,12 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         body: strictContentSchema(SubjectSearchInput),
         response: {
           200: withHeaders(strictContentSchema(SelectionSearchResponse), sessionHeader()),
-          ...readFailures(),
+          ...directoryFailures(),
           400: problemSchema('invalid_request', 'invalid_cursor'),
-          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          413: problemSchema('content_too_large'),
         },
         detail: {
+          'x-private-response': true,
           operationId: 'subject_community.search_discussions',
           'x-read-only': true,
           'x-exposure': 'public',
