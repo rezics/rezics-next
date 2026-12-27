@@ -3,43 +3,32 @@ import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { classificationLabels, fullLabel } from './classification-labels';
+import { fullLabel, type ClassificationLabel } from './classification-labels';
 import { discussionChoices } from './discussion-choices';
 
 export { validDiscussionChoices } from './discussion-choices';
 
-type Display = {
+export type DiscussionChoiceDisplay = {
   page: DiscussionClassificationsPage;
-  typeLabels?: Record<string, string> | undefined;
+  labels: Map<string, ClassificationLabel>;
+  choices: string[];
 };
 
-export function DiscussionChoiceLabel({
-  page,
-  option,
-  typeLabels,
-}: Display & {
-  option: DiscussionClassificationsPage['fields'][number]['options'][number];
-}) {
-  if (!option.subjectId) return <bdi>{option.label}</bdi>;
-  const subject = page.subjects.find((value) => value.id === option.subjectId);
-  if (!subject) return null;
-  const typeName = (type: string) => typeLabels?.[type] ?? type;
-  const peers = page.subjects
-    .filter((other) => typeName(other.type) === typeName(subject.type) && other.name === subject.name)
-    .map((other) => other.id);
+export function DiscussionChoiceLabel({ label }: { label: ClassificationLabel }) {
+  const { subject } = label;
+  if (!subject) return <bdi>{label.value}</bdi>;
   return (
     <>
       <bdi>{subject.name}</bdi>
       <span className="text-muted-foreground">
         {' '}
-        · <bdi>{typeName(subject.type)}</bdi>
-        {peers.length > 1 ? (
+        · <bdi>{subject.typeLabel}</bdi>
+        {subject.reference ? (
           <>
             {' '}
-            · <bdi>{shortenIdentifier(subject.id, peers)}</bdi>
+            · <bdi className="inline-block max-w-full">{subject.reference}</bdi>
           </>
         ) : null}
       </span>
@@ -49,12 +38,11 @@ export function DiscussionChoiceLabel({
 
 export function DiscussionChoicePicker({
   page,
-  typeLabels,
+  labels,
   choices,
   onChange,
   disabled = false,
-}: Display & {
-  choices: string[];
+}: DiscussionChoiceDisplay & {
   onChange: (choices: string[]) => void;
   disabled?: boolean;
 }) {
@@ -71,11 +59,7 @@ export function DiscussionChoicePicker({
   }, [choices]);
 
   // Use the same disambiguated paths as the Thread labels, without navigation.
-  let names: ReturnType<typeof classificationLabels> | undefined;
-  function label(id: string) {
-    names ??= classificationLabels(page);
-    return names.get(id)!;
-  }
+  const label = (id: string) => labels.get(id)!;
   return (
     <div ref={region} className="min-w-0 space-y-4">
       {page.fields.map((field) => {
@@ -142,7 +126,7 @@ export function DiscussionChoicePicker({
                         {path.toReversed().map((item, index) => (
                           <span key={item.id}>
                             {index ? ' › ' : null}
-                            <DiscussionChoiceLabel page={page} option={item} typeLabels={typeLabels} />
+                            <DiscussionChoiceLabel label={label(item.id)} />
                           </span>
                         ))}
                         {option.description ? (

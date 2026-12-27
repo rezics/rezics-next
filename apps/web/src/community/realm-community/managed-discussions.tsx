@@ -20,7 +20,7 @@ import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
 import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
 import type { RealmHome } from '../realm-page-model';
-import { ClassificationFilter, optionPath } from './classification-filter';
+import { ClassificationFilter, openingFilterSubject, optionPath } from './classification-filter';
 import {
   classificationLabels,
   fieldDirectory,
@@ -77,7 +77,7 @@ function Conditions({
   const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
   const selected = choiceIds(filters);
   const description = selected.length === 1 ? labels.get(selected[0]!)?.description : undefined;
-  const subject = page.subjects.find((item) => item.id === subjectId);
+  const subject = openingFilterSubject({ page, labels, query });
   const empty = page.fields.find((field) => field.id === emptyFieldId);
   const list: { key: string; title: string; text?: string; href: string }[] = [];
   function remove(operand: 'answerStatus' | 'questionsOnly' | 'query') {
@@ -594,7 +594,7 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
   }
   if (listing && query) {
     const { page } = listing;
-    const labels = classificationLabels(page);
+    const labels = classificationLabels(page, query.subjectId);
     return (
       <div
         ref={navigation.root}

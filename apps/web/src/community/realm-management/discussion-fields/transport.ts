@@ -14,7 +14,9 @@ export const command = v.strictObject({
   ),
 });
 export type Command = v.InferOutput<typeof command>;
-export type Policy = Pick<DiscussionClassificationsPage, 'fields' | 'subjects' | 'policyRevision'>;
+export type Policy = Pick<DiscussionClassificationsPage, 'fields' | 'subjects' | 'policyRevision'> & {
+  typeLabels?: Record<string, string>;
+};
 export type ReadResult = { kind: 'ready'; policy: Policy } | { kind: 'denied' | 'unavailable' };
 export type WriteResult = { kind: 'saved'; revision: number } | { kind: 'denied' | 'conflict' | 'invalid' | 'unknown' };
 

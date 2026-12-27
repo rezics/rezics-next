@@ -81,6 +81,7 @@ async function readOriginal(
       : await readManagedClassifications({ data, signal });
     if (result.kind !== 'ready') return result;
     if (result.page.realmId === realmId) original = result.page.subjects.find((row) => row.id === subjectId);
+    labels = { ...typeLabels, ...result.page.typeLabels };
   } else {
     const data = { realmId, subject, locale, ...filter.query };
     const result = publicly

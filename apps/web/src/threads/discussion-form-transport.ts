@@ -3,6 +3,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { classificationTypeLabels } from '../community/realm-community/linked-subject-type-labels';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
 import type { SessionEnv } from '../session/client';
@@ -74,19 +75,7 @@ export const readDiscussionForm = createServerFn({ method: 'GET' })
             page.fields.reduce((count, field) => count + field.options.length, 0) > 64
           )
             return { kind: 'unavailable' };
-          const types = page.subjects.map(({ type }) => type);
-          // A slow display read must not hide a usable posting form.
-          const typeLabels = types.length
-            ? await readWithin(
-                async () => {
-                  const { typeNames } = await import('../subject/definitions');
-                  return Object.fromEntries(await typeNames(types, locale));
-                },
-                signal,
-                750,
-              ).catch(() => ({}))
-            : {};
-          signal.throwIfAborted();
+          const typeLabels = await classificationTypeLabels(page, locale, signal, 'editor');
           return { kind: 'ready', page, typeLabels };
         },
         request.signal,

@@ -32,6 +32,8 @@ const env = {
   },
 };
 mock.module('cloudflare:workers', () => ({ env }));
+const typeNames = mock(async (_types: string[], _locale: string) => new Map([['schema:Book', 'Livre']]));
+mock.module('../src/subject/definitions', () => ({ typeNames }));
 mock.module('@tanstack/react-start', () => ({
   ...start,
   createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
@@ -77,7 +79,7 @@ test('one public read retains the actual visitor through denial, account replace
   }
 });
 
-test('classified listings batch only their starters and survive a refused identity read without changing visitors', async () => {
+test('classified listings batch starters and types and survive unavailable display reads without changing visitors', async () => {
   const authorId = crypto.randomUUID();
   const other = crypto.randomUUID();
   const row = {
@@ -93,11 +95,15 @@ test('classified listings batch only their starters and survive a refused identi
     { ...row, id: crypto.randomUUID() },
     { ...row, id: crypto.randomUUID(), authorId: other, publishedByDelegate: true },
   ];
+  const subjects = ['Atlas', 'ATLAS'].map((name) => ({ id: crypto.randomUUID(), type: 'schema:Book', name }));
+  subjects.push({ id: crypto.randomUUID(), type: 'schema:Movie', name: 'The Globe' });
+  const options = subjects.map((item) => ({ id: crypto.randomUUID(), subjectId: item.id }));
+  const field = { id: crypto.randomUUID(), name: 'Reading', source: 'assignment' };
   const page = {
     realmId,
     coverage: 'current',
-    subjects: [],
-    fields: [],
+    subjects,
+    fields: [{ ...field, canFilterEmpty: true, options }],
     supportsAnswerStatus: false,
     nextCursor: null,
     discussions,
@@ -112,6 +118,9 @@ test('classified listings batch only their starters and survive a refused identi
     if (path.endsWith('/publicDiscussionClassifications')) return Response.json(page);
     return Response.json({
       ...page,
+      fields: [
+        { ...field, maximum: 1, required: false, options: options.map((item) => ({ ...item, managerOnly: false })) },
+      ],
       thread: null,
       canManage: false,
       policyRevision: 1,
@@ -122,18 +131,24 @@ test('classified listings batch only their starters and survive a refused identi
     active = true;
     for (const mode of ['guest', 'member', 'private']) {
       calls.length = 0;
+      typeNames.mockClear();
+      if (mode === 'member') typeNames.mockRejectedValueOnce(new Error('Directory unavailable'));
       request = new Request(
         'https://site.test',
         mode === 'guest' ? {} : { headers: { cookie: '__Host-rezics_session=' + 'a'.repeat(43) } },
       );
-      const data = { realmId, locale: 'en', subject: accountId };
+      const data = { realmId, locale: 'fr', subject: accountId };
       const result =
         mode === 'private'
           ? await readManagedClassifications({ data })
           : await readPublicDiscussionClassifications({
               data: { ...data, subject: mode === 'guest' ? null : accountId },
             });
+      expect(typeNames.mock.calls).toEqual([[['schema:Book'], 'fr']]);
       expect(result).toMatchObject({ kind: 'ready', authors: null });
+      expect(result.kind === 'ready' && result.page.typeLabels).toEqual(
+        mode === 'member' ? {} : { 'schema:Book': 'Livre' },
+      );
       expect(result.kind === 'ready' && result.page.discussions.length).toBe(3);
       expect(calls).toHaveLength(2);
       expect(new URL(calls[1]!.url).searchParams.get('ids')).toBe([authorId, other].join(','));

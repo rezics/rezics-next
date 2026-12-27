@@ -18,8 +18,8 @@ export function put<Item extends { id: string }>(items: Item[], item: Item) {
     : [...items, item];
 }
 
-// Saved choices have a type key, unlike live picker results. Avoid a directory read per option.
-function typeLabel(type: string) {
+// Keep familiar types readable if the release directory was unavailable.
+function fallbackTypeLabel(type: string) {
   switch (type) {
     case 'bf:Instance':
       return m.realm_reading_schedule_edition();
@@ -42,7 +42,7 @@ export function availableSubjects(policy: Policy): Subject[] {
   return policy.subjects.map(({ id, name, type }) => ({
     id,
     title: name,
-    typeLabel: typeLabel(type),
+    typeLabel: policy.typeLabels?.[type] ?? fallbackTypeLabel(type),
     types: [type],
     cover: null,
   }));

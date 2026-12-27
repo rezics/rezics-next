@@ -15,7 +15,7 @@ import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { discussionStarters } from './discussion-starters';
+import { displayClassifications } from './discussion-starters';
 import { linkedTypeLabels } from './linked-subject-type-labels';
 import {
   directoryRequest,
@@ -87,8 +87,7 @@ export const readPublicDiscussionClassifications = createServerFn({ method: 'GET
       },
     );
     if (result.kind !== 'ready') return result;
-    const starters = await discussionStarters(result.client, result.page.discussions, signal);
-    return { kind: 'ready' as const, page: result.page, ...starters };
+    return displayClassifications(result.client, result.page, locale, signal, query.subjectId);
   });
 
 export const readPublicDiscussionSubjects = createServerFn({ method: 'GET' })

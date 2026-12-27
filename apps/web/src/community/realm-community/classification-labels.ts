@@ -1,9 +1,15 @@
-import type { DiscussionClassificationsPage, PublicDiscussionClassificationsPage } from '@rezics/client';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import type {
+  DiscussionClassificationsPage,
+  PublicDiscussionClassificationsPage,
+  PublicDiscussionLabelsPage,
+} from '@rezics/client';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { choiceIds, type ManagedFilters } from './managed-address';
 import { discussionPaths } from './discussion-choices';
 
-export type ManagedPage = DiscussionClassificationsPage | PublicDiscussionClassificationsPage;
+export type ManagedPage = (DiscussionClassificationsPage | PublicDiscussionClassificationsPage) & {
+  typeLabels?: Record<string, string>;
+};
 type Field = ManagedPage['fields'][number];
 type Value = PublicDiscussionClassificationsPage['fields'][number]['options'][number];
 
@@ -11,24 +17,55 @@ export type ClassificationLabel = {
   id: string;
   field: Field;
   value: string;
+  subject?: { id: string; name: string; typeLabel: string; reference?: string };
   description?: string;
   path: string[];
 };
 
-export function classificationLabels(page: ManagedPage) {
+type Choices = Pick<ManagedPage, 'fields' | 'subjects'>;
+
+function visibleChoices(page: Choices, openingId?: string) {
   const { paths, subjects } = discussionPaths<Value>(page);
-  const labels = new Map<string, ClassificationLabel>();
   const visible = page.fields.flatMap((field) => field.options.filter((option) => paths.has(option.id)));
-  const label = (option: Value) => {
-    if (!option.subjectId) return option.label!;
-    const subject = subjects.get(option.subjectId)!;
-    const peers = visible.flatMap((item) =>
-      item.subjectId && subjects.get(item.subjectId)?.name === subject.name ? [item.subjectId] : [],
-    );
-    const ambiguous = peers.length > 1 || visible.some((item) => item.label === subject.name);
-    if (!ambiguous) return subject.name;
-    return [subject.name, subject.type, shortenIdentifier(subject.id, peers)].join(' · ');
-  };
+  const ids = new Set(visible.map((item) => item.subjectId));
+  if (openingId) ids.add(openingId);
+  const targets = [...subjects.values()].filter((item) => ids.has(item.id));
+  // One Subject can serve several fields. Only a distinct identity needs a distinguishing reference.
+  const namesakes = identityPeers(
+    [...targets, ...visible.flatMap((item) => (item.label ? [{ id: 'text/' + item.id, name: item.label }] : []))],
+    (item) => item.id,
+    (item) => [item.name],
+  );
+  return { paths, targets, namesakes };
+}
+
+/** Compact results show types only on collisions. An opening can also be selected for a new post. */
+export function classificationTypes(page: Choices, display: 'editor' | 'compact', openingId?: string) {
+  const { targets, namesakes } = visibleChoices(page, openingId);
+  const shown = targets.filter((item) => display === 'editor' || namesakes.has(item.id) || item.id === openingId);
+  return [...new Set(shown.map((item) => item.type))];
+}
+
+export function classificationLabels(page: ManagedPage, openingId?: string) {
+  const { paths, targets, namesakes } = visibleChoices(page, openingId);
+  const labels = new Map<string, ClassificationLabel>();
+  const typeName = (type: string) => page.typeLabels?.[type] ?? type;
+  const peers = identityPeers(
+    targets,
+    (item) => item.id,
+    (item) => [item.name, typeName(item.type)],
+  );
+  const names = new Map<string, Pick<ClassificationLabel, 'value' | 'subject'>>();
+  for (const { id, name, type } of targets) {
+    const typeLabel = typeName(type);
+    const alike = peers.get(id);
+    const reference = alike && shortenIdentifier(id, alike);
+    names.set(id, {
+      value: namesakes.has(id) ? [name, typeLabel, reference].filter(Boolean).join(' · ') : name,
+      subject: { id, name, typeLabel, ...(reference ? { reference } : {}) },
+    });
+  }
+  const label = (item: Value) => (item.subjectId ? names.get(item.subjectId)! : { value: item.label! });
   for (const field of page.fields) {
     for (const option of field.options) {
       const path = paths.get(option.id);
@@ -36,13 +73,27 @@ export function classificationLabels(page: ManagedPage) {
       labels.set(option.id, {
         id: option.id,
         field,
-        value: label(option),
-        path: path.toReversed().map(label),
+        ...label(option),
+        path: path.toReversed().map((item) => label(item).value),
         ...(option.description ? { description: option.description } : {}),
       });
     }
   }
   return labels;
+}
+
+/** The public Thread discloses only the choice, field and name, without a Subject or its type. */
+export function publicClassificationLabels({ labels }: PublicDiscussionLabelsPage) {
+  const peers = identityPeers(
+    labels,
+    (item) => item.choiceId,
+    (item) => [item.fieldName, item.name],
+  );
+  return labels.map((item) => {
+    const alike = peers.get(item.choiceId);
+    const label = item.fieldName + ' › ' + item.name;
+    return { ...item, label: alike ? label + ' · ' + shortenIdentifier(item.choiceId, alike) : label };
+  });
 }
 
 /** Public reads omit repair slots, so visible paths alone cannot justify an empty-field filter. */

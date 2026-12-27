@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
 import {
+  classificationLabels,
+  classificationTypes,
+  fullLabel,
+  publicClassificationLabels,
+} from '../src/community/realm-community/classification-labels';
+import {
   discussionChoices,
   initialDiscussionChoices,
   validDiscussionChoices,
@@ -20,6 +26,70 @@ const thread = (choices: string[]) => ({
   canClassify: true,
   approvable: [] as string[],
   choices,
+});
+
+test('a shared target keeps both field names and only indistinguishable objects get a short reference', () => {
+  const page = discussionForm(realmWithForm);
+  const model = { id: id(10), name: 'Atlas', type: 'rezics:AIModel' };
+  const choice = (n: number, subjectId: string) => ({ id: id(n), subjectId, managerOnly: false });
+  const topic = page.fields[0]!;
+  topic.options = [choice(1, model.id)];
+  page.fields.push({ ...topic, id: id(22), name: 'Model', source: 'approval', options: [choice(2, model.id)] });
+  page.subjects = [model];
+  const typeLabels = { 'rezics:AIModel': 'Modèle', 'example:OtherModel': 'Modèle', 'schema:Book': 'Livre' };
+  const labels = () => classificationLabels({ ...page, typeLabels });
+  expect(classificationTypes(page, 'compact')).toEqual([]);
+  expect(classificationTypes(page, 'editor')).toEqual([model.type]);
+  expect([...labels().values()].map(fullLabel)).toEqual(['Section › Atlas', 'Model › Atlas']);
+  expect(labels().get(id(1))?.subject).toEqual({ id: model.id, name: 'Atlas', typeLabel: 'Modèle' });
+  page.subjects.push({ ...model, id: id(11), type: 'schema:Book' });
+  expect(classificationTypes(page, 'compact', id(11))).toEqual([model.type, 'schema:Book']);
+  expect(labels().get(id(1))?.value).toBe('Atlas');
+  expect(classificationLabels({ ...page, typeLabels }, id(11)).get(id(1))?.value).toBe('Atlas · Modèle');
+  topic.options.push(choice(3, id(11)), { ...option(4), parentId: id(1) });
+  expect(labels().get(id(3))?.value).toBe('Atlas · Livre');
+  expect(labels().get(id(4))?.path).toEqual(['Atlas · Modèle', '4']);
+  page.subjects.push({ ...model, id: id(12), type: 'example:OtherModel' });
+  topic.options.push(choice(5, id(12)));
+  const named = labels();
+  expect(named.get(id(1))?.subject?.reference).toBeTruthy();
+  expect(named.get(id(1))?.value).toBe(named.get(id(2))?.value);
+  expect(named.get(id(1))?.value).not.toBe(named.get(id(5))?.value);
+  expect(named.get(id(4))?.path[0]).toBe(named.get(id(1))?.value);
+  expect(named.get(id(3))?.value).toBe('Atlas · Livre');
+});
+
+test('a hidden ancestor cannot trigger a type lookup or reveal a name collision', () => {
+  const page = discussionForm(realmWithForm);
+  page.subjects = [
+    { id: id(10), name: 'Atlas', type: 'schema:Book' },
+    { id: id(11), name: 'Atlas', type: 'schema:Movie' },
+  ];
+  page.fields[0]!.options = [
+    { id: id(1), subjectId: id(10), managerOnly: false },
+    { id: id(2), managerOnly: false },
+    { id: id(3), subjectId: id(11), parentId: id(2), managerOnly: false },
+  ];
+  expect(classificationTypes(page, 'editor')).toEqual(['schema:Book']);
+  expect(classificationTypes(page, 'compact')).toEqual([]);
+  expect(classificationTypes(page, 'compact', id(10))).toEqual(['schema:Book']);
+  expect([...classificationLabels(page).values()].map(fullLabel)).toEqual(['Section › Atlas']);
+});
+
+test('a public Thread can distinguish two identically named links using only their disclosed choices', () => {
+  const label = { fieldName: 'Topic', source: 'assignment' as const, name: 'Atlas' };
+  const links = publicClassificationLabels({
+    realmId: realmWithForm,
+    threadId: id(71),
+    openingRevisionId: id(73),
+    labels: [
+      { ...label, choiceId: id(1) },
+      { ...label, choiceId: id(2) },
+      { ...label, fieldName: 'Edition', choiceId: id(3) },
+    ],
+  });
+  expect(links[0]!.label).not.toBe(links[1]!.label);
+  expect(links[2]!.label).toBe('Edition › Atlas');
 });
 
 test('two lowered maxima permit stepwise repair but never a partially repaired submission', () => {
