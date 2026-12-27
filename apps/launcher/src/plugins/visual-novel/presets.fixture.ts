@@ -14,6 +14,17 @@ export function presetFixture(missing = false, argumentCount = 0): VisualNovelPr
         active: example ? translated : null,
         presets: example
           ? [
+              ...(missing
+                ? [
+                    {
+                      id: '3abc33c3-c309-42ca-bebb-4cb12a482dcc',
+                      label: 'Mountain edition',
+                      language: 'English',
+                      argumentCount: 0,
+                      executable: folder + '/mountain/story.exe',
+                    },
+                  ]
+                : []),
               {
                 id: translated,
                 label: 'Coastal edition',

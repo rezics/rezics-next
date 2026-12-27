@@ -280,13 +280,27 @@ test('native page activity stays independent of loaded replies across opening, c
   expect(count?.hasAttribute('disabled')).toBe(true);
   expect(count?.textContent).toBe('0');
   expect(zero).not.toContain(m.board_thread_last_activity({ time: '' }));
+  expect(zero).toContain(m.rwreplies_zero());
+  expect(zero).not.toContain(m.rw_discussion_no_replies());
+  for (const activity of [
+    { state: 'withheld' },
+    { state: 'current', cohort: 'public', count: { kind: 'lower-bound', value: 0 }, lastActivityAt: null },
+  ] as const) {
+    const limited = await readingPage(activity);
+    const html = await render({
+      ...limited,
+      posts: { ...limited.posts, posts: [limited.posts.posts[0]!], next: null },
+    });
+    expect(html).toContain(m.rw_discussion_no_replies());
+    expect(html).not.toContain(m.rwreplies_zero());
+  }
   for (const activity of [{ state: 'withheld' }, { state: 'unavailable', retryable: true }] as const) {
     const html = await render(await readingPage(activity));
     const jump = renderedDocument(html).querySelector('a[data-slot="community-activity"]');
     expect(jump?.textContent).toBe('');
     expect(jump?.getAttribute('href')).toMatch(/^#post-/);
     expect(html).toContain(m.board_thread_activity_unavailable());
-    expect(html).toContain(m.thread_answer_refresh());
+    expect(html).toContain(m.thread_activity_refresh_count());
     expect(html).not.toContain('Replies: 0');
     expect(html).toContain('data-slot="document-body"');
   }

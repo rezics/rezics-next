@@ -5,13 +5,20 @@ import type { ReactNode } from 'react';
 import { OrderPage } from '../../../checkout/order-page';
 import type { CurrentEntitlement, OrderPageData } from '../../../checkout/order';
 import { subjectCover } from '../../../checkout/subject-cover';
+import accounts from '../../../kernel/recorded/accounts.json';
 import paidRecording from '../../../kernel/recorded/order-paid.json';
 import pendingRecording from '../../../kernel/recorded/order-pending.json';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ReconciliationSender } from '../../../checkout/order-reconcile';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { receiptStoryMoney, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import {
+  interruptPendingOrder,
+  pendingOrderReads,
+  receiptStoryMoney,
+  setMappedOrderStory,
+  setReceiptMoneyStory,
+} from '../../../kernel/fake/checkout';
 import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
 import { AppShell } from '../../../shell/shell';
 import {
@@ -77,6 +84,67 @@ export const Pending: Story = {
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-pending']} />,
 };
+
+function returningBuyer() {
+  return <PageStory visitor="Signed In" path={pagePaths['order-pending']} prepareFixture={interruptPendingOrder} />;
+}
+
+async function interruptedReturn(canvasElement: HTMLElement) {
+  const main = await orderMain(canvasElement);
+  const retry = await main.findByRole('button', { name: m.status_retry() });
+  await waitFor(() => expect(retry).toBeEnabled());
+  await expect(pendingOrderReads()).toBe(1);
+  return retry;
+}
+
+export const OrderUnavailable: Story = {
+  name: 'Buyer, interrupted checkout return',
+  render: returningBuyer,
+  async play({ canvasElement }) {
+    await interruptedReturn(canvasElement);
+  },
+};
+
+export const RetryPendingOrder: Story = {
+  tags: ['!dev', 'interaction'],
+  render: returningBuyer,
+  async play({ canvas, canvasElement, userEvent }) {
+    const retry = await interruptedReturn(canvasElement);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await orderPendingReady({ canvasElement });
+    await expect(pendingOrderReads()).toBe(2);
+    await expect(canvas.getByText(pendingRecording.order.title)).toBeVisible();
+    await expect(canvas.getByText(m.orders_entitlement_none())).toBeVisible();
+    await expect(canvas.getByText(m.order_recorded_price_exclusive())).toBeVisible();
+    await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
+  },
+};
+
+export const AnotherBuyer: Story = {
+  name: 'Another buyer, order not found',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      path={pagePaths['order-pending']}
+      prepareFixture={interruptPendingOrder}
+    />
+  ),
+  async play({ canvas }) {
+    await canvas.findByRole('heading', { name: m.not_found_heading(), level: 1 });
+    await expect(pendingOrderReads()).toBe(1);
+    const main = canvas.getByRole('main');
+    await expect(main).not.toHaveTextContent(pendingRecording.order.title);
+    await expect(main).not.toHaveTextContent(pendingRecording.order.id);
+    await expect(main).not.toHaveTextContent(m.order_currency());
+    await expect(main).not.toHaveTextContent(m.order_current_access());
+    await expect(main.querySelector('a[href*="/entitlements/"], a[href*="/orders/"], a[href*="/subjects/"]')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.status_retry() })).toBeNull();
+  },
+};
+
 export const Failed: Story = {
   name: 'Payment Failed',
   play: orderFailedReady,

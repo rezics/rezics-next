@@ -532,6 +532,12 @@ function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer
   return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
 }
 let concluded = false;
+let countInterrupted = false;
+export function interruptReplyCount() {
+  countInterrupted = true;
+  return resetConversationExamples;
+}
+
 let replyAccess: 'interrupted' | 'denied' | undefined;
 
 export function prepareReplyAccess(state: 'interrupted' | 'denied') {
@@ -554,6 +560,7 @@ export function resetConversationExamples() {
   votes.clear();
   follows.clear();
   concluded = false;
+  countInterrupted = false;
   replyAccess = undefined;
 }
 
@@ -665,6 +672,10 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
               ? createdAt
               : null,
         };
+  if (countInterrupted && value.id === conversationUntitled.id && viewerId === discussionReaderId) {
+    countInterrupted = false;
+    page.conversationActivity = { state: 'unavailable', retryable: true };
+  }
   prepareDiscussionControls(
     page,
     viewerId,

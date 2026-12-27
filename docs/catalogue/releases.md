@@ -185,6 +185,13 @@ Sources and Changes visits are unavailable until those destination owners expose
 Their Global visits use the existing Subject `via` return facility. File and Changes routes expose that validated
 single return link without changing their reader or command controllers. A missing target label is unavailable.
 
+Beside the release facts, name the current release on the link to check dates and identifiers
+in Global. A date missing from the selected Context says nothing about Global. Follow the link
+to read the same release in Global. Open **Correct a current fact** there for the separate
+[correction checks](../../apps/web/src/features/catalogue/README.md#choosing-a-fact-to-correct).
+The [return to the selected Context](../../apps/web/src/stories/subjects/releases/release-fidelity-current-visit.stories.tsx)
+uses the validated release locator. Related release links keep their own Context.
+
 The installed release entry and editorial menu share one address description; an observed Subject Context
 stays explicit in the release URL, and one same-locale, same-Subject public origin is attached through
 validated `via` only when its Context matches. Menu collection adds no reads or selection identity.

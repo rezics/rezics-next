@@ -428,6 +428,22 @@ function Finding({
   );
 }
 
+// Choose a short, visible distinction only when the publisher names collide.
+function reportReferences(reports: BenchmarkReport[]) {
+  const names = identityPeers(
+    reports,
+    (report) => report.id,
+    (report) => [report.publisher],
+  );
+  if (!names.size) return [];
+  const citations = reports.map((report) => report.citation?.trim().replace(/\s+/gu, ' '));
+  if (citations.every((text) => text && text.length <= 64 && !catalogueWebUrl(text)) && citations[0] !== citations[1])
+    return citations;
+  const dates = reports.map((report) => date(report.createdAt));
+  if (dates[0] !== dates[1]) return dates;
+  return reports.map((report) => shortenIdentifier(report.id, names.get(report.id)));
+}
+
 function ReportComparison({
   accountId,
   first,
@@ -452,7 +468,14 @@ function ReportComparison({
   });
   const compatible = !comparison.mismatches.length;
   const reports = [first, second];
+  const references = reportReferences(reports);
+  const findings = compatible && comparison.rows.some((item) => item.first !== null && item.second !== null);
   const side = (index: number) => (index === 0 ? 'A' : 'B');
+  const columnName = (report: BenchmarkReport, index: number) => (
+    <>
+      {side(index)} · <bdi>{references[index] ?? report.publisher}</bdi>
+    </>
+  );
   const fields = {
     subjectId: m.benchmark_subject(),
     method: m.benchmark_report_method(),
@@ -471,24 +494,20 @@ function ReportComparison({
         )}
       </div>
       {compatible && <Method report={first} labels={labels} />}
-      <div className="grid grid-cols-2 gap-3">
-        {reports.map((report, index) => (
-          <div key={report.id} className="min-w-0">
-            <a className={link + ' underline'} {...reportLink(report, 'publisher')}>
-              {side(index)} · <bdi>{report.publisher}</bdi>
-            </a>
-            <p className={help}>
-              {originName(report.origin)}
-              {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
-            </p>
-            {!compatible && <Method report={report} labels={labels} />}
-          </div>
-        ))}
-      </div>
       {!compatible && (
-        <div className="grid gap-1 text-sm">
-          <p>{m.benchmark_incompatible()}</p>
-          <p className="font-semibold">{comparison.mismatches.map((field) => fields[field]).join(' · ')}</p>
+        <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:grid-cols-3">
+          <div className="col-span-full grid content-start gap-1 text-sm @2xl:col-span-1">
+            <p>{m.benchmark_incompatible()}</p>
+            <p className="font-semibold">{comparison.mismatches.map((field) => fields[field]).join(' · ')}</p>
+          </div>
+          {reports.map((report, index) => (
+            <div key={report.id} className="min-w-0">
+              <p className={help}>
+                {side(index)} · <bdi>{report.publisher}</bdi>
+              </p>
+              <Method report={report} labels={labels} />
+            </div>
+          ))}
         </div>
       )}
       {comparison.sameSource && <p className={help}>{m.benchmark_same_source()}</p>}
@@ -497,35 +516,76 @@ function ReportComparison({
           {m.benchmark_between_releases()} · B − A {difference(comparison.betweenReleases, first.unit)}
         </p>
       )}
-      <ul className="divide-y border-y">
-        {comparison.rows.map((item) => {
-          const a = first.results.find((r) => r.releaseId === item.releaseId);
-          const b = second.results.find((r) => r.releaseId === item.releaseId);
-          return (
-            <li
-              key={item.releaseId}
-              className="grid min-w-0 grid-cols-2 items-baseline gap-x-3 gap-y-1 py-3 @2xl:grid-cols-[1.35fr_1fr_1fr_1fr]"
-            >
-              <div className="col-span-full @2xl:col-span-1 [&>a]:text-base [&>a]:font-semibold">
-                <SubjectLink id={item.releaseId} labels={labels} />
-              </div>
-              <div>
-                <span className={help}>A</span>
-                <Score result={a} unit={first.unit} />
-              </div>
-              <div>
-                <span className={help}>B</span>
-                <Score result={b} unit={second.unit} />
-              </div>
-              {a && b && compatible && (
-                <div className="col-span-full flex flex-wrap items-baseline gap-x-2 text-sm @2xl:col-span-1 @2xl:grid @2xl:gap-0.5">
-                  <Finding item={item} first={a} second={b} unit={first.unit} />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <table
+        aria-label={m.benchmark_report_scores()}
+        className={
+          'grid min-w-0 grid-cols-2 gap-x-3 border-b [&_th]:text-start ' +
+          (findings ? '@2xl:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))]' : '@2xl:grid-cols-3')
+        }
+      >
+        {/* Short windows use local column labels to leave room for the values. */}
+        <thead className="col-span-full grid grid-cols-subgrid border-b bg-background py-2 [@media(min-height:32rem)]:sticky top-[var(--shell-header-height,4rem)] z-10">
+          <tr className="col-span-full grid grid-cols-subgrid items-baseline text-sm [&>th]:font-normal">
+            <th scope="col" className="sr-only text-muted-foreground @2xl:not-sr-only">
+              {m.conversation_release()}
+            </th>
+            {reports.map((report, index) => (
+              <th key={report.id} scope="col" className="min-w-0">
+                <a className={link + ' max-w-full'} {...reportLink(report, 'publisher')}>
+                  <span className="text-balance">
+                    <span className="underline">{columnName(report, index)}</span>
+                    {references[index] && <bdi className="block font-normal">{report.publisher}</bdi>}
+                  </span>
+                </a>
+                <p className={help}>
+                  {originName(report.origin)}
+                  {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
+                </p>
+              </th>
+            ))}
+            {findings && (
+              <th scope="col" className="sr-only text-muted-foreground @2xl:not-sr-only">
+                {m.rating_population_source_comparison()}
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody className="col-span-full grid grid-cols-subgrid divide-y">
+          {comparison.rows.map((item) => {
+            const a = first.results.find((r) => r.releaseId === item.releaseId);
+            const b = second.results.find((r) => r.releaseId === item.releaseId);
+            return (
+              <tr
+                key={item.releaseId}
+                className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1 py-3 @2xl:[@media(max-height:32rem)]:[&>*]:row-span-2"
+              >
+                <th
+                  scope="row"
+                  className="col-span-full min-w-0 @2xl:col-span-1 [&>a]:max-w-full [&>a]:scroll-mt-56 [&>a]:text-base [&>a]:font-semibold"
+                >
+                  <SubjectLink id={item.releaseId} labels={labels} />
+                </th>
+                {reports.map((report, index) => (
+                  <td
+                    key={report.id}
+                    className="row-span-2 grid min-w-0 grid-rows-subgrid [@media(min-height:32rem)]:row-span-1 [@media(min-height:32rem)]:block"
+                  >
+                    <span aria-hidden className={help + ' [@media(min-height:32rem)]:hidden'}>
+                      {columnName(report, index)}
+                    </span>
+                    <Score result={index === 0 ? a : b} unit={report.unit} />
+                  </td>
+                ))}
+                {findings && (
+                  <td className="col-span-full flex flex-wrap items-baseline gap-x-2 text-sm empty:hidden @2xl:col-span-1 @2xl:grid @2xl:gap-0.5">
+                    {a && b && <Finding item={item} first={a} second={b} unit={first.unit} />}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       {(comparison.betweenReleases !== undefined || comparison.rows.some((item) => item.delta !== undefined)) && (
         <p className={help}>{m.benchmark_difference_help()}</p>
       )}

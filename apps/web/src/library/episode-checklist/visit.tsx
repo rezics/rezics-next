@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import type { ChecklistRow, ChecklistViewerBinding, ChecklistVisit, EpisodePageRequest } from './contract';
-import { destination, EpisodePages, firstPage, type PageMovement } from './catalogue';
+import { destination, EpisodePages, firstPage, type PageFailure, type PageMovement } from './catalogue';
 import {
   applyChecklistOutcome,
   applyReadback,
@@ -106,7 +106,7 @@ export function EpisodeChecklistVisit({
 }: EpisodeChecklistHost) {
   const [visit, setVisitState] = useState<ChecklistVisit>(() => initial ?? preparingVisit(binding));
   const [position, setPosition] = useState(firstPage);
-  const [failed, setFailed] = useState<PageMovement | null>(null);
+  const [failed, setFailed] = useState<PageFailure | null>(null);
   const moving = useRef<Element | null>(null);
   const [clearing, setClearing] = useState(false);
   const [activity, setActivity] = useState<VisitActivity | null>(null);
@@ -275,6 +275,7 @@ export function EpisodeChecklistVisit({
       !current() ||
       !load ||
       !previous.catalogue ||
+      (failed?.expired && direction !== 'first') ||
       checklistDirty(previous) ||
       checklistLocked(previous) ||
       previous.pending ||
@@ -285,13 +286,13 @@ export function EpisodeChecklistVisit({
     const requested = destination(position, direction, previous.catalogue.next);
     if (!requested) {
       moving.current = document.activeElement;
-      setFailed('first');
+      setFailed({ expired: true, retry: null });
       return;
     }
     const operation = beginActivity('catalogue');
     if (!operation) return;
     moving.current = document.activeElement;
-    setFailed(null);
+    const unavailable = { expired: failed?.expired ?? false, retry: { direction, number: requested.number } };
     const active = () => activityIsCurrent(operation) && visitRef.current === previous;
     try {
       const page = await load({
@@ -300,20 +301,22 @@ export function EpisodeChecklistVisit({
       });
       if (!active()) return;
       if (page.kind === 'denied' || page.kind === 'retired') {
+        setFailed(null);
         setPosition(firstPage);
         admittedFacts.current.clear();
         updateVisit(page);
       } else if (page.kind === 'stale') {
-        setFailed('first');
+        setFailed({ expired: true, retry: null });
       } else if (!page.catalogue || (page.kind !== 'ready' && page.kind !== 'empty')) {
-        setFailed(direction);
+        setFailed(unavailable);
       } else {
+        setFailed(null);
         admittedFacts.current.clear();
         setPosition(requested);
         updateVisit(page);
       }
     } catch {
-      if (active()) setFailed(direction);
+      if (active()) setFailed(unavailable);
     } finally {
       finishActivity(operation);
     }

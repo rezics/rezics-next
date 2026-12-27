@@ -204,6 +204,10 @@ function WindowStatus({
   );
 }
 
+function repliesReturn(address: string, threadId: string) {
+  return address.split('#', 1)[0] + '#' + subjectRepliesAnchor(threadId);
+}
+
 type RowActions = {
   reader: string | null;
   origin: { key: string; isCurrent(): boolean };
@@ -245,7 +249,6 @@ function DiscussionRow({
   const { kind, thread, place } = item;
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
   const repliesId = subjectRepliesAnchor(thread.id);
-  const repliesReturn = returnHref.split('#', 1)[0] + '#' + repliesId;
   const repliesHref = threadLocation(
     locale,
     thread,
@@ -254,7 +257,7 @@ function DiscussionRow({
     undefined,
     undefined,
     undefined,
-    repliesReturn,
+    repliesReturn(returnHref, thread.id),
   );
   const author = thread.nativeCard?.author === null ? undefined : authors?.[thread.authorId];
   const watch = thread.actions?.watch;
@@ -618,6 +621,27 @@ export function SubjectDiscussionView({
               )}
             </p>
           )}
+          {feed.state === 'ready' && rowActions && (
+            <DiscussionReplySearch
+              key={rowActions.origin.key}
+              label={m.discussion_reply_search_page({}, options)}
+              threads={feed.items.flatMap((item) =>
+                item.kind === 'quotation'
+                  ? []
+                  : [
+                      {
+                        id: item.thread.id,
+                        title: item.thread.title,
+                        subjectReturn:
+                          item.kind === 'question' ? discussionReturn(item) : repliesReturn(visitHref, item.thread.id),
+                      },
+                    ],
+              )}
+              viewerId={rowActions.reader}
+              locale={locale}
+              isCurrent={rowActions.origin.isCurrent}
+            />
+          )}
           {feed.state === 'ready' && feed.items.length > 0 && (
             <FeedRows as="ol" key={JSON.stringify([locale, read.now, visitHref])}>
               {feed.items.map((item) => {
@@ -648,19 +672,6 @@ export function SubjectDiscussionView({
             unavailable={m.subject_discussion_unavailable({}, options)}
             onRetry={onRetry}
           />
-          {feed.state === 'ready' && rowActions && (
-            <DiscussionReplySearch
-              key={rowActions.origin.key}
-              threads={feed.items.flatMap((item) =>
-                item.kind === 'quotation'
-                  ? []
-                  : [{ id: item.thread.id, title: item.thread.title, subjectReturn: discussionReturn(item) }],
-              )}
-              viewerId={rowActions.reader}
-              locale={locale}
-              isCurrent={rowActions.origin.isCurrent}
-            />
-          )}
         </section>
         {realms && (
           <section

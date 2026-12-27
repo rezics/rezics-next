@@ -208,6 +208,8 @@ and saved positions untouched.
 Global, Realm, Subject and Questions lists offer a separate search for replies. Choose up to four
 discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
 Quotations have no reply stream. Opening the picker and selecting rows make no requests.
+On a Subject discussion or Questions page, place the picker before the rows and pagination.
+Its label names the current page so readers can choose a discussion before advancing.
 
 When a Global or Realm opening search has no rows, the reader can choose discussions to search for
 the same words in replies. This action removes the opening query and starts at the first window with
@@ -223,7 +225,7 @@ selector for previously read pages. Results stay in list order. For one discussi
 once. For multiple discussions the summary counts matches only on successfully read pages currently
 displayed. A sparse page can continue. An unavailable page can be retried independently.
 The reader can open the current reply or its matched revision in a new tab. A discussion carries the
-originating list address, including the specific Subject question when available.
+originating list address. Subject results return to the specific question or the matching row’s reply link.
 
 Editing the search or changing the selection cancels outstanding requests and releases all results and
 positions. A refusal can signal a changed session, so it withdraws every group. A new list window,
