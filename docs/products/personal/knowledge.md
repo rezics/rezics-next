@@ -140,9 +140,15 @@ another unshared notebook. Anyone granted access later can read the saved note.
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
 note. Add up to four public documents or passages. For example, check an edition’s
-translator credit against a later correction. Choose **Recheck and review** to verify
-each publication again. The link includes only the selected public references.
-Readers check availability again when they open it.
+translator credit against a later correction. Choose **Check versions and review**.
+If another version is current, compare the text at the same passage. **Add current passage**
+keeps both versions. If the passage has disappeared, choose **Add whole version** and find
+the relevant passage yourself. Follow a title to read the exact selection in context.
+
+For a paper with a separate correction or retraction notice, add the notice as another
+source. An unavailable paper alone cannot tell you why it disappeared. The comparison
+link includes only the selected public references. Readers check availability again
+when they open it.
 
 To keep your interpretation, sign in, state your claim and mark each source
 **Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the

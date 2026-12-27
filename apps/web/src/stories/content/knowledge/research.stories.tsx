@@ -6,7 +6,12 @@ import {
   knowledgeCreateAdmission,
   prepareKnowledgeCreateFixture,
 } from '../../../kernel/fake/knowledge-create-entry';
-import { conflictingSourcesFixture, researchReports } from '../../../kernel/fake/knowledge-public-document';
+import {
+  conflictingSourcesFixture,
+  correctedPaper,
+  paper,
+  researchReports,
+} from '../../../kernel/fake/knowledge-public-document';
 import { researchHref } from '../../../knowledge/research/evidence';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -30,7 +35,7 @@ function selection() {
   )!;
 }
 
-function prepareComparison(mode: 'steady' | 'interrupt') {
+function prepareComparison(mode: 'steady' | 'interrupt' | 'paper') {
   const reports = conflictingSourcesFixture(mode);
   return () => {
     const releaseRequests = prepareStoryServerRequests();
@@ -65,6 +70,55 @@ export const CompareEvidence: Story = {
     />
   ),
 };
+function paperSelection(blockId: string, versions = [paper]) {
+  const locale = getLocale();
+  return researchHref(
+    locale,
+    versions.map(({ documentId, revisionId, ...citation }) => ({
+      locale,
+      documentId,
+      revisionId,
+      citation: { ...citation, blockId },
+    })),
+  )!;
+}
+
+const preparePaper = prepareComparison('paper');
+const paperGuest = conflictingSourcesFixture('paper');
+const uncertain = conflictingSourcesFixture('offline');
+
+export const CorrectedPaper: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path={paperSelection('result')}
+      prepareFixture={preparePaper}
+    />
+  ),
+};
+
+export const SharedPaperVersions: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={paperSelection('result', [paper, correctedPaper])}
+      prepareFixture={paperGuest.prepare}
+    />
+  ),
+};
+
+export const RemovedPassage: Story = {
+  render: () => <PageStory visitor="Signed Out" path={paperSelection('model')} prepareFixture={paperGuest.prepare} />,
+};
+
+export const CurrentVersionUnavailable: Story = {
+  render: () => <PageStory visitor="Signed Out" path={paperSelection('result')} prepareFixture={uncertain.prepare} />,
+};
+
 export const InterruptedReview: Story = {
   parameters: { admitted: knowledgeCreateAdmission },
   render: () => (

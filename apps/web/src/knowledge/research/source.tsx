@@ -11,7 +11,8 @@ import { PassagePreview } from '../passage-preview';
 import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace';
 import { KnowledgeReferenceList } from '../reference-view';
 import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
-import { passages, sourceHref, type Finding, type Source } from './evidence';
+import { VersionTrail, type VersionProps } from './versions';
+import { passages, sourceHref, type Finding } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
   return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
@@ -144,13 +145,8 @@ function SourcePassage({
   );
 }
 
-type Props = {
-  source: Source;
-  number: number;
-  revisionPeers: string[];
+type Props = VersionProps & {
   writable: boolean;
-  review: boolean;
-  onAdd: ((link: string) => void) | undefined;
   onRemove: () => void;
   onRetry: () => void;
   onSelect: (id: string) => void;
@@ -158,19 +154,10 @@ type Props = {
   onComment: (text: string) => void;
 };
 
-export function ResearchSource({
-  source,
-  number,
-  revisionPeers,
-  writable,
-  review,
-  onAdd,
-  onRemove,
-  onRetry,
-  onSelect,
-  onAssess,
-  onComment,
-}: Props) {
+export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess, onComment, ...trail }: Props) {
+  const { sources, number, revisionPeers, version, onAdd } = trail;
+  const source = sources[number - 1]!;
+  const review = version !== undefined;
   const { document, request, finding, comment } = source;
   const blockId = request.citation?.blockId;
   const choices = useMemo(() => (document ? passages(document) : []), [document]);
@@ -256,7 +243,8 @@ export function ResearchSource({
               <PassagePreview text={preview} />
             </div>
           )}
-          {onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
+          {!review && <VersionTrail {...trail} />}
+          {!review && onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
         </>
       )}
       {writable &&
@@ -304,6 +292,7 @@ export function ResearchSource({
             )}
           </div>
         ))}
+      {document && review && <VersionTrail {...trail} />}
       {!review && (document || source.failure) && (
         <Button
           type="button"

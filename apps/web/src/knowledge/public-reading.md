@@ -114,7 +114,18 @@ Whole-document previews show the first three visible text blocks. The reader han
 material outside the text preview. Searching a long document narrows the passage choices locally.
 Only changing the selected passage changes what will be cited.
 
-**Recheck and review** reads each selection again. A failed read hides that source and keeps the other
+**Check versions and review** checks the current public selection for each admitted document.
+A matching document, revision, publication, source digest and optional block verify the pin.
+For a different version, Research checks the original exact address separately. It offers the
+current version alongside the original, even if an editor has gone back to an earlier publication.
+A matching visible block ID opens the corresponding passage in the other revision. Text can change
+at the same ID. Without a match the only offer is the whole version. Choose a passage there explicitly.
+Adding either option checks its exact address again and starts a separate assessment. The original
+selection and reasoning stay in place. Use the numbered links to move between versions of the same
+document. Neither matching titles nor similar text establish that relationship.
+
+A failed current lookup leaves version status unknown. A successful exact read still allows comparison
+and sharing. Edit the comparison and check again to retry. A failed exact read hides that source and keeps the other
 readings. Retry the pinned address, or remove it to change the set explicitly. If a target disappears
 when added from another document, Research also refreshes the affected citing selections. The selected
 revision, source digest and publication must still match. A new disclosure of the same revision needs
@@ -134,12 +145,41 @@ the same lock as access changes. Its normal review, command and readback rules a
 visit. Use **Saved notes** to reopen the notebook, revise an interpretation or review publication.
 
 [Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in
-comparison, an interrupted check and an unavailable source. The comparison holds at most four native
-readings. It never expands their references automatically. A single add or retry costs one read plus
-at most three citing reads on refusal. A set review takes at most four reads. A Subject lookup retains
+comparison, a corrected paper, a removed passage and failed current and exact reads. Before version
+checking, four exact reads could still miss a changed public selection. A review now costs one anonymous
+[current selection](../../../../services/kernel/src/content/knowledge-public-selection.sql) per distinct
+admitted document plus one [pinned read](../../../../services/kernel/src/content/knowledge-public-exact-selection.sql)
+per unverified citation. Both use the routed document ID, with the generation and revision identifying
+the exact selection. Four different superseded sources cost at most eight reads in two rounds. Four
+passages of one current version can share one read. A fifth selection needs a separate comparison.
+Review keeps only the checked readings and the corresponding visible passage previews and locators
+from other versions. No scan of historical revisions, unrelated papers or incoming citations.
+A single add or retry costs one read plus at most three citing reads on refusal. A Subject lookup retains
 one discovery page. Text choices use a single scan per admitted document and display 40 options at a
 time plus the selected passage. Each input is limited to 4,096 characters and the encoded sharing query
 to 6,400. Oversized sets must be split explicitly.
+
+### Papers and editorial changes
+
+Can someone revisit a result after a correction without changing the evidence for the original claim?
+These references describe distinct parts of that operation.
+
+- [Zotero’s annotation workflow](https://www.zotero.org/support/pdf_reader) lets a writer return
+  from a note to the original page. Its [retraction code](https://github.com/zotero/zotero/blob/main/chrome/content/zotero/xpcom/retractions.js)
+  maps DOI and PMID information to library items and checks stored flags by item ID.
+- [ResearchRabbit’s citation guide](https://learn.researchrabbit.ai/en/articles/12454547-how-to-explore-a-paper-s-citations-later-work-in-researchrabbit)
+  distinguishes papers citing a seed from the references it used. Exploring later work preserves
+  the original search until the reader selects papers to bring back.
+- [Crossref’s version and update guidance](https://www.crossref.org/documentation/crossmark/version-control-corrections-and-retractions/)
+  distinguishes publication stages from editorial updates. A correction or retraction can have
+  its own DOI and explicitly identify the affected work and kind of change.
+
+Research keeps the return to a passage and the deliberate addition of a second reading. Only an
+admitted Knowledge document can supply a paper here. A different current selection establishes
+supersession for this check. It says nothing about why the publisher changed it. A separately published
+notice needs its own citation. A failed read cannot establish retraction. Research has no publisher
+update feed, DOI matching or reverse citation index. Review the notice and record the interpretation
+privately. Neither the version check nor the notice preview travels in the public selection link.
 
 ## Public citation identity and disclosed bytes
 

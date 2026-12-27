@@ -11,7 +11,7 @@ import {
 } from '../public-read';
 import { inspectedPassage, referenceAddressLimit, replacementLink } from '../reference-paste';
 import { samePassage, sharedAddressLimit, sharedPublicationSources, sharedSourceLimit } from '../public-reference';
-import { visitReferenceNodes, writeReference, type ReferenceDraft } from '../reference-model';
+import { referenceBlock, visitReferenceNodes, writeReference, type ReferenceDraft } from '../reference-model';
 
 const localOrigin = 'https://rezics.invalid';
 export type Finding = 'supports' | 'challenges' | 'unclear';
@@ -136,6 +136,48 @@ export function passages(document: KnowledgePublicDocument) {
     if (text) choices.push({ id, text });
   });
   return choices;
+}
+
+export type VersionCheck =
+  | { state: 'unknown' }
+  | { state: 'current'; document: KnowledgePublicDocument }
+  | { state: 'different'; request: KnowledgeReadRequest; text?: string };
+
+// Only check documents already admitted on this visit. A live read can also verify an
+// exact citation if every coordinate matches. Otherwise the caller still reads the pin.
+export async function checkVersions(rows: Source[]): Promise<VersionCheck[]> {
+  const checks: VersionCheck[] = rows.map(() => ({ state: 'unknown' }));
+  const documents = new Map<string, string>();
+  for (const { document, request } of rows) if (document) documents.set(document.documentId, request.locale);
+  await Promise.all(
+    Array.from(documents, async ([documentId, locale]) => {
+      const { document } = await checkSource({ request: { documentId, revisionId: null, locale }, comment: '' });
+      if (!document) return;
+      let choices: ReturnType<typeof passages> | undefined;
+      for (const [index, row] of rows.entries()) {
+        if (row.document?.documentId !== documentId) continue;
+        const citation = row.request.citation;
+        const blockId = citation?.blockId;
+        if (document.revisionId === row.request.revisionId) {
+          if (
+            document.publicationId === citation?.publicationId &&
+            document.sourceSha256 === citation.sha256 &&
+            (!blockId || referenceBlock(document.body, blockId))
+          )
+            checks[index] = { state: 'current', document };
+          continue;
+        }
+        if (blockId) choices ??= passages(document);
+        const match = blockId ? choices?.find((p) => p.id === blockId) : undefined;
+        checks[index] = {
+          state: 'different',
+          request: exactSource(document, locale, match?.id),
+          ...(match ? { text: match.text } : {}),
+        };
+      }
+    }),
+  );
+  return checks;
 }
 
 // Attach each managed citation to the researcher's own assessment. No copied report bytes,
