@@ -44,6 +44,7 @@ type SavedEntry = {
   savedAt?: string;
   id?: string;
   transactionId?: string;
+  unavailableFollow?: true;
   audience?: RecordAudience;
   target: SavedTarget | null;
 };
@@ -103,7 +104,14 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
           continue;
         }
         const transactionId = 'transactionId' in row ? row.transactionId : undefined;
-        entries.push({ target, id: row.id, audience: row.audience, ...(transactionId ? { transactionId } : {}) });
+        entries.push({
+          target,
+          id: row.id,
+          audience: row.audience,
+          ...(transactionId && (item !== null || v.is(uuid, transactionId)) ? { transactionId } : {}),
+          // Only the native null marks a withheld follow. A present resource may lack a Web mapping.
+          ...(item === null ? { unavailableFollow: true as const } : {}),
+        });
       }
     }
     await presentSavedTargets(entries, request.signal, publicView ? undefined : (authorization ?? undefined));

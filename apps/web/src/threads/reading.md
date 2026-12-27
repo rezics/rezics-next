@@ -176,6 +176,10 @@ reuses the existing document/media renderer and provenance view. Closing it remo
 DOM without changing that revision's availability. Removed bodies retain only the admitted metadata and an
 honest explanation. The review citation and the author's differing current vote remain separate facts.
 
+When a revision has several Subjects, identify each unavailable title by its position in that revision,
+including the named Subjects in the count. Repeat the label in exact source details and on the copy
+control. Positions are local to one revision. Compare the full identifiers across versions.
+
 Summary projection is O(N) small metadata records for N supplied revisions. Generated author/licence text fits
 within 240 code points; documents are neither flattened nor duplicated. Inspection state is constant in N.
 The original disclosure owns one replacing page, authors/mentions/media, exact failed-cursor retry and

@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { dividedSheet, sheetUnits } from '../features/catalogue/asset-grid';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
+import { assetScope } from './asset-scope';
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import { isCatalogueHit, type DiscoveryPage } from './discovery';
 import { resultPreview } from './work-context/facts';
@@ -19,21 +20,6 @@ export const assetFormat = 'schema:encodingFormat';
 export const assetLicence = 'rezics:licenseName';
 export type GridDraft = { edge: string; columns: string; rows: string };
 type PublicResults = { page: DiscoveryPage; locale: string; yearProperties: readonly string[] };
-
-export function assetScope(state: SearchLoaderDeps) {
-  const types = state.facets.type;
-  if (
-    state.type ||
-    state.kinds?.length ||
-    state.geo ||
-    state.resourceScope ||
-    !types?.length ||
-    new Set(types).size !== types.length ||
-    !types.every((type) => type === 'rezics:CreativeAsset' || type === 'rezics:AssetVersion')
-  )
-    return;
-  return types;
-}
 
 /** Restrict shortcuts to the released fields of every selected type. Leave other ranges editable as authored. */
 export function assetCriteria(

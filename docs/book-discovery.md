@@ -67,8 +67,11 @@ selection in place. A fresh visit starts with the combined page. Books never pol
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
 of up to 20 works. It requests title order explicitly (`sort: 'name'`) on the first page and
-every continuation, with ID breaking ties. Within each page the [preview](../apps/web/src/feeds/book-directions.ts)
-rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
+every continuation, with ID breaking ties. The [preview](../apps/web/src/feeds/book-directions.ts)
+spreads up to six picks across the page and advances each by one place per UTC day. Back keeps
+the original visit’s day. On an unchanged page of 20 works with distinct titles and synopsis
+openings, three consecutive days show 18 different works. The fourth day includes the remaining
+two. Repeated titles and similar openings take lower priority, so works can recur sooner. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
 Search keep the complete Book predicate and the default title order.

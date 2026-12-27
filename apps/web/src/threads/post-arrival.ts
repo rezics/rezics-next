@@ -44,7 +44,15 @@ export function beginPostArrival(view: Window, post: string, history?: AnyRouter
       document.getElementById(fragment) === target &&
       !target.closest('[inert], [hidden], [aria-hidden="true"]');
     const active = document.activeElement;
-    if (!current() || (active && active !== target && active !== document.body && active !== document.documentElement))
+    // A route retry can focus the shell's main landmark before this post is admitted.
+    if (
+      !current() ||
+      (active &&
+        active !== target &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active !== target.closest('main#main-content'))
+    )
       return release();
     target.scrollIntoView({ block: 'start', behavior: 'instant' });
     target.focus({ preventScroll: true });

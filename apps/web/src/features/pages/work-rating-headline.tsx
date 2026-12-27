@@ -1,6 +1,7 @@
 import { cn } from '@rezics/ui/utils';
 import { useContext, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { OverviewContext } from './overview-context';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import { BookRatingAverage } from './book-rating-stars';
@@ -53,7 +54,7 @@ export function WorkRatingHeadline({
       {page?.realm && <span>{m.prq_global({}, options)}</span>}
       <BookRatingAverage single={!game} compact={!game} mean={figure.mean} locale={locale} />
       <span className="text-muted-foreground text-pretty">
-        {m.work_rating_count({ count: number.format(figure.count) }, options)}
+        {ratingCounts(locale, number).total(figure.count)}
         {reviewCount}
       </span>
     </a>

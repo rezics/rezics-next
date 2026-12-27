@@ -43,12 +43,16 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
 
 /** The preview explicitly requests index order. The ordinary Catalogue omits sort. */
 export function isBookTopicSample(request: object): boolean {
+  return isRecord(request) && request.cursor === undefined && isBookPreviewWindow(request);
+}
+
+/** The same ordered Book window can continue, without requesting more optional facts. */
+export function isBookPreviewWindow(request: object): boolean {
   if (!isRecord(request) || !hasPublicBookSearchShape(request)) return false;
-  const { filter, sort, descriptions, languages, cursor, text, limit = 20 } = request;
+  const { filter, sort, descriptions, languages, text, limit = 20 } = request;
   return (
     sort === 'name' &&
     descriptions === true &&
-    cursor === undefined &&
     text === undefined &&
     Array.isArray(languages) &&
     languages.length === 1 &&

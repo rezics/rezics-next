@@ -110,6 +110,7 @@ export const routes: FakeRoute[] = [
           },
           { id: profileId, transactionId, audience: visit.hidden, target: null },
           { id: '01a17a3a-20f5-72aa-9f14-f4cc56678187', transactionId, audience: 'private', target: null },
+          { id: '01a17a3a-20f5-72aa-9f14-f4cc56678186', audience: 'public', target: null },
         ].filter((row) => !filter || filter === row.audience),
         next: null,
       };

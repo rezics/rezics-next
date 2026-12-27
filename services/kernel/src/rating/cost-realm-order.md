@@ -61,15 +61,17 @@ the score projection writer; the additional native capture and bounded rebuild b
 
 Search calls `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
 observation, { deadline })` on the existing `createRealmRankOrderSource({ pool, access, tokens })` factory.
-`observation` is the complete result of `source.observe` for the same actor/Realm/question; use
-`source.listScoredPartitions` for the finite frontier. The new method copies the actor, request, continuation and
+`observation` is the complete result of `source.observe` for the same actor, Realm and question.
+Search opens the union of canonical and scored homes. The method copies the actor, request, continuation and
 observation before suspension and retains the original deadline through the existing bounded read/cleanup path.
 Before and after captures compare the complete canonical homes and committed `scoredHomes`, as well as all
 existing question/prior/publication/provenance/Realm bindings. The native read must match the observed home epoch
 and position. This applies to first, continuation, withheld and empty pages.
 
-`after` is null or `{ score: string, name: string | null, subjectId: string }`. Continue using the consumed
-candidate's returned `key`. Its score is the exact stored numeric text in 0–10 arithmetic; candidate `score` and
+`after` is null or `{ score: string, name: string | null, subjectId: string }`. The merged continuation
+compares against every home, including those with no remaining rows. Only returned subjects must belong
+to the requested home. Within a home, continue using the consumed candidate's returned `key`.
+Its score is the exact stored numeric text in 0–10 arithmetic. Candidate `score` and
 `mean` retain the selected question's existing display units (custom questions multiply by two). Never rebuild
 the continuation from a displayed custom score. Each candidate also supplies `name`, `securityRevision` and the
 existing figure fields. These are private internal candidates, including hidden/redirected Subjects, with no

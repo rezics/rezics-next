@@ -43,6 +43,13 @@ limit for a starting effect, or grid size and frame rate for a selected image. P
 its own defaults. Reuse the ordinary [Catalogue workflow](../../../../../examples/assets/README.md)
 to find assets and record sourced properties.
 
+The [version reference](../pages/asset-inspection.ts) is display-only. The Subject and
+**Inspect specs** share the same local selection rules. The version page supplies its own
+visible label and exact triangle count to [the preview entry](entry.tsx). Only an explicitly
+chosen file in A can receive the reference. The [model viewer](model/index.tsx) pairs it
+with the loaded glTF or GLB default scene. Replacing A clears the previous measurement.
+The reference supplies no file, identity check or budget.
+
 ## Mounted examples
 
 In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
@@ -51,5 +58,7 @@ handle against the transparent PNG in B. The reverse interaction keeps the inspe
 replacing a linked glTF with an embedded file of the same name. Other examples compare the glTF
 lighthouse with the OBJ sailboat or replace an unreadable second model.
 [Reusable lantern model](../../stories/subjects/games/game-showcase.stories.tsx) starts from
-the published version. The recovery interaction there opens both original files through the
-pickers, checks that A survives a failure and replacement in B, and returns to the version.
+the published version. **Check recorded triangles against a local scene** opens version 1.2
+with 30,048 recorded triangles and selects the independent tide GLB with 60,096 scene
+triangles. The recovery interaction checks replacement in both panes, the sample and the
+return to the version.
