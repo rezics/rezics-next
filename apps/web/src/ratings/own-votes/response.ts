@@ -109,6 +109,7 @@ const entry = Type.Object(
     subject,
     subjectHref: Type.String(),
     question,
+    realmTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 1024 })),
     own: vote,
     actions,
   },
@@ -128,6 +129,7 @@ const page = Type.Object(
 export function decodeOwnVotesPage(value: unknown): OwnVotesPage | null {
   if (!Value.Check(page, value)) return null;
   const accepted = value as OwnVotesPage;
+  if (accepted.votes.some((row) => row.realmTitle !== undefined && !row.question.realmId)) return null;
   return { viewer: accepted.viewer, votes: accepted.votes, next: accepted.next };
 }
 

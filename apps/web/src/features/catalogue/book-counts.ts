@@ -65,7 +65,7 @@ export function maintainedCount(read: FactsCurrent, property: string, source: st
   );
 }
 
-function amountOf(statement: StatementInput) {
+export function amountOf(statement: Pick<StatementInput, 'value'>) {
   const value = statement.value.type === 'value' ? statement.value.content : undefined;
   if (
     value &&
@@ -82,6 +82,8 @@ function amountOf(statement: StatementInput) {
 /** A new number does not inherit the old evidence. Leave edited and newly added groups alone. */
 export function editCountStatement(draft: FactDraft, statement: StatementInput): FactDraft {
   const next: FactDraft = { ...draft, statement, countChange: 'set', result: undefined, command: undefined };
+  if (draft.serial && amountOf(statement) !== String(draft.serial.source.estimates.chapterCount))
+    next.serial = undefined;
   if (!draft.baseline || draft.statement.value === statement.value) return next;
   const original = amountOf(draft.baseline);
   if (original === undefined) return next;

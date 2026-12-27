@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
+import type { State } from '@rezics/vault';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { accountIssuer, readBrowserAccount } from './browser';
+import { accountIssuer, browserClient, readBrowserAccount } from './browser';
 import { Failure } from './ui';
+
+/** The bundled browser owns this account screen. Leave the unlocked Vault tab in place. */
+export function PausedBrowserAccount({ state, disabled = false }: { state: State; disabled?: boolean }) {
+  if (!browserClient || !state.signedIn || state.status !== 'account-paused') return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-touch-target"
+      disabled={disabled}
+      onClick={() => window.open(chrome.runtime.getURL('index.html#account'), '_blank', 'noopener,noreferrer')}
+    >
+      Open REZICS Account
+      <ExternalLink aria-hidden />
+    </Button>
+  );
+}
 
 export function BrowserAccount({ next }: { next: () => void }) {
   const [account, setAccount] = useState<string | null>();
