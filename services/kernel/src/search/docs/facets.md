@@ -48,8 +48,9 @@ Source definition, complete pinned meaning, Search generation and `FacetNativeOp
 shared nonnull START/FINAL, complete retained preparation, current original/terminal/contributor/target checks and
 eligible lookahead across all reads. A sibling page makes one indexed `size + 1` candidate seek; any currentness
 rejection retires that value generation before another sibling seek. Its `ready` branch is native evidence, never a
-callback that the HTTP caller can provide. Capture must deduplicate persisted jobs and resume the finite native
-frontier. The continuation runtime deliberately admits prepared snapshots only; direct execution stays closed.
+callback that the HTTP caller can provide. Capture and paging share a deadline-only context. HTTP Access
+callbacks stay with their owner, including when the request carries no scope. Capture must deduplicate
+persisted jobs and resume the finite native frontier. The continuation runtime deliberately admits prepared snapshots only; direct execution stays closed.
 Missing native composition returns `503 index_not_ready` with `Retry-After: 1`, never preview values.
 
 `createFacetDiscoveryStorage` in `facet-discovery-storage.ts` implements Search's derived value preparation/storage.
@@ -57,13 +58,15 @@ Its `prepareFacetStep(plan,queried,context,meter,readTextObservation?,execution)
 population, exhausts complete projections, folds the shared three-valued predicate, canonicalizes item targets,
 stages and indexes distinct native keys, and commits effects/frontier by version CAS. Text preparation requires
 the shared lifecycle's actual immutable PIT. Verify the same Source, predicate, release, dependency keys,
-native version and exact Subject type. Only the prepared statement descriptor carries the property marker. An unscoped ordinary title facet opens the PIT only when its builder evaluates
-text membership. A ready generation still passes the exact prepared Source execution and page START/FINAL.
+native version and exact Subject type. Only the prepared statement descriptor carries the property marker.
+An unscoped ordinary title facet opens the PIT only when its builder evaluates text membership. A ready generation still passes the exact prepared Source execution and page START/FINAL.
 One building/current generation, deadline leases, 24-hour idle expiration and
 bounded retired-row cleanup survive process loss. No caller can turn these derived rows into Source coverage.
 
-`readFacetCandidates(read,context)` returns private ordered candidates and their original/terminal support rows;
-it returns no public ready verdict or continuation. The native `pageFacets` executor must retain ALL siblings in
+`readFacetCandidates(read,context,execution?)` returns private ordered candidates and their original/terminal
+support rows. It returns no public ready verdict or continuation. The execution can reuse a statement
+binding only for the original plan, observation and request context. The operation consumes that binding
+once. A fresh process always joins again. The native `pageFacets` executor must retain ALL siblings in
 its actual execution, share one START/FINAL and validate current contributor/target/foreign dependencies before
 turning those rows into `FacetNativePageResult`. `expireFacetStep(context)` reclaims at most 999 derived rows per
 step after marking the generation unavailable. These storage operations introduce no capture/bootstrap, Source
@@ -82,8 +85,10 @@ unindexed overflow candidates and originals that may later be excluded. A missin
 pending selection work or inaccessible source withholds completion. Each step checks the same selection
 revision, including inserts behind the cursor, and retains the next exact key. A terminal empty seek is
 required even when the first seek returns no candidates. A complete projection and all current eligibility
-checks still govern each contribution. Before sealing and again during FINAL, the reader reopens that
-terminal frontier and checks the revision and the exact native execution. A change invalidates the build.
+checks still govern each contribution. Terminal preparation reopens that frontier and records the
+exact revision of each occupied range. FINAL checks the retained generation, reset, dirty ranges,
+readiness and terminal seek alongside the native execution. A change invalidates the build. A pending
+proof allows a retry on the same cursor.
 A current delivery verifies every contributor, redirect original and terminal, target label and lookahead
 before releasing any sibling.
 

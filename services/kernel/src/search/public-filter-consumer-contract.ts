@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { PublicFilterSourceBinding } from '../semantic/index.ts';
+import type { PublicFilterSourceBinding, PublicFilterSourceDefinition } from '../semantic/index.ts';
 import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerUnavailable,
@@ -124,7 +124,10 @@ export type PublicFacetPopulationSupport = Readonly<{
 }>;
 /** A population-only execution has no ordered hit window or hit total. */
 export type PublicFacetPopulationExecution =
-  | Omit<Extract<PublicFilterConsumerQuery, { status: 'queried' }>, 'result' | 'window'>
+  | (Omit<Extract<PublicFilterConsumerQuery, { status: 'queried' }>, 'result' | 'window'> & {
+      /** Original native join, valid only for this execution's first preparation step. */
+      readonly preparedDefinition?: PublicFilterSourceDefinition;
+    })
   | Exclude<PublicFilterConsumerQuery, { status: 'queried' }>;
 
 /** Diagnostic only. None of these fields lets a caller publish an ACK or a public response. */

@@ -2706,9 +2706,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           facets,
           languages,
           now,
-          // The HTTP scope reader contains Access callbacks. An unscoped
-          // native population copies only its serializable deadline.
-          context: { deadline: context.deadline },
+          context,
         },
         positions,
       );
