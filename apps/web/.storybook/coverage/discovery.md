@@ -64,12 +64,12 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | apps/web/src/routes/search_.characters.tsx | Reopen the Genji criteria after a platform refusal | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed |
 | apps/web/src/routes/search_.characters.tsx | Start in People mode with Mira and a Japanese-first language order | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#People |
 | apps/web/src/routes/search_.releases.tsx | Open the Japanese criteria editor for the February–March 2024 search | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#JapaneseReleaseCriteria |
-| apps/web/src/routes/search_.releases.tsx | Choose a matching release from a populated result group | anonymous | missing |
+| apps/web/src/routes/search_.releases.tsx | Expand Harbour Lights, distinguish the Windows reissue by date, open its Subject and return to the same query | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleases, apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleaseReturn |
 
-The People example supplies an address. The Japanese example opens the editor. Its release fixture
-omits `base.title`, `base.image` and `base.url.label` required by the
-[card schema](../../src/search/discovery.ts) in the [release reader](../../src/search/release-search-query.ts).
-Treat populated groups as a fixture gap.
+The People example supplies an address. The Japanese example opens the editor with two standalone
+releases. The grouped example uses one public game and three matching releases in the mounted
+[release reader](../../src/search/release-search-query.ts). Back restores the query with the group
+collapsed. This example covers the preview only, without child pagination or a live search index.
 
 ## Presentation editor
 
