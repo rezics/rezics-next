@@ -223,13 +223,18 @@ The Search session challenge in apps/web/src/stories/discover/search/search-reco
 and the editor admission change in apps/web/src/stories/catalogue/presentation/presentation-draft-preview.stories.tsx#AdmissionReplacementPreservesDraft
 cover related transitions. Neither fixture revokes a suspended account’s credential.
 
-Home and Curate show the point when the mounted session becomes signed out. There is no suspended
-visitor in PageStory. The examples cover what remains visible after access loss. The original credential’s
-401 challenge and the cause of revocation belong to the account contract above.
+Home, Search and Curate show the mounted session becoming signed out. Search starts with the
+complete private Collection result on page one. The signed-out reader sends the same scoped
+request and receives a simulated 404. The private names, rows and result tools disappear.
+The reader can edit the entered criteria or sign in with the original search as the return address.
+
+The two continuation stories inject Next only to distinguish a 401 credential challenge from
+a 403 denial. PageStory has no suspended visitor. Account revocation belongs to the contract above.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/index.tsx | Retire personal feed content on suspension | member losing access | apps/web/src/stories/feeds/home/home-feed.stories.tsx#PersonalFeedRetired |
+| apps/web/src/routes/search.tsx | Retire the complete private Collection on sign-out and retain the exact search for recovery | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PrivateCollectionSessionEnded |
 | apps/web/src/routes/search.tsx | Retire private results on credential loss during an injected continuation and keep the exact sign-in return | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionCredentialRevoked |
 | apps/web/src/routes/search.tsx | Retire ranked results on denial during an injected continuation and retain the entered criteria | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionReaderLoss |
 | apps/web/src/routes/curate/presentation.tsx | Close the private editor on suspension | curator losing access | apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#SessionEnded |

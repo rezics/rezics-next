@@ -84,6 +84,7 @@ export type CollectionSearchOutcome =
   | 'windowed'
   | 'revoked'
   | 'unsupported';
+export type PrivateCollectionReads = { authenticated: boolean; input: SearchInput }[];
 export type BookListScenario =
   | 'ready'
   | 'empty'
@@ -92,7 +93,13 @@ export type BookListScenario =
   | 'large'
   | { editions: readonly ReviewItem[] }
   | { catalogue: readonly ReviewItem[] }
-  | { collection: 'books'; accountId: string; query: string; outcome: CollectionSearchOutcome };
+  | {
+      collection: 'books';
+      accountId: string;
+      query: string;
+      outcome: CollectionSearchOutcome;
+      privateReads?: PrivateCollectionReads | undefined;
+    };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
@@ -369,8 +376,25 @@ const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) =
   const locale = localeOf(request);
   if (kind === 'owner' && editor?.metadata.visibility === 'private' && !request.headers.has('authorization'))
     return { status: 404, code: 'not_found' };
+  const search = collectionSearch();
+  const privateOwner = search?.privateReads && search.collection === kind ? search.accountId : undefined;
+  if (privateOwner && (!request.headers.has('authorization') || storyAccountId() !== privateOwner))
+    return { status: 404, code: 'not_found' };
   const all = collectionRows(kind, locale);
-  if (!match?.[2]) return { status: 200, collection: reviewCollection(kind, all) };
+  if (!match?.[2]) {
+    const collection = reviewCollection(kind, all);
+    if (privateOwner)
+      return {
+        status: 200,
+        collection: {
+          ...collection,
+          visibility: 'private',
+          curatorAccountId: privateOwner,
+          curator: { ...collection.curator, id: privateOwner },
+        },
+      };
+    return { status: 200, collection };
+  }
   const cursor = url.searchParams.get('cursor');
   if (cursor !== null && ![collectionReviewCursor, collectionReviewLastCursor].includes(cursor))
     return { status: 409, code: 'stale_cursor' };
@@ -667,9 +691,14 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return directoryAnswer(input);
   }
   if (!activeBookList) return;
+  const scoped = collectionSearch();
+  if (scoped?.privateReads) {
+    const authenticated = request.headers.has('authorization');
+    scoped.privateReads.push({ authenticated, input });
+    if (!authenticated || storyAccountId() !== scoped.accountId) return { status: 404, code: 'not_found' };
+  }
   if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   if (input.prepareShare) return exampleSearchLink(input);
-  const scoped = collectionSearch();
   if (scoped) {
     // Strict simulated catalogue transport. No mixed page or fallback if the principal, scope or order drift.
     if (scoped.outcome === 'revoked') return { status: 401, code: 'invalid_credentials' };

@@ -15,6 +15,7 @@ import {
   prepareCollectionVisit,
   selectBookListReview,
   type CollectionSearchOutcome,
+  type PrivateCollectionReads,
 } from '../../../kernel/fake/a-collection-review';
 import {
   interfaceRealmId,
@@ -23,9 +24,10 @@ import {
 } from '../../../kernel/fake/realm-home-interface';
 import { prepareSearchHistory, searchHistoryAccount } from '../../../kernel/fake/search-history';
 import { bookReviewMembers, reviewBooks, reviewCreators } from '../../../kernel/fixtures/collection-showcase';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { defaultSidebar } from '../../../shell/sidebar-model';
+import { sessionQueryKey, signedOutSession } from '../../../session/browser-state';
 import { sessionQuery } from '../../../session/query';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { m } from '../../../paraglide/messages.js';
@@ -75,21 +77,23 @@ const atlas = reviewBooks[0]!;
 const islands = reviewBooks[4]!;
 const prepareHistory = prepareSearchHistory({ collection });
 
-function selectCollection(outcome: CollectionSearchOutcome) {
+function selectCollection(outcome: CollectionSearchOutcome, privateReads?: PrivateCollectionReads) {
   selectBookListReview({
     collection: 'books',
     accountId: searchHistoryAccount,
     query: outcome === 'long' ? 'The' : query,
     outcome,
+    privateReads,
   });
 }
 
-function collectionFixture(outcome: CollectionSearchOutcome) {
+function collectionFixture(outcome: CollectionSearchOutcome, privateReads?: PrivateCollectionReads) {
   return () => {
     const close = prepareCollectionVisit('books', getLocale());
     const leave = prepareRealmParticipationFixture(true);
     const release = prepareHistory();
-    selectCollection(outcome);
+    if (privateReads) privateReads.length = 0;
+    selectCollection(outcome, privateReads);
     return () => {
       selectBookListReview(undefined, false);
       release();
@@ -473,6 +477,70 @@ export const CollectionPlanRefused: Story = {
       `/${getLocale()}/collections/${collection.id}`,
     );
     expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
+  },
+};
+
+const privateReads: PrivateCollectionReads = [];
+const privateCollection = collectionFixture('ready', privateReads);
+
+export const PrivateCollectionSessionEnded: Story = {
+  name: 'Retire the complete private Collection when the session ends',
+  render: () => collectionPage(privateCollection, rankedPath),
+  play: async ({ canvas, canvasElement, step }) => {
+    await step('Read both matches and the private search tools on the first page', async () => {
+      await firstSubject(canvasElement, islands.id);
+      const rows = canvasElement.querySelectorAll<HTMLAnchorElement>(
+        '[data-search-results] a[data-slot="list-row-link"]',
+      );
+      expect(rows).toHaveLength(2);
+      expect(rows[1]!.href).toContain('/subjects/' + atlas.id + '/');
+      expect(canvas.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+      await waitFor(() => {
+        expect(canvasElement.querySelector('[data-header-search]')).toHaveTextContent(collection.title);
+        expect(canvas.getByRole('group', { name: m.search_population_label() })).toHaveTextContent(interfaceRealmTitle);
+      });
+      expect(canvas.getByRole('button', { name: m.feeds_search_save() })).toBeVisible();
+      expect(canvas.getByText(m.search_analysis())).toBeInTheDocument();
+    });
+    await step('Recheck this exact private search as the signed-out reader', async () => {
+      const { router, queryClient } = visit!;
+      const address = router.state.location.publicHref;
+      setStoryRequestContext({ visitor: 'Signed Out', url: address });
+      queryClient.setQueryData(sessionQueryKey, signedOutSession);
+      await expect(await canvas.findByText(m.discovery_denied())).toBeVisible();
+      expect(router.state.location.publicHref).toBe(address);
+      const params = new URL(address, location.origin).searchParams;
+      for (const [key, value] of Object.entries(rankedQuery)) expect(params.get(key)).toBe(value);
+      const first = privateReads[0]!;
+      expect(first.authenticated).toBe(true);
+      expect(first.input).toMatchObject({
+        limit: 100,
+        text: query,
+        sort: 'rating',
+        population: { realm: interfaceRealmId },
+        filter: {
+          and: [
+            { collection: { id: collection.id } },
+            { type: { in: [rankedQuery.type] } },
+            { statement: { property: 'schema:wordCount', range: JSON.parse(rankedQuery['r.schema:wordCount']) } },
+          ],
+        },
+      });
+      expect(first.input.cursor).toBeUndefined();
+      expect(privateReads.at(-1)?.authenticated).toBe(false);
+      for (const { input } of privateReads) expect(input).toEqual(first.input);
+      expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
+      expect(canvasElement).not.toHaveTextContent(interfaceRealmTitle);
+      expect(canvasElement).not.toHaveTextContent(collection.title);
+      expect(searchStoryField(canvasElement)).toHaveValue(query);
+      expect(canvas.getByRole('button', { name: m.search_edit_criteria() })).toBeEnabled();
+      const signIn = canvasElement.querySelector<HTMLAnchorElement>('[data-shell-sign-in]')!;
+      expect(signIn).toBeVisible();
+      expect(new URL(signIn.href).searchParams.get('return_to')).toBe(address);
+      expect(canvas.queryByText(m.feeds_search_save())).toBeNull();
+      expect(canvas.queryByText(m.search_analysis())).toBeNull();
+      expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
+    });
   },
 };
 
