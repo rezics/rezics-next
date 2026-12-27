@@ -137,6 +137,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   });
   const [questionsOnly, questions] = useState(!!query.questionsOnly);
   const [answerStatus, status] = useState(query.answerStatus);
+  const [replyStatus, replies] = useState(query.replyStatus);
   const [selected, select] = useState(() => choiceIds(query.filters));
   const [descendants, include] = useState(!!query.descendants);
   const [any, matchAny] = useState(!!query.match);
@@ -159,6 +160,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
     ...(query.sort ? { sort: query.sort } : {}),
     ...(questionsOnly ? { questionsOnly: 'yes' } : {}),
     ...(answerStatus ? { answerStatus } : {}),
+    ...(replyStatus ? { replyStatus } : {}),
   });
   return (
     <div className="min-w-0 space-y-3 [&_input]:scroll-mb-24 [&_button]:scroll-mb-24">
@@ -200,19 +202,26 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
       <Toggle checked={questionsOnly} change={questions}>
         {m.board_discussion_questions_only()}
       </Toggle>
-      {page.supportsAnswerStatus ? (
-        <ChoiceField
-          label={m.rcm_acceptance()}
-          wrap
-          value={answerStatus ?? ''}
-          items={[
-            { value: '', label: m.rcm_no_exclusion() },
-            { value: 'accepted', label: m.rcm_accepted() },
-            { value: 'no-accepted-answer', label: m.rcm_unaccepted() },
-          ]}
-          onValueChange={(value) => status(value === 'accepted' || value === 'no-accepted-answer' ? value : undefined)}
-        />
-      ) : null}
+      <ChoiceField
+        label={m.discussion_reply_filter()}
+        wrap
+        value={replyStatus === 'answered' ? 'accepted' : (replyStatus ?? answerStatus ?? '')}
+        items={[
+          { value: '', label: m.rcm_no_exclusion() },
+          { value: 'no-replies', label: m.discussion_no_replies() },
+          { value: 'unaccepted', label: m.discussion_with_replies() },
+          ...(page.supportsAnswerStatus
+            ? [
+                { value: 'accepted', label: m.rcm_accepted() },
+                { value: 'no-accepted-answer', label: m.rcm_unaccepted() },
+              ]
+            : []),
+        ]}
+        onValueChange={(value) => {
+          status(value === 'accepted' || value === 'no-accepted-answer' ? value : undefined);
+          replies(value === 'no-replies' || value === 'unaccepted' ? value : undefined);
+        }}
+      />
       {emptyFields.length ? (
         <ChoiceField
           label={m.rcm_without()}

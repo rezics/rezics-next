@@ -1,0 +1,103 @@
+import { CircleCheck, MessageCircle } from 'lucide-react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { exactRevisionHref } from './exact-revision-href';
+import { threadLocation } from './thread-href';
+
+type Activity = {
+  replyStatus: 'no-replies' | 'unaccepted' | 'answered' | 'unknown';
+  latestReply?: { postId: string; at: string };
+};
+
+export function replyLabel(status: Activity['replyStatus']) {
+  switch (status) {
+    case 'answered':
+      return m.rcm_accepted();
+    case 'unaccepted':
+      return m.discussion_with_replies();
+    case 'no-replies':
+      return m.discussion_no_replies();
+    case 'unknown':
+      return m.discussion_activity_unknown();
+  }
+}
+
+const link =
+  'ui-touch-target inline-flex items-center gap-1 rounded-sm text-[13px] underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring';
+
+export function DiscussionActivity({
+  thread,
+  activity,
+  acceptedAnswer,
+  placeReturn,
+  subjectReturn,
+}: {
+  thread: { id: string; title?: string | null };
+  activity?: Activity | undefined;
+  acceptedAnswer?: { postId: string; revisionId: string } | undefined;
+  placeReturn?: string | undefined;
+  subjectReturn?: string | undefined;
+}) {
+  if (!activity) return null;
+  const locale = getLocale();
+  const { replyStatus, latestReply } = activity;
+  const title = thread.title ?? m.threads_untitled();
+  const accepted = (
+    <>
+      <CircleCheck aria-hidden className="size-3.5 shrink-0" />
+      {m.board_question_answered()}
+    </>
+  );
+  return (
+    <>
+      {replyStatus === 'answered' ? (
+        acceptedAnswer ? (
+          <a
+            className={link}
+            href={exactRevisionHref(acceptedAnswer, locale)}
+            data-history-return-key={'answer-' + thread.id}
+            title={m.rw_discussion_answer_jump()}
+          >
+            {accepted}
+            <span className="sr-only"> · {title}</span>
+          </a>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[13px]">{accepted}</span>
+        )
+      ) : (
+        <span className="text-[13px]">{replyLabel(replyStatus)}</span>
+      )}
+      {latestReply && (
+        <a
+          className={link}
+          data-discussion-activity={thread.id}
+          data-history-return-key={'activity-' + thread.id}
+          href={threadLocation(
+            locale,
+            thread,
+            undefined,
+            latestReply.postId,
+            undefined,
+            placeReturn,
+            undefined,
+            subjectReturn,
+          )}
+        >
+          <MessageCircle className="size-3.5 shrink-0" aria-hidden />
+          {m.discussion_latest_reply()}
+          <span className="sr-only"> · {title} · </span>
+          <time dateTime={latestReply.at} title={m.discussion_latest_reply()}>
+            {new Intl.DateTimeFormat(locale, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              timeZone: 'UTC',
+              timeZoneName: 'short',
+            }).format(new Date(latestReply.at))}
+          </time>
+        </a>
+      )}
+    </>
+  );
+}

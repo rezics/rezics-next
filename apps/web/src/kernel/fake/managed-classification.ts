@@ -17,6 +17,7 @@ import { linkedModel, translationConcept } from './realm-discovery';
 import {
   interfaceRealmDiscussionThreads,
   interfaceRealmId,
+  interfaceRealmReplies,
   newestRealmDiscussions,
   prepareBugReports,
   realmDiscussionReplies,
@@ -159,7 +160,7 @@ function discussions() {
   return active?.bugs ? [...active.bugs.discussions, ...newestRealmDiscussions] : newestRealmDiscussions;
 }
 
-function discussionPage(params: URLSearchParams) {
+function discussionPage(params: URLSearchParams, signedIn = false) {
   const page = managedDiscussionFixture(interfaceRealmId);
   if (active?.scenario === 'manager-only') {
     const status = page.fields.find((field) => field.id === key(5))!;
@@ -175,7 +176,10 @@ function discussionPage(params: URLSearchParams) {
     if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
     return { status: 200, ...page };
   }
-  if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
+  if (active?.scenario === 'none') {
+    page.fields = [];
+    page.subjects = [];
+  }
   if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
   const threadId = params.get('threadId');
   const fold = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
@@ -195,7 +199,12 @@ function discussionPage(params: URLSearchParams) {
   for (const item of discussions()) {
     const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
     const original = index < 0 ? [bugsSection] : (assigned[index] ?? []);
-    const choices = active?.scenario === 'manager-only' ? [featured] : (active?.changed.get(item.id) ?? original);
+    const choices =
+      active?.scenario === 'none'
+        ? []
+        : active?.scenario === 'manager-only'
+          ? [featured]
+          : (active?.changed.get(item.id) ?? original);
     const references: readonly string[] =
       index < 0
         ? item.firstPost.subjectIds
@@ -223,8 +232,17 @@ function discussionPage(params: URLSearchParams) {
     }
     const question = item.question === true;
     if (params.has('questionsOnly') && !question) continue;
-    const accepted = index === 0 || index === 2;
-    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== accepted) continue;
+    const accepted = index === 0 ? interfaceRealmReplies[0] : undefined;
+    const latest = realmDiscussionReplies(item.id, signedIn).at(-1);
+    const replyStatus = accepted
+      ? 'answered'
+      : latest
+        ? 'unaccepted'
+        : active?.scenario === 'incomplete'
+          ? 'unknown'
+          : 'no-replies';
+    if (params.has('replyStatus') && params.get('replyStatus') !== replyStatus) continue;
+    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== !!accepted) continue;
     if (subjectId && !references.includes(subjectId)) continue;
     if (field?.options.some((value) => choices.includes(value.id))) continue;
     const matches = (filter: string) =>
@@ -244,12 +262,19 @@ function discussionPage(params: URLSearchParams) {
       ...row,
       authorId: missing ? missingStarter : item.firstPost.authorId,
       publishedAt: item.publishedAt,
-      ...(accepted ? { hasAcceptedAnswer: true as const } : {}),
+      activity: { replyStatus, ...(latest ? { latestReply: { postId: latest.id, at: latest.createdAt } } : {}) },
+      ...(accepted
+        ? { hasAcceptedAnswer: true as const, acceptedAnswer: { postId: accepted.id, revisionId: accepted.revisionId } }
+        : {}),
       ...('publishedByDelegate' in item && item.publishedByDelegate ? { publishedByDelegate: true } : {}),
       question,
     });
   }
   if (threadId && !page.thread) return { status: 404 };
+  if (params.get('sort') === 'active')
+    page.discussions.sort((a, b) =>
+      (b.activity.latestReply?.at ?? b.publishedAt).localeCompare(a.activity.latestReply?.at ?? a.publishedAt),
+    );
   if (params.get('sort') === 'oldest') page.discussions.reverse();
   if (!threadId) {
     if (active?.scenario === 'sparse' && !cursor) {
@@ -274,12 +299,13 @@ async function search(request: Request) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(selection)) params.set(name, value);
   if (position) params.set('cursor', position);
-  const page = discussionPage(params);
+  const signedIn = request.headers.has('authorization');
+  const page = discussionPage(params, signedIn);
   if (!('discussions' in page)) return page;
   const source = discussions();
   const candidates = page.discussions.flatMap(({ id, title }) => {
     const opening = source.find((item) => item.id === id)!.firstPost;
-    return [opening, ...realmDiscussionReplies(id)].map((post) => ({ post, title }));
+    return [opening, ...realmDiscussionReplies(id, signedIn)].map((post) => ({ post, title }));
   });
   let index = Number(start);
   if (!Number.isSafeInteger(index) || index < 0 || index > candidates.length)
@@ -339,7 +365,7 @@ export const routes: FakeRoute[] = [
       const params = new URL(request.url).searchParams;
       if (params.has('fieldsOnly') && !active) return;
       if (!allowed(request)) return { status: 403 };
-      return discussionPage(params);
+      return discussionPage(params, true);
     },
   },
   {
@@ -347,7 +373,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionClassifications`,
     story: ({ request }) => {
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
-      const page = discussionPage(new URL(request.url).searchParams);
+      const page = discussionPage(new URL(request.url).searchParams, request.headers.has('authorization'));
       if (!('fields' in page)) return page;
       const { realmId, coverage, supportsAnswerStatus, fields, subjects, discussions, nextCursor } = page;
       return {

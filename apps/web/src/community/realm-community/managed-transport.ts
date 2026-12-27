@@ -83,7 +83,7 @@ function matches(page: DiscussionClassificationsPage, realmId: string, query: Di
   if (page.thread?.filingAs && (page.thread.filingAs === 'manager') !== page.canManage) return false;
   if (query.fieldsOnly && !fieldsAlone(page)) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
-  if (!matchesAcceptance(page, query.answerStatus)) return false;
+  if (!matchesAcceptance(page, query.answerStatus, query.replyStatus)) return false;
   if (query.questionsOnly && page.discussions.some((row) => !row.question)) return false;
   if (page.nextCursor === query.cursor) return false;
   const visible = new Set(page.subjects.map((item) => item.id));
@@ -136,6 +136,7 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
             (query.cursor ||
               query.query ||
               query.answerStatus ||
+              query.replyStatus ||
               query.subjectId ||
               query.emptyFieldId ||
               query.filters ||

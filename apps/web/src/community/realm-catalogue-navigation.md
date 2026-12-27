@@ -56,7 +56,8 @@ kind or a mismatched opening cannot supply a row. The page checks all rows befor
 makes at most one additional batch request for author identities. The first page admits up to five pins
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
-Newest is the default. Hot, Active and Oldest use native order. The
+Newest is the default. Hot, Latest visible activity and Oldest use native order. The Web selection
+`sort=active` requests `sort=recent` on the publication-place API. The
 [shared discussion filters](../threads/navigation.md#publication-reading-and-return) apply to this Realm alone.
 Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
 cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
@@ -178,6 +179,16 @@ Subject filter. `filters` contains option IDs. `match=any` switches their inters
 union. `descendants=yes` includes child choices. `subject` carries one original opening
 Subject and `emptyFieldId` identifies a fully disclosed field. Both remain required across
 a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
+The sort menu offers publication order in either direction and latest visible activity with `sort=active`.
+The Reply status control can select no visible replies, visible replies without a visible answer or an exact
+accepted answer. Choose Questions only separately. A fieldless Realm can still use these controls.
+[Content resolves activity and incomplete observations](../../../../services/kernel/src/content/discussions-contract.md#visible-discussion-activity).
+
+A row's latest reply time links to that visitor's current reply. The answered marker opens the selected
+revision. Signed-in readers can check their explicit unread boundary without moving it. Follow the next
+page even when the current window is empty. The Thread breadcrumb restores the private selection, cursor
+and disclosed discussion row. A missing row returns focus to the results heading.
+
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
 in a visible title or opening. The reply picker needs a separate selection and submission.
 See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).

@@ -137,7 +137,7 @@ const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
 const { mira, jonas } = discussionAuthors;
-const interfaceRealmReplies = [
+export const interfaceRealmReplies = [
   { writer: mira, text: 'I liked the one that kept the fox’s lines short.' },
   { writer: jonas, text: 'The older edition felt more direct to me.' },
   { writer: mira, text: 'The notes changed how I read the opening.' },
@@ -316,6 +316,17 @@ export const interfaceRealmDiscussionThreads = [
   ),
 ];
 
+const earlier = interfaceRealmDiscussionThreads[4]!;
+export const lateComparisonReply = {
+  ...interfaceRealmReplies[0]!,
+  id: id(601),
+  revisionId: id(602),
+  threadId: earlier.id,
+  parentId: earlier.firstPost.id,
+  createdAt: '2026-11-04T15:32:00.000Z',
+  body: fromPlainText('I mark the passages that sound different, then read those pages side by side.', 'blocks'),
+};
+
 export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
   right.createdAt.localeCompare(left.createdAt),
 );
@@ -392,7 +403,8 @@ function discussionById(threadId?: string) {
   );
 }
 
-export function realmDiscussionReplies(threadId: string) {
+export function realmDiscussionReplies(threadId: string, signedIn = false) {
+  if (threadId === earlier.id && signedIn && storyAccountId() === metadata.creator) return [lateComparisonReply];
   if (threadId === thread.id) return interfaceRealmReplies;
   return bugReports?.replies[0]?.threadId === threadId ? bugReports.replies : [];
 }
@@ -824,7 +836,7 @@ export const routes: FakeRoute[] = [
       if (!selected) return;
       const post = match?.[2];
       if (post === selected.firstPost.id) return { status: 200, cursor: null };
-      const replies = realmDiscussionReplies(selected.id);
+      const replies = realmDiscussionReplies(selected.id, request.headers.has('authorization'));
       const index = replies.findIndex((reply) => reply.id === post);
       if (index < 0) return { status: 404, code: 'not_found' };
       const position = new URL(request.url).searchParams.get('sort') === 'new' ? replies.length - index - 1 : index;
@@ -1055,7 +1067,7 @@ export const routes: FakeRoute[] = [
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
       const params = new URL(request.url).searchParams;
-      const replies = realmDiscussionReplies(selected.id);
+      const replies = realmDiscussionReplies(selected.id, request.headers.has('authorization'));
       const ordered = params.get('sort') === 'new' ? replies.toReversed() : replies;
       const cursor = params.get('cursor');
       if (cursor && (cursor !== lateReplies || ordered.length <= replyWindow))
@@ -1068,8 +1080,8 @@ export const routes: FakeRoute[] = [
       page.conversationActivity = {
         state: 'current',
         cohort: 'public',
-        count: comments.count,
-        lastActivityAt: comments.lastActivityAt,
+        count: { kind: 'exact', value: replies.length },
+        lastActivityAt: replies.at(-1)?.createdAt ?? comments.lastActivityAt,
       };
       if (retryActivity && selected.id === thread.id) {
         retryActivity = false;
