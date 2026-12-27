@@ -382,6 +382,21 @@ export const SEMANTIC_EVENTS = {
     {
       subject: UUID,
       direction: Type.Union([Type.Literal('holder'), Type.Literal('target')]),
+      cause: Type.Union([Type.Literal('name'), Type.Literal('date'), Type.Literal('type')]),
+      installed: Type.Optional(
+        Type.Object(
+          {
+            holder: UUID,
+            target: Type.Union([UUID, Type.Null()]),
+            statement: UUID,
+            context: UUID,
+            filter: UUID,
+            property: Type.String({ minLength: 1 }),
+            suppressed: Type.Boolean(),
+          },
+          { additionalProperties: false },
+        ),
+      ),
       revision,
       security_revision: Type.Integer({ minimum: 0 }),
       cursor: Type.Array(Type.Union([Type.String(), Type.Integer()])),

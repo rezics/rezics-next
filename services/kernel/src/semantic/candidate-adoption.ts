@@ -11,7 +11,7 @@ import type { CandidateAdoptionOptions } from './candidate-contract.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { redirectOf } from './subject-redirect.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
+import { SUBJECT_REVISED } from './events.ts';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 import { factDataTypes, isRelationProperty, SubjectInputError } from './item.ts';
 import { holderFacts } from './link-keys.ts';
@@ -268,20 +268,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           events.push(
             ...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes, contextRepair),
           );
-          if (options.context === GLOBAL_CONTEXT && options.property === 'schema:datePublished') {
-            for (const direction of ['holder', 'target'] as const)
-              events.push({
-                type: LINK_KEYS_CHANGED,
-                subject: options.subject,
-                data: {
-                  subject: options.subject,
-                  direction,
-                  revision,
-                  security_revision: Number(subject.security_revision),
-                  cursor: [],
-                },
-              });
-          }
         }
         await sealSemanticRecordSourceSet(tx, sourceSet);
         await declareCommandHistory(tx, 'subject.adopt', {

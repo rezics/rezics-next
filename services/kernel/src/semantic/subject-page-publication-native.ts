@@ -1,3 +1,5 @@
+import { advanceLinkDate, publicationDate } from './link-date.ts';
+import { dateOrderKey } from './link-keys.ts';
 import type { InitialBookBody, SemanticRecordSourceSet } from './record-source-set.ts';
 import type { Release } from '@rezics/definitions';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
@@ -25,7 +27,13 @@ import {
   type PublicState,
 } from './subject-page-publication-store.ts';
 
-type PublicComponent = { component: ComponentKey; state: PublicState; dependencies: OwnerKey[] };
+type PublicComponent = {
+  component: ComponentKey;
+  state: PublicState;
+  dependencies: OwnerKey[];
+  dateOrder?: string;
+  fencedDate?: boolean;
+};
 export type PublicComponents = Map<string, PublicComponent>;
 const absent = { shown: false, digest: null };
 
@@ -292,8 +300,15 @@ async function projectPageFacts(
   for (const { fact, entry, shown } of statements) {
     const owner = sources.get(entry.component.key);
     if (owner) entry.dependencies.push(owner);
-    if (shown && (!owner || !hidden.has(owner.key)))
+    if (shown && (!owner || !hidden.has(owner.key))) {
       entry.state = publicState({ property: fact.property, body: fact.body });
+      if (fact.property === publicationDate) {
+        const { value } = fact.body as { value: { type: string; content?: unknown } };
+        if (value.type === 'value') entry.dateOrder = dateOrderKey(value.content);
+      }
+    } else if (fact.property === publicationDate && owner && hidden.has(owner.key)) {
+      entry.fencedDate = true;
+    }
   }
   return components;
 }
@@ -306,10 +321,20 @@ export async function recordSubjectPageDiff(
   outbox: CommandEvent[],
   options?: { initialize: true },
 ) {
+  // Derive from the disclosed Global slot, including Source fences. This covers adoption,
+  // moderation, contribution lifecycle and imported retraction through the same writer.
+  let oldDate = '1';
+  let newDate = '1';
+  let removedFencedDate = false;
   const components: ComponentTransition[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     const old = before.get(key),
       next = after.get(key);
+    // A takedown can precede removal of its dependency, before fanout
+    // reaches this owner. The previous link may still carry the old date.
+    if (old?.fencedDate && !next?.fencedDate) removedFencedDate = true;
+    if (old?.dateOrder && old.dateOrder < oldDate) oldDate = old.dateOrder;
+    if (next?.dateOrder && next.dateOrder < newDate) newDate = next.dateOrder;
     components.push({
       component: (next ?? old)!.component,
       before: old?.state ?? absent,
@@ -324,6 +349,8 @@ export async function recordSubjectPageDiff(
     components,
     outbox,
   });
+  if (!options?.initialize && (oldDate !== newDate || removedFencedDate))
+    outbox.push(...(await advanceLinkDate(tx, subject)));
 }
 export async function invalidateSubjectPage(
   tx: CommandTransaction,

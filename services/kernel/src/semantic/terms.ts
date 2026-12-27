@@ -304,6 +304,7 @@ export async function correctTerms(
             data: {
               subject: input.subject,
               direction,
+              cause: 'name',
               revision,
               security_revision: Number(state.security_revision),
               cursor: [],

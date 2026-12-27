@@ -18,7 +18,8 @@ import {
   applySubjectPageDependencyPage,
   type ReceivedDependency,
 } from '../../src/semantic/subject-page-publication-store.ts';
-import { SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
+import { readLinkDate } from '../../src/semantic/link-date.ts';
+import { LINK_KEYS_CHANGED, SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readFences } from '../../src/content/source-fences.ts';
 import { fenceKey, sourceTuple } from '../../src/semantic/fences.ts';
@@ -882,7 +883,11 @@ test('Content native original period evidence survives repeated takeDown, readFe
         subject: subject.id,
         source,
         statement: {
-          ...statement('schema:inLanguage', 'ja'),
+          property: { id: 'schema:datePublished' },
+          value: {
+            type: 'value',
+            content: { time: '+2000-00-00T00:00:00Z', precision: 9, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' },
+          },
           references: [{ parts: [statement('schema:url', 'https://example.test/import')] }],
         },
       },
@@ -896,7 +901,7 @@ test('Content native original period evidence survives repeated takeDown, readFe
   });
   await post(`/v1/subjects/${subject.id}:adopt`, {
     context: GLOBAL_CONTEXT,
-    property: 'schema:inLanguage',
+    property: 'schema:datePublished',
     mode: 'replace',
     selection: [{ candidate, rank: 'normal' }],
     expected_head: null,
@@ -906,6 +911,14 @@ test('Content native original period evidence survives repeated takeDown, readFe
   await drainRelay(p.relay, partitionOf(routeOf(subject.id)!));
   const owner: Owner = { kind: 'source-fence', route: tuple.route, key: fenceKey(tuple) };
   expect((await reverse(owner, key(subject.id))).some((row) => row.present)).toBe(true);
+  const dateBefore = await readLinkDate(db.pool, subject.id);
+  expect(dateBefore.date).not.toBe('1');
+  const dateEvents = async () =>
+    (await observed(partitionOf(routeOf(subject.id)!))).filter(
+      (e) => e.type === LINK_KEYS_CHANGED && e.subject === subject.id && (e.data as any).cause === 'date',
+    );
+  const beforeDelivery = await dateEvents();
+  expect(beforeDelivery).toHaveLength(2);
   const removedAt = at(22);
   const input = { source: source.source, externalId, fieldGroup: 'facts', reason: 'Original period' };
   const receipt = randomUUID();
@@ -953,6 +966,17 @@ test('Content native original period evidence survives repeated takeDown, readFe
   await drainRelay(p.fresh(), partitionOf(tuple.route));
   await drain(p.runner);
   expect((await p.store.readCurrent(key(subject.id)))?.lastModified).toBe(removedAt);
+  // The foreign source changes neither Subject revision nor local security.
+  // Both sort directions must still see the loss exactly once.
+  const dateAfter = await readLinkDate(db.pool, subject.id);
+  expect(dateAfter).toMatchObject({ date: '1', revision: dateBefore.revision });
+  expect(BigInt(dateAfter.version)).toBe(BigInt(dateBefore.version) + 1n);
+  const loss = (await dateEvents()).slice(beforeDelivery.length);
+  expect(loss.map((e) => e.data)).toEqual(
+    ['holder', 'target'].map((direction) => ({
+      subject: subject.id, direction, cause: 'date', revision: dateBefore.revision, security_revision: 0, cursor: [],
+    })),
+  );
   const otherGroup = (await readFences(db.admin, [{ ...tuple, field_group: 'summary' }]))[0] as any;
   expect(otherGroup.takenDown).toBe(false);
   expect(Object.hasOwn(otherGroup, 'takenDownAt')).toBe(false);

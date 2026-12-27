@@ -6,7 +6,7 @@ WITH latest AS MATERIALIZED (
   FROM semantic.outbound_link
   WHERE route = :route::integer AND subject_id = :subject_id::uuid
   ORDER BY context_id, property, filter_value, statement_id, source_revision DESC,
-           source_security_revision DESC, target_revision DESC, present DESC, recorded_transaction_id DESC, order_key DESC
+           source_security_revision DESC, present DESC, target_date_version DESC, target_revision DESC, recorded_transaction_id DESC, order_key DESC
 )
 SELECT context_id::text, suppressed, property, statement_id::text AS statement, slot_id::text AS slot,
        NULLIF(target_subject_id, '00000000-0000-0000-0000-000000000000'::uuid)::text AS target,

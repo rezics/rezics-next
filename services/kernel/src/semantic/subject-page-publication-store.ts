@@ -712,7 +712,7 @@ export async function enqueueSubjectPageRepair(
     cause: 'explicit' | 'missing-proof' | 'owner' | 'continuation';
     delivery?: { owner: OwnerKey; changeId: string; eventId: string; time: EvidenceTime };
   },
-): Promise<void> {
+): Promise<boolean> {
   home(tx, input.subject.route);
   if (input.cause === 'owner' && !input.delivery)
     throw new TypeError('Owner repair requires originating delivery evidence');
@@ -729,7 +729,7 @@ export async function enqueueSubjectPageRepair(
       effective_at: time.effectiveAt,
       evidence: time.evidence,
     });
-    if (!inserted.length) return;
+    if (!inserted.length) return false;
   }
   const point = (await lockPoint.run(tx, { route: input.subject.route, subject_id: input.subject.id }))[0]! as Point;
   await enqueue.run(tx, {
@@ -739,6 +739,7 @@ export async function enqueueSubjectPageRepair(
     high_water: point.change_position,
     invalidate: input.cause !== 'missing-proof',
   });
+  return true;
 }
 
 /** Only a first absence has no predecessor, effective time or source version to preserve. */

@@ -13,6 +13,7 @@ import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
 import { partitionOf } from '../route/route.ts';
 import type { SourceFenceEventData } from '../content/source-fence-events.ts';
+import { advanceLinkDate } from './link-date.ts';
 import { fenceKey } from './fences.ts';
 import {
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
@@ -150,10 +151,14 @@ export function createSubjectPagePublicationRelay({
                   pool,
                   { maintenance: true, partition: partitionOf(delivery.subject.route), clock },
                   async (tx) => {
-                    await enqueueSubjectPageRepair(tx, { subject: delivery.subject, cause: 'owner', delivery });
+                    const first = await enqueueSubjectPageRepair(tx, { subject: delivery.subject, cause: 'owner', delivery });
+                    const outbox = first && delivery.owner.kind === 'source-fence'
+                      ? await advanceLinkDate(tx, delivery.subject.id, delivery.owner.key)
+                      : [];
                     return {
                       value: null,
                       events: [
+                        ...outbox,
                         {
                           type: SUBJECT_PAGE_WORK_COMMITTED,
                           data: { partition: partitionOf(delivery.subject.route), kind: 'delivery' },

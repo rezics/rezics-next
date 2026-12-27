@@ -4,7 +4,7 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
   FROM jsonb_to_recordset($3::jsonb) AS change(
     context_id uuid, suppressed boolean, subject_id uuid, property text, source_subject_id uuid, statement_id uuid,
     source_revision integer, source_security_revision bigint, source_key_revision integer, present boolean,
-    source_type text, order_key text, filter_value uuid
+    outbound_order text, source_date_version bigint, source_type text, order_key text, filter_value uuid
   )
 ), sources AS MATERIALIZED (
   SELECT source_subject_id, statement_id, semantic.relation_source_copy_allowed(source_subject_id, statement_id) AS allowed
@@ -13,6 +13,10 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
   SELECT proposed.* FROM proposed JOIN sources USING (source_subject_id, statement_id) WHERE sources.allowed
 ), accepted AS MATERIALIZED (
   SELECT c.*, COALESCE(old.present, false) AS was_present, old.source_type AS old_type, old.order_key AS old_order,
+    CASE WHEN c.outbound_order IS DISTINCT FROM old.outbound_order THEN COALESCE(c.source_date_version,-1)
+         ELSE GREATEST(COALESCE(c.source_date_version,-1), old.source_date_version) END AS date_version,
+    c.outbound_order IS DISTINCT FROM old.outbound_order OR
+      COALESCE(c.source_date_version,-1) >= COALESCE(old.source_date_version,-1) AS use_date,
     GREATEST(COALESCE(c.source_key_revision, c.source_revision), old.source_key_revision) AS key_revision,
     COALESCE(c.source_key_revision, c.source_revision) >= COALESCE(old.source_key_revision, 0) AS use_keys
   FROM changes c CROSS JOIN input LEFT JOIN LATERAL (
@@ -27,14 +31,16 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), proposed AS MATERI
 ), written AS (
   INSERT INTO semantic.inbound_link (
     route, subject_id, context_id, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, source_key_revision, present, suppressed, recorded_transaction_id, source_type, order_key, filter_value
+    outbound_order, source_date_version, source_security_revision, source_key_revision, present, suppressed, recorded_transaction_id, source_type, order_key, filter_value
   )
   SELECT input.route, subject_id, ctx, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, key_revision, present, suppression, transaction_id,
+    outbound_order, date_version, source_security_revision, key_revision, present, suppression, transaction_id,
     CASE WHEN use_keys THEN source_type ELSE old_type END,
-    CASE WHEN use_keys THEN order_key ELSE old_order END, filter_value FROM accepted CROSS JOIN input
+    CASE WHEN (CASE WHEN outbound_order='date' THEN use_date ELSE use_keys END)
+      THEN order_key ELSE old_order END, filter_value FROM accepted CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, source_subject_id, statement_id, filter_value)
   DO UPDATE SET source_revision = EXCLUDED.source_revision,
+    outbound_order = EXCLUDED.outbound_order, source_date_version = EXCLUDED.source_date_version,
     source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
     present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
     recorded_transaction_id = EXCLUDED.recorded_transaction_id,

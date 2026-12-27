@@ -8,6 +8,7 @@ import {
 import { withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { installedDate } from './link-date.ts';
 import { LINKS_MOVING, LINKS_PROJECTED } from './events.ts';
 import { redirectOf } from './subject-redirect.ts';
 import firstMember from './merge-moves-first-member.sql';
@@ -34,6 +35,8 @@ type Move = {
   publication_origin?: PublicationOrigin | null;
 };
 type Link = {
+  outbound_order: string | null;
+  source_date_version: string;
   context_id: string;
   suppressed: boolean;
   property: string;
@@ -63,12 +66,16 @@ type Outbound = {
   source_revision: number;
   source_security_revision: number;
   source_key_revision: number;
+  source_date_version: string;
+  target_date_version: string;
   target_revision: number;
   target_type: string;
   external: string | null;
   value: 'value' | 'somevalue' | 'novalue';
 };
 type ReversalLink = {
+  outbound_order: string | null;
+  suppressed: boolean | null;
   context_id: string;
   statement_id: string;
   property: string;
@@ -80,6 +87,28 @@ type ReversalLink = {
   source_type: string | null;
   order_key: string | null;
 };
+function recheckMovedDates(target: string, links: readonly (Link | ReversalLink)[]) {
+  return links.flatMap((link) => {
+    if (!link.present || link.outbound_order !== 'date') return [];
+    return [
+      installedDate(
+        {
+          holder: link.source_subject_id,
+          target,
+          context: link.context_id,
+          property: link.property,
+          statement: link.statement_id,
+          filter: link.filter_value,
+          suppressed: link.suppressed ?? false,
+        },
+        'inbound',
+        link.source_revision!,
+        Number(link.source_security_revision),
+      ),
+    ];
+  });
+}
+
 const projected = (id: string) => ({ type: LINKS_PROJECTED, data: { subjects: [id] } });
 const NIL = '00000000-0000-0000-0000-000000000000';
 const moving = (id: string, survivor: string, state: Move, verification?: Verification) => ({
@@ -296,6 +325,8 @@ export async function moveMergePage(
             source_revision: revision,
             source_security_revision: securityRevision,
             source_key_revision: link.source_key_revision,
+            source_date_version: link.source_date_version,
+            target_date_version: link.target_date_version,
             target_revision: link.target_revision,
             target_type: link.target_type,
             external: link.external,
@@ -333,11 +364,13 @@ export async function moveMergePage(
               context_id: link.context_id,
               suppressed: link.suppressed,
               property: link.property,
+              outbound_order: link.outbound_order,
               source_subject_id: id,
               statement_id: link.statement,
               source_revision: revision,
               source_security_revision: securityRevision,
               source_key_revision: link.source_key_revision,
+              source_date_version: link.source_date_version,
               present: false,
               source_type: link.source_type,
               order_key: link.source_order_key,
@@ -406,10 +439,12 @@ export async function moveMergePage(
       });
       return {
         value: null,
-        events:
+        events: [
           page.value.next.phase === 'done'
-            ? [projected(survivor)]
-            : [moving(id, survivor, page.value.next, verification)],
+            ? projected(survivor)
+            : moving(id, survivor, page.value.next, verification),
+          ...recheckMovedDates(survivor, page.value.links),
+        ],
       };
     },
   );
@@ -480,6 +515,8 @@ export async function reverseAccountAgentLinks(
             transaction_id: transactionId,
             changes: restored.map((link) => ({
               subject_id: options.movedFrom,
+              outbound_order: link.outbound_order,
+              suppressed: link.suppressed,
               context_id: link.context_id,
               property: link.property,
               source_subject_id: link.source_subject_id,
@@ -502,7 +539,10 @@ export async function reverseAccountAgentLinks(
               time: publicationOrigin.time,
             },
           });
-          return { value: null, events: [projected(options.movedFrom)] };
+          return {
+            value: null,
+            events: [projected(options.movedFrom), ...recheckMovedDates(options.movedFrom, restored)],
+          };
         },
       );
     }

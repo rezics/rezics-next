@@ -13,6 +13,7 @@ import { withReadTransaction } from './read.ts';
 import { identityGenerationCapacitySql } from './identity-generation-reclaim.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { installedDate } from './link-date.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { identityEpochStore, admittedAccountMappingSource } from './identity-adapters/index.ts';
@@ -1521,6 +1522,7 @@ async function apply(
         ? row
         : { ...row, subject_id: destination, source_subject_id: change.original, order_key: row.source_order_key },
       measured,
+      events,
     );
     return {
       ...plan,
@@ -1647,7 +1649,7 @@ async function apply(
         json(row),
       ],
     );
-    await linkEffect(tx, 'outbound', sourceRoute, transactionId, withdrawal, measured);
+    await linkEffect(tx, 'outbound', sourceRoute, transactionId, withdrawal, measured, events);
     return {
       ...plan,
       frontier: next(head, row.target_subject_id === NIL ? 'outbound' : 'outbound-remove', cursor),
@@ -1683,7 +1685,7 @@ async function apply(
             order_key: head.payload!.source_order_key,
           };
     await claimPoint();
-    await linkEffect(tx, 'inbound', routed(destination), transactionId, row, measured);
+    await linkEffect(tx, 'inbound', routed(destination), transactionId, row, measured, events);
     return { ...plan, frontier: next(head, plan.action === 'link-add' ? 'links' : 'outbound', keys) };
   }
   if (plan.action === 'member-remove') {
@@ -1844,6 +1846,7 @@ async function linkEffect(
   transactionId: string,
   row: Record<string, unknown>,
   measured: Work,
+  events: CommandEvent[],
 ) {
   if (Array.isArray(row.roles)) bindSemanticProducerRoles(tx, row.roles as SemanticCopyRole[]);
   await query(tx, measured, (direction === 'inbound' ? inboundEffect : outboundEffect).sql, [
@@ -1851,6 +1854,25 @@ async function linkEffect(
     transactionId,
     json([row]),
   ]);
+  if (row.present === true && row.outbound_order === 'date') {
+    const target = direction === 'inbound' ? row.subject_id : row.target_subject_id;
+    events.push(
+      installedDate(
+        {
+          holder: String(direction === 'inbound' ? row.source_subject_id : row.subject_id),
+          target: target === NIL ? null : String(target),
+          statement: String(row.statement_id),
+          property: String(row.property),
+          filter: String(row.filter_value),
+          context: String(row.context_id),
+          suppressed: row.suppressed === true,
+        },
+        direction,
+        Number(row.source_revision),
+        Number(row.source_security_revision),
+      ),
+    );
+  }
 }
 
 /** Exact source-record provenance is bounded and travels with its one-row intent. */
