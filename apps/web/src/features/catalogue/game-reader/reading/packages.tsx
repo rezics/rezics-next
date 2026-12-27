@@ -113,7 +113,7 @@ function PackageWindow({
     <div
       ref={section}
       tabIndex={-1}
-      className="@container min-w-0 scroll-mt-24 space-y-2 pb-3"
+      className="@container min-w-0 scroll-mt-24 space-y-2 pb-3 md:scroll-mt-64"
       aria-busy={query.isFetching}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
@@ -194,27 +194,16 @@ function PackageWindow({
               return (
                 <li
                   key={holder + row.statement}
-                  className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 py-2"
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2"
                 >
                   <a
                     href={href}
                     lang={label.language}
                     ref={row === match ? ref : undefined}
-                    className="ui-touch-target inline-flex min-h-10 min-w-0 items-center font-semibold text-destination underline underline-offset-4"
+                    className="ui-touch-target inline-flex min-h-10 min-w-0 items-center justify-self-start text-balance font-semibold text-destination underline underline-offset-4"
                   >
                     {label.value}
                   </a>
-                  <p className="min-w-0">
-                    {requirement.versions.length ? (
-                      <>
-                        {m.game_reader_required_version({}, o)}{' '}
-                        <bdi className="font-medium">{requirement.versions.join(' · ')}</bdi>
-                      </>
-                    ) : (
-                      m.game_reader_version_unspecified({}, o)
-                    )}
-                  </p>
-                  <Sources title={label.value} urls={requirement.sources} locale={locale} />
                   {requirement.digest === subject.release &&
                     choices.length < 2 &&
                     !choices.some((item) => item.holder === holder) && (
@@ -228,8 +217,21 @@ function PackageWindow({
                         {m.game_reader_package_compare({}, o)}
                       </Button>
                     )}
+                  <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-5">
+                    <p className="min-w-0">
+                      {requirement.versions.length ? (
+                        <>
+                          {m.game_reader_required_version({}, o)}{' '}
+                          <bdi className="font-medium">{requirement.versions.join(' · ')}</bdi>
+                        </>
+                      ) : (
+                        m.game_reader_version_unspecified({}, o)
+                      )}
+                    </p>
+                    <Sources title={label.value} urls={requirement.sources} locale={locale} />
+                  </div>
                   {requirement.digest !== subject.release && (
-                    <p className="w-full text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                    <p className="col-span-2 text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                   )}
                 </li>
               );

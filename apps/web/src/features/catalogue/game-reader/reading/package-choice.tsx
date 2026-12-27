@@ -113,7 +113,7 @@ export function PackageChoice({
         {choice ? (
           <a
             ref={ref}
-            className="ui-touch-target inline-flex min-h-10 items-center font-semibold text-destination underline underline-offset-4"
+            className="ui-touch-target inline-flex min-h-10 items-center text-balance font-semibold text-destination underline underline-offset-4"
             lang={choice.label.language}
             href={gameVisit(
               subjectHref({ id: address.holder, label: choice.label.value }, locale).href,
@@ -128,7 +128,7 @@ export function PackageChoice({
         ) : query.isFetching ? (
           <p role="status">{m.candidate_loading({}, o)}</p>
         ) : (
-          <div role="alert">
+          <div role="alert" className="space-y-2">
             <p>{m.game_reader_package_changed({}, o)}</p>
             <Button
               variant="outline"
@@ -136,13 +136,14 @@ export function PackageChoice({
                 if (current()) void query.refetch();
               }}
             >
-              {m.album_tracks_retry({}, o)}
+              {m.guide_retry({}, o)}
             </Button>
           </div>
         )}
         <Button
           variant="ghost"
           size="icon"
+          className="min-w-11"
           onClick={remove}
           title={close}
           aria-label={[close, heading].filter(Boolean).join(' · ')}
