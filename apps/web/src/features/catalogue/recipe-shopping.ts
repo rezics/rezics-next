@@ -129,8 +129,9 @@ export async function openShopping(file: File) {
 }
 
 // Validate the entire result before accepting a change so it can always be reopened.
-export function combineShopping(current: Dish[], additions: Dish[]) {
-  if (additions.some((item) => current.some((other) => other.recipe === item.recipe))) return 'duplicate';
+export function combineShopping(current: Dish[], additions: Dish[]): Dish[] | { duplicate: Dish } | 'limit' {
+  const duplicate = current.find((item) => additions.some((other) => other.recipe === item.recipe));
+  if (duplicate) return { duplicate };
   const dishes = [...current, ...additions];
   const result = v.safeParse(shoppingFile, { format: 'rezics-shopping-list', version: 1, dishes });
   // Each undone check changes JSON true to false, one additional byte.
