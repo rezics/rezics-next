@@ -66,12 +66,15 @@ makes no genre, ranking or publication-date claim. **Show other books** samples 
 window on request. A final window can still show its remaining titles. **See all** and the saved
 Search keep the complete Book predicate in normal title order.
 
-With no selected interests or pins, the catalogue sample can be ready before the topics.
-In that case it stays first for the visit. The topic controls and remaining shelves appear
-below it, with direct links to any matches already shown. Back and Restore keep that order.
+With no selected interests or pins, the catalogue sample can be ready before the topics,
+even if the topic request has already returned a preparation notice. The first usable
+sample stays in place for the visit. Topic controls, retry and the remaining shelves
+appear below it, with direct links to any matches already shown. A manual retry that
+finds no tags or genres reports that result there. Back and Restore keep the shelf order.
 When topics are ready first or together, the planner keeps their usual order. On small
 screens a full six-work sample fills two rows when it opens alone and keeps both rows
-as topics arrive. Other previews retain horizontal navigation.
+as topics arrive. Other previews retain horizontal navigation. Short phones show
+the sample’s title links above the covers to keep the first choices clear of navigation.
 
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each

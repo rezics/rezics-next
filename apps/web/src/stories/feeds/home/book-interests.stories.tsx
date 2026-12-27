@@ -292,14 +292,14 @@ export const PinLiteralSearch: StoryObj<typeof meta> = {
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };
-function guestBooks(mode: 'catalogue' | 'plain' | 'cold' | 'limited', facets?: Promise<void>) {
+function guestBooks(...visit: Parameters<typeof prepareBookTopics>) {
   return (
     <PageStory
       visitor="Signed Out"
       path="/books"
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics(mode, facets);
+        const topics = prepareBookTopics(...visit);
         return () => {
           topics();
           requests();
@@ -315,7 +315,7 @@ export const LateTopics: StoryObj<typeof meta> = {
   play: async ({ canvasElement, mount }) => {
     const facets = Promise.withResolvers<void>();
     try {
-      await mount(guestBooks('catalogue', facets.promise));
+      await mount(guestBooks('catalogue', { facets: facets.promise }));
       const sample = await within(canvasElement).findByRole('region', { name: m.feeds_topic_catalogue() });
       const discovery = within(sample.parentElement!);
       const titles = within(sample).getAllByRole('heading', { level: 3 });
@@ -332,6 +332,36 @@ export const LateTopics: StoryObj<typeof meta> = {
       await expect(link.getBoundingClientRect().left).toBeCloseTo(before.left, 0);
     } finally {
       facets.resolve();
+    }
+  },
+};
+export const PartialCatalogue: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Find a book while topics are preparing',
+  render: () => guestBooks('partial'),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const books = Promise.withResolvers<void>();
+    const page = within(canvasElement);
+    try {
+      await mount(guestBooks('partial', { books: books.promise }));
+      await page.findByText(m.books_discovery_topics_preparing(), { exact: false });
+      books.resolve();
+      const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
+      const retry = await page.findByRole('button', { name: m.search_facet_retry() });
+      const title = within(within(sample).getAllByRole('heading', { level: 3 })[0]!).getByRole('link');
+      const top = () => title.getBoundingClientRect().top + canvasElement.ownerDocument.defaultView!.scrollY;
+      await canvasElement.ownerDocument.fonts.ready;
+      const before = top();
+      await expect(sample.getBoundingClientRect().bottom).toBeLessThanOrEqual(retry.getBoundingClientRect().top);
+      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      const shuffle = await page.findByRole('button', { name: m.books_discovery_shuffle() });
+      await waitFor(() => expect(shuffle).toHaveFocus());
+      await expect(title).toBeInTheDocument();
+      await expect(top()).toBeCloseTo(before, 0);
+    } finally {
+      books.resolve();
     }
   },
 };
