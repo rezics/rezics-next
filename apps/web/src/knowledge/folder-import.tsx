@@ -90,8 +90,15 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
   function dismiss() {
     setOpen(false);
     if (active) transfer?.pause();
-    else if (transfer) refresh();
-    else clear();
+    else {
+      clear();
+      if (transfer) {
+        setTransfer(undefined);
+        setStatus(undefined);
+        setProgress(0);
+        refresh();
+      }
+    }
   }
 
   async function inspect(files: FileList | null, archive: boolean) {
@@ -205,10 +212,10 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
             )}
             {source && !destination && (
               <>
-                <p>{m.knowledge_page_import_literal()}</p>
+                {!!source.notes.length && <p>{m.knowledge_page_import_literal()}</p>}
                 <FolderReview source={source} selected={selected} change={select} />
-                {oversized && <p role="alert">{m.knowledge_folder_large({ count: folderLimits.placements })}</p>}
-                <div className="flex flex-wrap gap-2">
+                <footer className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border bg-popover pt-2 shadow-[0_24px_0_var(--popover)]">
+                  {oversized && <p role="alert">{m.knowledge_folder_large({ count: folderLimits.placements })}</p>}
                   <Button
                     className={knowledgeControl}
                     disabled={loading || !steps.length || oversized}
@@ -219,7 +226,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                   <Button className={knowledgeControl} variant="ghost" onClick={clear}>
                     {m.notes_import_clear()}
                   </Button>
-                </div>
+                </footer>
               </>
             )}
             {loading && <p role="status">{m.knowledge_restore_preparing()}</p>}

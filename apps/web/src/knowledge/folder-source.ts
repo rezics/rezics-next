@@ -31,14 +31,15 @@ function relative(path: string, href: string) {
 // Build the index before eligibility and selection. Skipping a namesake must never disambiguate a link.
 function resolver(paths: string[]) {
   const byPath = new Map<string, string | null>();
-  const byName = new Map<string, string | null>();
+  const wikiPaths = new Map<string, string | null>();
   function index(map: Map<string, string | null>, key: string, path: string) {
     map.set(key, map.has(key) ? null : path);
   }
   for (const path of paths.filter((file) => markdown.test(file))) {
     for (const key of [path, stem(path)]) {
       index(byPath, key, path);
-      index(byName, leaf(key), path);
+      index(wikiPaths, leaf(key).toLowerCase(), path);
+      if (key.includes('/')) index(wikiPaths, key.toLowerCase(), path);
     }
   }
   return (path: string, raw: string, wiki: string | undefined, href: string): FolderLink => {
@@ -53,7 +54,7 @@ function resolver(paths: string[]) {
     if (!name || /[:?#\\\u0000-\u001f]/u.test(name) || name.startsWith('/')) return inert;
     const key = wiki && !name.startsWith('.') ? name : relative(path, name);
     if (!key) return inert;
-    const found = wiki && !name.includes('/') ? byName.get(key) : byPath.get(key);
+    const found = wiki && !name.startsWith('.') ? wikiPaths.get(key.toLowerCase()) : byPath.get(key);
     return found ? { raw, target: found } : { raw, ambiguous: found === null };
   };
 }
@@ -109,7 +110,9 @@ async function entries(files: File[], zip: boolean, signal: AbortSignal): Promis
   if (names.length > folderLimits.entries) throw new RangeError();
   const first = names[0]?.split('/')[0];
   const wrapper =
-    first && !first.startsWith('.') && names.every((name) => name.startsWith(first + '/')) ? first.length + 1 : 0;
+    first && first !== '__MACOSX' && !first.startsWith('.') && names.every((name) => name.startsWith(first + '/'))
+      ? first.length + 1
+      : 0;
   return names.map((name) => ({
     path: name.slice(wrapper),
     file: async () => new File([await archive.read(name, signal)], leaf(name)),
