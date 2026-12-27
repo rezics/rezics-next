@@ -60,6 +60,7 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
           <RelationEditor
             id={fixture.id}
             locale={locale}
+            {...(scenario === 'translators' && { initialSlot: fixture.slot, initialProperty: fixture.slot.property })}
             transport={fixture.transport}
             search={async (text) =>
               Object.entries(
@@ -236,6 +237,9 @@ export const Ready: Story = {
   play: async ({ canvasElement }) => {
     await draft(canvasElement);
   },
+};
+export const NamesakeTranslators: Story = {
+  args: { scenario: 'translators' },
 };
 async function penNameDraft(canvasElement: HTMLElement) {
   const view = within(await within(canvasElement).findByRole('region', { name: m.relation_title() }));
