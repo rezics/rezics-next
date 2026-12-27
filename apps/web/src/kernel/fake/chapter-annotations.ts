@@ -1,3 +1,4 @@
+import { checkStatementInput } from '@rezics/definitions/validate';
 import type { Candidate } from '../../subject/candidates';
 import type { RelationStatementInput } from '../../subject/relation-candidates';
 import type { FakeRoute } from '../fake-modules';
@@ -6,18 +7,20 @@ import {
   classicBookDefinitions,
   classicChapterRows,
   classicSubjectRead,
+  classicSummary,
   isClassicBookSubject,
 } from '../fixtures/classic-books';
 import { catalogueContributor } from './catalogue-actions';
+import { pageSubjectRead } from './classic-books';
 import { storyAccountId } from './identities';
 
 function visit() {
   return { proposals: new Map<string, { holder: string; entry: Candidate }>(), partial: false };
 }
 let current = visit();
-export function prepareChapterProposals() {
+export function prepareChapterProposals({ loseSecondReceipt = true } = {}) {
   const state = visit();
-  state.partial = true;
+  state.partial = loseSecondReceipt;
   current = state;
   return () => {
     if (current === state) current = visit();
@@ -62,7 +65,9 @@ const route: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
         ? classicChapterRows(id, false)
             .filter(({ chapter }) => chapter.id === target)
             .map(({ row }) => row)
-        : (classicSubjectRead(id, 'en').subject.statements[property] ?? []);
+        : property === 'rezics:hostedChapter'
+          ? ((await pageSubjectRead(id, 'en')).subject.statements[property] ?? [])
+          : (classicSubjectRead(id, 'en').subject.statements[property] ?? []);
     const selected = active.filter(matches).map((row) => candidate(row, true));
     const proposed = Array.from(state.proposals.values()).filter(
       ({ holder, entry }) => holder === id && matches(entry.statement),
@@ -79,6 +84,14 @@ const route: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const stored = state.proposals.get(key);
   if (stored) return { status: 201, candidate: stored.entry.id, revision: stored.entry.revision };
   const { statement } = (await request.json()) as { statement: RelationStatementInput };
+  if (statement.property.id === 'rezics:hostedChapter') {
+    const holderType = classicSummary(id).type;
+    if (
+      !release.types[holderType]?.properties.includes(statement.property.id) ||
+      checkStatementInput(statement, release, { holderType }).violations.length
+    )
+      return { status: 400, code: 'invalid_input' };
+  }
   const read = (part: RelationStatementInput['qualifiers'][number]) => ({
     property: { id: part.property.id, data_type: release.properties[part.property.id]!.datatype },
     value: part.value,
