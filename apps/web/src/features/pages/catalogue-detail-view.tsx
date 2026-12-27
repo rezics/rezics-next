@@ -14,6 +14,7 @@ import { gameRequirementsScope, readGameRequirementsWindow } from '../catalogue/
 import { GameReleaseRequirements, GameRequirementsEditions } from '../catalogue/game-requirements/section';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { currentSoftwareRelease, projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
+import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { SoftwareReleaseHistory } from '../catalogue/software-releases/view';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { SubjectGalleryTab } from '../catalogue/subject-gallery/view';
@@ -157,6 +158,7 @@ export function SubjectCatalogueDetail({
   return (
     <SoftwareReleaseHistory
       key={JSON.stringify([address.href, cursor, subject.context, page.requestedReader, digest])}
+      application={releaseFileScope(page, body, reader, 'application')}
       current={page.softwareCurrent}
       currentLabel={pickText(definitions.properties[currentSoftwareRelease]?.labels ?? {}, locale)}
       history={projectSoftwareReleaseHistory(window?.result?.body, {
