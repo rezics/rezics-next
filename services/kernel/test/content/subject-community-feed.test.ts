@@ -160,6 +160,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const inherited = await world.checked('POST', '/v1/threads', {
       ...opening,
       title: 'General Realm discussion',
+      body: fromPlainText('A discussion of the missing pages.'),
       placeId: realmId,
     });
     for (const contribution of [review, question, newer, inherited])
@@ -312,7 +313,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
       phrase: 'Direct question',
     } as const;
     expect(await search(noReplies)).toEqual([]);
-    expect(await search(noReplies, reader.bearer)).toMatchObject([{ kind: 'opening', threadId: question.thread.id }]);
+    expect(await search(noReplies, reader.bearer)).toMatchObject([{ kind: 'title', threadId: question.thread.id }]);
     expect(await search(currentText, reader.bearer)).toEqual([]);
 
     const scopedCard = async (place: string, threadId: string) => {
@@ -390,6 +391,25 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     expect(await search({ selection: { kind: 'question' }, phrase })).toEqual([]);
     expect(await board('General Realm')).toMatchObject([expectedReply]);
     expect(await board('Direct')).toEqual([]);
+
+    // Only the opening body can preserve a match across a later title change.
+    const suggestions = await search({ selection: { kind: 'all' }, phrase: 'discussion', includeOpenings: true });
+    expect(suggestions).toEqual([
+      {
+        kind: 'opening',
+        threadId: inherited.thread.id,
+        title: inherited.thread.title,
+        postId: inherited.thread.firstPost.id,
+        revisionId: inherited.thread.firstPost.revisionId,
+        excerpt: 'A discussion of the missing pages.',
+      },
+      {
+        kind: 'title',
+        threadId: discussion.thread.id,
+        title: discussion.thread.title,
+        excerpt: 'Direct discussion',
+      },
+    ]);
 
     await world.checked('PUT', config, { revision, sourceRealmIds: [], officialRealmId: realmId }, 200);
     await world.checked('GET', `${feed}?limit=3&cursor=${cursor}`, undefined, 400);

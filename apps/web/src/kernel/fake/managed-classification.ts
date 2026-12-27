@@ -4,14 +4,10 @@ import type {
   ManagedDiscussionSearchInput,
   SelectionSearchPage,
 } from '@rezics/client';
-import {
-  documentTextOutsideSpoilers,
-  documentTextWithoutSpoilers,
-  normalizeReplyText,
-  visibleTextExcerpt,
-} from '@rezics/document';
+import { documentTextWithoutSpoilers, normalizeReplyText } from '@rezics/document';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
+import { exampleDiscussionHit } from './discussion-selection';
 import { storyAccountId } from './identities';
 import { linkedModel, translationConcept } from './realm-discovery';
 import {
@@ -319,20 +315,8 @@ async function search(request: Request) {
     const { post, title } = candidates[index]!;
     const opening = post.parentId === null;
     if (opening && !includeOpenings) continue;
-    let excerpt = opening && title ? visibleTextExcerpt(title, term) : undefined;
-    for (const run of documentTextOutsideSpoilers(post.body)) {
-      if (excerpt) break;
-      excerpt = visibleTextExcerpt(run, term);
-    }
-    if (excerpt)
-      matches.push({
-        threadId: post.threadId,
-        title,
-        postId: post.id,
-        revisionId: post.revisionId,
-        kind: opening ? 'opening' : 'reply',
-        excerpt,
-      });
+    const hit = exampleDiscussionHit({ id: post.threadId, title }, post, opening, term);
+    if (hit) matches.push(hit);
   }
   const nextCursor = index < candidates.length ? `${position ?? ''}-${index}` : page.nextCursor;
   return { status: 200, matches, coverage: page.coverage, nextCursor };

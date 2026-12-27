@@ -52,8 +52,12 @@ sort on return. A linked Subject directory uses its explicit Subject. A standard
 the chosen publication place. A result there can belong to another Subject.
 
 Continue through sparse windows. A failed or incomplete read cannot establish that the question
-is new. Open a result in a new tab to inspect the exact Post with the original list return. The
-editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
+is new. For a title match, **Open thread** shows the current discussion in a new tab with the
+original list return. The title may have changed since the search. Matches in an opening body
+or reply also offer **Open matched version** for the exact Post revision. When the title and
+opening body both match, the result shows the body excerpt.
+
+The editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
 Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
 
 An unfiltered public Board also offers a local comparison of the title and selected Subjects.

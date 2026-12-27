@@ -1278,12 +1278,18 @@ async function mountModelFilter() {
   return { browser, link, draft, directory, ready, model, returnTo, dispose, m };
 }
 
-test('a writer can inspect an earlier answer in the original selection without changing the draft', async () => {
+test('a writer can inspect a current title or an exact reply without changing the draft', async () => {
   const transport = await import('../src/community/realm-community/managed-reply-search');
   const { browser, link, model, returnTo, dispose, m } = await mountModelFilter();
   const phrase = 'decoder_42%';
   const title = 'A translation problem';
   const body = 'Private details about this translation.';
+  const titleHit = {
+    kind: 'title' as const,
+    threadId: id(120),
+    title: 'How do I fix decoder_42%?',
+    excerpt: 'How do I fix decoder_42%?',
+  };
   const hit = {
     threadId: id(117),
     postId: id(118),
@@ -1294,7 +1300,7 @@ test('a writer can inspect an earlier answer in the original selection without c
   };
   const search = spyOn(transport, 'searchManagedDiscussions').mockResolvedValue({
     state: 'ready',
-    page: { coverage: 'current', matches: [hit], nextCursor: null },
+    page: { coverage: 'current', matches: [titleHit, hit], nextCursor: null },
   });
   try {
     await browser.render();
@@ -1317,7 +1323,7 @@ test('a writer can inspect an earlier answer in the original selection without c
     const button = (label: string) =>
       [...panel.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
     await act(async () => browser.user.click(button(m.search_submit())));
-    const destination = () => panel.querySelector<HTMLAnchorElement>(`a[href*="${hit.postId}"]`);
+    const destination = () => panel.querySelector<HTMLAnchorElement>(`a[href*="post=${hit.postId}"]`);
     await browser.settle(() => !!destination());
     expect(search).toHaveBeenCalledTimes(1);
     expect(search.mock.calls[0]![0].data).toEqual({
@@ -1329,11 +1335,21 @@ test('a writer can inspect an earlier answer in the original selection without c
       viewerId: ownerA.subject,
       phrase,
     });
-    const result = new URL(destination()!.href);
-    expect(destination()!.target).toBe('_blank');
+    const current = panel.querySelector<HTMLAnchorElement>(`a[href^="/en/threads/${titleHit.threadId}"]`)!;
+    expect(current.target).toBe('_blank');
+    expect(current.closest('li')!.querySelectorAll('a')).toHaveLength(1);
+    expect(Object.fromEntries(new URL(current.href).searchParams)).toEqual({ placeReturn: returnTo });
+    expect(current.hash).toBe('');
+
+    const reply = destination()!;
+    const result = new URL(reply.href);
+    expect(reply.target).toBe('_blank');
     expect(result.searchParams.get('post')).toBe(hit.postId);
     expect(result.searchParams.get('placeReturn')).toBe(returnTo);
     expect(result.href).not.toContain('decoder_42');
+    const version = reply.closest('li')!.querySelector<HTMLAnchorElement>('a[href*="/revisions/"]')!;
+    expect(version.getAttribute('href')).toBe(`/en/posts/${hit.postId}/revisions/${hit.revisionId}`);
+    expect(version.target).toBe('_blank');
     await act(async () => browser.user.click(button(m.thread_related_continue())));
     expect(browser.window.document.activeElement).toBe(browser.title());
     expect(browser.editor()!.textContent).toBe(body);

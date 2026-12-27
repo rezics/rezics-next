@@ -125,38 +125,54 @@ export function ReplySearchResults({
           onDragStartCapture={guard}
         >
           {page.result.matches.map((hit: ReplyHit | SelectionHit, index) => {
-            const { postId, revisionId, excerpt } = hit;
+            const { excerpt } = hit;
             const selected = 'threadId' in hit ? hit : undefined;
-            const target = selected ? { id: selected.threadId, title: selected.title } : thread;
+            const documentHit = 'postId' in hit ? hit : undefined;
+            const titleHit = selected?.kind === 'title';
+            const target = selected
+              ? { id: selected.threadId, ...(titleHit ? {} : { title: selected.title }) }
+              : thread;
             if (!target) return null;
             const origin = typeof subjectReturn === 'function' ? selected && subjectReturn(selected) : subjectReturn;
             const description = id + '-match-' + index;
-            const href = threadLocation(locale, target, undefined, postId, undefined, placeReturn, pollReturn, origin);
+            const href = threadLocation(
+              locale,
+              target,
+              undefined,
+              documentHit?.postId,
+              undefined,
+              placeReturn,
+              pollReturn,
+              origin,
+            );
             return (
-              <li key={postId} className="min-w-0 py-2">
-                {selected && selected.title !== excerpt && (
+              <li key={documentHit?.postId ?? target.id} className="min-w-0 py-2">
+                {titleHit && <p className="text-sm text-muted-foreground">{m.thread_title_label()}</p>}
+                {selected && !titleHit && selected.title !== excerpt && (
                   <p dir="auto" className="text-base font-semibold wrap-anywhere">
                     {selected.title || m.threads_untitled()}
                   </p>
                 )}
-                <p id={description} dir="auto" className="whitespace-pre-wrap wrap-anywhere">
+                <p
+                  id={description}
+                  dir="auto"
+                  className={titleHit ? 'text-base font-semibold wrap-anywhere' : 'whitespace-pre-wrap wrap-anywhere'}
+                >
                   {excerpt}
                 </p>
                 <div className="flex min-w-0 flex-wrap gap-x-4">
                   <a {...external} href={href} aria-describedby={description}>
-                    {selected?.kind === 'opening' ? m.board_feed_open_thread() : m.gapreplysearch_open()}
+                    {selected && selected.kind !== 'reply' ? m.board_feed_open_thread() : m.gapreplysearch_open()}
                     <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="sr-only">{m.catalogue_context_new_tab()}</span>
                   </a>
-                  <a
-                    {...external}
-                    href={exactRevisionHref({ postId, revisionId }, locale)}
-                    aria-describedby={description}
-                  >
-                    {m.gapreplysearch_revision()}
-                    <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="sr-only">{m.catalogue_context_new_tab()}</span>
-                  </a>
+                  {documentHit && (
+                    <a {...external} href={exactRevisionHref(documentHit, locale)} aria-describedby={description}>
+                      {m.gapreplysearch_revision()}
+                      <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span className="sr-only">{m.catalogue_context_new_tab()}</span>
+                    </a>
+                  )}
                 </div>
               </li>
             );

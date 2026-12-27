@@ -18,20 +18,27 @@ export const ManagedDiscussionSearch = t.Object(
   closed,
 );
 
+const match = {
+  threadId: id,
+  excerpt: t.String({ minLength: 1, maxLength: 640 }),
+};
+
 export const SelectionSearchResponse = t.Object(
   {
     matches: t.Array(
-      t.Object(
-        {
-          threadId: id,
-          title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-          postId: id,
-          revisionId: id,
-          excerpt: t.String({ minLength: 1, maxLength: 640 }),
-          kind: t.Union([t.Literal('opening'), t.Literal('reply')]),
-        },
-        closed,
-      ),
+      t.Union([
+        t.Object({ ...match, kind: t.Literal('title'), title: t.String({ minLength: 1, maxLength: 1024 }) }, closed),
+        t.Object(
+          {
+            ...match,
+            kind: t.Union([t.Literal('opening'), t.Literal('reply')]),
+            title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+            postId: id,
+            revisionId: id,
+          },
+          closed,
+        ),
+      ]),
       { maxItems: 12 },
     ),
     coverage: t.Union([t.Literal('current'), t.Literal('incomplete')]),
