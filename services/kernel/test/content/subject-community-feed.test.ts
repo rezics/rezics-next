@@ -321,3 +321,90 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     await world.close();
   }
 }, 120_000);
+
+test('active Board and direct Subject pages keep an unseen discussion through a draft and a denied publication', async () => {
+  const world = await realmBoardWorld();
+  try {
+    const reader = await world.person();
+    const subjectId = await world.subject('schema:Book');
+    const placeId = world.realm.realmId as string;
+    const content = { licence: 'MIT', body: fromPlainText('Reading notes') };
+    async function publish(title: string) {
+      const { thread } = await world.checked('POST', '/v1/threads', {
+        ...content,
+        title,
+        placeId,
+        subjectId,
+        visibility: 'published',
+      });
+      await project(world.db.pool, thread.firstPost.id);
+      return thread.id as string;
+    }
+    const older = await publish('First edition');
+    const replyPath = '/v1/threads/' + older + '/posts';
+    const { post: prior } = await world.checked('POST', replyPath, content);
+    await project(world.db.pool, prior.id, replyEvent);
+    const newer = await publish('Second edition');
+    const paths = [
+      '/v1/publication-places/' + placeId + '/threads?kind=discussion&sort=recent&limit=1',
+      '/v1/subjects/' + subjectId + '/community?kind=discussion&sort=active&limit=1',
+    ];
+    const get = async (path: string, bearer = reader.bearer) => {
+      const page = await world.checked('GET', path, undefined, 200, { bearer });
+      const rows = page.threads ?? page.entries;
+      return { rows, id: rows[0]?.thread?.id ?? rows[0]?.id, next: page.next as string | null };
+    };
+    const continuations: string[] = [];
+    for (const path of paths) {
+      const first = await get(path);
+      expect(first.id).toBe(newer);
+      expect(first.next).toBeString();
+      continuations.push(path + '&cursor=' + encodeURIComponent(first.next!));
+    }
+
+    const { post: draft } = await world.checked('POST', replyPath, { ...content, visibility: 'draft' });
+    await project(world.db.pool, draft.id, replyEvent);
+    async function revise(revisionId: string, visibility: 'draft' | 'published') {
+      const { post } = await world.checked(
+        'POST',
+        '/v1/posts/' + draft.id + '/revisions',
+        {
+          licence: 'MIT',
+          body: fromPlainText('A follow-up ' + visibility),
+          visibility,
+        },
+        200,
+        { headers: { 'if-match': JSON.stringify(revisionId) } },
+      );
+      await project(world.db.pool, draft.id, 'com.rezics.content.revision.created.v1');
+      return post;
+    }
+    const edited = await revise(draft.revisionId, 'draft');
+    const expected = [{ activity: { latestReply: { postId: prior.id } } }];
+    for (const continuation of continuations) {
+      const page = await get(continuation);
+      expect(page.id).toBe(older);
+      expect(page.rows).toMatchObject(expected);
+      expect(page.next).toBeNull();
+    }
+
+    // Publication now moves the raw key across both saved seeks, but the
+    // reader still sees the older reply. One bounded rewind crosses the gap.
+    await revise(edited.revisionId, 'published');
+    await seedResourceDenial(world.db.admin, routeOf(draft.id)!, draft.id, reader.accountId, ['post:read']);
+    for (const [index, path] of paths.entries()) {
+      const owner = await get(path, world.owner.bearer);
+      expect(owner.rows).toMatchObject([{ activity: { latestReply: { postId: draft.id } } }]);
+      const displaced = await get(continuations[index]!);
+      expect(displaced.rows).toEqual([]);
+      expect(displaced.next).toBeString();
+      const last = await get(path + '&cursor=' + encodeURIComponent(displaced.next!));
+      expect(last.id).toBe(older);
+      expect(last.rows).toMatchObject(expected);
+      expect(JSON.stringify(last.rows)).not.toContain(draft.id);
+      expect(last.next).toBeNull();
+    }
+  } finally {
+    await world.close();
+  }
+}, 120_000);

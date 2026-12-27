@@ -339,10 +339,19 @@ async function readClassificationWindow(
     through = { through_time: position.after[2], through_id: position.after[3] };
     previousLink = position.after[4];
     if (position.after.length === 8) {
-      const [, , , , , threadId, postId, at] = position.after;
-      if (typeof threadId !== 'string' || typeof postId !== 'string' || typeof at !== 'string' || !TIMESTAMP.test(at))
+      const [, , , , , threadId, postId, marker] = position.after;
+      const [at, source, extra] = typeof marker === 'string' ? marker.split('/') : [];
+      if (
+        typeof threadId !== 'string' ||
+        typeof postId !== 'string' ||
+        !at ||
+        !TIMESTAMP.test(at) ||
+        !source ||
+        !/^\d{1,10}\.\d{1,19}$/.test(source) ||
+        extra !== undefined
+      )
         throw new ProblemError('invalid_cursor');
-      resume = { threadId, postId, at };
+      resume = { threadId, postId, at, source };
     }
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
@@ -502,7 +511,9 @@ async function readClassificationWindow(
               through.through_time,
               through.through_id,
               linkedState?.token ?? '',
-              ...(continuation ? [continuation.threadId, continuation.postId, continuation.at] : []),
+              ...(continuation
+                ? [continuation.threadId, continuation.postId, continuation.at + '/' + continuation.source]
+                : []),
             ],
           },
           now,

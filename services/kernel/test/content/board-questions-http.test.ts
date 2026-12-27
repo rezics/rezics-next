@@ -144,6 +144,10 @@ test('the configured publication place lists and searches public question states
     if (!first.next) throw new Error('The filtered search omitted its continuation');
     const second = await read('threads', { ...search, cursor: first.next });
     expect(ids(second.threads)).toEqual([alternative.id]);
+    // Retained public content is still a reply. Activity carries no author identity.
+    expect(second.threads).toMatchObject([
+      { id: alternative.id, activity: { replyStatus: 'unaccepted', latestReply: { postId: retainedReply.id } } },
+    ]);
     expect(second.questions).toEqual([{ threadId: alternative.id, status: 'unaccepted' }]);
     expect(second.next).toBeNull();
     await request(active, path('threads', { ...search, questionStatus: 'answered', cursor: first.next }), 400);

@@ -748,6 +748,7 @@ type ThreadIndexEventFields = Readonly<{
   threadPublishedAt?: string;
   question?: true;
   previousSubjectIds?: readonly string[];
+  draftReply?: true;
 }>;
 
 function eventActivityAt(time: AuthoritativeTime): string {
@@ -767,7 +768,7 @@ function result<Noun extends keyof typeof CREATED_EVENT>(
   firstPublication = false,
 ) {
   // Publication events key the author index, watches and erasure. The command retains the executor.
-  const { previousSubjectIds: _previous, ...publicationIndex } = index;
+  const { previousSubjectIds: _previous, draftReply: _draftReply, ...publicationIndex } = index;
   return {
     value,
     events: [
@@ -1335,6 +1336,7 @@ export async function createPost(
           kind: container.current.thread.kind,
           subjectIds: storedSubjectIds(firstPost.subject_ids),
           activityAt: eventActivityAt(command.time),
+          ...(visibility === 'draft' ? { draftReply: true as const } : {}),
           ...(root.published_at ? { threadPublishedAt: root.published_at } : {}),
           ...(root.question ? { question: true } : {}),
         },
@@ -1756,6 +1758,7 @@ async function writePostRevision(
               : {}),
           ...(container.current.thread.question ? { question: true } : {}),
           ...(isFirstPost ? { previousSubjectIds } : {}),
+          ...(!isFirstPost && visibility === 'draft' ? { draftReply: true as const } : {}),
         },
         firstPublication,
       );

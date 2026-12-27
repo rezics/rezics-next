@@ -10,7 +10,11 @@ import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import window from './discussion-reply-window.sql';
 
 export type ReplyKey = { postId: string; at: string };
-export type ReplyResume = ReplyKey & { threadId: string };
+export type ReplyResume = ReplyKey & { threadId: string; source: string };
+
+export function replySource(home: { epoch: number; position: bigint }) {
+  return `${home.epoch}.${home.position}`;
+}
 export type ReplyEvidence = { latestReply?: ReplyKey; resume?: ReplyResume };
 
 export function discussionActivity(replies: ReplyEvidence, accepted: boolean): DiscussionActivity {
@@ -28,6 +32,7 @@ export async function visibleReplies(
   context: ReadContext,
   ids: readonly string[],
   resume?: ReplyResume,
+  openings?: ReadonlyMap<string, { source: string }>,
 ) {
   const result = new Map<string, ReplyEvidence>();
   for (let offset = 0; offset < ids.length; offset += 12) {
@@ -46,6 +51,12 @@ export async function visibleReplies(
         return { homes, rows };
       });
     const { rows, homes } = await select();
+    const source = (id: string) => replySource(homes.get(partitionOf(routeOf(id)!))!);
+    // A skipped prefix proves absence only at the Thread home that admitted it.
+    if (resume && (!batch.includes(resume.threadId) || source(resume.threadId) !== resume.source))
+      throw new ProblemError('invalid_cursor');
+    if (openings && batch.some((id) => openings.has(id) && openings.get(id)!.source !== source(id)))
+      throw new ProblemError('dependency_unavailable');
     const groups = Map.groupBy(rows, (row) => row.thread_id);
     const targets = batch.flatMap((threadId) =>
       (groups.get(threadId) ?? []).slice(0, size).map(({ post_id: postId }) => ({ threadId, postId })),
@@ -60,7 +71,10 @@ export async function visibleReplies(
     const current = await select();
     if (
       JSON.stringify(rows) !== JSON.stringify(current.rows) ||
-      [...homes].some(([key, home]) => current.homes.get(key)?.epoch !== home.epoch)
+      [...homes].some(
+        ([key, home]) =>
+          current.homes.get(key)?.epoch !== home.epoch || current.homes.get(key)?.position !== home.position,
+      )
     )
       throw new ProblemError('dependency_unavailable');
     for (const threadId of batch) {
@@ -72,7 +86,7 @@ export async function visibleReplies(
         latest
           ? { latestReply: { postId: latest.post_id, at: latest.at! } }
           : last && replies.length > size
-            ? { resume: { threadId, postId: last.post_id, at: last.at! } }
+            ? { resume: { threadId, postId: last.post_id, at: last.at!, source: source(threadId) } }
             : {},
       );
     }
