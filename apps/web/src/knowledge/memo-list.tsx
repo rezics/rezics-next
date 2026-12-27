@@ -97,6 +97,11 @@ type ListProps = {
   disabled?: boolean;
   revision?: number;
   selected?: ReadonlySet<string>;
+  picker?: {
+    controls: (rows: MemoSummary[]) => ReactNode;
+    disabled: (memoId: string) => boolean;
+    excluded?: string | undefined;
+  };
   openId?: string | undefined;
   initial?: MemoPosition;
   remember?: (position: MemoPosition) => void;
@@ -115,6 +120,7 @@ export function MemoRows({
   disabled,
   revision = 0,
   selected,
+  picker,
   openId,
   initial,
   remember,
@@ -139,7 +145,7 @@ export function MemoRows({
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const { q, tag, pinned } = address.filters;
-  const scan = timeline && !journal && filtering && !!(q || (tag && pinned));
+  const scan = (timeline || !!picker) && !journal && filtering && !!(q || (tag && pinned));
   const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
   const position = active?.position ?? address;
   const result = active?.result;
@@ -151,8 +157,9 @@ export function MemoRows({
   useLayoutEffect(() => {
     // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
     const target = heading.current;
-    if (timeline && page && target && document.activeElement === target) target.scrollIntoView({ block: 'start' });
-  }, [page, timeline]);
+    if ((timeline || picker) && page && target && document.activeElement === target)
+      target.scrollIntoView({ block: 'start' });
+  }, [page, timeline, picker]);
   const title = week
     ? m.notes_week_choose()
     : kind === 'history'
@@ -273,7 +280,7 @@ export function MemoRows({
           filters={address.filters}
           embedded={!toggle}
           revision={revision + reload}
-          tagReader={timeline && !journal ? operations : undefined}
+          tagReader={(timeline || picker) && !journal ? operations : undefined}
           current={operations.current}
           apply={(filters) => {
             if (!journal && !week) {
@@ -361,6 +368,7 @@ export function MemoRows({
               {emptyMessage(page)}
             </p>
           )}
+          {picker?.controls(page.items.filter((row): row is MemoSummary => 'memoId' in row))}
           <ul className="divide-y divide-border/80 border-y border-border">
             {page.items.map((item) => {
               const saved = 'memoId' in item ? item : undefined;
@@ -432,13 +440,15 @@ export function MemoRows({
                     <button
                       type="button"
                       onClick={() => select(item)}
-                      disabled={disabled}
+                      disabled={disabled || picker?.disabled(key)}
                       aria-current={openId === key ? 'true' : undefined}
                       aria-pressed={selected ? selected.has(key) : undefined}
                       className="group flex min-h-12 w-full scroll-mt-24 cursor-pointer items-center gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default aria-current:bg-muted aria-pressed:bg-muted"
                     >
                       {content}
-                      {selected ? (
+                      {picker?.excluded === key ? (
+                        <span className="text-xs text-muted-foreground">{m.notes_batch_open()}</span>
+                      ) : selected ? (
                         selected.has(key) ? (
                           <Check className="size-5 shrink-0" aria-hidden />
                         ) : (
@@ -454,7 +464,7 @@ export function MemoRows({
                   ) : (
                     <div className="py-3">{content}</div>
                   )}
-                  {scan && q && saved && canRead && (
+                  {!picker && scan && q && saved && canRead && (
                     <MemoMatch
                       row={saved}
                       query={q}
