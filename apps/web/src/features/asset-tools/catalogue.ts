@@ -1,5 +1,6 @@
 import { Box, Images, Sparkles, AudioLines } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import type { SpriteReference } from './image/sheet';
 
 export const tools = {
   model: { label: m.asset_tool_model, icon: Box, extensions: ['glb', 'gltf', 'obj', 'stl', 'ply'] },
@@ -14,8 +15,9 @@ export const tools = {
 export type Tool = keyof typeof tools;
 export const toolNames = Object.keys(tools) as Tool[];
 
-/** Display-only evidence from the version that opened A. Never a tool setting or a file identity. */
-export type PreviewReference = {
+/** Public facts from the record that opened A. Never a file identity. */
+export type PreviewReference = ModelReference | SpriteReference;
+export type ModelReference = {
   tool: 'model';
   versionLabel: { text: string; lang?: string | undefined };
   version: string;

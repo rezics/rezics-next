@@ -28,7 +28,10 @@ type Choice = {
   lease: CandidateSessionLease;
 };
 
-export function sameOpeningEstimate(source: OpeningEstimate, current: OpeningContentsResult) {
+export function sameOpeningEstimate(
+  source: Pick<OpeningEstimate, 'release' | 'sourceRevisionId' | 'estimates'>,
+  current: OpeningContentsResult,
+) {
   if (
     !current ||
     !('release' in current) ||

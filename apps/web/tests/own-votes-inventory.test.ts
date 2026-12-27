@@ -142,6 +142,12 @@ test('the real own-votes consumer loads in the Web module runner without Content
   expect(rowSchema.properties.own).toBe(leaf.RatingVoteResponseSchema);
   const vote = entry('b1b1b1b1-b1b1-41b1-81b1-b1b1b1b1b1b1', accountId);
   expect(Value.Check(pageSchema, page([vote]))).toBe(true);
+  const scoped = page([
+    { ...vote, realmTitle: 'Translator circle', question: { ...vote.question, realmId: terminalId } },
+  ]);
+  expect(Value.Check(pageSchema, scoped)).toBe(true);
+  expect(decodeOwnVotesPage(scoped)).toEqual(scoped);
+  expect(decodeOwnVotesPage(page([{ ...vote, realmTitle: 'Unbound title' }]))).toBeNull();
   expect(Value.Check(pageSchema, page(Array(21).fill(vote)))).toBe(false);
   expect(Value.Check(schemas.OwnVoteActionsSchema, { ...vote.actions, unexpected: true })).toBe(false);
   expect(Value.Check(leaf.RatingQuestionResponseSchema, { ...vote.question, revision: 0 })).toBe(false);

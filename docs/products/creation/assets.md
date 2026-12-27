@@ -74,6 +74,16 @@ returns you to the item and releases both files.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
+For a sprite sheet, compare **Record** with **Local file** in A. Check the grid lines
+for gaps or margins, even if the dimensions agree. A 128 × 64 px file under a 192 × 96 px
+record gives 32 px cells on a tightly packed 4 × 2 grid. The record suggests 48 px.
+
+**Cells to loop** starts at all eight. With an evenly divided sheet that fits the reported
+size and grid, a six-frame record offers **Use first 6**. Play starts at the top left
+after you set the length and moves right across each row.
+You can enter any length from one to the number of cells. Changing the grid resets the
+loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
+
 From a model version, open your own GLB or glTF in A and scroll below the controls.
 When the version label and a single exact count are available, **Recorded triangles**
 shows both. **Local scene triangles** gives the count for the file you chose.

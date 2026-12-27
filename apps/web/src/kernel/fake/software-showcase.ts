@@ -65,6 +65,30 @@ const winterNotes = new Map([
   [fieldnotesCurrent, 'Desktop release for offline field journals.'],
   [fieldnotesPreview, 'Preview of the map editor for notebook authors.'],
 ]);
+export const fieldnotesPatch = { ...fieldnotesCurrent, id: id(401), version: '2.4.1', date: '2026-11-20' };
+const patchLinux = { ...fieldnotesFile, id: id(402), label: 'setup.zip' };
+const patchMac = { ...patchLinux, id: id(403) };
+const previewMac = { ...patchLinux, id: id(404) };
+export const previewLinux = { ...patchLinux, id: id(405) };
+const patchSource = { ...archive, id: id(406), label: 'source.tar.gz' };
+const previewSource = { ...patchSource, id: id(407) };
+const archives = Array.from({ length: 12 }, (_, number) => ({
+  ...patchSource,
+  id: id(420 + number),
+  label: 'Maps · ' + (number + 1) + '.zip',
+}));
+const buildsByRelease = new Map([
+  [fieldnotesPatch, [patchLinux, patchMac, patchSource]],
+  [fieldnotesPreview, [previewMac, previewLinux, previewSource]],
+]);
+const pairFiles = [...buildsByRelease.values()].flat().concat(archives);
+const pairDescriptions: Record<string, Record<string, string>> = {
+  [patchLinux.id]: { und: 'Linux x64 · glibc 2.34+' },
+  [patchMac.id]: { en: 'Apple silicon · macOS 13+' },
+  [previewLinux.id]: { und: 'Linux x64 · glibc 2.36+' },
+  [previewMac.id]: { en: 'Apple silicon · macOS 14+' },
+  [patchSource.id]: { en: 'Source for 2.4.1' },
+};
 const builds = Array.from({ length: 12 }, (_, index) => ({
   id: id(81 + index),
   label: 'Fieldnotes · ' + ['Horizon', 'Solstice', 'Snowfall', 'Footpath'][Math.floor(index / 3)],
@@ -125,7 +149,7 @@ const creditTargets = [walkthrough, fieldnotesDeveloper, ...maintainers, writer,
 type Item = typeof fieldnotes | typeof fieldnotesCurrent | (typeof creditTargets)[number];
 
 const creditSummaries = new Map(
-  [...creditTargets, ...releaseTargets].map(({ id, type, label }) => [
+  [...creditTargets, ...releaseTargets, ...pairFiles].map(({ id, type, label }) => [
     id,
     {
       id,
@@ -172,8 +196,14 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const base = 'https://fieldnotes.example';
   const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
   const build = release ? [fieldnotesPreview, ...builds].indexOf(release) : -1;
-  const winterDescription = winterHistory && release ? winterNotes.get(release) : undefined;
-  const serial = build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50;
+  const winterDescription =
+    release === fieldnotesPatch
+      ? 'Fixes for the winter map.'
+      : winterHistory && release
+        ? winterNotes.get(release)
+        : undefined;
+  const serial =
+    release === fieldnotesPatch ? 410 : build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50;
   const statements = rich
     ? [
         assertion(20, 'schema:image', fieldnotesIcon),
@@ -242,6 +272,39 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       : [];
   if (target === walkthrough)
     statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
+  if (pairMode && release && buildsByRelease.has(release)) {
+    const files = buildsByRelease.get(release)!;
+    const index = release === fieldnotesPatch ? 500 : 520;
+    const list = pagedFiles && release === fieldnotesPreview ? [...archives, ...files] : files;
+    list.forEach((file, i) => {
+      if (file !== previewLinux || !fileActivity.withdrawn)
+        statements.push(
+          assertion(index + i, 'rezics:hasFile', file.id, { source: releaseSource + '/files/' + file.id }),
+        );
+    });
+    statements.push(
+      assertion(index + 16, 'rezics:distributedOn', fieldnotesPlatform.id, { source: releaseSource + '/store' }),
+    );
+  }
+  if (target === patchLinux || target === previewLinux || target === patchMac || target === previewMac) {
+    const index = 550 + 5 * pairFiles.indexOf(target);
+    const source = base + '/assets/' + target.id;
+    statements.push(
+      assertion(index, 'schema:encodingFormat', 'application/zip', { source }),
+      assertion(index + 1, 'wdt:P3575', { amount: '+' + (12582912 + index), unit: byte }, { source }),
+      assertion(index + 2, 'wdt:P4092', String(index).padStart(4, 'a').repeat(16), {
+        source: source + '/checksums',
+        qualifiers: [snak('rezics:hashAlgorithm', 'SHA-256')],
+      }),
+    );
+    if (target === previewLinux)
+      statements.push(
+        assertion(index + 3, 'schema:contentUrl', source + '/setup.zip', {
+          source: source + '/mirror',
+          qualifiers: [snak('wdt:P3575', { amount: '+12583812', unit: byte })],
+        }),
+      );
+  }
   if (target === fieldnotesFile || target === mac) {
     const linux = target === fieldnotesFile;
     const source = base + (linux ? '/builds/linux' : '/builds/macos');
@@ -343,7 +406,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
               : build >= 0 && release
                 ? { en: release.version + ' · Preview of the offline notebook editor.' }
                 : fileChoices || target === paperClock
-                  ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
+                  ? (saved?.descriptions ?? pairDescriptions[target.id] ?? fileDescriptions[target.id] ?? {})
                   : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
@@ -389,7 +452,15 @@ function subjectRead(target: Item, locale: string): SubjectRead {
 }
 
 const products = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
-const items: Item[] = [...products, ...creditTargets, ...releaseTargets, fieldnotesPreview, ...builds];
+const items: Item[] = [
+  ...products,
+  ...creditTargets,
+  ...releaseTargets,
+  ...pairFiles,
+  fieldnotesPatch,
+  fieldnotesPreview,
+  ...builds,
+];
 const historyRows = (targets: (typeof fieldnotesCurrent)[]) =>
   targets.map((target): SubjectLinksResponse['links'][number] => {
     const release = subjectRead(target, 'en');
@@ -425,7 +496,9 @@ const history = (target: Item, cursor?: string) => {
     target.id !== fieldnotes.id
       ? []
       : winterHistory
-        ? [...winterNotes.keys()]
+        ? pairMode
+          ? [fieldnotesCurrent, fieldnotesPatch, fieldnotesPreview]
+          : [...winterNotes.keys()]
         : [...(pagedHistory ? [...builds, fieldnotesPreview] : []), fieldnotesCurrent, olderRelease].filter(
             (entry) => currentMode !== 'withheld' || entry !== fieldnotesCurrent,
           );
@@ -565,6 +638,7 @@ export function softwareShowcasePage(
 
 let pagedHistory = false;
 let winterHistory = false;
+let pairMode = false;
 let fileChoices = false;
 let pagedFiles = false;
 let paperClockTerms: 'allowed' | 'denied' | undefined;
@@ -585,6 +659,7 @@ export function prepareSoftwareShowcase(
     longAbout?: boolean;
     pagedHistory?: boolean;
     winterHistory?: boolean;
+    pairMode?: boolean;
     fileChoices?: boolean;
     pagedFiles?: boolean;
     paperClockTerms?: 'allowed' | 'denied' | undefined;
@@ -593,7 +668,8 @@ export function prepareSoftwareShowcase(
   } = {},
 ) {
   pagedHistory = !!settings.pagedHistory;
-  winterHistory = !!settings.winterHistory;
+  pairMode = !!settings.pairMode;
+  winterHistory = !!settings.winterHistory || pairMode;
   fileChoices = !!settings.fileChoices;
   pagedFiles = !!settings.pagedFiles;
   paperClockTerms = settings.paperClockTerms;
@@ -610,6 +686,7 @@ export function prepareSoftwareShowcase(
     failArtwork = false;
     pagedHistory = false;
     winterHistory = false;
+    pairMode = false;
     fileChoices = false;
     pagedFiles = false;
     paperClockTerms = undefined;
@@ -667,21 +744,28 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/([^/]+)\/relations$/,
     story: ({ request, match }) => {
       const property = 'rezics:hasFile';
-      if (match?.[1] !== fieldnotesCurrent.id || new URL(request.url).searchParams.get('property') !== property) return;
+      const release =
+        pairMode && match?.[1] === fieldnotesPatch.id
+          ? fieldnotesPatch
+          : pairMode && match?.[1] === fieldnotesPreview.id
+            ? fieldnotesPreview
+            : fieldnotesCurrent;
+      if (match?.[1] !== release.id || new URL(request.url).searchParams.get('property') !== property) return;
+      const paging = pagedFiles && (!pairMode || release === fieldnotesPreview);
       fileActivity.lists++;
       const cursor = new URL(request.url).searchParams.get('cursor');
-      if (pagedFiles && cursor !== null && cursor !== fileCursor) return { status: 409, code: 'conflict' };
-      const first = pagedFiles && !cursor;
+      if (cursor !== null && (!paging || cursor !== fileCursor)) return { status: 409, code: 'conflict' };
+      const first = paging && !cursor;
       if (fileActivity.failNext) {
         fileActivity.failNext = false;
         return { status: 503, code: 'dependency_unavailable' };
       }
-      const relations = subjectRead(fieldnotesCurrent, 'en').subject.statements[property]!.flatMap((statement) => {
-        const file = winterFiles.find(
+      const relations = subjectRead(release, 'en').subject.statements[property]!.flatMap((statement) => {
+        const file = (pairMode && release !== fieldnotesCurrent ? pairFiles : winterFiles).find(
           (item) => statement.value.type === 'value' && statement.value.content === item.id,
         );
         if (!file || (file === mac && fileActivity.withdrawn)) return [];
-        if (pagedFiles && first !== (file === archive)) return [];
+        if (paging && first !== (pairMode ? archives.includes(file) : file === archive)) return [];
         const read = subjectRead(file, 'en');
         const description = pickText(read.subject.descriptions, 'en');
         return [
@@ -702,7 +786,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         relations,
         next: first ? fileCursor : null,
-        count: { value: relations.length, exact: !pagedFiles },
+        count: { value: relations.length, exact: !paging },
       };
     },
   },
@@ -728,9 +812,10 @@ export const routes: FakeRoute[] = [
       };
       const software = items.find(({ id }) => id === target?.subject);
       if (!software) return;
-      if (fileChoices && winterFiles.some((file) => file.id === software.id)) {
+      if (fileChoices && [...winterFiles, ...pairFiles].some((file) => file.id === software.id)) {
         fileActivity.reads.push(software.id);
-        if (software === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+        if ((software === mac || software === previewLinux) && fileActivity.withdrawn)
+          return { status: 404, code: 'not_found' };
       }
       if (software === fieldnotesCurrent && currentMode === 'withheld') return { status: 404, code: 'not_found' };
       return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation, stream) };
@@ -746,7 +831,8 @@ export const routes: FakeRoute[] = [
           ? { status: 404, code: 'not_found' }
           : { status: 503, code: 'dependency_unavailable' };
       if (target) {
-        if (target === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+        if ((target === mac || target === previewLinux) && fileActivity.withdrawn)
+          return { status: 404, code: 'not_found' };
         const read = subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en');
         if (target === paperClock || (pagedFiles && winterFiles.some((file) => file.id === target.id)))
           return { status: 200, ...read, headers: { etag: `"${read.subject.revision}"` } };

@@ -721,12 +721,13 @@ export function OwnVotesWorkspace({
               disabled={locked}
               onSelect={select}
               onVisit={(entry) => onDeparturePair?.(entry)}
-              selectedEditor={(references) =>
+              selectedEditor={(references, describedBy) =>
                 activeEntry && selectedCurrent() ? (
                   <OwnVoteEditor
                     key={votePairKey(activeEntry)}
                     entry={activeEntry}
                     references={references}
+                    describedBy={describedBy}
                     locale={locale}
                     editing={editing}
                     dirty={dirty}

@@ -8,6 +8,7 @@ import { orderCopy } from './manuscript-order-copy';
 import { titleCopy } from './manuscript-title-copy';
 
 type Props = {
+  bookReference: string;
   view: Extract<HandoffRead, { scope: 'order' }> & { pages: OrderPage[] };
   locale: Locale;
   busy: boolean;
@@ -46,7 +47,15 @@ function Position({
   );
 }
 
-export function OrderList({ view: { items, pages, nextCursor }, locale, saved, busy, navigate, swap }: Props) {
+export function OrderList({
+  bookReference,
+  view: { items, pages, nextCursor },
+  locale,
+  saved,
+  busy,
+  navigate,
+  swap,
+}: Props) {
   const options = { locale };
   const copy = orderCopy[locale];
   const heading = useId();
@@ -81,17 +90,23 @@ export function OrderList({ view: { items, pages, nextCursor }, locale, saved, b
   }, [pages, saved]);
   return (
     <section aria-labelledby={heading} className="grid min-w-0 gap-3">
-      <h2 id={heading} ref={firstLine} tabIndex={-1} className="font-semibold outline-offset-4">
+      <h2
+        id={heading}
+        aria-describedby={bookReference}
+        ref={firstLine}
+        tabIndex={-1}
+        className="font-semibold outline-offset-4"
+      >
         {!swap
           ? titleCopy[locale].preview
           : saved && !selected
             ? copy.saved
             : m.studio_book_outline_heading({}, options)}
       </h2>
-      <p className="studio-help">{swap ? copy.editorScope : copy.scope}</p>
+      <p className="studio-help">{!swap ? copy.scope : selected ? copy.review : copy.editorScope}</p>
       {first && second && swap && (
         <div className="studio-stack">
-          <h3 className="font-semibold outline-offset-4" tabIndex={-1} ref={review}>
+          <h3 className="font-semibold outline-offset-4" tabIndex={-1} ref={review} aria-describedby={bookReference}>
             {m.access_review_current({}, options)}
           </h3>
           <div>
@@ -108,6 +123,7 @@ export function OrderList({ view: { items, pages, nextCursor }, locale, saved, b
               className="ui-control"
               type="button"
               disabled={busy}
+              aria-describedby={bookReference}
               onClick={() => swap(first.occurrenceId, second.occurrenceId)}
             >
               {copy.save}

@@ -216,7 +216,11 @@ export const loadCataloguePreview = createServerFn({ method: 'POST' })
               ),
             ),
           }),
-          v.strictObject({ kind: v.picklist(['all', 'rating']) }),
+          v.strictObject({
+            kind: v.literal('all'),
+            bookPreviewDay: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000_000)),
+          }),
+          v.strictObject({ kind: v.literal('rating') }),
           v.strictObject({
             kind: v.literal('facet'),
             facet: v.strictObject({ property: v.picklist(['schema:keywords', 'schema:genre']), concept: subject }),

@@ -7597,6 +7597,13 @@ CREATE INDEX trending_term_source ON search.trending_term USING btree (route, so
 
 
 --
+-- Name: type_book_preview_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_book_preview_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, hashtext((subject)::text), subject) INCLUDE (security_revision) WHERE (subject_type = 'schema:Book'::text);
+
+
+--
 -- Name: type_collection_rank_dirty_target; Type: INDEX; Schema: search; Owner: -
 --
 

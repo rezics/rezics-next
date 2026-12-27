@@ -75,13 +75,13 @@ export function ReleaseChildWindow({
   group,
   parsed,
   locale,
-  restartHref,
+  firstResultsHref,
 }: {
   owner: ChildOwner;
   group: Extract<ReleaseSearchGroup, { kind: 'work' }>;
   parsed?: ParsedReleaseSearch;
   locale: string;
-  restartHref: string;
+  firstResultsHref: string;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const [open, setOpen] = useState(false);
@@ -205,7 +205,9 @@ export function ReleaseChildWindow({
         )}
         {view.halted && <p role="status">{m.release_search_child_restart_needed({}, options)}</p>}
         {(view.status === 'idle' || view.status === 'ready') && view.next === null && (
-          <p role="status">{m.release_search_terminal({}, options)}</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.release_search_child_terminal({}, options)}
+          </p>
         )}
         {canContinue && (
           <Button
@@ -222,7 +224,10 @@ export function ReleaseChildWindow({
                 : m.release_search_continue({}, options)}
           </Button>
         )}
-        <a href={restartHref} className={buttonVariants({ variant: 'link', size: 'sm' })}>
+        <a
+          href={firstResultsHref}
+          className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start underline' })}
+        >
           {m.release_search_child_first({}, options)}
         </a>
       </details>
