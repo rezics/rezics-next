@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { replaceReadingLocator, type LocatorHistory } from '../../shell/reading-history';
 
 type ReturnVisit = {
   address: string;
@@ -33,12 +34,14 @@ export function useCollectionComparisonReturn(
   source?: object,
   admitInitialReturn = true,
   pageReady = true,
+  rememberPublicEntry = false,
 ) {
   const router = useRouter({ warn: false });
   const visit = useRef<ReturnVisit | undefined>(undefined);
   const [missing, setMissing] = useState<MissingOccurrence | undefined>(undefined);
   const address = currentHref?.split('#')[0];
-  const missingOccurrence = Boolean(missing && missing.address === address && missing.source === source);
+  const missingOccurrence =
+    missing && missing.address === address && missing.source === source ? missing.id : undefined;
   useEffect(() => {
     const previous = visit.current;
     if (!address) return;
@@ -89,7 +92,12 @@ export function useCollectionComparisonReturn(
       const element = document.getElementById(`collection-member-${member.id}`);
       if (!element) return;
       const focused = document.activeElement;
-      const mayFocus = focused === document.body || focused === element || focused === current.departure;
+      // Browser Back can leave focus on the shell's main landmark from the work visit.
+      const mayFocus =
+        focused === document.body ||
+        focused === document.getElementById('main-content') ||
+        focused === element ||
+        focused === current.departure;
       // Consume the visit before focusing so focus events cannot rearm it.
       retire();
       setMissing(undefined);
@@ -132,18 +140,23 @@ export function useCollectionComparisonReturn(
       if (!occurrence || !current.members.some((member) => member.id === occurrence)) return;
       current.hash = `#collection-member-${occurrence}`;
       current.departure = anchor;
-      // A native Post or other resource has no Subject return parameter. Leave the exact
-      // occurrence on this history entry so Back restores it without disclosing the list.
+      // Browser Back revisits the source entry without following the Subject's via link.
+      // Keep the occurrence on that entry, including for resources without a return link.
       const destination = new URL(anchor.href);
       const source = new URL(current.address, window.location.origin);
+      const history: LocatorHistory | undefined = router?.history;
+      const entry = new URL(history?.location.href ?? window.location.href, window.location.origin);
       if (
-        !destination.searchParams.has('via') &&
+        (rememberPublicEntry || !destination.searchParams.has('via')) &&
         destination.origin === source.origin &&
-        source.pathname === window.location.pathname &&
-        source.search === window.location.search &&
-        window.location.hash !== current.hash
+        source.origin === entry.origin &&
+        source.pathname === entry.pathname &&
+        source.search === entry.search &&
+        entry.hash !== current.hash
       ) {
-        window.history.replaceState(window.history.state, '', current.hash);
+        entry.hash = current.hash;
+        if (history?.replaceLocator) history.replaceLocator(entry);
+        else replaceReadingLocator(window, entry);
       }
       setMissing(undefined);
     },

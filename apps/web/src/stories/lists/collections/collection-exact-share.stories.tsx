@@ -450,6 +450,129 @@ function contextUnavailableAfterVisit(disposition: 'withdrawn' | 'private'): Sto
 export const WithdrawnContextAfterVisit = contextUnavailableAfterVisit('withdrawn');
 export const PrivateContextAfterVisit = contextUnavailableAfterVisit('private');
 
+const movedGuide = exactCollectionShareFixture({ paginated: 'sparse' });
+
+export const MovedEntry: Story = {
+  name: 'Find a reading guide entry that moved off this page',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`/collections/${collection.id}?layout=grid&cursor=${laterPageCursor}${fragment}`}
+      prepareFixture={() => {
+        const close = movedGuide.prepare();
+        movedGuide.moveLaterEntry('empty');
+        return close;
+      }}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await expect(await contextLink(canvas)).toBeVisible();
+    await expect(canvas.getByText(m.library_dynamic_page_reader_empty())).toBeVisible();
+    await expect(movedGuide.contextReads).toHaveLength(0);
+  },
+};
+
+function returnToGuide(change: 'empty' | 'restart' | 'private'): Story {
+  const guide = exactCollectionShareFixture({ paginated: 'sparse' });
+  const grid = change !== 'restart';
+  return {
+    tags: ['!dev', 'interaction'],
+    render: () => (
+      <PageStory
+        visitor="Signed Out"
+        path={`/collections/${collection.id}${grid ? '?layout=grid' : ''}`}
+        prepareFixture={guide.prepare}
+        onReady={captureLocatorVisit}
+      />
+    ),
+    play: async ({ canvas, canvasElement, globals, userEvent }) => {
+      async function activate(link: HTMLElement) {
+        if (globals.viewport?.value === 'phone390') await userEvent.click(link);
+        else {
+          link.focus();
+          await userEvent.keyboard('{Enter}');
+        }
+      }
+      const next = () => canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+      const visit = async () => {
+        const [row] = await expectReadingOrder(canvasElement, [duplicate.id]);
+        await expect(row!).toHaveTextContent(duplicateNoteText);
+        await activate(within(row!).getByRole('link', { name: title }));
+        return waitFor(() => {
+          const back = canvas
+            .getAllByRole('link', { name: m.rw_collections_back() })
+            .find((link) => link.getAttribute('href')?.endsWith(fragment));
+          expect(back).toBeDefined();
+          return back!;
+        });
+      };
+      await expectReadingOrder(canvasElement, [original.id]);
+      await activate(await next());
+      await canvas.findByText(m.library_dynamic_page_reader_empty());
+      await activate(await next());
+      const back = await visit();
+      const history = locatorHistory!;
+      const later = new URL(back.getAttribute('href')!, window.location.origin);
+      await expect(later.searchParams.get('cursor')).toBe(laterPageCursor);
+      await expect(guide.listCursors).toContain(exactCollectionShare.sparseCursor);
+      if (change === 'private') {
+        const pending = Promise.withResolvers<void>();
+        guide.setDisposition('private', pending.promise);
+        try {
+          history.back();
+          await waitFor(() => expect(guide.deniedListReads()).toBeGreaterThan(0));
+          await expect(canvas.queryByText(collection.title)).toBeNull();
+          await expect(canvas.queryByRole('region', { name: m.library_collection_members() })).toBeNull();
+        } finally {
+          pending.resolve();
+        }
+        await expectNoShareContent(await canvas.findByRole('main'));
+        await expect(canvas.queryByRole('link', { name: m.collection_reading_find_in_collection() })).toBeNull();
+        return;
+      }
+      if (change === 'empty') {
+        history.back();
+        const [returned] = await expectReadingOrder(canvasElement, [duplicate.id]);
+        await waitFor(() => expect(returned).toHaveFocus());
+        await expect(history.location.href).toBe(later.pathname + later.search + later.hash);
+        await visit();
+      }
+      guide.moveLaterEntry(change);
+      if (change === 'empty') history.back();
+      else await activate(back);
+      const locate = await contextLink(canvas);
+      await expect(canvas.getByText(m.library_collection_return_missing_occurrence())).toBeVisible();
+      if (change === 'empty') {
+        await expect(await next()).toHaveAttribute('href', expect.stringContaining(exactCollectionShare.movedCursor));
+      } else {
+        await expect(canvas.getByText(m.library_collections_cursor_reset())).toBeVisible();
+        const [sameWork] = await expectReadingOrder(canvasElement, [original.id]);
+        await expect(sameWork).not.toHaveFocus();
+      }
+      const address = new URL(locate.href);
+      await expect(address.pathname).toBe(`/${getLocale()}${publicPath}`);
+      await expect(address.searchParams.has('cursor')).toBe(false);
+      await expect(address.searchParams.get('view')).toBe('context');
+      await expect(guide.contextReads).toHaveLength(0);
+      const reads = guide.listCursors.length;
+      await activate(locate);
+      const [anchor] = await expectReadingOrder(canvasElement, [duplicate.id]);
+      await waitFor(() => expect(anchor).toHaveFocus());
+      await expectSharedNote(anchor!);
+      await expect(anchor!.closest('[data-collection-members]')).toHaveAttribute(
+        'data-collection-layout',
+        grid ? 'grid' : 'list',
+      );
+      await expect(guide.contextReads).toEqual([pointRead]);
+      await expect(guide.listCursors).toHaveLength(reads);
+    },
+  };
+}
+
+export const ReturnToMovedEntry = returnToGuide('empty');
+export const ReturnAfterRestart = returnToGuide('restart');
+export const PrivateListAfterVisit = returnToGuide('private');
+
 const saved = exactCollectionShareFixture();
 const privateNote = 'Bring my translation to the next reading group.';
 const reader = '01a17a3a-20f5-72aa-9f14-f4cc56678189';
