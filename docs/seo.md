@@ -240,6 +240,22 @@ Duplicate keys occupy one entry with the last observed upload time. This
 [assembly limit](development/performance/launch-costs.md#sitemap-assembly)
 does not bound the number of source pages, provisional uploads or segments.
 
+For each [growth scenario](architecture.md#first-release-growth), convert the eligible
+population to URL families before selecting the publication plan. For example, if 1% of
+three billion records are indexable Subjects with four views each, there are 120 million
+families. Even perfect packing needs 40,000 shards. A full 1,000-Subject source page
+currently makes two shards, so 30,000 such pages would overflow the index. At ten billion
+records the same mix exceeds the limit even with perfect packing. Include long escaped
+URLs, the remaining feeds and the platform step allowance. A larger deployment needs an
+admitted inventory that fits or a new discovery contract covering every index.
+
+The publisher reads one completed list at a time (up to 6.4 MB per registered feed).
+It rereads the staged XML at commit, up to 40,000,000 bytes. An ambiguous write may also
+read the live index once per attempt. Each verification step holds an ETag, byte offset
+and count. It reads at most 24,577 bytes and checks up to 100 files. Stop if a complete
+entry cannot fit. Charge the private index bytes and one temporary mark per visited key
+for each run kept during cleanup.
+
 The export detects a stalled feed by item order, not by cursor tokens.
 
 A page's `lastmod` is its separate public publication metadata for the last meaningful change to what the page

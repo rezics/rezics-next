@@ -7,6 +7,9 @@ the service. Add a worker for queued operations, Auth for sign-in and OpenSearch
 [Product model](../../docs/product-model.md) · [Module dependencies](#product-modules) · [Operating guides](#commands) · [Configuration](#environment)
 · [Growth checks](#growth-checks) · [Cost by operation](#cost)
 
+Before choosing an algorithm, [follow one operation](../../docs/areas/performance/operations.md)
+from caller to recovery. For a capacity claim compare the [same workload and deployment](../../docs/areas/performance.md#acceptance).
+
 ## Run the kernel
 
 On a development checkout with Bun and Docker, run these commands from the repository root.

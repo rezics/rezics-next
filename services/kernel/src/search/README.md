@@ -5,6 +5,10 @@ returning results. An index row nominates a candidate. The current owner decides
 shown. Start with the [product contract](../../../../docs/search/README.md) for what readers can ask
 and [Web Search](../../../../apps/web/src/search/README.md) for navigation and recovery.
 
+For catalogue changes, price [First, Next and exhaustion](../../../../docs/search/filtered-list-cost.md#budgets).
+Keep the [creation and discovery workload](../../../../docs/development/performance/product-serving.md#when-to-reopen-capacity-work)
+fixed when attributing contention to a reader, writer or publisher.
+
 For [search within one Collection](../../../../docs/search/sources.md#search-within-one-collection),
 trace [the guest case](../../../../docs/areas/search.capabilities.md#guest-collection-search)
 and [the cost of a complete visit](../../../../docs/search/filtered-list-cost.md#complete-collection-visits).

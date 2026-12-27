@@ -3,6 +3,8 @@
 Content stores and discloses Boards, threads, Posts, revisions, documents and media.
 It also owns reporting, moderation records and in-app delivery. Follow the [request and worker bindings](composition-contract.md)
 when a change crosses HTTP, native reads and commands.
+For [author erasure](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts),
+grow the history of a single post as well as the number of posts.
 
 ## Trace a missing or stale item
 

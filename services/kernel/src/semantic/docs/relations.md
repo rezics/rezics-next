@@ -30,6 +30,13 @@ slot reconstruction. For credits, the ninth edited Context moves mirror work int
 [relation publication](../relation-publication.ts). Smaller credit slots and other
 relations keep the before and after reads for matching replacements.
 
+Price the final edited key, then at most nine distinct heads with one extra seek
+to skip Global. Each edit has one registration probe and a latest selection of
+at most 32. The small path pays for two slot reads and defaults per match. The
+large path checks the candidate before and after disclosure and registers the
+origin. Two [1,508-byte ordering keys](../link-keys.ts) per mirror change explain
+why even sparse positioned credits can overflow synchronous publication.
+
 The source command still changes disclosure immediately, increments security once and
 commits its receipt and Page effects. For a large local credit it records the candidate's
 exact edge addresses, direction of the visibility change and last edited Context in
