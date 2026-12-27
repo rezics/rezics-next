@@ -234,24 +234,35 @@ function App({ mark }: { mark: string }) {
     <>
       <header className="mast">
         <div className="frame">
-          <a className="brand" href="#catalogue">
+          <a className="brand ui-touch-target" href="#catalogue">
             <img src={mark} alt="" width="28" height="28" />
             REZICS <span>Scripts</span>
           </a>
           <nav aria-label="Scripts">
             {pages.map((item) => (
-              <a key={item} href={'#' + item} aria-current={page === item ? 'page' : undefined}>
+              <a
+                key={item}
+                className="ui-touch-target"
+                href={'#' + item}
+                aria-current={page === item ? 'page' : undefined}
+              >
                 {item === 'sdk' ? 'SDK' : item[0]!.toUpperCase() + item.slice(1)}
                 {item === 'requests' && inbox.length > 0 && <strong> {inbox.length}</strong>}
               </a>
             ))}
           </nav>
           <div className="tools">
-            <Button size="sm" disabled={!state || busy} variant="outline" onClick={importFile}>
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              disabled={!state || busy}
+              variant="outline"
+              onClick={importFile}
+            >
               <FileUp />
               Import
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => openEditor()}>
+            <Button size="sm" className="ui-control-sm" variant="outline" disabled={busy} onClick={() => openEditor()}>
               <Plus />
               {draft !== undefined ? 'Draft' : 'New script'}
             </Button>
@@ -270,7 +281,7 @@ function App({ mark }: { mark: string }) {
                 </p>
               )}
             </div>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => refresh()}>
+            <Button variant="outline" size="sm" className="ui-control-sm" disabled={busy} onClick={() => refresh()}>
               <RefreshCw />
               {error ? 'Refresh access' : 'Check again'}
             </Button>
@@ -306,6 +317,7 @@ function App({ mark }: { mark: string }) {
             />
             <Button
               variant="ghost"
+              className="ui-control"
               disabled={busy}
               onClick={() => {
                 setDraft(undefined);
@@ -408,7 +420,7 @@ function App({ mark }: { mark: string }) {
                   (emptyInstalled ? (
                     <div>
                       <p>No installed scripts yet.</p>
-                      <a className="link" href="#catalogue">
+                      <a className="link ui-touch-target" href="#catalogue">
                         Browse the catalogue
                       </a>
                     </div>
@@ -421,6 +433,7 @@ function App({ mark }: { mark: string }) {
                       </p>
                       <Button
                         variant="outline"
+                        className="ui-control"
                         onClick={() => {
                           refine('', 'all');
                           list.current?.querySelector('input')?.focus();
@@ -455,7 +468,7 @@ function App({ mark }: { mark: string }) {
                 detail && (
                   <div className="empty">
                     <p>This release is no longer in {title}.</p>
-                    <a className="link" href={'#' + page}>
+                    <a className="link ui-touch-target" href={'#' + page}>
                       Show {title}
                     </a>
                   </div>
