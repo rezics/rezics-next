@@ -10,7 +10,7 @@ import { changeStatementDisclosure } from '../../src/semantic/statement-disclosu
 import { encodeCursor } from '../../src/tokens/cursor.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
-import { leafFixture, nativeRelease, statement, type LeafFixture } from './scope-leaf-evidence-fixture.ts';
+import { leafFixture, nativeRelease, routeKey, statement, type LeafFixture } from './scope-leaf-evidence-fixture.ts';
 
 const historyPerScale = 256;
 const unrelatedSubjectsPerScale = 8;
@@ -58,6 +58,7 @@ test("revision history first and deep pages stay bounded as the subject's and un
       { pool: growthDb.pool, deadline: Date.now() + 30_000 },
     );
     const first = await listRevisions(growthDb.pool, tokens, {
+      routeKey,
       subject,
       limit: pageLimit,
       authorize: firstAuthorization,
@@ -70,6 +71,7 @@ test("revision history first and deep pages stay bounded as the subject's and un
       { pool: growthDb.pool, deadline: Date.now() + 30_000 },
     );
     const deep = await listRevisions(growthDb.pool, tokens, {
+      routeKey,
       subject,
       limit: pageLimit,
       cursor,
