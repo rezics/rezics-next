@@ -114,10 +114,14 @@ Show the entered mailbox with the code field. A failed read can be retried witho
 The departure guard covers unfinished key recovery, including a pending challenge. Withdrawal of
 the key method or leaving the journey retires that work.
 
-Sign-in, sign-up and step-up share one [recovery destination](src/recovery-navigation.ts). Only a recognized Website request carries the fixed
-`continue=website` marker. Sign-in exits from that recovery journey use the configured Website to
-start a fresh transaction. All other exits use `/login`. Never pass credentials or a pending action
-from confirmation into recovery.
+Sign-in, sign-up and step-up share one [recovery destination](src/recovery-navigation.ts). Account recognizes
+a Website request only with a single exact callback from the [installed origin list](../../services/auth/production.md#optional-clients)
+and the expected client and proof fields. Cancelling returns to that callback with only the denial and state.
+The originating site still verifies its own transaction.
+
+Only a recognized Website request carries the fixed `continue=website` marker into recovery. The email identifies
+no product, path or action. Sign-in after this recovery starts a fresh transaction on Main, the first registered
+origin. Other recovery exits use `/login`. Never pass credentials or a pending action from confirmation into recovery.
 
 Recovery has an email-start form and a new-password form. Each submit makes one browser Auth request; native commands retain their existing Access checks. Every 200 start response shows the same acceptance acknowledgement while leaving the email editable.
 Focus the acknowledgement and require a deliberate new link request before another submission to that address.

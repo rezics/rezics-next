@@ -32,6 +32,29 @@ test('a standard Website sign-in offers only the fixed recovery marker', () => {
   );
 });
 
+test('cancel returns only to the matching registered site while a fresh recovery has no product selector', () => {
+  const product = 'https://notes.rezics.test';
+  const sites = `${origin},${product}`;
+  const fields = website();
+  fields.set('redirect_uri', product + '/auth/callback');
+  expect(websiteSignInRequest(fields.toString(), sites)?.cancelHref).toBe(
+    `${product}/auth/callback?error=access_denied&state=${fields.get('state')}`,
+  );
+  expect(recoveryEntryHref(fields.toString(), sites)).toBe('/recovery?continue=website');
+  expect(recoverySignInHref('website', sites)).toBe(`${origin}/auth/sign-in?resume_recovery=1`);
+  for (const invalid of [
+    origin,
+    `${product},https://*.rezics.test`,
+    `${product},${product}`,
+    `${product},http://other.test`,
+    `${product},${origin}/path`,
+    `${product},${Array.from({ length: 8 }, (_, i) => `https://site-${i}.test`).join(',')}`,
+  ])
+    expect(websiteSignInRequest(fields.toString(), invalid)).toBeUndefined();
+  fields.append('redirect_uri', origin + '/auth/callback');
+  expect(websiteSignInRequest(fields.toString(), sites)).toBeUndefined();
+});
+
 test('local, device, ambiguous, and unconfigured sign-in queries use bare recovery', () => {
   expect(recoveryEntryHref('', origin)).toBe('/recovery');
   expect(recoveryEntryHref('?return_to=%2Fdevice', origin)).toBe('/recovery');

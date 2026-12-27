@@ -317,6 +317,7 @@ test(
     expect(cookie(response, sessionName)).toBe(`${sessionName}=`);
     expect(response.headers.getSetCookie().join(';')).toMatch(/Max-Age=0/i);
     const revoke = revocations.at(-1)!;
+    expect(revoke.form.get('resource')).toBe(resource);
     expect(revoke.form.get('token')).toBe(signed.tokens.refresh_token);
     expect(revoke.status).toBe(200);
     expect((await credential(signed.session)).token).toBeNull();

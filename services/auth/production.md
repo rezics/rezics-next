@@ -88,6 +88,11 @@ Omit both values in either row to leave that client disabled. Partial configurat
 | Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the default deployment action declarations. |
 | Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
 
+List Main first in `SITE_ORIGINS`, followed only by approved in-place Website origins. Exclude redirect aliases.
+[Website endpoints](src/website-origins.ts) supplies the registration and the public list for Web and Account
+pages. An empty projection disables Website navigation on hosted Account pages. Adding a site changes neither
+the scope ceiling nor consent. Coordinate changes with [dedicated product hosts](../../tools/release/README.md#dedicated-product-hosts).
+
 Use a separate public JWKS JSON object per client, with one to three distinct key IDs in `keys`.
 Each key contains only the public P-256 coordinates, `kid`, `kty=EC`, `crv=P-256`, `alg=ES256`
 and `use=sig`. Keep private client keys solely in the corresponding backend. To rotate, register both

@@ -14,6 +14,8 @@ export default {
     },
     env: {
       BUILD_ID: { type: 'text', value: process.env.GITHUB_SHA ?? 'development' },
+      // The installed Account profile supplies the public Website callbacks at release time.
+      SITE_ORIGINS: { type: 'text', value: '' },
       KERNEL_ORIGIN: { type: 'text', value: process.env.KERNEL_ORIGIN ?? '' },
       AUTH_SECURITY_SCOPE_CONFIGURATION: {
         type: 'text',

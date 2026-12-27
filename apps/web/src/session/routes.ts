@@ -1,10 +1,12 @@
 import * as oidc from 'openid-client';
 import { publicSubjectId } from '../library/save-link';
 import { dependencyUnavailable, problem, problemResponse } from '../media/kernel.ts';
+import { parseProductEntries, productOwnsPath } from '../product-entry-config';
+import { productRoute } from '../product-entry-navigation';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 import { trustedAuthUrl } from '../settings/account-safety-links';
 import { authClient, configured, unreachable, type SessionEnv } from './client.ts';
-import { newCsrfToken } from './csrf.ts';
+import { isAllowedSiteOrigin, newCsrfToken } from './csrf.ts';
 import { websiteRequestedScopes } from './website-scopes';
 import {
   clearCookie,
@@ -17,6 +19,7 @@ import {
   RECOVERY_RETURN_SECONDS,
   SESSION_COOKIE,
   SESSION_SECONDS,
+  sessionStoreName,
   setCookie,
   validId,
 } from './cookies.ts';
@@ -53,6 +56,16 @@ function oidcFailureNames(error: unknown): string {
   return names.join(' <- ') || typeof error;
 }
 
+// Check at both ends of the transaction. The product served on this origin can change during sign-in.
+function websiteDestination(value: string | null, origin: string, env: SessionEnv): string {
+  const target = sessionDestination(returnTarget(value, origin));
+  if (!env.PRODUCT_ENTRIES || origin === env.PUBLIC_ORIGIN) return target;
+  const site = parseProductEntries(env)?.find((entry) => entry.origin === origin && entry.mode === 'site');
+  if (!site) throw invalid();
+  const { locale, path } = productRoute(new URL(target, origin).pathname);
+  return productOwnsPath(site, path) ? target : locale ? `/${locale}` : '/';
+}
+
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
   const resumeRecovery = url.searchParams.has('resume_recovery');
@@ -66,17 +79,12 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const signUp = screens.length > 0;
   if (signUp && (screens.length !== 1 || screens[0] !== 'signup' || native || switchAccount || resumeRecovery))
     throw invalid();
-  if (
-    switchAccount &&
-    (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
-  )
-    throw invalid();
+  if (switchAccount && (native || switches.length !== 1 || switches[0] !== '1')) throw invalid();
+  if (url.searchParams.getAll('return_to').length > 1) throw invalid();
   const target = resumeRecovery ? ((await recoveryHintPath(request)) ?? null) : url.searchParams.get('return_to');
   const returnTo = native
     ? nativeReturnTarget(target ?? '', url.origin, sharedLinksEnabled)
-    : sessionDestination(
-        switchAccount ? accountSwitchReturnTarget(target, url.origin) : returnTarget(target, url.origin),
-      );
+    : websiteDestination(switchAccount ? accountSwitchReturnTarget(target, url.origin) : target, url.origin, env);
   const config = await authClient(env);
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
@@ -110,7 +118,6 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     expiresAt: Date.now() + LOGIN_SECONDS * 1000,
   });
   const response = redirect(location.href, 302);
-  if (chooseAccount) response.headers.set('referrer-policy', 'no-referrer');
   const hint = await recoveryHint(state, returnTo, url.origin);
   const previous = cookie(request, LOGIN_COOKIE);
   if (validId(previous)) response.headers.append('set-cookie', clearCookie(loginReturnCookieName(previous)));
@@ -157,17 +164,17 @@ function isPublicSaveReview(target: string, origin: string) {
 }
 
 async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Promise<Response> {
-  if (transaction.native) {
-    nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true');
-  }
+  const returnTo = transaction.native
+    ? nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true')
+    : websiteDestination(transaction.returnTo, url.origin, env);
   if (url.searchParams.has('error')) {
     if (
       !transaction.native &&
       url.searchParams.get('error') === 'access_denied' &&
-      isPublicSaveReview(transaction.returnTo, url.origin)
+      isPublicSaveReview(returnTo, url.origin)
     )
-      return redirect(transaction.returnTo);
-    const locale = recoveryReturnLocale(transaction.returnTo);
+      return redirect(returnTo);
+    const locale = recoveryReturnLocale(new URL(returnTo, url.origin).pathname);
     return redirect(locale ? `/${locale}` : '/');
   }
   const config = await authClient(env);
@@ -208,7 +215,7 @@ async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Pro
     await env.SESSIONS.get(env.SESSIONS.idFromName(`native-handoff:${grant}`)).create({
       kind: 'native-handoff',
       binding: transaction.native,
-      returnTo: transaction.returnTo,
+      returnTo,
       session,
       expiresAt,
     });
@@ -217,14 +224,20 @@ async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Pro
     appLink.searchParams.set('grant', grant);
     return redirect(appLink.href);
   }
-  const response = await startWebsiteSession(env, session, transaction.returnTo);
+  const response = await startWebsiteSession(url, env, session, returnTo);
   response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
   return response;
 }
 
-async function startWebsiteSession(env: SessionEnv, session: Session, returnTo: string): Promise<Response> {
+async function startWebsiteSession(
+  request: Request | URL,
+  env: SessionEnv,
+  session: Session,
+  returnTo: string,
+): Promise<Response> {
   const sessionId = randomId();
-  await env.SESSIONS.get(env.SESSIONS.idFromName(sessionId)).create(session);
+  const name = sessionStoreName(request, sessionId, env);
+  await env.SESSIONS.get(env.SESSIONS.idFromName(name)).create(session);
   const response = redirect(returnTo);
   response.headers.append('set-cookie', setCookie(SESSION_COOKIE, sessionId, SESSION_SECONDS));
   return response;
@@ -255,6 +268,7 @@ async function completeNativeHandoff(request: Request, env: SessionEnv): Promise
   )
     throw invalid();
   return startWebsiteSession(
+    request,
     env,
     {
       ...record.session,
@@ -278,7 +292,7 @@ async function signOut(
     endedSession !== undefined
       ? endedSession.idToken
       : validId(id)
-        ? await env.SESSIONS.get(env.SESSIONS.idFromName(id)).end()
+        ? await env.SESSIONS.get(env.SESSIONS.idFromName(sessionStoreName(request, id, env))).end()
         : undefined;
   const idToken = typeof ended === 'string' ? ended : undefined;
   let location = '/';
@@ -298,6 +312,12 @@ async function signOut(
   const response = redirect(location);
   response.headers.append('set-cookie', clearCookie(SESSION_COOKIE));
   response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
+  // A second tab may be waiting for Account. Retire this browser's selector with the signed-out session.
+  const login = cookie(request, LOGIN_COOKIE);
+  if (validId(id) && validId(login)) {
+    response.headers.append('set-cookie', clearCookie(LOGIN_COOKIE));
+    response.headers.append('set-cookie', clearCookie(loginReturnCookieName(login)));
+  }
   return response;
 }
 
@@ -307,7 +327,7 @@ export async function authRequest(
   endedSession?: { idToken?: string | undefined },
 ): Promise<Response> {
   assertPublicCacheReadAllowed(request, 'Auth');
-  const path = new URL(request.url).pathname;
+  const { origin, pathname: path } = new URL(request.url);
   if (path === '/auth/privacy-contact') {
     const headers = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' };
     if (request.method !== 'GET' && request.method !== 'HEAD')
@@ -322,6 +342,11 @@ export async function authRequest(
   let response: Response;
   try {
     if (!configured(env)) throw dependencyUnavailable(503);
+    if (
+      (path === '/auth/sign-in' || path === '/auth/callback' || path === '/auth/sign-out') &&
+      !isAllowedSiteOrigin(request, origin, env.SITE_ORIGINS)
+    )
+      throw invalid();
     const method = path === '/auth/sign-out' || path === nativeHandoffCompletePath ? 'POST' : 'GET';
     if (request.method !== method) {
       response = problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { allow: method });
@@ -341,7 +366,6 @@ export async function authRequest(
     response = problemResponse(error);
   }
   response.headers.set('cache-control', 'private, no-store');
-  if (path === '/auth/callback' || path === nativeHandoffReturnPath || path === nativeHandoffCompletePath)
-    response.headers.set('referrer-policy', 'no-referrer');
+  if (path !== nativeHandoffPreparePath) response.headers.set('referrer-policy', 'no-referrer');
   return response;
 }

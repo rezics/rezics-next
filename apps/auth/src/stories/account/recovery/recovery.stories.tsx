@@ -15,9 +15,7 @@ import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, waitFor } from '../../support/auth-story';
 import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
-import { storyWebsite } from '../../support/website-entry';
-
-const storyWebsiteOrigin = storyWebsite.websiteOrigin;
+import { storyWebsite, storyWebsiteOrigin } from '../../support/website-entry';
 
 export default {
   title: 'Account/Recovery/Recovery Return',
@@ -45,7 +43,7 @@ function Page({ mode }: { mode: Mode }) {
   const website = mode.startsWith('website-');
   const navigation = useMemo(
     () => ({
-      websiteOrigin: storyWebsiteOrigin,
+      websiteOrigins: storyWebsite.websiteOrigins,
       assign(href: string) {
         // Web's recovery-sign-in suite owns the real transaction and return cookie.
         if (href !== storyWebsiteOrigin + '/auth/sign-in?resume_recovery=1') {

@@ -171,6 +171,7 @@ export class SessionStore extends DurableObject<SessionEnv> {
     try {
       await oidc.tokenRevocation(await authClient(this.env), session.refreshToken, {
         token_type_hint: 'refresh_token',
+        resource: this.env.API_RESOURCE,
       });
     } catch {
       // Local sign-out succeeds even if Auth cannot revoke the refresh token.

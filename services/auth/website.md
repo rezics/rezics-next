@@ -105,7 +105,9 @@ composition, public JWK and callbacks; Web refuses a scope override mismatch. Im
 
 `createAuthDeployment({host,kernelOrigin,turnstileSiteKey,website})` is the complete native host entry when
 installing Auth and Web together. `host` supplies the existing Auth host options and requires `siteActions`,
-`turnstile` and `recoveryDelivery`. `website` supplies public JWKs and one to eight canonical website origins.
+`turnstile` and `recoveryDelivery`. `website` supplies public JWKs and one to eight distinct canonical website
+origins, Main first. Both Workers receive the same public `SITE_ORIGINS` projection for
+[in-place product sites](production.md#optional-clients).
 The entry registers each origin's installed `/auth/callback` and `/` sign-out return, starts the host and only then
 returns `{host,authPages,website}`. A registration/start failure closes the host. Deploy the returned `authPages`
 bindings on Auth pages and `website` bindings on Web; install the matching website private JWK separately as Web's

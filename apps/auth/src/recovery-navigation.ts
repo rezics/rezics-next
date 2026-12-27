@@ -19,11 +19,30 @@ export function websiteOrigin(configured: string | undefined): string | null {
   }
 }
 
-/** Recognize only the Website's browser entry. No request value supplies a navigation origin. */
-export function websiteSignInRequest(query: string, configuredOrigin: string | undefined) {
-  const origin = websiteOrigin(configuredOrigin);
-  if (!origin || query.length > 4096) return undefined;
+/** Main is first. A malformed projection disables the entire set of Website exits. */
+export function websiteOrigins(configured: string | undefined): string[] {
+  if (!configured || configured.length > 2304) return [];
+  const sites = configured.split(',');
+  if (sites.length > 8 || new Set(sites).size !== sites.length) return [];
+  const origins: string[] = [];
+  for (const site of sites) {
+    const origin = websiteOrigin(site);
+    if (!origin || origin.includes('*') || (sites.length > 1 && origin !== site)) return [];
+    const url = new URL(origin);
+    if (url.hostname.length > 253) return [];
+    if (url.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return [];
+    origins.push(origin);
+  }
+  return origins;
+}
+
+/** Match an installed callback exactly. No request value supplies a navigation origin. */
+export function websiteSignInRequest(query: string, configured: string | undefined) {
+  if (query.length > 4096) return undefined;
   const fields = new URLSearchParams(query);
+  const callback = fields.get('redirect_uri');
+  const origin = websiteOrigins(configured).find((site) => callback === `${site}/auth/callback`);
+  if (!origin) return undefined;
   const exactFields = {
     client_id: 'rezics-website',
     redirect_uri: `${origin}/auth/callback`,
@@ -50,9 +69,9 @@ export function websiteSignInRequest(query: string, configuredOrigin: string | u
   return { cancelHref: cancellation.href };
 }
 
-export function recoveryEntryHref(query: string, configuredOrigin: string | undefined): string {
+export function recoveryEntryHref(query: string, configured: string | undefined): string {
   // Carry only a navigation marker. Website creates a fresh authorization transaction after recovery.
-  return websiteSignInRequest(query, configuredOrigin) ? websiteRecoveryPath : '/recovery';
+  return websiteSignInRequest(query, configured) ? websiteRecoveryPath : '/recovery';
 }
 
 export function recoveryContinuation(search: string): RecoveryContinuation | undefined {
@@ -66,8 +85,9 @@ export function recoveryRestartHref(continuation: RecoveryContinuation | undefin
 
 export function recoverySignInHref(
   continuation: RecoveryContinuation | undefined,
-  configuredOrigin: string | undefined,
+  configured: string | undefined,
 ): string {
-  const origin = continuation === 'website' ? websiteOrigin(configuredOrigin) : null;
+  // The mail marker carries no site identity. Never infer one from a previous tab's authorization.
+  const origin = continuation === 'website' ? websiteOrigins(configured)[0] : null;
   return origin ? `${origin}/auth/sign-in?resume_recovery=1` : '/login';
 }

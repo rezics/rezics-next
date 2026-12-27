@@ -505,9 +505,9 @@ function SignupActivePageState({
     history.push(event.currentTarget.getAttribute('href')!);
   }
 
-  const { websiteOrigin } = useContext(RecoverySignInNavigation);
+  const { websiteOrigins } = useContext(RecoverySignInNavigation);
   if (page.kind === 'already-signed-in') {
-    const website = websiteSignInRequest(journey.query, websiteOrigin);
+    const website = websiteSignInRequest(journey.query, websiteOrigins);
     return (
       <AuthPage heading={m.auth_signup_already_signed_in()}>
         {departure}
@@ -627,14 +627,14 @@ function signupLogin(query: string, link: LinkIntent | null) {
 }
 
 function SignupAuthLinks({ query, follow }: { query: string; follow: (event: MouseEvent<HTMLAnchorElement>) => void }) {
-  const { websiteOrigin } = useContext(RecoverySignInNavigation);
+  const { websiteOrigins } = useContext(RecoverySignInNavigation);
   const { history } = useRouter();
   return (
     <AuthHelp aria-label={m.auth_signup_sign_in()}>
       <a href={signupLogin(query, guidedLink(query, history.location.hash))} onClick={follow}>
         {m.auth_signup_sign_in()}
       </a>
-      <a href={recoveryEntryHref(query, websiteOrigin)} onClick={follow}>
+      <a href={recoveryEntryHref(query, websiteOrigins)} onClick={follow}>
         {m.auth_signup_recovery()}
       </a>
       <WebsiteExit query={query} />

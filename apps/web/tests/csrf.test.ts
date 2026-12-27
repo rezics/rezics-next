@@ -119,15 +119,11 @@ function tokenBytes(token: string | null) {
 }
 
 test(
-  "an unsafe request that carries the session is refused unless its Origin is exactly one of the site's origins",
+  'an unsafe session request must come from the same registered origin, including on a multi-site deployment',
   async () => {
     const { origin, value, access } = await signIn(true);
     const { token } = await pageOf(origin, value);
     const headers = { cookie: `${session}=${value}`, ...tokenHeaders(token) };
-    // A comma-separated second origin is trusted even though it is not the request URL's origin.
-    const second = await upload(origin, { ...headers, origin: secondOrigin });
-    expect(second.response.status).toBe(404);
-    expect(second.calls.map((call) => call.authorization)).toEqual([`Bearer ${access}`]);
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'PROPFIND']) {
       for (const extra of [
         {},
@@ -135,6 +131,7 @@ test(
         { origin: 'https://evil.example' },
         { origin: 'https://auth.rezics.test' },
         { origin: 'https://auth.rezics.test', 'Sec-Fetch-Site': 'same-site' },
+        { origin: secondOrigin, 'Sec-Fetch-Site': 'same-site' },
         { origin: `${secondOrigin}.evil.example` },
         { origin: `${secondOrigin}/` },
         { origin: 'http://www.rezics.test' },
