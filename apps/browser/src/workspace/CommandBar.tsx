@@ -9,14 +9,20 @@ import { assignWorkspaceTab } from './tabMembership';
 export type Command = {
   title: string;
   detail?: string;
+  matchDetail?: (needle: string) => string | undefined;
   effect?: string;
   address?: string;
   icon: LucideIcon | React.ComponentType<{ className?: string }>;
   action: () => void;
 };
 
-export function matches(command: Command, needle: string) {
-  return [command.title, command.detail, command.address].join(' ').toLowerCase().includes(needle);
+export function matchingCommands(commands: Command[], needle: string) {
+  return commands.flatMap((command) => {
+    if (!needle || command.title.toLowerCase().includes(needle)) return [command];
+    const detail = command.matchDetail?.(needle);
+    if (detail) return [{ ...command, detail }];
+    return [command.title, command.detail, command.address].join(' ').toLowerCase().includes(needle) ? [command] : [];
+  });
 }
 
 export function CommandBar({
@@ -49,7 +55,7 @@ export function CommandBar({
         }
       : undefined;
   const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase();
-  const choices: Command[] = asking && reader ? [reader] : commands.filter((c) => matches(c, needle));
+  const choices: Command[] = asking && reader ? [reader] : matchingCommands(commands, needle);
   // Only a local match can be activated by Enter before the user picks a result.
   const localCount = choices.length;
   const defaultIndex = localCount ? 0 : -1;
