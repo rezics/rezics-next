@@ -1,7 +1,8 @@
--- The board commit precedes this separate Thread-home acknowledgement.
+-- Only acknowledge under the placement that certified both active homes at
+-- commit. A concurrent move leaves the source ticket for another live check.
 WITH owner AS MATERIALIZED (
-  SELECT partition_no FROM core.partition
-  WHERE partition_no = (:route::integer >> 4) AND write_state = 'active' AND moved_to IS NULL
+  SELECT singleton FROM core.partition_coverage
+  WHERE singleton AND generation = :placement::uuid
   FOR SHARE
 )
 DELETE FROM content.classification_pending

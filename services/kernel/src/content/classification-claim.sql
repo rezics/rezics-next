@@ -1,7 +1,7 @@
 -- Fence moves for both routed owners. A receiver writes only at the board.
 -- Lock the destination ticket before re-reading the Thread in the next statement.
 WITH owner AS MATERIALIZED (
-  SELECT policy.realm_id,
+  SELECT policy.realm_id, topology.generation AS placement,
          (SELECT ticket FROM content.classification_pending
           WHERE route = :thread_route::integer AND board_id = :board_id::uuid
             AND thread_id = :thread_id::uuid AND source) AS source_ticket
@@ -18,14 +18,14 @@ WITH owner AS MATERIALIZED (
     AND policy.purpose = 'discussion' AND policy.realm_id IS NOT NULL
   FOR SHARE OF topology
 ), claimed AS (
-  INSERT INTO content.classification_pending (route, board_id, thread_id, source)
+  INSERT INTO content.classification_pending AS work (route, board_id, thread_id, source)
   SELECT :route::integer, :board_id::uuid, :thread_id::uuid, false
   FROM owner
   WHERE source_ticket IS NOT NULL OR EXISTS (
     SELECT 1 FROM content.classification_pending
     WHERE route = :route::integer AND board_id = :board_id::uuid AND thread_id = :thread_id::uuid AND NOT source
   )
-  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET queued_at = EXCLUDED.queued_at
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET dirty = work.dirty
   RETURNING thread_id
 )
-SELECT realm_id, source_ticket FROM owner WHERE EXISTS (SELECT 1 FROM claimed) LIMIT 1;
+SELECT realm_id, source_ticket, placement FROM owner WHERE EXISTS (SELECT 1 FROM claimed) LIMIT 1;
