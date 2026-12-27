@@ -164,7 +164,7 @@ test('product hosts require independent approval, registered callbacks and asset
       execFileSync('tar', ['-cf', file, '.cloudflare'], { cwd: root });
       return file;
     }
-    const pages = archive('pages', {
+    const pageWorker = {
       name: 'rezics-auth-pages',
       env: {
         ...account,
@@ -173,13 +173,17 @@ test('product hosts require independent approval, registered callbacks and asset
         SITE_ORIGINS: { type: 'text', value: '' },
       },
       triggers: [{ type: 'fetch', pattern: 'auth.rezics.com/' }],
-    });
+    };
+    const pages = archive('pages', pageWorker);
     const hosted = archive('hosted', worker);
     const legacy = archive('legacy', worker, false);
     const unsafe = archive('assets-first', { ...worker, assets: {} });
     const extra = archive('preconfigured', { ...worker, triggers: [{ type: 'fetch', pattern: guide + '/*' }] });
+    writeFileSync(join(root, '.cloudflare/website-origins.json'), JSON.stringify({ limit: 16 }));
+    const portfolioPages = archive('portfolio-pages', pageWorker);
+    const portfolioWeb = archive('portfolio-web', worker);
     function prepare(file: string, settings: Record<string, string>, hosting: Hosting, approvals = approved) {
-      const component = file === pages ? 'account-web' : 'main-web';
+      const component = file === pages || file === portfolioPages ? 'account-web' : 'main-web';
       const build = candidate(component, 'web', '2', digest(file));
       const dir = mkdtempSync(join(root, 'prepared-'));
       writeFileSync(join(root, component + '.json'), JSON.stringify(settings));
@@ -231,6 +235,38 @@ test('product hosts require independent approval, registered callbacks and asset
     expect(() => prepare(legacy, website, removed.hosting, [])).toThrow('cannot isolate');
     registration([main]);
     expect(prepare(pages, account, removed.hosting).config.env.SITE_ORIGINS.value).toBe(main);
+
+    // All workspaces and six independent Zone homes share one Website client. Redirects take no slot.
+    const products = ['notes', 'studio', 'conversations', 'worlds', 'lists', 'compare', 'cite', 'rank', 'research'];
+    const sites = [
+      ...products.map((product) => ({ origin: `https://${product}.${domain}`, mode: 'site', product })),
+      ...Array.from({ length: 6 }, (_, i) => ({
+        origin: `https://club-${i}.${domain}`,
+        mode: 'site',
+        zoneId: zone(i + 1),
+      })),
+    ];
+    const origins = sites.map(({ origin }) => origin);
+    const approvals = [...origins, guide];
+    const portfolio = {
+      ...website,
+      SITE_ORIGINS: [main, ...origins].join(','),
+      PRODUCT_ENTRIES: JSON.stringify([...sites, { origin: guide, mode: 'redirect', zoneId: zone(7) }]),
+    };
+    registration([...origins, main]);
+    const installed = prepare(portfolioPages, account, removed.hosting);
+    expect(installed.config.env.SITE_ORIGINS.value).toBe(portfolio.SITE_ORIGINS);
+    const full = prepare(portfolioWeb, portfolio, installed.hosting, approvals);
+    expect(full.config.triggers.map(({ pattern }: { pattern: string }) => pattern)).toEqual(
+      [...approvals, domain].map((host) => host + '/*'),
+    );
+    expect(read(full.secrets).SITE_ORIGINS).toBe(portfolio.SITE_ORIGINS);
+    expect(() => prepare(pages, account, full.hosting)).toThrow('eight Website origins');
+    expect(() => prepare(hosted, portfolio, full.hosting, approvals)).toThrow('eight Website origins');
+    const oversized = { ...portfolio, PRODUCT_ENTRIES: portfolio.PRODUCT_ENTRIES.padEnd(5001) };
+    expect(() => prepare(portfolioWeb, oversized, full.hosting, approvals)).toThrow('5 KB');
+    registration([main, ...origins, 'https://extra.' + domain]);
+    expect(() => prepare(portfolioPages, account, full.hosting)).toThrow('SITE_ORIGINS');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

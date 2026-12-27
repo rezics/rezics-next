@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { WEBSITE_ORIGIN_LIMIT } from '../../packages/auth-contract/src/website-origins.ts';
 import { candidate, target } from './catalogue.ts';
 
 const component = target(process.argv[2] ?? '');
@@ -26,7 +27,9 @@ if (component === 'account-web' || component === 'main-web') {
     },
   });
   const archive = output + '/worker.tar';
-  const files = ['.cloudflare/output/v1'];
+  const capacity = '.cloudflare/website-origins.json';
+  writeFileSync(app + '/' + capacity, JSON.stringify({ limit: WEBSITE_ORIGIN_LIMIT }));
+  const files = ['.cloudflare/output/v1', capacity];
   if (component === 'main-web') {
     // Keep support for optional settings with the archived code, including on rollback.
     const contract = '.cloudflare/site-zones.json';

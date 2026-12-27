@@ -532,6 +532,10 @@ test('deployed native host starts registered destinations and publishes matching
   try {
     const { createAuthDeployment } = await import('../src/index.ts');
     const pair = await generateKeyPair('ES256', { extractable: true });
+    const origins = [
+      'https://deployed-web.test',
+      ...Array.from({ length: 15 }, (_, i) => `https://site-${i}.deployed-web.test`),
+    ];
     const deployment = await createAuthDeployment({
       host: {
         database,
@@ -562,7 +566,7 @@ test('deployed native host starts registered destinations and publishes matching
       kernelOrigin: audience,
       turnstileSiteKey: 'deployment-site-key',
       website: {
-        origins: ['https://deployed-web.test', 'https://notes.deployed-web.test'],
+        origins,
         publicJwks: {
           keys: [{ ...(await exportJWK(pair.publicKey)), kid: 'website', alg: 'ES256', use: 'sig' }],
         } as PublicJwks,
@@ -576,17 +580,14 @@ test('deployed native host starts registered destinations and publishes matching
     ).rows;
     const website = clients.find((client) => client.client_id === 'rezics-website');
     expect(website.scopes).toEqual(deployment.website.WEBSITE_SCOPES.split(' ').sort());
-    expect(website.redirectUris).toEqual([
-      'https://deployed-web.test/auth/callback',
-      'https://notes.deployed-web.test/auth/callback',
-    ]);
-    expect(website.postLogoutRedirectUris).toEqual(['https://deployed-web.test/', 'https://notes.deployed-web.test/']);
+    expect(website.redirectUris).toEqual(origins.map((origin) => origin + '/auth/callback'));
+    expect(website.postLogoutRedirectUris).toEqual(origins.map((origin) => origin + '/'));
     expect(clients.find((client) => client.client_id === 'login').scopes).toEqual([]);
     expect(clients.find((client) => client.client_id === operationClient.clientId).scopes).toEqual(
       [...operationClient.scopes].sort(),
     );
     expect(deployment.authPages).toEqual({
-      SITE_ORIGINS: 'https://deployed-web.test,https://notes.deployed-web.test',
+      SITE_ORIGINS: origins.join(','),
       AUTH_SECURITY_SCOPE_CONFIGURATION: 'catalogue:6',
       TURNSTILE_SITE_KEY: 'deployment-site-key',
     });

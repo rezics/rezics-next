@@ -1,3 +1,4 @@
+import { websiteOriginFields } from '../../../../packages/auth-contract/src/website-origins.ts';
 import { cookie, SESSION_COOKIE } from './cookies.ts';
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -25,9 +26,8 @@ function developmentOrigin(request: Request): string[] {
 }
 
 function configuredOrigins(value: string): string[] {
-  if (value.length > 2304) return [];
-  const sites = value.split(',').map((item) => item.trim());
-  if (sites.length > 8 || new Set(sites).size !== sites.length || !sites.every(isExactOrigin)) return [];
+  const sites = websiteOriginFields(value)?.map((item) => item.trim());
+  if (!sites || new Set(sites).size !== sites.length || !sites.every(isExactOrigin)) return [];
   return sites;
 }
 

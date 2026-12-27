@@ -12,7 +12,7 @@ import {
 } from '@rezics/auth-contract';
 import type { AuthService, AuthServiceOptions, PublicJwks } from '../src/index.ts';
 import { issuerOrigin } from '../src/issuer.ts';
-import { websiteEndpoints } from '../src/website-origins.ts';
+import { hostedWebsiteEndpoints } from '../src/website-origins.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
@@ -164,7 +164,7 @@ function enrollment() {
 
 function websiteInstallation() {
   if (process.env.SITE_ORIGINS === undefined && process.env.WEBSITE_PUBLIC_JWKS === undefined) return;
-  const endpoints = configured('SITE_ORIGINS', (value) => websiteEndpoints(value.split(','), true));
+  const endpoints = configured('SITE_ORIGINS', hostedWebsiteEndpoints);
   return { ...endpoints, publicJwks: configured('WEBSITE_PUBLIC_JWKS', publicJwks) };
 }
 

@@ -259,13 +259,17 @@ entry list is a JSON string. Approval alone adds no route. Omit unused addresses
    before static assets, including on Main and after withdrawal. Never add another domain or fetch
    trigger in the build. Rehearse in staging with its own approvals, callbacks and origins.
 2. Keep `PUBLIC_ORIGIN` on Main. Set `SITE_ORIGINS` explicitly on [Account API](../../services/auth/production.md)
-   for Main and up to seven in-place sites. Each registers its own `/auth/callback` and logout return
+   for Main and up to 15 in-place sites. All nine workspaces leave six registrations for Zone sites
+   when no other sites are registered. Above eight origins, both Worker archives must declare support
+   for 16, including any rollback candidate. Each site registers its own `/auth/callback` and logout return
    at `/`. Exclude every redirect host. Activate Account API, then compatible Account Web so it receives
    the verified registrations with Main first. Leave `account-web.json` unchanged. Keep scopes, issuer,
    keys and host-only cookies separate from host selection.
 3. Set Web's `SITE_ORIGINS` to exactly Main and the selected in-place sites. Increment `configRevision`
    for settings changes. Plan and deploy Main Web. Preparation checks the [shared entry rules](../../apps/web/src/product-entry-config.ts),
-   approvals and installed registrations. Only selected exact HTTPS hosts send their paths to the
+   approvals and installed registrations. The 32-entry limit includes redirects. The separate
+   `PRODUCT_ENTRIES` binding must fit 5,000 UTF-8 bytes under the [Worker variable limit](https://developers.cloudflare.com/workers/platform/limits/#environment-variables).
+   Only selected exact HTTPS hosts send their paths to the
    Worker. It admits the site's own routes and controlled services before any asset, cache or session.
    Redirect hosts accept only GET and HEAD at the bare and localized roots.
 4. Verify each root with and without a query, a localized deep link, permitted and denied assets,

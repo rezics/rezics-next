@@ -36,7 +36,7 @@ Configure these variables in the environment of `bun run dev`:
   must match exactly. Missing production configuration or a mismatch fails the build at this trusted boundary.
 - `WEBSITE_CLIENT_ID`: the confidential website client id, `rezics-website`.
 - `SITE_ORIGINS` lists the exact origins of the installed Website client, separated by commas without trailing
-  slashes. Production requires Main first, then up to seven explicitly registered HTTPS sites. Exclude redirect
+  slashes. Production requires Main first, then up to 15 explicitly registered HTTPS sites. Exclude redirect
   aliases. Development uses the dev server's own origin when this variable is unset.
 - `PUBLIC_ORIGIN`: the absolute HTTP origin used for canonical URLs and cards, without a path or trailing slash.
   Keep it on Main for permanent links, including on dedicated sites. A trailing slash is

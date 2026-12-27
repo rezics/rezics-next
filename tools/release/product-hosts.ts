@@ -1,5 +1,5 @@
 import { exactHttpsOrigin, parseProductEntries, type ProductEntry } from '../../apps/web/src/product-entry-config.ts';
-import { websiteEndpoints } from '../../services/auth/src/website-origins.ts';
+import { hostedWebsiteEndpoints } from '../../services/auth/src/website-origins.ts';
 
 type Route = Pick<ProductEntry, 'origin' | 'mode'>;
 
@@ -24,8 +24,8 @@ export function approvedProductOrigins(domain: string, input: unknown): string[]
 /** Account supplies these registrations. The first entry is also the Account recovery destination. */
 export function websiteOrigins(main: string, value: unknown): string[] {
   if (value === undefined || value === '') return [];
-  if (typeof value !== 'string' || value.length > 8192) throw Error('Invalid Website origins');
-  const { origins } = websiteEndpoints(value.split(','), true);
+  if (typeof value !== 'string') throw Error('Invalid Website origins');
+  const { origins } = hostedWebsiteEndpoints(value);
   if (!origins.includes(main)) throw Error('The Website registration must include Main');
   return [main, ...origins.filter((site) => site !== main)];
 }
@@ -93,6 +93,8 @@ export function bindProductHosts(
     throw Error('Set SITE_ORIGINS to exactly Main and the selected product sites');
   requireRegistration(routes, sites);
   if (routes.length) {
+    // PRODUCT_ENTRIES is a single Worker text binding, independent of the registered callback list.
+    if (Buffer.byteLength(raw!) > 5_000) throw Error('Compact PRODUCT_ENTRIES to fit the 5 KB Worker variable limit');
     const origins = websiteOrigins(main, registered);
     if (!origins.length) throw Error('Refresh the Website registration projection from Account API');
     requireRegistration(routes, origins);

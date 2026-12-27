@@ -85,7 +85,7 @@ Omit both values in either row to leave that client disabled. Partial configurat
 
 | Client | Settings |
 | --- | --- |
-| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to eight distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the default deployment action declarations. |
+| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to 16 distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the default deployment action declarations. |
 | Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
 
 List Main first in `SITE_ORIGINS`, followed only by approved in-place Website origins. Exclude redirect aliases.
