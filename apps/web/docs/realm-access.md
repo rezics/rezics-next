@@ -228,7 +228,8 @@ remain unavailable. Conceal prior rows on failure. Native selection, current and
 `realm:approve_claim` admission and the original orphan episode remain producer decisions.
 A pending row supplies no approval permission.
 
-Review request refreshes the same page and compares the exact original source before opening an inline confirmation.
+Review request inspects the selected request without the queue cursor and compares the original source before
+opening an inline confirmation. The queue page stays available for cancellation.
 Confirm sends the existing generated `claimRequests({requestId}).$approve.post` method, which resolves to
 `POST /v1/realms/{realmId}/claimRequests/{requestId}:approve`. The BFF prepares the current session, enforces the
 existing CSRF policy and quotes the saved idempotency key. It supplies no actor, role, ownership proof or permission
@@ -236,10 +237,10 @@ engine. Accounts' existing command alone decides current Global authority and in
 
 Only the exact native `{claim:{realmId,requestId,claimantAccountId,state:'owned',orphanedAt,approvedAt}}` receipt
 matching the selected claimant and original episode renders success. A lost reply preserves the same intent and
-key. Explicit retry first reads current access, then replays the same command even if its applied request has left
-the queue. Current denial conceals identifiers and retry; conflict requires a fresh queue and deliberate review.
-Success refreshes the first queue page before allowing deliberate review of further actions. No second claimant is
-automatically approved. Failed refresh after an approval withholds the receipt presentation and further actions.
+key. Inspecting an uncertain result and recovering the command are separate actions. A validated approval
+keeps its Realm and request references through a pending or unavailable queue refresh.
+See [current claim review](../src/community/realm-claim-current-review.md#uncertain-outcomes-and-lifetime)
+for exact readback, recovery and the limits on disclosure.
 
 Story IDs are `pages-community-realm-claim-review--pending`, `--empty`, `--sparse`, `--denied`, `--conflict`,
 `--uncertain-retry`, `--success`, and the corresponding `patterns-community-realm-claim-review--…` IDs. Pages use
@@ -247,9 +248,6 @@ the actual AppShell and integrated review source, with existing phone390/desktop
 Fixtures are explicitly declared response examples, not native recordings or claims of authority. The focused
 acceptance file is `tests/realm-claim-review.test.ts`.
 
-The added transport cases cover the default current-session GET, exact cursor/Realm scope, sparse continuation,
-native failures and malformed disclosure.
-
-Web's review sources remain `src/stories/staff/communities/realm-claim-review.stories.tsx` and
-`src/stories/staff/communities/review-workflow/realm-claim-review-workflow.stories.tsx`, using the IDs above at normal 390/1280 widths
-in light/dark. This transport change adds no renderer or story export and claims no visual approval.
+Compare `pages-community-realm-claim-current-review--accepted-approval-with-unavailable-queue` and
+`--namesake-queue-recovery` in the [current review examples](../src/stories/staff/communities/realm-claim-current-review.stories.tsx).
+Both groups have the same name and claimant. Match the two references before resuming review.
