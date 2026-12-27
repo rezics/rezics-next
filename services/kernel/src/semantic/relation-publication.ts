@@ -55,6 +55,8 @@ type RelationOrigin = {
   slot: string;
   revision: number;
   securityRevision: number;
+  /** Local visibility changes leave the Global base untouched. */
+  localCredit?: { through: string; action: 'withdraw' | 'restore' };
 };
 type RelationOriginInput = RelationOrigin & {
   changes: (Pick<RelationRepairChange, 'property' | 'statement' | 'target' | 'present'> & {
@@ -121,6 +123,7 @@ export async function lockRelationPublicationSources(
   tx: CommandTransaction,
   source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
   candidates: readonly string[],
+  localAbsence?: string,
 ): Promise<void> {
   const ids = [...new Set(candidates)];
   if (!ids.length) return;
@@ -130,6 +133,7 @@ export async function lockRelationPublicationSources(
     subject_id: source.subject,
     slot_id: source.slot,
     candidates: ids,
+    local_absence: localAbsence ?? null,
   });
   if (rows.length !== ids.length) throw new RelationPublicationSourceUnavailableError();
 }
@@ -205,6 +209,7 @@ export async function recordRelationPublication(
     slot,
     revision,
     securityRevision,
+    ...(source.localCredit && { localCredit: source.localCredit }),
     changes: changes.map(
       ({ property, statement, target, present, project_outbound, filter_value, outbound_order }) => ({
         property,
@@ -273,15 +278,27 @@ export function relationPublicationSource(
     publication.origin_position !== envelope.position.toString()
   )
     return null;
+  const retained = publication.origin_input as RelationOriginInput | null;
+  // Local visibility markers never contain copy payloads. Validate their
+  // one-candidate scope before planning either mirror, even after minimization.
+  const credit = retained?.localCredit;
+  if (
+    retained &&
+    credit &&
+    (routeOf(credit.through) === null ||
+      !['withdraw', 'restore'].includes(credit.action) ||
+      retained.changes.length !== publication.dirty_keys ||
+      retained.changes.some((change) => change.present || change.statement !== retained.changes[0]!.statement))
+  )
+    return null;
   if (mayHaveMinimizedRelationPublication(envelope)) {
-    const origin = publication.origin_input as RelationOriginInput | null;
-    if (!origin || origin.changes.length !== publication.dirty_keys) return null;
-    const route = routeOf(origin.subject);
-    if (route === null || partitionOf(route) !== envelope.partition || routeOf(origin.slot) !== route) return null;
+    if (!retained || retained.changes.length !== publication.dirty_keys) return null;
+    const route = routeOf(retained.subject);
+    if (route === null || partitionOf(route) !== envelope.partition || routeOf(retained.slot) !== route) return null;
     return {
-      ...origin,
-      needsPayloads: true,
-      changes: origin.changes.map((change) => ({ ...change, relation: true, slot_id: origin.slot })),
+      ...retained,
+      ...(credit?.action !== 'withdraw' && { needsPayloads: true as const }),
+      changes: retained.changes.map((change) => ({ ...change, relation: true, slot_id: retained.slot })),
     };
   }
   let root: RelationSourceEvent | undefined;
@@ -312,7 +329,28 @@ export function relationPublicationSource(
     }
   }
   if (!root?.context_repair || changes.length !== publication.dirty_keys) return null;
+  if (
+    credit &&
+    retained &&
+    (root.subject !== retained.subject ||
+      root.context_repair.slot_id !== retained.slot ||
+      root.revision !== retained.revision ||
+      root.security_revision !== retained.securityRevision ||
+      changes.some(
+        (change, i) =>
+          change.present ||
+          change.statement !== retained.changes[i]!.statement ||
+          change.property !== retained.changes[i]!.property ||
+          change.target !== retained.changes[i]!.target ||
+          change.project_outbound !== retained.changes[i]!.project_outbound ||
+          change.outbound_order !== retained.changes[i]!.outbound_order ||
+          (change.filter_value ?? NIL_UUID) !== retained.changes[i]!.filter_value,
+      ))
+  )
+    return null;
   return {
+    ...(credit && { localCredit: credit }),
+    ...(credit?.action === 'restore' && { needsPayloads: true as const }),
     subject: root.subject,
     slot: root.context_repair.slot_id,
     revision: root.revision,
@@ -580,7 +618,8 @@ export async function stepRelationPublication(
         return sparseDispatch
           ? 'waiting'
           : progress(await stepRelationWithdrawal(pool, source, attempt, work, withdrawal));
-      if (sparseDispatch && observed?.withheld && (work.phase === 'armed' || work.repair_page)) return 'withheld';
+      if (sparseDispatch && !source.localCredit && observed?.withheld && (work.phase === 'armed' || work.repair_page))
+        return 'withheld';
     }
     switch (work.phase) {
       case 'queued':
@@ -591,11 +630,16 @@ export async function stepRelationPublication(
         return progress(delivery === 'delivered');
       }
       case 'armed':
-        return progress((await project(source, attempt, withdrawn)) && (await transition('projected')));
+        return progress(
+          (!!source.localCredit || (await project(source, attempt, withdrawn))) && (await transition('projected')),
+        );
       case 'projected': {
         if (work.repair_exhausted) return progress(await transition('settling'));
         if (!work.repair_page) {
-          const page = await repair.plan(source, work.after_context);
+          const page =
+            source.localCredit && withdrawn.has(source.changes[0]!.statement)
+              ? null
+              : await repair.plan(source, work.after_context);
           return progress(
             page !== undefined &&
               (await commit((tx) =>

@@ -115,13 +115,14 @@ async function changeContribution(
         release,
         input.routeKey,
       );
-      const { before, registrations } = await candidateVisibilityStart(
+      const { before, registrations, localCredit } = await candidateVisibilityStart(
         tx,
         input.subject,
         located.property,
         located.slot_id,
         input.candidate,
         located.relation,
+        release.properties[located.property]?.relation?.group === 'credit',
       );
       const contexts = new Map<
         string,
@@ -188,6 +189,7 @@ async function changeContribution(
         before,
         after,
         contexts,
+        localCredit,
       );
       events.push(...links);
       await recordSubjectPageDiff(

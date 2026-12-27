@@ -23,20 +23,32 @@ can reappear on restore. Include the bounded deprecated suffix. If the candidate
 there, the slot needs expansion, or the caller collects full record provenance,
 retain the walk over every registered Context.
 
-Otherwise a change in that candidate's visibility cannot affect an inherited
-input, local rejection of that input or a suppressed slot. Resolve the
-[current replacement heads](../relation-context-replacements.sql) for the same expanded
-slot in the command transaction. For each distinct edited Context seek its latest
-head, then test that selection for the candidate. Only registered replacements
-containing it need the normal before and after reads. Preserve independent defaults,
-current disclosure, link order, receipts, security revisions and both mirror directions.
-A stale replacement or an earlier head is insufficient.
+Otherwise only a registered local replacement can select that candidate. Seek
+[distinct edited Contexts](../relation-context-replacements.sql) for the exact holder and
+slot. Test each latest head, skipping older heads. Passive registrations contribute no
+slot reconstruction. For credits, the ninth edited Context moves mirror work into
+[relation publication](../relation-publication.ts). Smaller credit slots and other
+relations keep the before and after reads for matching replacements.
 
-The seek count scales with distinct edited Contexts. The full reads scale with matching
-current replacements. Retained registrations alone no longer require two slot
-reconstructions each. There is no copied policy and no deferred withdrawal. See the
-[command costs and limits](../../../../../docs/development/performance/launch-costs.md#withdrawing-a-local-credit)
-and the [restore and replay cases](../../../test/semantic/context-default-current-reading.test.ts).
+The source command still changes disclosure immediately, increments security once and
+commits its receipt and Page effects. For a large local credit it records the candidate's
+exact edge addresses, direction of the visibility change and last edited Context in
+the same origin. No Global membership changes. The [worker](../links.ts) arms both
+receiving ranges and freezes one page of Context memberships at a time. Even an unpin
+while hidden can leave an old physical edge. Withdrawal checks every edited address
+and sends versioned absences only where a mirror remains present. The source lock admits
+a deleted candidate only for those non-Global absences. Only irreversible native
+withdrawal can enter physical purge.
+
+Restore reads the latest retained replacement and requires current public evidence
+again when filling and delivering the positive edge. A [newer withdrawal of that
+candidate](../local-credit-restore-superseded.sql) can supersede a pending local
+restore. Missing evidence alone keeps it pending. Ordinary Global adoption keeps its
+existing parked-page rules. New selections have their own ordered effects.
+
+See [costs](../../../../../docs/development/performance/launch-costs.md#withdrawing-a-local-credit),
+[small and Global cases](../../../test/semantic/context-default-current-reading.test.ts)
+and [interrupted local delivery](../../../test/semantic/local-credit-withdrawal.test.ts).
 
 ## Relation properties
 

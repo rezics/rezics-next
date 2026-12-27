@@ -10,6 +10,7 @@ WHERE candidate.route = :route::integer AND candidate.subject_id = :subject_id::
     WHERE (lifecycle.route, lifecycle.subject_id, lifecycle.candidate_id) =
       (candidate.route, candidate.subject_id, candidate.candidate_id)
       AND lifecycle.state <> 'active'
+      AND (lifecycle.state <> 'deleted' OR candidate.candidate_id IS DISTINCT FROM :local_absence::nullable(uuid))
   )
 ORDER BY candidate.candidate_id
 FOR SHARE OF candidate NOWAIT;

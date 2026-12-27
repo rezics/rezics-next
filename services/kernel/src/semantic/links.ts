@@ -115,6 +115,8 @@ import {
 } from './relation-publication.ts';
 import readRepairPayloads from './read-relation-repair-payloads.sql';
 import readRepairContexts from './read-relation-repair-contexts.sql';
+import readLocalReplacements from './relation-context-replacements.sql';
+import supersededRestore from './local-credit-restore-superseded.sql';
 import {
   pendingMergeSources,
   readRelatedLinkCoverage,
@@ -355,6 +357,7 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
 
 type RelationProjectionClaim = RelationPublication & {
   source?: Pick<RelationPublicationSource, 'subject' | 'slot'>;
+  localAbsence?: string;
   authorizeSources?: RepairProjectedRelation['authorizeSources'];
   authorizeSparseDispatch?: RelationPublicationAttempt['authorizeSparseDispatch'];
 };
@@ -362,13 +365,21 @@ type RelationProjectionClaim = RelationPublication & {
 async function requireProjectionSources(
   tx: CommandTransaction,
   publication: RelationProjectionClaim | undefined,
-  candidates: string[],
+  changes: readonly Pick<StoredChange, 'statementId' | 'present' | 'context_id'>[],
 ) {
   if (publication?.authorizeSparseDispatch && !(await publication.authorizeSparseDispatch(tx)))
     throw new RelationPublicationSourceUnavailableError();
-  if (!publication?.source || !candidates.length) return;
-  const ids = [...new Set(candidates)];
-  await lockRelationPublicationSources(tx, publication.source, ids);
+  if (!publication?.source || !changes.length) return;
+  const absence = publication.localAbsence;
+  if (
+    absence &&
+    changes.some(
+      (row) => row.present || !row.context_id || row.context_id === GLOBAL_CONTEXT || row.statementId !== absence,
+    )
+  )
+    throw new Error('A local credit withdrawal only admits absences for its candidate');
+  const ids = [...new Set(changes.map(({ statementId }) => statementId))];
+  await lockRelationPublicationSources(tx, publication.source, ids, absence);
   if (publication.authorizeSources && !(await publication.authorizeSources(tx, publication.source, ids)))
     throw new RelationPublicationSourceUnavailableError();
 }
@@ -485,12 +496,7 @@ async function applyChangesAtHome(
           publication,
           local.map(({ route, subjectId: subject, property }) => ({ route, subject, property, inbound: true })),
         );
-      if (publication?.source)
-        await requireProjectionSources(
-          tx,
-          publication,
-          local.map(({ statementId }) => statementId),
-        );
+      if (publication?.source) await requireProjectionSources(tx, publication, local);
       // One upsert per target route: the statement binds a single route parameter.
       for (const route of [...new Set(local.map((change) => change.route))].sort((a, b) => a - b))
         await upsertInboundLinks.run(tx, {
@@ -624,12 +630,7 @@ async function applyOutboundChanges(
             publication,
             page.map(({ subjectId: subject, property }) => ({ route, subject, property, inbound: false })),
           );
-        if (publication?.source)
-          await requireProjectionSources(
-            tx,
-            publication,
-            page.map(({ statementId }) => statementId),
-          );
+        if (publication?.source) await requireProjectionSources(tx, publication, page);
         // The common one-edge write has a stable input shape. Keep larger
         // pages independent of this connection's plan history.
         const writer =
@@ -1220,7 +1221,24 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
     return withReadTransaction(pool, async (client) => {
       const changes = source.changes.filter(({ statement }) => !withdrawn.has(statement));
       const candidates = [...new Set(changes.map(({ statement }) => statement))];
-      if (!(await authorizeSources(client, source, candidates))) return;
+      if (source.localCredit?.action !== 'withdraw' && !(await authorizeSources(client, source, candidates))) {
+        // A later native withdrawal owns removal of every previously sent
+        // page. Never infer supersession from lost authority or a missing row.
+        if (
+          source.localCredit?.action === 'restore' &&
+          (
+            await supersededRestore.run(client, {
+              route: routeOf(source.subject)!,
+              subject_id: source.subject,
+              slot_id: source.slot,
+              candidate_id: candidates[0]!,
+              security_revision: String(source.securityRevision),
+            })
+          )?.candidate_id === candidates[0]
+        )
+          return [];
+        return;
+      }
       const terminals = await relationPublicationTargets(client, { ...source, changes });
       const overlay = page.contexts.flatMap(({ context, membership }) =>
         source.changes.flatMap((change, index) =>
@@ -1236,6 +1254,7 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
               ],
         ),
       );
+      if (source.localCredit) return unappliedRelationChanges(client, source, terminals, overlay);
       const unapplied = await unappliedRelationChanges(client, source, terminals, [...changes, ...overlay]);
       if (unapplied.some(({ change }) => change.context_id === undefined || change.context_id === GLOBAL_CONTEXT))
         return;
@@ -1251,6 +1270,36 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
         const candidates = [...new Set(source.changes.map(({ statement }) => statement))];
         const { partition } = await partitionReadClientObservation(client, partitionOf(route));
         if (partition.writeState !== 'active') return;
+        const pageSize = Math.max(1, Math.min(64, Math.floor(64 / source.changes.length)));
+        if (source.localCredit) {
+          const restoring = source.localCredit.action === 'restore';
+          const rows = await readLocalReplacements.run(client, {
+            route,
+            subject_id: source.subject,
+            slot_id: source.slot,
+            candidate_id: candidates[0]!,
+            global_context: GLOBAL_CONTEXT,
+            after: afterContext,
+            through: source.localCredit.through,
+            page_size: pageSize,
+          });
+          if (!rows.length) return null;
+          const page: RelationRepairPage = { through: rows.at(-1)!.context_id!, contexts: [] };
+          for (const row of rows) {
+            if (!row.registered) continue;
+            if (restoring) {
+              if (!row.selected || row.state === 'gone') continue;
+              if (row.state !== 'retained') return;
+            }
+            // A local pin may have been removed while hidden, producing
+            // no further link event. Probe both old mirrors even then.
+            page.contexts.push({
+              context: row.context_id!,
+              membership: (restoring ? 'P' : 'A').repeat(source.changes.length),
+            });
+          }
+          return page;
+        }
         const contexts = await readRepairContexts.run(client, {
           route,
           subject_id: source.subject,
@@ -1258,7 +1307,7 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
           property: source.changes[0]!.property,
           after: afterContext ?? NIL_UUID,
           candidates,
-          page_size: Math.max(1, Math.min(64, Math.floor(64 / source.changes.length))),
+          page_size: pageSize,
         });
         if (!contexts.length) return null;
         const page: RelationRepairPage = { through: contexts.at(-1)!.context_id!, contexts: [] };
@@ -1309,6 +1358,7 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
         {
           ...attempt,
           source: { subject: source.subject, slot: source.slot },
+          ...(source.localCredit?.action === 'withdraw' && { localAbsence: source.changes[0]!.statement }),
           ...(source.needsPayloads ? { authorizeSources } : {}),
         },
       );

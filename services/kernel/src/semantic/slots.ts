@@ -279,6 +279,8 @@ async function discloseSlotFacts(tx: CommandTransaction, subject: string, view: 
   return { ...view, facts };
 }
 
+export type LocalCredit = { fact: FactRow; slot: string; through: string; visible: boolean };
+
 /** A one-candidate visibility transition never edits a selection or an acceptance.
  * Test its raw Global input here, before hidden or deleted statements are removed.
  * A restore can add back a Global statement missing from the disclosed view.
@@ -290,7 +292,8 @@ export async function candidateVisibilityStart(
   slot: string,
   candidate: string,
   relation: boolean | null | undefined,
-) {
+  credit: boolean,
+): Promise<{ before: FactRow[]; registrations: string[]; localCredit?: LocalCredit }> {
   const head = await readSlotHead(tx, subject, slot);
   const raw = await globalSlotView(tx, subject, property, slot, head);
   const { facts: before } = await discloseSlotFacts(tx, subject, { facts: raw });
@@ -304,11 +307,30 @@ export async function candidateVisibilityStart(
     !currentSemanticRecordSourceSet(tx) &&
     !raw.some((fact) => fact.statement_id?.toLowerCase() === key);
   if (!localOnly) return { before, registrations: await listRelationContexts.run(tx, address) };
-  const replacements = await listRelationReplacements.run(tx, { ...address, candidate_id: candidate });
-  const registrations = replacements.map(({ context_id }) => {
-    if (!context_id) throw new Error('Missing relation Context');
-    return context_id;
+  // Keep the small synchronous path, bounding edited Contexts even when
+  // none of the latest heads still select this particular credit.
+  const inline = 8;
+  const replacements = await listRelationReplacements.run(tx, {
+    ...address,
+    candidate_id: candidate,
+    global_context: GLOBAL_CONTEXT,
+    after: null,
+    through: null,
+    page_size: credit ? inline + 1 : null,
   });
+  if (credit && replacements.length > inline) {
+    const through = replacements[0]!.last_context;
+    const [fact] = await selectionFacts(tx, subject, property, [{ candidate, rank: 'normal' }]);
+    if (!fact || !through) throw new Error('Missing local credit repair input');
+    const visible = (await omitHidden(tx, subject, [fact])).length === 1;
+    return { before, registrations: [], localCredit: { fact, slot, through, visible } };
+  }
+  const registrations = replacements
+    .filter((row) => row.registered && row.selected)
+    .map(({ context_id }) => {
+      if (!context_id) throw new Error('Missing relation Context');
+      return context_id;
+    });
   return { before, registrations };
 }
 

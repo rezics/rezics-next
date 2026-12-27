@@ -38,11 +38,37 @@ Choose a credit retained by a local replacement after Global selects another can
 Delete, replay, restore and replay in order. Verify direct disclosure immediately and
 check both mirror directions after delivery. Use [current and superseded selections](../../../services/kernel/test/semantic/context-default-current-reading.test.ts).
 
-| Change one input | What should grow |
-| --- | --- |
-| Retained registrations at fixed active editors | Registry or index work. Passive registrations alone should add no slot reconstruction on the eligible path. |
-| Distinct edited Contexts at fixed current matches | [Latest-head seeks](../../../services/kernel/src/semantic/relation-context-replacements.sql), including superseded selections. Count visited rows and blocks as well as submissions. |
-| Current matching replacements at fixed editors | Before and after reads, events, changed edges and mirror work. |
+For a credit outside the raw Global display on an expanded slot, vary passive
+registrations, distinct edited Contexts and matching pins independently. A positioned
+Book author uses [two 1,508-byte keys](../../../services/kernel/src/semantic/link-keys.ts)
+per mirror change. With one unfiltered target, a five-digit revision and single-digit
+security version, a serialized sparse removal costs 3,500 bytes and a restoration 3,499.
+[History packing](../../../services/kernel/src/semantic/link-changes.ts) fits 18 per
+event. Expanding 17,983 pins in the command would exceed 1,000 events including the
+lifecycle decision. Retrying the same expansion cannot commit.
+
+The writer seeks the last edited Context and up to nine distinct non-Global edits
+under (route, subject, slot, Context, head), skipping Global in one additional seek.
+Each edited Context costs a registration point and at
+most one latest selection of 32. Up to eight edits retain two slot reads and defaults
+per match. On overflow price one candidate, before and after disclosure, one registered
+origin and its bounded address events. The same example takes one 688-byte link event
+including its id. No Context views are reconstructed in that command.
+
+Let E be edited Contexts encountered through the captured upper key and D the candidate's
+edge keys, including filters. The [local repair](../../../services/kernel/src/semantic/links.ts)
+takes B = max(1, min(64, floor(64/D))) edits at a time. Charge ceil(E/B) pages and a
+final empty seek. Each page pays the same indexed head checks, Context state, at most
+2BD directional membership probes before and again after changes, and at most 2BD
+writes split by home. Include source checks, redirects, positive payload reconstruction,
+receiving custody, generation arming and settlement. At 17,983 edits and D = 1 that is
+281 pages, 282 seeks for pages and at most 35,966 directional membership writes.
+With P pages and H delivery pages each for arming and settlement, count 2P + 2H + 6
+publication steps without retries, sparse scans or redirection. Include preparation,
+arming and projection transitions, exhaustion, settling and completion. Each page has a
+durable plan and checkpoint. A restart rechecks the frozen page and sends only missing
+directions. Final settlement releases the ranges and clears the retained input. Price
+terminal minimization separately over historical physical rows.
 
 For a candidate still in the raw Global display, a slot requiring expansion or full
 provenance, the [Semantic selector](../../../services/kernel/src/semantic/docs/relations.md#withdrawing-a-candidate-selected-by-a-context)
