@@ -33,6 +33,9 @@ test('A default mounted summary batch spanning logical partitions uses one real 
     const coverSource = { ...source(), field_group: 'cover' as const };
     const media = await f.importCover(edition.id, coverSource);
     await f.adopt(edition.id, 'schema:image', media, coverSource);
+    const neighbourSource = { ...source(), field_group: 'cover' as const };
+    const neighbourMedia = await f.importCover(neighbour.id, neighbourSource);
+    await f.adopt(neighbour.id, 'schema:image', neighbourMedia, neighbourSource);
     await f.adopt(work.id, 'rezics:representativeEdition', edition.id, work.source);
     await f.adopt(work.id, 'rezics:sameSetting', neighbour.id, work.source);
     await f.adopt(work.id, 'rezics:sameSetting', hidden.id, work.source);
@@ -45,6 +48,7 @@ test('A default mounted summary batch spanning logical partitions uses one real 
     const missing = newId(routeOf(hidden.id)!);
     const before = await f.shared([work.id, neighbour.id, hidden.id, missing]);
     expect(before.get(work.id)?.cover?.media).toBe(media);
+    expect(before.get(neighbour.id)?.cover?.media).toBe(neighbourMedia);
     expect(before.get(hidden.id)).toBeNull();
     expect(before.get(missing)).toBeNull();
     expect(partitionOf(routeOf(work.id)!)).not.toBe(partitionOf(routeOf(neighbour.id)!));
@@ -200,6 +204,8 @@ test('A default mounted summary batch spanning logical partitions uses one real 
       expect(new Set(finalSamples.map((sample) => sample.kind))).toEqual(
         new Set(['representative', 'summary', 'authorization', 'media', 'fence']),
       );
+      // The representative and direct cover have independent tuple homes on one snapshot.
+      expect(finalSamples.filter((sample) => sample.kind === 'fence')).toHaveLength(1);
       // One pair for originals across homes and one pair for the discovered edition.
       for (const kind of ['representative', 'summary'])
         expect(finalSamples.filter((sample) => sample.kind === kind)).toHaveLength(2);

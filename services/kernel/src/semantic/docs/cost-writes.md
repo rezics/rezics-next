@@ -62,8 +62,8 @@ independent support, suppressions, both counts, replay and a pending Global adop
 
 ## Source-fence disclosure
 
-- Touches: Subject views, candidate listings, and the search source read each issue one `readFences` statement per tuple partition among the candidates that read would show. The search source read adds the same per read.
-- Bound: T probes, `ceil(T / 100)` statements in a partition, independent of N and of the subject's history.
+- Read exact tuple keys for candidates the caller could show. [Shared snapshots](../fences.ts) batch up to 100 across verified homes on the same database. Single-home observers keep their own batches.
+- Count T probes and `ceil(T / 100)` statements per independently observed group, plus home metadata and transaction controls. No term depends on unrelated Subjects or prior revisions.
 - Growth check: `test/semantic/growth-sourced-writes.test.ts`: `source-fence disclosure on a subject view has constant rows and statements as subjects, fences and the subject's history grow`, scales `[1, 4, 16]`; fixed-fixture check in `test/semantic/imported-fields.test.ts`: `a fenced source tuple refuses new contributions and hides existing ones at read`.
 
 Structural value limits bound subject payload blocks B by F for accepted inputs; shared-block growth checks keep payload size fixed.

@@ -13,7 +13,7 @@ import {
   type SourceFenceTuple,
 } from '../content/source-fences.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
-import { partitionReadClient } from '../database/read-snapshot.ts';
+import { partitionReadClient, readSnapshotPartitions } from '../database/read-snapshot.ts';
 import { partitionOf } from '../route/route.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -55,12 +55,31 @@ export function fenceKey(tuple: Pick<SourceFenceTuple, 'route' | 'source' | 'ext
   return JSON.stringify([tuple.route, tuple.source, tuple.external_id, tuple.field_group]);
 }
 
-/** Subject summary cover custody uses the exact same Content fence reader as other Semantic consumers. */
+/** The Summary owner has already checked all addressed homes on this physical snapshot. */
 export function readCurrentSourceFences(
   client: ContentQueryClient,
   tuples: readonly SourceFenceTuple[],
 ): Promise<readonly SourceFence[]> {
-  return readFences(client as unknown as Pick<PoolClient, 'query'>, tuples);
+  return readFencesInSnapshot(client as unknown as Pick<PoolClient, 'query'>, tuples);
+}
+
+/** Observe imported relation sources after releasing the fact snapshot. The
+ * batch keeps the same read-state rules as each single-home observation. */
+export async function readRelationFencePage(
+  pool: Pool,
+  tuples: readonly SourceFenceTuple[],
+  deadline: number,
+): Promise<readonly SourceFence[]> {
+  if (!tuples.length) return [];
+  if (tuples.length > 100) throw new RangeError('At most 100 source fence tuples');
+  return withReadTransaction(
+    pool,
+    async (client) => {
+      await readSnapshotPartitions(client, tuples.map((tuple) => partitionOf(tuple.route)));
+      return readFencesInSnapshot(client, tuples);
+    },
+    deadline,
+  );
 }
 
 export function sourceTuple(routeKey: Uint8Array, source: Source): SourceFenceTuple {

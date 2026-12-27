@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
+import readFenceKeys from '../../src/content/read-source-fence-keys.sql';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { currentRelationStatements } from '../../src/semantic/links.ts';
@@ -36,10 +39,14 @@ test('a sourced chapter tag loses only its own matches, mirrors and suppressions
   const target = await create('skos:Concept', 'River');
   const edition = await create('bf:Instance', 'Crossings', { 'rezics:chapter': [f.snak('rezics:chapter', subject)] });
   const statement = f.cited(property, target);
-  async function proposal() {
+  const tupleHome = (id: string) => partitionOf(tupleRoute(f.routeKey, 'openlibrary', id));
+  async function proposal(avoidHome?: number) {
+    let externalId = randomUUID();
+    for (let n = 0; n < 64 && tupleHome(externalId) === avoidHome; n++) externalId = randomUUID();
+    expect(tupleHome(externalId)).not.toBe(avoidHome);
     const source = {
       source: 'openlibrary',
-      external_id: randomUUID(),
+      external_id: externalId,
       record_revision: '1',
       digest: 'a'.repeat(64),
       converter_revision: 'review@1',
@@ -122,10 +129,10 @@ test('a sourced chapter tag loses only its own matches, mirrors and suppressions
   expect(await discover(GLOBAL_CONTEXT)).toMatchObject([{ chapter: { id: subject }, matched: { tags: [target] } }]);
 
   // Reuse the locator before any relay runs. There is no consent row for a sourced keyword.
-  const close = () =>
+  const close = (ids = [global.candidate]) =>
     currentRelationStatements(
       f.pool,
-      [{ subject, property, statement: global.candidate }],
+      ids.map((statement) => ({ subject, property, statement })),
       GLOBAL_CONTEXT,
       f.routeKey,
       Date.now() + 5000,
@@ -166,10 +173,25 @@ test('a sourced chapter tag loses only its own matches, mirrors and suppressions
 
   // Only one of the two assertions in this undelivered Global adoption is withdrawn.
   const pending = await proposal();
-  const surviving = await proposal();
-  await select(GLOBAL_CONTEXT, [pending.candidate, surviving.candidate], head);
+  const surviving = await proposal(tupleHome(pending.source.external_id));
+  const pair = [pending.candidate, surviving.candidate];
+  await select(GLOBAL_CONTEXT, pair, head);
   expect(await readNextRelationPublication(f.admin, partition)).toBeTruthy();
+  let probes = 0;
+  const live = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _values, dispatch) {
+        if (sql === readFenceKeys.sql) probes++;
+        return dispatch();
+      },
+    },
+    () => close(pair),
+  );
+  expect(new Set(live.keys())).toEqual(new Set(pair.map((id) => `${subject}/${id}`)));
+  expect(probes).toBe(1);
   await batch(pending, 200);
+  expect([...(await close(pair)).keys()]).toEqual([`${subject}/${surviving.candidate}`]);
   await f.caughtUp(subject);
   expect(await readNextRelationPublication(f.admin, partition)).toBeNull();
   await mirrors(

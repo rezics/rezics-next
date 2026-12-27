@@ -30,13 +30,16 @@ matched keyed facts, and up to `ceil(U / 256)` provenance statements. A mismatch
 target and the supplied target adds one batched redirect lookup for all such originals. A null head
 cannot certify an older redirect. External sources still require fences in groups of at most 100.
 Include audience preparation and record-source collection where applicable. The resolver adds no
-transaction controls. For actual
-page completionFor actual
-page completion, `currentRelationStatements` sends all selected candidates in one keyed current-read statement,
-including the source home on each key. One authoritative partition-metadata batch binds those homes on the same
-repeatable-read snapshot; every SQL locator retains its exact home range. `readAnchoredFences` still opens one checkout
-per distinct source partition and 100-tuple batch, with BEGIN and COMMIT controls; those batches are independent of
-Subject population.
+transaction controls.
+
+To complete the page, `currentRelationStatements` checks every holder home in one metadata
+read and selects all candidates in one keyed statement. Each locator retains its exact home range.
+After releasing the fact snapshot, [group distinct imported tuples](fences.ts) by physical
+database in batches of at most 100. Each batch gets a fresh read transaction, one metadata
+statement for the actual tuple homes and one [exact fence read](../content/read-source-fence-keys.sql).
+At 100 tuples on 100 logical homes of one database, that reduces 100 checkouts and 200 data
+statements to one checkout and two data statements. Charge transaction controls, release
+resolution and the 100 primary-key probes separately. A missing or moved home still fails the read.
 
 Decision: HTTP relation and link reads carry the original request deadline through release resolution and page reads.
 Read snapshot and source-fence checkout and SQL obey that deadline. Freshness polling uses at most half the remaining

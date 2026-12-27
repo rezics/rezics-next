@@ -58,7 +58,8 @@ import {
 } from '../database/pool.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readPartitions, readPartition } from '../partition/partition.ts';
+import { readSnapshotPartitions } from '../database/read-snapshot.ts';
+import { readPartition } from '../partition/partition.ts';
 import {
   accessCheck,
   type Access,
@@ -816,17 +817,9 @@ async function readSubjectSummaryObservation(
       const mismatch = await withReadTransaction(
         deps.pool,
         async (client) => {
-          await partitionReadClients(
+          const current = await readSnapshotPartitions(
             client,
             sources.map((source) => source.partition),
-          );
-          const current = new Map(
-            (
-              await readPartitions(
-                client,
-                sources.map((source) => source.partition),
-              )
-            ).map((source) => [source.partitionNo, source]),
           );
           for (const source of sources) {
             const found = current.get(source.partition);
@@ -1196,25 +1189,17 @@ async function projectSummaries(
     const tuple = sourceTuple(reference.source);
     tuples.set(fenceKey(tuple), tuple);
   }
-  const homes = new Map<number, SubjectFenceTuple[]>();
-  for (const tuple of tuples.values()) {
-    const partition = partitionOf(tuple.route);
-    const group = homes.get(partition) ?? [];
-    group.push(tuple);
-    homes.set(partition, group);
-  }
-  // Verify every addressed home, including empty subject probes, on the same
-  // snapshot before returning results. Each fact probe uses its own route and home.
-  const anchored = await partitionReadClients(deps.client, [...partitions, ...homes.keys()]);
+  // Bind the actual homes of every Subject, media item and imported tuple
+  // before batching exact fence keys on this same physical snapshot.
+  const requested = [...tuples.values()];
+  for (const tuple of requested) partitions.add(partitionOf(tuple.route));
+  const homes = await readSnapshotPartitions(deps.client, [...partitions]);
   const unfenced = new Set<string>();
   const deadline = deps.deadline;
-  for (const [partition, group] of homes) {
-    for (let offset = 0; offset < group.length; offset += 100) {
-      requireAccessDeadline(deadline);
-      const fences = await ports.readCoverFences(anchored.get(partition)!, group.slice(offset, offset + 100));
-      requireAccessDeadline(deadline);
-      for (const fence of fences) if (!fence.takenDown) unfenced.add(fenceKey(fence));
-    }
+  for (let offset = 0; offset < requested.length; offset += 100) {
+    requireAccessDeadline(deadline);
+    const fences = await ports.readCoverFences(deps.client, requested.slice(offset, offset + 100));
+    for (const fence of fences) if (!fence.takenDown) unfenced.add(fenceKey(fence));
   }
   requireAccessDeadline(deadline);
   let descriptionSources: BookSummaryPublicationInputs['descriptionSources'];
@@ -1294,7 +1279,7 @@ async function projectSummaries(
     const row = subjects.get(original);
     const summary = results.get(original);
     if (row?.type === 'schema:Book' && summary) {
-      const basis = await readBookSummaryPublicationBasis(deps.client, [...partitions, ...homes.keys()]);
+      const basis = await readBookSummaryPublicationBasis(deps.client, [...partitions]);
       if (basis) {
         const selected = new Map([[original, { languages, summary }], ...alternatives]);
         const projections: BookSummaryProjection[] = [];
@@ -1339,9 +1324,8 @@ async function projectSummaries(
     }
   }
   if (observe) {
-    const sourceHomes = [...new Set([...partitions, ...homes.keys()])];
     await observe(
-      (await readPartitions(deps.client, sourceHomes)).map((home) => ({
+      [...homes.values()].map((home) => ({
         partition: home.partitionNo,
         epoch: home.epoch,
         position: home.position,

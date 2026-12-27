@@ -21,7 +21,7 @@ import { applySubjectPageDependencyPage, type ReceivedDependency } from './subje
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
-import { candidateSources, fencedIds, fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
+import { candidateSources, fencedIds, fenceKey, sourceTuple, readRelationFencePage } from './fences.ts';
 import { runSemanticCopyCommand, type SemanticCopyRole } from './erasure-producer.ts';
 import {
   inPublicStatementScope,
@@ -1858,20 +1858,13 @@ export async function currentRelationStatements(
       const tuple = sourceTuple(routeKey, row.source);
       tuples.set(fenceKey(tuple), tuple);
     }
-  const tupleHomes = new Map<number, ReturnType<typeof sourceTuple>[]>();
-  for (const tuple of tuples.values()) {
-    const home = partitionOf(tuple.route);
-    const group = tupleHomes.get(home) ?? [];
-    group.push(tuple);
-    tupleHomes.set(home, group);
-  }
+  const requested = [...tuples.values()];
   const gone = new Set<string>();
-  for (const [home, group] of tupleHomes)
-    for (let offset = 0; offset < group.length; offset += 100) {
-      requireAccessDeadline(deadline);
-      for (const fence of await readAnchoredFences(pool, home, group.slice(offset, offset + 100), deadline))
-        if (fence.takenDown) gone.add(fenceKey(fence));
-    }
+  for (let offset = 0; offset < requested.length; offset += 100) {
+    requireAccessDeadline(deadline);
+    for (const fence of await readRelationFencePage(pool, requested.slice(offset, offset + 100), deadline))
+      if (fence.takenDown) gone.add(fenceKey(fence));
+  }
   for (const row of rows) {
     if (row.source && 'field_group' in row.source && gone.has(fenceKey(sourceTuple(routeKey, row.source)))) continue;
     let release = releases.get(row.release);
