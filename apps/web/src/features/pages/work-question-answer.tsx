@@ -328,7 +328,7 @@ function AnswerDialog({
                   } else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
                 }}
               />
-            ) : confirm ? (
+            ) : confirm && answer && answer.units !== null ? (
               <div className="space-y-3">
                 <p className="font-medium">{m.library_my_ratings_confirm_clear_title({}, options)}</p>
                 <p>{saved}</p>
@@ -345,7 +345,12 @@ function AnswerDialog({
                   <Button
                     type="button"
                     className="ui-control"
-                    onClick={() => void send({ ...address, change: { key: crypto.randomUUID(), units: null } })}
+                    onClick={() =>
+                      void send({
+                        ...address,
+                        change: { key: crypto.randomUUID(), units: null, expectedRevision: answer.revision },
+                      })
+                    }
                   >
                     {m.library_my_ratings_confirm_clear({}, options)}
                   </Button>

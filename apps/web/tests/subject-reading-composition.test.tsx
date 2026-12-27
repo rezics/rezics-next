@@ -14,6 +14,9 @@ import { continuationSubject } from '../src/kernel/fake/view-continuation';
 import { subjectTabs } from '../src/features/pages/views';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { subjectHref } from '../src/subject/subject-href';
+import { parseFactsPublicVisit } from '../src/features/catalogue/facts-public-visit';
+import { parseRelationPublicVisit } from '../src/features/catalogue/relation-public-visit';
+import { parseTermsPublicVisit } from '../src/features/catalogue/terms-public-visit';
 import { screenProfileFixture } from '../src/kernel/fake/catalogue-screen-profile';
 import { ScreenReadingBoundary } from '../src/features/pages/data';
 import { readingOverviewExample } from '../src/kernel/fake/reading-overview';
@@ -229,6 +232,24 @@ test('The default Subject reader does not describe admitted incoming editions as
   }
   const invitation = await renderPage(empty);
   expect(invitation.querySelector('[data-slot="invitation"]')?.textContent).toContain(m.subject_empty());
+  const first = '[data-slot="invitation"] a';
+  const actions = [...invitation.querySelectorAll(first)].map(
+    (link) => new URL(link.getAttribute('href')!, 'https://site.test'),
+  );
+  const base = overviewHref(empty);
+  const subject = empty.subject!;
+  expect(actions.map(({ pathname }) => pathname)).toEqual([`${base}/terms`, `${base}/edit`, `${base}/relation-edit`]);
+  const [terms, facts, credits] = actions;
+  const origin = { subject, context: PAGE_GLOBAL_CONTEXT, returnHref: `${base}#connections` };
+  expect(parseTermsPublicVisit(terms!.search, subject, 'en')).toEqual({
+    kind: 'origin',
+    origin: { ...origin, locale: 'en', returnHref: `${base}?context=${PAGE_GLOBAL_CONTEXT}#connections` },
+  });
+  expect(parseFactsPublicVisit(facts!.search, subject, 'en', facts!.pathname)).toEqual({ kind: 'origin', origin });
+  expect(parseRelationPublicVisit(credits!.search, subject, 'en', credits!.pathname)).toEqual({
+    kind: 'origin',
+    origin: { ...origin, locale: 'en' },
+  });
   expect(invitation.querySelector('[data-slot="subject-contribute"] button')?.textContent).toContain(
     m.contribute_title(),
   );
@@ -239,6 +260,21 @@ test('The default Subject reader does not describe admitted incoming editions as
   const counted = structuredClone(empty);
   subjectBody(counted)!.subject.relationCounts = { 'schema:author': 1 };
   expect((await renderPage(counted)).querySelector('[data-slot="invitation"]')).toBeNull();
+
+  for (const status of ['suppressed', 'unresolved'] as const) {
+    const withheld = structuredClone(empty);
+    subjectBody(withheld)!.subject.resolution = { 'schema:author': status };
+    expect((await renderPage(withheld)).querySelector('[data-slot="invitation"]')).toBeNull();
+  }
+  const unavailable = structuredClone(empty);
+  unavailable.catalogue = { state: 'unavailable', type: 'schema:Book' };
+  expect((await renderPage(unavailable)).querySelector('[data-slot="invitation"]')).toBeNull();
+  const scoped = structuredClone(empty);
+  scoped.requestedRealm = '0193c000-0000-7000-8000-000000000103';
+  expect((await renderPage(scoped)).querySelector(first)).toBeNull();
+  const personal = structuredClone(empty);
+  personal.requestedReader = '0193c000-0000-7000-8000-000000000104';
+  expect((await renderPage(personal)).querySelector(first)).toBeNull();
 
   // None of these admitted/unknown results certifies that the subject has no relations.
   for (const result of [

@@ -26,6 +26,12 @@ Private copy and bulk removal compare the occurrence with its typed target. A wi
 still be managed by occurrence but contributes no link or preview. Public lists omit withheld rows.
 Show a total only when disclosure establishes the full count. Favorites opens its own private page.
 
+In a [private copy](../../../../docs/library/collections.md#select-from-another-public-collection),
+number the preview in destination order. Keep each title beside its original position on the source page,
+including when earlier rows cannot be selected. Cancel returns to the first checked item. Once submitted,
+show the new Collection’s title and item count from the same request through retry and confirmation.
+Keep this summary within the submitting reader’s visit. Source withdrawal must not expose old titles or notes.
+
 A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
 prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
 Back to collection link above the work, including on companion views. On return visibly mark the exact
@@ -62,8 +68,11 @@ Draft navigation stays with the editor. Details leads with the full note before 
 ### Filter and share a destination
 
 The owner's applied Subject filter opens a separate entity picker only on request. Keep the active results
-while searching for a replacement. Follow supplied continuation through sparse pages and retry the failed
-position. Locate only an exact available occurrence on this page and return focus to its matching action.
+while searching for a replacement. Name match pages separately from Collection item pages. A match request
+keeps its Subject and requested page through loading, failure and an empty last page. Retry reads that same
+position. Only a supplied continuation can advance the matches, including through a sparse page. Match navigation
+returns focus to the filter heading and leaves the Collection page in place.
+Locate only an exact available occurrence on this page and return focus to its matching action.
 A shared title or Subject ID cannot stand in for an off-page occurrence.
 
 Use the [shared item count](../shell/collection-item-count.ts) for a supplied total in the header, directory,

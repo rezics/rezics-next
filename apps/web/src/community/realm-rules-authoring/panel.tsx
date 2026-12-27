@@ -19,7 +19,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { DocumentBody } from '../../document-body';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { DocumentReportChoices } from './report-choices';
+import { DocumentReportChoices, ReportChoices } from './report-choices';
 import { draftFetch, InlinePostEditor, PostComposer } from '../../threads/composer';
 import { revisePost } from '../../threads/actions';
 import type { RealmAppearanceCallerLifetime } from '../realm-appearance-caller-lifetime';
@@ -145,6 +145,7 @@ export function RealmRulesAuthoringPanel({
   onModeChange,
   onAttached,
   selectionChanged = false,
+  comparedRules,
   settingsPending = false,
 }: {
   realmId: string;
@@ -156,6 +157,7 @@ export function RealmRulesAuthoringPanel({
   onModeChange: (active: boolean) => void;
   onAttached?: () => void;
   selectionChanged?: boolean;
+  comparedRules?: RulesReference | null;
   settingsPending?: boolean;
 }) {
   const ids = useId();
@@ -177,6 +179,7 @@ export function RealmRulesAuthoringPanel({
   const createButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const returnToReview = useRef<HTMLButtonElement>(null);
   const stayButton = useRef<HTMLButtonElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const returnToEdit = useRef(false);
@@ -187,12 +190,7 @@ export function RealmRulesAuthoringPanel({
   const canAttach = prepared?.kind === 'ready' && prepared.value.actions.attach.state === 'allowed';
   const editAdvice = prepared?.kind === 'ready' ? prepared.value.actions.edit.state : 'unavailable';
   const attachedReference = state.read.kind === 'ready' ? state.read.snapshot.presentation.rules : null;
-  const candidateAttached = Boolean(
-    published &&
-    attachedReference &&
-    attachedReference.postId === published.postId &&
-    attachedReference.revisionId === published.revisionId,
-  );
+  const candidateAttached = Boolean(published && sameReference(published, attachedReference));
   const pendingCandidate = Boolean(
     published &&
     (!candidateAttached ||
@@ -237,6 +235,7 @@ export function RealmRulesAuthoringPanel({
 
   useLayoutEffect(() => {
     if (mode === 'create' || mode === 'edit') editorHeading.current?.focus();
+    if (mode === 'closed' && document.activeElement === document.body) returnToReview.current?.focus();
     if (mode === 'closed' && returnToEdit.current) {
       returnToEdit.current = false;
       editButton.current?.focus();
@@ -266,6 +265,15 @@ export function RealmRulesAuthoringPanel({
       setEditKey('');
     }
   }, [head, mode]);
+
+  // A deferred post can also be adopted through the ordinary revision chooser.
+  useLayoutEffect(() => {
+    if (mode !== 'closed' || !candidateAttached || state.phase !== 'saved') return;
+    setPublished(null);
+    setCandidateReadingOpen(false);
+    setAttachOutcome('none');
+    if (document.activeElement === document.body) onAttached?.();
+  }, [mode, candidateAttached, state.phase, onAttached]);
 
   function beginCreate() {
     if (settingsPending || (lifetime && !lifetime.current())) return;
@@ -376,6 +384,8 @@ export function RealmRulesAuthoringPanel({
   }
 
   if (!snapshot.canManage || (lifetime && !lifetime.current())) return null;
+  if (mode === 'closed' && published && attachOutcome === 'none' && sameReference(published, comparedRules))
+    return null;
   const matches =
     prepared?.kind === 'ready' &&
     state.read.kind === 'ready' &&
@@ -412,16 +422,25 @@ export function RealmRulesAuthoringPanel({
       <h3 id={ids + '-heading'} className={cannotWrite || mode !== 'closed' ? 'sr-only' : 'font-semibold'}>
         {m.realm_rules_authoring_open()}
       </h3>
-      <div className={readable || published ? 'grid min-w-0 items-start gap-2 lg:grid-cols-2 lg:gap-6' : 'min-w-0'}>
+      <div
+        className={
+          readable || published
+            ? 'grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_12rem] lg:gap-6 lg:has-[aside>details[open]]:grid-cols-2'
+            : 'min-w-0'
+        }
+      >
         <div className="min-w-0 space-y-4" data-primary-work>
           {showAttached && (
             <section className="min-w-0 space-y-2 rounded-xl bg-muted p-4" aria-labelledby={ids + '-current-title'}>
               <h4 id={ids + '-current-title'} className="font-medium">
                 {m.realm_rules_authoring_attached()}
               </h4>
-              <p role="status" className="wrap-anywhere">
+              <p role="status" className="wrap-anywhere" dir="auto">
                 {attachedStatus}
               </p>
+              {pendingCandidate && readable && attachedReference && snapshot.rules.state === 'available' && (
+                <ReportChoices key={attachedReference.revisionId} sections={snapshot.rules.value.sections} />
+              )}
               {attachedReference && (
                 <ReferenceIds
                   reference={attachedReference}
@@ -454,7 +473,7 @@ export function RealmRulesAuthoringPanel({
             <p role="status" className="text-sm text-muted-foreground">
               {m.realm_rules_authoring_blocked()}
             </p>
-          ) : matches && mode === 'closed' ? (
+          ) : matches && mode === 'closed' && !pendingCandidate ? (
             <>
               {createAdvice === 'denied' && <p role="status">{m.realm_rules_authoring_create_denied()}</p>}
               {readable && editAdvice === 'denied' && <p role="status">{m.realm_rules_authoring_edit_denied()}</p>}
@@ -465,7 +484,7 @@ export function RealmRulesAuthoringPanel({
                     type="button"
                     variant="outline"
                     ref={createButton}
-                    disabled={pendingCandidate || finishSettings}
+                    disabled={finishSettings}
                     onClick={beginCreate}
                   >
                     {m.realm_rules_authoring_create()}
@@ -477,7 +496,7 @@ export function RealmRulesAuthoringPanel({
                     type="button"
                     variant="outline"
                     ref={editButton}
-                    disabled={pendingCandidate || finishSettings}
+                    disabled={finishSettings}
                     onClick={beginEdit}
                   >
                     {m.realm_rules_authoring_edit()}
@@ -515,13 +534,15 @@ export function RealmRulesAuthoringPanel({
                   </FieldLabel>
                 </Field>
                 <p id={ids + '-rules-help'} role="status">
-                  {m.realm_appearance_rules_help()}
+                  {m.realm_rules_authoring_steps()}
                 </p>
               </fieldset>
               <PostComposer<PublishedRulesRevision, { expectedHead: string }>
                 key={JSON.stringify([realmId, createKey, head])}
                 initialKey={createKey}
                 initialBody={emptyOpening}
+                bodyLabel={m.realm_appearance_rules()}
+                submitLabel={m.realm_rules_authoring_publish()}
                 renderBodyPreview={(body) => <DocumentReportChoices body={body} editing />}
                 titleRequired
                 localDraft={false}
@@ -563,9 +584,11 @@ export function RealmRulesAuthoringPanel({
               <h4 ref={editorHeading} tabIndex={-1} id={ids + '-edit-title'} className="font-medium outline-none">
                 {m.thread_content_edit()}
               </h4>
+              <p className="text-sm text-muted-foreground">{m.realm_rules_authoring_steps()}</p>
               <InlinePostEditor
                 key={JSON.stringify([realmId, current.reference.postId, current.reference.revisionId, editKey])}
                 bodyLabel={m.realm_appearance_rules()}
+                submitLabel={m.realm_rules_authoring_publish_edit()}
                 initialBody={current.body}
                 renderBodyPreview={(body) => <DocumentReportChoices body={body} editing />}
                 initialMediaIds={current.mediaIds}
@@ -721,7 +744,7 @@ export function RealmRulesAuthoringPanel({
               {attachOutcome === 'denied' ? <p role="alert">{m.community_management_denied()}</p> : null}
               {attachOutcome === 'unavailable' ? <p role="status">{m.realm_appearance_unavailable()}</p> : null}
               {mode === 'review' ? (
-                <>
+                <div className="flex flex-wrap items-center gap-2">
                   {prepared?.kind === 'ready' && prepared.value.actions.attach.state === 'denied' ? (
                     <p role="status">{m.community_management_denied()}</p>
                   ) : null}
@@ -750,18 +773,21 @@ export function RealmRulesAuthoringPanel({
                     disabled={attaching}
                     onClick={() => setMode('closed')}
                   >
-                    {m.editor_cancel()}
+                    {attachOutcome === 'none' && !candidateAttached
+                      ? m.realm_rules_authoring_later()
+                      : m.editor_cancel()}
                   </Button>
-                </>
+                </div>
               ) : (
                 <Button
+                  ref={returnToReview}
                   className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={finishSettings}
                   onClick={openReview}
                 >
-                  {m.realm_rules_authoring_review()}
+                  {m.realm_rules_authoring_reopen()}
                 </Button>
               )}
             </section>
@@ -827,7 +853,7 @@ export function RealmRulesAuthoringPanel({
               onToggle={(event) => setCandidateReadingOpen(event.currentTarget.open)}
             >
               <NativeDisclosureSummary className="cursor-pointer font-medium">
-                {m.realm_rules_authoring_review()}
+                {m.realm_rules_authoring_read_published()}
               </NativeDisclosureSummary>
               <div className="min-w-0 space-y-3 pt-2">
                 <h4 className="break-words font-medium">
@@ -856,8 +882,10 @@ export function RealmRulesAuthoringPanel({
                 <a
                   className="break-all text-sm text-primary underline"
                   href={exactHref(published.postId, published.revisionId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  {m.realm_appearance_open_revision()}
+                  {m.revision_history_open_exact()}
                 </a>
               </div>
             </details>

@@ -82,6 +82,17 @@ stays visible during movement and transient read failure, with new restore prepa
 read. Denial and expiry clear native evidence. Independently captured attempts retain their own authority and
 retry lifetime. A visible receipt loses its Undo action at its original deadline, even on an idle page.
 
+Lead each row with its authorized title when available, its native position and the latest restore result.
+Count only confirmed restores on this page during the mounted visit. Show how many new requests the reader can
+make only after a successful read with restore access and a credential. Keep the operation's results deadline
+separate from each available item's Undo deadline. Original counts, removal evidence and past deadlines remain
+in history. A missing receipt cannot authorize a restore. A failed preparation asks for a fresh read.
+Retrying an uncertain command never extends its deadline.
+
+The single-entry document can lack a title and deadline. After an expired or stale reply, offer the current
+Library and preserve a distinct validated return address. A removal conflict can supply the current entry
+without confirming a restore.
+
 The unconfirmed restore shortcut focuses the first uncertain attempt by its native ordinal, including
 attempts outside the current results page. It performs no navigation, read, preparation or submission.
 Only the original attempt form can retry that restore. The report counts describe the original operation

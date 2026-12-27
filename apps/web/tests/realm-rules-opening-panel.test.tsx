@@ -46,7 +46,12 @@ type Composer = {
   onSuccess(value: PublishedRulesRevision): void;
 };
 
-test('the Rules panel attaches only the exact acknowledged revision after a separate action', async () => {
+test('the Rules panel attaches only the exact acknowledged revision after a separate action', () =>
+  rulesOpening('review'));
+test('saving the deferred revision in settings retires its attachment offer and duplicate receipt', () =>
+  rulesOpening('settings'));
+
+async function rulesOpening(via: 'review' | 'settings') {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/rules' });
   const globals = {
@@ -171,13 +176,15 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
     if (!button) throw new Error(`Missing Rules button ${label}`);
     await act(async () => button.click());
   };
-  try {
-    await act(async () => {
+  const renderPanel = () =>
+    act(async () => {
+      const state = control.getSnapshot();
+      if (state.read.kind !== 'ready') throw new Error('Expected current settings');
       root.render(
         <RealmRulesAuthoringPanel
           realmId={snapshot.realmId}
-          snapshot={snapshot}
-          state={control.getSnapshot()}
+          snapshot={state.read.snapshot}
+          state={state}
           adapter={adapter}
           control={control}
           lifetime={lifetime}
@@ -185,6 +192,8 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
         />,
       );
     });
+  try {
+    await renderPanel();
     await click(m.realm_rules_authoring_create());
     const attribution = host.querySelector<HTMLElement>('[role="checkbox"]');
     expect(attribution).not.toBeNull();
@@ -202,7 +211,19 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
     expect(host.textContent).toContain(m.realm_rules_report_choices({ count: 1 }));
     expect(selections).toEqual([]);
     expect(saved).toEqual([]);
-    await click(m.realm_rules_authoring_attach());
+    if (via === 'review') {
+      await click(m.realm_rules_authoring_attach());
+    } else {
+      await click(m.realm_rules_authoring_later());
+      expect(host.textContent).toContain(m.realm_rules_authoring_reopen());
+      expect(saved).toEqual([]);
+      const selection = await adapter.select({ kind: 'rules', realmId: snapshot.realmId, ...opening });
+      control.choose('rules', selection);
+      await control.save();
+      await renderPanel();
+      expect(host.textContent).not.toContain(m.realm_rules_authoring_reopen());
+      expect(host.textContent).not.toContain(m.realm_appearance_saved());
+    }
     expect(host.textContent).not.toContain(m.realm_rules_authoring_review());
     expect(selections).toEqual([{ kind: 'rules', realmId: snapshot.realmId, ...opening }]);
     expect(saved).toEqual([
@@ -221,4 +242,4 @@ test('the Rules panel attaches only the exact acknowledged revision after a sepa
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);
   }
-});
+}
