@@ -167,8 +167,9 @@ When the result is unknown, keep this visit open and choose **Retry the same ope
 reuses the original command and key. Once it has a receipt it retries only the readback. You can
 copy your writing while the result is uncertain.
 
-If another session saved a change, choose **Compare with latest draft**. Check the highlighted
-passages and open **Preview** to read the saved version. **Keep my version for editing** keeps
+If another session saved a change, choose **Compare with latest draft**. The excerpts show
+the first visible difference. Studio underlines changed wording when it can align the text.
+Open **Preview** to read the full saved version. **Keep my version for editing** keeps
 your local title, text, licence and references. Adjust them to include the other changes you want.
 Only **Save draft** replaces the reviewed version. If it has changed again you must compare again.
 Your outline and published versions stay as they were.

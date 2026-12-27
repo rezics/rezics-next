@@ -43,6 +43,20 @@ reads discussion data. Reader access goes through Book release membership and so
   mismatched receipt leaves the outcome uncertain. Retry that exact command under the current author's
   session. A confirmed save returns only the catalogue, document, revision and digest.
 
+### Comparing visible text
+
+The [same word comparison](manuscript-text-diff.tsx) guides a save conflict, version
+review and returned paragraph. A substitution followed by a new sentence used to mark
+everything in between. Studio now aligns equal words and punctuation in order, keeping
+intervening matches clear. A highlight describes the visible wording. Repeated words can
+have several alignments. The highlights neither establish block identity nor select edits.
+
+A linear scan finds the edges of the difference. Allow context and align at most 8,192
+UTF-16 units and 1,024 segments per side, with at most 65,536 shared table cells. Over
+budget, show unmarked text with a warning. The chapter comparison shows at most 256
+UTF-16 units per side near the first difference, cut at grapheme boundaries. Open the
+preview to read further. A returned paragraph remains available in full for its decision.
+
 ## Find a passage in saved chapters
 
 A writer remembers “brass lantern” but two chapters have the same title and the phrase first
