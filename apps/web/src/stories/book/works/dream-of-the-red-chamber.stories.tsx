@@ -551,33 +551,42 @@ export const Contents: Story = {
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
-    const outline = await within(context.canvasElement).findByRole('region', { name: m.book_contents_chapters() });
+    const outline = await within(context.canvasElement).findByRole('region', { name: m.book_catalogue_records() });
     await waitFor(() => expect(within(outline).getAllByRole('link')).toHaveLength(8));
+  },
+};
+
+export const LinkedChapter: Story = {
+  name: 'Guest · chapter record with online text',
+  render: () => <ClassicBookStory member={false} chapter={1} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const read = await page.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
+    const contents = within(page.getByRole('navigation', { name: m.subject_contents() })).getByRole('link');
+    const back = new URL(read.getAttribute('href')!, document.baseURI).searchParams.get('workReturn');
+    await expect(new URL(back!, document.baseURI).searchParams.get('via')).toBe(contents.getAttribute('href'));
   },
 };
 
 export const PrintChapter: Story = {
   name: 'Discuss and quote a print chapter',
-  render: () => <ClassicBookStory view="contents" accountId={catalogueContributor} />,
+  render: () => <ClassicBookStory chapter={2} accountId={catalogueContributor} />,
   play: async (context) => {
-    await atView(context, 'contents');
-    const contents = await within(context.canvasElement).findByRole('region', { name: m.book_contents_chapters() });
-    const chapters = await within(contents).findAllByRole('link');
-    await userEvent.click(chapters[1]!);
     const page = within(context.canvasElement);
     await expect(await page.findByText(m.book_catalogue_unlinked())).toBeVisible();
+    await expect(page.queryByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) })).toBeNull();
     await expect(await page.findByRole('button', { name: m.quote_add() })).toBeVisible();
   },
 };
 
 export const ExpandContents: Story = {
-  name: 'Interaction · expand and collapse the chapter list',
+  name: 'Interaction · expand the list and return from a chapter record or the online outline',
   tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
     const canvas = within(context.canvasElement);
-    const outline = within(await canvas.findByRole('region', { name: m.book_contents_chapters() }));
+    const outline = within(await canvas.findByRole('region', { name: m.book_catalogue_records() }));
     for (const count of [16, 24, 32]) {
       await userEvent.click(await outline.findByRole('button', { name: m.disclosure_show_more() }));
       await waitFor(() => expect(outline.getAllByRole('link')).toHaveLength(count));
@@ -586,16 +595,25 @@ export const ExpandContents: Story = {
     await expect(outline.getAllByRole('link')).toHaveLength(8);
     await userEvent.click(outline.getAllByRole('link')[1]!);
     await expect(await canvas.findByText(m.book_catalogue_unlinked())).toBeVisible();
-    await userEvent.click(await canvas.findByText(m.book_reader_previous()));
-    const read = await canvas.findByRole('link', { name: (label) => label.startsWith(m.book_subject_read() + ' ·') });
+    await userEvent.click(await canvas.findByText(m.book_catalogue_previous()));
+    const read = await canvas.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
     await expect(read).toHaveAttribute('href', expect.stringContaining('bodySha256='));
     await userEvent.click(read);
-    await userEvent.click(await canvas.findByRole('link', { name: m.publication_back() }));
-    await expect(await canvas.findByText(m.book_reader_next())).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_back_to_chapter() }));
+    await expect(await canvas.findByText(m.book_catalogue_next())).toBeVisible();
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-slot="chapter-overview"]')).toHaveFocus());
     const back = within(await canvas.findByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(await back.findByRole('link', { name: (label) => label.endsWith(m.subject_contents()) }));
-    const contents = within(await canvas.findByRole('region', { name: m.book_contents_chapters() }));
+    const contents = within(await canvas.findByRole('region', { name: m.book_catalogue_records() }));
     await waitFor(() => expect(contents.getAllByRole('link')[0]).toHaveFocus());
+    await userEvent.click(canvas.getByRole('tab', { name: m.book_catalogue_read() }));
+    const online = within(await canvas.findByRole('tabpanel', { name: m.book_catalogue_read() }));
+    const hosted = (await online.findAllByRole('link'))[0]!;
+    const workReturn = new URL(hosted.getAttribute('href')!, document.baseURI).searchParams.get('workReturn');
+    await expect(new URL(workReturn!, document.baseURI).searchParams.has('focus')).toBe(false);
+    await userEvent.click(hosted);
+    await userEvent.click(await canvas.findByRole('link', { name: m.publication_back() }));
+    await waitFor(() => expect(canvas.getByRole('tab', { name: m.book_catalogue_read() })).toHaveFocus());
   },
 };
 

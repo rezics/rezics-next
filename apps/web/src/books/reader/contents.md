@@ -96,11 +96,14 @@ covers the journey between Contents, play and a selected visit.
 
 ## Chapters and online reading
 
-A Book, edition or volume can list Chapter Subjects in Contents before any text is published. Chapters opens
-these Subjects. Read online opens the separate hosted outline. The native order and `schema:position` come
+A Book, edition or volume can list Chapter Subjects in Contents before any text is published.
+**Chapter records** and its search results open catalogue entries. **Read online** opens the hosted
+outline. A catalogue row alone cannot establish text availability. The native order and `schema:position` come
 from the holder’s `rezics:chapter` assertions. The same Chapter can belong to several books or occur more than
 once. Its incoming assertion selects the parent and the precise row to focus on return. Previous and Next
 require that exact row in the parent’s current forward list. Changing the parent changes both neighbours.
+After switching to the ordinary online outline, return to its **Read online** tab. Leave the previous
+catalogue row and search token on the catalogue side.
 
 The list reveals eight rows at a time. **Go to chapter** looks up the printed position. A gap shows the
 surrounding rows without selecting a substitute. Ties stay in native order. Selecting a row stores the
@@ -109,7 +112,15 @@ A cold return reads at that key and strictly before it, up to 24 placements per 
 rechecks the reader and redacts spoilers before sending labels to the browser. Explicit continuation
 can advance through an empty window. Nothing requires a total or the preceding pages.
 
-A Chapter places the parent and reading above Collections and ratings. A missing or withheld incoming
+A Chapter shows its book and printed position with the link to Contents. Keep the full position visible
+when switching between entries in the same edition. **Read online** on the record opens the exact text.
+Include its title when it differs from the record and its language when known. An entry without a linked
+text can still have reviews and quotes. Previous and next entries open other records.
+
+**Back to chapter record** returns to `#chapter-record` on the same Subject overview. Retain the selected
+placement even on a direct visit with no incoming address. Preserve a search origin for that placement.
+Focus the chapter region before Collections and ratings. Returning to Contents focuses the exact row or
+the missing-entry message, unless the reader has already moved. A missing or withheld incoming
 placement leaves the book selector unset and offers no neighbouring chapters. A reader may explicitly
 choose another disclosed placement. The Reader return then carries that choice. A placement selected from
 [edition comparison](../../features/catalogue/literary-reader/README.md#finding-and-comparing-editions)
@@ -117,7 +128,7 @@ uses the same return path and neighbour rules.
 
 Link a reading accepts a public Reader link copied from the exact published chapter. The ordinary correction
 workflow proposes the `rezics:hostedChapter` value with that source. Only an accepted statement and matching
-disclosed metadata can expose Read on the Chapter. The [placement check](../../../../../packages/composition/src/chapter-discovery.ts)
+disclosed metadata can expose **Read online** on the Chapter. The [placement check](../../../../../packages/composition/src/chapter-discovery.ts)
 requires the exact live incoming statement when the reading names a placement. Without a qualifier, a
 standalone Chapter or a single placement after the inverse list ends can show the reading. A partial
 window cannot establish uniqueness. Retry an inverse list that is still updating or repeats a cursor.
@@ -129,10 +140,11 @@ numbers never create a link. The Reader returns to this Chapter and preserves th
 catalogue identity, discussion and collections survive a withheld or replaced text.
 
 See [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for a 120-row
-example with one linked reading. Chapter 2 has the same title as a hosted item and no explicit match.
+example. Open Chapter 1 directly as a guest. Chapter 2 has the same title as a hosted item and no explicit match.
 In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
 switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
-In Editions, compare the two Post revisions cited at positions 4 and 6. The opening excerpt is unlinked.
+Open **Harbour lanterns** directly or from Editions. Compare the two Post revisions cited at positions
+4 and 6. The opening excerpt is unlinked.
 Only the expanded afterword cites a manuscript, even though another Chapter has the same title.
 
 ## Finding chapters

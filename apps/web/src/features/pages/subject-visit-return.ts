@@ -1,6 +1,7 @@
 import {
   bookContentsChaptersFragment,
   bookContentsFragment,
+  chapterRecordFragment,
   editionReadingFragment,
 } from '../../books/reader/book-link';
 import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
@@ -1069,7 +1070,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
       !bookChaptersReturn &&
-      !(subject && !subject[2] && fragment === editionReadingFragment) &&
+      !(subject && !subject[2] && (fragment === editionReadingFragment || fragment === chapterRecordFragment)) &&
       !(subject?.[2] === 'contents' && fragment === bookContentsFragment) &&
       !(subject && !subject[2] && (fragment === '#work-franchise' || parseWorkFranchiseReturn(fragment))) &&
       !(subject?.[2] && (fragment === '#work-franchise' || franchiseReturn !== undefined) && finiteWorkRegion) &&

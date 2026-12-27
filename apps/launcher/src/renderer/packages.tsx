@@ -316,17 +316,22 @@ function PackageList(props: PackagesProps) {
             done={installedMod}
           />
         )}
-        {installed.data && !inventory.total && !folder.pending && !folder.error && (
-          <EmptyState
-            density="compact"
-            headingLevel={3}
-            title={
-              instanceId
-                ? 'No mods yet. Find a compatible release or import a JAR.'
-                : 'No Overlay panels installed yet.'
-            }
-          />
-        )}
+        {installed.data &&
+          !installed.error &&
+          !inventory.total &&
+          !folder.data?.files.length &&
+          !folder.pending &&
+          !folder.error && (
+            <EmptyState
+              density="compact"
+              headingLevel={3}
+              title={
+                instanceId
+                  ? 'No mods yet. Find a compatible release or import a JAR.'
+                  : 'No Overlay panels installed yet.'
+              }
+            />
+          )}
         <ul className="rows">
           {(instanceId ? inventory.managed : loaded).map((item, index) => (
             <InstalledRow
@@ -384,11 +389,12 @@ function PackageList(props: PackagesProps) {
         <MinecraftModFolderPanel
           target={target ?? props.instanceName}
           visibleFiles={inventory.files}
+          hasManaged={!installed.error && !installed.pending && loaded.length > 0}
           folder={folder.data}
           error={folder.error}
           pending={folder.pending}
           running={props.running ?? false}
-          rescan={folder.reload}
+          rescan={refreshInstalled}
           open={() => api.openMinecraftModFolder(instanceId)}
           setEnabled={(...args) => api.setMinecraftManualModEnabled(instanceId, ...args)}
         />

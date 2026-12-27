@@ -26,7 +26,7 @@ const snak = (property: string, dataType: string, content: unknown) => ({
   value: { type: 'value', content },
 });
 
-function statement(index: number, weight?: string): Stmt {
+function statement(index: number, weight?: string, spoiler = index === 14 ? 2 : 0): Stmt {
   const duplicate = index === 6;
   const amount = weight ?? (index === 0 ? '2.6' : index === 5 ? '1.8' : undefined);
   return {
@@ -41,7 +41,7 @@ function statement(index: number, weight?: string): Stmt {
             snak('rezics:sourceTagWeightMetric', 'string', 'vndbTagsRating'),
           ]
         : []),
-      ...(index === 14 ? [snak('rezics:spoilerLevel', 'quantity', { amount: '+2', unit: '1' })] : []),
+      ...(spoiler ? [snak('rezics:spoilerLevel', 'quantity', { amount: '+' + spoiler, unit: '1' })] : []),
     ],
     references: amount
       ? [
@@ -133,7 +133,8 @@ type Story = StoryObj<typeof meta>;
 export const BoundedReading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('link', { name: 'Parallel worlds' })).toHaveLength(2);
+    await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000205$/ })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
     const later = await canvas.findByRole('link', { name: 'Lost letters' });
     await expect(later).toHaveAttribute('href', expect.stringContaining(conceptId(13)));
@@ -311,6 +312,63 @@ function AssessmentReading({ args }: { args: Parameters<typeof SubjectConceptTag
     </PatternStory>
   );
 }
+
+// The two Concepts have different definitions. Parallel worlds has one Concept and two statements.
+export const PublicTagChoices: Story = {
+  args: {
+    subject: work([
+      statement(0),
+      statement(1),
+      statement(3),
+      statement(4),
+      statement(5, '1.8', 1),
+      statement(6),
+      { ...statement(2, '2.7'), references: [] },
+      statement(99),
+      statement(14, '2.9'),
+    ]),
+    related: homonyms,
+    spoilerThreshold: 1,
+    classification: true,
+  },
+  render: (args) => (
+    <PatternStory>
+      <main className="mx-auto max-w-3xl space-y-4 p-4">
+        <h1 className="text-2xl font-semibold">{args.subject.labels.en}</h1>
+        <ClassificationReaderContext.Provider
+          value={{ session: 'signed-out', reader: null, csrfToken: null, meaning: exampleMeaning }}
+        >
+          <SubjectConceptTags {...args} locale={getLocale()} />
+        </ClassificationReaderContext.Provider>
+      </main>
+    </PatternStory>
+  ),
+};
+
+export const InspectNamesake: Story = {
+  ...PublicTagChoices,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = await canvas.findByRole('link', { name: /^Parallel worlds.*000205$/ });
+    await expect(first).toHaveAccessibleDescription(
+      [m.subject_work_tag_spoiler_level({ level: 1 }), m.subject_source_tag_weight_value({ value: '1.8' })].join(' '),
+    );
+    const other = canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ });
+    await expect(other).not.toHaveAccessibleDescription();
+    await expect(other).toHaveAttribute('href', expect.stringContaining(statement(6).id));
+    const inspect = canvas.getByRole('link', {
+      name: (name) => name.startsWith(m.subject_classification_statement()) && name.endsWith('000206'),
+    });
+    await expect(inspect).toHaveAttribute('href', expect.stringContaining('statement=' + statement(6).id));
+    const opener = canvas.getByRole('button', { name: /Time loop.*000101$/ });
+    await userEvent.click(opener);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(await dialog.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(dialog.queryByText('Hidden endings')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+  },
+};
 
 export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
