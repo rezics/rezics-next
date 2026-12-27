@@ -29,6 +29,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { SubjectEditHeading } from './subject-edit-layout';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { termsLanguageFragment, type FileDescriptionEntry } from './subject-terms-link';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { languageName } from '../../subject/language';
 import { termsFieldGuidance } from './subject-terms-guidance';
@@ -145,6 +147,7 @@ function SubjectTermsPageLive({
   typeLabels,
   signInSearch,
   returnLanguage,
+  fileDescription,
 }: {
   id: string;
   locale: string;
@@ -153,6 +156,7 @@ function SubjectTermsPageLive({
   typeLabels?: Record<string, string>;
   signInSearch?: string | undefined;
   returnLanguage?: string | undefined;
+  fileDescription?: FileDescriptionEntry | undefined;
 }) {
   const formId = useId();
   const domId = (part: string) => `${formId}-${part}`;
@@ -274,9 +278,13 @@ function SubjectTermsPageLive({
         ? query.data.snapshot
         : undefined;
   const restored = useRef(false);
+  const fileEntry = base?.subject.type === 'schema:MediaObject' && !base.profileHref ? fileDescription : undefined;
   if (base && !restored.current) {
     restored.current = true;
-    if (returnLanguage && termFields.some((field) => Object.hasOwn(base.subject[field], returnLanguage))) {
+    if (fileEntry) {
+      // A filename in this language does not establish the language of the description.
+      setLanguage(returnLanguage && Object.hasOwn(base.subject.descriptions, returnLanguage) ? returnLanguage : '');
+    } else if (returnLanguage && termFields.some((field) => Object.hasOwn(base.subject[field], returnLanguage))) {
       setLanguage(returnLanguage);
     }
   }
@@ -1004,13 +1012,19 @@ function SubjectTermsPageLive({
   const languages = [
     ...new Set([
       locale,
-      language,
+      ...(language ? [language] : []),
       ...addedLanguages,
       ...Object.keys(drafts),
       ...termFields.flatMap((field) => Object.keys(base?.subject[field] ?? {})),
     ]),
   ];
   const row = base ? (drafts[language] ?? languageDraft(base.subject, language)) : undefined;
+  const choosingLanguage = !!fileEntry && !language;
+  const fields: readonly TermField[] = choosingLanguage
+    ? []
+    : fileEntry
+      ? ['descriptions', 'labels', 'aliases']
+      : termFields;
   const edits = Object.entries(drafts).flatMap(([tag, draft]) =>
     termFields.flatMap((field) => (draft[field].mode === 'keep' ? [] : [{ tag, field, edit: draft[field] }])),
   );
@@ -1032,7 +1046,7 @@ function SubjectTermsPageLive({
     !saved &&
     !base.profileHref &&
     (session === 'signed-out' || (session === 'signed-in' && authority.viewer === 'signed-out'))
-      ? `${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}${language !== locale && /^[a-zA-Z0-9-]{1,64}$/.test(language) ? `#language-${language}` : ''}`
+      ? `${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}${fileEntry || language !== locale ? termsLanguageFragment(language) : ''}`
       : undefined;
   const identity = base && !saved ? pickText(base.subject.labels, locale) : undefined;
   const typeLabel = base ? typeLabels?.[base.subject.type] : undefined;
@@ -1151,7 +1165,19 @@ function SubjectTermsPageLive({
             : undefined
         }
       >
-        {base && !saved && (
+        {base && fileEntry && (!saved || saved.reader.state === 'ready') && (
+          <div data-slot="file-description-entry" className="flex flex-wrap items-center gap-x-3 text-sm">
+            {fileEntry === 'same-name' && (
+              <ResourceIdentifier
+                value={base.subject.id}
+                label={m.draft_preview_subject_id({}, options)}
+                locale={locale}
+              />
+            )}
+            <p>{m.software_file_description_scope({}, options)}</p>
+          </div>
+        )}
+        {base && !saved && !fileEntry && (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.catalogue_terms_intro({}, options)}
           </p>
@@ -1250,6 +1276,7 @@ function SubjectTermsPageLive({
               {saved.reader.state === 'ready' ? (
                 <>
                   {values(saved.reader.snapshot, termLanguages(saved.reader.snapshot))}
+                  {fileEntry && <p>{m.software_file_description_return({}, options)}</p>}
                   <a className={buttonVariants({ className: actionClassName })} href={saved.reader.snapshot.href}>
                     {m.catalogue_create_open({}, options)}
                   </a>
@@ -1286,7 +1313,9 @@ function SubjectTermsPageLive({
                     onValueChange={(nextSelectValue) => navigateLanguage(nextSelectValue ?? '')}
                   >
                     <SelectTrigger className={selectClassName} id={domId('language')}>
-                      <SelectValue />
+                      <SelectValue
+                        placeholder={fileEntry ? m.software_file_description_choose({}, options) : undefined}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -1352,8 +1381,8 @@ function SubjectTermsPageLive({
                   </div>
                 )}
               </FormFields>
-              {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {!choosingLanguage && !storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
+              <div className={choosingLanguage ? 'hidden' : 'flex flex-wrap items-center justify-between gap-2'}>
                 <ContentItemHeading
                   id={domId('draft')}
                   tabIndex={-1}
@@ -1378,7 +1407,7 @@ function SubjectTermsPageLive({
                 )}
               </div>
               <FieldGroup>
-                {termFields.map((field) => {
+                {fields.map((field) => {
                   const messages = guidance(field);
                   const invalid = messages.length > 0;
                   const errorId = invalid ? domId(`${field}-error`) : undefined;
@@ -1454,7 +1483,7 @@ function SubjectTermsPageLive({
                   );
                 })}
               </FieldGroup>
-              {!guestReturnTo && (
+              {!choosingLanguage && !guestReturnTo && (
                 <>
                   <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
                     <div className="flex flex-wrap gap-3">
@@ -1646,7 +1675,7 @@ function SubjectTermsPageLive({
                   }}
                 />
               )}
-              {!guestReturnTo && (
+              {!choosingLanguage && !guestReturnTo && (
                 <FormActions>
                   <Button
                     className={actionClassName}

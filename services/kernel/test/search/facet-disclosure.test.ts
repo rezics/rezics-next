@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../../src/http/problem.ts';
 import type { PublicFilterCost } from '../../src/semantic/public-filter-source-contract.ts';
-import type { FacetDiscoveryProvider, FacetNativePlan } from '../../src/search/facet-discovery-native.ts';
+import type { FacetDiscoveryProvider } from '../../src/search/facet-discovery-native.ts';
 import {
   authenticateFacetCursors,
   readFacetDiscovery,
@@ -44,7 +44,8 @@ function fixture(
     generation: 1,
     meaning: { digest, release } as FacetDiscoveryProvider['meaning'],
     operations: {
-      async captureFacet({ plan }: { plan: FacetNativePlan }) {
+      async captureFacet({ plan }, context) {
+        expect(structuredClone(context)).toEqual({ deadline: context.deadline });
         captures.push(plan.property);
         const queried = {
           consumer: {
@@ -70,7 +71,8 @@ function fixture(
           cost: inclusive,
         };
       },
-      async pageFacets({ reads }) {
+      async pageFacets({ reads }, context) {
+        expect(structuredClone(context)).toEqual({ deadline: context.deadline });
         queries.push(...reads.map(({ plan }) => plan.property));
         return {
           status: 'ready' as const,
@@ -92,6 +94,9 @@ function fixture(
     },
   };
   const now = Date.now();
+  // The HTTP route supplies an Access reader, whose callbacks cannot be
+  // structured-cloned into a native population request.
+  const context = { deadline: now + 10_000, scope: { access: { authorize: () => false } } };
   const input: FacetDiscoveryInput = {
     principal: 'anonymous',
     identityEpoch: 'epoch-digest',
@@ -105,7 +110,7 @@ function fixture(
     ],
     languages: ['en'],
     now,
-    context: { deadline: now + 10_000 },
+    context,
   };
   return {
     provider,

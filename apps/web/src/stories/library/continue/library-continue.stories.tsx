@@ -142,7 +142,7 @@ export const MatchingChapters: Story = {
 
 export const MissingWorkTitles: Story = {
   ...Reading,
-  name: 'Save times when work titles cannot be read',
+  name: 'Distinguish repeated chapter titles when work titles cannot be read',
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -152,6 +152,13 @@ export const MissingWorkTitles: Story = {
       prepareFixture={() => prepareReadingShelf(true)}
     />
   ),
+  play: async ({ canvas }) => {
+    const list = within(await canvas.findByRole('region', { name: m.library_hosted_title() }));
+    const chapters = await list.findAllByText('Chapter 2');
+    await expect(chapters).toHaveLength(3);
+    const updates = chapters.map((chapter) => within(chapter.closest('li')!).getByRole('button').textContent);
+    await expect(new Set(updates).size).toBe(chapters.length);
+  },
 };
 
 export const SavedChapterReturn: Story = {

@@ -17,16 +17,31 @@ const queried = { consumer: 'consumer', snapshot: { kind: 'pit', observation: 'o
 let keyReads = 0;
 let generation: string | undefined;
 let contradictTerminal = false;
+let sealed: string | undefined;
 const contributor = { subject: '00000000-0000-7000-8000-007000000001', route: 112 };
 mock.module('../../src/semantic/facet-contributors.ts', () => ({
-  readFacetContributors: async (_client: unknown, property: string, after: typeof contributor | null) =>
-    generation && property === 'schema:genre'
-      ? {
-          subjects: after && !contradictTerminal ? [] : [contributor],
-          complete: !!after && !contradictTerminal,
-          generation,
-        }
-      : undefined,
+  readFacetContributors: async (
+    _client: unknown,
+    property: string,
+    after: typeof contributor | null,
+    _limit: number,
+    settle?: boolean,
+  ) => {
+    if (!generation || property !== 'schema:genre') return;
+    const complete = !!after && !contradictTerminal;
+    if (settle && complete) sealed = generation;
+    return { subjects: complete ? [] : [contributor], complete, generation };
+  },
+  readCurrentFacetContributors: async (
+    _client: unknown,
+    property: string,
+    after: typeof contributor | null,
+    prior: string,
+  ) => {
+    if (!sealed || !generation || property !== 'schema:genre' || after?.subject !== contributor.subject)
+      return 'unready';
+    return sealed === generation && sealed === prior && !contradictTerminal ? 'current' : 'changed';
+  },
 }));
 
 mock.module('../../src/semantic/public-filter-source-binding.ts', () => ({
@@ -259,12 +274,13 @@ test('frontier append retires stalled checkout and query, then replays the durab
   expect(continued.subjects).toEqual([{ partition: 2, subject: 'subject-3' }]);
   // The same retained frontier must carry a complete contributor cut across
   // new executions, including after the terminal empty seek and before seal.
-  const page = (frontier: string | null, execution: string, inputLimit = 512) => {
+  const page = (frontier: string | null, execution: string, inputLimit = 512, terminal?: 'settle' | 'current') => {
     const input = request(frontier);
     return source.readFacetPopulationPage({
       ...input,
       inputLimit,
       subjectLimit: 1,
+      ...(terminal && { terminal }),
       capture: {
         ...input.capture,
         start: { observation: 'population:separate-start' },
@@ -293,13 +309,24 @@ test('frontier append retires stalled checkout and query, then replays the durab
   const terminal = await page(first.frontier, 'c');
   if (terminal.status !== 'complete') throw new Error('Expected a terminal empty seek');
   expect(terminal.subjects).toEqual([]);
-  expect((await page(terminal.frontier, 'd')).status).toBe('complete');
+  expect((await page(first.frontier, 'incomplete', 512, 'settle')).status).toBe('unready');
+  expect((await page(terminal.frontier, 'undersized', 131, 'settle')).status).toBe('unready');
+  expect((await page(terminal.frontier, 'not-sealed', 512, 'current')).status).toBe('unready');
+  expect(sealed).toBeUndefined();
+  const settled = await page(terminal.frontier, 'seal', 512, 'settle');
+  expect(settled.status).toBe('complete');
+  expect(settled.cost).toMatchObject({ inputKeys: 132, resultWrites: 65 });
+  expect((await page(terminal.frontier, 'small', 4, 'current')).status).toBe('unready');
+  const current = await page(terminal.frontier, 'd', 5, 'current');
+  expect(current.status).toBe('complete');
+  expect(current.cost).toMatchObject({ inputKeys: 5, resultWrites: 0 });
   contradictTerminal = true;
   expect((await page(terminal.frontier, 'contradicted')).status).toBe('changed');
   contradictTerminal = false;
   generation = 'insert-behind-cursor';
   expect((await page(first.frontier, 'e')).status).toBe('changed');
-  expect((await page(terminal.frontier, 'f')).status).toBe('changed');
+  expect((await page(terminal.frontier, 'f', 512, 'current')).status).toBe('changed');
+  expect(sealed).toBe('first');
   expect(keyReads).toBe(subjectsBefore);
   expect(timeouts.every((timeout) => timeout > 0)).toBe(true);
 });

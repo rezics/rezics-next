@@ -19,6 +19,7 @@ import {
   softwareVersion,
 } from '../../features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../../features/pages/page-model';
+import { patchedTerms, type TermsPatch } from '../../features/catalogue/subject-terms';
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { FakeRoute } from '../fake-modules';
@@ -43,6 +44,7 @@ const mac = { ...fieldnotesFile, id: id(301) };
 const archive = { ...fieldnotesFile, id: id(302), label: 'Fieldnotes-source.tar.gz' };
 const assets = { ...fieldnotesFile, id: id(303), label: 'Winter map icons.zip' };
 const winterFiles = [fieldnotesFile, mac, archive, assets];
+const fileCursor = 'files+/winter=2';
 const fileDescriptions: Record<string, Record<string, string>> = {
   [fieldnotesFile.id]: { und: 'Linux x64 · glibc 2.34+' },
   [mac.id]: { en: 'Apple silicon (arm64) · macOS 13 or later' },
@@ -155,7 +157,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
   const release = 'version' in target ? target : undefined;
   const type = 'type' in target ? target.type : release ? softwareReleaseType : softwareApplicationType;
-  const labels = rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label };
+  const saved = savedFiles.get(target.id);
+  const labels = saved?.labels ?? (rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label });
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
   const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
@@ -294,9 +297,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       type,
       context: context.id,
       release: digest,
-      revision: 1,
+      revision: saved?.revision ?? 1,
       labels,
-      aliases: {},
+      aliases: saved?.aliases ?? {},
       descriptions: rich
         ? {
             en: [
@@ -326,7 +329,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             : build >= 0 && release
               ? { en: release.version + ' · Preview of the offline notebook editor.' }
               : fileChoices
-                ? (fileDescriptions[target.id] ?? {})
+                ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
                 : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
@@ -542,7 +545,9 @@ export function softwareShowcasePage(
 
 let pagedHistory = false;
 let fileChoices = false;
-export const fileActivity = { lists: 0, reads: [] as string[], withdrawn: false };
+let pagedFiles = false;
+const savedFiles = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
+export const fileActivity = { lists: 0, reads: [] as string[], withdrawn: false, failNext: false };
 let failArtwork = false;
 let longAbout = false;
 let currentMode: 'available' | 'withheld' | 'unavailable' = 'available';
@@ -558,15 +563,19 @@ export function prepareSoftwareShowcase(
     longAbout?: boolean;
     pagedHistory?: boolean;
     fileChoices?: boolean;
+    pagedFiles?: boolean;
     current?: typeof currentMode;
     suitability?: 'show' | 'blur';
   } = {},
 ) {
   pagedHistory = !!settings.pagedHistory;
   fileChoices = !!settings.fileChoices;
+  pagedFiles = !!settings.pagedFiles;
+  savedFiles.clear();
   fileActivity.lists = 0;
   fileActivity.reads = [];
   fileActivity.withdrawn = false;
+  fileActivity.failNext = false;
   failArtwork = !!settings.artworkRetry;
   longAbout = !!settings.longAbout;
   currentMode = settings.current ?? 'available';
@@ -575,6 +584,8 @@ export function prepareSoftwareShowcase(
     failArtwork = false;
     pagedHistory = false;
     fileChoices = false;
+    pagedFiles = false;
+    savedFiles.clear();
     longAbout = false;
     currentMode = 'available';
     suitability = undefined;
@@ -583,17 +594,57 @@ export function prepareSoftwareShowcase(
 
 export const routes: FakeRoute[] = [
   {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!pagedFiles || !request.headers.has('authorization')) return;
+      const { resources } = (await request.json()) as { resources?: { type: string; id: string }[] };
+      if (resources?.length !== 1 || resources[0]?.id !== context.id || resources[0].type !== 'semantic.context')
+        return;
+      return {
+        status: 200,
+        resources: [
+          { ...resources[0], viewerActions: [{ action: 'statement:propose', operations: ['subject.terms'] }] },
+        ],
+      };
+    },
+  },
+  {
+    method: 'PATCH',
+    path: /^\/v1\/subjects\/([^/]+)\/terms$/,
+    story: async ({ request, match }) => {
+      const file = winterFiles.find((item) => item.id === match?.[1]);
+      if (!pagedFiles || !file) return;
+      if (file === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+      const { subject } = subjectRead(file, 'en');
+      if (request.headers.get('if-match') !== `"${subject.revision}"`)
+        return { status: 412, code: 'precondition_failed' };
+      const patch = (await request.json()) as TermsPatch;
+      const revision = subject.revision + 1;
+      savedFiles.set(file.id, { revision, ...patchedTerms(subject, patch) });
+      return { status: 200, headers: { etag: `"${revision}"` }, subject: file.id, revision };
+    },
+  },
+  {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/relations$/,
     story: ({ request, match }) => {
       const property = 'rezics:hasFile';
       if (match?.[1] !== fieldnotesCurrent.id || new URL(request.url).searchParams.get('property') !== property) return;
       fileActivity.lists++;
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      if (pagedFiles && cursor !== null && cursor !== fileCursor) return { status: 409, code: 'conflict' };
+      const first = pagedFiles && !cursor;
+      if (fileActivity.failNext) {
+        fileActivity.failNext = false;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       const relations = subjectRead(fieldnotesCurrent, 'en').subject.statements[property]!.flatMap((statement) => {
         const file = winterFiles.find(
           (item) => statement.value.type === 'value' && statement.value.content === item.id,
         );
         if (!file || (file === mac && fileActivity.withdrawn)) return [];
+        if (pagedFiles && first !== (file === archive)) return [];
         const read = subjectRead(file, 'en');
         const description = pickText(read.subject.descriptions, 'en');
         return [
@@ -602,7 +653,7 @@ export const routes: FakeRoute[] = [
             target: file.id,
             external: null,
             type: file.type,
-            label: file.label,
+            label: read.summary.label.value,
             summary: {
               ...read.summary,
               ...(description.text ? { description: { language: description.lang, value: description.text } } : {}),
@@ -610,7 +661,12 @@ export const routes: FakeRoute[] = [
           },
         ];
       });
-      return { status: 200, relations, next: null, count: { value: relations.length, exact: true } };
+      return {
+        status: 200,
+        relations,
+        next: first ? fileCursor : null,
+        count: { value: relations.length, exact: !pagedFiles },
+      };
     },
   },
   {
@@ -652,8 +708,13 @@ export const routes: FakeRoute[] = [
         return currentMode === 'withheld'
           ? { status: 404, code: 'not_found' }
           : { status: 503, code: 'dependency_unavailable' };
-      if (target)
-        return { status: 200, ...subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en') };
+      if (target) {
+        if (target === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+        const read = subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en');
+        if (pagedFiles && winterFiles.some((file) => file.id === target.id))
+          return { status: 200, ...read, headers: { etag: `"${read.subject.revision}"` } };
+        return { status: 200, ...read };
+      }
     },
   },
   {

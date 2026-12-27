@@ -392,9 +392,15 @@ test('Book reading follows the actual destination even when the shelf state is a
   reading = { kind: 'read', href: '/en/books/' + id(9) + '/read?view=chapter' };
   await paint();
   expect(read()?.textContent).toBe(m.book_subject_read());
-  reading = { kind: 'resume', href: '/en/books/' + id(9) + '/read?occurrence=' + id(6) };
+  reading = {
+    kind: 'resume',
+    href: '/en/books/' + id(9) + '/read?occurrence=' + id(6),
+    saved: { title: 'La traversée', language: 'fr' },
+  };
   await paint();
-  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.getAttribute('aria-label')).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.textContent).toContain('La traversée');
+  expect(read()?.getAttribute('hreflang')).toBe('fr');
   expect(read()?.getAttribute('href')).toBe(reading.href);
   const shelf = trigger();
   expect(shelf.textContent).toContain('Started');
