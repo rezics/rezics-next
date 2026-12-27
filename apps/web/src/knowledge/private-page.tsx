@@ -1,3 +1,4 @@
+import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { ExtractPage } from './extract-page-panel';
 import { withPageReference, type PassageReader } from './extract-page';
@@ -886,7 +887,7 @@ function PrivateKnowledgeEditor({
   const [acknowledgedDraft, setAcknowledgedDraft] = useState<DocumentDraft | null>(null);
   const [readbackState, setReadbackState] = useState('idle');
   const [conflictReadFailure, setConflictReadFailure] = useState<string | null>(null);
-  const [versionRestored, setVersionRestored] = useState<boolean | 'paragraph'>(false);
+  const [versionRestored, setVersionRestored] = useState<boolean | 'paragraph' | 'file'>(false);
   const [reviewFocus] = useState(createAuthoringNavigationFocus);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
@@ -2738,6 +2739,7 @@ function PrivateKnowledgeEditor({
     if (revisionIntent || requiresHeadReview) return null;
     if (editingReference) return m.knowledge_reference_edit({}, options);
     if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
+    if (dirty && versionRestored === 'file') return m.noterescue_applied({}, options);
     if (dirty && versionRestored === 'paragraph') return m.revisiondesk_applied({}, options);
     if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
     if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
@@ -3072,6 +3074,68 @@ function PrivateKnowledgeEditor({
                   {status}
                 </p>
               )}
+              {!access.collaborationRole && head.sha256 && access.revise === 'available' &&
+                access.read === 'available' && !editingReference && !editorPending && !readBusy &&
+                !lifecycle.locked && !transferLocked && !publicationBusy && !pending &&
+                (dirty || canRestoreVersion) && (
+                  <DraftRecovery
+                    key={head.revisionId}
+                    head={head}
+                    draft={draft}
+                    locale={locale}
+                    clean={canRestoreVersion}
+                    check={async (file, current) => {
+                      const address = resumeAddress();
+                      if (!address || !canRestoreVersion || !currentPassage()) return 'unavailable';
+                      const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
+                      try {
+                        let base: Pick<KnowledgePrivateHead, 'title' | 'body'> = head;
+                        if (file.revisionId !== head.revisionId) {
+                          if (access.compare !== 'available' || access.history !== 'available' || !operations.history)
+                            return 'unavailable';
+                          const pair = { leftRevisionId: file.revisionId, rightRevisionId: head.revisionId };
+                          const compared = await operations.history.compare(address, pair, expected);
+                          if (!current() || !currentPassage()) return 'unavailable';
+                          if (compared.state !== 'ready') {
+                            if (compared.state === 'retired' || compared.state === 'signed-out') retire(compared.state);
+                            return 'unavailable';
+                          }
+                          const { documentId, left, right } = compared.comparison;
+                          if (documentId !== head.documentId || left.documentId !== documentId ||
+                            right.documentId !== documentId || left.revisionId !== file.revisionId ||
+                            right.revisionId !== head.revisionId || left.sha256 !== file.sha256 ||
+                            right.sha256 !== head.sha256) return 'invalid';
+                          base = left;
+                        } else if (file.sha256 !== head.sha256) return 'invalid';
+                        const read = await operations.read(address, expected);
+                        if (!current() || !currentPassage()) return 'unavailable';
+                        const result = admitVisitRead(read, access, address);
+                        if (result.state !== 'ready') {
+                          if (result.state === 'denied' || result.state === 'retired' || result.state === 'signed-out')
+                            retire(result.state);
+                          else if (result.state === 'not-found') setReadState('not-found');
+                          return 'unavailable';
+                        }
+                        if (result.head.revisionId !== head.revisionId || result.head.sha256 !== head.sha256)
+                          return 'changed';
+                        return base;
+                      } catch {
+                        return 'unavailable';
+                      }
+                    }}
+                    apply={(writing, first) => {
+                      if (!canRestoreVersion || !currentPassage() || !sameDraft(draftRef.current, copyDraft(head)))
+                        return false;
+                      recoveredBlock.current = first ?? 'title';
+                      setJump(null);
+                      setDraft({ ...draft, ...writing });
+                      setEditorGeneration(version => version + 1);
+                      setVersionRestored('file');
+                      setPreview(true);
+                      return true;
+                    }}
+                  />
+                )}
               {head.publicationId && !access.collaborationRole && (
                 <span className="text-sm text-muted-foreground">
                   {m.knowledge_workspace_publication_selected({}, options)}
