@@ -179,9 +179,10 @@ shown beside your manuscript. The selected file may already contain your edits.
 
 - Press **Right** for the next change or **Left** for the previous one. Each
   side shows its own line numbers and nearby text, even under repeated headings.
-  An **Insertion** appears only in the other version, a **Deletion** only in
-  **Your edits**. A **Replacement** highlights both readings. In a narrow
-  window your edits appear above the other version.
+  **Changed in draft** or **Changed on disk** identifies the side that
+  differs from the last successful Open or Save. For **Both changed**, expand
+  **Last saved** to read the earlier wording. In a narrow window your edits
+  appear above the other version.
 - **Tab** to either passage and scroll it with **Up** or **Down**. For changes
   in spacing alone, dots show spaces, arrows show tabs and labels such as
   `[CRLF]` and `[LF]` show line endings. **Full text** shows the original text.
@@ -195,6 +196,11 @@ For each change, choose **Keep mine** or **Use disk**. For a replacement,
 Check repeated headings and quotations for duplicates. **Next choice** skips
 to an undecided passage. You can revisit a change and pick a different reading.
 
+With several changes, **Keep separate edits** shows how many unanswered
+passages changed on one side only. It chooses that side for each and leaves
+your earlier choices intact. Check both ends of a moved passage. An addition
+and a deletion can belong together. Overlapping changes still need a decision.
+
 1. Once all changes have a choice, open **Review draft**. Use **Left** and
    **Right** to check the choices in the combined text. **Back to changes**
    returns to that passage. **Cancel** discards the choices.
@@ -205,12 +211,19 @@ to an undecided passage. You can revisit a change and pick a different reading.
 3. Choose **Save a Copy** or **Save As** and pick a new name. The editor
    opens your saved copy and leaves existing files alone.
 
-A recovery copy, large files, extensive changes or a long wait can limit you
-to inspection. Use the page arrows under each version to read long text.
-If the other version is unreadable, you can still save your draft separately.
+If the file is missing or unreadable, **Compare** shows your edits beside
+**Last saved** from this visit. The missing text cannot be recovered from
+disk here. **Save a Copy** keeps your current draft under a new name.
+
+If the editor cannot align the last save, choose each passage manually.
+An **Insertion** appears only in the other version, a **Deletion** only in
+**Your edits**. A **Replacement** highlights both readings. A recovery copy,
+large files, extensive changes or a long wait can limit you to inspection.
+Use the page arrows under each version to read long text.
 
 See [two revisions of one chapter](../../research/product-visits/markupmove.md)
-for a worked example and the limits of combining adjacent edits.
+and [two identical lines](../../research/product-visits/localcompare.md)
+for examples of separate and overlapping edits.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
@@ -370,6 +383,16 @@ The 501st line is still part of the proof even if Live Preview ends at line 500.
 Review splits long text near 32,768 UTF-16 units without splitting a surrogate
 pair or CRLF. Saving joins the full selection and reads back the file, up to
 the same 16 MiB limit as Open.
+
+[Compare](../../../apps/local-editor/src/manuscript-changes.ts) can separate
+adjacent edits that a direct comparison would group. The desktop worker indexes
+up to three texts of 2,000,000 UTF-16 units and 80,000 lines each. It traces
+two paths from the saved text, each limited to 400 inserted or deleted lines
+and a million matching steps. It sorts the ranges and walks them once. If
+that fails, it can try one direct comparison. All share four seconds. A result
+must fit 400 passages of up to 32,768 units per side or give way to paged text.
+Review builds one draft and checks the active file again before applying it.
+The native save guard stays in place.
 
 [Navigation](../../../apps/local-editor/src/manuscript-navigation.ts) keeps up
 to 50 places in memory for this visit. Source positions move with edits. Removing

@@ -119,9 +119,24 @@ function sinceSaved(saved: number[], current: number[]) {
   const limit = Math.min(saved.length, current.length);
   while (start < limit && saved[start] === current[start]) start++;
   while (end < limit - start && saved.at(-1 - end) === current.at(-1 - end)) end++;
-  return editsBetween(saved.slice(start, saved.length - end), current.slice(start, current.length - end))?.map(
+  const ranges = editsBetween(saved.slice(start, saved.length - end), current.slice(start, current.length - end))?.map(
     ({ a, endA, b, endB }) => ({ from: start + a, to: start + endA, delta: endB - b - (endA - a) }),
   );
+  if (!ranges || saved.length !== current.length || !ranges.some((range) => range.delta)) return ranges;
+
+  // A later correction can put repeated lines inside the changed middle.
+  // Prefer the original line numbers only when that alignment is also
+  // shortest. A real shift (moving a paragraph) must keep its cheaper path.
+  let remaining = ranges.reduce((count, range) => count + range.to - range.from, 0);
+  const aligned: typeof ranges = [];
+  for (let i = start; i < limit - end; i++) {
+    if (saved[i] === current[i]) continue;
+    if (--remaining < 0) return ranges;
+    const previous = aligned.at(-1);
+    if (previous && previous.to === i) previous.to++;
+    else aligned.push({ from: i, to: i + 1, delta: 0 });
+  }
+  return aligned;
 }
 
 /** Compare in coordinates of the last successful Open or Save. A null
