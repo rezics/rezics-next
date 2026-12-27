@@ -2,6 +2,10 @@ import type { Locale } from '../paraglide/runtime.js';
 import type { ProductId } from '../shell/product-navigation';
 
 type DirectoryCopy = {
+  find: string;
+  noMatch: string;
+  writing: string;
+  showAll: string;
   help: string;
   access: string;
   returning: string;
@@ -26,6 +30,10 @@ type DirectoryCopy = {
 
 export const directoryCopy: Record<Locale, DirectoryCopy> = {
   en: {
+    find: 'Find a product or task',
+    noMatch: 'No match. Try a tool, a task or a file type.',
+    writing: 'Writing',
+    showAll: 'Show all products',
     imports: 'Imports',
     shortGuides: 'Guides',
     openFile: 'Open an export',
@@ -62,6 +70,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hant': {
+    find: '尋找產品或功能',
+    noMatch: '找不到相符的項目。試試工具、功能或檔案格式。',
+    writing: '寫作',
+    showAll: '顯示全部產品',
     imports: '匯入',
     shortGuides: '指南',
     openFile: '開啟匯出的檔案',
@@ -94,6 +106,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hans': {
+    find: '查找产品或功能',
+    noMatch: '没有匹配项。试试工具、功能或文件格式。',
+    writing: '写作',
+    showAll: '显示全部产品',
     imports: '导入',
     shortGuides: '指南',
     openFile: '打开导出的文件',
@@ -126,6 +142,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ja: {
+    find: '製品や機能を探す',
+    noMatch: '一致する項目がありません。ツール名や機能、ファイル形式をお試しください。',
+    writing: '執筆',
+    showAll: 'すべての製品を表示',
     imports: '取込',
     shortGuides: 'ガイド',
     openFile: '書き出したファイルを開く',
@@ -162,6 +182,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ko: {
+    find: '제품 또는 기능 찾기',
+    noMatch: '일치하는 항목이 없습니다. 도구, 기능 또는 파일 형식으로 찾아보세요.',
+    writing: '글쓰기',
+    showAll: '모든 제품 보기',
     imports: '가져오기',
     shortGuides: '가이드',
     openFile: '내보낸 파일 열기',
@@ -197,6 +221,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   de: {
+    find: 'Produkt oder Aufgabe suchen',
+    noMatch: 'Kein Treffer. Versuche es mit einem Werkzeug, einer Aufgabe oder einem Dateityp.',
+    writing: 'Schreiben',
+    showAll: 'Alle Produkte anzeigen',
     imports: 'Import',
     shortGuides: 'Ratgeber',
     openFile: 'Export öffnen',
@@ -234,6 +262,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   fr: {
+    find: 'Trouver un produit ou une fonction',
+    noMatch: 'Aucun résultat. Essayez un outil, une fonction ou un format de fichier.',
+    writing: 'Écriture',
+    showAll: 'Afficher tous les produits',
     imports: 'Importer',
     shortGuides: 'Guides',
     openFile: 'Ouvrir un export',
@@ -271,6 +303,10 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   es: {
+    find: 'Buscar un producto o una tarea',
+    noMatch: 'Sin resultados. Prueba con una herramienta, tarea o tipo de archivo.',
+    writing: 'Escritura',
+    showAll: 'Ver todos los productos',
     imports: 'Importar',
     shortGuides: 'Guías',
     openFile: 'Abrir una exportación',

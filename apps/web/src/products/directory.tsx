@@ -15,8 +15,10 @@ import { ShellPathLink } from '../shell/path-link';
 import { productIcons } from '../shell/product-icons';
 import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
-import { TaskLinks, taskAddresses, taskGroups } from './tasks';
-import { ImportLinks } from './imports';
+import { DirectoryFind, directoryMatcher, useDirectoryFilters } from './find';
+import { m } from '../paraglide/messages.js';
+import { TaskLinks, taskAddresses, taskSections } from './tasks';
+import { ImportLinks, importChoices } from './imports';
 import { TopicGuides } from './guides';
 import type { ProductSites } from './sites';
 
@@ -185,6 +187,24 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const session = useSession();
   const root = useRef<HTMLDivElement>(null);
   const title = productName('products', locale);
+  const copy = directoryCopy[locale];
+  const { query, source, find, filterImports } = useDirectoryFilters(locale);
+  const matches = directoryMatcher(query);
+  const products = productIds.filter((id) =>
+    matches(productName(id, locale), copy.tasks[id], productName(id, 'en'), directoryCopy.en.tasks[id]),
+  );
+  const sections = taskSections(locale, matches);
+  const imports = importChoices(locale, query ? matches : directoryMatcher(source));
+  const guides = matches(copy.guides, copy.shortGuides, copy.example, m.zones_owner_create(), 'Zone');
+  const groups = [
+    ...sections.map((section) => section.group),
+    ...(!query || imports.length ? ['imports' as const] : []),
+    ...(guides ? ['guides' as const] : []),
+  ];
+  const found = !!(products.length || groups.length);
+  const choices = products.length + imports.length + sections.reduce((count, { rows }) => count + rows.length, 0);
+  const showJumps = !query || (groups.length > 1 && choices > 8);
+  const guest = session.state === 'signed-out';
   useLayoutEffect(() => {
     const page = root.current;
     if (!page) return;
@@ -200,54 +220,62 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       ref={root}
     >
       <DirectoryHeader locale={locale} title={title} />
-      <div className="grid grid-cols-2 items-center justify-items-start gap-x-3 text-sm font-medium @min-[22rem]:flex @min-[22rem]:flex-wrap @min-[30rem]:gap-x-5">
-        {[...taskGroups, 'imports' as const, 'guides' as const].map((group) => (
-          <a
-            key={group}
-            href={`#${group}`}
-            onClick={(event) => {
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey
-              )
-                return;
-              const heading = root.current?.querySelector<HTMLElement>(`#${group}`);
-              if (!heading) return;
-              // A native fragment history entry would detach the router's return target.
-              event.preventDefault();
-              heading.focus({ preventScroll: true });
-              heading.scrollIntoView({ block: 'start' });
-            }}
-            className="ui-touch-target inline-flex items-center gap-1 underline-offset-4 hover:underline"
-          >
-            {group === 'guides' ? directoryCopy[locale].shortGuides : directoryCopy[locale][group]}{' '}
-            <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-          </a>
-        ))}
-      </div>
-      {Object.keys(sites).length > 0 && (
+      <DirectoryFind locale={locale} query={query} find={find} found={found} />
+      {showJumps && (
+        <div className="grid grid-cols-2 items-center justify-items-start gap-x-3 text-sm font-medium @min-[22rem]:flex @min-[22rem]:flex-wrap @min-[30rem]:gap-x-5">
+          {groups.map((group) => (
+            <a
+              key={group}
+              href={`#${group}`}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey
+                )
+                  return;
+                const heading = root.current?.querySelector<HTMLElement>(`#${group}`);
+                if (!heading) return;
+                // A native fragment history entry would detach the router's return target.
+                event.preventDefault();
+                heading.focus({ preventScroll: true });
+                heading.scrollIntoView({ block: 'start' });
+              }}
+              className="ui-touch-target inline-flex items-center gap-1 underline-offset-4 hover:underline"
+            >
+              {group === 'guides' ? directoryCopy[locale].shortGuides : directoryCopy[locale][group]}{' '}
+              <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+            </a>
+          ))}
+        </div>
+      )}
+      {products.some((id) => sites[id]?.length) && (
         <p className="max-w-3xl text-sm/6 text-muted-foreground">{directoryCopy[locale].sites}</p>
       )}
-      <nav aria-label={title}>
-        <ul className="grid min-w-0 gap-x-5 @min-[36rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
-          {productIds.map((product) => (
-            <ProductLink
-              key={product}
-              product={product}
-              origins={sites[product]}
-              locale={locale}
-              guest={session.state === 'signed-out'}
-            />
-          ))}
-        </ul>
-      </nav>
-      <TaskLinks locale={locale} guest={session.state === 'signed-out'} />
-      <ImportLinks locale={locale} guest={session.state === 'signed-out'} />
-      <TopicGuides locale={locale} />
+      {!!products.length && (
+        <nav aria-label={title}>
+          <ul className="grid min-w-0 gap-x-5 @min-[36rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
+            {products.map((product) => (
+              <ProductLink key={product} product={product} origins={sites[product]} locale={locale} guest={guest} />
+            ))}
+          </ul>
+        </nav>
+      )}
+      <TaskLinks locale={locale} guest={guest} sections={sections} filtered={!!query} />
+      <ImportLinks
+        locale={locale}
+        guest={guest}
+        filtered={!!query}
+        query={source}
+        setQuery={filterImports}
+        results={imports}
+      />
+      <div hidden={!guides}>
+        <TopicGuides locale={locale} />
+      </div>
     </div>
   );
 }

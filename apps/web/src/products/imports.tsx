@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, ListFilter, LockKeyhole, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { listImportFormats } from '../library/personal-list-import/formats';
 import { m } from '../paraglide/messages.js';
@@ -13,6 +13,7 @@ import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
 import { productName, productPaths } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
+import { directoryMatcher } from './find';
 
 type Source = {
   id: string;
@@ -104,7 +105,7 @@ function sources(locale: Locale): Source[] {
       name: m.study_title({}, o),
       path: '/library/continue',
       search: { section: 'bookmarks' },
-      next: m.book_reader_bookmarks({}, o) + ' · ' + m.study_transfer_title({}, o),
+      next: [m.book_reader_bookmarks({}, o), m.study_title({}, o), m.study_transfer_title({}, o)].join(' → '),
       format: 'JSON',
       terms: 'Study cards REZICS',
     },
@@ -126,24 +127,45 @@ function sources(locale: Locale): Source[] {
   ];
 }
 
-function words(text: string) {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .split(/[\s.,·/_-]+/u)
-    .filter(Boolean);
+export function importChoices(locale: Locale, matches: ReturnType<typeof directoryMatcher>) {
+  const copy = directoryCopy[locale];
+  const all = sources(locale);
+  const english = locale === 'en' ? all : sources('en');
+  return all.filter(({ id, name, format, next, terms }) => {
+    const alias = english.find((entry) => entry.id === id);
+    return matches(
+      copy.imports,
+      copy.openFile,
+      directoryCopy.en.imports,
+      name,
+      format,
+      next,
+      terms,
+      alias?.name,
+      alias?.next,
+    );
+  });
 }
 
-export function ImportLinks({ locale, guest }: { locale: Locale; guest: boolean }) {
+export function ImportLinks({
+  locale,
+  guest,
+  filtered,
+  query,
+  setQuery,
+  results,
+}: {
+  locale: Locale;
+  guest: boolean;
+  filtered: boolean;
+  query: string;
+  setQuery: (text: string) => void;
+  results: Source[];
+}) {
   const router = useRouter();
   const copy = directoryCopy[locale];
   const search = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const tokens = words(query);
-  const results = sources(locale).filter((source) => {
-    const text = words([source.name, source.format, source.next, source.terms].join(' ')).join(' ');
-    return tokens.every((word) => text.includes(word));
-  });
+  if (filtered && !results.length) return null;
   return (
     <section aria-labelledby="imports" className="min-w-0 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -154,45 +176,47 @@ export function ImportLinks({ locale, guest }: { locale: Locale; guest: boolean 
         >
           {copy.openFile}
         </h2>
-        <div className="relative min-w-0 grow basis-full @min-[40rem]:max-w-80 @min-[40rem]:basis-72">
-          <ListFilter
-            aria-hidden
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={search}
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            aria-label={copy.filter}
-            placeholder={copy.filter}
-            maxLength={80}
-            value={query}
-            className="ps-9 pe-11"
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && query && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                event.stopPropagation();
-                setQuery('');
-              }
-            }}
-          />
-          {query && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute end-0 top-1/2 -translate-y-1/2"
-              aria-label={m.library_clear_state({}, { locale })}
-              onClick={() => {
-                setQuery('');
-                search.current?.focus();
+        {!filtered && (
+          <div className="relative min-w-0 grow basis-full @min-[40rem]:max-w-80 @min-[40rem]:basis-72">
+            <ListFilter
+              aria-hidden
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={search}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={copy.filter}
+              placeholder={copy.filter}
+              maxLength={80}
+              value={query}
+              className="ps-9 pe-11"
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && query && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setQuery('');
+                }
               }}
-            >
-              <X aria-hidden />
-            </Button>
-          )}
-        </div>
+            />
+            {query && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute end-0 top-1/2 -translate-y-1/2"
+                aria-label={m.library_clear_state({}, { locale })}
+                onClick={() => {
+                  setQuery('');
+                  search.current?.focus();
+                }}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       <p className="my-3 text-sm/6 text-muted-foreground">{copy.pickSource}</p>
       <p role="status" className={results.length ? 'sr-only' : 'py-3 text-sm'}>

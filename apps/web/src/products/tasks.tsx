@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
 import {
   ArrowRight,
@@ -6,65 +7,167 @@ import {
   BookOpenCheck,
   BookCopy,
   CalendarClock,
+  CalendarDays,
   FilePenLine,
+  Files,
+  FileText,
   Library,
   LockKeyhole,
   MessagesSquare,
   Newspaper,
+  NotebookTabs,
   Rss,
+  Table2,
   Users,
   UserRoundCheck,
+  MailOpen,
+  ListOrdered,
 } from 'lucide-react';
+import { tableFileActions } from '../knowledge/table/file-actions';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { isSignedInPath } from '../session/guard';
+import { websiteSignInHref } from '../session/return-target';
 import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
+import { productName, productPaths } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
+
+export const taskGroups = ['writing', 'reading', 'community'] as const;
+type Group = (typeof taskGroups)[number];
 
 function task(
   path: `/${string}`,
-  label: (input: Record<string, never>, options: { locale: Locale }) => string,
+  label: string,
   Icon: typeof BookOpen,
-  search?: Record<string, string>,
+  options: {
+    search?: Record<string, string>;
+    via?: string;
+    next?: string;
+    action?: string;
+    terms?: string;
+    privateAction?: boolean;
+  } = {},
 ) {
+  const { search, action } = options;
   const address = search ? path + '?' + new URLSearchParams(search) : path;
-  return { address, path, search, label, Icon };
+  return { id: action ?? address, address, path, label, Icon, ...options };
 }
 
-const groups = {
-  reading: [
-    task('/books', m.rw_home_books, BookOpen),
-    task('/library/continue', m.library_continue, BookOpenCheck),
-    task('/library/continue', m.book_reader_bookmarks, BookMarked, { section: 'bookmarks' }),
-    task('/library', m.library_heading, Library),
-    task('/library/copies', m.library_copy_heading, BookCopy),
-    task('/library/loans', m.library_loans_heading, CalendarClock),
-  ],
-  community: [
-    task('/discussions', m.board_directory_discussion, MessagesSquare),
-    task('/realms/directory', m.realm_directory_heading, Users),
-    task('/feeds', m.feeds_title, Rss),
-    task('/library/following', m.library_following_heading, UserRoundCheck),
-    task('/drafts', m.own_drafts_title, FilePenLine),
-    task('/library/logs', m.library_my_logs_heading, Newspaper),
-  ],
-} as const;
-
-export const taskGroups = ['reading', 'community'] as const;
+// A second line names the action inside the destination. Only stable starts belong in a URL.
+function tasks(locale: Locale) {
+  const o = { locale };
+  const notes = productName('notes', locale);
+  return {
+    writing: [
+      task(productPaths.notes, m.rw_knowledge_notebooks({}, o), NotebookTabs, {
+        search: { view: 'notebooks' },
+        privateAction: true,
+        next: m.knowledge_body_open({}, o),
+      }),
+      task(productPaths.notes, m.notes_daily_journal({}, o), CalendarDays, {
+        action: 'journal',
+        via: notes,
+        privateAction: true,
+        terms: 'memo diary',
+      }),
+      task(productPaths.notes, m.notes_form_title({}, o), FileText, {
+        action: 'templates',
+        via: notes,
+        privateAction: true,
+        terms: 'memo',
+      }),
+      task(productPaths.notes, tableFileActions[locale].name, Table2, {
+        terms: 'spreadsheet board',
+        via: notes,
+        search: { view: 'table' },
+      }),
+      task('/knowledge/series', m.knowledge_series_title({}, o), Files, { terms: 'published notes series' }),
+      task('/drafts', m.own_drafts_title({}, o), FilePenLine),
+    ],
+    reading: [
+      task('/books', m.rw_home_books({}, o), BookOpen),
+      task('/library/continue', m.library_continue({}, o), BookOpenCheck, {
+        next: m.library_hosted_title({}, o) + ' · ' + m.chapterqueue_title({}, o),
+      }),
+      task('/library/continue', m.book_reader_bookmarks({}, o), BookMarked, {
+        search: { section: 'bookmarks' },
+        next: m.study_title({}, o),
+        terms: 'flashcards',
+      }),
+      task('/library', m.library_heading({}, o), Library),
+      task('/library/copies', m.library_copy_heading({}, o), BookCopy, { next: m.library_scan_check({}, o) }),
+      task('/library/loans', m.library_loans_heading({}, o), CalendarClock),
+      task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
+    ],
+    community: [
+      task('/discussions', m.board_directory_discussion({}, o), MessagesSquare),
+      task('/realms/directory', m.realm_directory_heading({}, o), Users),
+      task('/feeds', m.feeds_title({}, o), Rss),
+      task('/feeds/updates', m.feeds_author_updates_title({}, o), MailOpen, {
+        next: m.feeds_queue_title({}, o),
+        terms: 'subscriptions',
+      }),
+      task('/library/following', m.library_following_heading({}, o), UserRoundCheck),
+      task('/library/logs', m.library_my_logs_heading({}, o), Newspaper),
+    ],
+  };
+}
 
 export function taskAddresses(locale: Locale) {
+  const all = tasks(locale);
   return taskGroups.flatMap((group) =>
-    groups[group].map(({ address, label }) => ({ value: address, label: label({}, { locale }) })),
+    all[group].filter(({ action }) => !action).map(({ address, label }) => ({ value: address, label })),
   );
 }
 
-export function TaskLinks({ locale, guest }: { locale: Locale; guest: boolean }) {
+export function taskSections(locale: Locale, matches: (...fields: (string | undefined)[]) => boolean) {
+  const all = tasks(locale);
+  const english = locale === 'en' ? all : tasks('en');
+  return taskGroups
+    .map((group) => ({
+      group,
+      rows: all[group].filter(({ id, label, next, via, terms }) => {
+        const alias = english[group].find((entry) => entry.id === id);
+        return matches(
+          directoryCopy[locale][group],
+          label,
+          next,
+          via,
+          terms,
+          directoryCopy.en[group],
+          alias?.label,
+          alias?.via,
+          alias?.next,
+        );
+      }),
+    }))
+    .filter(({ rows }) => rows.length > 0);
+}
+
+export function TaskLinks({
+  locale,
+  guest,
+  sections,
+  filtered,
+}: {
+  locale: Locale;
+  guest: boolean;
+  filtered: boolean;
+  sections: { group: Group; rows: ReturnType<typeof task>[] }[];
+}) {
   const router = useRouter();
   const copy = directoryCopy[locale];
+  if (!sections.length) return null;
   return (
-    <div className="grid min-w-0 gap-x-8 gap-y-5 @min-[44rem]:grid-cols-2">
-      {taskGroups.map((group) => (
+    <div
+      className={cn(
+        'grid min-w-0 gap-x-7 gap-y-5',
+        sections.length === 3 && '@min-[46rem]:grid-cols-3',
+        sections.length === 2 && '@min-[46rem]:grid-cols-2',
+      )}
+    >
+      {sections.map(({ group, rows }) => (
         <section key={group} aria-labelledby={group} className="min-w-0 border-t pt-5">
           <h2
             id={group}
@@ -73,29 +176,53 @@ export function TaskLinks({ locale, guest }: { locale: Locale; guest: boolean })
           >
             {copy[group]}
           </h2>
-          <ul className="mt-2 grid min-w-0 gap-x-3 @min-[30rem]:grid-cols-2">
-            {groups[group].map(({ address, path, search, label, Icon }) => (
-              <li key={address} className="min-w-0">
-                <ShellPathLink
-                  path={path}
-                  search={search}
-                  href={localizeHref(address, { locale })}
-                  data-history-return-key={address}
-                  onClick={(event) => rememberHistoryReturnFocus(router, 'products', event)}
-                  className="group flex min-h-11 items-center gap-2 rounded-lg px-1.5 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground"
-                >
-                  <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 underline-offset-4 group-hover:underline">{label({}, { locale })}</span>
-                  {guest && isSignedInPath(path) && (
-                    <span className="shrink-0 text-muted-foreground" title={copy.signIn}>
-                      <LockKeyhole aria-hidden className="size-3.5" />
-                      <span className="sr-only">{copy.signIn}</span>
+          <ul
+            className={cn(
+              'mt-2 grid min-w-0 gap-x-3 @min-[30rem]:grid-cols-2',
+              sections.length > 1 && '@min-[46rem]:grid-cols-1',
+            )}
+          >
+            {rows.map(({ id, address, path, search, label, via, next, privateAction, Icon }) => {
+              const signIn = guest && (privateAction || isSignedInPath(path));
+              const destination = localizeHref(address, { locale });
+              return (
+                <li key={id} className="min-w-0">
+                  <ShellPathLink
+                    path={signIn ? undefined : path}
+                    search={signIn ? undefined : search}
+                    href={signIn ? websiteSignInHref(destination) : destination}
+                    data-history-return-key={id}
+                    onClick={(event) => rememberHistoryReturnFocus(router, 'products', event)}
+                    className="group flex min-h-11 items-center gap-2 rounded-lg px-1.5 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground"
+                  >
+                    <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0">
+                      <span className="underline-offset-4 group-hover:underline">{label}</span>
+                      {signIn && (
+                        <span
+                          className="ms-1.5 inline-flex items-center gap-1 align-middle text-xs font-normal text-muted-foreground"
+                          title={copy.signIn}
+                        >
+                          <LockKeyhole aria-hidden className="inline size-3.5" />
+                          <span className={filtered ? undefined : 'sr-only'}>{copy.signIn}</span>
+                        </span>
+                      )}
+                      {(via || next) && (
+                        <span
+                          className={cn(
+                            'block font-normal text-muted-foreground',
+                            filtered ? 'mt-1 text-sm/5' : 'text-xs/5',
+                          )}
+                        >
+                          {via || next}
+                        </span>
+                      )}
                     </span>
-                  )}
-                  <ArrowRight aria-hidden className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
-                </ShellPathLink>
-              </li>
-            ))}
+                    <ArrowRight aria-hidden className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
+                  </ShellPathLink>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
