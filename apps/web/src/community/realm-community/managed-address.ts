@@ -1,0 +1,57 @@
+import type { DiscussionClassificationsQuery } from '@rezics/client';
+import { directoryPosition, isSubjectId } from './linked-subject-address';
+
+export type ManagedFilters = Omit<DiscussionClassificationsQuery, 'fieldsOnly' | 'threadId'>;
+
+export function choiceIds(filters?: string): string[] {
+  return filters?.split(',') ?? [];
+}
+
+export function validChoiceIds(filters: string) {
+  const ids = choiceIds(filters);
+  return ids.length > 0 && ids.length <= 32 && new Set(ids).size === ids.length && ids.every(isSubjectId);
+}
+
+const keys = new Set(['view', 'source', 'filters', 'match', 'descendants', 'emptyFieldId', 'sort', 'subject', 'cursor']);
+
+/** A filtered visit can be returned to privately. Only the stable selection belongs in a shared address. */
+export function managedAddress(params: URLSearchParams): ManagedFilters | undefined {
+  if (params.get('source') !== 'managed' || (params.has('view') && params.get('view') !== 'classification')) return;
+  for (const key of params.keys()) if (!keys.has(key) || params.getAll(key).length !== 1) return;
+  const filters = params.get('filters');
+  const emptyFieldId = params.get('emptyFieldId');
+  const subjectId = params.get('subject');
+  const cursor = params.get('cursor');
+  if (filters !== null && !validChoiceIds(filters)) return;
+  if (params.has('match') && params.get('match') !== 'any') return;
+  if (params.has('sort') && params.get('sort') !== 'oldest') return;
+  if (params.has('descendants') && params.get('descendants') !== 'yes') return;
+  if (subjectId !== null && !isSubjectId(subjectId)) return;
+  if (emptyFieldId !== null && !isSubjectId(emptyFieldId)) return;
+  if (cursor !== null && !directoryPosition.test(cursor)) return;
+  return {
+    ...(filters ? {filters} : {}),
+    ...(params.has('match') ? {match: 'any' as const} : {}),
+    ...(params.has('descendants') ? {descendants: 'yes' as const} : {}),
+    ...(emptyFieldId ? {emptyFieldId} : {}),
+    ...(subjectId ? {subjectId} : {}),
+    ...(params.has('sort') ? {sort: 'oldest' as const} : {}),
+    ...(cursor ? {cursor} : {}),
+  };
+}
+
+export function managedHref(path: string, query: ManagedFilters = {}) {
+  const params = new URLSearchParams({view:'classification',source:'managed'});
+  if (query.filters) params.set('filters', query.filters);
+  if (query.descendants) params.set('descendants', query.descendants);
+  if (query.match) params.set('match',query.match);
+  if (query.emptyFieldId) params.set('emptyFieldId',query.emptyFieldId);
+  if (query.subjectId) params.set('subject',query.subjectId);
+  if (query.sort === 'oldest') params.set('sort','oldest');
+  if (query.cursor) params.set('cursor', query.cursor);
+  return `${path}?${params}`;
+}
+
+export function sharedManagedHref(path: string, {cursor, ...filters}: ManagedFilters) {
+  return managedHref(path, filters);
+}
