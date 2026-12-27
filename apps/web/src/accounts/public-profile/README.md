@@ -66,6 +66,27 @@ Only titles and outcomes return to the view. Reordering and label edits reuse th
 A new visit or deliberate retry reads again. No account history, collection members or thread
 replies are enumerated.
 
+## Follow a book credit to a profile
+
+Open the author in a book byline. A [catalogue Person](../../features/pages/showcase-people/README.md#reading-priority)
+keeps Works. If that visit resolves to an account, offer **Books by** on its routed overview
+when the current verified Person, planned Subject and account agree. Keep the handle, showcase
+and [public reading choices](#reading-a-profile) distinct. Only a validated literary origin
+provides a return to the book. See the [profile comparison](../../../../../docs/research/product-visits/profilevisit.md).
+
+The [directory](book-directory.tsx) selects the Person with `booksBy` and the optional
+`bookCursor` on the localized account overview. Recheck the binding on every page. A stale or
+mismatched Person returns to the current overview with a notice. Use Back to restore the same
+statement and book on the same page, or continue from the updated list if it disappeared.
+A public catalogue credit neither proves account authorship nor guarantees a published edition.
+
+**Cost.** The twelfth credit can already fall outside the mixed preview. The profile entry
+adds no request. Opening or continuing the [book directory](book-credits-read.ts) adds one
+anonymous inverse `schema:author` window filtered to `schema:Book`, at most 20 rows,
+after the ordinary account read. No per-book hydration or scan to fill gaps. A sparse window
+retains Next, an interrupted read can retry, and an expired continuation can start again.
+A live book page makes its own access decision.
+
 ## Find an author's work
 
 Start on the [routed overview](../../routes/@{$handle}.tsx). Look for the handle in the shared
