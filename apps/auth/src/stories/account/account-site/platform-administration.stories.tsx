@@ -1,8 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
-import { ADMIN_FRESH_SECONDS, type AdminAccount, type AdminRequest } from '@rezics/auth-contract';
+import { ADMIN_FRESH_SECONDS, type AdminAccount, type AdminActivity, type AdminRequest } from '@rezics/auth-contract';
 import { AccountHome } from '../../../account-home-view';
 import { AuthShell } from '../../../frame';
+import { m } from '../../../paraglide/messages.js';
 import { PlatformAdminPage } from '../../../platform-admin';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 const viewerId = '60000000-0000-4000-8000-000000000010';
 const home = async () => ({
@@ -29,15 +31,38 @@ function fixture(scenario: Args['scenario']) {
     }),
   );
   const expiresAt = Date.now() + ADMIN_FRESH_SECONDS * 1000;
-  const items = Array.from({ length: 21 }, (_, i) => ({
-    actorId: viewerId,
-    targetId: accounts[i === 0 ? 2 : 1]!.accountId,
+  const items: AdminActivity[] = Array.from({ length: 21 }, (_, i) => ({
+    actorId: i === 2 ? '60000000-0000-4000-8001-000000000010' : viewerId,
+    targetId: accounts[i === 0 || i === 3 ? 2 : 1]!.accountId,
     at: new Date(Date.now() - (i + 1) * 3600000).toISOString(),
-    action: i === 0 ? 'account.suspend' : i % 2 ? 'access.grant.create' : 'access.grant.revoke',
+    action: i === 0 ? 'access.account.suspend' : i % 2 ? 'access.grant.create' : 'access.grant.revoke',
     permissions: i === 0 ? [] : ['gate:vault'],
     omitted: 0,
-    result: 'recorded',
+    result: i === 3 ? 'unchanged' : 'recorded',
   }));
+  items[4] = {
+    ...items[4]!,
+    action: 'access.grant.change',
+    targetId: 'active_accounts',
+    permissions: [
+      'gate:device_authorization',
+      'gate:reading',
+      'subject:read',
+      'app_data:read',
+      'rating:vote',
+      'library_entry:list',
+      'copy:list',
+      'footprint:read',
+    ],
+    omitted: 2,
+  };
+  items[20] = {
+    ...items[20]!,
+    action: 'definition_catalogues.activate',
+    targetId: 'sha256:' + 'd'.repeat(64),
+    permissions: [],
+    result: 'accepted',
+  };
   let stale = scenario === 'stale';
   return (input: AdminRequest) => {
     const { operation } = input;
@@ -79,7 +104,9 @@ function fixture(scenario: Args['scenario']) {
       targetId: account.accountId,
       at: new Date().toISOString(),
       action:
-        'product' in input ? 'access.grant.' + (operation === 'grant' ? 'create' : 'revoke') : 'account.' + operation,
+        'product' in input
+          ? 'access.grant.' + (operation === 'grant' ? 'create' : 'revoke')
+          : 'access.account.' + operation,
       permissions: 'product' in input ? ['gate:' + input.product] : [],
       omitted: 0,
       result: 'recorded',
@@ -146,3 +173,24 @@ export default {
   },
 };
 export const ReviewAccount = {};
+
+export const GrantActivity = {
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#admin-account'));
+    fill(input, '@mina-lee');
+    const find = await waitFor(() => button(canvasElement, m.auth_admin_lookup()));
+    await waitFor(() => !find.disabled);
+    find.click();
+    const activity = await waitFor(() => button(canvasElement, m.auth_admin_account_log()));
+    activity.click();
+    const records = await waitFor(() => {
+      const rows = canvasElement.querySelectorAll('ol summary');
+      return rows.length >= 2 && rows;
+    });
+    for (const [index, action] of [m.auth_admin_log_grant(), m.auth_admin_log_revoke()].entries()) {
+      const text = records[index]!.textContent;
+      if (!text?.includes(action) || !text.includes('@mina-lee') || text.includes('@mina_lee'))
+        throw new Error('Each grant action must identify the selected account.');
+    }
+  },
+};
