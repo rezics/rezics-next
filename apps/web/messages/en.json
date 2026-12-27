@@ -331,6 +331,7 @@
   "arc_opening_changed": "This version of the opening is no longer current.",
   "arc_opening_latest": "Read the current opening",
   "arc_opening_retry_contents": "Retry loading contents",
+  "arc_opening_unavailable": "This opening is unavailable. Check the link with the person who shared it.",
   "arc_passage_elsewhere": "Other bookmarks in this edition",
   "arc_passage_unavailable": "This passage can’t be opened right now. You can still remove the bookmark.",
   "arc_point_compare_different": "When checked, a signed-out reader could open a different saved version at this placement.",

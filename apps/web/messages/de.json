@@ -331,6 +331,7 @@
   "arc_opening_changed": "Die Bucheinleitung wurde inzwischen geändert.",
   "arc_opening_latest": "Aktuelle Einleitung lesen",
   "arc_opening_retry_contents": "Inhaltsverzeichnis erneut laden",
+  "arc_opening_unavailable": "Dieser Buchanfang ist nicht verfügbar. Bitte die Person, die den Link geteilt hat, ihn zu überprüfen.",
   "arc_passage_elsewhere": "Weitere Lesezeichen in dieser Ausgabe",
   "arc_passage_unavailable": "Diese Stelle lässt sich gerade nicht öffnen. Du kannst das Lesezeichen trotzdem entfernen.",
   "arc_point_compare_different": "Bei der Prüfung war an dieser Stelle ohne Anmeldung eine andere gespeicherte Version lesbar.",

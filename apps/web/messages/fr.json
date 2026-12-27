@@ -331,6 +331,7 @@
   "arc_opening_changed": "L’introduction a été modifiée depuis.",
   "arc_opening_latest": "Lire l’introduction actuelle",
   "arc_opening_retry_contents": "Recharger la table des matières",
+  "arc_opening_unavailable": "Ce début de livre est indisponible. Demandez à la personne qui a partagé le lien de le vérifier.",
   "arc_passage_elsewhere": "Autres signets de cette édition",
   "arc_passage_unavailable": "Impossible d’ouvrir ce passage pour le moment. Vous pouvez toujours supprimer le signet.",
   "arc_point_compare_different": "Lors de la vérification, une autre version enregistrée était accessible à cet emplacement sans connexion.",

@@ -331,6 +331,7 @@
   "arc_opening_changed": "La introducción ha cambiado.",
   "arc_opening_latest": "Leer la introducción actual",
   "arc_opening_retry_contents": "Volver a cargar el índice",
+  "arc_opening_unavailable": "Este inicio del libro no está disponible. Pide a quien compartió el enlace que lo compruebe.",
   "arc_passage_elsewhere": "Otros marcadores de esta edición",
   "arc_passage_unavailable": "No se puede abrir este pasaje ahora. Aún puedes eliminar el marcador.",
   "arc_point_compare_different": "Al comprobarlo, se podía abrir otra versión guardada en esta posición sin iniciar sesión.",

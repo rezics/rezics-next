@@ -286,6 +286,13 @@ first page is unavailable, readers can still reach the next one. Contents reques
 actual reader. If the contents request fails, **Retry loading contents** repeats the public read
 without replacing the introduction. An opening with no public release needs no contents link.
 
+On a [shared original](../../stories/book/reader/shared-original.stories.tsx) with no Subject references,
+a guest can go straight to the named chapter beside **Contents**. Use the same public root read and
+chapter address as Contents. Offer the shortcut only for an available manuscript chapter at position
+zero of a non-interactive release. Never skip a slot or select a chapter from the estimate. The
+chapter route checks access again before reading the body. If the shared opening is missing, offer
+retry without guessing why or substituting a same-name catalogue entry.
+
 When a reader opens the introduction from a chapter, the active visit retains a return to that exact
 chapter. The contents link preserves the reader's language and catalogue return. Shared opening links,
 reports and new tabs start independently. A direct trip to the opening or a chapter reference can
