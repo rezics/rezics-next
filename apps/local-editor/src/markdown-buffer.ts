@@ -8,7 +8,12 @@ import {
   StateEffect,
   StateField,
   type Range,
+  type Text,
 } from '@codemirror/state';
+
+export function fullPreview(doc: Text) {
+  return doc.length <= 256_000 && doc.lines <= 4_000;
+}
 
 const preferredBreak = Facet.define<string, string>({ combine: (values) => values[0] ?? '\n' });
 
