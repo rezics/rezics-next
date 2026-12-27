@@ -75,15 +75,37 @@ export type FilterDocument =
 export type RatingQuestionLeaf = { readonly ratingQuestion: { readonly id: string } };
 export type RealmLeaf = { readonly realm: { readonly id: string } };
 
-/** Opt-in discovery grammar. Catalogue/saved consumers retain FilterDocument. */
-export type DiscoveryFilterDocument =
-  | { readonly and: readonly DiscoveryFilterDocument[] }
-  | { readonly or: readonly DiscoveryFilterDocument[] }
-  | { readonly not: DiscoveryFilterDocument }
+type RequestDocument<Extra> =
+  | { readonly and: readonly RequestDocument<Extra>[] }
+  | { readonly or: readonly RequestDocument<Extra>[] }
+  | { readonly not: RequestDocument<Extra> }
+  | Extra
   | { readonly kind: { readonly in: readonly string[] } }
   | RatingQuestionLeaf
   | RealmLeaf
   | Exclude<FilterDocument, { readonly and: unknown } | { readonly or: unknown } | { readonly not: unknown }>;
+
+/** Discovery never admits a Collection membership operand. */
+export type DiscoveryFilterDocument = RequestDocument<never>;
+
+export type CollectionLeaf = { readonly collection: { readonly id: string } };
+export type CollectionFilterDocument =
+  | CollectionLeaf
+  | { readonly and: readonly (FilterDocument | CollectionFilterDocument)[] };
+
+export type CollectionFilter = Readonly<{
+  kind: 'collection';
+  collectionId: string;
+  filter: CollectionFilterDocument;
+  residual: FilterDocument | undefined;
+}>;
+
+export type SubjectFilter =
+  | CollectionFilter
+  | Readonly<{ kind: 'catalogue'; filter: FilterDocument }>
+  | Readonly<{ kind: 'realm'; filter: DiscoveryFilterDocument }>;
+
+type RequestNode = RequestDocument<CollectionLeaf>;
 
 export type SpoilerThreshold = 0 | 1 | 2;
 
@@ -365,14 +387,17 @@ function parseRatingQuestion(input: unknown, pointer: string): RatingQuestionLea
   return { ratingQuestion: parseResourceId(input, pointer) };
 }
 
-function parseResourceId(input: unknown, pointer: string): { readonly id: string } {
+// Match the native route contract. Older resource operands have their own UUID policy.
+const routedIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function parseResourceId(input: unknown, pointer: string, pattern = uuidPattern): { readonly id: string } {
   const fields = record(input, pointer);
   for (const key of Object.getOwnPropertyNames(fields))
     if (key !== 'id') fail(appendPointer(pointer, key), 'unknown_field');
   const idPointer = appendPointer(pointer, 'id');
   const id = requiredValue(fields, 'id', idPointer);
   if (typeof id !== 'string') fail(idPointer, 'invalid_type');
-  if (uuidPattern.exec(id)?.[0] !== id) fail(idPointer, 'invalid_format');
+  if (pattern.exec(id)?.[0] !== id) fail(idPointer, 'invalid_format');
   return { id };
 }
 
@@ -458,17 +483,24 @@ function parseOwner(input: unknown, pointer: string): OwnerLeaf {
 }
 
 export function parseFilter(input: unknown): FilterDocument {
-  return catalogueOnly(parseDocument(input, false));
+  return catalogueOnly(parseDocument(input, 'catalogue'));
 }
 
 export function parseDiscoveryFilter(input: unknown): DiscoveryFilterDocument {
-  return parseDocument(input, true);
+  return parseDocument(input, 'discovery');
 }
 
-function parseDocument(input: unknown, discovery: boolean): DiscoveryFilterDocument {
-  let leaves = 0;
+export function parseSubjectFilter(input: unknown): SubjectFilter {
+  return subjectFilter(parseDocument(input, 'subject'));
+}
 
-  function node(input: unknown, pointer: string, depth: number, underNot: boolean): DiscoveryFilterDocument {
+function parseDocument(input: unknown, mode: 'catalogue' | 'discovery'): DiscoveryFilterDocument;
+function parseDocument(input: unknown, mode: 'subject'): RequestNode;
+function parseDocument(input: unknown, mode: 'catalogue' | 'discovery' | 'subject'): RequestNode {
+  let leaves = 0;
+  const discovery = mode !== 'catalogue';
+
+  function node(input: unknown, pointer: string, depth: number, underNot: boolean): RequestNode {
     const fields = record(input, pointer);
     const keys = Object.getOwnPropertyNames(fields);
     if (keys.length !== 1) fail(pointer, 'unsupported');
@@ -483,7 +515,7 @@ function parseDocument(input: unknown, discovery: boolean): DiscoveryFilterDocum
           fieldPointer,
           key === 'or' ? FILTER_LIMITS.or : undefined,
         );
-        const children: DiscoveryFilterDocument[] = [];
+        const children: RequestNode[] = [];
         for (let index = 0; index < items.length; index++) {
           const childPointer = appendPointer(fieldPointer, index);
           children.push(node(ownValue(items, index, childPointer), childPointer, depth + 1, false));
@@ -494,6 +526,10 @@ function parseDocument(input: unknown, discovery: boolean): DiscoveryFilterDocum
         if (underNot) fail(pointer, 'unsupported', 'unsupported_query');
         if (depth >= FILTER_LIMITS.depth) fail(pointer, 'out_of_range', 'unsupported_query');
         return { not: node(ownValue(fields, key, fieldPointer), fieldPointer, depth + 1, true) };
+      case 'collection':
+        if (mode !== 'subject') return fail(fieldPointer, 'unknown_field');
+        if (++leaves > FILTER_LIMITS.leaves) fail('', 'out_of_range', 'unsupported_query');
+        return { collection: parseResourceId(ownValue(fields, key, fieldPointer), fieldPointer, routedIdPattern) };
       case 'kind': {
         if (!discovery) return fail(fieldPointer, 'unknown_field');
         if (++leaves > FILTER_LIMITS.leaves) fail('', 'out_of_range', 'unsupported_query');
@@ -587,6 +623,58 @@ function parseDocument(input: unknown, discovery: boolean): DiscoveryFilterDocum
   }
 
   return node(input, '', 0, false);
+}
+
+/** Classify only the common parser's or admitter's output. A Collection must be necessary on every match. */
+function subjectFilter(filter: RequestNode): SubjectFilter {
+  let collectionId: string | undefined;
+  let realm = false;
+  let mixed: string | undefined;
+  let incompatible: string | undefined;
+
+  function inspect(node: RequestNode, pointer: string, required: boolean): void {
+    if ('and' in node || 'or' in node) {
+      const key = 'and' in node ? 'and' : 'or';
+      const children = 'and' in node ? node.and : node.or;
+      for (const [index, child] of children.entries())
+        inspect(child, appendPointer(appendPointer(pointer, key), index), required && key === 'and');
+    } else if ('not' in node) {
+      inspect(node.not, appendPointer(pointer, 'not'), false);
+    } else if ('collection' in node) {
+      if (!required || collectionId !== undefined)
+        fail(appendPointer(pointer, 'collection'), 'unsupported', 'unsupported_query');
+      collectionId = node.collection.id;
+    } else if ('realm' in node) {
+      realm = true;
+      incompatible ??= appendPointer(pointer, 'realm');
+    } else if ('owner' in node) {
+      incompatible ??= appendPointer(pointer, 'owner');
+    } else if ('kind' in node || 'ratingQuestion' in node) {
+      mixed ??= appendPointer(pointer, 'kind' in node ? 'kind' : 'ratingQuestion');
+      incompatible ??= mixed;
+    }
+  }
+
+  inspect(filter, '', true);
+  if (collectionId !== undefined) {
+    if (incompatible) fail(incompatible, 'unsupported', 'unsupported_query');
+    // Inspection proved that only AND can contain the one extra leaf.
+    const scoped = filter as CollectionFilterDocument;
+    return { kind: 'collection', collectionId, filter: scoped, residual: withoutCollection(scoped) };
+  }
+  if (realm) return { kind: 'realm', filter: filter as DiscoveryFilterDocument };
+  if (mixed) fail(mixed, 'unknown_field');
+  return { kind: 'catalogue', filter: filter as FilterDocument };
+}
+
+/** Leave sibling expressions intact, including negative-only residuals and nested alternatives. */
+function withoutCollection(node: CollectionFilterDocument | FilterDocument): FilterDocument | undefined {
+  if ('collection' in node) return undefined;
+  if (!('and' in node)) return node;
+  const children = node.and.flatMap((child) => withoutCollection(child) ?? []);
+  if (children.length === 0) return undefined;
+  if (node.and.length !== children.length && children.length === 1) return children[0];
+  return { and: children };
 }
 
 /** Walk every node in source order, including NOT children. Expand saved filters through admission first. */
@@ -811,12 +899,28 @@ function mappedPointer(actual: string, source: string | undefined): string {
   return source ?? actual;
 }
 
+type AdmissionOptions = FilterAdmissionOptions & { kinds?: ReadonlySet<string> };
+
 function admitConstructed(
   filter: DiscoveryFilterDocument,
   release: FilterRelease,
-  options: FilterAdmissionOptions & { kinds?: ReadonlySet<string> } = {},
+  options: AdmissionOptions | undefined,
   construction: Construction,
-): DiscoveryFilterDocument {
+): DiscoveryFilterDocument;
+function admitConstructed(
+  filter: CollectionFilterDocument,
+  release: FilterRelease,
+  options: AdmissionOptions | undefined,
+  construction: Construction,
+  mode: 'collection',
+): RequestNode;
+function admitConstructed(
+  filter: RequestNode,
+  release: FilterRelease,
+  options: AdmissionOptions = {},
+  construction: Construction,
+  mode?: 'collection',
+): RequestNode {
   const expansions = new Map<string, FilterDocument | null>();
   const allowSaved = options.saved !== false;
   const filters = dataField(release, 'filters');
@@ -1068,12 +1172,14 @@ function admitConstructed(
   }
 
   function visit(
-    node: DiscoveryFilterDocument,
+    node: RequestNode,
     pointer: string,
     depth: number,
     underNot: boolean,
     source: string | undefined,
-  ): DiscoveryFilterDocument {
+  ): RequestNode {
+    // Never let a typed caller hide a second operator behind a Boolean node.
+    if ('collection' in node && Object.getOwnPropertyNames(node).length !== 1) fail(pointer, 'unsupported');
     if ('and' in node || 'or' in node) {
       const isAnd = 'and' in node;
       const operator = isAnd ? 'and' : 'or';
@@ -1103,6 +1209,12 @@ function admitConstructed(
     expandedLeaves += 1;
     if ('statement' in node) expandedLeaves += node.statement.qualifiers?.length ?? 0;
     if (expandedLeaves > FILTER_LIMITS.leaves) fail('', 'out_of_range', 'unsupported_query');
+
+    if ('collection' in node) {
+      const field = appendPointer(pointer, 'collection');
+      if (mode !== 'collection' || source !== undefined) reject(field, source, 'unsupported', 'unsupported_query');
+      return { collection: parseResourceId(ownValue(node, 'collection', field), field, routedIdPattern) };
+    }
 
     if ('kind' in node) {
       const inPointer = appendPointer(appendPointer(pointer, 'kind'), 'in');
@@ -1342,6 +1454,17 @@ export function admitFilter(
   options?: FilterAdmissionOptions,
 ): FilterDocument {
   return catalogueOnly(admitConstructed(filter, release, options, constructionFor(release)));
+}
+
+/** Expand and charge the original Subject tree before removing its required membership condition. */
+export function admitCollectionFilter(
+  filter: CollectionFilterDocument,
+  release: FilterRelease,
+  options?: Pick<FilterAdmissionOptions, 'saved' | 'inverse' | 'spoilerThreshold'>,
+): CollectionFilter {
+  const result = subjectFilter(admitConstructed(filter, release, options, constructionFor(release), 'collection'));
+  if (result.kind !== 'collection') fail('', 'unsupported', 'unsupported_query');
+  return result;
 }
 
 /** Expands only catalogue saved filters and charges the complete mixed tree before deduplication. */

@@ -137,17 +137,27 @@ export type FacetNativePageResult =
   | Readonly<{ status: 'preparing'; cost: PublicFilterCost }>
   | (PublicFilterConsumerUnavailable & { preparation?: readonly PublicFilterCost[] });
 
+export type FacetNativeCapture = PublicFilterConsumerCapture & {
+  textObservation?: PublicFilterQueriedObservation;
+  /** Actual finite preparation calls included in cost, priced independently from the value seek. */
+  preparation?: readonly PublicFilterCost[];
+};
+
+/** One use within the original request. Each phase reports only its own incremental work. */
+type FacetPhase<Status extends string, Next> = Readonly<{
+  status: Status;
+  cost: PublicFilterCost;
+  preparation: readonly PublicFilterCost[];
+  resume(): Promise<Next>;
+}>;
+export type FacetNativeStart = FacetNativeCapture | FacetPhase<'started', FacetNativeCapture>;
+export type FacetNativeOpening = FacetNativeStart | FacetPhase<'reserved', FacetNativeStart>;
+
 export interface FacetNativeOperations {
   captureFacet(
-    request: Readonly<{ plan: FacetNativePlan; facetObservation?: string }>,
+    request: Readonly<{ plan: FacetNativePlan; facetObservation?: string; groupStatements?: true }>,
     context: PublicFilterConsumerContext,
-  ): Promise<
-    PublicFilterConsumerCapture & {
-      textObservation?: PublicFilterQueriedObservation;
-      /** Actual finite preparation calls included in cost, priced independently from the value seek. */
-      preparation?: readonly PublicFilterCost[];
-    }
-  >;
+  ): Promise<FacetNativeOpening>;
   /** One atomic common page, including shared native START/FINAL, current targets and all siblings. */
   pageFacets(
     request: Readonly<{ reads: readonly FacetNativeRead[] }>,

@@ -1,3 +1,4 @@
+import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
@@ -333,6 +334,31 @@ export const LongContent: Story = {
   async play({ canvasElement }) {
     await ready({ canvasElement });
     await within(canvasElement).findByText('Library copy story 12');
+  },
+};
+
+const inventory = currentList('copies-current');
+const prepareOneCopy = () => prepareInventory('one');
+export const InventoryRefused: Story = {
+  name: 'Member cannot read any copies',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies']}
+      prepareFixture={prepareOneCopy}
+      onReady={inventory.onReady}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const note = await canvas.findByText(recording.copies[0]!.note);
+    setCopiesStoryMode('denied-list');
+    await inventory.reread();
+    await expect(await canvas.findByText(m.library_copy_inventory_forbidden())).toBeVisible();
+    await expect(note).not.toBeInTheDocument();
+    await expect(canvas.queryByText(m.library_copy_empty())).toBeNull();
+    await expect(canvas.queryByText(recording.copies[0]!.note)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_copy_more_actions() })).toBeNull();
   },
 };
 

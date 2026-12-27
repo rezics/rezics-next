@@ -3,9 +3,26 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { websiteSignInHref } from '../session/return-target';
+import { isThreadCredentialChallenge } from './thread-page-errors';
 import { threadLocation } from './thread-href';
 
 const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A new sign-in can belong to another reader. Resolve the title and position again by ID. */
+export function threadSignInRecovery(error: unknown, id: string, post?: string, sort?: 'new') {
+  if (!isThreadCredentialChallenge(error)) return null;
+  const target = post && postIdPattern.test(post) ? post : undefined;
+  const path = threadLocation(getLocale(), { id }, undefined, target, undefined, undefined, undefined, undefined, sort);
+  return (
+    <a
+      className="ui-control inline-flex items-center font-medium text-foreground underline underline-offset-4"
+      href={websiteSignInHref(path)}
+    >
+      {m.lifecycle_signed_out()}
+    </a>
+  );
+}
 
 /** The requested fragment has no focus target. Do not substitute another post. */
 export function UnavailableInboxPost({

@@ -9,13 +9,11 @@ export function ImportRetainedUpload({
   label,
   action,
   disabled,
-  pattern,
   onOpen,
 }: {
   label: string;
   action: string;
   disabled?: boolean;
-  pattern?: string;
   onOpen: (handle: string) => void;
 }) {
   const id = useId();
@@ -37,7 +35,7 @@ export function ImportRetainedUpload({
             className="w-full min-w-0"
             value={handle}
             required
-            pattern={pattern}
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
             autoComplete="off"
             disabled={disabled}
             onChange={(event) => setHandle(event.currentTarget.value)}

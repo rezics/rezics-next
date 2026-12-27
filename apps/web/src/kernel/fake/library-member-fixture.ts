@@ -14,6 +14,7 @@ export type MemberShelfState =
   | 'extended'
   | 'first-use'
   | 'preparing'
+  | 'denied'
   | 'unavailable';
 export const largeShelfCount = 637;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -241,6 +242,7 @@ export function createMemberShelfFixture() {
   };
   const entries = (request: Request): KernelRecording | undefined => {
     if (!state) return undefined;
+    if (state === 'denied') return { status: 403, code: 'forbidden' };
     if (state === 'unavailable') return unavailable;
     if (state === 'preparing' && !titlePrepared && new URL(request.url).searchParams.get('orderBy') === 'title')
       return preparing;

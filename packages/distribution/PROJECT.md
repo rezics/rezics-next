@@ -93,6 +93,11 @@ UTF-16 units. The project fingerprint binds the selection. Anyone with the sheet
 wording, so review each line again before including it. Catalogue drafts list all recorded
 Subjects, including those without a line. Review external requirements separately.
 
+Web supplies `projectCredits` with a title, warning and reminders for missing terms or
+credit lines in the interface language. Source labels, license names, links and reviewed
+lines retain their exact text. The command uses the default English prompts. The separate
+JSON sheet has the same format in every language.
+
 The draft omits refunded purchases and flags missing attribution or uncertain delivery. A supplied
 line satisfies only the missing-line check. Verify the wording before publishing. The same `--notices` file can
 accompany `audit`. Refresh the review when the project changes. For a supported local purchase,
