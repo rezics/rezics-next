@@ -65,6 +65,21 @@ To cite a whole public report, open it under **Sources** and choose **Copy link*
 Return to the comparison to check the other report. You can copy a link to the
 whole comparison when both reports are public.
 
+### Check several requirements
+
+In a public release comparison, choose **Start decision sheet**. Suppose you need at
+least 80% accuracy and at most 7% errors on a different task. Enter 80 beside accuracy.
+Write down why you chose that limit and **Save changes**. Follow **Reports for this release**
+to the second measure. Open a report or compare two sources and choose **Add requirement**.
+Enter 7 beside the error rate. Check the direction and method on each row. You can keep
+up to five requirements. A missing score leaves the question open.
+
+Return through **Reports → Decision sheet** in the same browser and account, or as a guest
+if you started signed out. Open a score to check its source. If the evidence changes,
+review the new results before setting another target. Use **Refresh** to recheck availability.
+Your notes stay in this browser and may be visible to others using it. **Clear sheet**
+removes the local notes and choices so you can start with different releases.
+
 See [Index & Analytics](analytics.md) for comparisons across other kinds of records.
 
 ## Contribute a measurement

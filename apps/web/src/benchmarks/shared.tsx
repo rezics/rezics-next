@@ -32,6 +32,7 @@ export function href(
     scoreFor?: string;
     releaseA?: string;
     releaseB?: string;
+    sheet?: '1';
     baseline?: string;
   } = {},
 ) {
