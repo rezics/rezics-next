@@ -82,7 +82,7 @@ export default function ManuscriptPreview({
   onMissing,
 }: {
   panel: RefObject<HTMLElement | null>;
-  position: RefObject<Pick<PreviewPosition, 'at' | 'previous'> | null>;
+  position: RefObject<PreviewPosition | null>;
   doc: Text;
   visit: number;
   caret: number;
@@ -106,11 +106,11 @@ export default function ManuscriptPreview({
   const partial = from !== 0 || to !== deferred.length;
 
   useLayoutEffect(() => {
-    if (deferredReading === reading) position.current = { at, previous };
+    if (deferredReading === reading) position.current = { at, previous, scrollTop: panel.current?.scrollTop ?? 0 };
     return () => {
       position.current = null;
     };
-  }, [deferredReading, reading, at, previous, position]);
+  }, [deferredReading, reading, at, previous, position, panel]);
 
   useLayoutEffect(() => {
     if (deferredReading !== reading || browsing || !target) return;
@@ -146,6 +146,10 @@ export default function ManuscriptPreview({
       tabIndex={0}
       aria-label="Markdown preview"
       aria-busy={deferred !== doc}
+      onScroll={({ currentTarget }) => {
+        // The compact outline temporarily hides this panel and reports zero for scrollTop.
+        if (position.current && currentTarget.clientHeight) position.current.scrollTop = currentTarget.scrollTop;
+      }}
       onClick={keepNavigationLocal}
       onAuxClick={keepNavigationLocal}
       onContextMenu={keepNavigationLocal}

@@ -43,7 +43,7 @@ export function SourceEditor({
   const container = useRef<HTMLDivElement>(null);
   const sheets = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const reading = useRef<Pick<PreviewPosition, 'at' | 'previous'> | null>(null);
+  const reading = useRef<PreviewPosition | null>(null);
   const outline = useRef<OutlineControls>(null);
   const [view, setView] = useState<EditorView>();
   const [target, setTarget] = useState<PreviewTarget | null>(null);
@@ -121,7 +121,7 @@ export function SourceEditor({
         ? {
             at: position?.at ?? view.state.doc.lineAt(view.state.selection.main.head).from,
             previous: position?.previous ?? false,
-            scrollTop: panel.current?.scrollTop ?? 0,
+            scrollTop: panel.current?.clientHeight ? panel.current.scrollTop : (position?.scrollTop ?? 0),
           }
         : undefined,
     };
