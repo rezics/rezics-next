@@ -58,6 +58,17 @@ export function renderCitation(
   if (details && fits(basic)) return { text: basic, shortened: true };
 }
 
+/** Always number the full list, including passages outside a sentence selection. */
+export function inlineMarkers(rows: readonly Pick<Row, 'id' | 'location'>[]) {
+  const numbers = new Map<string, number>();
+  return rows.map(({ id, location }) => {
+    const number = numbers.get(id) ?? numbers.size + 1;
+    numbers.set(id, number);
+    const pinpoint = line(location);
+    return { number, location: pinpoint, text: pinpoint ? `[${number}, ${pinpoint}]` : `[${number}]` };
+  });
+}
+
 /** One accepted reading per ID. A second location never changes an item's identity or metadata. */
 export function renderBibliography(rows: readonly Row[], labels: CitationLabels, origin: string, numbered: boolean) {
   if (!rows.length) return;
@@ -65,6 +76,7 @@ export function renderBibliography(rows: readonly Row[], labels: CitationLabels,
   let shortened = false;
   const unique = new Map<string, { source: Source; authors?: Author[]; positions: number[]; number: number }>();
   const markers: { source: Source; location: string; text: string }[] = [];
+  const inline = inlineMarkers(rows);
   const references: string[] = [];
   let referencesShortened = false;
   for (const [index, { id, revision, source, review, location, authors }] of rows.entries()) {
@@ -74,20 +86,19 @@ export function renderBibliography(rows: readonly Row[], labels: CitationLabels,
     if (!entry) return;
     shortened ||= entry.shortened;
     entries.push((numbered ? index + 1 + '. ' : '') + entry.text);
-    // Number the complete checked list before choosing the passages for a particular sentence.
+    const marker = inline[index]!;
     let item = unique.get(id);
     if (!item) {
       const reference = renderCitation(source, '', labels, origin, authors);
       if (!reference) return;
-      item = { source, ...(authors && { authors }), positions: [], number: unique.size + 1 };
+      item = { source, ...(authors && { authors }), positions: [], number: marker.number };
       unique.set(id, item);
       referencesShortened ||= reference.shortened;
       const evidence = new URL(source.sourcesHref, origin).href;
       references.push(`[${item.number}] ${reference.text}\n${labels.sources} · ${evidence}`);
     }
     item.positions.push(index + 1);
-    const pinpoint = line(location);
-    markers.push({ source, location: pinpoint, text: pinpoint ? `[${item.number}, ${pinpoint}]` : `[${item.number}]` });
+    markers.push({ source, location: marker.location, text: marker.text });
   }
   return {
     text: entries.join('\n\n'),

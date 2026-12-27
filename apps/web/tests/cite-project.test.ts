@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
+import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
 import { projectSource, type Source } from '../src/features/catalogue/cite/source';
 import { literaryDirection } from '../src/features/catalogue/literary-reader/examples';
@@ -197,4 +198,26 @@ test('reader authors survive reopening once per ID and cannot override a newly d
   ]) {
     await expect(openProject(file(JSON.stringify({ ...JSON.parse(saved), authors: bad })))).rejects.toThrow();
   }
+});
+
+test('review reserves repeated passages before pairing a possible move and leaves ambiguous edits separate', () => {
+  const first = { id, location: 'p. 10', revision: 4 };
+  const second = { ...first, id: bookId(103) };
+  const last = { ...first, location: 'p. 45' };
+  const revised = { ...first, revision: 5, authors: [{ literal: 'River Office' }] };
+  const moved = { ...revised, location: 'p. 46' };
+  const before = [first, second, last];
+  const { pairs, reassigned } = comparePassages(before, [second, moved, revised]);
+  expect(reassigned).toEqual([
+    { number: 1, before: id, after: second.id },
+    { number: 2, before: second.id, after: id },
+  ]);
+  expect(pairs.map(({ before, after }) => [before?.marker.text, after?.marker.text])).toEqual([
+    ['[1, p. 10]', '[2, p. 10]'],
+    ['[2, p. 10]', '[1, p. 10]'],
+    ['[1, p. 45]', '[2, p. 46]'],
+  ]);
+  expect(pairs[2]!.differences).toEqual(['number', 'location', 'revision', 'authors', 'position']);
+  const uncertain = comparePassages(before, [{ ...first, location: '' }, second, moved]);
+  expect(uncertain.pairs.map((pair) => pair.differences)).toEqual([['removed'], [], ['removed'], ['added'], ['added']]);
 });
