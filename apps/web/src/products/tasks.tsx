@@ -91,7 +91,7 @@ function tasks(locale: Locale) {
       }),
       task('/library/continue', m.book_reader_bookmarks({}, o), BookMarked, {
         search: { section: 'bookmarks' },
-        next: m.study_title({}, o),
+        next: m.study_title({}, o) + ' · ' + m.library_report_title({}, o),
         terms: 'flashcards',
       }),
       task('/library', m.library_heading({}, o), Library),

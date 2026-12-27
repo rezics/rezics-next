@@ -13,6 +13,12 @@ Open **Products** at `/products` or go straight to one of these pages. Use **Hel
 links** to copy a starting address in your language. A start link opens a workspace.
 To show someone your own work, use its sharing controls.
 
+In **Products**, type a task in the search field with **This page** selected,
+then press Enter. Try **Journal** to write about today. For **Study cards**,
+choose **Account bookmarks** under **Reading**. Choose the file option under
+**Open an export** if you already have a deck to transfer. Back returns to
+the choice you made.
+
 | I want to | Start here |
 | --- | --- |
 | Jot down a private thought or open my notebooks | [Notes](../personal/knowledge.md) at `/knowledge` |
@@ -46,8 +52,11 @@ CSV. Choose by what the file contains. For example, open a Goodreads list in
 Library and a Letterboxd diary in History. For a CSV exported from a Notion
 database or spreadsheet, use [Research table](../../knowledge/research-table.md)
 to match up the columns. In [Notes](../personal/knowledge.md)
-choose **Import & export** for a Memos ZIP. For a folder of Markdown pages,
-choose a notebook under **Your notebooks** first.
+choose **Import & export** for a Memos ZIP or an extracted flomo HTML file.
+In the same menu, **Import files** lets you check a [reading report](../../library/passage-notebook.md#reading-report)
+in TXT format before saving it as one private memo. For a folder of Markdown
+pages, choose a notebook under **Your notebooks** first. Open
+[Cite](../knowledge/cite.md) for CSL-JSON or RIS.
 
 The receiving tool asks for the file. A lock means you need to sign in.
 Some accounts can read a list or notebook without permission to import into it.

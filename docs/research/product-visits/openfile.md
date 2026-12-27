@@ -41,7 +41,13 @@ other [a film diary](screenmove.md). A third choice opens a
 Only the diary needs a viewing date.
 Now try ZIP. A [Memos archive](importreview.md) holds captures. A
 [Markdown folder](vaultimport.md) needs a destination notebook. Neither
-choice should move the whole archive into one note.
+choice should move the whole archive into one note. A [flomo export](flomo.md)
+calls for the extracted HTML file. With [a library RIS file](risintake.md),
+choose Cite and verify each edition before preparing references.
+
+A reader with a [reading report](shelfnotes.md) can take its TXT file into
+Notes. A reader wanting to compose one should start in **Account bookmarks**.
+Importing the report as a memo cannot recreate the underlying bookmarks.
 
 The [directory](../../../apps/web/src/products/imports.tsx) uses local text
 to narrow the choices. It never asks the browser for a file. Guests can
@@ -53,7 +59,7 @@ link. A file picker before that decision could encourage someone to hand
 a private archive to the wrong tool.
 
 In the local Web examples, open Zotero using the keyboard. Choose
-**Import CSL-JSON** and review a file containing both eligible and
+**Import CSL-JSON or RIS** and review a file containing both eligible and
 unsupported items. Back returns to the source link. An interrupted
 import belongs to the receiving tool. This directory keeps no recovery
 file, auto-detection or import history.

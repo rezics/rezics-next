@@ -115,8 +115,9 @@ Keep forty reasons to visit, each with one owner. A writer can use a public note
 a scheduled reading list and an author feed for the same book. Reordering the notebook
 must leave the list and every reader's saved place alone.
 
-Start at [Products](../apps/web/src/routes/products.tsx) for the nine workspaces,
-**Reading**, **Community** or **Topic guides**. With a file in hand, open
+At [Products](../apps/web/src/routes/products.tsx), [find the task](research/product-visits/findtool.md)
+by name or browse the nine workspaces, **Writing**, **Reading**, **Community**
+and **Topic guides**. With a file in hand, open
 **Imports** and filter by source or format. The receiving tool reads the file
 and checks access. The directory builds its menu without reading shelves, drafts
 or subscriptions. [How to evaluate a visit](research/index/product-visits.md)

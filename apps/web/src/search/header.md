@@ -44,6 +44,7 @@ A label cannot authorize a global fallback.
 | In-place lookup | `list.results` and `onDraftChange` | The owner cancels stale reads and supplies scrollable results. [Reply search](../threads/navigation.md#search-replies-in-this-discussion) stays open when a result opens in another tab |
 | Exact workspace | Stable, localized `lookups` and authorized handlers. Use `primary` for a list without a page form | A blank field for each choice. Keep public fallback closed while private admission is pending |
 | Search catalogue | Display scope, Search action and ordinary URL fields | Search executes the submitted text, nested conditions, kinds, properties, ranges, languages and sort |
+| [Products](../products/README.md#find-a-tool) | Local task, product and file names | Enter filters links in the current directory. The import filter can narrow just the file sources |
 | Zone navigation | Admitted page menu and local action | [Find](header-search/page-find.ts) up to eight menu matches in memory. A page-only scope follows the chosen link |
 
 [Ctrl/Command+K](header-search/keyboard.ts) selects the active list text when the field is available.

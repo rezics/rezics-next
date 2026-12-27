@@ -66,7 +66,7 @@ function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <PageHeading>{title}</PageHeading>
+        <PageHeading tabIndex={-1}>{title}</PageHeading>
         <CollapsibleTrigger
           render={
             <Button
@@ -220,7 +220,16 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       ref={root}
     >
       <DirectoryHeader locale={locale} title={title} />
-      <DirectoryFind locale={locale} query={query} find={find} found={found} />
+      <DirectoryFind
+        locale={locale}
+        query={query}
+        find={find}
+        found={found}
+        showAll={() => {
+          find('');
+          root.current?.querySelector('h1')?.focus();
+        }}
+      />
       {showJumps && (
         <div className="grid grid-cols-2 items-center justify-items-start gap-x-3 text-sm font-medium @min-[22rem]:flex @min-[22rem]:flex-wrap @min-[30rem]:gap-x-5">
           {groups.map((group) => (
