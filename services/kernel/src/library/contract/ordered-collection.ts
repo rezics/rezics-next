@@ -42,9 +42,37 @@ export type OrderedCollectionSource = Readonly<{
 /** Each visit reopens authority. A visitor has no authority to settle an owner command. */
 export type VisitorCollectionSource = OrderedCollectionSource &
   Readonly<{
+    /** The exact shared name order is optional. Only a successful opening pins that plan. */
+    titles?(
+      format: string,
+      allowance: WorkAllowance,
+    ): Promise<Readonly<{ index: CollectionTitleIndex | null; work: WorkReceipt }>>;
     /** Recheck the live source and its visibility even when no witness survived. */
     close(allowance: WorkAllowance): Promise<WorkReceipt>;
   }>;
+
+/** A shared order supplies no authorization. The parent source still proves every
+ * result and closes both membership and the reader's selection. */
+export type CollectionTitleIndex = Readonly<{
+  digest: string;
+  /** Complete Semantic changes covered by the index, independent of viewer and predicate. */
+  lineage: string;
+  stamp: string;
+  advance(
+    start: null | Readonly<{ after: string }> | Readonly<{ at: CollectionWitness; keyDigest: string }>,
+    limit: number,
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<Readonly<{ witnesses: readonly OrderedCollectionRow[]; next: string | null; work: WorkReceipt }>>;
+  close(allowance: WorkAllowance): Promise<WorkReceipt>;
+}>;
+
+/** Structural keys for one exact installation. Visibility is always proved at read time. */
+export type CollectionTitleProjector = Readonly<{
+  format: string;
+  keys(terminals: readonly string[]): Promise<readonly Uint8Array[]>;
+  confirm(): Promise<void>;
+}>;
 
 export type CollectionPopulation =
   | Readonly<{ kind: 'direct'; population: CompleteCollectionPopulation }>
