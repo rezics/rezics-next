@@ -35,6 +35,7 @@ import {
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
+import { DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -314,6 +315,7 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
   CANONICAL_GENERATION_REBUILD_CONTINUED,
   SEMANTIC_LOCATOR_ADVANCED,
   SEARCH_IDENTITY_WRITER_CHANGED,
+  DISCOVERY_CREDIT_POSITION_ADVANCED,
 ]);
 
 async function readDiscoverySubjectKeys(
@@ -473,7 +475,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             keys.push(...local.value);
             dependents = remote.value;
           }
-          // A changed Subject can be a creator: every indexed work citing it re-projects, even in another partition.
+          // A creator change also nominates indexed credit hits in other partitions.
           const byHome = new Map<number, DiscoveryKey[]>([[partition, keys]]);
           function collect(rows: CreditDependents) {
             for (const dependent of rows) {
@@ -519,6 +521,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             const through = home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n;
             if (home === partition && births.size)
               await projection.project(home, group, through, false, births, admission);
+            else if (home !== partition) await projection.project(home, group, through, 'credit-dependent');
             else await projection.project(home, group, through);
           }
           if (collections.size > 0 && projection.metadataProducers?.collection)

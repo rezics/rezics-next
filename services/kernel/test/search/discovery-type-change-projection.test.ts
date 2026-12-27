@@ -1,16 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { accountDiscoverySource } from '../../src/access/account-discovery-source.ts';
 import { runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { createDiscoveryProjection, type DiscoveryTarget } from '../../src/search/account-discovery.ts';
+import type { CreditSearchIndexProjection } from '../../src/search/credit-search.ts';
 import { discoveryDocumentId, parseDiscoveryDocumentId } from '../../src/search/discovery-documents.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import type { DiscoveryKey } from '../../src/search/discovery.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
-import { discoveryIndexName } from '../../src/search/indices.ts';
+import { discoveryAlias, discoveryIndexName } from '../../src/search/indices.ts';
 import {
   allocateDiscovery,
   advanceDiscovery,
@@ -18,7 +19,8 @@ import {
   discoveryGenerations,
 } from '../../src/search/generations.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import type { IndexedSubject } from '../../src/search/source.ts';
+import { DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
+import type { IndexedSubject, SubjectSnapshot } from '../../src/search/source.ts';
 import { createDiscoveryRepairWriter } from '../../src/search/writer-guard.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -305,5 +307,268 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1', [consumer]);
     for (const value of positions)
       await admin.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=$2', [partition, String(value)]);
+  }
+}, 60_000);
+
+test('active creator replay advances an idle Book home once and reopens the entire group before checkpoint', async () => {
+  const origin = 3782;
+  const home = origin + 1;
+  const route = home * 16;
+  const creator = newId(origin * 16);
+  const prefix = `creditpos-${crypto.randomUUID().slice(0, 8)}-`;
+  const ids = [newId(route), newId(route), newId(route)].sort();
+  const statements = new Map(ids.map((id) => [id, newId(route)]));
+  const keys = ids.map((id): DiscoveryKey => ({ owner: 'semantic', kind: 'schema:Book', route, id }));
+  const reads: { position: bigint; group: string[] }[] = [];
+  const bulks: string[] = [];
+  let walks = 0;
+  let label: string | null = 'Initial';
+  let renamePosition = 0n;
+  let wrongEpoch = false;
+  let competingCommand = false;
+  let incomplete = false;
+  let lost = false;
+  let adverse: 'title' | 'missing' | 'credit' | 'timeout' | 'version' | undefined;
+  async function point() {
+    const { rows } = await admin.query<{ epoch: number; position: string }>(
+      'SELECT epoch,position::text FROM core.partition WHERE partition_no=$1',
+      [home],
+    );
+    return { epoch: rows[0]!.epoch, position: BigInt(rows[0]!.position) };
+  }
+  function credits(workId: string, value: string | null): CreditSearchIndexProjection {
+    if (incomplete) return { state: 'unsupported' };
+    if (value === null) return { state: 'complete', names: [] };
+    return {
+      state: 'complete',
+      names: [
+        {
+          workId,
+          statementId: statements.get(workId)!,
+          revision: 1,
+          release: bundledDigest,
+          property: 'schema:author',
+          targetId: creator,
+          direction: 'outgoing',
+          qualifiers: [],
+          nameRevision: value,
+          name: { language: 'en', value },
+        },
+      ],
+    };
+  }
+  const registry = createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: {
+        read: noRead,
+        count: noRead,
+        async readForIndex(partition, group): Promise<SubjectSnapshot> {
+          expect(partition).toBe(home);
+          const snapshot = await point();
+          if (wrongEpoch) snapshot.epoch++;
+          if (competingCommand) await tick();
+          reads.push({ position: snapshot.position, group: [...group] });
+          // Make reusing the prepared body at the new position observable.
+          const value = label === 'Renamed' && snapshot.position > renamePosition ? 'Latest' : label;
+          return {
+            partition,
+            ...snapshot,
+            subjects: group.map((id) => ({
+              id,
+              type: 'schema:Book',
+              visibility: 'visible',
+              redirect: null,
+              securityRevision: 1,
+              labels: [{ language: 'en', value: 'Published Book' }],
+              aliases: [],
+              descriptions: [],
+              statements: [],
+            })),
+            creditSearch: new Map(group.map((id) => [id, credits(id, value)])),
+          };
+        },
+      },
+      hydrate: noRead,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: accountDiscoverySource(pool),
+      hydrate: noRead,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+  const listing = {
+    async read() {
+      return new Map<string, number>();
+    },
+  };
+  const search: OpenSearch = {
+    ...native,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const request = args[2] as { size?: number; version?: boolean } | undefined;
+      if (args[1].endsWith('/_search') && request?.size === 500) walks++;
+      if (!adverse || !request?.version) return native.request<T>(...args);
+      const reply = await native.request<{
+        timed_out: boolean;
+        hits: { hits: { _version: number; _source: { names: string[]; credited_names: { workId: string }[] } }[] };
+      }>(...args);
+      const hits = reply.body.hits.hits;
+      if (adverse === 'title') hits[0]!._source.names = ['Unrelated change'];
+      if (adverse === 'credit') hits[0]!._source.credited_names[0]!.workId = creator;
+      if (adverse === 'missing') hits.length = 0;
+      if (adverse === 'timeout') reply.body.timed_out = true;
+      if (adverse === 'version') hits[0]!._version++;
+      return { ...reply, body: reply.body as T };
+    },
+    async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
+      bulks.push(body);
+      const result = await native.bulkRaw!<T>(body, options);
+      if (lost) throw new Error('lost advanced Book response');
+      return result;
+    },
+  };
+  await allocateDiscovery(pool, prefix, registry);
+  await advanceDiscovery({ pool, search, prefix, registry, listing });
+  const allocated = (await discoveryGenerations(pool, prefix))[0];
+  if (!allocated?.uuid) throw new Error('Native generation was not allocated');
+  const target: DiscoveryTarget = allocated;
+  const index = discoveryIndexName(prefix, target.generation);
+  const consumer = discoveryConsumer(prefix, target.generation);
+  const projection = createDiscoveryProjection({ pool, search, registry, listing, target });
+  const relay = createDiscoveryIndexer(pool, projection, consumer);
+  const start = await point();
+  const revisions: string[] = [];
+  async function changeCreator(next: string | null) {
+    label = next;
+    const change: CommandEvent =
+      next === null
+        ? {
+            type: 'com.rezics.subject.visibility_changed.v1',
+            subject: creator,
+            data: { id: creator, visibility: 'hidden', security_revision: 2 },
+          }
+        : {
+            type: 'com.rezics.subject.revised.v1',
+            subject: creator,
+            data: { id: creator, revision: revisions.length + 2, kind: 'terms' },
+          };
+    const event = await runCommand(pool, { maintenance: true, partition: origin }, async () => ({
+      value: null,
+      events: [change],
+    }));
+    revisions.push(String(event.position));
+    return event.position;
+  }
+  async function checkpoint() {
+    const { rows } = await admin.query<{ position: string }>(
+      'SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2',
+      [consumer, origin],
+    );
+    return rows[0]?.position;
+  }
+  const tick = () =>
+    runCommand(pool, { maintenance: true, partition: home }, async () => ({
+      value: null,
+      events: [{ type: 'com.rezics.fixture.created.v1', subject: 'credit-position', data: {} }],
+    }));
+  try {
+    await tick();
+    await projection.project(home, keys.slice(0, 1));
+    const { position: p } = await tick();
+    renamePosition = p;
+    await projection.project(home, keys.slice(1));
+    const first = await changeCreator('Renamed');
+    // The first key can already have a pending write when the second hits a settled winner.
+    await expect(relay.run(origin)).rejects.toThrow('winner changed');
+    await admin.query("UPDATE search.discovery_generation SET state='active' WHERE prefix=$1", [prefix]);
+    await expect(relay.run(origin)).rejects.toThrow();
+    await native.request('POST', '/_aliases', { actions: [{ add: { index, alias: discoveryAlias(prefix) } }] });
+    for (adverse of ['title', 'missing', 'credit', 'version', 'timeout'] as const)
+      await expect(relay.run(origin)).rejects.toThrow();
+    adverse = undefined;
+    incomplete = true;
+    await expect(relay.run(origin)).rejects.toThrow('winner changed');
+    incomplete = false;
+    expect((await point()).position).toBe(p);
+    expect(await checkpoint()).not.toBe(String(first));
+    reads.length = 0;
+    bulks.length = 0;
+    walks = 0;
+    expect(await relay.run(origin)).toMatchObject({ position: first });
+    const q = p + 1n;
+    expect(walks).toBe(1);
+    expect(reads).toEqual([
+      { position: p, group: ids },
+      { position: q, group: ids },
+    ]);
+    expect(bulks.map((body) => bulkKeys(registry, body).map(({ key }) => key.id))).toEqual([[ids[0]], ids]);
+    expect(await checkpoint()).toBe(String(first));
+    const visible = await native.request<{ hits: { hits: unknown[] } }>('POST', `/${discoveryAlias(prefix)}/_search`, {
+      version: true,
+      size: ids.length,
+      sort: [{ identity: 'asc' }],
+    });
+    expect(visible.body.hits.hits).toMatchObject(
+      ids.map((id) => ({
+        _version: Number(q),
+        _source: { id, source_position: String(q), credited_names: [{ nameRevision: 'Latest' }] },
+      })),
+    );
+    const second = await changeCreator('Second');
+    lost = true;
+    await expect(relay.run(origin)).rejects.toThrow('lost advanced Book response');
+    expect(await checkpoint()).toBe(String(first));
+    expect((await point()).position).toBe(q + 1n);
+    lost = false;
+    expect(await relay.run(origin)).toMatchObject({ position: second });
+    expect((await point()).position).toBe(q + 1n);
+    const copies = await admin.query(
+      `SELECT settled,position::text,book_rank_filter IS NOT NULL AS rank FROM search.discovery_copy WHERE prefix=$1`,
+      [prefix],
+    );
+    expect(copies.rows).toEqual(ids.map(() => ({ settled: true, position: String(q + 1n), rank: true })));
+    const maintenance = await admin.query(
+      'SELECT type,subject,data FROM core.outbox WHERE partition_no=$1 AND position>$2 ORDER BY position',
+      [home, String(p)],
+    );
+    const advanced = { type: DISCOVERY_CREDIT_POSITION_ADVANCED, subject: null, data: {} };
+    expect(maintenance.rows).toEqual([advanced, advanced]);
+    const previousWalks = walks;
+    expect(await relay.run(home)).toMatchObject({ position: q + 1n });
+    expect(walks).toBe(previousWalks);
+
+    // A competing home command after the observation consumes p without a second advance.
+    const third = await changeCreator('Third');
+    wrongEpoch = true;
+    await expect(relay.run(origin)).rejects.toThrow('credit position changed');
+    wrongEpoch = false;
+    expect((await point()).position).toBe(q + 1n);
+    competingCommand = true;
+    await expect(relay.run(origin)).rejects.toThrow('credit position changed');
+    competingCommand = false;
+    expect(await checkpoint()).toBe(String(second));
+    expect(await relay.run(origin)).toMatchObject({ position: third });
+    expect((await point()).position).toBe(q + 2n);
+
+    const hide = await changeCreator(null);
+    expect(await relay.run(origin)).toMatchObject({ position: hide });
+    expect((await point()).position).toBe(q + 3n);
+    expect((await projection.creditDependents({ creators: [creator] })).length).toBe(0);
+  } finally {
+    await native.request('DELETE', `/${index}`).catch(() => undefined);
+    await admin.query('DELETE FROM search.discovery_copy WHERE prefix=$1', [prefix]);
+    await admin.query('DELETE FROM search.discovery_population WHERE prefix=$1', [prefix]);
+    await admin.query('DELETE FROM search.discovery_generation WHERE prefix=$1', [prefix]);
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1', [consumer]);
+    await admin.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=ANY($2::bigint[])', [
+      origin,
+      revisions,
+    ]);
+    await admin.query(
+      'DELETE FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type=ANY($3::text[])',
+      [home, String(start.position), ['com.rezics.fixture.created.v1', DISCOVERY_CREDIT_POSITION_ADVANCED]],
+    );
   }
 }, 60_000);

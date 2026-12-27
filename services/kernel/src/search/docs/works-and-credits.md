@@ -134,8 +134,13 @@ nominations only, and a hit is shown when `CreditSearchSource.current` and `unch
 its complete projection, carrying a factual `creditMatch`. A changed cut restarts the window, absent evidence is
 omitted, and incomplete or unavailable producer evidence stays at readiness. Credited text is refused as not ready on
 older generations and without `discovery-v1`.
-Creator name, merge and concealment changes re-project every indexed work that cites the creator,
-in any partition; an activated release re-projects works with stale release stamps.
+
+A creator change nominates works found by their indexed creator IDs across
+Discovery homes. Release activation finds indexed names with stale release
+stamps. Both lookups depend on names still being present. An incomplete
+cut, restoration after concealment, or a work published behind a live page
+cursor can escape nomination. The Subject index has no foreign reverse walk.
+Neither a finished walk nor read-time verification proves complete coverage.
 
 Listing counts and standard public figures affect only the local document. When these
 are the only Subject changes, [Discovery](../indexer.ts) still reads current and old
@@ -162,6 +167,42 @@ the 500-hit page, local prefix and writer work. These are logical counts.
 The [memory comparison](../../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
 shows why representation matters. The retained set still grows with fanout.
 Cross-page snapshot consistency remains open.
+
+### A nominated work already has the current home version
+
+The active mixed relay used by Home can encounter a changed creator while
+the work home is still at position `p`. Only a foreign Semantic group can
+request a [new position](../discovery-credit-replay.ts). Require a settled
+positive copy and a complete search response with its exact index, key,
+version and canonical document. Both credit cuts must be complete, with
+names on the old winner. Only `credited_names` may differ. A complete empty
+replacement can remove names. Keep all other equal-version checks strict,
+including repair, candidates and retained retiring copies.
+
+Finish the group's ordinary effects under physical custody and release
+the client. A [conditional command](../discovery-credit-position.sql)
+reacquires the home and generation keys and checks the active allocation,
+settled copy, work epoch and position. Advancing to `p + 1` consumes that
+opportunity once. Its empty Search maintenance event records only the
+advance and nominates no work. Reopen the entire group once from Source
+at or above the new position in the same epoch. Require complete fresh
+credits for positives on this immediate retry. Use ordinary intents,
+rank settlement, strict positive versions and withdrawal proofs. The
+creator checkpoint still waits for all groups. A lost acknowledgement,
+changed custody or failed retry leaves it pending for independent replay.
+
+For one live walk returning `D` hits allow `floor(D / 500) + 1` pages,
+plus any shared absence probe. For `D_h` unique foreign keys per home,
+budget `sum(ceil(D_h / 256))` groups. Each can add a single command
+attempt and one full fresh projection of at most 256 keys, including credit
+expansion, listing, sort preparation, copy intents, bulk and visibility recovery.
+Each pass that reaches the additional physical checks adds one allocation
+read and two engine requests for the writer and serving alias.
+Under stable conditions the first advance covers subsequent groups on
+that home. It adds no reverse walk. On interruption, another relay turn
+can pay the full walk again. Repeated interference has no finite retry bound.
+
+### Credited queries and facets
 
 Facets and kind refinements preserve credited name text and same-credit qualifiers in generation, cursor
 and query bindings. Facet preparation evaluates the complete nested predicate in its retained PIT, then verifies the
