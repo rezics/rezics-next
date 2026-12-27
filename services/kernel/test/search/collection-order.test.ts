@@ -16,6 +16,7 @@ import {
   orderedCollectionRows,
   sealedCollectionScores,
   seekCollectionPage,
+  titleCollectionIdentity,
   verifyCollectionPage,
   visitorCollectionIdentity,
 } from '../../src/search/collection-ordered-page.ts';
@@ -283,6 +284,28 @@ test('anonymous Collection orders require the same visit on Next and store only 
   expect(identify(second).after).toBe(b);
   expect(() => identify(second, 'cd'.repeat(32))).toThrow();
   expect(() => identify(second, nonce, 'changed')).toThrow();
+});
+
+test('a shared title cursor resumes at the unconsumed support under the same visit and reader cut', async () => {
+  const nonce = 'ab'.repeat(32);
+  const request = { filter: { collection: { id: tag } }, sort: 'name', limit: 100 };
+  const binding = { ...options.binding, principal: 'anonymous', request };
+  const first = await openCollectionPage({ ...options, binding, limit: request.limit });
+  const identify = (page: typeof first, visit = nonce, observation = 'title-order') =>
+    titleCollectionIdentity(page, visit, tag, observation, 7);
+  const initial = identify(first);
+  const lookahead = { terminal: b, original: a, occurrence: other, keyDigest: 'f'.repeat(64) };
+  const watermark = 'c'.repeat(64) + '.8';
+  const cursor = await initial.next(lookahead, watermark);
+  const page = await openCollectionPage({ ...first.options, cursor });
+  const resumed = identify(page);
+  expect(resumed.at).toEqual(lookahead);
+  expect(resumed.previous).toBe(watermark);
+  expect(resumed.basis).toBe(initial.basis);
+  expect(resumed.page).not.toBe(initial.page);
+  expect(() => identify(page, 'cd'.repeat(32))).toThrow();
+  expect(() => identify(page, nonce, 'renamed')).toThrow();
+  expect(() => visitorCollectionIdentity(page, nonce, tag, 'title-order', 7)).toThrow();
 });
 
 test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {

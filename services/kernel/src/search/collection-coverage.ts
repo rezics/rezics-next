@@ -4,7 +4,7 @@ import { readCollectionReaderCut } from '../access/collection-reader-cut.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { OrderedCollectionSource, WorkReceipt } from '../library/contract/index.ts';
+import type { CollectionTitleIndex, OrderedCollectionSource, WorkReceipt } from '../library/contract/index.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../semantic/collection-changes.ts';
 import { COLLECTION_CHANGE_LOOKAHEAD, changeStamp, collectionChangePrefix } from './collection-change-prefix.ts';
@@ -21,6 +21,7 @@ type Options = Readonly<{
   previous: string | null;
   work: ScopeWork;
   prepared: ReturnType<typeof orderedSelectionInputs>;
+  title?: Pick<CollectionTitleIndex, 'lineage' | 'stamp'>;
   rating?: 'global' | Readonly<{ realm: string }>;
 }>;
 
@@ -69,22 +70,28 @@ async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids:
 /** No new candidate work or disclosure until every earlier change has been classified.
  * Retain only an opening barrier. A visible maximum cannot fence a delayed writer. */
 export async function openCollectionCoverage(options: Options) {
-  const { pool, actor, access, clock = systemClock, deadline, work, source, previous, rating } = options;
+  const { pool, actor, access, clock = systemClock, deadline, work, source, previous, rating, title } = options;
   const context = { pool, deadline, source, charge: work.consume.bind(work) };
   const { statements, foreign, keyword } = options.prepared;
   requireAccessDeadline(deadline);
   const reader = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
   const barrier = await openCollectionBarrier(context);
   const baseline = checkpoint(barrier.lineage, reader.basis);
+  if (title && (rating || title.lineage !== barrier.lineage)) restart();
+  const indexed = title && changeStamp(title.stamp);
+  // Before the first selection, only base changes since the structural title
+  // barrier matter. A partial bridge is never a reader selection checkpoint.
+  const bridge = title && checkpoint(barrier.lineage, 'title:' + reader.basis);
   // Only the seek position can be read before the fresh identity point. Verify
   // the entire checkpoint before using the suffix, including catch-up turns.
   if (previous !== null && !/^[0-9a-f]{64}\./.test(previous)) restart();
   const old = previous === null ? null : changeStamp(previous.slice(65));
-  if (!keyword && old !== null && previous !== baseline(old)) restart();
+  const bridging = bridge && (old === null || previous === bridge(old));
+  if (!bridging && !keyword && old !== null && previous !== baseline(old)) restart();
   // A busy writer need not disrupt an established proof. We can still look back to
   // its prior barrier. No new high-water mark can be inferred from a failed try.
-  const start = barrier.stamp === null ? (old ?? unavailable()) : changeStamp(barrier.stamp);
-  if (old !== null && start < old) restart();
+  const start = barrier.stamp === null ? (old ?? indexed ?? unavailable()) : changeStamp(barrier.stamp);
+  if ((old !== null && start < old) || (indexed !== undefined && barrier.stamp !== null && start < indexed)) restart();
 
   let until = reader.validUntil;
   let lastCut = reader;
@@ -102,14 +109,14 @@ export async function openCollectionCoverage(options: Options) {
     until = Math.min(current.validUntil, reader.validUntil);
   }
 
-  async function check(from: bigint, expected: string | null, opening: boolean) {
+  async function check(from: bigint, expected: string | null, opening: boolean, structural = false) {
     const range = { ...context, after: String(from), limit: COLLECTION_CHANGE_LOOKAHEAD };
     // A conservative opening stays conservative. A pinned point must prove
     // the very same identity even when every candidate is currently excluded.
-    const target = expected === baseline(from) ? undefined : keyword;
+    const target = structural || expected === baseline(from) ? undefined : keyword;
     const semantic = await readCollectionChanges({
       ...range,
-      statements,
+      statements: !structural && statements,
       ...(rating && { rating }),
       ...(target && { keyword: target }),
     });
@@ -118,19 +125,26 @@ export async function openCollectionCoverage(options: Options) {
     if (!!scores !== !!rating) unavailable();
     const token = keywordBasis ? checkpoint(barrier.lineage, reader.basis, keywordBasis) : baseline;
     if (expected !== null && token(from) !== expected) restart();
-    const dependency = target && keywordBasis ? { keyword: target } : foreign;
+    const dependency = structural ? false : target && keywordBasis ? { keyword: target } : foreign;
     const { ids, through } = collectionChangePrefix(semantic, scores, from, start, dependency);
     await intersects(source, work, ids);
     if (through === null) return token(start);
-    if (!opening || previous === null || through <= from) unavailable();
+    if (!opening || (!structural && previous === null) || through <= from) unavailable();
     // Even a visitor turn that only advances change coverage needs a fresh
     // closing reader. It has no owner command and authorizes no candidate.
     if ('close' in source) await closeReader();
     requireLive();
-    throw new CollectionCoverageProgress(token(through), requireLive);
+    throw new CollectionCoverageProgress(structural ? bridge!(through) : token(through), requireLive);
   }
 
-  const opened = await check(old ?? start, previous, true);
+  // A saved selection (including a Next cursor) already covers this exact
+  // title generation through its own watermark. Never jump over that prefix
+  // just because the neutral reader has subsequently advanced.
+  let opened: string;
+  if (bridging) {
+    opened = await check(old ?? indexed!, null, true, true);
+    if (statements) opened = await check(start, null, true);
+  } else opened = await check(old ?? start, previous, true);
   requireLive();
   async function close() {
     await check(start, opened, false);
@@ -140,5 +154,5 @@ export async function openCollectionCoverage(options: Options) {
   }
   // Realm closure, route reauthorization and the final owner command can still
   // cross a scheduled denial or credential boundary after the last native cut.
-  return { close, requireLive, reader };
+  return { close, requireLive, reader, watermark: opened };
 }

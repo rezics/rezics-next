@@ -8,7 +8,9 @@ import type {
   OrderedCollectionRow,
 } from '../library/contract/index.ts';
 import type { AccountActor } from '../request/access.ts';
+import { routeOf } from '../route/contract.ts';
 import type { CollectionSelection, openCollectionPage } from './collection-order.ts';
+import type { TitleLocator } from './collection-title-window.ts';
 import { encodeSearchCursor } from './cursor.ts';
 import { scopeOrderedNameKey } from './scope-ordered.ts';
 import type { AdmittedSearchRequest } from './service-contract.ts';
@@ -46,6 +48,19 @@ export function orderedCollectionIdentity(
 
 /** The same anonymous principal can have many independent visits. Commit the
  * complete page request and visit secret before crossing the storage boundary. */
+function visitorCommitments(page: Page, nonce: string, collectionId: string, domain: string) {
+  const { cursors, binding } = page.options;
+  const key = cursors.keys.get(cursors.current);
+  if (!key || key.byteLength < 32) throw new TypeError('Missing Collection commitment key');
+  if (!/^[0-9a-f]{64}$/.test(nonce)) changed();
+  const commit = (purpose: string, values: readonly unknown[]) =>
+    createHmac('sha256', key)
+      .update(canonicalize([domain, cursors.current, purpose, ...values])!)
+      .digest('hex');
+  const basis = commit('request', [nonce, collectionId, binding]);
+  return { commit, basis };
+}
+
 export function visitorCollectionIdentity(
   page: Page,
   nonce: string,
@@ -53,16 +68,67 @@ export function visitorCollectionIdentity(
   current: string,
   generation: number,
 ) {
-  const { cursors, binding } = page.options;
-  const key = cursors.keys.get(cursors.current);
-  if (!key || key.byteLength < 32) throw new TypeError('Missing Collection commitment key');
-  if (!/^[0-9a-f]{64}$/.test(nonce)) changed();
-  const commit = (purpose: string, values: readonly unknown[]) =>
-    createHmac('sha256', key)
-      .update(canonicalize(['search.collection.visit.v1', cursors.current, purpose, ...values])!)
-      .digest('hex');
-  const basis = commit('request', [nonce, collectionId, binding]);
+  const { commit, basis } = visitorCommitments(page, nonce, collectionId, 'search.collection.visit.v1');
   return resumeOrder(page, 'visitor', basis, commit('observation', [basis, current]), generation);
+}
+
+export const TITLE_VISIT = 'title-v1';
+
+/** A title cursor names the first unconsumed match. It cannot skip a split
+ * support group by replaying the raw scan frontier or a materialized offset. */
+export function titleCollectionIdentity(
+  page: Page,
+  nonce: string,
+  collectionId: string,
+  current: string,
+  generation: number,
+) {
+  const { commit, basis } = visitorCommitments(page, nonce, collectionId, 'search.collection.title.v1');
+  const observation = commit('observation', [basis, current]);
+  const { cursor, options } = page;
+  let at: TitleLocator | null = null;
+  let previous: string | null = null;
+  if (cursor) {
+    const [tag, prior, watermark, terminal, original, occurrence, keyDigest] = cursor.after;
+    if (
+      cursor.generation !== generation ||
+      cursor.indexUuid !== undefined ||
+      cursor.after.length !== 7 ||
+      tag !== TITLE_VISIT ||
+      prior !== observation ||
+      typeof watermark !== 'string' ||
+      !/^[0-9a-f]{64}\.[1-9][0-9]{0,18}$/.test(watermark) ||
+      typeof terminal !== 'string' ||
+      routeOf(terminal) === null ||
+      typeof original !== 'string' ||
+      routeOf(original) === null ||
+      typeof occurrence !== 'string' ||
+      routeOf(occurrence) === null ||
+      typeof keyDigest !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(keyDigest)
+    )
+      changed();
+    at = { terminal, original, occurrence, keyDigest };
+    previous = watermark;
+  }
+  return {
+    basis,
+    observation,
+    page: commit('page', [basis, cursor?.after ?? null]),
+    at,
+    previous,
+    next({ terminal, original, occurrence, keyDigest }: TitleLocator, watermark: string) {
+      return encodeSearchCursor(
+        options.cursors,
+        options.binding,
+        {
+          generation,
+          after: [TITLE_VISIT, observation, watermark, terminal, original, occurrence, keyDigest],
+        },
+        options.now,
+      );
+    },
+  };
 }
 
 function resumeOrder(page: Page, mode: 'ordered' | 'visitor', basis: string, observation: string, generation: number) {

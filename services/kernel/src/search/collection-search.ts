@@ -35,6 +35,8 @@ import {
   orderedCollectionRows,
   sealedCollectionScores,
   seekCollectionPage,
+  TITLE_VISIT,
+  titleCollectionIdentity,
   verifyCollectionPage,
   visitorCollectionIdentity,
 } from './collection-ordered-page.ts';
@@ -43,6 +45,9 @@ import {
   readCollectionRelevance,
   readPreparedCollectionRelevance,
 } from './collection-relevance.ts';
+import { readTitlePage } from './collection-title-page.ts';
+import { collectionTitleFormat } from './collection-title-projector.ts';
+import { openTitleWindow } from './collection-title-window.ts';
 import { openVisitorOrder, visitorReader } from './collection-visit-store.ts';
 import { createCurrentTextMatcher } from './disclosure/current-text.ts';
 import type { CurrentRelationRelease } from './disclosure/check.ts';
@@ -118,6 +123,7 @@ function meter(client: OpenSearch, current: () => ScopeWork, deadline: number): 
 
 type Staged =
   | UnbuiltCollectionSource
+  | Advanced
   | { kind: 'direct'; response: PublicSearchPage }
   | { kind: 'ready'; turn: OrderedCollectionRead; response: PublicSearchPage; watermark: string; requireLive(): void }
   | {
@@ -191,7 +197,7 @@ function progress(mode: 'collection' | 'visitor'): never {
   });
 }
 
-type Advanced = { kind: 'advanced'; episode: string; digest: string };
+type Advanced = { kind: 'advanced'; episode: string; digest: string; title?: true };
 
 /** Amortize a visitor round trip over at most four independently paid steps.
  * Each step reopens all cuts. Never hide a later denial behind earlier progress. */
@@ -255,7 +261,8 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     },
   });
   const visitorPage = page.cursor?.after[0] === 'visitor';
-  if (visitorPage && !visit) restart();
+  const titlePage = page.cursor?.after[0] === TITLE_VISIT;
+  if ((visitorPage || titlePage) && !visit) restart();
 
   const { candidates, bound, visitorLimit } = collectionWindow(limit, sort === 'relevance');
   // Realm figures are proved separately. Global order needs each figure in
@@ -304,7 +311,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
           .readPopulation(visit ? { ...requestSource, visitorOrder: true } : requestSource)
           .catch(settleFailure)
       : { kind: 'direct', population: await sourcePort.readComplete(requestSource).catch(settleFailure) };
-    if ((previous || visitorPage) && population.kind !== 'visitor') restart();
+    if ((previous || visitorPage || titlePage) && population.kind !== 'visitor') restart();
     if (population.kind === 'visitor' && !visit) unavailable();
     if (population.kind === 'unbuilt') {
       attempt.preparing = true;
@@ -393,6 +400,71 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       physical ?? null,
       rank?.durableBasis ?? global ?? null,
     ])!;
+    const prepared = orderedSelectionInputs(predicate, release, !!text, admission.spoilerThreshold);
+    // Continue an existing seal on its original plan even when a title
+    // generation has become available since that first request.
+    if (
+      population.kind === 'visitor' &&
+      population.source.titles &&
+      visit &&
+      physical &&
+      order.kind === 'name' &&
+      (!page.cursor || titlePage) &&
+      (!previous || previous.title)
+    ) {
+      const format = collectionTitleFormat(options.prefix, physical, release);
+      const opening = await population.source.titles(format, work.remaining()).catch(settleFailure);
+      work.native(opening.work);
+      const { index } = opening;
+      if (index) {
+        const identity = titleCollectionIdentity(
+          page,
+          visit.nonce,
+          collectionId,
+          canonicalize([observation, format, index.digest, index.lineage])!,
+          physical.generation,
+        );
+        if (previous && previous.digest !== identity.observation) restart();
+        const window = await openTitleWindow({
+          pool,
+          prefix: options.prefix,
+          basis: identity.basis,
+          page: identity.page,
+          observation: identity.observation,
+          deadline,
+          limit,
+          charge: (cost) => work.consume(cost),
+        });
+        if (previous && (previous.episode !== window.episode || !window.state)) restart();
+        if (window.state?.ready) work = orderedWork(2 * limit + 2, reservation, work.receipt());
+        attempt.visitor = { source: population.source, digest: identity.observation };
+        return readTitlePage({
+          coverage: { ...deps, actor, deadline, work, prepared },
+          index,
+          source: population.source,
+          identity,
+          window,
+          limit,
+          authorize,
+          checkCatalogue,
+          settleFailure,
+          project: (points, next) => project(options, points, next),
+          capture: (witnesses, display) =>
+            captureCollection(
+              {
+                ...common,
+                prepared,
+                order,
+                termsDeadline: deadline,
+                ...(display && hitOptions.properties && { displayProperties: hitOptions.properties }),
+              },
+              predicate,
+              { ...physical, digest: index.digest, subjectIds: witnesses.map((w) => w.terminal) },
+            ),
+        });
+      }
+    }
+    if (titlePage || previous?.title) restart();
     const identity =
       population.kind === 'visitor'
         ? visitorCollectionIdentity(
@@ -430,7 +502,6 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     }
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
-    const prepared = orderedSelectionInputs(predicate, release, !!text, admission.spoilerThreshold);
     const {
       close,
       requireLive,
