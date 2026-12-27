@@ -150,7 +150,6 @@ async function readOpening(
         occurred_at: input.time.toISOString(),
       });
       if (!row?.board_id || !row.realm_id || !row.published_at) return null;
-      if (forViews && (!row.active || !row.classified || !row.current_opening)) return null;
       const signal =
         input.type === approved
           ? 'approval'
@@ -161,7 +160,10 @@ async function readOpening(
               : 'reply';
       const approvalLineage = publicationLineage(row.approval_lineage);
       const added = (row.new_approvals ?? []).filter((id): id is string => id !== null && approvalLineage.has(id));
+      // Ordinary filings are not approval signals. A removed approval cannot regain its original revision.
       if (signal === 'approval' && !added.length) return null;
+      // A withdrawn original still identifies the work to close.
+      const viewEligible = row.classified && row.current_opening && row.current_signal;
       return {
         signal,
         added,
@@ -187,7 +189,7 @@ async function readOpening(
         realm_id: row.realm_id,
         published_at: row.published_at,
         choices: row.classified ? row.publication_choices.filter((id): id is string => id !== null) : [],
-        active: row.active === true,
+        active: row.active === true && (!forViews || viewEligible === true),
       };
     },
     boundedReadOptions(deadline),
