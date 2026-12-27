@@ -23,6 +23,24 @@ summaries and explicit HTTP(S) references or attachment links where appropriate.
 remote media. Messaging owns live membership and delivery. Invitations and private chat links convey no
 right to republish a conversation.
 
+## Local import in Dialogue
+
+[Review import](products/personal/conversations.md#import-a-private-copy) accepts files and pasted text
+through the [archive reader](../packages/conversation-export/README.md). Connect targets the idle
+file input at `/studio/conversations?create=1`. File selection, search and review stay in memory.
+The archive worker retains at most 10,000 records and 64 MiB of native data under the reader's
+limits. A new title or source filter scans those labels once. Keep matching positions in source
+order for direct access to each page of 12 summaries. Page two starts at match 13, even when
+the export contains invalid records or repeated titles. Only the chosen record enters the form.
+Cancel terminates the worker. Retry reads the same input afresh. Clearing or leaving releases it.
+
+A current branch follows only the indicated turn and its parents. Without that hint, multiple
+branch ends start with no selection. The import and publication forms share the same selection
+controls. A second worker validates the preview, using the native projection for subsets, aliases
+and literal replacements. An intact record preserves silent addressees too. The editor and JSON
+download receive only the reviewed copy. Original media, parser diagnostics and replacement rules
+stay outside it. Opening the editor issues no save or publication command.
+
 ## Identify the answer's model
 
 A participant can switch models between replies. Attach generation evidence to the **individual answer**.
