@@ -80,14 +80,12 @@ function SummaryReading({
 }
 
 export function diaryPeriodTitle(address: Pick<DiaryAddress, 'year' | 'month'>) {
-  const { month } = address;
-  return address.year === undefined
-    ? m.library_diary_period_all_time()
-    : month === undefined
-      ? m.library_diary_period_year({ year: address.year })
-      : month === 'unallocated'
-        ? m.library_diary_period_unallocated({ year: address.year })
-        : m.library_diary_period_month({ month: monthName(month), year: address.year });
+  const { year, month } = address;
+  if (year === undefined) return m.library_diary_period_all_time();
+  if (month === undefined) return m.library_diary_period_year({ year });
+  if (month === 'unallocated') return m.library_diary_period_unallocated({ year });
+  // Chinese year-month labels supply their own month suffix and use digits alongside the year.
+  return m.library_diary_period_month({ month: getLocale().startsWith('zh') ? String(month) : monthName(month), year });
 }
 
 export function ReadingPeriod({

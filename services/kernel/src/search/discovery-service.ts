@@ -1559,7 +1559,14 @@ function executeDiscoverySearch(
           !terminal &&
           observationOpened &&
           queried.snapshot.kind === 'pit' &&
-          bookView &&
+          (bookView ||
+            (!retained &&
+              !request.cursor &&
+              !kindCursor &&
+              !context.feedWindow &&
+              !introductions &&
+              !admitted.collectionDirectory &&
+              coverage.ownsAssetPit?.(queried))) &&
           coverage.closeExhausted
         ) {
           await coverage.closeExhausted();

@@ -2,6 +2,9 @@
 
 Check overview, individual sources, alternate views and relations. [Coverage map](README.md)
 
+Each Story column applies at 390 and 1280 px. Links identify fixtures and interactions in source.
+A pattern demonstrates only its own controls.
+
 ## Creative assets and software
 
 | Decision | Viewer | Story |
@@ -33,52 +36,53 @@ and `UnavailableRead`. The stories use the same disclosure, contributor form and
 phone widths. The [Imports acceptance inventory](../../../../docs/areas/imports.capabilities.md#on-demand-contribution-acceptance)
 links the installed Web and native checks.
 
-## Subject by ID
+See [Realm readings](#realm-readings) for the starting choices.
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/subjects/$id.tsx | populated | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id.tsx | populated | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/subjects/$id.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | overview section populated | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | overview section empty | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | spoilers shown | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | view tab | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | Library Collection menu open | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen |
-| apps/web/src/routes/subjects/$id.tsx | Realm context | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | merged subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | redirected subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | agent subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id.tsx | cover viewer | member or visitor as applicable | missing | missing |
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Inspect the edition’s ISBN fact and return focus to its reference. | anonymous | apps/web/src/stories/subjects/sources/catalogue-sources.stories.tsx#EditionEvidence |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow the book’s synopsis to its reference and inspect the way back. | anonymous | apps/web/src/stories/subjects/sources/catalogue-sources.stories.tsx#ReadSynopsis |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Distinguish two works by author, check the selected citation and return to the same Works row. | member | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#KeyboardReturnInteraction |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow Sources from the selected novel and recover from an interrupted read. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SourcesInterrupted |
+
+## One paperback link after a merge
+
+Open the same paperback address with and without `?slot=save`. In this simulated merge the two editions
+share a title. The paperback has ISBN 9784991000034. The digital edition has ISBN 9784991000126.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read the Japanese digital edition at the surviving address. Check the format, ISBN and Work link. | anonymous | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#MergedReading |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Stop after sign-in. Choose whether to open the current item without a save request or go to the Library. | member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#MergedReview |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Start before the merge. Select Add to library and follow the simulated sign-in link to the stopped review. | anonymous → member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#Merged |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Try the same return after withdrawal. There is no replacement to inspect. | anonymous → member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#Withdrawn |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | When the ID is unchanged, recheck the confirmed paperback after a lost reply without writing twice. | anonymous → member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#RecoverAfterSignIn |
 
 ## Subject by ID and slug
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section populated | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section empty | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers shown | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | view tab | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Library Collection menu open | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | merged subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | redirected subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | agent subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | cover viewer | member or visitor as applicable | missing | missing |
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Identify The Little Prince even with a placeholder cover. | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedOut |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read the same book with personal controls. | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedIn |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Choose a private collection from the open menu. | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Compare the cover credit in the viewer with the page credit. | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CoverViewerOpen |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read with the spoiler concealed. | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#HeroSignedOutSpoilersHidden |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Reveal the concealed passage. | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#HeroSignedOutSpoilersShown |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read with the spoiler concealed alongside member actions. | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#HeroSignedInSpoilersHidden |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Reveal the passage as a member. | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#HeroSignedInSpoilersShown |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Expand the long synopsis and inspect five creator credits. | member | apps/web/src/stories/book/works/letters-from-the-city-beyond-the-last-tide.stories.tsx#ExpandLongSynopsis |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read the work when a specific contribution is refused. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#PermissionLimited |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Identify the application and version from its current software release. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#CurrentRelease |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Compare release files, recover the second page and handle a withdrawal on refresh. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#FileRefresh |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Read the surrounding book when one entire overview section is closed by policy. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Recover when the initial scoped overview fails before the reader can follow Sources. | anonymous, member | missing |
+
+The signed-out overview patterns isolate review sections on an identifiable book. Compare
+apps/web/src/stories/subjects/subject-page/reading-overview.stories.tsx#BookRich,
+apps/web/src/stories/subjects/subject-page/reading-overview.stories.tsx#BookSparse and
+apps/web/src/stories/subjects/subject-page/reading-overview.stories.tsx#BookSectionFailure.
+For a long fallback passage use apps/web/src/stories/subjects/subject-page/subject.stories.tsx#LongFallbackDescription.
+A sparse record still has an identity. A missing ID has no overview.
 
 ### Realm readings
 
@@ -89,73 +93,86 @@ Start in [Realm Works](realms.md#realm-by-address) or open the novel by ID and s
 | Check the east club’s selected synopsis and citation. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SelectedNovel |
 | Compare the west club’s inherited reading of the same novel. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#Inherited |
 | Decide where to go when access changes on the way to Sources. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#AccessLostAtSources |
-| Identify the selected Realm and compare the global fallback. | signed in | apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#SelectedRealm, apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#GlobalFallback |
+| Identify the selected Realm and find the Global reading. | member | apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#SelectedRealm |
+| Inspect Global rating and review links on fallback. | member | apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#GlobalFallback |
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Distinguish a namesake edition from its parent by the Work link and Realm. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#SameTitle |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Follow an edition to its work and back through the scoped Editions list. | member | apps/web/src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx#EditionReturnInteraction |
 
 ## Named Subject view
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section populated | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section empty | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers shown | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | view tab | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Realm context | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | merged subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | redirected subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | agent subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | cover viewer | member or visitor as applicable | missing | missing |
+The compact frame links back to the title. Its thumbnail does not open the overview cover viewer.
+An unsupported view can return to Overview. An empty Gallery still opens its own view.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Use Details and Editions from the work. Details has its own destination outside the inline tabs. | member | apps/web/src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx#TabNavigationInteraction |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Inspect both account links back to Details and dismiss the prompt. | anonymous | apps/web/src/stories/subjects/library-and-rating/subject-library-view.stories.tsx#DetailsSignedOut |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Use Library controls directly from Details. | member | apps/web/src/stories/subjects/library-and-rating/subject-library-view.stories.tsx#DetailsSignedIn |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Keep the selected Realm on the sign-in return to Credits. | anonymous | apps/web/src/stories/subjects/library-and-rating/subject-library-view.stories.tsx#RealmCredits |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Identify the sole edition that shares its work’s title. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#SameTitleEditions |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Continue from twelve editions to fifteen in the selected Realm. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#EditionsOverTwelve |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Continue the author list without advancing the illustrator list. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#IndependentRoles |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Retry a failed Editions section and read independent reviews. | member | apps/web/src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx#SectionRetryInteraction |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Leave Paper Clock’s empty Gallery. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#EmptyGalleryReturn |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Identify an empty Reviews view. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#EmptyReviews |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Identify an empty search within existing reviews. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NoReviewMatches |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Find Rin Park and Alex Liu in application Credits. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#Credits |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Check the same application’s release Credits for Lin Wu. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#ReleaseCredits |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | From release history, inspect the ZIP and return to the exact second-page row. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#ReleaseFileReturn |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Return to changed release history after that row is withdrawn. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#WithdrawnHistoryRow |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Recover from an initial named view loader failure on a routed subject. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Keep the requested view and valid selection after an old slug changes. | anonymous, member | missing |
+
+The isolated router in apps/web/src/stories/subjects/subject-page/subject-view-error.stories.tsx#DependencyUnavailable
+uses an Editions address. Try again keeps the rejected cursor. Start again drops that cursor and retains the Realm,
+node and fragment. Its loader always fails. The actual named view owns this error component.
 
 ## Relations by ID and slug
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | anonymous | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | member | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section populated | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section empty | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers shown | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | view tab | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Realm context | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | merged subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | redirected subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | agent subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | cover viewer | member or visitor as applicable | missing | missing |
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Open the sign-in choice with a return to Relations. | anonymous | apps/web/src/stories/subjects/library-and-rating/subject-library-view.stories.tsx#RelationsSignedOut |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Inspect Works and parts on the book. | member | apps/web/src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx#Relations |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Continue Side stories to Letters from the lighthouse. | anonymous | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#Continued |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Reach the end after duplicate and withheld rows. | anonymous | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#Exhausted |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Distinguish an unavailable parent Work in the selected Realm from a missing edition. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#SourceUnavailable |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Restart the changed directory after an expired continuation. | member | apps/web/src/stories/book/works/atlas-author-related.stories.tsx#ChangedDirectory |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Continue an empty Global property window or restart a failed read with the same property. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Navigate a genuinely long list of related records on the route. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Recover when the whole Relations route fails at the inherited error boundary. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Retain the selected stream and fragment through a stale Relations slug. | anonymous, member | missing |
 
-## Relations by ID
+The isolated `RelationsView` examples
+apps/web/src/stories/subjects/relationships/subject-relations-reading-states.stories.tsx#Empty and
+apps/web/src/stories/subjects/relationships/subject-relations-reading-states.stories.tsx#Unavailable
+supply `property: null`. The routed reader needs an explicit property here. Without one it takes
+the configured stream path. Neither example establishes a routed failure.
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated | anonymous | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated | member | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section populated | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section empty | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers shown | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | view tab | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | Realm context | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | merged subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | redirected subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | agent subject | member or visitor as applicable | missing | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | cover viewer | member or visitor as applicable | missing | missing |
+Compare a cast credit in apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#CitedCredit
+with apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#EvidenceWithdrawn.
+These patterns exercise regions. A route failure uses the inherited error page.
+
+## Redirects and missing IDs
+
+Short addresses resolve identity or fail before a page renders. The Subject resolver uses the requested Realm.
+The Relations resolver starts with the global identity and forwards the query and fragment.
+A [publisher link](../../save-to-rezics.md#reader-experience) can resolve a merge before a review names an ID.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id.tsx | Open an unknown ID from a public link. | anonymous | apps/web/src/stories/subjects/subject-page/missing-subject.stories.tsx#SignedOut |
+| apps/web/src/routes/subjects/$id.tsx | Open an unknown ID while signed in. | member | apps/web/src/stories/subjects/subject-page/missing-subject.stories.tsx#SignedIn |
+| apps/web/src/routes/subjects/$id.tsx | Choose View current item. The original ID opens the digital edition with its existing Read status. | member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#MergedReview |
+| apps/web/src/routes/subjects/$id.tsx | Forward a short scoped address with its selection intact. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id.tsx | Forward a verified agent to the matching account from a Subject address. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | Retain the selected stream and fragment from a short Relations address. | anonymous, member | missing |
+
+## Access limits
+
+The page fixtures supply signed-in and signed-out readers. A refused contribution and an empty set of
+admitted operations do not establish a suspended session. Record a separate case when a specific restriction
+changes the available action and the fixture can reproduce that response. There is no confirmed API
+dependency for these gaps.

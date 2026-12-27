@@ -17,6 +17,7 @@ import type { FakeRoute } from '../fake-modules';
 import { getLocale } from '../../paraglide/runtime.js';
 import { classicBookDefinitions, classicBooks, classicSummary } from '../fixtures/classic-books';
 import { interfaceRealmDiscussionThreads, interfaceRealmHome } from './realm-home-interface';
+import { storyAccountId } from './identities';
 import { authoredReadingPage } from './thread-reading-page';
 import { fakeSelectedSynopsis } from './subject-candidates';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
@@ -59,7 +60,18 @@ const titles = [
   ['River Stones', '河石'],
   ['Fog Signals', '雾笛'],
 ];
-export type ClubScenario = 'reading' | 'reverted' | 'withdrawn' | 'denied' | 'offline' | 'hidden' | 'empty' | 'reader';
+export const clubMember = id(900);
+export type ClubScenario =
+  | 'reading'
+  | 'reverted'
+  | 'withdrawn'
+  | 'denied'
+  | 'offline'
+  | 'hidden'
+  | 'empty'
+  | 'reader'
+  | 'member-bookmark'
+  | 'missing-bookmark';
 let visit: { scenario: ClubScenario; changed: boolean; interrupted: boolean } | undefined;
 
 export function prepareClubVisit(scenario: ClubScenario) {
@@ -135,9 +147,12 @@ const conversation = {
   firstPost: { ...translation.firstPost, id: id(502), threadId: id(501), boardId: id(500), revisionId: id(503) },
 };
 
-function home(club: Club, locale: string, signedIn: boolean) {
-  const data = structuredClone(interfaceRealmHome(signedIn, [locale]));
-  const description = localize(
+function bookmarkVisit() {
+  return visit?.scenario === 'member-bookmark' || visit?.scenario === 'missing-bookmark';
+}
+
+function clubDescription(club: Club, locale: string) {
+  return localize(
     club === east
       ? { en: 'East pier · close readings of fiction', 'zh-Hans': '东码头 · 一起细读小说' }
       : club === west
@@ -145,6 +160,11 @@ function home(club: Club, locale: string, signedIn: boolean) {
         : { en: 'Talk about books over coffee.', 'zh-Hans': '喝杯咖啡，聊聊最近在读的书。' },
     locale,
   ).value;
+}
+
+function home(club: Club, locale: string, signedIn: boolean) {
+  const data = structuredClone(interfaceRealmHome(signedIn, [locale]));
+  const description = clubDescription(club, locale);
   Object.assign(data.realm, {
     realmId: club.id,
     title: club.title,
@@ -161,6 +181,13 @@ function home(club: Club, locale: string, signedIn: boolean) {
     avatar: { state: 'none', value: null },
     banner: { state: 'none', value: null },
   });
+  if (bookmarkVisit()) {
+    if (club === east) data.realm.visibility = 'protected';
+    else if (data.actions.state === 'current' && 'membership' in data.viewer) {
+      data.viewer.membership = { state: 'none', since: null, reservationId: null, transactionId: null };
+      data.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
+    }
+  }
   if (data.actions.state === 'current') {
     const path = `/v1/realms/${club.id}`;
     if (data.actions.enter.state === 'available') data.actions.enter.path = path;
@@ -287,12 +314,13 @@ const ownBook = (value: string | undefined): value is string =>
   value === clubBook || value === otherBook || titles.some((_, i) => value === id(100 + i));
 const missing = { status: 404, code: 'not_found' };
 function obscured(club: Club | undefined, request: Request) {
-  return (
-    club === east &&
-    (visit?.scenario === 'reader'
-      ? !request.headers.has('authorization')
-      : visit?.scenario === 'denied' && visit.changed)
-  );
+  if (club !== east) return false;
+  if (bookmarkVisit())
+    return (
+      visit?.scenario === 'missing-bookmark' || !request.headers.has('authorization') || storyAccountId() !== clubMember
+    );
+  if (visit?.scenario === 'reader') return !request.headers.has('authorization');
+  return visit?.scenario === 'denied' && visit.changed;
 }
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0] ?? getLocale();
 const pageRead: FakeRoute['story'] = async ({ request }) => {
@@ -369,6 +397,38 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
 
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: pageRead },
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!bookmarkVisit() || !request.headers.has('authorization') || storyAccountId() !== clubMember) return;
+      const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
+      const target = resources[0];
+      if (resources.length !== 1 || target?.type !== 'community.realm') return;
+      const club = clubs.find(({ id }) => id === target.id);
+      if (!club || obscured(club, request)) return;
+      const viewerActions = club === east ? [] : [{ action: 'realm:join', operations: ['realm.join'] }];
+      return { status: 200, resources: [{ ...target, viewerActions }] };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/realms/discovery',
+    story: ({ request }) => {
+      if (!bookmarkVisit()) return;
+      return {
+        status: 200,
+        realms: [social, west].map((club) => ({
+          realmId: club.id,
+          address: club.address,
+          name: club.title,
+          description: clubDescription(club, language(request)),
+          avatar: null,
+        })),
+        next: null,
+      };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/threads/${conversation.id}/reading-page`,
