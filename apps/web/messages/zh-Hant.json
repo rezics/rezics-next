@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "貼上頁面網址或條目 ID",
   "save_to_rezics_preview": "在新分頁預覽",
   "save_to_rezics_privacy": "請核對狀態和可見範圍，確認後才會更新書架。REZICS 不會告知來源網站你是否已儲存。",
+  "save_to_rezics_result": "讀者在 REZICS 上決定是否儲存。你的網站不會收到儲存結果。",
   "save_to_rezics_scope": "儲存連結",
   "save_to_rezics_title": "儲存至 REZICS",
   "save_to_rezics_unavailable": "目前無法儲存到你的書架。",

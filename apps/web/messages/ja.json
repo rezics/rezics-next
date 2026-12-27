@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "ページの URL または項目 ID を貼り付け",
   "save_to_rezics_preview": "新しいタブでプレビュー",
   "save_to_rezics_privacy": "確定するまでライブラリは変更されません。ステータスと公開範囲を確認してください。保存したかどうかはリンク元のサイトに通知されません。",
+  "save_to_rezics_result": "保存するかどうかは読者が REZICS で決めます。保存結果はリンク元のサイトに通知されません。",
   "save_to_rezics_scope": "保存リンク",
   "save_to_rezics_title": "REZICS に保存",
   "save_to_rezics_unavailable": "現在、ライブラリに保存できません。",

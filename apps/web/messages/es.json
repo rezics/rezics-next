@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "Pega la URL o el ID de la ficha",
   "save_to_rezics_preview": "Vista previa en otra pestaña",
   "save_to_rezics_privacy": "Tu biblioteca solo cambia cuando confirmas. Revisa el estado y quién puede verlo. REZICS no comunicará al sitio de origen si lo guardaste.",
+  "save_to_rezics_result": "Los lectores deciden si quieren guardar la ficha en REZICS. Tu sitio no recibe ninguna confirmación.",
   "save_to_rezics_scope": "Enlace para guardar",
   "save_to_rezics_title": "Guardar en REZICS",
   "save_to_rezics_unavailable": "Ahora mismo no se puede guardar en tu biblioteca.",

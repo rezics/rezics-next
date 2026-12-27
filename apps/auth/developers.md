@@ -20,7 +20,7 @@ For example, a French shop selling an English hardback can choose that hardback 
 **Enregistrer dans REZICS** and the ISBN should still match the English hardback. Return to the
 generator and choose **Copy link** for an existing button or **Copy HTML** for a new link.
 
-See the [publisher comparison](../../docs/research/product-visits/PF-59.md) for the choice of a plain
+See the [publisher comparison](../../docs/research/product-visits/save-links.md) for the choice of a plain
 link, the limits of title matching and why clicks cannot confirm saves.
 
 ## Choose a publisher

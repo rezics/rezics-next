@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "粘贴页面网址或条目 ID",
   "save_to_rezics_preview": "在新标签页中预览",
   "save_to_rezics_privacy": "请核对状态和可见范围，确认后才会更新书架。REZICS 不会告知来源网站你是否已保存。",
+  "save_to_rezics_result": "读者在 REZICS 上决定是否保存。你的网站不会收到保存结果。",
   "save_to_rezics_scope": "保存链接",
   "save_to_rezics_title": "保存到 REZICS",
   "save_to_rezics_unavailable": "目前无法保存到你的书架。",

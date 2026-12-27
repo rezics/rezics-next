@@ -8,8 +8,9 @@ client registration, access token or permission.
    public REZICS Subject URL or UUID in the page field and check the destination.
 2. Choose the reader’s language. Check the title, format, publication date and ISBN where available.
    The language changes the link label and destination language. It never selects a different edition.
-3. Open the preview in a new tab. You can return to the original tab to copy the HTML for your site or
-   the link for an existing button.
+3. Check the wording and the full public URL. Follow the localized link to preview the reader’s review
+   in a new tab. Return to **Copy link** for an existing button or **Copy HTML** for a complete anchor.
+   Expand **HTML** to inspect the markup before copying.
 
 The generator reads the public record without the publisher’s credentials. A merged record points to its
 survivor and shows the change before copying. Missing and unverified records produce no link. If clipboard

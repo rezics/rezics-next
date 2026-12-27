@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "Collez l’URL ou l’identifiant de la fiche",
   "save_to_rezics_preview": "Aperçu dans un nouvel onglet",
   "save_to_rezics_privacy": "Votre bibliothèque ne change qu’après confirmation. Vérifiez le statut et sa visibilité. REZICS ne dira pas au site d’origine si vous avez enregistré la fiche.",
+  "save_to_rezics_result": "Les lecteurs décident d’enregistrer ou non la fiche sur REZICS. Votre site ne reçoit aucune confirmation.",
   "save_to_rezics_scope": "Lien d’ajout",
   "save_to_rezics_title": "Enregistrer dans REZICS",
   "save_to_rezics_unavailable": "L’enregistrement dans votre bibliothèque est indisponible pour le moment.",

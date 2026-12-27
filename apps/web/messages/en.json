@@ -15425,6 +15425,7 @@
   "save_to_rezics_paste": "Paste a page URL or Subject ID",
   "save_to_rezics_preview": "Preview in a new tab",
   "save_to_rezics_privacy": "Only confirmation changes your library. Check the status and who can see it. REZICS won’t tell the referring site whether you saved it.",
+  "save_to_rezics_result": "Readers choose whether to save on REZICS. Your site receives no confirmation.",
   "save_to_rezics_scope": "Save link",
   "save_to_rezics_title": "Save to REZICS",
   "save_to_rezics_unavailable": "Saving to your library is unavailable right now.",
