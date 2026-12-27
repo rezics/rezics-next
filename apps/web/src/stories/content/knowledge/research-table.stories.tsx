@@ -198,7 +198,7 @@ export const NotebookSources: Story = {
       prepareFixture={original}
     />
   ),
-  play: ReopenedBoard.play,
+  play: ReopenedBoard.play!,
 };
 
 export const RenamedSource: Story = {
