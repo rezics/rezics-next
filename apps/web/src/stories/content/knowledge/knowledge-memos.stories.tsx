@@ -101,6 +101,18 @@ export const Daily: Story = {
   },
   render: screen('daily'),
 };
+export const Templates: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Open Templates. Retry the first River log, which changes at confirmation. The second has concealed text. On page two compare both field reports, choose Turbidity and one tag, then fill the first blank and save. Reopen the same source by ID or load the downloaded prompts.',
+      },
+    },
+  },
+  render: screen('forms'),
+};
 export const Calendar: Story = {
   parameters: {
     ...Recent.parameters,
