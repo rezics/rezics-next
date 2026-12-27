@@ -207,6 +207,21 @@ const replication: BenchmarkReport = {
     { releaseId: id(12), score: 89.25 },
   ],
 };
+const translationReports: BenchmarkReport[] = [original, replication].map((report, index) => ({
+  ...report,
+  subjectId: id(4),
+  method: 'Spring 2026',
+  metric: 'Translation error rate',
+  lowerIsBetter: true,
+  conditions: 'English → French · Test split · zero-shot · no tools',
+  source: 'https://example.org/translation/' + report.id + '#page=7',
+  citation: index ? 'Station names · Table 2' : 'Station names · Table 4',
+  results: [
+    { releaseId: kestrel, score: index ? 7 : 8, samples: 400 },
+    { releaseId: id(14), score: index ? 9 : 6, samples: 400 },
+    { releaseId: id(12), score: 7 },
+  ],
+}));
 const lab = 'International Centre for Railway Timetable Evaluation';
 const samePublisherReports: BenchmarkReport[] = [
   { ...original, publisher: lab, citation: 'Spring study · Table 4' },
@@ -283,6 +298,7 @@ export const reportComparison = (variant: 'comparable' | 'conflict' | 'unknown')
   original.id +
   '&against=' +
   (variant === 'comparable' ? replication : variant === 'conflict' ? copy : declaration).id;
+export const translationComparison = reportComparison('comparable') + '&releaseA=' + kestrel + '&releaseB=' + id(14);
 export const releaseComparison = '/benchmarks?view=reports&id=' + id(89) + '&against=' + id(88);
 export const versionForm = '/benchmarks?publish=1&subjectId=' + original.subjectId;
 export const reportForm =
@@ -321,6 +337,7 @@ export function prepareBenchmarks(
     | 'submission'
     | 'limits'
     | 'reports'
+    | 'translation'
     | 'sameReleaseNames'
     | 'samePublisher'
     | 'repeatedEvidence'
@@ -334,6 +351,7 @@ export function prepareBenchmarks(
 ) {
   // The two names coincide, but only one of these releases appears in both reports.
   const names = new Map(labels);
+  if (scenario === 'translation') names.set(id(4), 'Station name translation');
   if (scenario === 'sameReleaseNames') names.set(id(14), names.get(kestrel)!);
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
@@ -343,7 +361,13 @@ export function prepareBenchmarks(
   const release = scenario === 'submission' || canReport || review ? prepareStoryServerRequests() : undefined;
   // The shared-paper case has no free-text locator on either side. The directory keeps its table citations.
   const overrides =
-    scenario === 'samePublisher' ? samePublisherReports : scenario === 'repeatedEvidence' ? [linkedStudy] : [];
+    scenario === 'translation'
+      ? translationReports
+      : scenario === 'samePublisher'
+        ? samePublisherReports
+        : scenario === 'repeatedEvidence'
+          ? [linkedStudy]
+          : [];
   const availableReports = reports.map((report) => overrides.find((row) => row.id === report.id) ?? report);
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;

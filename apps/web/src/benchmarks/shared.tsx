@@ -30,6 +30,8 @@ export function href(
     view?: 'reports';
     against?: string;
     scoreFor?: string;
+    releaseA?: string;
+    releaseB?: string;
     baseline?: string;
   } = {},
 ) {
