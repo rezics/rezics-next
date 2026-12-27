@@ -108,6 +108,7 @@ export function CslIntake({
   }, [!!review, !!draft, returnTo]);
 
   async function open(input: File) {
+    setData(undefined);
     setStatus('loading');
     try {
       const parsed = await openCsl(input);
@@ -300,7 +301,7 @@ export function CslIntake({
               {m.cite_intake_invalid({}, o)}
             </p>
           )}
-          {data && status !== 'loading' && (
+          {data && (
             <>
               {data.items.length > pageSize && (
                 <Input

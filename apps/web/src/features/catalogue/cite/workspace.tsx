@@ -397,7 +397,11 @@ export function CiteWorkspace({
                   type="button"
                   className="ui-control"
                   variant="outline"
-                  onClick={() => setPanel('import')}
+                  onClick={() => {
+                    setOutput(false);
+                    setNotice('');
+                    setPanel('import');
+                  }}
                 >
                   <FileInput aria-hidden />
                   {m.cite_intake_open({}, o)}
