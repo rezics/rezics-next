@@ -129,11 +129,15 @@ function OwnedWatches({
   const title = fold(filter.title.trim());
   const filtered = filter.unavailable || !!title;
   const visible = state.rows.filter((row) => {
-    if (filter.unavailable) return row.target === null;
+    if (filter.unavailable) return row.target === null || !!row.target.scope?.incomplete;
     if (!title) return true;
     if (!row.target) return false;
     const place = row.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
-    return fold(row.target.title).includes(title) || (!!place && fold(boardPlaceLabel(place)).includes(title));
+    return (
+      fold(row.target.title).includes(title) ||
+      row.target.scope?.names.some((name) => fold(name).includes(title)) ||
+      (!!place && fold(boardPlaceLabel(place)).includes(title))
+    );
   });
   const selection = useWatchSelection(controller, state, heading, visible);
   const changeFilter = (title: string, unavailable: boolean) => {
@@ -755,6 +759,32 @@ function OwnedWatches({
                                 <p id={placeId} className="text-sm text-muted-foreground">
                                   {placeLabel}
                                 </p>
+                              ) : null}
+                              {target.scope && target.scope.names.length > 1 ? (
+                                <ul className="space-y-0.5 text-sm wrap-anywhere">
+                                  {target.scope.names.slice(0, 2).map((name) => (
+                                    <li key={name}>
+                                      <bdi>{name}</bdi>
+                                    </li>
+                                  ))}
+                                  {target.scope.names.length > 2 ? (
+                                    <li>
+                                      <details>
+                                        <summary className="cursor-pointer py-2 text-muted-foreground">
+                                          {m.disclosure_show_more()}
+                                        </summary>
+                                        {target.scope.names.slice(2).map((name) => (
+                                          <bdi className="block" key={name}>
+                                            {name}
+                                          </bdi>
+                                        ))}
+                                      </details>
+                                    </li>
+                                  ) : null}
+                                </ul>
+                              ) : null}
+                              {target.scope?.incomplete ? (
+                                <p className="text-sm text-muted-foreground">{m.board_watch_scope_partial()}</p>
                               ) : null}
                             </div>
                           ) : (

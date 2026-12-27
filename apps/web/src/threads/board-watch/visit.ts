@@ -5,7 +5,7 @@ import type {
   BoardWatchPage,
   BoardWatchReadRequest,
   BoardWatchReadResult,
-  BoardWatchSelection,
+  BoardWatchTarget,
 } from './contract';
 
 export type BoardWatchVisitBinding = Readonly<{
@@ -13,7 +13,7 @@ export type BoardWatchVisitBinding = Readonly<{
   accountId: string;
   csrfToken: string;
   authorityKey: string;
-  choice?: BoardWatchSelection;
+  choice?: BoardWatchTarget;
   isCurrent: () => boolean;
   native: BoardWatchNative;
 }>;
@@ -24,6 +24,7 @@ export type BoardWatchView = Readonly<{
   command: 'none' | 'sending' | 'acknowledged' | 'unknown' | 'conflict' | 'denied';
   retryWatching?: boolean;
   retryReplace?: boolean;
+  retryEdit?: 'add' | 'remove';
   acknowledgement?: Readonly<{ watching: boolean; revision: number }>;
 }>;
 
@@ -54,6 +55,7 @@ export class BoardWatchVisit {
   private connection = 0;
   private active: object | undefined;
   private command: BoardWatchCommand | undefined;
+  private edit: 'add' | 'remove' | undefined;
 
   constructor(binding: BoardWatchVisitBinding, latest: () => LiveBinding) {
     this.original = binding;
@@ -80,7 +82,12 @@ export class BoardWatchVisit {
   private publish(view: BoardWatchView) {
     this.view = Object.freeze(
       view.command === 'unknown' && this.command
-        ? { ...view, retryWatching: this.command.watching, retryReplace: !!this.command.replace }
+        ? {
+            ...view,
+            retryWatching: this.command.watching,
+            retryReplace: !!this.command.replace,
+            ...(this.edit ? { retryEdit: this.edit } : {}),
+          }
         : view,
     );
     for (const listener of this.listeners) listener();
@@ -135,20 +142,66 @@ export class BoardWatchVisit {
     return advice === 'available';
   };
 
-  canReplace = (): boolean => {
+  private canChangeScope() {
     const page = this.view.page;
-    if (!this.canBegin() || !page?.viewer.watching || page.actions.replace !== 'available') return false;
+    return this.canBegin() && page?.viewer.watching && page.actions.replace === 'available';
+  }
+
+  canReplace = (): boolean => {
+    if (!this.canChangeScope()) return false;
+    const scope = this.view.page!.viewer.scope;
+    if (scope && this.original.choice && this.original.choice.policyRevision !== scope.policyRevision) return false;
     return this.original.choice
-      ? this.original.choice.choiceId !== page.viewer.choice?.choiceId
-      : page.viewer.choice !== undefined;
+      ? !!scope?.incomplete ||
+          scope?.choices.length !== 1 ||
+          this.original.choice.choiceId !== scope.choices[0]?.choiceId
+      : scope !== undefined;
   };
 
-  begin = () => this.change(false);
-  replace = () => this.change(true);
+  canAdd = (): boolean => {
+    const { choice } = this.original;
+    const scope = this.view.page?.viewer.scope;
+    return !!(
+      this.canChangeScope() &&
+      choice &&
+      scope &&
+      !scope.incomplete &&
+      scope.choices.length < 32 &&
+      choice.policyRevision === scope.policyRevision &&
+      !scope.choices.some((item) => item.choiceId === choice.choiceId)
+    );
+  };
 
-  private change(replace: boolean) {
-    if (!(replace ? this.canReplace() : this.canBegin()) || !this.current()) return;
+  canRemove = (): boolean => {
+    const scope = this.view.page?.viewer.scope;
+    return !!(this.canChangeScope() && scope && !scope.incomplete && scope.choices.length > 1);
+  };
+
+  begin = () => this.change('toggle');
+  replace = () => this.change('replace');
+  add = () => this.change('add');
+  remove = (id: string) => this.change('remove', id);
+
+  private change(action: 'toggle' | 'replace' | 'add' | 'remove', removeId?: string) {
+    if (!this.canBegin() || !this.current()) return;
     const page = this.view.page!;
+    const { scope, watching } = page.viewer;
+    const replace = action !== 'toggle';
+    const choice = this.original.choice;
+    let selected: { choiceIds: string[]; policyRevision: number } | undefined;
+    if (action === 'add' || action === 'remove') {
+      if (!scope || (action === 'add' ? !this.canAdd() : !this.canRemove())) return;
+      const ids = scope.choices.map((item) => item.choiceId);
+      if (action === 'remove' && (!removeId || !ids.includes(removeId))) return;
+      selected = {
+        choiceIds: action === 'add' ? [...ids, choice!.choiceId] : ids.filter((id) => id !== removeId),
+        policyRevision: scope.policyRevision,
+      };
+    } else {
+      if (replace && !this.canReplace()) return;
+      if ((replace || !watching) && choice)
+        selected = { choiceIds: [choice.choiceId], policyRevision: choice.policyRevision };
+    }
     const owner = this.owner!;
     const command: BoardWatchCommand = Object.freeze({
       boardId: owner.boardId,
@@ -157,12 +210,18 @@ export class BoardWatchVisit {
       ...(owner.isCurrent ? { isCurrent: owner.isCurrent } : {}),
       watching: replace || !page.viewer.watching,
       ...(replace ? { replace: true as const } : {}),
-      ...((replace || !page.viewer.watching) && this.original.choice
-        ? { choice: Object.freeze({ ...this.original.choice }) }
+      ...(selected
+        ? {
+            selection: Object.freeze({
+              choiceIds: Object.freeze(selected.choiceIds.sort()),
+              policyRevision: selected.policyRevision,
+            }),
+          }
         : {}),
       expectedRevision: page.viewer.revision,
       idempotencyKey: crypto.randomUUID(),
     });
+    this.edit = action === 'add' || action === 'remove' ? action : undefined;
     this.command = command;
     void this.submit(command);
   }

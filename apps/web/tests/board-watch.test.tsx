@@ -70,7 +70,9 @@ async function settle() {
 }
 
 function button(label: string) {
-  return [...host.querySelectorAll('button')].find((item) => item.textContent === label);
+  return [...host.querySelectorAll('button')].find(
+    (item) => item.textContent === label || item.getAttribute('aria-label') === label,
+  );
 }
 
 async function click(label: string) {
@@ -111,7 +113,14 @@ test('switching from the whole Realm preserves the exact option across a lost re
     async read() {
       const current = page(realm, true, selected ? 9 : 8);
       const viewer = selected
-        ? { ...current.viewer, choice: { choiceId: choice.choiceId, fieldName: 'Topic', name: 'Releases' } }
+        ? {
+            ...current.viewer,
+            scope: {
+              choices: [{ choiceId: choice.choiceId, fieldName: 'Topic', name: 'Releases' }],
+              policyRevision: choice.policyRevision,
+              incomplete: false,
+            },
+          }
         : current.viewer;
       return { kind: 'current', page: { ...current, viewer } };
     },
@@ -126,7 +135,12 @@ test('switching from the whole Realm preserves the exact option across a lost re
   await settle();
   await click(m.board_watch_replace_choice());
   await click(m.board_watch_retry_exact());
-  expect(commands[0]).toMatchObject({ watching: true, replace: true, choice, expectedRevision: 8 });
+  expect(commands[0]).toMatchObject({
+    watching: true,
+    replace: true,
+    selection: { choiceIds: [choice.choiceId], policyRevision: choice.policyRevision },
+    expectedRevision: 8,
+  });
   expect(commands[1]).toEqual(commands[0]);
   expect(host.textContent).toContain('Releases');
   expect(button(m.board_watch_replace_choice())).toBeUndefined();
@@ -134,7 +148,55 @@ test('switching from the whole Realm preserves the exact option across a lost re
   await settle();
   await click(m.board_watch_replace_place());
   expect(commands[2]).toMatchObject({ watching: true, replace: true, expectedRevision: 9 });
-  expect(commands[2]).not.toHaveProperty('choice');
+  expect(commands[2]).not.toHaveProperty('selection');
+});
+
+test('add and remove one option independently, retaining exact retry operands and protecting a partial selection', async () => {
+  const bugs = { choiceId: crypto.randomUUID(), fieldName: 'Section', name: 'Bugs' };
+  const releases = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Releases' };
+  const commands: BoardWatchCommand[] = [];
+  const choice = { choiceId: releases.choiceId, policyRevision: 4 };
+  let scope = { choices: [bugs], policyRevision: 4, incomplete: false };
+  let revision = 2;
+  const native: BoardWatchNative = {
+    async read() {
+      const current = page(realm, true, revision);
+      return { kind: 'current', page: { ...current, viewer: { ...current.viewer, scope } } };
+    },
+    async set(command) {
+      commands.push(command);
+      if (commands.length === 1) return { kind: 'unknown' };
+      scope = {
+        ...scope,
+        choices: [bugs, releases].filter((item) => command.selection?.choiceIds.includes(item.choiceId)),
+      };
+      return { kind: 'acknowledged', watching: true, revision: ++revision };
+    },
+  };
+  render({ ...baseline, native, choice });
+  await settle();
+  await click(m.board_watch_add_choice());
+  await click(m.board_watch_retry_exact());
+  expect(commands[0]).toMatchObject({
+    replace: true,
+    expectedRevision: 2,
+    selection: { choiceIds: [bugs.choiceId, releases.choiceId].sort(), policyRevision: 4 },
+  });
+  expect(commands[1]).toEqual(commands[0]);
+  expect(button(m.board_watch_add_choice())).toBeUndefined();
+  await click(m.board_watch_remove_choice({ field: bugs.fieldName, name: bugs.name }));
+  expect(commands[2]).toMatchObject({
+    replace: true,
+    expectedRevision: 3,
+    selection: { choiceIds: [releases.choiceId], policyRevision: 4 },
+  });
+  scope = { ...scope, choices: [bugs], incomplete: true };
+  render({ ...baseline, native, choice, authority: { ...baseline.authority, key: 'reopened' } });
+  await settle();
+  expect(host.textContent).toContain(m.board_watch_scope_partial());
+  expect(button(m.board_watch_add_choice())).toBeUndefined();
+  expect(button(m.board_watch_replace_choice())).toBeDefined();
+  expect(button(m.board_watch_stop())).toBeDefined();
 });
 
 test('realm discussion watch uses the admitted revision and separates the original acknowledgement from current state', async () => {

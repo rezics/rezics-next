@@ -5,8 +5,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { ContentCommandDependencies } from './commands.ts';
-import type { WatchChoice } from './schemas.ts';
-import { watchChoice } from './board-watch-choice.ts';
+import type { WatchScope } from './schemas.ts';
+import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
 import readWatch from './board-watch-read.sql';
 import { ContentNotFoundError, readBoard } from './reads.ts';
 import { requireWatchOwner, type WatchDependencies } from './watch-authority.ts';
@@ -15,7 +15,7 @@ type WatchAdvice = 'available' | 'denied' | 'not-applicable';
 export type BoardWatchPage = Readonly<{
   boardId: string;
   accountId: string;
-  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number; choice?: WatchChoice | null }>;
+  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number; scope?: WatchScope | null }>;
   actions: Readonly<{ watch: WatchAdvice; unwatch: WatchAdvice; replace: WatchAdvice }>;
   source: Readonly<{ epoch: number; position: string }>;
 }>;
@@ -41,20 +41,21 @@ export async function readBoardWatchPage(
         const client = deadlineClient(connection, deadline);
         const result = await readWatch.run(client, { route: owner.route, owner: owner.id, board: boardId });
         const allowed = await update(client);
-        return { state: result ?? { watching: false, revision: 0, choice_id: null }, allowed };
+        return { state: result ?? { watching: false, revision: 0, choice_ids: [] }, allowed };
       }),
     );
   }
 
   const initial = await observe();
-  const { watching, revision, choice_id } = initial.state;
-  const selected = choice_id
-    ? await watchChoice(
+  const { watching, revision } = initial.state;
+  const choiceIds = storedWatchChoices(initial.state.choice_ids);
+  const scope = choiceIds.length
+    ? await watchScope(
         deps,
         { actor },
         {
           boardId,
-          choiceId: choice_id,
+          choiceIds,
           realmId: initialBoard.value.realmId,
         },
         deadline,
@@ -69,7 +70,7 @@ export async function readBoardWatchPage(
   const value: BoardWatchPage = {
     boardId,
     accountId: owner.id,
-    viewer: { state: 'current', watching, revision, ...(choice_id ? { choice: selected?.choice ?? null } : {}) },
+    viewer: { state: 'current', watching, revision, ...(choiceIds.length ? { scope } : {}) },
     actions: {
       watch: current.state.watching ? 'not-applicable' : advice,
       unwatch: current.state.watching ? advice : 'not-applicable',

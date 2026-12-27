@@ -178,7 +178,7 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
 type NoticeWatch = Readonly<
   { watchId: string } & (
     | { threadId: string; publishedAt: Date }
-    | { boardId: string; publishedAt: string; choiceId: string | null }
+    | { boardId: string; publishedAt: string; choiceIds: string[] | null }
   )
 >;
 
@@ -302,7 +302,8 @@ async function finalizeRecipientNotice(
                     owner: notice.recipientId,
                     board_id: watch.boardId,
                     watch_id: watch.watchId,
-                    choice_id: watch.choiceId,
+                    whole: watch.choiceIds === null,
+                    choices: watch.choiceIds ?? [],
                     published_at: watch.publishedAt,
                   })) !== null);
             const overlapping =

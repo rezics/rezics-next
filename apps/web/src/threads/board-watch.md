@@ -2,35 +2,41 @@
 
 Realm Home, Global and Realm discussion lists, and the managed classification directory use the
 [same private watch](../../../../services/kernel/src/content/watches-contract.md#publication-watches-and-private-management).
-The reader can keep one publication watch per place and publication kind. The optional in-app
-notification preference and separate Thread watches for replies remain independent.
+A reader has one publication watch per place and publication kind. In-app notification preferences
+and Thread watches for replies remain independent.
 
 ## Choose the scope
 
-Opening **Discussion notifications** from a list starts a private read on demand. A guest can sign in
-and return to the same list. A place watch includes all new discussions in that place, regardless of
-the list query, question status, order or cursor.
+Open **Discussion notifications** to check the current watch. A guest can sign in and return to
+the same list. Watching all new discussions includes every option, regardless of list filters.
 
-In the managed Realm directory, [ClassificationWatchEntry](discussion-watch-entry.tsx) accepts one
-direct assignment option and the observed policy revision. Its title names the selection. Do not infer a
-watch from a URL, approval, hierarchy expansion, union, empty field or combined filter. A new discussion
-must be published directly with that option and still qualify when delivery is checked. Moving an older
-discussion here sends no alert. Moving it out ends its pending eligibility, even if it moves back later.
+To watch Bugs and Releases together, select Bugs alone in the managed Realm directory and start
+watching. Then select Releases alone and choose **Add this option**. Keep up to 32 direct assignment
+options. A discussion published under either or both options can trigger one alert. Adding Releases
+preserves pending Bugs alerts. Removing and re-adding Bugs starts a new interval for Bugs.
 
-The control shows the current field and option when the reader can still see them. A different target
-offers an explicit **Switch** alongside **Stop watching**. Switching begins with future publications.
-If the selected option becomes unavailable, keep the stop action and omit the old label. Settings links
-an available watch to its exact Realm selection. An unavailable row still supports private removal.
+The [directory entry](discussion-watch-entry.tsx) supplies one direct assignment option and its
+policy revision. Its title names the field and selected path. A combined filter, approval, hierarchy
+expansion, empty field or URL alone supplies no watch authority. Moving an older discussion into a
+watched option cannot trigger an alert. Moving it out cancels that match even if it moves back.
+An independent matching option can still qualify.
+
+The [control](board-watch/control.tsx) lists current options with their fields. Remove one from
+a set, switch to the current option alone, switch to all new discussions from the place list,
+or stop the entire watch. Removing the last option requires **Stop watching**. If any choice becomes
+unavailable, show only visible names and offer explicit replacement or stopping. Settings opens the
+visible options together using **Match any selected option**. A fully unavailable watch still
+supports private removal.
 
 ## Preserve a decision
 
-The browser binds `GET /v1/publication-places/{placeId}/watch?kind=discussion` to the place, selection,
-policy revision, visit and signed-in session. Missing or unavailable reader state hides watch commands
-while leaving the list readable. Closing and reopening the popover within the same visit preserves
-the observed watch revision and any pending change.
+The browser binds `GET /v1/publication-places/{placeId}/watch?kind=discussion` to the place,
+selection, visit and signed-in session. Missing reader state hides watch commands while leaving
+the list readable. Closing and reopening the popover within the same visit preserves the observed
+watch revision and any pending change.
 
 Each PUT carries that revision, requested state, current credentials and a fixed idempotency key.
-Starting a scoped watch includes `choice: {choiceId, policyRevision}`. An active scope change also
-requires `replace: true`. A lost response can retry those exact operands or inspect current state.
-An acknowledged change triggers a fresh read. A conflict requires a new observation. A changed place,
-scope or reader retires late responses and actions.
+A scoped watch sends the full `selection` with sorted `choiceIds` and the observed `policyRevision`.
+Changing an active scope requires `replace: true`. A lost response can retry those exact operands or
+inspect current state. An acknowledged change triggers a fresh read. A conflict requires a new
+observation. A changed place, directory target or reader retires late responses and actions.

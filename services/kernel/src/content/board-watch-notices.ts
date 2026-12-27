@@ -12,7 +12,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
 import { postReadableByAccount } from './reads.ts';
-import { watchChoice } from './board-watch-choice.ts';
+import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
 import recipients from './board-watch-recipients.sql';
 import openingSource from './board-watch-source.sql';
 
@@ -41,7 +41,9 @@ type Source = ContentEventData<typeof published>;
 type Input = { source: Source; route: number; epoch: number; position: string; eventId: string; time: Date };
 type Opening = { board_id: string; active: boolean; published_at: string; realm_id: string; choices: string[] };
 type Recipient = {
-  choice_id: string | null;
+  scoped: boolean;
+  choice_ids: (string | null)[] | null;
+  duplicate: boolean | null;
   route: number;
   watch_id: string;
   watcher_account_id: string;
@@ -187,6 +189,9 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
   for (const row of page.rows) {
     if (row.route !== routeOf(row.watcher_account_id) || row.route !== routeOf(row.watch_id))
       throw new TypeError('Board-watch recipient route mismatch');
+    if (row.duplicate) continue;
+    if (typeof row.scoped !== 'boolean' || (row.scoped && !row.choice_ids?.length))
+      throw new TypeError('Missing publication watch scope');
     const allowed =
       row.watcher_account_id !== input.source.actorId &&
       (await postReadableByAccount(
@@ -196,23 +201,26 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
         input.source.itemId,
         { deadline },
       ));
-    const selected =
-      allowed &&
-      (row.choice_id === null ||
-        !!(await watchChoice(
-          { pool, access, routeKey, clock },
-          { recipientId: row.watcher_account_id },
-          { realmId: opening.realm_id, boardId: opening.board_id, choiceId: row.choice_id },
-          deadline,
-        )));
-    // The set only shrinks. A move while Access was running cannot re-enroll a pending recipient.
-    const current = selected && (await readOpening(pool, input, deadline));
+    const scope =
+      allowed && row.scoped
+        ? await watchScope(
+            { pool, access, routeKey, clock },
+            { recipientId: row.watcher_account_id },
+            { realmId: opening.realm_id, boardId: opening.board_id, choiceIds: storedWatchChoices(row.choice_ids!) },
+            deadline,
+          )
+        : null;
+    // Only the same direct IDs may survive recipient, current source and enrollment checks.
+    const current = allowed && (!row.scoped || scope) ? await readOpening(pool, input, deadline) : null;
+    const choiceIds = row.scoped
+      ? (scope?.choices ?? []).flatMap(({ choiceId }) => (current?.choices.includes(choiceId) ? [choiceId] : []))
+      : null;
     const readable =
       !!current &&
       current.active &&
       current.board_id === opening.board_id &&
       current.realm_id === opening.realm_id &&
-      (row.choice_id === null || current.choices.includes(row.choice_id));
+      (choiceIds === null || choiceIds.length > 0);
     await finalizeOptionalNotice(
       pool,
       {
@@ -230,7 +238,7 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
       readable,
       deadline,
       clock,
-      { watchId: row.watch_id, boardId: opening.board_id, publishedAt: opening.published_at, choiceId: row.choice_id },
+      { watchId: row.watch_id, boardId: opening.board_id, publishedAt: opening.published_at, choiceIds },
     );
   }
   const last = page.rows.at(-1);

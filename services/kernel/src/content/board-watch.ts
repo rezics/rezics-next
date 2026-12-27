@@ -6,10 +6,12 @@ import {
   type CommandAttempt,
   type CommandAuthorization,
 } from '../command/command.ts';
+import { Value } from 'typebox/value';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { prepareWatchChoice } from './board-watch-choice.ts';
+import { prepareWatchSelection } from './board-watch-choice.ts';
+import { WatchSelectionSchema, type WatchSelection } from './schemas.ts';
 import lockWatch from './board-watch-lock.sql';
 import writeWatch from './board-watch-write.sql';
 import type { ContentCommandDependencies } from './commands.ts';
@@ -23,7 +25,7 @@ import {
   type WatchDependencies,
 } from './watch-authority.ts';
 
-/** Each scope change starts a new episode. A missing choice must never silently widen an existing watch. */
+/** Keep overlapping enrollments. A missing selection must never silently widen an existing watch. */
 export async function setBoardWatch(
   deps: WatchDependencies & ContentCommandDependencies,
   actor: Actor,
@@ -32,7 +34,7 @@ export async function setBoardWatch(
     watching: boolean;
     expectedRevision: number;
     replace?: true;
-    choice?: { choiceId: string; policyRevision: number };
+    selection?: WatchSelection;
   },
   context: RequestContext,
   assertPolicyCurrent: () => Promise<void>,
@@ -41,32 +43,34 @@ export async function setBoardWatch(
   if (routeOf(input.boardId) === null) throw new ContentNotFoundError();
   if (
     typeof input.watching !== 'boolean' ||
-    (!input.watching && (input.choice || input.replace)) ||
+    (!input.watching && (input.selection || input.replace)) ||
+    (input.selection !== undefined && !Value.Check(WatchSelectionSchema, input.selection)) ||
     !Number.isSafeInteger(input.expectedRevision) ||
     input.expectedRevision < 0 ||
     input.expectedRevision > 2147483646
   )
     throw new ProblemError('invalid_request');
-  const choiceId = input.choice?.choiceId ?? null;
+  const choiceIds = [...(input.selection?.choiceIds ?? [])].sort();
+  const policyRevision = input.selection?.policyRevision;
   const base = watchAuthorization(deps, actor, context.deadline);
   const prepare = async (attempt: CommandAttempt) => {
-    let verify: Awaited<ReturnType<typeof prepareWatchChoice>> | undefined;
+    let verify: Awaited<ReturnType<typeof prepareWatchSelection>> | undefined;
     // Recheck the selected policy, its current choices and access even for an exact receipt retry.
     await assertPolicyCurrent();
     if (input.watching) {
       const { value: board } = await readBoard(deps, input.boardId, { actor, deadline: context.deadline });
       if (!board) throw new ContentNotFoundError();
-      if (input.choice) {
+      if (policyRevision !== undefined) {
         if (!board.realmId || board.purpose !== 'discussion') throw new ProblemError('invalid_request');
-        verify = await prepareWatchChoice(
+        verify = await prepareWatchSelection(
           deps,
           actor,
           {
             boardId: board.id,
             realmId: board.realmId,
-            choiceId: input.choice.choiceId,
+            choiceIds,
           },
-          input.choice.policyRevision,
+          policyRevision,
           context.deadline,
           attempt,
         );
@@ -97,16 +101,20 @@ export async function setBoardWatch(
         input.watching,
         input.expectedRevision,
         !!input.replace,
-        choiceId,
-        input.choice?.policyRevision,
+        choiceIds,
+        policyRevision,
       ]),
     },
     async (tx, command) => {
       const key = { route: owner.route, owner: owner.id, board: input.boardId };
       const row = await lockWatch.run(tx, key);
       if (!input.watching && !row) throw new ContentNotFoundError();
-      const current = row ?? { watching: false, revision: 0, choice_id: null };
-      const replacing = current.watching && input.watching && current.choice_id !== choiceId;
+      const current = row ?? { watching: false, revision: 0, choice_ids: [] };
+      const replacing =
+        current.watching &&
+        input.watching &&
+        (current.choice_ids.length !== choiceIds.length ||
+          current.choice_ids.some((id, index) => id !== choiceIds[index]));
       if (current.revision !== input.expectedRevision || replacing !== !!input.replace)
         throw new ProblemError('conflict');
       const changed = replacing || current.watching !== input.watching;
@@ -118,7 +126,7 @@ export async function setBoardWatch(
         watching: input.watching,
         expected: input.expectedRevision,
         created_at: authoritativeTimeValue(command.time),
-        choice: choiceId,
+        choices: choiceIds,
       });
       if (!written) throw new ProblemError('conflict');
       const value = { watching: input.watching, revision: written.revision };
@@ -128,7 +136,7 @@ export async function setBoardWatch(
           {
             type: 'com.rezics.content.board.watch.changed.v1',
             subject: owner.id,
-            data: { accountId: owner.id, boardId: input.boardId, ...value, ...(choiceId ? { choiceId } : {}) },
+            data: { accountId: owner.id, boardId: input.boardId, ...value, ...(choiceIds.length ? { choiceIds } : {}) },
           },
         ],
       };

@@ -31,8 +31,8 @@ import {
   BoardThreadPinInputSchema,
   BoardThreadPinResponseSchema,
   ContentIdSchema,
-  WatchChoiceIdSchema,
-  WatchChoiceSchema,
+  WatchSelectionSchema,
+  WatchScopeSchema,
   strictContentSchema,
 } from './schemas.ts';
 import { readReviewSummary, setReviewSummary } from './review-summary.ts';
@@ -184,7 +184,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
         {
           state: t.Literal('current'),
           ...watchState.properties,
-          choice: t.Optional(t.Union([WatchChoiceSchema, t.Null()])),
+          scope: t.Optional(t.Union([WatchScopeSchema, t.Null()])),
         },
         closed,
       ),
@@ -426,15 +426,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
               watching: t.Boolean(),
               expectedRevision: watchRevision,
               replace: t.Optional(t.Literal(true)),
-              choice: t.Optional(
-                t.Object(
-                  {
-                    choiceId: WatchChoiceIdSchema,
-                    policyRevision: t.Integer({ minimum: 0, maximum: 2147483647 }),
-                  },
-                  closed,
-                ),
-              ),
+              selection: t.Optional(WatchSelectionSchema),
             },
             closed,
           ),
@@ -458,7 +450,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
               actor,
               deadline: job.deadline,
             });
-            if (body.choice && (query.kind !== 'discussion' || placeId === GLOBAL_CONTEXT))
+            if (body.selection && (query.kind !== 'discussion' || placeId === GLOBAL_CONTEXT))
               throw new ProblemError('invalid_request');
             const result = await setBoardWatch(
               dependencies,

@@ -4418,8 +4418,8 @@ CREATE TABLE content.publication_watch (
     board_id uuid CONSTRAINT board_watch_board_id_not_null NOT NULL,
     watch_id uuid CONSTRAINT board_watch_watch_id_not_null NOT NULL,
     watching boolean CONSTRAINT board_watch_watching_not_null NOT NULL,
-    choice_id uuid,
-    CONSTRAINT board_watch_choice_active CHECK (watching OR choice_id IS NULL),
+    choice_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT board_watch_choice_active CHECK ((watching OR cardinality(choice_ids) = 0) AND cardinality(choice_ids) <= 32 AND array_position(choice_ids, NULL::uuid) IS NULL),
     revision integer CONSTRAINT board_watch_revision_not_null NOT NULL,
     created_at timestamp with time zone CONSTRAINT board_watch_created_at_not_null NOT NULL,
     CONSTRAINT board_watch_check CHECK ((route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11)))),
@@ -4429,6 +4429,19 @@ CREATE TABLE content.publication_watch (
     CONSTRAINT board_watch_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT board_watch_pkey PRIMARY KEY (route, watcher_account_id, board_id),
     CONSTRAINT board_watch_route_watch_id_key UNIQUE (route, watch_id)
+);
+
+CREATE TABLE content.publication_watch_choice (
+    route integer NOT NULL,
+    watcher_account_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    choice_id uuid NOT NULL,
+    watch_id uuid NOT NULL,
+    enrolled_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_watch_choice_route_check CHECK (route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11))),
+    CONSTRAINT publication_watch_choice_watch_route_check CHECK (route = ((get_byte(uuid_send(watch_id), 10) * 256) + get_byte(uuid_send(watch_id), 11))),
+    CONSTRAINT publication_watch_choice_enrolled_at_check CHECK (isfinite(enrolled_at)),
+    CONSTRAINT publication_watch_choice_pkey PRIMARY KEY (route, watcher_account_id, board_id, choice_id)
 );
 
 CREATE TABLE content.publication_watch_notice_work (
@@ -5361,9 +5374,9 @@ CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread 
 
 CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision, choice_id) WHERE watching;
 
-CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND choice_id IS NULL;
+CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND cardinality(choice_ids) = 0;
 
-CREATE INDEX board_watch_choice_fanout_idx ON content.publication_watch (board_id, choice_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND choice_id IS NOT NULL;
+CREATE INDEX board_watch_choice_fanout_idx ON content.publication_watch_choice (board_id, choice_id, enrolled_at, watch_id) INCLUDE (route, watcher_account_id);
 
 CREATE INDEX board_watch_notice_retention_due ON content.publication_watch_notice_work (published_at, route);
 
@@ -6015,6 +6028,11 @@ CREATE TRIGGER thread_review_live BEFORE UPDATE ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_review_thread();
 
 -- Foreign keys
+
+ALTER TABLE ONLY content.publication_watch_choice
+    ADD CONSTRAINT publication_watch_choice_watch_fkey
+    FOREIGN KEY (route, watcher_account_id, board_id)
+    REFERENCES content.publication_watch(route, watcher_account_id, board_id) ON DELETE CASCADE;
 ALTER TABLE content.authored_field_purge
     ADD CONSTRAINT authored_field_purge_route_document_id_fkey
     FOREIGN KEY (route, document_id)

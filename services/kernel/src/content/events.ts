@@ -54,7 +54,7 @@ export function CONTENT_EVENTS() {
             boardId: UUID,
             watching: Type.Boolean(),
             revision: Type.Integer({ minimum: 1 }),
-            choiceId: Type.Optional(UUID),
+            choiceIds: Type.Optional(Type.Array(UUID, { minItems: 1, maxItems: 32, uniqueItems: true })),
           },
           { additionalProperties: false },
         ),
