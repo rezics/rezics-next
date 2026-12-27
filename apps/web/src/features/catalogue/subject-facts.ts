@@ -1,3 +1,4 @@
+import type { EditionSerial } from '../../books/reader/edition-serial-read';
 import type { KernelClient } from '@rezics/client';
 import type { CountCommand, CountResponse } from './book-counts';
 import type { Release } from '@rezics/definitions';
@@ -27,6 +28,8 @@ export type FactDraft = {
   statement: StatementInput;
   included: boolean;
   countChange?: 'set' | 'clear' | 'keep';
+  /** Visit-local only. Keep the typed value separate from the independently editable citations. */
+  serial?: { source: EditionSerial; manual: StatementInput['value']; stale?: true } | undefined;
   /** Restore untouched citations if the editor returns to the original amount while typing. */
   countSources?: { original: StatementInput['references']; retained: StatementInput['references'] } | undefined;
   /** A private holder can remain visible while its current definition forbids reuse. */

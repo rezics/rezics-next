@@ -69,6 +69,7 @@ export const RepeatedMesh: Story = {
     const second = within(canvas.getByRole('region', { name: m.asset_tool_model() + ' B' }));
     await first.findByText((60_000).toLocaleString(getLocale()), { selector: 'dd' }, { timeout: 15_000 });
     await expect(first.getByText(m.asset_model_scene_counts())).toBeVisible();
+    await expect(first.queryByText(m.asset_search_triangles())).toBeNull();
     await second.findByText('48', { selector: 'dd' }, { timeout: 15_000 });
     await expect(second.queryByText(m.asset_model_scene_counts())).toBeNull();
   },

@@ -605,6 +605,7 @@
   "auth_opening_unavailable": "账户详情不可用。会话开启已禁用。",
   "auth_opening_unknown": "无法确认切换结果。请先检查当前使用的账号。如需再次切换，必须重新登录并确认。",
   "auth_opening_unknown_scopes": "此页面无法说明这些权限代码允许执行哪些操作。",
+  "auth_organization_compare_account": "对照“账户安全”中的登录账号 ID（新标签页）",
   "auth_organization_conflict": "无法创建组织。该用户名可能已被占用。",
   "auth_organization_create": "创建组织",
   "auth_organization_created": "组织 @{handle} 已创建。",
