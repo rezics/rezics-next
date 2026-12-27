@@ -7,11 +7,14 @@ import type { AtlasReference, AtlasSource } from '@rezics/document/atlas';
 import { atlasNewHref, useAtlasSession } from '../../atlas/api';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { AccountActionDialog } from '../../session/account-action-dialog';
 import { websiteSignInHref } from '../../session/return-target';
 import { exactRevisionHref } from '../exact-revision-href';
 import type { ReplyQuoteReceiver } from '../reply-quote-blocks';
 import { BoardCompare } from './compare';
-import { downloadTemplate, readAtlasInput, readInput, reuseBoard } from './model';
+import { useBoardArrival } from './board-arrival';
+import { boardReturnHref, type BoardAction } from './board-source';
+import { boardNames, downloadTemplate, readAtlasInput, readInput } from './model';
 import { MapReader } from './map-reader';
 import { BoardLayout } from './layout';
 import { BoardExport } from './layout-export';
@@ -21,11 +24,13 @@ import { usePreviews } from './preview-scope';
 const AtlasEmbed = lazy(() => import('../../atlas/embed').then(({ AtlasEmbed }) => ({ default: AtlasEmbed })));
 
 export type BoardSource = {
+  threadId: string;
   postId: string;
   revisionId: string;
   author?: string | undefined;
   immutable?: boolean;
   reply?: ReplyQuoteReceiver | undefined;
+  guestBoardHref?: string | undefined;
 };
 const action = 'ui-control-sm';
 
@@ -42,15 +47,75 @@ function PublishedBoard({
   const [error, setError] = useState(false);
   const ids = board.items.flatMap((item) => (item.subjectId ? [item.subjectId] : []));
   const records = usePreviews(ids);
-  function respond(blank: boolean) {
-    if (!source?.reply) return;
+  const { target, start, trigger } = useBoardArrival(occurrenceId);
+  function add(draft: SubjectBoard) {
+    if (!source?.reply) return false;
     const href = location.origin + exactRevisionHref(source, getLocale());
-    setError(!source.reply({ href, board: reuseBoard(board, blank) }));
+    return source.reply({ href, board: draft, occurrenceId, threadId: source.threadId });
+  }
+  function participate(kind: BoardAction) {
+    if (!source || (!source.reply && !source.guestBoardHref)) return null;
+    const rank = kind === 'rank';
+    if (rank && (!board.items.length || (source.reply && !start))) return null;
+    const label = rank ? m.board_preview_remake() : m.board_preview_remix();
+    const button = (
+      <Button
+        type="button"
+        ref={rank ? trigger : undefined}
+        data-board-continue={target?.action === kind ? '' : undefined}
+        aria-haspopup={rank || source.guestBoardHref ? 'dialog' : undefined}
+        variant={rank ? 'default' : 'outline'}
+        size="sm"
+        className="ui-control-sm scroll-mt-44 sm:scroll-mt-28"
+        onClick={
+          source.reply
+            ? () => {
+                setError(false);
+                if (rank) start?.(board, occurrenceId);
+                else setError(!add(board));
+              }
+            : undefined
+        }
+      >
+        {label}
+      </Button>
+    );
+    return source.guestBoardHref ? (
+      <AccountActionDialog
+        trigger={button}
+        returnTo={boardReturnHref(source.guestBoardHref, { action: kind, occurrenceId, revisionId: source.revisionId })}
+        action={{
+          label,
+          target: board.title.trim() || boardNames()[board.kind],
+          detail: rank ? m.board_rerank_private() : undefined,
+        }}
+      />
+    ) : (
+      button
+    );
   }
   return (
-    <div className="min-w-0 space-y-2 text-sm leading-snug">
+    <div
+      ref={target?.register}
+      data-board-arrival={target ? '' : undefined}
+      tabIndex={target ? -1 : undefined}
+      className="min-w-0 scroll-mt-24 space-y-2 text-sm leading-snug"
+    >
       <div ref={root}>
         <BoardLayout
+          actions={
+            source?.reply || source?.guestBoardHref ? (
+              <>
+                {participate('rank')}
+                {participate('copy')}
+                {error ? (
+                  <p role="alert" className="basis-full">
+                    {m.board_rerank_failed()}
+                  </p>
+                ) : null}
+              </>
+            ) : undefined
+          }
           board={board}
           renderItem={(entry) => (
             <Preview
@@ -69,16 +134,6 @@ function PublishedBoard({
             {m.document_image_retry()}
           </Button>
         ) : null}
-        {source?.reply ? (
-          <>
-            <Button type="button" className={action} size="sm" onClick={() => respond(true)}>
-              {m.board_preview_remake()}
-            </Button>
-            <Button type="button" className={action} size="sm" variant="secondary" onClick={() => respond(false)}>
-              {m.board_preview_remix()}
-            </Button>
-          </>
-        ) : null}
         {source ? (
           <BoardCompare board={board} postId={source.postId} author={source.author} occurrenceId={occurrenceId} />
         ) : null}
@@ -90,7 +145,6 @@ function PublishedBoard({
       {board.items.some((i) => i.style?.upload) ? (
         <small className="text-muted-foreground">{m.board_preview_no_media()}</small>
       ) : null}
-      {error ? <p role="alert">{m.post_quote_reply_unavailable()}</p> : null}
     </div>
   );
 }

@@ -1,7 +1,14 @@
 import { savedDiscussionEntries } from './favorite-defaults';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
-import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import {
+  boardDefinition,
+  documentText,
+  fromMarkdown,
+  fromPlainText,
+  type DocumentSnapshot,
+  type SubjectBoard,
+} from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { bookFollowRoutes } from './book-follows';
@@ -436,7 +443,81 @@ function readingNote(index: number) {
   ][index % 4]!;
 }
 
-function largeThreadReply(index: number): AvailablePost {
+const rankingIndex = 22;
+export const sharedRanking = {
+  postId: id(1000 + replyIndexStart + rankingIndex),
+  revisionId: id(2000 + replyIndexStart + rankingIndex),
+  occurrenceId: 'evening.reading',
+};
+type RankingState = 'current' | 'revised' | 'withdrawn' | 'opening' | 'long';
+let rankingState: RankingState | undefined;
+
+export function prepareSharedRanking(state: RankingState) {
+  rankingState = state;
+  return () => {
+    rankingState = undefined;
+  };
+}
+
+function rankingBody(): DocumentSnapshot {
+  const title = 'Which translation would you read aloud?';
+  const entries: SubjectBoard['items'] = [
+    {
+      key: 'first',
+      label: 'The Little Prince · first translation',
+      subjectId: conversationSubjectId,
+      cell: 0,
+      note: 'I like the short sentences.',
+    },
+    { key: 'ferry', label: 'The Ferryman', cell: 0 },
+    { key: 'new', label: 'The Little Prince · new translation', subjectId: conversationSubjectId, cell: 0 },
+    { key: 'home', label: 'Going Home', cell: -1 },
+  ];
+  const items =
+    rankingState === 'long'
+      ? Array.from({ length: 200 }, (_, index) => ({
+          key: String(index),
+          label: 'Reading ' + (index + 1),
+          cell: 0,
+        }))
+      : entries;
+  function block(name: string, candidates: SubjectBoard['items']) {
+    const payload: SubjectBoard = {
+      kind: 'ranking',
+      title,
+      rows: [],
+      columns: [],
+      colors: [],
+      slots: [],
+      style: { mode: 'text' },
+      gap: 8,
+      items: candidates,
+    };
+    return {
+      type: 'extensionBlock',
+      attrs: { id: name, definition: boardDefinition, version: '1', payload, fallback: title },
+    };
+  }
+  const body = fromPlainText('We tried two passages in the morning.\nThe evening group tried a longer list.', 'blocks');
+  const [morning, evening] = body.doc.content!;
+  return {
+    ...body,
+    doc: {
+      type: 'doc',
+      content: [morning!, block('morning', entries.slice(0, 2)), evening!, block(sharedRanking.occurrenceId, items)],
+    },
+  };
+}
+
+function rankingOpening() {
+  return { ...largeConversationThread.firstPost, body: rankingBody() };
+}
+
+function visibleReplyCount() {
+  return largeThreadReplyCount - (rankingState === 'withdrawn' ? 1 : 0);
+}
+
+function largeThreadReply(index: number, original = false): AvailablePost {
   // The second answer to the chapter three question follows a sibling, rather than its parent.
   const previous = index === 14 ? 12 : index % 4 === 0 ? null : index - 1;
   return {
@@ -447,6 +528,12 @@ function largeThreadReply(index: number): AvailablePost {
       previous === null ? largeConversationThread.firstPost.id : id(1000 + replyIndexStart + previous),
     ),
     boardId: largeConversationBoardId,
+    ...(rankingState && rankingState !== 'opening' && index === rankingIndex
+      ? {
+          body: rankingBody(),
+          ...(!original && rankingState === 'revised' ? { revisionId: id(90000) } : {}),
+        }
+      : {}),
     ...(index === 7 ? { publishedByDelegate: true as const } : {}),
     authorId: [discussionAuthors.mira, discussionAuthors.jonas, discussionAuthors.mira, discussionAuthors.ana][
       index % 4
@@ -585,6 +672,7 @@ export function concludeDiscussion() {
 
 /** Each PageStory mount starts with a stable review state; only explicit commands change it. */
 export function resetConversationExamples() {
+  rankingState = undefined;
   accepted.clear();
   position = undefined;
   commands.clear();
@@ -667,14 +755,16 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
           ? failureReplies
           : [];
   const largeThread = value.id === largeConversationThread.id;
+  if (largeThread && rankingState === 'opening') value = { ...value, firstPost: rankingOpening() };
   const savedReplies = isQuestion ? [] : (accepted.get(value.id) ?? []);
-  const total = (largeThread ? largeThreadReplyCount : replies.length) + savedReplies.length;
+  const total = (largeThread ? visibleReplyCount() : replies.length) + savedReplies.length;
   const start = largeThread ? pageOffset(cursor, 'replies', total) : 0;
   if (start === null) return null;
   const end = Math.min(start + conversationPageSize, total);
   const currentReplies = largeThread
     ? Array.from({ length: end - start }, (_, i) => {
-        const index = newest ? total - 1 - start - i : start + i;
+        const rank = newest ? total - 1 - start - i : start + i;
+        const index = rankingState === 'withdrawn' && rank >= rankingIndex ? rank + 1 : rank;
         return index < largeThreadReplyCount ? largeThreadReply(index) : savedReplies[index - largeThreadReplyCount]!;
       })
     : newest
@@ -837,6 +927,20 @@ const profiles = authors.slice(1).map((author, index) => ({
 }));
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (!rankingState || new URL(request.url).searchParams.get('ids') !== conversationSubjectId) return;
+      const summary = {
+        id: conversationSubjectId,
+        types: ['schema:Book'],
+        label: { value: 'The Little Prince', language: 'en' },
+        cover: null,
+      };
+      return { status: 200, previews: [{ original: conversationSubjectId, summary, artwork: [] }] };
+    },
+  },
   ...(['GET', 'PUT'] as const).map((method): FakeRoute => ({
     method,
     path: /^\/v1\/threads\/([^/]+)\/reading-position$/,
@@ -977,8 +1081,10 @@ export const routes: FakeRoute[] = [
       if (match[2] === largeConversationThread.firstPost.id) return { status: 200, cursor: null };
       const index = largeReplyIndex(match[2] ?? '');
       if (index >= 0) {
-        const total = largeThreadReplyCount + (accepted.get(largeConversationThread.id)?.length ?? 0);
-        const rank = new URL(request.url).searchParams.get('sort') === 'new' ? total - 1 - index : index;
+        const total = visibleReplyCount() + (accepted.get(largeConversationThread.id)?.length ?? 0);
+        if (rankingState === 'withdrawn' && index === rankingIndex) return { status: 404, code: 'not_found' };
+        const visible = rankingState === 'withdrawn' && index > rankingIndex ? index - 1 : index;
+        const rank = new URL(request.url).searchParams.get('sort') === 'new' ? total - 1 - visible : visible;
         const offset = rank - (rank % conversationPageSize);
         return { status: 200, cursor: offset ? pageCursor('replies', offset, total) : null };
       }
@@ -1034,10 +1140,13 @@ export const routes: FakeRoute[] = [
         return { status: 404, code: 'not_found' };
       }
       const index = largeReplyIndex(match?.[1] ?? '');
+      if (rankingState === 'withdrawn' && index === rankingIndex) return { status: 404, code: 'not_found' };
       const post =
-        index >= 0 && index < largeThreadReplyCount
-          ? largeThreadReply(index)
-          : questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
+        rankingState === 'opening' && match?.[1] === largeConversationThread.firstPost.id
+          ? rankingOpening()
+          : index >= 0 && index < largeThreadReplyCount
+            ? largeThreadReply(index, match?.[2] === sharedRanking.revisionId)
+            : questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
       if (!post) return;
       return post.revisionId === match?.[2]
         ? { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } }
@@ -1081,6 +1190,7 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       const index = largeReplyIndex(match?.[1] ?? '');
       if (index < 0 || index >= largeThreadReplyCount) return;
+      if (rankingState === 'withdrawn' && index === rankingIndex) return { status: 404, code: 'not_found' };
       const post = largeThreadReply(index);
       return { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } };
     },

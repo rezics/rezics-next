@@ -389,6 +389,7 @@ function useReplyLocator(
       if (opening && opening.getBoundingClientRect().bottom > view.innerHeight * 0.22) {
         if (recorded) {
           url.searchParams.delete('post');
+          url.searchParams.delete('board');
           url.hash = '';
           replaceReadingLocator(view, url);
           recorded = false;
@@ -404,6 +405,7 @@ function useReplyLocator(
       if (url.searchParams.get('post') === post) return;
       recorded = true;
       url.searchParams.delete('cursor');
+      url.searchParams.delete('board');
       url.searchParams.set('post', post);
       url.hash = 'post-' + post;
       replaceReadingLocator(view, url);

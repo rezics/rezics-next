@@ -27,7 +27,7 @@ export function beginPostArrival(view: Window, post: string, history?: AnyRouter
   ])
     view.addEventListener(event, release, { capture: true, passive: true, signal });
 
-  function place(target: HTMLElement, admitted: () => boolean) {
+  function place(container: HTMLElement, admitted: () => boolean, target: HTMLElement = container) {
     const fragment = `post-${post}`;
     const location = route ?? view.location;
     const values = new URLSearchParams(location.search).getAll('post');
@@ -40,8 +40,9 @@ export function beginPostArrival(view: Window, post: string, history?: AnyRouter
         (history?.location.href === route.href && history.location.state.__TSR_key === route.state.__TSR_key)) &&
       admitted() &&
       target.isConnected &&
-      target.id === fragment &&
-      document.getElementById(fragment) === target &&
+      container.id === fragment &&
+      document.getElementById(fragment) === container &&
+      container.contains(target) &&
       !target.closest('[inert], [hidden], [aria-hidden="true"]');
     const active = document.activeElement;
     // A route retry can focus the shell's main landmark before this post is admitted.
@@ -49,6 +50,7 @@ export function beginPostArrival(view: Window, post: string, history?: AnyRouter
       !current() ||
       (active &&
         active !== target &&
+        active !== container &&
         active !== document.body &&
         active !== document.documentElement &&
         active !== target.closest('main#main-content'))

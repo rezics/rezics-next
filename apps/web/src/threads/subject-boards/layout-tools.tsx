@@ -34,13 +34,7 @@ export function TextCandidate({ board, update }: { board: SubjectBoard; update: 
           }
         }}
       />
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!text.trim()}
-        className="ui-control"
-        onClick={add}
-      >
+      <Button type="button" variant="outline" disabled={!text.trim()} className="ui-control" onClick={add}>
         {m.board_layout_add_text()}
       </Button>
     </div>
@@ -53,12 +47,14 @@ export function PlacementTools({
   select,
   move,
   update,
+  placementOnly,
 }: {
   board: SubjectBoard;
   selected: ReadonlySet<string>;
   select: (keys: string[]) => void;
   move: (cell: number) => void;
   update: Update;
+  placementOnly?: boolean | undefined;
 }) {
   const count = selected.size;
   const iconSize = 'ui-touch-target';
@@ -80,19 +76,18 @@ export function PlacementTools({
       className={`flex flex-wrap items-center gap-x-1 gap-y-1 bg-background py-1 text-sm ${count ? 'sticky top-0 z-20 border-b' : ''}`}
     >
       <span className="me-auto min-w-0 pe-1 text-muted-foreground" role="status">
-        {count ? m.board_layout_selected({ count }) : m.board_layout_instructions()}
+        {count
+          ? m.board_layout_selected({ count })
+          : placementOnly
+            ? m.board_rerank_instructions()
+            : m.board_layout_instructions()}
       </span>
       {count ? (
         <>
           <Menu
             title={m.board_layout_move()}
             trigger={
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="ui-control-sm"
-              >
+              <Button type="button" size="sm" variant="outline" className="ui-control-sm">
                 {m.board_layout_move()}
                 <ChevronDownIcon aria-hidden="true" />
               </Button>
@@ -123,20 +118,22 @@ export function PlacementTools({
           >
             <ArrowDownIcon aria-hidden="true" />
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="icon-sm"
-            className={iconSize}
-            aria-label={remove}
-            title={remove}
-            onClick={() => {
-              update({ ...board, items: board.items.filter((item) => !selected.has(item.key)) });
-              select([]);
-            }}
-          >
-            <Trash2Icon aria-hidden="true" />
-          </Button>
+          {!placementOnly ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="icon-sm"
+              className={iconSize}
+              aria-label={remove}
+              title={remove}
+              onClick={() => {
+                update({ ...board, items: board.items.filter((item) => !selected.has(item.key)) });
+                select([]);
+              }}
+            >
+              <Trash2Icon aria-hidden="true" />
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
