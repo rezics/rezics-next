@@ -50741,13 +50741,17 @@
                       "maxLength": 256,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "unshared": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "notebookId",
                     "metadataRevisionId",
                     "title",
-                    "subjectId"
+                    "subjectId",
+                    "unshared"
                   ],
                   "type": "object"
                 }
