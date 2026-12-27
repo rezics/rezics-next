@@ -289,15 +289,16 @@ export function Menu({
     }
     return true;
   };
+  const routedSheet = closeOnNavigation && customContent && form === 'sheet';
   const closeAfterNavigation = (event: NavigationClick) => {
     if (!closeOnNavigation || !openRef.current) return;
     const anchor = navigationLink(event);
     if (!anchor) return;
     const address = navigationAddress ?? anchor.ownerDocument.URL;
     const staysHere = anchor.href === new URL(address, anchor.baseURI).href;
-    if (staysHere) event.preventDefault();
     // Unmounting a custom sheet in capture detaches the link before its router can handle the click.
-    else if (customContent && formRef.current === 'sheet' && event.eventPhase === Event.CAPTURING_PHASE) return;
+    if (!staysHere && routedSheet && event.eventPhase === Event.CAPTURING_PHASE) return;
+    if (staysHere) event.preventDefault();
     dismissNavigation(staysHere);
   };
   const navigationHandlers = useRef({ dismissNavigation, closeAfterNavigation });
@@ -316,13 +317,13 @@ export function Menu({
     };
     node.addEventListener(navigationSelection, selection);
     node.addEventListener('click', link, true);
-    if (formRef.current === 'sheet') node.ownerDocument.addEventListener('click', afterLink);
+    if (routedSheet) node.ownerDocument.addEventListener('click', afterLink);
     return () => {
       node.removeEventListener(navigationSelection, selection);
       node.removeEventListener('click', link, true);
       node.ownerDocument.removeEventListener('click', afterLink);
     };
-  }, []);
+  }, [routedSheet]);
   const ignoreOpeningDismiss = (reason: string | undefined) =>
     openingRef.current && (reason === 'outside-press' || reason === 'trigger-press');
   useEffect(() => {
