@@ -625,6 +625,10 @@ test('a private saved intersection enrolls separately and all overlapping views 
       });
       return { postId: post.id as string, revisionId: post.revisionId as string };
     }
+    async function hiddenReply(question: Question) {
+      const { postId } = await reply(question);
+      await seedResourceDenial(w.db.admin, routeOf(postId)!, postId, reader.accountId, ['post:read']);
+    }
     const accept = ({ threadId }: Question, answer: Awaited<ReturnType<typeof reply>>) =>
       w.checked('PUT', '/v1/threads/' + threadId + '/accepted-answer', { expectedSelectionId: null, answer }, 204);
     const approved = verified.options[0].id as string;
@@ -664,8 +668,7 @@ test('a private saved intersection enrolls separately and all overlapping views 
     await reply(replied);
     expect(await replied.deliver()).toEqual([]);
     const privateReply = await ask();
-    const hidden = await reply(privateReply);
-    await seedResourceDenial(w.db.admin, routeOf(hidden.postId)!, hidden.postId, reader.accountId, ['post:read']);
+    await hiddenReply(privateReply);
     expect(await privateReply.deliver()).toEqual([{ kind: 'discussion_view' }]);
     await stopWaiting();
 
@@ -705,9 +708,48 @@ test('a private saved intersection enrolls separately and all overlapping views 
     await accept(answered, selected);
     expect(await destinations(answered, published, selected.postId)).toEqual([]);
     expect(await destinations(answered, accepted)).toEqual([answered.post.id]);
+
+    // A refusal under the account preference covers the opening even if another view matches later.
+    const setAlerts = (expectedVersion: number, enabled: boolean) =>
+      w.checked(
+        'PATCH',
+        '/v1/accounts/' + reader.accountId + '/preferences',
+        { expectedVersion, notifications: { discussion_view: enabled } },
+        200,
+        viewer,
+      );
+    const suppressed = await ask();
+    expect(await suppressed.deliver()).toEqual([]);
+    const pendingReply = await reply(suppressed);
+    const off = await setAlerts(0, false);
+    expect(await destinations(suppressed, published, pendingReply.postId)).toEqual([]);
+    await setAlerts(off.version, true);
+    await accept(suppressed, pendingReply);
+    expect(await destinations(suppressed, accepted)).toEqual([]);
     await stopApproved();
     await stopAnswered();
     await stopReplied();
+
+    // The reply alone cannot satisfy an approval intersection. Eight newer, hidden replies fill the first window.
+    const stopCombined = await subscribe('Verified with replies', {
+      ...editionQuestions,
+      filters: approved,
+      replyStatus: 'unaccepted',
+    });
+    const combined = await ask();
+    expect(await combined.deliver()).toEqual([]);
+    const visible = await reply(combined);
+    expect(await destinations(combined, published, visible.postId)).toEqual([]);
+    for (let index = 0; index < 8; index++) await hiddenReply(combined);
+    await approve(combined);
+    expect(await destinations(combined, classified)).toEqual([combined.post.id]);
+    const continued = await w.db.admin.query(
+      `SELECT views_done, view_resume_id FROM content.publication_watch_notice_work
+       WHERE route=$1 AND post_id=$2 AND view_step > 1`,
+      [routeOf(combined.post.id), combined.post.id],
+    );
+    expect(continued.rows).toEqual([{ views_done: true, view_resume_id: null }]);
+    await stopCombined();
 
     // An Editor report qualifies through its parent only if it is a question without a Topic.
     const search = await put({
