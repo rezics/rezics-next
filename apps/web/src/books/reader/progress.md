@@ -47,6 +47,7 @@ the same words. A passage bookmark returns to the block. To keep a specific quot
 expand **Read alternate passages** if the text is folded. Open **Device bookmarks**, enter the
 bookmark name and quotation, and choose **Find matches**. Check the surrounding text with
 **Preview match** and choose **Save this occurrence**. Folded text stays out of search.
+Keep a failed search or unavailable position visible beside the form in **Device bookmarks**.
 
 Reopening a quotation requires the exact readable body, visible paragraph and matching text at
 the stored offset. When the saved occurrence is folded, focus moves to

@@ -196,8 +196,7 @@ export function DevicePassageBookmarks({
       reopen(address);
       return;
     }
-    // Collapsing the panel can scroll the document and retire a pending quotation verification.
-    if (controls.current && !address.quotation) controls.current.open = false;
+    // Keep the panel open for an unavailable target. A successful reveal closes it.
     void reveal(address);
   }
 
@@ -223,131 +222,127 @@ export function DevicePassageBookmarks({
                 ? m.book_reader_bookmark_unconfirmed({}, options)
                 : null;
   return (
-    <>
-      <NativeDisclosure
-        ref={controls}
-        data-bookmarks=""
-        data-reading-pending={!!(name || quotation)}
-        className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
-        onToggle={(event) => {
-          if (event.target !== event.currentTarget) return;
+    <NativeDisclosure
+      ref={controls}
+      data-bookmarks=""
+      data-reading-pending={!!(name || quotation)}
+      className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
+      onToggle={(event) => {
+        if (event.target !== event.currentTarget) return;
 
-          draft.toggle(event.currentTarget.open);
-          if (event.currentTarget.open) void access();
-          else opening.current?.abort();
-        }}
-        label={
-          <span className="flex min-w-0 items-center gap-2">
-            <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
-            <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
-            <bdi
-              className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
-              title={page.title}
-            >
-              {page.title}
-            </bdi>
-          </span>
-        }
-      >
-        <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
-          <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
-          {!quotation.trim() && <BookmarkPassage draft={draft} locale={locale} busy={busy} />}
-          <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
-            <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
-              {m.book_reader_bookmarks_name({}, options)}
-              <Input
-                readOnly={busy}
-                value={name}
-                maxLength={passageBookmarkNameLimit}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setSavedId('');
-                }}
-              />
-            </label>
-            <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
-              {m.book_reader_quotation_label({}, options)}
-              <Input
-                readOnly={busy}
-                value={quotation}
-                maxLength={quotationLengthLimit}
-                onChange={(event) => {
-                  setQuotation(event.target.value);
-                  setMatches([]);
-                  setFeedback(null);
-                }}
-              />
-            </label>
-            <Button
-              type="submit"
-              size="sm"
-              className={bookmarkActionClassName}
-              disabled={busy || !name.trim() || (!quotation.trim() && !draft.target)}
-            >
-              {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
-            </Button>
-          </form>
-          {matches.length ? (
-            <ol className="min-w-0 list-decimal space-y-2 ps-5">
-              {matches.map((match) => (
-                <li key={`${match.blockId}:${match.offset}`} className="space-y-1 text-sm">
-                  <bdi className="wrap-anywhere">
-                    {match.before}
-                    <mark>{quotation.trim()}</mark>
-                    {match.after}
-                  </bdi>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className={bookmarkActionClassName}
-                      disabled={busy}
-                      onClick={() => void previewQuotation(match)}
-                    >
-                      {m.book_reader_quotation_preview({}, options)}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={bookmarkActionClassName}
-                      disabled={busy || !name.trim()}
-                      onClick={() => saveQuotation(match)}
-                    >
-                      {m.book_reader_quotation_save({}, options)}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {rows.length ? (
-            <ul className="min-w-0 divide-y">
-              {rows.map(({ id, address, name }) => (
-                <PassageBookmarkRow
-                  key={id}
-                  saved={savedId === id}
-                  name={name}
-                  locale={locale}
-                  busy={busy}
-                  elsewhere={!samePassageChapter(address, chapter)}
-                  retained={opensRetainedBody(address)}
-                  open={() => void access({ kind: 'open', row: { id, address, name } })}
-                  remove={() => void access({ kind: 'remove', id })}
-                />
-              ))}
-            </ul>
-          ) : !busy && !message ? (
-            <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
-          ) : null}
-        </div>
-      </NativeDisclosure>
-      {message && (
-        <p role="status" className="bg-background text-sm text-muted-foreground">
+        draft.toggle(event.currentTarget.open);
+        if (event.currentTarget.open) void access();
+        else opening.current?.abort();
+      }}
+      label={
+        <span className="flex min-w-0 items-center gap-2">
+          <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
+          <bdi
+            className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
+            title={page.title}
+          >
+            {page.title}
+          </bdi>
+        </span>
+      }
+    >
+      <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
+        <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
+        {!quotation.trim() && <BookmarkPassage draft={draft} locale={locale} busy={busy} />}
+        <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
+          <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
+            {m.book_reader_bookmarks_name({}, options)}
+            <Input
+              readOnly={busy}
+              value={name}
+              maxLength={passageBookmarkNameLimit}
+              onChange={(event) => {
+                setName(event.target.value);
+                setSavedId('');
+              }}
+            />
+          </label>
+          <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
+            {m.book_reader_quotation_label({}, options)}
+            <Input
+              readOnly={busy}
+              value={quotation}
+              maxLength={quotationLengthLimit}
+              onChange={(event) => {
+                setQuotation(event.target.value);
+                setMatches([]);
+                setFeedback(null);
+              }}
+            />
+          </label>
+          <Button
+            type="submit"
+            size="sm"
+            className={bookmarkActionClassName}
+            disabled={busy || !name.trim() || (!quotation.trim() && !draft.target)}
+          >
+            {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
+          </Button>
+        </form>
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
           {message}
         </p>
-      )}
-    </>
+        {matches.length ? (
+          <ol className="min-w-0 list-decimal space-y-2 ps-5">
+            {matches.map((match) => (
+              <li key={`${match.blockId}:${match.offset}`} className="space-y-1 text-sm">
+                <bdi className="wrap-anywhere">
+                  {match.before}
+                  <mark>{quotation.trim()}</mark>
+                  {match.after}
+                </bdi>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={bookmarkActionClassName}
+                    disabled={busy}
+                    onClick={() => void previewQuotation(match)}
+                  >
+                    {m.book_reader_quotation_preview({}, options)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={bookmarkActionClassName}
+                    disabled={busy || !name.trim()}
+                    onClick={() => saveQuotation(match)}
+                  >
+                    {m.book_reader_quotation_save({}, options)}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {rows.length ? (
+          <ul className="min-w-0 divide-y">
+            {rows.map(({ id, address, name }) => (
+              <PassageBookmarkRow
+                key={id}
+                saved={savedId === id}
+                name={name}
+                locale={locale}
+                busy={busy}
+                elsewhere={!samePassageChapter(address, chapter)}
+                retained={opensRetainedBody(address)}
+                open={() => void access({ kind: 'open', row: { id, address, name } })}
+                remove={() => void access({ kind: 'remove', id })}
+              />
+            ))}
+          </ul>
+        ) : !busy && !message ? (
+          <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
+        ) : null}
+      </div>
+    </NativeDisclosure>
   );
 }
