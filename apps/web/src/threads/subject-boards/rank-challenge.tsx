@@ -2,7 +2,7 @@ import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Download, Shuffle, Undo2, Users } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
 import { ChallengeComparison, position } from './challenge-comparison';
@@ -10,6 +10,7 @@ import {
   begin,
   challengeFile,
   challengeFormat,
+  copyNumbers,
   question,
   repeated,
   sharesOccurrence,
@@ -79,11 +80,15 @@ function ChallengeVisit({
   const { item, peer, cells, pool, prefer, place } = question(round);
   const ids = draft.items.flatMap((entry) => (entry.subjectId ? [entry.subjectId] : []));
   const records = usePreviews(ids);
+  const copies = useMemo(() => copyNumbers(board), [board]);
+  const local = new Set(draft.items);
   function name(entry: BoardItem) {
     const title = records.get(entry.subjectId)?.title;
-    return [entry.label?.trim(), title !== entry.label?.trim() ? title : '', entry.subjectId]
+    const label = [entry.label?.trim(), title !== entry.label?.trim() ? title : '', entry.subjectId]
       .filter(Boolean)
       .join(' · ');
+    const copy = local.has(entry) && copies.get(entry.key);
+    return copy ? label + ' (' + copy + ')' : label;
   }
   const heading = useRef<HTMLHeadingElement>(null);
   const choice = useRef<HTMLButtonElement>(null);
@@ -97,7 +102,7 @@ function ChallengeVisit({
   function undo() {
     const previous = history.slice(0, -1);
     setHistory(previous);
-    if (!round.correction) setView(question(previous.at(-1)!).item ? 'guide' : 'review');
+    if (view !== 'compare') setView(!round.correction && question(previous.at(-1)!).item ? 'guide' : 'review');
   }
   function correct(next: SubjectBoard) {
     // An edited order invalidates a narrowed range. Preserve skipped entries still in the pool.
@@ -331,7 +336,12 @@ function ChallengeVisit({
             >
               {standings(current).map((entry) => (
                 <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
-                  <span className="min-w-0 font-medium">{name(entry.item)}</span>
+                  <span className="min-w-0 font-medium">
+                    {name(entry.item)}
+                    {reviewing && other?.earlier && copies.has(entry.item.key) && entry.item.note ? (
+                      <span className="block text-xs text-muted-foreground">{entry.item.note}</span>
+                    ) : null}
+                  </span>
                   {!creating ? (
                     <span className="max-w-[42%] shrink-0 text-end text-muted-foreground tabular-nums">
                       {position(current, entry)}

@@ -41,6 +41,27 @@ to continue with its notes and placements. A PNG is for viewing. None of these c
    names and Subject IDs ranked by both people count. Missing and unplaced entries
    stay visible. Return to **Your answer** to compare another file.
 
+### Revisit a ranking after reading more
+
+Before changing the board, choose **Review board** → **Download editable board**.
+Keep this file private. It includes notes. After editing, open **Challenge** →
+**Compare earlier version** and choose that file. Two editions with the same name
+can trade places because the editable file keeps their individual keys. Renaming
+an entry breaks the match. Use **Compare with a friend’s file** for independently
+downloaded answers, which have fresh keys.
+
+Read from the file to **Yours**. Choose **Moved** to find changes in rank or
+in a matching tier scale. Inserting a new favorite can push everything down.
+**Disputed** finds actual reversals and ties on just one side. **On one board**
+shows entries missing from the other board. An **Unplaced** entry still belongs
+to its board.
+
+In either comparison, open a name on your board. Check its pairs, then use
+**Find rank**, choose a tier or leave it unplaced. Check the updated comparison.
+**Undo choice** reverses a correction. Choose **Your answer** → **Use this order**
+to apply your changes together. You can undo on the board or save a separate copy.
+Closing and discarding leaves the board alone.
+
 ### Compare a group's answers
 
 Open the board with the choices you want to compare. A blank challenge works.

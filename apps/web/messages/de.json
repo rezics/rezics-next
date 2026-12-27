@@ -14323,6 +14323,7 @@
   "rank_history_compare": "Frühere Version vergleichen",
   "rank_history_earlier": "Früher",
   "rank_history_filter": "Vergleich filtern",
+  "rank_history_hidden": "Der überprüfte Eintrag fällt aus diesem Filter.",
   "rank_history_method": "Schlüssel, Name und Objekt-ID müssen übereinstimmen. Plätze können sich bei gleicher Reihenfolge gemeinsamer Einträge verschieben.",
   "rank_history_missing": "Nur auf einer Liste",
   "rank_history_moved": "Verschoben",

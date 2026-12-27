@@ -94,7 +94,7 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
   const [selected, select] = useState<string>();
   const [editing, edit] = useState(false);
   const heading = useRef<HTMLParagraphElement>(null);
-  const [previous, returnTo] = useState<string>();
+  const [previous, setPrevious] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
   const focused = rows.find((row) => row.yours && row.yours.item.key === selected);
   const entry = focused?.yours?.item;
@@ -128,7 +128,7 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
     if (editing && board.kind === 'ranking') return;
     const target = !selected && trigger.current ? trigger.current : heading.current;
     target?.focus();
-    target?.scrollIntoView({ block: 'nearest' });
+    target?.scrollIntoView({ block: target === heading.current ? 'start' : 'nearest' });
   }, [selected, editing, board]);
 
   function move(target: Destination) {
@@ -139,7 +139,7 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
   return (
     <div className="grid min-w-0 gap-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p ref={heading} tabIndex={-1} className="outline-none">
+        <p ref={heading} tabIndex={-1} className="scroll-mt-28 outline-none">
           {peer} · <bdi>{filename}</bdi>
         </p>
         {!editing && undo ? (
@@ -161,7 +161,7 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
                   className="ui-control"
                   variant="outline"
                   onClick={() => {
-                    returnTo(entry.key);
+                    setPrevious(entry.key);
                     select(undefined);
                   }}
                 >
@@ -197,16 +197,25 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
                   placeholder={m.board_compare_search()}
                   aria-label={m.board_compare_search()}
                   value={query}
-                  onChange={(event) => search(event.currentTarget.value)}
+                  onChange={(event) => {
+                    setPrevious(undefined);
+                    search(event.currentTarget.value);
+                  }}
                 />
                 <ChoiceField
                   wrap
                   aria-label={m.rank_history_filter()}
                   value={scope}
-                  onValueChange={filter}
+                  onValueChange={(next) => {
+                    setPrevious(undefined);
+                    filter(next);
+                  }}
                   items={options.map(({ value, label, rows }) => ({ value, label: label + ' · ' + rows.length }))}
                 />
               </div>
+              {previous && !visible.some((row) => row.yours?.item.key === previous) ? (
+                <p role="status">{m.rank_history_hidden()}</p>
+              ) : null}
             </>
           )}
           <div

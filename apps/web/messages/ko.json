@@ -14323,6 +14323,7 @@
   "rank_history_compare": "이전 버전과 비교",
   "rank_history_earlier": "이전",
   "rank_history_filter": "비교 필터",
+  "rank_history_hidden": "방금 검토한 항목은 현재 필터에 맞지 않습니다.",
   "rank_history_method": "항목 키, 이름, 대상 ID로 대조합니다. 공통 항목의 순서가 같아도 순위가 달라질 수 있습니다.",
   "rank_history_missing": "한쪽에만 있음",
   "rank_history_moved": "순위 변동",
