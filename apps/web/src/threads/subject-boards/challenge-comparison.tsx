@@ -8,8 +8,8 @@ import { m } from '../../paraglide/messages.js';
 import { compareAnswers, relation, type Match, type Standing } from './challenge-model';
 import { destinationName } from './layout-labels';
 
-export function position(board: SubjectBoard, entry?: Standing) {
-  if (!entry) return m.rank_challenge_absent();
+export function position(board: SubjectBoard, entry?: Standing, ambiguous = false) {
+  if (!entry) return ambiguous ? '—' : m.rank_challenge_absent();
   if (entry.level == null) return m.board_layout_pool();
   const rank = '#' + (entry.level + 1);
   return board.kind === 'ranking' ? rank : rank + ' · ' + destinationName(board, entry.level);
@@ -114,12 +114,12 @@ export function ChallengeComparison({
                       <Button
                         type="button"
                         variant="outline"
-                        className="ui-control-sm mt-1 h-auto max-w-full px-2 py-1 text-xs whitespace-normal"
+                        className="ui-control-sm mt-1 h-auto max-w-full scroll-mt-12 px-2 py-1 text-xs whitespace-normal"
                         aria-expanded={selected}
                         onClick={(event) => {
                           const button = event.currentTarget;
                           expand(selected ? undefined : row);
-                          requestAnimationFrame(() => button.scrollIntoView({ block: 'center' }));
+                          requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }));
                         }}
                       >
                         {selected
@@ -130,8 +130,8 @@ export function ChallengeComparison({
                       </Button>
                     ) : null}
                   </TableCell>
-                  <TableCell className={cell}>{position(board, row.yours)}</TableCell>
-                  <TableCell className={cell}>{position(other, row.theirs)}</TableCell>
+                  <TableCell className={cell}>{position(board, row.yours, row.ambiguous)}</TableCell>
+                  <TableCell className={cell}>{position(other, row.theirs, row.ambiguous)}</TableCell>
                 </TableRow>
               );
             })}
