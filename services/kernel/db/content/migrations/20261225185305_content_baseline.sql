@@ -4169,6 +4169,9 @@ CREATE TABLE content.publication_policy (
     realm_id uuid,
     purpose text DEFAULT 'discussion'::text CONSTRAINT board_purpose_not_null NOT NULL,
     pin_revision bigint DEFAULT 0 CONSTRAINT board_pin_revision_not_null NOT NULL,
+    classification_revision integer DEFAULT 0 NOT NULL,
+    classification_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT board_classification_check CHECK (classification_revision >= 0 AND jsonb_typeof(classification_fields) = 'array' AND jsonb_array_length(classification_fields) <= 8 AND octet_length(classification_fields::text) <= 65536 AND ((realm_id IS NOT NULL AND purpose = 'discussion') OR (classification_revision = 0 AND classification_fields = '[]'::jsonb))),
     CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
     CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
@@ -4199,6 +4202,8 @@ CREATE TABLE content.publication_policy_thread (
     pin_slot smallint,
     published_at timestamp with time zone,
     question boolean DEFAULT false NOT NULL,
+    classification_revision integer DEFAULT 0 NOT NULL,
+    CONSTRAINT board_thread_classification_revision_check CHECK (classification_revision >= 0),
     CONSTRAINT board_thread_active_rank_finite CHECK (((active_rank >= (0)::double precision) AND (active_rank < 'Infinity'::double precision))),
     CONSTRAINT board_thread_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_thread_created_at_check CHECK (isfinite(created_at)),
@@ -4211,6 +4216,17 @@ CREATE TABLE content.publication_policy_thread (
     CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0)),
     CONSTRAINT publication_policy_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT board_thread_pkey PRIMARY KEY (route, board_id, thread_id)
+);
+
+CREATE TABLE content.publication_policy_choice (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    choice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_policy_choice_route_check CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    CONSTRAINT publication_policy_choice_time_check CHECK (isfinite(created_at)),
+    CONSTRAINT publication_policy_choice_pkey PRIMARY KEY (route, board_id, thread_id, choice_id)
 );
 
 CREATE TABLE content.publication_report_candidate (
@@ -5107,6 +5123,12 @@ CREATE TABLE content.thread (
     publication_place_id uuid NOT NULL,
     question boolean DEFAULT false NOT NULL,
     published_at timestamp with time zone,
+    classification_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    classification_revision integer DEFAULT 0 NOT NULL,
+    classification_opening uuid,
+    publication_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT thread_publication_choices_check CHECK (cardinality(publication_choices) <= 32 AND array_position(publication_choices, NULL) IS NULL AND publication_choices <@ classification_choices),
+    CONSTRAINT thread_classification_check CHECK (classification_revision >= 0 AND cardinality(classification_choices) <= 32 AND array_position(classification_choices, NULL) IS NULL AND ((kind = 'discussion' AND classification_revision > 0) OR (classification_revision = 0 AND classification_choices = '{}'::uuid[] AND classification_opening IS NULL))),
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -5230,6 +5252,8 @@ CREATE INDEX board_slow_permit_retention_idx ON content.publication_slow_permit 
 CREATE INDEX board_thread_active_page_idx ON content.publication_policy_thread (route, board_id, active_rank DESC, thread_id);
 
 CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread (route, board_id, hot_rank DESC, thread_id);
+
+CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, created_at, thread_id);
 
 CREATE INDEX board_thread_page_idx ON content.publication_policy_thread (route, board_id, created_at, thread_id);
 

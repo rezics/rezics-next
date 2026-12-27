@@ -1,3 +1,4 @@
+import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
@@ -612,6 +613,7 @@ export function ThreadInputSchema() {
         publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
         question: t.Optional(t.Literal(true)),
+        classification: t.Optional(InitialClassification),
         subjectId: t.Optional(ContentIdSchema),
         subjectIds: t.Optional(subjects),
         title: t.String({ minLength: 1, maxLength: 1024 }),
@@ -650,6 +652,7 @@ export function RevisionInputSchema() {
     t.Object(
       {
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
+        classification: t.Optional(InitialClassification),
         translation: t.Optional(
           t.Object({ sourceLanguage: postLanguage, language: postLanguage, title: translationTitle }, closed),
         ),

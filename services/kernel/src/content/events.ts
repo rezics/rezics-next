@@ -133,6 +133,24 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.discussion.fields.changed.v1': Type.Object(
+          { realmId: UUID, actorId: UUID, revision: Type.Integer({ minimum: 1 }) },
+          { additionalProperties: false },
+        ),
+        'com.rezics.content.thread.classified.v1': Type.Object(
+          {
+            threadId: UUID,
+            itemId: UUID,
+            revisionId: UUID,
+            actorId: UUID,
+            realmId: UUID,
+            policyRevision: Type.Integer({ minimum: 0 }),
+            revision: Type.Integer({ minimum: 1 }),
+            added: Type.Array(UUID, { maxItems: 32, uniqueItems: true }),
+            removed: Type.Array(UUID, { maxItems: 32, uniqueItems: true }),
+          },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.thread.created.v1': Type.Object(
           { threadId: UUID, itemId: UUID, revisionId: UUID, actorId: UUID, ...threadIndexFields },
           { additionalProperties: false },

@@ -91,6 +91,11 @@ export {
 type RealmThreadTagRead = Routes['realms'][':realmId']['threadTags']['get'];
 export type RealmThreadTagQuery = RealmThreadTagRead['query'];
 export type RealmThreadTagPage = RealmThreadTagRead['response'][200];
+type DiscussionClassificationRoutes = Routes['realms'][':realmId']['discussionClassifications'];
+export type DiscussionClassificationsQuery = DiscussionClassificationRoutes['get']['query'];
+export type DiscussionClassificationsPage = DiscussionClassificationRoutes['get']['response'][200];
+export type DiscussionFieldsInput = Routes['realms'][':realmId']['discussionFields']['put']['body'];
+export type DiscussionAssignmentInput = DiscussionClassificationRoutes[':threadId']['put']['body'];
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';

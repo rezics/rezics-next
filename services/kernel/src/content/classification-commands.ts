@@ -1,0 +1,280 @@
+import { createHash } from 'node:crypto';
+import canonicalize from 'canonicalize';
+import { Value } from 'typebox/value';
+import { GrantDeniedError } from '../access/contract/index.ts';
+import {
+  noEffect,
+  principalCommandIdentity,
+  runCommand,
+  type CommandAttempt,
+  type CommandAuthorization,
+} from '../command/command.ts';
+import { realmGovernanceAuthorization } from '../community/realm-governance.ts';
+import { realmParticipationAnchor } from '../community/participation.ts';
+import { jsonArrayParameter } from '../database/json.ts';
+import { partitionReadClient } from '../database/read-snapshot.ts';
+import { ProblemError } from '../http/problem-error.ts';
+import type { AccountActor, Actor } from '../request/access.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { accessCommandAuthorization } from './access-port.ts';
+import { ContentNotFoundError } from './command-errors.ts';
+import type { RequestContext } from './model.ts';
+import {
+  classificationGate,
+  classificationPolicy,
+  classificationRealm,
+  prepareClassificationRealm,
+  prepareClassificationTargets,
+  type ClassificationDependencies,
+} from './classification-evidence.ts';
+import { classificationEvent } from './classification-publication.ts';
+import { currentOpening } from './classification-reader.ts';
+import { snapshot } from './reads.ts';
+import {
+  bindFields,
+  checkClassificationChange,
+  currentChoices,
+  selectedSubjects,
+  subjectTargets,
+  validateFields,
+} from './discussion-classification.ts';
+import { DiscussionAssignmentInput, type AssignmentInput, type FieldsInput } from './classification-schemas.ts';
+import configure from './classification-configure.sql';
+import source from './classification-source.sql';
+import assign from './classification-update.sql';
+
+function options(
+  deps: ClassificationDependencies,
+  actor: AccountActor,
+  route: number,
+  kind: string,
+  body: unknown,
+  context: RequestContext,
+) {
+  const principal = principalCommandIdentity(actor);
+  return {
+    ...principal,
+    partition: partitionOf(route),
+    deadline: context.deadline,
+    clock: deps.clock,
+    receipt: {
+      kind,
+      key: context.idempotencyKey,
+      digest: createHash('sha256')
+        .update(canonicalize([principal, kind, body])!)
+        .digest(),
+    },
+  };
+}
+
+function conflict(): never {
+  throw new ProblemError('conflict');
+}
+
+export async function setDiscussionFields(
+  deps: ClassificationDependencies,
+  actor: Actor,
+  realmId: string,
+  input: FieldsInput,
+  context: RequestContext,
+) {
+  if (actor.kind !== 'account') throw new GrantDeniedError();
+  const realm = classificationRealm(realmId);
+  const body = structuredClone(input);
+  const fields = validateFields(body.fields);
+  const { deadline } = context;
+  const authority = realmGovernanceAuthorization(
+    await accessCommandAuthorization(
+      deps.access,
+      actor,
+      'realm:manage',
+      realm,
+      { pool: deps.pool, deadline },
+      () => new GrantDeniedError(),
+    ),
+    realm,
+  );
+  const prepare = async (attempt: CommandAttempt) => {
+    await classificationGate(deps, actor, deadline, 'realm:manage');
+    const proof = await authority.prepare!(attempt);
+    const access = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
+    const verify = await prepareClassificationTargets(deps, actor, subjectTargets(fields), deadline, attempt);
+    return { proof, access, verify };
+  };
+  const authorization: CommandAuthorization = {
+    ...authority,
+    prepare,
+    async authorize(tx, attempt, evidence) {
+      const { proof, access, verify } = evidence as Awaited<ReturnType<typeof prepare>>;
+      const mode = await authority.authorize(tx, attempt, proof);
+      if (!(await access(tx)).canManage) throw new GrantDeniedError();
+      await verify(tx);
+      return mode;
+    },
+  };
+  return runCommand(
+    deps.pool,
+    {
+      ...options(deps, actor, realm.route, 'content.discussion.fields', { realmId, ...body }, context),
+      authorization,
+    },
+    async (tx) => {
+      const previous = await classificationPolicy(tx, realm);
+      if (previous.revision !== body.policyRevision) conflict();
+      const next = bindFields(previous.fields, fields);
+      if (canonicalize(previous.fields) === canonicalize(next)) return noEffect({ revision: previous.revision });
+      const updated = await configure.run(tx, {
+        route: realm.route,
+        realm_id: realmId,
+        expected: body.policyRevision,
+        fields: jsonArrayParameter(next),
+      });
+      if (!updated) conflict();
+      const revision = updated.classification_revision;
+      return {
+        value: { revision },
+        events: [
+          {
+            type: 'com.rezics.content.discussion.fields.changed.v1',
+            subject: realmId,
+            data: { realmId, actorId: actor.accountId, revision },
+          },
+        ],
+      };
+    },
+  );
+}
+
+export async function classifyDiscussion(
+  deps: ClassificationDependencies,
+  actor: Actor,
+  realmId: string,
+  threadId: string,
+  input: AssignmentInput,
+  context: RequestContext,
+) {
+  if (actor.kind !== 'account') throw new GrantDeniedError();
+  const { deadline } = context;
+  const realm = classificationRealm(realmId);
+  const route = routeOf(threadId);
+  if (route === null) throw new ContentNotFoundError();
+  if (!Value.Check(DiscussionAssignmentInput, input)) throw new ProblemError('invalid_request');
+  const body = structuredClone(input);
+  // Bind the acting capacity into the receipt. A former manager cannot replay the same
+  // decision as an ordinary author after the resulting protected choices have become current.
+  const authority = await accessCommandAuthorization(
+    deps.access,
+    actor,
+    body.asManager ? 'realm:manage' : 'realm:participate',
+    body.asManager ? realm : realmParticipationAnchor(realm).resource,
+    { pool: deps.pool, deadline },
+    () => new GrantDeniedError(),
+  );
+  const prepare = async (attempt: CommandAttempt) => {
+    await classificationGate(deps, actor, deadline, 'realm:read');
+    const proof = await authority.prepare!(attempt);
+    const access = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
+    const readContext = { actor, deadline };
+    const { value: policy } = await snapshot(deps, realmId, readContext, (client) =>
+      classificationPolicy(client, realm),
+    );
+    const observed = await currentOpening(deps, readContext, realmId, policy.boardId, threadId);
+    if (!observed) throw new ContentNotFoundError();
+    const verify = await prepareClassificationTargets(
+      deps,
+      actor,
+      selectedSubjects(policy.fields, body.choices),
+      deadline,
+      attempt,
+    );
+    return { proof, access, verify, opening: observed.opening, policy };
+  };
+  const authorization: CommandAuthorization = {
+    ...authority,
+    prepare,
+    async authorize(tx, attempt, evidence) {
+      const { proof, access, verify, opening, policy } = evidence as Awaited<ReturnType<typeof prepare>>;
+      const home = await partitionReadClient(tx, partitionOf(realm.route));
+      const mode = await authority.authorize(home, attempt, proof);
+      const { canManage } = await access(home);
+      if (body.asManager && !canManage) throw new GrantDeniedError();
+      const current = await classificationPolicy(home, realm);
+      if (current.boardId !== policy.boardId || current.revision !== policy.revision) conflict();
+      const row = await source.run(tx, { route, thread_id: threadId });
+      if (
+        !row ||
+        row.board_id !== policy.boardId ||
+        row.publication_place_id !== realmId ||
+        row.first_post_id !== opening.id ||
+        row.head_revision_id !== opening.revisionId
+      )
+        throw new ContentNotFoundError();
+      if (!body.asManager && row.author_account_id !== actor.accountId) throw new GrantDeniedError();
+      await verify(tx);
+      return mode;
+    },
+  };
+  return runCommand(
+    deps.pool,
+    {
+      ...options(deps, actor, route, 'content.discussion.classify', { realmId, threadId, ...body }, context),
+      authorization,
+    },
+    async (tx) => {
+      const { fields, boardId, revision: policyRevision } = await classificationPolicy(tx, realm);
+      const row = await source.run(tx, { route, thread_id: threadId });
+      if (!row || !row.first_post_id || !row.head_revision_id || !row.created_at) throw new ContentNotFoundError();
+      if (
+        policyRevision !== body.policyRevision ||
+        row.classification_revision !== body.revision ||
+        row.head_revision_id !== body.openingRevisionId
+      )
+        conflict();
+      const references = row.subject_ids.filter((id): id is string => id !== null);
+      const before = currentChoices(
+        fields,
+        row.classification_choices.filter((id): id is string => id !== null),
+        row.classification_opening,
+        row.head_revision_id,
+        references,
+      );
+      checkClassificationChange(fields, before, body.choices, body.asManager, references);
+      const choices = fields.flatMap((field) =>
+        field.options.flatMap((option) => (body.choices.includes(option.id) ? [option.id] : [])),
+      );
+      const value = { boardId, threadId, createdAt: row.created_at, choices };
+      if (choices.length === before.length && choices.every((id) => before.includes(id)))
+        return noEffect({ ...value, revision: body.revision, changed: false });
+      const approve = fields.some(
+        (field) => field.source === 'approval' && field.options.some((option) => choices.includes(option.id)),
+      );
+      const updated = await assign.run(tx, {
+        route,
+        thread_id: threadId,
+        board_id: boardId,
+        realm_id: realmId,
+        opening_id: row.first_post_id,
+        opening_revision: body.openingRevisionId,
+        choices,
+        expected: body.revision,
+        approved_revision: approve ? body.openingRevisionId : null,
+      });
+      if (!updated) conflict();
+      const revision = updated.classification_revision;
+      return {
+        value: { ...value, revision, changed: true },
+        events: [
+          classificationEvent(
+            { threadId, itemId: row.first_post_id, revisionId: row.head_revision_id },
+            realmId,
+            actor.accountId,
+            policyRevision,
+            revision,
+            before,
+            choices,
+          ),
+        ],
+      };
+    },
+  );
+}

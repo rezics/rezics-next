@@ -1,0 +1,154 @@
+import { authoritativeTimeValue, type CommandAttempt } from '../command/command.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
+import realmHead from '../community/realm-read.sql';
+import { ProblemError } from '../http/problem-error.ts';
+import type { AccessClient, Actor, Resource } from '../request/access.ts';
+import { routeOf } from '../route/route.ts';
+import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { accessCheck, admitGroup, commandAccessContext } from './access-port.ts';
+import type { ContentBoardDependencies } from './boards.ts';
+import type { ContentCommandDependencies } from './commands.ts';
+import { ContentNotFoundError } from './command-errors.ts';
+import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
+import { validateFields, type ClassificationPolicy, type ClassificationField } from './discussion-classification.ts';
+import type { DiscussionResponse } from './classification-schemas.ts';
+import type { ReadContext } from './model.ts';
+import policy from './read-publication-policy.sql';
+
+export type ClassificationDependencies = ContentCommandDependencies & ContentBoardDependencies;
+const anonymous = { kind: 'anonymous' } as const;
+
+export function classificationRealm(id: string) {
+  const route = routeOf(id);
+  if (route === null) throw new ContentNotFoundError();
+  return { route, id };
+}
+
+export function classificationGate(
+  deps: ContentCommandDependencies,
+  actor: Actor,
+  deadline: number,
+  clientAction: string,
+) {
+  if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  return admitGroup({
+    pool: deps.pool,
+    access: () => deps.access,
+    actor,
+    group: 'realm_thread_tags',
+    clientAction,
+    deadline,
+    clock: deps.clock,
+  });
+}
+
+export function policyOf(row: {
+  classification_revision: number;
+  classification_fields: unknown;
+}): ClassificationPolicy {
+  return { revision: row.classification_revision, fields: validateFields(row.classification_fields) };
+}
+
+export async function classificationPolicy(client: AccessClient, realm: Resource) {
+  const row = await policy.run(client, { route: realm.route, realm_id: realm.id, purpose: 'discussion' });
+  if (!row) throw new ContentNotFoundError();
+  return { boardId: row.board_id, ...policyOf(row) };
+}
+
+/** Evaluate the real caller and the public floor independently. A Realm need not own a catalogue. */
+export async function prepareClassificationRealm(
+  deps: ContentCommandDependencies,
+  realm: Resource,
+  context: ReadContext,
+  attempt?: CommandAttempt,
+) {
+  const scope = { pool: deps.pool, deadline: context.deadline };
+  const request = attempt ? commandAccessContext(scope, attempt) : scope;
+  const read = (actor: Actor) =>
+    accessCheck(deps.access, actor, 'realm:read', { ...realm, eligibility: realmReadEligibility(realm) }, request);
+  const viewer = await read(context.actor);
+  const publicly = await read(anonymous);
+  const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
+  return async (client: AccessClient) => {
+    if (
+      !(await allowRealmRead(viewer, client, attempt?.time)) ||
+      !(await allowRealmRead(publicly, client, attempt?.time))
+    )
+      throw new ContentNotFoundError();
+    const row = await realmHead.run(client, {
+      route: realm.route,
+      id: realm.id,
+      at: attempt ? authoritativeTimeValue(attempt.time) : deps.clock().toISOString(),
+    });
+    if (!row || row.visibility !== 'public') throw new ContentNotFoundError();
+    const canManage = row.ownership_state === 'owned' && (await manage(client, attempt?.time));
+    return { canManage };
+  };
+}
+
+export async function classificationLabels(
+  deps: ContentCommandDependencies,
+  context: ReadContext,
+  ids: readonly string[],
+) {
+  const subjects: DiscussionResponse['subjects'] = [];
+  const eligible = new Set<string>();
+  if (!ids.length) return { subjects, eligible, async verify() {} };
+  const viewer = await readCurrentSubjectSummaries({ ...deps, ...context }, ids);
+  const publicly =
+    context.actor.kind === 'anonymous'
+      ? viewer
+      : await readCurrentSubjectSummaries({ ...deps, ...context, actor: anonymous }, ids);
+  for (const id of ids) {
+    const summary = viewer.summaries.get(id);
+    const visible = publicly.summaries.get(id);
+    const name = summary?.label?.value.trim().slice(0, 512);
+    if (
+      summary?.id !== id ||
+      visible?.id !== id ||
+      !name ||
+      !visible.label?.value.trim() ||
+      visible.type !== summary.type
+    )
+      continue;
+    subjects.push({ id, type: summary.type, name });
+    eligible.add(id);
+  }
+  return {
+    subjects,
+    eligible,
+    async verify() {
+      await viewer.verify();
+      if (publicly !== viewer) await publicly.verify();
+    },
+  };
+}
+
+// Retain a disabled slot for policy repair. Its original Subject ID and label stay undisclosed.
+export function disclosedFields(fields: ClassificationField[], visible: ReadonlySet<string>) {
+  return fields.map((field) => ({
+    ...field,
+    options: field.options.map(({ subjectId, ...value }) =>
+      subjectId && visible.has(subjectId) ? { ...value, subjectId } : value,
+    ),
+  }));
+}
+
+export async function prepareClassificationTargets(
+  deps: ContentCommandDependencies,
+  actor: Actor,
+  ids: readonly string[],
+  deadline: number,
+  attempt: CommandAttempt,
+) {
+  if (ids.length === 0) return async (_client: AccessClient) => {};
+  const labels = await classificationLabels(deps, { actor, deadline }, ids);
+  if (labels.eligible.size !== ids.length) throw new ContentNotFoundError();
+  await labels.verify();
+  const viewer = await prepareThreadSubjectReferences(deps, actor, ids, deadline, attempt);
+  const publicly = await prepareThreadSubjectReferences(deps, anonymous, ids, deadline, attempt);
+  return async (client: AccessClient) => {
+    if (!(await viewer(client, attempt.time)) || !(await publicly(client, attempt.time)))
+      throw new ContentNotFoundError();
+  };
+}

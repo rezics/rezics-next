@@ -15,6 +15,9 @@ import pinRevision from './board-pin-revision.sql';
 import page from './page-board-threads.sql';
 import readSourceActivity from './read-source-activity.sql';
 import upsert from './board-rank-upsert.sql';
+import advanceChoices from './classification-advance.sql';
+import removeChoices from './classification-remove.sql';
+import insertChoices from './classification-insert.sql';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 
 export type BoardCandidateKey = Readonly<{ createdAt: string; id: ThreadId }>;
@@ -26,6 +29,8 @@ export type BoardCandidate = Readonly<{
   position: bigint;
   publishedAt?: string;
   question?: true;
+  classification?: { revision: number; choices: string[] };
+  classificationOnly?: true;
 }>;
 export type BoardCandidatePage = Readonly<{
   candidates: readonly BoardCandidate[];
@@ -48,12 +53,14 @@ export type BoardRankCandidatePage = Readonly<{
 
 const sourceTypes = [
   'com.rezics.content.thread.created.v1',
+  'com.rezics.content.thread.classified.v1',
   'com.rezics.content.post.created.v1',
   'com.rezics.content.revision.created.v1',
 ] as const;
 const projected = 'com.rezics.content.board-thread.projected.v1';
 const maxPosition = 9223372036854775807n;
 export const MAX_BOARD_PINS = 5;
+export const BOARD_THREAD_EFFECT = 'content_board_thread';
 
 function route(id: string): number {
   const value = routeOf(id);
@@ -113,7 +120,7 @@ async function snapshot<T>(
 
 export function createBoardEffect(pool: Pool): Effect {
   return {
-    name: 'content_board_thread',
+    name: BOARD_THREAD_EFFECT,
     types: [...sourceTypes],
     async run(event: CloudEvent) {
       if (!sourceTypes.includes(event.type as (typeof sourceTypes)[number]))
@@ -162,8 +169,17 @@ export function createBoardEffect(pool: Pool): Effect {
           createdAt: timestamp(thread.created_at),
           epoch,
           position,
+          ...(type === 'com.rezics.content.thread.classified.v1' ? { classificationOnly: true as const } : {}),
           ...(thread.published_at ? { publishedAt: timestamp(thread.published_at) } : {}),
           ...(thread.question ? { question: true as const } : {}),
+          ...(thread.classification_revision > 0
+            ? {
+                classification: {
+                  revision: thread.classification_revision,
+                  choices: thread.classification_choices.filter((id): id is string => id !== null),
+                },
+              }
+            : {}),
         },
         data.revisionId,
         timestamp(activityAt),
@@ -326,12 +342,30 @@ async function updateCandidate(
         source_position: candidate.position.toString(),
         source_revision_id: revisionId,
       };
-      const result = await tx.query(
-        upsert.sql,
-        upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-      );
-      // runCommand requires an event. Roll back a stale upsert instead of fencing an empty mutation.
-      if (result.rows.length === 0) throw new UnchangedCandidate();
+      // Filing must not refresh a discussion's activity rank or create a second publication.
+      const result = candidate.classificationOnly
+        ? { rows: [] }
+        : await tx.query(
+            upsert.sql,
+            upsert.params.map((name) => parameters[name as keyof typeof parameters]),
+          );
+      // The immediate creation path may have a newer activity watermark. Classification has
+      // its own revision so even a late delivery can fill a missing index without undoing a move.
+      const classification = candidate.classification;
+      const key = { route: boardRoute, board_id: candidate.boardId, thread_id: candidate.id };
+      const advanced = classification
+        ? await advanceChoices.run(tx, { ...key, revision: classification.revision })
+        : null;
+      if (classification && advanced) {
+        await removeChoices.run(tx, key);
+        if (classification.choices.length)
+          await insertChoices.run(tx, {
+            ...key,
+            created_at: candidate.createdAt,
+            choices: classification.choices,
+          });
+      }
+      if (result.rows.length === 0 && !advanced) throw new UnchangedCandidate();
       return {
         value: null,
         events: [

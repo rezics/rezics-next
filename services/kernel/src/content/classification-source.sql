@@ -1,0 +1,17 @@
+SELECT t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id,
+       t.classification_revision, t.classification_choices, t.classification_opening,
+       p.head_revision_id, r.subject_ids,
+       to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+FROM content.thread t
+JOIN content.post p ON (p.route, p.thread_id, p.post_id) = (t.route, t.thread_id, t.first_post_id)
+JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
+                            (p.route, p.thread_id, p.post_id, p.head_revision_id)
+WHERE t.route = :route::integer AND t.thread_id = :thread_id::uuid
+  AND t.kind = 'discussion' AND t.visibility = 'published' AND t.availability = 'available'
+  AND p.visibility = 'published' AND p.availability = 'available' AND NOT p.author_erased
+  AND r.availability = 'available' AND p.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM content.post_revision_restriction rr
+    WHERE rr.route = r.route AND rr.revision_id = r.revision_id AND rr.lifted_at IS NULL
+  )
+LIMIT 1;

@@ -75,6 +75,12 @@ import type {
 } from './model.ts';
 import readBoard from './read-board.sql';
 import readPublicationPolicyRow from './read-publication-policy.sql';
+import {
+  classificationEvent,
+  prepareOpeningClassification,
+  requireOpeningClassification,
+} from './classification-publication.ts';
+import { classificationRealm } from './classification-evidence.ts';
 import { publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
 import readThread from './read-thread.sql';
 import { publishTranslation, reviseOriginal, type PostLanguages, type PostTranslation } from './post-languages.ts';
@@ -534,7 +540,8 @@ function containerAuthorization(
     wrap(
       base: CommandAuthorization,
       admission?: ReturnType<typeof boardSlowAdmission>,
-      onPrepared?: (source: Chain) => Promise<void>,
+      onPrepared?: (source: Chain, attempt: CommandAttempt) => Promise<void>,
+      onAuthorized?: (tx: CommandTransaction, attempt: CommandAttempt) => Promise<void>,
     ): CommandAuthorization {
       const actionCheck = commandActionCheck(dependencies, actor, base, context.deadline);
       return {
@@ -601,7 +608,7 @@ function containerAuthorization(
           await actionCheck.prepare(attempt);
           if (admission)
             await admission.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
-          await onPrepared?.(prepared);
+          await onPrepared?.(prepared, attempt);
           return evidence;
         },
         async authorize(tx, attempt, evidence) {
@@ -610,6 +617,7 @@ function containerAuthorization(
           // Recheck the sole mutation partition in its serializable transaction,
           // before the receipt seam, including for replay.
           await validate(tx, attempt.time);
+          await onAuthorized?.(tx, attempt);
           return mode;
         },
       };
@@ -819,6 +827,10 @@ export async function createThread(
   const placeId = 'rules' in original ? original.rules.realmId : original.placeId;
   const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
   if (publishingAs && realmId && !dependencies.realmParticipation) throw new ContentForbiddenError();
+  const selection = publication?.classification;
+  const classifiedOpening =
+    !!realmId && !rules && threadKind === 'discussion' && (publication?.visibility ?? 'published') === 'published';
+  if ('classification' in original && !classifiedOpening) throw new InvalidDocumentError();
   const primarySubject = publication?.subjectId;
   const question = publication?.question === true;
   if (question && (threadKind !== 'discussion' || !primarySubject))
@@ -879,6 +891,7 @@ export async function createThread(
     {
       realm?: Awaited<ReturnType<typeof accessCheck>>;
       manageRealm?: Awaited<ReturnType<typeof accessCheck>>;
+      classification?: Awaited<ReturnType<typeof prepareOpeningClassification>>;
       subject?: Awaited<ReturnType<typeof prepareThreadSubjectReferences>>;
     }
   >();
@@ -895,13 +908,15 @@ export async function createThread(
         const partition = await readPartition(client, partitionOf(board.route));
         if (!partition || partition.writeState === 'moved') throw new ContentNotFoundError();
         const checks = scopeChecks.get(time);
+        const policyRow = await readPublicationPolicyRow.run(client, parameters);
         if (
           !checks ||
-          (await readPublicationPolicyRow.run(client, parameters))?.board_id !== boardId ||
+          policyRow?.board_id !== boardId ||
           (realmId && (!checks.realm || !(await allowRealmRead(checks.realm, client, time)))) ||
           (!realmId && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
         )
           throw new ContentNotFoundError();
+        if (classifiedOpening) await requireOpeningClassification(client, policyRow, selection, checks.classification);
         if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))
           throw new ContentForbiddenError();
 
@@ -948,7 +963,11 @@ export async function createThread(
         const subject = primarySubject
           ? await prepareThreadSubjectReferences(dependencies, actor, [primarySubject], context.deadline, attempt)
           : undefined;
+        const classification = selection
+          ? await prepareOpeningClassification(dependencies, actor, parent, selection, context.deadline, attempt)
+          : undefined;
         scopeChecks.set(attempt.time, {
+          ...(classification ? { classification } : {}),
           ...(realm ? { realm } : {}),
           ...(manageRealm ? { manageRealm } : {}),
           ...(subject ? { subject } : {}),
@@ -1070,6 +1089,7 @@ export async function createThread(
         question,
         review_subject_id: isReview ? body.subjectIds[0]! : null,
         discussion_subject_id: isReview ? null : (primarySubject ?? null),
+        choices: selection?.choices ?? [],
         title: body.title,
         visibility: body.visibility,
         transaction_id: command.transactionId,
@@ -1142,7 +1162,21 @@ export async function createThread(
             time: command.time,
           })
         : [];
-      return { value: created.value, events: [...created.events, ...deltas] };
+      const classifications =
+        selection?.choices.length && realmId
+          ? [
+              classificationEvent(
+                value,
+                realmId,
+                executor.accountId,
+                selection.policyRevision,
+                1,
+                [],
+                selection.choices,
+              ),
+            ]
+          : [];
+      return { value: created.value, events: [...created.events, ...classifications, ...deltas] };
     });
     try {
       await slow.finish(outcome);
@@ -1403,24 +1437,65 @@ async function writePostRevision(
     context: { pool: dependencies.pool, deadline: context.deadline, partition: partitionOf(r) },
   });
   const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt);
-  const preflightAuthorization = container.wrap(baseAuthorization);
-  let automaticTags: string[] = [];
-  const authorization = container.wrap(baseAuthorization, slow, async ({ thread, posts }) => {
-    automaticTags = [];
+  const classifications = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareOpeningClassification>>>();
+  const prepareSelection = async ({ thread }: Chain, attempt: CommandAttempt) => {
+    if (revision.classification === undefined) return;
     if (
-      'block' in body ||
-      revision.translation !== undefined ||
-      thread.kind !== 'review' ||
-      thread.first_post_id !== body.itemId ||
-      (revision.visibility ?? posts[0]?.visibility) !== 'published'
+      revision.visibility !== 'published' ||
+      thread.first_post_id !== value.itemId ||
+      thread.kind !== 'discussion' ||
+      !thread.publication_place_id ||
+      thread.publication_place_id === GLOBAL_CONTEXT
     )
-      return;
-    automaticTags = await automaticReviewTags(
-      { ...dependencies, actor, deadline: context.deadline },
-      body.body,
-      thread.review_subject_id,
+      throw new InvalidDocumentError();
+    classifications.set(
+      attempt.time,
+      await prepareOpeningClassification(
+        dependencies,
+        actor,
+        classificationRealm(thread.publication_place_id),
+        revision.classification,
+        context.deadline,
+        attempt,
+      ),
     );
-  });
+  };
+  const checkSelection = async (tx: CommandTransaction, attempt: CommandAttempt) => {
+    if (!revision.classification) return;
+    const scope = classificationRealm(container.placeId);
+    const client = await partitionReadClient(tx, partitionOf(scope.route));
+    const policy = await readPublicationPolicyRow.run(client, {
+      route: scope.route,
+      realm_id: scope.id,
+      purpose: 'discussion',
+    });
+    if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
+    await requireOpeningClassification(client, policy, revision.classification, classifications.get(attempt.time));
+  };
+  const preflightAuthorization = container.wrap(baseAuthorization, undefined, prepareSelection, checkSelection);
+  let automaticTags: string[] = [];
+  const authorization = container.wrap(
+    baseAuthorization,
+    slow,
+    async ({ thread, posts }, attempt) => {
+      await prepareSelection({ thread, posts }, attempt);
+      automaticTags = [];
+      if (
+        'block' in body ||
+        revision.translation !== undefined ||
+        thread.kind !== 'review' ||
+        thread.first_post_id !== body.itemId ||
+        (revision.visibility ?? posts[0]?.visibility) !== 'published'
+      )
+        return;
+      automaticTags = await automaticReviewTags(
+        { ...dependencies, actor, deadline: context.deadline },
+        body.body,
+        thread.review_subject_id,
+      );
+    },
+    checkSelection,
+  );
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
@@ -1450,6 +1525,25 @@ async function writePostRevision(
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
       if (firstPublication && !isFirstPost) await requireOpenReplies(tx, r, value.threadId);
+      const classification = revision.classification;
+      if (classification && (!isFirstPost || !firstPublication)) throw new InvalidDocumentError();
+      if (
+        !classification &&
+        firstPublication &&
+        isFirstPost &&
+        container.current.thread.kind === 'discussion' &&
+        container.placeId !== GLOBAL_CONTEXT
+      ) {
+        const scope = classificationRealm(container.placeId);
+        const client = await partitionReadClient(tx, partitionOf(scope.route));
+        const policy = await readPublicationPolicyRow.run(client, {
+          route: scope.route,
+          realm_id: scope.id,
+          purpose: 'discussion',
+        });
+        if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
+        await requireOpeningClassification(client, policy);
+      }
       const previousSubjectIds = storedSubjectIds(previous.subject_ids);
       if (revision.title !== undefined) {
         if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');
@@ -1595,6 +1689,7 @@ async function writePostRevision(
       if (firstPublication && isFirstPost) {
         const published = await publishOpeningThread.run(tx, {
           route: r,
+          choices: classification?.choices ?? [],
           thread_id: value.threadId,
           post_id: value.itemId,
           author_id: author.accountId,
@@ -1637,7 +1732,7 @@ async function writePostRevision(
         transactionId: command.transactionId,
         postedAt: authoritativeTimeValue(command.time),
       });
-      return result(
+      const revised = result(
         value,
         author.accountId,
         'revision',
@@ -1656,6 +1751,22 @@ async function writePostRevision(
         },
         firstPublication,
       );
+      if (!classification?.choices.length) return revised;
+      return {
+        value: revised.value,
+        events: [
+          ...revised.events,
+          classificationEvent(
+            value,
+            container.placeId,
+            author.accountId,
+            classification.policyRevision,
+            1,
+            [],
+            classification.choices,
+          ),
+        ],
+      };
     });
     try {
       await slow.finish(outcome);
