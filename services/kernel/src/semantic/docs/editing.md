@@ -102,6 +102,17 @@ Managed assertions carry source provenance independently of ordinary bulk candid
 Only ordinary import candidates can be withdrawn by whole-row word count reconciliation.
 See the [importer instructions](../../../../importer/docs/providers.md#refresh-one-wikidata-word-count).
 
+The count editor requests `GET /v1/subjects/:id?includeCountMaintenance=true`. The optional
+top-level `maintainedWordCount` is the UUID of the disclosed, automatically selected Global
+word count on this Book. It describes the current selection, without identifying its operator
+or promising a future update. The editor and writer use the same binding, proposal, acceptance,
+latest slot decision and selection evidence. Only the writer checks the live caller and grants.
+A citation can outlive maintenance. Stop, a subsequent decision or a manual selection removes
+the marker even if the number and citation stay unchanged.
+
+The editor read is private and uncached. It adds at most one indexed lookup on the holder
+snapshot for a sourced word count. Ordinary detail and listing reads do not request it.
+
 ### Current correction-action projection
 
 `readSubjectCorrectionActions` uses the mounted `subject.propose` and `subject.terms` references, plus

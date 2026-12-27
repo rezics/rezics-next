@@ -26,7 +26,9 @@ export type FactDraft = {
   baseline: StatementInput | null;
   statement: StatementInput;
   included: boolean;
-  countChange?: 'set' | 'clear';
+  countChange?: 'set' | 'clear' | 'keep';
+  /** Restore untouched citations if the editor returns to the original amount while typing. */
+  countSources?: { original: StatementInput['references']; retained: StatementInput['references'] } | undefined;
   /** A private holder can remain visible while its current definition forbids reuse. */
   locked?: boolean;
   submission?: { statement: StatementInput; release: Release } | undefined;
@@ -100,7 +102,10 @@ function canonical(value: unknown): string {
 }
 export function factChanged(draft: FactDraft): boolean {
   return (
-    draft.countChange === 'clear' || draft.baseline === null || canonical(draft.baseline) !== canonical(draft.statement)
+    draft.countChange === 'clear' ||
+    draft.countChange === 'keep' ||
+    draft.baseline === null ||
+    canonical(draft.baseline) !== canonical(draft.statement)
   );
 }
 export function factLocked(draft: FactDraft): boolean {
@@ -113,7 +118,14 @@ export function factHolder(draft: Pick<FactDraft, 'holder' | 'property'>): strin
 }
 /** Writable for a new local edit or evidence copy; sealed command bodies stay untouched. */
 export function factWritable(draft: FactDraft): boolean {
-  return draft.countChange !== 'clear' && !draft.locked && !factLocked(draft) && !draft.command && !draft.reuseBlocked;
+  return (
+    draft.countChange !== 'clear' &&
+    draft.countChange !== 'keep' &&
+    !draft.locked &&
+    !factLocked(draft) &&
+    !draft.command &&
+    !draft.reuseBlocked
+  );
 }
 export function includedChanges(drafts: FactDraft[]): FactDraft[] {
   return drafts.filter((draft) => draft.included && factChanged(draft) && !draft.result?.ok);

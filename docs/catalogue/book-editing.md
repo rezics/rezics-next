@@ -113,6 +113,13 @@ these three fields directly. Each field sends one `PATCH /v1/subjects/:id/counts
 selected candidate ID (null for an empty field), and the new statement (null to clear). Clearing retains history.
 Other facts follow the ordinary proposal path. A proposal receipt alone does not confirm a change to the public page.
 
+For a source-maintained word count, **Keep this count and stop automatic updates** submits the
+same number and citations as an explicit manual choice. Opening the field or retyping the same
+number does nothing on its own. Saving a correction or clearing the field also ends maintenance.
+Changing the number sets aside citations for the old figure. Newly entered or edited sources stay
+with the draft. The editor identifies the exact selection from the [current reading](../../services/kernel/src/semantic/docs/editing.md#maintaining-a-sourced-book-word-count).
+A source link alone can remain after automatic updates stop.
+
 A group of edits keeps an independent retry key for each field. One public read after the writes checks each
 returned candidate against the same record, using the latest write session. If someone changed the count first,
 compare the draft with the new current value and review it again. A retry after uncertain delivery keeps the original

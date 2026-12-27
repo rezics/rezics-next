@@ -51,6 +51,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<
     catalogueProperties?: readonly string[];
     /** Exact public Book type/name page, without advanced Search projections. */
     bookTypeList?: true;
+    /** Private statement-value observation. The Semantic owner supplies all contributors. */
+    facetPopulation?: string;
   }
 >;
 
@@ -115,6 +117,16 @@ export type PublicFilterConsumerQuery =
   | Readonly<{ status: 'preparing'; queried: PublicFilterQueriedObservation; cost: PublicFilterCost }>
   | PublicFilterConsumerUnavailable;
 
+/** A page keeps its original START and every contributor and target, including lookahead. */
+export type PublicFacetPopulationSupport = Readonly<{
+  execution: string;
+  rows: readonly Readonly<{ original: string; terminal: string }>[];
+}>;
+/** A population-only execution has no ordered hit window or hit total. */
+export type PublicFacetPopulationExecution =
+  | Omit<Extract<PublicFilterConsumerQuery, { status: 'queried' }>, 'result' | 'window'>
+  | Exclude<PublicFilterConsumerQuery, { status: 'queried' }>;
+
 /** Diagnostic only. None of these fields lets a caller publish an ACK or a public response. */
 export type PublicFilterConsumerStatus =
   | Readonly<{
@@ -169,6 +181,12 @@ export interface PublicFilterConsumerOperations {
     context: PublicFilterConsumerContext,
     refill?: PublicFilterConsumerRefill,
   ): Promise<PublicFilterConsumerQuery>;
+  executeFacetPopulation?(
+    queried: PublicFilterQueriedObservation,
+    property: string,
+    context: PublicFilterConsumerContext,
+    support?: PublicFacetPopulationSupport,
+  ): Promise<PublicFacetPopulationExecution>;
   repairStep(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerRepair>;
   readStatus(
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,

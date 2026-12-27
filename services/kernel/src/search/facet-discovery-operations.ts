@@ -15,7 +15,8 @@ import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerRepair,
   PublicFilterConsumerJob,
-  PublicFilterConsumerQuery,
+  PublicFacetPopulationExecution,
+  PublicFacetPopulationSupport,
   PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -106,13 +107,16 @@ export function createFacetNativeOperations(
     query: (
       queried: PublicFilterQueriedObservation,
       context: PublicFilterConsumerContext,
-    ) => Promise<PublicFilterConsumerQuery>;
+      property?: string,
+      support?: PublicFacetPopulationSupport,
+    ) => Promise<PublicFacetPopulationExecution>;
     capture: (
       plan: PublicFilterConsumerCaptureInput,
       snapshot: 'pit' | 'prepared',
       context: PublicFilterConsumerContext,
     ) => Promise<PublicFilterConsumerCapture>;
     prepare?: (job: PublicFilterConsumerJob) => Promise<void>;
+    retireFacet?: (queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext) => Promise<void>;
     repair: (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) => Promise<PublicFilterConsumerRepair>;
   }>,
 ): FacetNativeOperations {
@@ -132,26 +136,35 @@ export function createFacetNativeOperations(
     clock: config.clock,
   });
 
-  async function visible(id: string | null) {
+  async function visible(id: string | null, meter: Meter, redirect: string | null = null) {
     if (!id) return null;
+    meter.accessPoints++;
+    meter.inputKeys++;
     const partition = subjectPartition(id);
     const snapshot = validateRequestSourceSnapshot(await config.subjects.read(partition, [id]), partition, [id]);
     const subject = snapshot.get(id);
-    if (!subject || subject.visibility !== 'visible' || subject.redirect !== null) return null;
+    if (!subject || subject.visibility !== 'visible' || subject.redirect !== redirect) return null;
     return subject;
   }
 
   async function current(row: StoredRow, read: FacetNativeRead, context: PublicFilterConsumerContext, meter: Meter) {
-    const contributor = await visible(row.contributor_original);
+    const contributor = await visible(row.contributor_original, meter);
     if (!contributor || contributor.id !== row.contributor_terminal) return null;
     if (read.plan.textField === 'credited_creator') {
       const proof = await storage.verifyCreditedCandidate(read, contributor.id, context);
       add(meter, proof.cost);
+      if (proof.status === 'unready') return;
       if (proof.status !== 'match') return null;
     }
     if (read.plan.valueKind !== 'item') return { labels: {} as Record<string, string> };
-    const target = await visible(row.target_original);
-    if (!target || target.id !== (row.target_terminal ?? row.value)) return null;
+    if (!row.target_original || row.target_terminal !== row.value) return null;
+    if (
+      row.target_original !== row.target_terminal &&
+      !(await visible(row.target_original, meter, row.target_terminal))
+    )
+      return null;
+    const target = await visible(row.target_terminal, meter);
+    if (!target || target.id !== row.value) return null;
     return { labels: Object.fromEntries(target.labels.map(({ language, value }) => [language, value])) };
   }
 
@@ -200,16 +213,30 @@ export function createFacetNativeOperations(
   return {
     async captureFacet({ plan }, context) {
       const input = captureInput(plan);
-      const prepared = await config.capture(input, 'prepared', context);
+      // A statement facet derives membership from every current Semantic
+      // selection, including unindexed relations. A text probe still requires
+      // a separate, immutable engine PIT with the same predicate and fields.
+      const property = plan.valueKind !== 'type' && !plan.scope ? plan.property : undefined;
+      const prepared = await config.capture(
+        property === undefined ? input : { ...input, facetPopulation: property },
+        'prepared',
+        context,
+      );
+      const preparation: PublicFilterCost[] | undefined = property === undefined ? undefined : [prepared.cost];
+      const breakdown = preparation ? { preparation } : {};
       if (prepared.status !== 'captured') {
         if (prepared.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
-        return prepared;
+        return { ...prepared, ...breakdown };
       }
       const meter = empty();
+      const record = (cost: PublicFilterCost) => {
+        add(meter, cost);
+        preparation?.push(cost);
+      };
       add(meter, prepared.cost);
       const preparationJob = prepared.repair;
       if (prepared.queried.snapshot.kind !== 'prepared')
-        return { status: 'preparing' as const, repair: preparationJob, cost: meter };
+        return { status: 'preparing' as const, repair: preparationJob, ...breakdown, cost: meter };
       let textObservation: PublicFilterQueriedObservation | undefined;
       let unavailableText: PublicFilterConsumerCapture | undefined;
       async function readTextObservation() {
@@ -224,8 +251,8 @@ export function createFacetNativeOperations(
       async function finishTextFailure(pit: PublicFilterConsumerCapture): Promise<PublicFilterConsumerCapture> {
         if (pit.status === 'preparing') await redrive(pit.repair, context).catch(() => {});
         return pit.status === 'captured'
-          ? { status: 'preparing', repair: preparationJob, cost: meter }
-          : { ...pit, cost: meter };
+          ? { status: 'preparing', repair: preparationJob, ...breakdown, cost: meter }
+          : { ...pit, ...breakdown, cost: meter };
       }
       // Completed ordinary facets recheck their prepared execution without opening a text PIT.
       // Credit disclosure needs that PIT even on ready pages. Scoped reads keep their existing capture order.
@@ -236,13 +263,13 @@ export function createFacetNativeOperations(
       const observation = prepared.queried.snapshot.observation;
       let retained = executions.get(observation);
       if (!retained) {
-        const query = await config.query(prepared.queried, context);
-        add(meter, query.cost);
+        const query = await config.query(prepared.queried, context, property);
+        record(query.cost);
         if (query.status !== 'queried') {
           if (query.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
           return query.status === 'preparing'
-            ? { status: 'preparing' as const, repair: prepared.repair, cost: meter }
-            : { ...query, cost: meter };
+            ? { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter }
+            : { ...query, ...breakdown, cost: meter };
         }
         if (
           query.queried.snapshot.kind !== 'prepared' ||
@@ -250,15 +277,15 @@ export function createFacetNativeOperations(
           !query.execution ||
           !query.start?.observation
         )
-          return { status: 'preparing' as const, repair: prepared.repair, cost: meter };
+          return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
         retained = { start: query.start, execution: query.execution };
         executions.set(observation, retained);
       }
       const start = await observe(prepared.queried, retained, context);
-      add(meter, start.cost);
+      record(start.cost);
       if (start.status !== 'observed' || !cleanForExecution(start, retained)) {
         executions.delete(observation);
-        return { status: 'preparing' as const, repair: prepared.repair, cost: meter };
+        return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
       }
       try {
         for (let step = 0; step < 256 && Date.now() < context.deadline; step++) {
@@ -270,13 +297,22 @@ export function createFacetNativeOperations(
             charged,
             plan.text ? readTextObservation : undefined,
             retained,
+            preparation ? record : undefined,
           );
-          add(meter, charged);
-          if (unavailableText) break;
+          if (charged.frontierWrites) record(charged);
+          else add(meter, charged);
+          if (published === 'changed') {
+            if (!property) break;
+            executions.delete(observation);
+            await config.retireFacet?.(prepared.queried, context);
+            return { status: 'unready' as const, reason: 'observation_lost' as const, ...breakdown, cost: meter };
+          }
+          if (unavailableText || (!published && !charged.frontierWrites)) break;
           if (published === true)
             return {
               ...prepared,
               ...(textObservation ? { textObservation } : {}),
+              ...breakdown,
               cost: meter,
             };
         }
@@ -289,12 +325,19 @@ export function createFacetNativeOperations(
       executions.delete(observation);
       // Once storage has released its build lease, redrive the original text capture at most once.
       if (unavailableText) return finishTextFailure(unavailableText);
-      return { status: 'preparing' as const, repair: prepared.repair, cost: meter };
+      return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
     },
 
     async pageFacets({ reads }, context) {
       const pageObservations = new Set(reads.map(({ queried }) => queried.snapshot.observation));
       const pageExecutions = new Map<string, RetainedExecution>();
+      const statements = new Map<
+        string,
+        (execution: RetainedExecution) => Promise<{
+          status: 'current' | 'changed' | 'unready';
+          cost: PublicFilterCost;
+        }>
+      >();
       try {
         const meter = empty();
         if (reads.length === 0) return { status: 'preparing' as const, cost: meter };
@@ -305,6 +348,7 @@ export function createFacetNativeOperations(
           const retained = executions.get(read.queried.snapshot.observation);
           if (!retained) return { status: 'preparing' as const, cost: meter };
           pageExecutions.set(read.queried.snapshot.observation, retained);
+          if (storage.statementCut(read, context, retained)) continue;
           const start = await observe(read.queried, retained, context);
           add(meter, start.cost);
           if (start.status === 'unready' || start.status === 'unavailable' || !cleanForExecution(start, retained))
@@ -325,25 +369,59 @@ export function createFacetNativeOperations(
         let asOf = '';
         for (const read of reads) {
           const eligible: { value: string; labels: Record<string, string> }[] = [];
-          const found = await storage.readFacetCandidates(read, context);
+          const found = await storage.readFacetCandidates(
+            read,
+            context,
+            pageExecutions.get(read.queried.snapshot.observation),
+          );
           add(meter, found.cost);
           if (found.status !== 'candidates' || found.rows.length > read.size + 1)
             return { status: 'preparing' as const, cost: meter };
           asOf = found.asOf;
+          if (found.confirm) statements.set(read.queried.snapshot.observation, found.confirm);
+          const support: { original: string; terminal: string }[] = [];
           for (const row of found.rows as StoredRow[]) {
             let disclosed: Awaited<ReturnType<typeof current>> | null;
             try {
               disclosed = await current(row, read, context, meter);
             } catch {
-              disclosed = null;
+              // An owner outage cannot prove a change or retire another reader's capture.
+              return { status: 'preparing' as const, cost: meter };
             }
-            meter.accessPoints++;
+            if (disclosed === undefined) return { status: 'preparing' as const, cost: meter };
             if (!disclosed) {
               const invalidated = await storage.retireFacetCandidates(read, context);
               add(meter, invalidated.cost);
+              if (!read.plan.scope && read.plan.valueKind !== 'type') {
+                await config.retireFacet?.(read.queried, context);
+                return { status: 'unready' as const, reason: 'observation_lost' as const, cost: meter };
+              }
               return { status: 'preparing' as const, cost: meter };
             }
+            support.push({ original: row.contributor_original, terminal: row.contributor_terminal });
+            if (read.plan.valueKind === 'item') {
+              if (!row.target_original) return { status: 'preparing' as const, cost: meter };
+              support.push({ original: row.target_original, terminal: row.target_terminal ?? row.value });
+            }
             eligible.push({ value: row.value, labels: disclosed.labels });
+          }
+          if (support.length && !read.plan.scope && read.plan.valueKind !== 'type') {
+            const observation = read.queried.snapshot.observation;
+            const original = pageExecutions.get(observation);
+            if (!original) return { status: 'preparing' as const, cost: meter };
+            const retained = await config.query(read.queried, context, read.plan.property, {
+              execution: original.execution,
+              rows: support,
+            });
+            add(meter, retained.cost);
+            if (
+              retained.status !== 'queried' ||
+              !retained.execution ||
+              !isDeepStrictEqual(retained.queried, read.queried) ||
+              !isDeepStrictEqual(retained.start, original.start)
+            )
+              return { status: 'preparing' as const, cost: meter };
+            pageExecutions.set(observation, { start: retained.start, execution: retained.execution });
           }
           if (read.after !== null && eligible.length === 0) return { status: 'preparing' as const, cost: meter };
           const values = eligible.slice(0, read.size);
@@ -362,11 +440,11 @@ export function createFacetNativeOperations(
           cost: meter,
           async finalize() {
             const finalCost = empty();
-            const retire = async () => {
-              for (const candidate of reads) {
-                const invalidated = await storage.retireFacetCandidates(candidate, context);
-                add(finalCost, invalidated.cost);
-              }
+            const retire = async (candidate: FacetNativeRead) => {
+              const invalidated = await storage.retireFacetCandidates(candidate, context);
+              add(finalCost, invalidated.cost);
+              if (!candidate.plan.scope && candidate.plan.valueKind !== 'type')
+                await config.retireFacet?.(candidate.queried, context);
               return { status: 'changed' as const, cost: finalCost };
             };
             if (finalized) throw new TypeError('Facet page finalization can only run once');
@@ -378,9 +456,23 @@ export function createFacetNativeOperations(
               checked.add(observation);
               const retained = pageExecutions.get(observation);
               if (!retained) throw new Error('Facet page lost its retained native execution');
+              const confirm = statements.get(observation);
+              if (confirm) {
+                // The terminal read performs FINAL on this exact retained
+                // execution as well as checking the contributor generation.
+                const final = await confirm(retained);
+                add(finalCost, final.cost);
+                if (final.status === 'changed') return retire(read);
+                if (final.status !== 'current') return { status: 'preparing' as const, cost: finalCost };
+                continue;
+              }
               const final = await observe(read.queried, retained, context);
               add(finalCost, final.cost);
-              if (final.status !== 'observed' || !cleanForExecution(final, retained)) return retire();
+              if (final.status !== 'observed' || !cleanForExecution(final, retained)) {
+                if (final.status === 'observed' && final.blocking.some((head) => head.phase === 'changed'))
+                  return retire(read);
+                return { status: 'preparing' as const, cost: finalCost };
+              }
             }
             checked.clear();
             for (const read of reads) {
@@ -391,7 +483,7 @@ export function createFacetNativeOperations(
               checked.add(key);
               const final = await observeScope(admission, context);
               add(finalCost, final.cost);
-              if (final.status !== 'observed') return retire();
+              if (final.status !== 'observed') return retire(read);
             }
             return { status: 'current' as const, cost: finalCost };
           },

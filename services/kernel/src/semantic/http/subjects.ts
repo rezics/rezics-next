@@ -435,6 +435,7 @@ function readResponse() {
     t.Object(
       {
         subject: ItemSchema(),
+        maintainedWordCount: t.Optional(t.String({ format: 'uuid' })),
         selectedSynopsis: t.Optional(
           t.Union([
             t.Object(
@@ -1500,6 +1501,7 @@ function subjectRoutes(
           context: t.Optional(EditorialBodyContext),
           language: t.Optional(t.String()),
           includeViewerActions: t.Optional(t.Boolean()),
+          includeCountMaintenance: t.Optional(t.Boolean()),
           includeDocuments: t.Optional(t.Boolean()),
           selectedSynopsis: t.Optional(t.String({ maxLength: 2048 })),
           reviewIdentitySource: t.Optional(
@@ -1575,6 +1577,7 @@ function subjectRoutes(
           (query.context === undefined || query.context === GLOBAL_CONTEXT) &&
           !request.headers.has(SESSION_HEADER) &&
           !query.includeViewerActions &&
+          !query.includeCountMaintenance &&
           !query.includeDocuments &&
           !selectedSynopsis &&
           !reviewIdentity &&
@@ -1677,6 +1680,7 @@ function subjectRoutes(
             ...(selectedSynopsis ? { selectedSynopsis } : {}),
             ...(reviewIdentity ? { reviewIdentity } : {}),
             ...(query.includeViewerActions ? { includeViewerActions: true } : {}),
+            ...(query.includeCountMaintenance ? { includeCountMaintenance: true } : {}),
             ...(query.includeDocuments ? { includeDocuments: true } : {}),
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });

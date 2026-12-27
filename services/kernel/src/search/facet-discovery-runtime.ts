@@ -14,6 +14,7 @@ import { codeFacet, typeFacetLabels, type Facet } from './facets.ts';
 import { chooseTexts } from './hits.ts';
 import type { TextNode } from './text.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
+import { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
 import { scopedFacetIdentityKey, type ScopedFacetAdmission } from './scoped-facet-source.ts';
 
 const operation = 'POST /v1/subjects:facets';
@@ -208,10 +209,34 @@ function ledger(facets: readonly Facet[]) {
     resultWrites: 0,
     frontierWrites: 0,
   };
-  return (cost: PublicFilterCost) => {
-    for (const key of Object.keys(totals) as (keyof PublicFilterCost)[]) {
-      if (!Number.isSafeInteger(cost[key]) || cost[key] < 0) throw ready();
-      totals[key] += cost[key];
+  const units = Object.keys(totals) as (keyof PublicFilterCost)[];
+  return (cost: PublicFilterCost, preparation?: readonly PublicFilterCost[]) => {
+    const serving = { ...cost };
+    if (units.some((key) => !Number.isSafeInteger(cost[key]) || cost[key] < 0)) throw ready();
+    // The native capture reports inclusive cost. Each bounded preparation
+    // step has its own input ceiling. Only that exact work can be deducted
+    // from the common page. Sibling checks and final disclosure stay shared.
+    if (preparation) {
+      if (preparation.length > 3 + 2 * 256) throw ready();
+      for (const step of preparation) {
+        if (
+          step.inputKeys > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT ||
+          step.accessPoints + step.dependencyPoints > 8 * step.inputKeys ||
+          step.candidates > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT ||
+          step.resultWrites > 1000 ||
+          step.frontierWrites > 1 ||
+          step.engineSearches > 4
+        )
+          throw ready();
+        for (const key of units) {
+          if (!Number.isSafeInteger(step[key]) || step[key] < 0 || step[key] > serving[key]) throw ready();
+          serving[key] -= step[key];
+        }
+      }
+    }
+    for (const key of units) {
+      if (!Number.isSafeInteger(serving[key]) || serving[key] < 0) throw ready();
+      totals[key] += serving[key];
       if (!Number.isSafeInteger(totals[key])) throw ready();
     }
     if (
@@ -301,7 +326,7 @@ export async function readFacetDiscovery(
       ...(input.scope ? { scope: input.scope } : {}),
     };
     const captured = await provider.operations.captureFacet({ plan }, input.context);
-    charge(captured.cost);
+    charge(captured.cost, captured.preparation);
     if (captured.status !== 'captured') {
       if (
         captured.status === 'unready' &&
@@ -390,7 +415,7 @@ export async function readFacetDiscovery(
   const final = await page.finalize();
   charge(final.cost);
   if (final.status !== 'current') {
-    if (positions.some(Boolean)) throw restart();
+    if (final.status === 'changed' && positions.some(Boolean)) throw restart();
     throw ready();
   }
   return { facets: result, as_of: page.asOf };

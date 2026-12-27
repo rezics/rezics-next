@@ -15,16 +15,37 @@ const cost = () => ({
 });
 const queried = { consumer: 'consumer', snapshot: { kind: 'pit', observation: 'observation' } };
 let keyReads = 0;
+let generation: string | undefined;
+let contradictTerminal = false;
+const contributor = { subject: '00000000-0000-7000-8000-007000000001', route: 112 };
+mock.module('../../src/semantic/facet-contributors.ts', () => ({
+  readFacetContributors: async (_client: unknown, property: string, after: typeof contributor | null) =>
+    generation && property === 'schema:genre'
+      ? {
+          subjects: after && !contradictTerminal ? [] : [contributor],
+          complete: !!after && !contradictTerminal,
+          generation,
+        }
+      : undefined,
+}));
 
 mock.module('../../src/semantic/public-filter-source-binding.ts', () => ({
   createPublicFilterSourceBinding: () => ({
-    join: async () => ({
+    join: async ({ queried, execution }: { queried: unknown; execution?: string }) => ({
       status: 'joined',
       cost: cost(),
       queried,
+      ...(execution && { execution: { id: execution, start: { observation: 'population:separate-start' } } }),
       definition: {
         source: { partition: 7, epoch: 3 },
         readDefinition: 'native-population',
+        capture: {
+          filterDocument: undefined,
+          text: undefined,
+          sort: 'id',
+          size: 1,
+          ...(execution && { facetPopulation: 'schema:genre' }),
+        },
         meaning: { digest: 'meaning' },
       },
     }),
@@ -32,23 +53,28 @@ mock.module('../../src/semantic/public-filter-source-binding.ts', () => ({
 }));
 mock.module('../../src/semantic/subject-source-key-pages.ts', () => ({
   createSubjectSourceKeyPages: () => ({
-    read: async () => ({
-      status: 'eligible',
-      cost: cost(),
-      epoch: 3,
-      position: 0n,
-      ids: [`subject-${++keyReads}`],
-      after: null,
-      complete: true,
-    }),
+    read: async ({ partition }: { partition: number }) => {
+      keyReads++;
+      // An interrupted append can retry the same input without changing its identity.
+      return {
+        status: 'eligible',
+        cost: cost(),
+        epoch: 3,
+        position: 0n,
+        ids: [`subject-${partition + 1}`],
+        after: null,
+        complete: true,
+      };
+    },
   }),
 }));
 mock.module('../../src/semantic/public-filter-source.ts', () => ({
   publicFilterSource: () => ({
     readPrivacyReductionHeads: async () => ({
       status: 'observed',
+      coverage: 'all_native_homes',
       cost: cost(),
-      start: { observation: 'observation' },
+      start: { observation: 'population:separate-start' },
       changed: [],
       blocking: [],
       routingComplete: true,
@@ -190,6 +216,7 @@ test('frontier append retires stalled checkout and query, then replays the durab
   const root = await source.readFacetPopulationPage(request(null));
   if (root.status !== 'progress') throw new Error(`Expected a retained root, got ${root.status}`);
   expect(root.subjects).toEqual([{ partition: 0, subject: 'subject-1' }]);
+  expect(root.observation).toBe(queried.snapshot.observation);
 
   const beforeExpired = checkouts;
   expect((await source.readFacetPopulationPage(request(root.frontier, -1))).status).toBe('unavailable');
@@ -230,5 +257,49 @@ test('frontier append retires stalled checkout and query, then replays the durab
   if (continued.status !== 'progress') throw new Error(`Expected healthy continuation, got ${continued.status}`);
   expect(continued.frontier).not.toBe(replay.frontier);
   expect(continued.subjects).toEqual([{ partition: 2, subject: 'subject-3' }]);
+  // The same retained frontier must carry a complete contributor cut across
+  // new executions, including after the terminal empty seek and before seal.
+  const page = (frontier: string | null, execution: string, inputLimit = 512) => {
+    const input = request(frontier);
+    return source.readFacetPopulationPage({
+      ...input,
+      inputLimit,
+      subjectLimit: 1,
+      capture: {
+        ...input.capture,
+        start: { observation: 'population:separate-start' },
+        execution,
+        queried: {
+          ...input.capture.queried,
+          snapshot: {
+            kind: 'prepared',
+            observation: 'statement',
+            build: 'build',
+            generation: 1n,
+          },
+        },
+      },
+    });
+  };
+  const subjectsBefore = keyReads;
+  generation = 'first';
+  expect((await page(null, 'a', 66)).status).toBe('unready');
+  const first = await page(null, 'a');
+  if (first.status !== 'progress') throw new Error('Expected the actual contributor');
+  expect(first.subjects).toEqual([{ partition: 7, subject: contributor.subject }]);
+  generation = undefined;
+  expect((await page(first.frontier, 'b')).status).toBe('unready');
+  generation = 'first';
+  const terminal = await page(first.frontier, 'c');
+  if (terminal.status !== 'complete') throw new Error('Expected a terminal empty seek');
+  expect(terminal.subjects).toEqual([]);
+  expect((await page(terminal.frontier, 'd')).status).toBe('complete');
+  contradictTerminal = true;
+  expect((await page(terminal.frontier, 'contradicted')).status).toBe('changed');
+  contradictTerminal = false;
+  generation = 'insert-behind-cursor';
+  expect((await page(first.frontier, 'e')).status).toBe('changed');
+  expect((await page(terminal.frontier, 'f')).status).toBe('changed');
+  expect(keyReads).toBe(subjectsBefore);
   expect(timeouts.every((timeout) => timeout > 0)).toBe(true);
 });

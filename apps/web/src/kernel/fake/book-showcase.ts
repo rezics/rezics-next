@@ -45,6 +45,7 @@ import {
   bookSparse,
   bookShort,
   bookSubjectMap,
+  bookStatement,
   bookSubjects,
   bookSubjectRead,
   bookPageSubjectRead,
@@ -93,8 +94,10 @@ const { digest, release } = bookShowcaseDefinitions;
 const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
+const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
 export type BookScenario =
   | 'edition-reading'
+  | 'edition-coverage'
   | 'isbn-comparison'
   | 'rich'
   | 'entry-history'
@@ -465,7 +468,7 @@ export function bookShowcasePage(
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
-    readingEditions?: boolean;
+    readingEditions?: 'edition-reading' | 'edition-coverage';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
@@ -501,6 +504,8 @@ export function bookShowcasePage(
       const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
       if (listing) {
         body.subject.labels = { en: book.label };
+        if (options.readingEditions === 'edition-coverage' && id === atlasEditions[1].id)
+          body.subject.statements = { ...body.subject.statements, 'rezics:chapterCount': [bunkoRecord] };
         body.subject.descriptions = { en: listing.description };
         body.summary = {
           ...bookSummary(id, locale),
@@ -703,7 +708,9 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
-      readingEditions: visit.scenario === 'edition-reading',
+      ...((visit.scenario === 'edition-reading' || visit.scenario === 'edition-coverage') && {
+        readingEditions: visit.scenario,
+      }),
       failEditions,
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
