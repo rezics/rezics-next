@@ -177,6 +177,11 @@ set fails before any read. Opening the link runs fresh anonymous checks even for
 Use the link to revisit the selection or send just the sources to someone else. The link cannot recover
 private assessments or the text of a withdrawn publication.
 
+After changing a source or passage, choose **Check versions and review**. Select every source and
+choose **Copy source link** to keep the whole comparison. If you leave with changes outside that
+link, choose **Stay** to return to them. Copying part of the list leaves the rest on this page.
+Private writing still needs its own save, even after copying every source.
+
 In **Public citation list**, choose what to take away without changing the comparison. An explicit
 selection follows the exact addresses through edits. A different passage requires its own selection.
 **Copy source link** uses Main. **Download Markdown** gives a readable list with each public title,

@@ -15494,6 +15494,8 @@
   "research_incomplete": "Some sources could not be verified. Retry them or review the available citations. A private note needs every source verified.",
   "research_intro": "Compare up to four papers, notes or passages published on REZICS. Check for version changes before sharing sources or writing a private note.",
   "research_invalid": "Copy the link to a published note or passage from the reader.",
+  "research_leave_title": "Leave Research?",
+  "research_leave_unsaved": "Leaving discards unsaved changes. A copied link keeps only the sources you selected. Save private writing separately.",
   "research_link": "Public sources only",
   "research_list_add": "Add another passage",
   "research_list_empty": "Select at least one available citation.",

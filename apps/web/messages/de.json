@@ -15494,6 +15494,8 @@
   "research_incomplete": "Einige Quellen konnten nicht geprüft werden. Versuche es erneut oder prüfe die verfügbaren Belege. Für eine private Notiz müssen alle Quellen geprüft sein.",
   "research_intro": "Vergleiche bis zu vier auf REZICS veröffentlichte Fachartikel, Notizen oder Textstellen. Prüfe vor dem Teilen der Quellen oder dem Schreiben einer privaten Notiz, ob sich die Version geändert hat.",
   "research_invalid": "Kopiere in der Leseansicht den Link zur veröffentlichten Notiz oder Textstelle.",
+  "research_leave_title": "Forschung verlassen?",
+  "research_leave_unsaved": "Beim Verlassen gehen ungespeicherte Änderungen verloren. Ein kopierter Link enthält nur die ausgewählten Quellen. Speichere private Texte separat.",
   "research_link": "Nur öffentliche Quellen",
   "research_list_add": "Weitere Textstelle hinzufügen",
   "research_list_empty": "Wähle mindestens einen verfügbaren Beleg aus.",

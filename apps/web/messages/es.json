@@ -15494,6 +15494,8 @@
   "research_incomplete": "No se pudieron verificar algunas fuentes. Vuelve a intentarlo o revisa las citas disponibles. Para crear una nota privada debes verificar todas las fuentes.",
   "research_intro": "Compara hasta cuatro artículos, notas o pasajes publicados en REZICS. Comprueba si hay cambios de versión antes de compartir las fuentes o escribir una nota privada.",
   "research_invalid": "Copia desde el lector el enlace a una nota publicada o a un pasaje.",
+  "research_leave_title": "¿Salir de Investigación?",
+  "research_leave_unsaved": "Si sales, perderás los cambios sin guardar. El enlace copiado solo incluye las fuentes que elegiste. Guarda tus textos privados por separado.",
   "research_link": "Solo fuentes públicas",
   "research_list_add": "Añadir otro pasaje",
   "research_list_empty": "Selecciona al menos una cita disponible.",

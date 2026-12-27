@@ -15494,6 +15494,8 @@
   "research_incomplete": "部分來源未能核實。請重試或查看可用引文。建立私人筆記前須核實所有來源。",
   "research_intro": "最多可比較四篇在 REZICS 上發佈的論文、筆記或其中的段落。分享來源或撰寫私人筆記前，請核對公開版本是否有變。",
   "research_invalid": "請在閱讀頁面複製公開筆記或段落的連結。",
+  "research_leave_title": "要離開研究頁面嗎？",
+  "research_leave_unsaved": "離開後，未儲存的變更會遺失。複製的連結只包含所選的來源。請另外儲存私人筆記。",
   "research_link": "僅公開來源",
   "research_list_add": "新增另一段",
   "research_list_empty": "請至少選擇一筆可用引文。",

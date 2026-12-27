@@ -9,9 +9,10 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { PageHeading } from '../../shell/page-heading';
-import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
+import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { sameKnowledgeRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
+import { usePublicSelectionDeparture } from '../public-selection';
 import { publicPasteOrigin } from '../reference-paste';
 import { publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
@@ -61,26 +62,11 @@ export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
 
 type Mode = 'read' | 'edit' | 'review';
 
-function sameOrder(current: readonly Entry[], saved: readonly Entry[]) {
-  return (
-    current.length === saved.length &&
-    saved.every(({ request, expected }, index) => {
-      const next = current[index]!.request;
-      // Starting from the editor only supplies a publication ID until the first anonymous read.
-      if (expected && next.citation?.publicationId === expected)
-        return next.documentId === request.documentId && next.revisionId === request.revisionId;
-      return sameKnowledgeRequest(next, request);
-    })
-  );
-}
-
 function SeriesVisit({ search }: { search: SeriesSearch }) {
   const locale = getLocale();
   const [initial] = useState(() => seriesEntries(search, locale));
   const [notes, setNotes] = useState<Note[]>(initial ?? []);
-  const [copied, setCopied] = useState<Entry[]>();
-  const changed = !sameOrder(notes, initial ?? []) && !(copied && sameOrder(notes, copied));
-  useAuthoringDeparture(changed, false, JSON.stringify(notes.map(selection)));
+  const keepOrder = usePublicSelectionDeparture(notes, initial);
   const [busy, setBusy] = useState(!!initial?.length);
   const [mode, setMode] = useState<Mode>(initial && search.notes ? 'read' : 'edit');
   const [notice, setNotice] = useState(initial ? '' : m.research_broken());
@@ -440,7 +426,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
             </p>
           )}
           <div className="flex flex-wrap items-start gap-3">
-            {share && <CopyLink key={share} href={share} onCopied={() => setCopied(notes.map(selection))} />}
+            {share && <CopyLink key={share} href={share} onCopied={keepOrder} />}
             {share && (
               <a className={knowledgeActionLink} href={share} target="_blank" rel="noreferrer">
                 {m.knowledge_series_open()}
