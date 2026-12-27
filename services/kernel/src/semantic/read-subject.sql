@@ -10,7 +10,8 @@ WITH input AS NOT MATERIALIZED (
 )
 SELECT s.subject_id::text AS id, s.type, account.account_id::text AS account,
        s.security_revision::text AS security_revision,
-       redirect.target::text AS redirect, latest.revision, latest.release,
+       redirect.target::text AS redirect, COALESCE(s.current_revision, latest.revision) AS revision,
+       CASE WHEN s.current_revision IS NULL THEN latest.release ELSE s.current_release END AS release,
        s.has_global_properties, s.has_members, s.has_published_book_summary,
        r.revision AS fact_revision, r.release AS fact_release, r.native AS native_revision,
        -- Alias values share a term head. Transmit its Source on the head's first fact only.
@@ -19,7 +20,8 @@ SELECT s.subject_id::text AS id, s.type, account.account_id::text AS account,
        f.language, f.property, f.statement_id::text AS statement_id, f.body
 FROM input CROSS JOIN policy
 JOIN LATERAL (
-  SELECT subject.subject_id, subject.type, subject.security_revision,
+  SELECT subject.subject_id, subject.type, subject.security_revision, subject.current_release,
+         CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN subject.current_revision END AS current_revision,
          CASE WHEN policy.probe_global_properties THEN
            (CASE WHEN policy.public_detail THEN
              -- An expansion alone creates no public value. An assertion, a Global adoption
@@ -86,8 +88,9 @@ LEFT JOIN LATERAL (
   LIMIT 1
 ) AS redirect ON true
 LEFT JOIN LATERAL (
+  -- Placeholder holders have no verified revision or release.
   SELECT revision_row.revision, revision_row.release FROM semantic.revision AS revision_row
-  WHERE revision_row.route = input.route AND revision_row.subject_id = input.subject_id
+  WHERE s.current_revision IS NULL AND revision_row.route = input.route AND revision_row.subject_id = input.subject_id
     AND revision_row.route >= input.partition_no * 16
     AND revision_row.route < (input.partition_no + 1) * 16
   ORDER BY revision_row.revision DESC

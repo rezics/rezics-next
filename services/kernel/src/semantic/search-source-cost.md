@@ -33,6 +33,13 @@ is not this bound.
 
 ## Ready read
 
+[Header reads](search-source-subjects.sql) still probe each routed Subject, selection readiness and
+latest redirect. The [editorial head](docs/subject-reading.md#current-editorial-revision) saves one
+latest-revision descent per verified input on a read without an assigned transaction ID. Reserve the
+original point on fallback. For two observations of 101 holders and two shared targets the card reader
+can avoid 206 descents. Separate [visitor points](public-filter-identity-points.sql) for 101 self pairs
+at each end can avoid another 202. These savings change neither statement counts nor Access charges.
+
 A ready snapshot, with current facts and the response window fixed, does this native
 work per call:
 

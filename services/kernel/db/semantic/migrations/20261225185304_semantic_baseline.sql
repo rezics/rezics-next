@@ -438,7 +438,7 @@ BEGIN
       CASE WHEN revocation IS NOT NULL THEN previous END);
   INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
     VALUES(r,id,coalesce(sequence_no,0)+1,nullif(destination,id),tid);
-  UPDATE semantic.subject SET current_release=release_digest,projection_pending=true
+  UPDATE semantic.subject SET current_release=release_digest,current_revision=current_revision+1,projection_pending=true
     WHERE route=r AND subject_id=id;
   IF s.visibility='visible' AND previous=id THEN
     UPDATE semantic.partition_subjects SET visible=visible-1 WHERE partition_no=r/16;
@@ -1113,18 +1113,24 @@ BEGIN
     END IF;
     IF seeded_name THEN
       extra:=owner.changes;
-    ELSIF TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
+    ELSIF TG_TABLE_NAME='term_head' AND TG_OP IN ('INSERT','UPDATE')
         AND edit_tx IS NOT NULL
         AND EXISTS (
           SELECT FROM semantic.subject s JOIN semantic.revision r USING (route,subject_id)
           WHERE s.route=owner.route AND s.subject_id=owner.subject_id
             AND r.recorded_transaction_id=edit_tx AND r.kind='terms'
+            AND (s.current_revision IS NULL OR s.current_revision=r.revision)
             AND r.xmin=pg_current_xact_id()::xid AND s.xmin=r.xmin
             AND s.canonical_name IS NOT DISTINCT FROM semantic.canonical_subject_name_from_heads(s.route,s.subject_id)
         ) THEN
-      -- A mixed upsert runs UPDATE before INSERT. Both see the final heads.
-      -- Retain each real label's witnesses without rewriting the same Subject.
+      -- The term writer supplied the final canonical name with the count
+      -- and revision. An unchanged count lets that one holder write supply
+      -- the first label's witnesses. A mixed upsert fires UPDATE before INSERT.
       extra:=owner.changes;
+      IF current_setting('semantic.term_label_witness',true)=edit_tx::text THEN
+        extra:=extra-1;
+        PERFORM set_config('semantic.term_label_witness','',true);
+      END IF;
     ELSE
       PERFORM semantic.refresh_canonical_subject_name(owner.route,owner.subject_id);
       extra:=owner.changes-1;
@@ -3022,8 +3028,8 @@ BEGIN
     WHERE NOT (SELECT blocked_agent.denied FROM blocked_agent)
   ), created AS (
     INSERT INTO semantic.subject
-      (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage, canonical_name)
-    SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,
+      (route, subject_id, type, recorded_transaction_id, current_facts, current_release, current_revision, book_birth_lineage, canonical_name)
+    SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,1,
            CASE WHEN input.type='schema:Book' THEN (
              SELECT core.subject_retention_store_v1()||'/'||restore.restore_generation::text
              FROM dbos.workflow_writer_fence_domain restore WHERE restore.singleton
@@ -4482,6 +4488,38 @@ BEGIN
   NEW.captured_shared_v1:=false;
   RETURN NEW;
 END $$;
+
+CREATE FUNCTION semantic.guard_subject_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Native creation starts at one. Unversioned inputs retain the historical
+  -- lookup even if their placeholder current_release happens to match.
+  IF TG_TABLE_NAME='revision' THEN
+    -- Ordinary writers advance the holder in their own mutation. An
+    -- independent history append invalidates the shortcut once. Never
+    -- manufacture a release or change the authoritative history.
+    UPDATE semantic.subject SET current_revision=NULL
+      WHERE route=NEW.route AND subject_id=NEW.subject_id AND current_revision<NEW.revision;
+  ELSIF NEW.current_revision IS NOT NULL THEN
+    IF TG_OP='INSERT' THEN
+      IF NEW.current_revision<>1 THEN
+        RAISE EXCEPTION 'Invalid initial Subject revision' USING ERRCODE='23514';
+      END IF;
+    ELSIF OLD.current_revision IS NULL OR NEW.current_revision<OLD.current_revision
+       OR NEW.current_revision::bigint>OLD.current_revision::bigint+1 THEN
+      RAISE EXCEPTION 'Invalid Subject revision advance' USING ERRCODE='23514';
+    END IF;
+    -- Creation and identity changes can write the holder before its history.
+    IF NOT EXISTS (SELECT FROM semantic.revision r
+                   WHERE (r.route,r.subject_id,r.revision)=(NEW.route,NEW.subject_id,NEW.current_revision)
+                     AND r.release=NEW.current_release) THEN
+      RAISE EXCEPTION 'Missing Subject revision or mismatched release' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
 
 CREATE FUNCTION semantic.guard_subject_security() RETURNS trigger
     LANGUAGE plpgsql
@@ -12705,6 +12743,7 @@ CREATE TABLE semantic.subject (
     canonical_name text COLLATE pg_catalog."C",
     book_birth_lineage text,
     first_book_listing_transaction_id uuid,
+    current_revision integer,
     CONSTRAINT subject_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT subject_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT subject_security_revision_check CHECK ((security_revision >= 0)),
@@ -12722,7 +12761,8 @@ CREATE VIEW semantic.search_subject AS
         CASE
             WHEN semantic.search_agent_erased(route, subject_id) THEN 'hidden'::text
             ELSE visibility
-        END AS visibility
+        END AS visibility,
+    current_revision
    FROM semantic.subject s;
 
 CREATE TABLE semantic.source_candidate (
@@ -14682,6 +14722,8 @@ CREATE TRIGGER retraction_immutable_truncate BEFORE TRUNCATE ON semantic.retract
 CREATE CONSTRAINT TRIGGER revision_erasure_capture AFTER INSERT OR UPDATE ON semantic.revision DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION semantic.capture_revision_erasure();
 
+CREATE CONSTRAINT TRIGGER revision_head AFTER INSERT ON semantic.revision DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.revision > 1)) EXECUTE FUNCTION semantic.guard_subject_revision();
+
 CREATE TRIGGER revision_immutable BEFORE DELETE OR UPDATE ON semantic.revision
     FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
 
@@ -14838,6 +14880,8 @@ CREATE TRIGGER subject_retention_truncate BEFORE TRUNCATE ON semantic.public_fil
     FOR EACH STATEMENT EXECUTE FUNCTION core.guard_subject_retention_v1();
 
 ALTER TABLE semantic.public_filter_privacy_log ENABLE ALWAYS TRIGGER subject_retention_truncate;
+
+CREATE CONSTRAINT TRIGGER subject_revision_head AFTER INSERT OR UPDATE OF current_revision, current_release ON semantic.subject DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.current_revision IS NOT NULL)) EXECUTE FUNCTION semantic.guard_subject_revision();
 
 CREATE TRIGGER subject_search_canonical_generation AFTER INSERT OR DELETE OR UPDATE ON semantic.subject
     FOR EACH ROW EXECUTE FUNCTION semantic.bump_search_canonical_generation();

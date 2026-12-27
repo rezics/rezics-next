@@ -21,7 +21,11 @@ book_access AS MATERIALIZED (
 )
 SELECT s.route, s.subject_id::text AS id, s.type, s.visibility, s.security_revision::text AS "securityRevision",
        s.current_release AS "currentRelease", redirect.target::text AS redirect,
-       COALESCE(state.ready, false) AS selection_ready, revision.revision AS current_revision,
+       COALESCE(state.ready, false) AS selection_ready,
+       COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN s.current_revision END, (
+         SELECT revision FROM semantic.revision WHERE (route, subject_id) = (s.route, s.subject_id)
+         ORDER BY revision DESC LIMIT 1
+       )) AS current_revision,
        home.epoch, privacy.position::text AS privacy_position,home.position::text AS source_position,
        CASE WHEN request_options.book_terms THEN semantic.search_agent_erased(s.route,s.subject_id) ELSE false END AS erased,
        book_definition.digest AS book_definition_digest, book_definition.head AS book_definition_head,
@@ -37,7 +41,7 @@ CROSS JOIN LATERAL (
   SELECT position FROM semantic.public_filter_privacy_head WHERE partition_no = wanted.route / 16 LIMIT 1
 ) privacy
 CROSS JOIN LATERAL (
-  SELECT route, subject_id, type, visibility, security_revision, current_release
+  SELECT route, subject_id, type, visibility, security_revision, current_release, current_revision
   FROM semantic.subject WHERE (route, subject_id) = (wanted.route, wanted.id) LIMIT 1
 ) s
 LEFT JOIN LATERAL (
@@ -46,8 +50,4 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
   SELECT target FROM semantic.redirect WHERE (route, subject_id) = (s.route, s.subject_id)
   ORDER BY sequence DESC LIMIT 1
-) redirect ON true
-LEFT JOIN LATERAL (
-  SELECT revision FROM semantic.revision WHERE (route, subject_id) = (s.route, s.subject_id)
-  ORDER BY revision DESC LIMIT 1
-) revision ON true;
+) redirect ON true;
