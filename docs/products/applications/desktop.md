@@ -113,17 +113,30 @@ leaving the page. If you cancel, request the file again.
 - In **Rank**, download a challenge or answer. You can also save a blank board template.
   Use a browser to export an editable board under its own title.
 - In **Cite**, save the project to keep your locations. Download CSL-JSON for a citation manager.
-  For a plain text or BibLaTeX bibliography, copy the preview or open the project in Cite
-  in a browser.
-
-For a reading report in **Library → Continue → Account bookmarks**, choose **Preview report**.
-Desktop cannot download the text file. Choose **Select full report**, copy the selection and
-paste it into a private note in another window before leaving Library. Check that the selected
-comments and numbered references arrived together. The report can contain private reading history.
+  For BibLaTeX, copy the preview or open the project in Cite in a browser.
 
 For a research CSV, use **Keep a copy** first. The JSON includes the whole table, even rows
-outside the filter. Open it in a browser and choose **Export CSV**. For memo templates,
-open **Notes → Templates** in a browser and download the labels there.
+outside the filter. Open it in a browser and choose **Export CSV**.
+
+## Save a text file
+
+Keep the window active until **Save** opens. Choose a private folder and check the file
+before leaving the preview. If you cancel, you can request the file again.
+
+- In **Notes → Templates**, check the fields and choose **Download labels**.
+  `memo-template.txt` keeps [blank fields](../personal/knowledge.md#repeat-a-field-report).
+  You can reuse it with **Open .txt template**.
+- In **Cite**, choose **Check & export → Plain text → Download .txt**.
+  `bibliography.txt` includes your [passage locations](../knowledge/cite.md#copy-a-list-with-locations).
+- In **Library → Continue → Account bookmarks**, choose **Preview report**, check the
+  comments and choose **Download .txt** for `rezics-reading-report.txt`.
+- In **Library → My ratings**, choose [**Export ratings and reviews**](../community/reviews.md#take-a-copy).
+  Select entries, then choose **Preview file → Download .txt** for `ratings-and-reviews.txt`.
+
+Library checks your records again. If **Save** does not open after a slow check, stay
+in the preview. Choose **Select full report** for a reading report or **Select all text**
+for ratings and reviews. Copy the selection to a private note and check that the references
+arrived before closing the preview.
 
 ## Read offline
 

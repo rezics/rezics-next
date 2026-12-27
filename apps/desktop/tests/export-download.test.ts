@@ -94,18 +94,33 @@ test('only explains known browser exports on the matching product page', () => {
   expect(browserExportHelp(webOrigin, table, { ...file, filename: 'private.csv' })).toBeUndefined();
   expect(browserExportHelp(webOrigin, table, { ...file, urlChain: [blob, blob] })).toBeUndefined();
 
-  const report = { ...library, mediaType: 'text/plain', filename: 'rezics-reading-report.txt' };
-  const bookmarks = webOrigin + '/en/library/continue?section=bookmarks';
-  expect(admittedExportFilename(webOrigin, report)).toBeUndefined();
-  expect(browserExportHelp(webOrigin, bookmarks, report)).toBeDefined();
-  expect(browserExportHelp(webOrigin, webOrigin + '/library/continue#account-bookmarks', report)).toBeDefined();
-  expect(browserExportHelp(webOrigin, webOrigin + '/library', report)).toBeUndefined();
+  const bib = { ...library, mediaType: 'text/plain', filename: 'bibliography.bib' };
+  expect(browserExportHelp(webOrigin, webOrigin + '/cite', bib)).toBeDefined();
+  expect(admittedExportFilename(webOrigin, bib, webOrigin + '/cite')).toBeUndefined();
+});
 
-  const template = { ...report, filename: 'memo-template.txt' };
-  for (const view of ['templates', 'journal']) {
-    expect(browserExportHelp(webOrigin, webOrigin + '/knowledge?view=' + view, template)).toBeDefined();
+test('offers each plain text file only from a foreground request on its own page', () => {
+  const save = (filename: string, path?: string) =>
+    admittedExportFilename(webOrigin, { ...library, mediaType: 'text/plain', filename }, path && webOrigin + path);
+  const report = 'rezics-reading-report.txt';
+  const ratings = 'ratings-and-reviews.txt';
+  const template = 'memo-template.txt';
+  const bibliography = 'bibliography.txt';
+  expect(save(report, '/en/library/continue?section=bookmarks&cursor=next')).toBe(report);
+  expect(save(report, '/library/continue#account-bookmarks')).toBe(report);
+  expect(save(ratings, '/library/ratings?cursor=next&audience=private')).toBe(ratings);
+  expect(save(bibliography, '/cite?source=' + exportId)).toBe(bibliography);
+  for (const view of ['', '?view=templates', '?view=journal']) {
+    expect(save(template, '/zh-Hant/knowledge' + view)).toBe(template);
   }
-  expect(browserExportHelp(webOrigin, table, template)).toBeUndefined();
+  expect(save(report)).toBeUndefined();
+  expect(save(report, '/library/ratings')).toBeUndefined();
+  expect(save(ratings, '/library/ratings/questions')).toBeUndefined();
+  expect(save(ratings, '/library/ratings?audience=private&audience=public')).toBeUndefined();
+  expect(save(template, '/knowledge?view=table')).toBeUndefined();
+  expect(save(bibliography, '/cite?source=other')).toBeUndefined();
+  expect(save('other.txt', '/cite')).toBeUndefined();
+  expect(admittedExportFilename(webOrigin, { ...library, filename: bibliography }, webOrigin + '/cite')).toBeUndefined();
 });
 
 test('keeps the baked loopback origin and port exact', () => {

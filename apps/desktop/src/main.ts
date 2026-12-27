@@ -184,16 +184,27 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       mediaType: item.getMimeType(),
       filename: item.getFilename(),
     };
-    const filename = admittedExportFilename(origins.webOrigin, download);
+    const window =
+      download.mediaType.startsWith('text/') &&
+      item.hasUserGesture() &&
+      admittedPages.has(contents) &&
+      !contents.isLoadingMainFrame()
+        ? BrowserWindow.getFocusedWindow()
+        : undefined;
+    const visible = window && (window === current ? actions?.visibleWebsite() : window.webContents);
+    const requestedPage =
+      window?.isVisible() &&
+      !window.isMinimized() &&
+      visible === contents &&
+      contents.isFocused() &&
+      contents.focusedFrame === frame
+        ? frame.url
+        : undefined;
+    const filename = admittedExportFilename(origins.webOrigin, download, requestedPage);
     if (!filename) {
-      const requested = item.hasUserGesture();
       event.preventDefault();
-      if (!requested || !admittedPages.has(contents) || contents.isLoadingMainFrame()) return;
-      const window = BrowserWindow.getFocusedWindow();
-      if (!window || !window.isVisible() || window.isMinimized()) return;
-      const visible = window === current ? actions?.visibleWebsite() : window.webContents;
-      if (visible !== contents || !contents.isFocused() || contents.focusedFrame !== frame) return;
-      const help = browserExportHelp(origins.webOrigin, frame.url, download);
+      if (!requestedPage || !window) return;
+      const help = browserExportHelp(origins.webOrigin, requestedPage, download);
       // One native explanation per known action per launch, including across Web windows.
       if (!help || explainedExports.has(help.message)) return;
       explainedExports.add(help.message);
