@@ -17,17 +17,16 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowRight, ArrowUpRight, EyeOff, Link2, MapPin, Share2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, EyeOff, MapPin, Share2 } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PreviewImages } from '../editor/preview-images';
-import { ShareLinkField } from '../media/share-link-field';
+import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { exactRevisionHref } from '../threads/exact-revision-href';
 import { MapExplorer, MapFrame } from '../threads/subject-boards/map-reader';
 import type { MapView } from '../threads/subject-boards/map-reading';
 import { Preview } from '../threads/subject-boards/preview';
 import { PreviewScope, usePreviews } from '../threads/subject-boards/preview-scope';
+import { atlasCopyHref } from './address';
 import { atlasHref, useAtlasSession } from './api';
 import { useAtlasDisclosure } from './disclosure';
 import { matchesRelease } from './embed-model';
@@ -57,7 +56,7 @@ import {
   sheetName,
   type Navigation,
 } from './reader-navigation';
-import { useAtlasSource } from './sources';
+import { sourceHref, useAtlasSource } from './sources';
 
 type ReaderProps = {
   header?: (ref: AtlasReference, hasDrawing: boolean) => React.ReactNode;
@@ -411,7 +410,7 @@ function Drawing({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {embedded && index.sheets.size === 1 ? <strong>{sheetName(sheet)}</strong> : null}
         <a
-          href={exactRevisionHref(sheet.source, getLocale())}
+          href={sourceHref(source, index.paths.get(sheet.key)!, address.marker, event)}
           target="_blank"
           rel="noopener noreferrer"
           title={m.revision_history_new_tab()}
@@ -503,6 +502,7 @@ function PlacePreview({ atlas, address, source }: PlaceProps) {
       </>
     );
   const { sheet, marker } = sharedPlace(release.definition, address, source.map);
+  const href = atlasCopyHref(release, address);
   return (
     <>
       <div className="min-w-0 space-y-1">
@@ -538,46 +538,11 @@ function PlacePreview({ atlas, address, source }: PlaceProps) {
         {!sheet || (address.marker && !marker) ? <p>{m.atlas_reader_share_hidden()}</p> : null}
       </div>
       <DialogDescription>{m.atlas_reader_share_note()}</DialogDescription>
-      <PlaceActions href={atlasHref(address)} />
-    </>
-  );
-}
-
-function PlaceActions({ href }: { href: string }) {
-  const [copy, setCopy] = useState<'pending' | 'copied' | 'manual'>();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const url = new URL(href, window.location.origin).href;
-  async function copyLink(button: HTMLButtonElement) {
-    if (copy === 'pending') return;
-    setCopy('pending');
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopy('copied');
-    } catch {
-      setCopy('manual');
-      if (document.activeElement === button) field.current?.focus();
-    }
-  }
-  return (
-    <div className="grid min-w-0 gap-2">
-      <ShareLinkField ref={field} value={url} aria-label={m.report_copy_recovery_link_label()} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button
-          type="button"
-          className="ui-control"
-          aria-busy={copy === 'pending'}
-          aria-disabled={copy === 'pending'}
-          onClick={(event) => void copyLink(event.currentTarget)}
-        >
-          <Link2 aria-hidden />
-          {m.thread_content_copy_link()}
-        </Button>
+      <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2">
+        <CopyLink key={href} href={href} />
         <OpenPlace href={href} />
       </div>
-      <p role="status" className="empty:sr-only">
-        {copy === 'manual' ? m.post_references_copy_unavailable() : copy === 'copied' ? m.report_copy_success() : null}
-      </p>
-    </div>
+    </>
   );
 }
 

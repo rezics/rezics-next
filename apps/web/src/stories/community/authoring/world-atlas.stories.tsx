@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { mapDefinition } from '@rezics/document';
 import { atlasHref } from '../../../atlas/address';
+import { ExactRevisionView } from '../../../threads/exact-revision-view';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { preparedPostReading } from '../post-reading-fixtures';
+import { WorldsSite } from './worlds-site';
 import { AtlasReader } from '../../../atlas/reader';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import { m } from '../../../paraglide/messages.js';
@@ -74,7 +80,7 @@ export const Explore: Story = {
 
 export const SharedPlace: Story = {
   render: ({ unavailable }) => (
-    <PatternStory
+    <WorldsSite
       visitor="Signed Out"
       path={atlasHref({
         id: atlas.id,
@@ -86,8 +92,56 @@ export const SharedPlace: Story = {
       }).replace(/^\/[^/]+/, '')}
     >
       <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} guest />
-    </PatternStory>
+    </WorldsSite>
   ),
+};
+
+// Main serves the cited revision even after a newer version of the Post has appeared.
+export const SourceRevision: Story = {
+  render: () => {
+    const { source, map, image } = drawings[1]!;
+    const { revision } = preparedPostReading(1);
+    const post = {
+      ...revision.revision,
+      id: source.postId,
+      revisionId: source.revisionId,
+      threadId: image!.containerId,
+      mediaIds: [image!.id],
+      body: {
+        ...revision.revision.body,
+        doc: {
+          type: 'doc',
+          content: [
+            {
+              type: 'extensionBlock',
+              attrs: {
+                id: source.occurrenceId,
+                definition: mapDefinition,
+                version: '1',
+                payload: map,
+                fallback: map.title,
+              },
+            },
+          ],
+        },
+      },
+    };
+    return (
+      <PatternStory visitor="Signed Out" path={exactRevisionHref(source, getLocale())}>
+        <main className="mx-auto w-full max-w-5xl space-y-3 px-3 py-6">
+          <ExactRevisionView
+            identity={source}
+            page={{
+              ...revision,
+              revision: post,
+              thread: { ...revision.thread, id: post.threadId, title: 'Finding the ferry', differentHead: true },
+              documentMedia: { kind: 'ready', images: new Map([[image!.id, image!]]) },
+            }}
+          />
+        </main>
+      </PatternStory>
+    );
+  },
 };
 
 // Several entrances share a stop name, and the tram and rail entrances nearly coincide.

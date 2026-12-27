@@ -16,7 +16,17 @@ test('invalid authorship, scope and historical parameters never silently choose 
   for (const revision of ['0', '1.0', '02', '-4', 'what', ''])
     expect(viewSearch({ revision })).toEqual({ invalid: '1' });
   expect(atlasView(postId, viewSearch({ revision: '2', at: '0' }))).toEqual({ id: postId, revision: 2, at: 0 });
-  expect(parseAtlasPost(link + '#map=first&marker=2', origin)).toEqual({ postId, revisionId });
+  const main = 'https://main.example.test';
+  const worlds = 'https://worlds.example.test';
+  const hash = '#map=first&marker=2';
+  expect(parseAtlasPost(main + link + hash, worlds, main)).toEqual({ postId, revisionId, hash });
+  expect(parseAtlasPost(main + link + '?historyReturn=private#translation', worlds, main)).toEqual({
+    postId,
+    revisionId,
+  });
+  for (const suffix of ['#marker=2', '#map=first', hash + '&marker=1', hash + '&map=second'])
+    expect(parseAtlasPost(main + link + suffix, worlds, main)).toBeNull();
+  expect(parseAtlasPost(main + link, worlds)).toBeNull();
   expect(parseAtlasPost('https://other.test' + link, origin)).toBeNull();
   expect(parseAtlasPost('/posts/' + postId, origin)).toBeNull();
 });

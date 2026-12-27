@@ -14,6 +14,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { browserPublicOrigin } from '../shell/origin';
 import { Choice } from '../subject/artwork-controls';
 import { actionSize } from '../threads/subject-boards/settings';
 import { inWindow, onTimeline, sheetPath } from './reader-model';
@@ -45,7 +46,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
   const [pages, navigate] = useState<AtlasQuery[]>([]);
   const remote = useAtlasList(query);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
-  const address = link.trim() ? parseAtlasLink(link, location.origin) : null;
+  const address = link.trim() ? parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()) : null;
   function search(scope: AtlasQuery['scope']) {
     change({ scope: scope ?? 'public', ...(draft.trim() ? { q: draft.trim() } : {}) });
     navigate([]);
