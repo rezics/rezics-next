@@ -936,7 +936,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'realm.discussion_classifications_set',
-          description: 'Classify as the opening author, a delegated participant or a manager of this Realm.'
+          description: 'Classify as the opening author, a delegated participant or a manager of this Realm.',
           'x-exposure': 'gate:realm_discussion_classification',
           'x-action': CLASSIFY_THREAD_ACTION,
           'x-required-actions': [CLASSIFY_THREAD_ACTION, 'realm:read'],
