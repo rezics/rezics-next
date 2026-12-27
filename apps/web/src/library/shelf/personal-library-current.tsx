@@ -109,7 +109,11 @@ export function PersonalLibraryCurrent({
       observation.retains('library_label.list', 'library_label.unassign', 'library_label.assignment_list'));
   const labelWork = useMemo(createShelfLabelWork, [observation, subject, value.labelPopulationScope]);
   const labelContext = useMemo(
-    () => ({ selection: retainsLabelSelection ? labelSelection : null, work: labelWork }),
+    () => ({
+      address: labelSelection.address,
+      selection: retainsLabelSelection ? labelSelection : null,
+      work: labelWork,
+    }),
     [labelSelection, labelWork, retainsLabelSelection],
   );
   const key = JSON.stringify([subject, value.scope, address]);

@@ -1,3 +1,4 @@
+import type { InventoryRow } from './inventory/csv';
 import { createContext } from 'react';
 import type { PersonalLibraryAddress } from './personal-library-server';
 import type { ShelfLabelKind } from './shelf-label-request';
@@ -8,6 +9,7 @@ export type ShelfLabelPopulation = Omit<PersonalLibraryAddress, 'cursor' | 'page
 export type ShelfLabelTarget = {
   entry: ShelfLabelIntent['entry'];
   title: string;
+  inventory?: InventoryRow | null;
   context?: ShelfLabelOutcome['context'];
   cursor: string | null;
   page?: number;
@@ -99,6 +101,7 @@ export function createShelfLabelWork() {
 }
 
 export const PersonalShelfLabelSelection = createContext<{
+  address: ShelfLabelPopulation;
   selection: ReturnType<typeof createShelfLabelSelection> | null;
   work: ReturnType<typeof createShelfLabelWork>;
 } | null>(null);

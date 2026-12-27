@@ -63,6 +63,7 @@ import {
   type ShelfTitleFilter,
   type ShelfSearch,
 } from './shelf-params';
+import { ShelfInventory } from './inventory/dialog';
 import { shelfColumnLabel } from './shelf-columns';
 import {
   shelfMutationLease,
@@ -522,8 +523,16 @@ function ShelfSelectionBar({
             )
           }
           actions={
-            secondaryActions ? (
+            secondaryActions || controls.inventory ? (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {controls.inventory && (
+                  <ShelfInventory
+                    key={controls.labelSelectionIdentity}
+                    {...controls.inventory}
+                    locale={controls.locale}
+                    columns={controls.columns}
+                  />
+                )}
                 {pageOnly ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
                 {canReview ? <ShelfLabelAction controls={controls} /> : null}
                 {canReview || controls.labelWriteAdmitted ? (
