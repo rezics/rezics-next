@@ -2,12 +2,13 @@ import type { ZonePage } from '@rezics/composition';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ExternalLink } from 'lucide-react';
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
-import { validZoneFocus } from '../../../zones/visit';
+import { validZoneFocus, zoneRouteHref } from '../../../zones/visit';
 import type { EditorState } from './model';
-import type { GuideLink, GuideReview } from './guide-links';
+import { guestDestination, type GuideLink, type GuideReview } from './guide-links';
 
 const windowSize = 5;
 const path = (route: string) => (route ? '/' + route : m.zone_home());
@@ -104,6 +105,10 @@ export function GuideReferences({
   ref,
   selected,
   checks,
+  guideChecks,
+  zoneId,
+  locale,
+  onCheck,
   disabled,
   editable,
   onRepair,
@@ -113,6 +118,10 @@ export function GuideReferences({
   ref: Ref<() => void>;
   selected: ZonePage;
   checks: EditorState['guestChecks'] | undefined;
+  guideChecks: EditorState['guideChecks'];
+  zoneId: string;
+  locale: string;
+  onCheck: (() => void) | undefined;
   disabled: boolean;
   editable: boolean;
   onRepair: Repair;
@@ -126,6 +135,10 @@ export function GuideReferences({
   const links = [
     ...new Set([
       ...issues,
+      ...review.links.filter((link) => {
+        const guest = guestDestination(link, guideChecks);
+        return guest && guest !== 'open';
+      }),
       ...incoming,
       ...review.links.filter((link) => link.rewrite !== undefined),
       ...review.links.filter((link) => link.source === selected),
@@ -162,11 +175,17 @@ export function GuideReferences({
       }
     >
       <p className="text-muted-foreground">{m.zone_links_scope()}</p>
+      {onCheck && (
+        <Button className="ui-control" variant="outline" disabled={disabled} onClick={onCheck}>
+          {m.zone_guide_check()}
+        </Button>
+      )}
       <ol className="divide-y">
         {links.slice((current - 1) * windowSize, current * windowSize).map((link) => {
           const id = key(link);
           const target = link.target;
-          const guest = target && checks?.get(target.id);
+          const guest = guestDestination(link, guideChecks);
+          const main = !guideChecks && target && checks?.get(target.id);
           const open = editing === id;
           return (
             <li key={id} className="@container py-3 wrap-anywhere">
@@ -211,23 +230,53 @@ export function GuideReferences({
                       <bdi lang={link.heading.lang}>{link.heading.text}</bdi>
                     </p>
                   )}
-                  {link.issue && (
+                  {link.issue && !(guest === 'heading' && link.issue === 'heading') && (
                     <p className={issues.has(link) ? 'font-medium text-destructive' : 'text-muted-foreground'}>
                       {description(link)}
                     </p>
                   )}
-                  {guest && (
+                  {guideChecks ? (
+                    <p
+                      className={
+                        guest === 'heading' || guest === 'missing' ? 'font-medium text-destructive' : undefined
+                      }
+                    >
+                      {m.zone_anchors_guest()} ·{' '}
+                      {guest === 'open'
+                        ? link.suffix
+                          ? m.zone_anchors_found()
+                          : m.zone_guide_opened()
+                        : guest === 'missing'
+                          ? m.zone_guide_closed()
+                          : guest === 'heading'
+                            ? m.zone_links_heading()
+                            : guest
+                              ? m.zone_guide_unknown()
+                              : m.zone_guide_unchecked()}
+                    </p>
+                  ) : main && !link.alias && !link.suffix && !link.issue ? (
                     <p>
                       {m.zone_editor_route()} ·{' '}
-                      {guest === 'open'
+                      {main === 'open'
                         ? m.zone_guide_opened()
-                        : guest === 'missing'
+                        : main === 'missing'
                           ? m.zone_guide_closed()
                           : m.zone_guide_unknown()}
                     </p>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 @lg:max-w-[48%] @lg:justify-end">
+                  {guest === 'open' && !disabled && (
+                    <a
+                      className="ui-touch-target inline-flex min-h-11 items-center gap-2 font-medium underline underline-offset-4"
+                      href={zoneRouteHref(locale, zoneId, link.path) + link.suffix}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {m.zone_editor_open()}
+                      <ExternalLink aria-hidden className="size-4 shrink-0" />
+                    </a>
+                  )}
                   {editable && (
                     <Button
                       className="ui-control"

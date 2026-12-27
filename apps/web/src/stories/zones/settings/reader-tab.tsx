@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { getLocale, isLocale } from '../../../paraglide/runtime.js';
 import { isZoneSubjectId } from '../../../zones/destinations';
-import { zoneConfiguredRoute } from '../../../zones/visit';
+import { validZoneFocus, zoneConfiguredRoute } from '../../../zones/visit';
 import { PageStory } from '../../page';
 import { installRoutedZoneFixture, ownerAuthorization, type RoutedZoneFixture } from './routed-fixture';
 
@@ -56,6 +56,10 @@ export function useZoneReaderTabs(fixture: RoutedZoneFixture) {
         tab.searchParams.set('globals', 'locale:' + target.locale);
         tab.searchParams.set('visit', visit);
         tab.searchParams.set('page', url.pathname);
+        if (fixture.guestDocument) tab.searchParams.set('guest', '1');
+        const focus = url.searchParams.get('focus');
+        if (validZoneFocus(focus)) tab.searchParams.set('focus', focus);
+        tab.hash = url.hash;
         return tab;
       },
     };
@@ -117,11 +121,14 @@ export function SavedReader({ fallbackId }: { fallbackId: string }) {
       />
     );
   if (!target || !/^[a-f0-9-]{36}$/.test(visit) || target.locale !== getLocale()) return null;
+  const guest = args.get('guest') === '1';
+  const focus = args.get('focus');
+  const suffix = validZoneFocus(focus) ? '?focus=' + focus : location.hash;
   return (
     <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={`/zones/${target.id}${target.route ? '/' + target.route : ''}`}
+      visitor={guest ? 'Signed Out' : 'Signed In'}
+      credentialMode={guest ? 'anonymous' : 'session'}
+      path={`/zones/${target.id}${target.route ? '/' + target.route : ''}${suffix}`}
       prepareFixture={() => receivePages(visit, target.id)}
     />
   );

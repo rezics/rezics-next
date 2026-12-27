@@ -23,6 +23,7 @@ import {
   type Preview,
   type Result,
 } from './model';
+import { guestLocators, sameGuideHead } from './guide-links';
 import type { OwnerReadObservation } from './owner-lifetime';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -189,7 +190,7 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
         return observed(result, prepared.ownerObservation);
 
       // A configured public page may still depend on a source unavailable to guests.
-      // Use the ordinary reader without an owner credential. Only return the outcome.
+      // Use the ordinary reader without an owner credential. Keep only the outcome and the admitted reader's exact locators.
       const guest = await readZonePage(
         client,
         data.id,
@@ -198,15 +199,16 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
       );
       if (
         guest.kind === 'page' &&
-        (guest.page.zone.revision !== result.value.zone.revision ||
-          guest.page.zone.visibility !== result.value.zone.visibility ||
+        (!sameGuideHead(guest.page.zone, result.value.zone) ||
           guest.page.template.scope !== 'route' ||
-          guest.page.template.key !== data.route)
+          guest.page.template.key !== result.value.template.key ||
+          guest.page.alias !== result.value.alias)
       )
         return observed({ kind: 'changed' } as const, prepared.ownerObservation);
       return observed<Preview>(
         {
           ...result,
+          guestLocators: guest.kind === 'page' ? guestLocators(guest.page.document, data.locale) : undefined,
           guest: guest.kind === 'page' ? 'open' : guest.kind === 'missing' ? 'missing' : 'unconfirmed',
         },
         prepared.ownerObservation,

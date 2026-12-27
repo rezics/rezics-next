@@ -1,8 +1,15 @@
-import { isZoneRoute, platformRegistry, walkStructuralContent, type ZonePage } from '@rezics/composition';
+import {
+  isZoneRoute,
+  platformRegistry,
+  walkStructuralContent,
+  type ZonePage,
+  type CompositionDocument,
+} from '@rezics/composition';
 import { pageText } from '../../pages/reading-values';
 import { readingSections, zoneReadingLayout } from '../../../zones/reading-layout';
 import { validZoneFocus } from '../../../zones/visit';
-import type { ZoneConfigurationResponse } from './model';
+import type { ZonePublic } from '../../../zones/appearance';
+import type { EditorState, ZoneConfigurationResponse } from './model';
 import { localLinks, pathChanges } from './page-paths';
 
 const prose = new Set(['Heading', 'Text', 'Section', 'LinkGrid', 'Stack', 'Columns', 'Slot']);
@@ -22,8 +29,8 @@ export function canCheckGuide({ zone, configuration, mounts }: ZoneConfiguration
   );
 }
 
-function pageIndex(page: ZonePage, locale: string) {
-  const layout = zoneReadingLayout(page.document);
+function headingIndex(document: CompositionDocument, locale: string) {
+  const layout = zoneReadingLayout(document);
   const headings = readingSections(layout, locale);
   const anchors = new Map<string, (typeof headings)[number]>();
   for (const heading of headings) {
@@ -31,7 +38,48 @@ function pageIndex(page: ZonePage, locale: string) {
     if (validZoneFocus(heading.node)) anchors.set('?focus=' + heading.node, heading);
   }
   const proseOnly = [...layout.nodes.values()].every((node) => prose.has(node.type));
-  return { page, layout, headings, anchors, proseOnly };
+  return { layout, headings, anchors, proseOnly };
+}
+
+function pageIndex(page: ZonePage, locale: string) {
+  return { page, ...headingIndex(page.document, locale) };
+}
+
+/** Only locator strings cross the guest boundary. Dynamic content cannot certify a static heading. */
+export function guestLocators(document: CompositionDocument, locale: string) {
+  const { anchors, proseOnly } = headingIndex(document, locale);
+  return proseOnly ? [...anchors.keys()] : undefined;
+}
+
+export function sameGuideHead(a: ZonePublic, b: ZonePublic) {
+  return (
+    a.id === b.id &&
+    a.revision === b.revision &&
+    a.visibility === b.visibility &&
+    a.navigation.length === b.navigation.length &&
+    a.navigation.every(({ route }, i) => route === b.navigation[i]?.route)
+  );
+}
+
+/** Only configured aliases actually used by visible local grids warrant another reader operation. */
+export function guidePaths({ zone, configuration }: ZoneConfigurationResponse) {
+  const visible = new Set(zone.navigation.map(({ route }) => route));
+  const paths = configuration.pages.map((page) => ({ page, path: page.route, admitted: visible.has(page.route) }));
+  const used = new Set<string>();
+  for (const { page, admitted } of paths) {
+    if (!admitted) continue;
+    const layout = zoneReadingLayout(page.document);
+    for (const link of localLinks(zone.id, layout.nodes.values())) {
+      if (link.index >= 0) used.add(link.path);
+    }
+  }
+  for (const page of configuration.pages) {
+    if (!visible.has(page.route)) continue;
+    for (const path of page.aliases ?? []) {
+      if (used.delete(path) && isZoneRoute(path) && !visible.has(path)) paths.push({ page, path, admitted: true });
+    }
+  }
+  return paths;
 }
 
 function anchorState(suffix: string, target: ReturnType<typeof pageIndex>) {
@@ -72,7 +120,7 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
           ? 'missing'
           : excluded.has(target.page.id) || excluded.has(source.id)
             ? 'hidden'
-            : index < 0 && (!target.page.route || target.page === source)
+            : index < 0 && (!target.page.route || target.page === source || destination !== target.page.route)
               ? 'section'
               : anchorState(suffix, target);
       return {
@@ -96,6 +144,16 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
 
 export type GuideReview = ReturnType<typeof reviewGuide>;
 export type GuideLink = GuideReview['links'][number];
+
+export function guestDestination(link: GuideLink, checks: EditorState['guideChecks']) {
+  if (!checks || !link.target || link.issue === 'hidden' || link.issue === 'section' || link.issue === 'missing')
+    return;
+  const result = checks.paths.get(link.path);
+  if (!result || result.status !== 'open') return result?.status;
+  if (!link.suffix) return 'open';
+  if (!result.locators || link.issue === 'unchecked') return 'unconfirmed';
+  return result.locators.has(link.suffix) ? 'open' : 'heading';
+}
 
 /** Apply exactly one occurrence to a new document. Never edit other uses of the same URL or label. */
 export function retargetLink(zoneId: string, link: GuideLink, route: string, suffix: string) {

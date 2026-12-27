@@ -110,3 +110,34 @@ const fixture: RoutedZoneFixture = {
 };
 export const MoveWalk = settingsStory(fixture);
 export const Interrupted = settingsStory({ ...fixture, guestUnavailable: 'guide' });
+
+// A single preview of /guide can't confirm both fragments or the retained path.
+// Simulate a narrower guest document while keeping the owner's editable configuration intact.
+function guestFixture(): RoutedZoneFixture {
+  const saved = structuredClone(fixture.created!);
+  const [home, guide] = saved.configuration.pages;
+  guide!.aliases = ['trail', 'path'];
+  home!.document.content.push({
+    type: 'LinkGrid',
+    props: {
+      id: 'directions',
+      links: [
+        { label: 'Last bus', href: prefix + 'trail#section-after' },
+        { label: 'Bus timetable', href: prefix + 'guide?focus=after' },
+        { label: 'River path', href: prefix + 'path?focus=route' },
+        { label: 'Seasonal route', href: prefix + 'guide?season=spring#zone-heading-route' },
+      ],
+    },
+  });
+  return {
+    id,
+    created: saved,
+    guestUnavailable: 'path',
+    guestDocument(page) {
+      if (page.route !== 'guide') return page.document;
+      return { ...page.document, content: page.document.content.filter((node) => node.props.id !== 'later') };
+    },
+  };
+}
+export const GuestPaths = settingsStory(guestFixture());
+export const ChangedDuringCheck = settingsStory({ ...guestFixture(), advanceBeforeGuest: 'trail' });

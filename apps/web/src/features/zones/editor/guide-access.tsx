@@ -1,3 +1,4 @@
+import { MAX_ZONE_PAGES } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Check, CircleHelp, CircleMinus, LoaderCircle } from 'lucide-react';
@@ -11,6 +12,9 @@ export function GuideAccess({
   locale,
   checks,
   checking,
+  guideChecks,
+  linkSummary,
+  onReview,
   disabled,
   onCheck,
   onSelect,
@@ -21,7 +25,10 @@ export function GuideAccess({
   checks: EditorState['guestChecks'];
   checking: EditorState['checkingGuide'];
   disabled: boolean;
-  onCheck(): void;
+  guideChecks: EditorState['guideChecks'];
+  linkSummary: string | undefined;
+  onReview(): void;
+  onCheck(resume?: boolean): void;
   onSelect(index: number): void;
 }) {
   const pages = saved.configuration.pages;
@@ -36,15 +43,37 @@ export function GuideAccess({
             count: pages.length,
           })}
       </span>
-      <Button
-        className="ui-control h-auto max-w-full text-start whitespace-normal"
-        variant="outline"
-        disabled={disabled && !checking}
-        onClick={onCheck}
-      >
-        {checking ? m.zone_guide_stop() : m.zone_guide_check_all()}
-      </Button>
-      <p className="text-sm text-muted-foreground">{m.zone_links_guest()}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          className="ui-control h-auto max-w-full text-start whitespace-normal"
+          variant="outline"
+          disabled={disabled && !checking}
+          onClick={() => onCheck()}
+        >
+          {checking ? m.zone_guide_stop() : m.zone_guide_check_all()}
+        </Button>
+        {!checking && !!guideChecks?.remaining && (
+          <Button className="ui-control" disabled={disabled} onClick={() => onCheck(true)}>
+            {m.zone_anchors_more({ count: guideChecks.remaining })}
+          </Button>
+        )}
+        {linkSummary && (
+          <Button
+            className="ui-control h-auto whitespace-normal text-start"
+            variant="link"
+            disabled={disabled}
+            onClick={onReview}
+          >
+            {linkSummary}
+          </Button>
+        )}
+      </div>
+      {linkSummary && <p className="text-sm text-muted-foreground">{m.zone_links_guest({ limit: MAX_ZONE_PAGES })}</p>}
+      {checking && (
+        <p role="status">
+          {m.zone_guide_checking()} <bdi dir="ltr">/{checking.path}</bdi>
+        </p>
+      )}
       {(checking || checks.size > 0) && (
         <ol aria-label={m.zone_guide_check()} className="divide-y border-y">
           {pages.map(({ id, route }, index) => {
@@ -53,7 +82,7 @@ export function GuideAccess({
             const repeated = name && names.indexOf(name) !== names.lastIndexOf(name);
             const path = route ? '/' + route : m.zone_home();
             const result = checks.get(id);
-            const busy = checking?.pageId === id;
+            const busy = checking?.path === route;
             const Icon = busy
               ? LoaderCircle
               : result === 'open'
