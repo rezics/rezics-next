@@ -18,7 +18,11 @@ site header to search from another page. On a phone, the search icon opens the f
 
 In a title search sorted by relevance, a matching work can stand for several linked
 editions. An edition with a different title can still appear on its own. Choose
-**Edition** or look up an ISBN in **Books** to find a particular printing.
+**Change type** beside the filters on a catalogue title search, then **Edition** to look
+for a particular printing. This searches the same words across editions, including those
+of other works. It keeps your display languages and starts on the first page. **Back**
+restores your previous search. If you have added other filters, use **Filters** to review
+them before changing type. You can also look up an ISBN in **Books**.
 
 Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 [Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
