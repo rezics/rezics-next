@@ -1,11 +1,13 @@
 import {
   isZoneRoute,
+  PLAIN_TEXT,
   platformRegistry,
   walkStructuralContent,
   type ZonePage,
   type CompositionDocument,
 } from '@rezics/composition';
-import { pageText } from '../../pages/reading-values';
+import { zoneHeadline } from '../../../zones/zone-title';
+import { isRecord, pageText } from '../../pages/reading-values';
 import { readingSections, zoneReadingLayout } from '../../../zones/reading-layout';
 import { validZoneFocus } from '../../../zones/visit';
 import type { ReceivedZonePage } from '../../../zones/receive';
@@ -43,7 +45,7 @@ function headingIndex(document: CompositionDocument, locale: string) {
 }
 
 function pageIndex(page: ZonePage, locale: string) {
-  return { page, ...headingIndex(page.document, locale) };
+  return { page, title: zoneHeadline(page.document, locale), ...headingIndex(page.document, locale) };
 }
 
 const headingSuffix = /^#(?:section|zone-heading)-[a-zA-Z0-9_-]{1,64}$/;
@@ -53,18 +55,43 @@ function sourceKey({ block, index, path, suffix }: Pick<GuideLink, 'block' | 'in
   return JSON.stringify([block, index, path, suffix]);
 }
 
-/** No guest text, arbitrary query or external URL crosses the preview boundary. */
-export function guestLocators(page: ReceivedZonePage, locale: string) {
+export const labelLimit = 60;
+export function validLinkText(text: string) {
+  return !!text.trim() && Array.from(text).length <= labelLimit && PLAIN_TEXT.test(text);
+}
+
+function wording(page: ReceivedZonePage, locale: string) {
   const { layout, anchors, proseOnly } = headingIndex(page.document, locale);
   if (!proseOnly) return;
-  const locators = [...anchors.keys()];
+  const title = zoneHeadline(page.document, locale);
+  const words = new Map<string, string>();
+  words.set('', JSON.stringify([title?.text, title?.lang]));
+  for (const [key, heading] of anchors) words.set(key, JSON.stringify([heading.text, heading.lang]));
   if (page.alias === undefined) {
     for (const link of localLinks(page.zone.id, layout.nodes.values())) {
-      if (isZoneRoute(link.path) && (!link.suffix || headingSuffix.test(link.suffix) || focusSuffix.test(link.suffix)))
-        locators.push(sourceKey(link));
+      if (
+        !isZoneRoute(link.path) ||
+        (!pageTop(link.suffix) && !headingSuffix.test(link.suffix) && !focusSuffix.test(link.suffix))
+      )
+        continue;
+      const { text, lang } = pageText(link.label, locale);
+      words.set(sourceKey(link), JSON.stringify([text, lang]));
     }
   }
-  return locators;
+  return words;
+}
+
+/** Compare each reader's wording for the same occurrence, never the label against the destination.
+ * No guest strings, arbitrary query or external URL leave the preview boundary. */
+export function guestLocators(page: ReceivedZonePage, owner: ReceivedZonePage | undefined, locale: string) {
+  const guest = wording(page, locale);
+  if (!guest) return;
+  const preview = owner && wording(owner, locale);
+  return Array.from(guest, ([key, value]): [string, boolean] => [key, preview?.get(key) === value]);
+}
+
+export function pageTop(suffix: string) {
+  return !suffix || suffix === '#';
 }
 
 export function sameGuideHead(a: ZonePublic, b: ZonePublic) {
@@ -99,7 +126,7 @@ export function guidePaths({ zone, configuration }: ZoneConfigurationResponse) {
 }
 
 function anchorState(suffix: string, target: ReturnType<typeof pageIndex>) {
-  if (!suffix || target.anchors.has(suffix)) return;
+  if (pageTop(suffix) || target.anchors.has(suffix)) return;
   if (headingSuffix.test(suffix)) return 'heading';
   // Other focus locators can target a list, row or subject selected only at read time.
   if (focusSuffix.test(suffix) && target.proseOnly) return 'heading';
@@ -126,6 +153,7 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
       !changes.has(page.route) &&
       !excluded.has(page.id),
   );
+  const labels = new Map<string, number>();
   const links = index.flatMap(({ page: source, layout }) =>
     Array.from(localLinks(saved.zone.id, layout.nodes.values()), ({ block, index, label, path, suffix }) => {
       const rewrite = changes.get(path);
@@ -139,11 +167,20 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
             : index < 0 && (!target.page.route || target.page === source || destination !== target.page.route)
               ? 'section'
               : anchorState(suffix, target);
+      const visible = pageText(label, locale);
+      const language = isRecord(label)
+        ? (visible.lang ?? (Object.hasOwn(label, locale) ? locale : Object.keys(label)[0]))
+        : undefined;
+      const name = visible.text.trim().normalize().replace(/\s+/g, ' ').toLocaleLowerCase(locale);
+      if (index >= 0 && name) labels.set(name, (labels.get(name) ?? 0) + 1);
       return {
         source,
         block,
         index,
-        label: pageText(label, locale),
+        label: visible,
+        language,
+        name,
+        title: target?.title,
         path,
         suffix,
         rewrite,
@@ -155,7 +192,7 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
     }),
   );
   const issues = links.filter((link) => link.issue && link.issue !== 'unchecked');
-  return { links, issues, choices };
+  return { links, issues, choices, labels };
 }
 
 export type GuideReview = ReturnType<typeof reviewGuide>;
@@ -167,15 +204,22 @@ export function guestDestination(link: GuideLink, checks: EditorState['guideChec
   const result = checks.paths.get(link.path);
   if (!result || result.status !== 'open') return result?.status;
   if (!result.locators || link.issue === 'unchecked') return 'unconfirmed';
-  if (link.suffix && !result.locators.has(link.suffix)) return 'heading';
+  if (!pageTop(link.suffix) && !result.locators.has(link.suffix)) return 'heading';
   const source = checks.paths.get(link.source.route);
   if (!source) return;
   if (source.status !== 'open' || !source.locators) return 'unconfirmed';
   return source.locators.has(sourceKey(link)) ? 'open' : 'source';
 }
 
+export function guestWording(link: GuideLink, checks: NonNullable<EditorState['guideChecks']>) {
+  return (
+    checks.paths.get(link.source.route)?.locators?.get(sourceKey(link)) &&
+    checks.paths.get(link.path)?.locators?.get(pageTop(link.suffix) ? '' : link.suffix)
+  );
+}
+
 /** Apply exactly one occurrence to a new document. Never edit other uses of the same URL or label. */
-export function retargetLink(zoneId: string, link: GuideLink, route: string, suffix: string) {
+export function retargetLink(zoneId: string, link: GuideLink, route: string, suffix: string, text?: string) {
   const page = structuredClone(link.source);
   for (const entry of localLinks(zoneId, walkStructuralContent(platformRegistry, page.document.content))) {
     if (
@@ -184,7 +228,11 @@ export function retargetLink(zoneId: string, link: GuideLink, route: string, suf
       entry.path === link.path &&
       entry.suffix === link.suffix
     ) {
-      entry.replace(route, suffix);
+      if (text !== undefined && text !== link.label.text) {
+        if (!entry.rename || !validLinkText(text)) return;
+        entry.rename(text, link.language);
+      }
+      if (route !== link.path || suffix !== link.suffix) entry.replace(route, suffix);
       return page;
     }
   }

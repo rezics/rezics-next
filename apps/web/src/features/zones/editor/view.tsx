@@ -1135,9 +1135,10 @@ export function ZoneConfigurationEditor({
                     session.clearPreview();
                     correct({ pageIndex: pages.indexOf(target), id: 'zone-selected-page' });
                   }}
-                  onRepair={(link, route, suffix) => {
-                    if (!canEdit()) return;
-                    const updated = retargetLink(saved.zone.id, link, route, suffix);
+                  draft={dirty}
+                  onRepair={(link, route, suffix, text) => {
+                    if (!canEdit() || session.snapshot().draft !== draft) return;
+                    const updated = retargetLink(saved.zone.id, link, route, suffix, text);
                     if (!updated) return;
                     session.edit({
                       ...draft,

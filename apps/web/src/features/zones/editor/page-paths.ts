@@ -69,6 +69,9 @@ export function* localLinks(zoneId: string, nodes: Iterable<CompositionNode>) {
         label: link.label as unknown,
         path,
         suffix: rest.slice(address.length),
+        rename(text: string, language?: string) {
+          link.label = language ? { ...link.label, [language]: text } : text;
+        },
         replace(path: string, suffix: string) {
           link.href = prefix + (path ? '/' + path : '') + suffix;
         },

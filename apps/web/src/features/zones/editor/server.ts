@@ -23,6 +23,7 @@ import {
   type Preview,
   type Result,
 } from './model';
+import { receiveZonePage } from '../../../zones/receive';
 import { guestLocators, sameGuideHead } from './guide-links';
 import type { OwnerReadObservation } from './owner-lifetime';
 
@@ -208,7 +209,8 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
       return observed<Preview>(
         {
           ...result,
-          guestLocators: guest.kind === 'page' ? guestLocators(guest.page, data.locale) : undefined,
+          guestLocators:
+            guest.kind === 'page' ? guestLocators(guest.page, receiveZonePage(result.value), data.locale) : undefined,
           guest: guest.kind === 'page' ? 'open' : guest.kind === 'missing' ? 'missing' : 'unconfirmed',
         },
         prepared.ownerObservation,
