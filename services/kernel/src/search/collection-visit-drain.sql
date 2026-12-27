@@ -1,5 +1,5 @@
--- Lock the expired header before touching children. A partial drain goes
--- behind other due visits. Only a proved empty generation releases its slot.
+-- Preserve the oldest due key across slices so a full store releases a slot
+-- before paying every other visit's drain. Skip concurrent head holders.
 WITH due AS MATERIALIZED (
   SELECT partition_no, episode FROM search.collection_visit
   WHERE partition_no=0 AND expires_at<=statement_timestamp()
@@ -15,13 +15,12 @@ WITH due AS MATERIALIZED (
   DELETE FROM search.collection_visit_result r USING victims v
   WHERE r.partition_no=0 AND r.episode=v.episode AND r.terminal=v.terminal
   RETURNING r.terminal
-), requeued AS (
+), retired AS (
   UPDATE search.collection_visit h
-  SET retired=true, checkpoint=NULL, reader=NULL, watermark=NULL, lease=NULL, lease_until=NULL,
-      expires_at=clock_timestamp()
-  FROM due d WHERE h.partition_no=0 AND h.episode=d.episode AND EXISTS (SELECT FROM drained)
+  SET retired=true, checkpoint=NULL, reader=NULL, watermark=NULL, lease=NULL, lease_until=NULL
+  FROM due d WHERE h.partition_no=0 AND h.episode=d.episode AND NOT h.retired AND EXISTS (SELECT FROM drained)
 ), released AS (
   DELETE FROM search.collection_visit h USING due d
-  WHERE h.partition_no=0 AND h.episode=d.episode AND NOT EXISTS (SELECT FROM drained)
+  WHERE h.partition_no=0 AND h.episode=d.episode AND NOT EXISTS (SELECT FROM victims)
 )
 SELECT episode FROM due;
