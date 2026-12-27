@@ -215,6 +215,7 @@ const subscribe = () => () => {};
 // Standalone server-rendered previews have no query provider and remain closed.
 const previewClient = new QueryClient();
 const discussionDirectory = 'realm.public_discussion_classifications';
+export const publicDiscussionExposureKey = anonymousQuery.queryKey;
 
 /** A staff gate grant cannot stand in for a current public opening. */
 export function publicDiscussionOpen(client: QueryClient): boolean {
@@ -233,7 +234,7 @@ export function publicDiscussionOpen(client: QueryClient): boolean {
     )
       return false;
   } else if (reader.state !== 'signed-out') return false;
-  const current = client.getQueryState<ExposureResult>(anonymousQuery.queryKey);
+  const current = client.getQueryState<ExposureResult>(publicDiscussionExposureKey);
   return (
     current?.status === 'success' &&
     current.fetchStatus === 'idle' &&
