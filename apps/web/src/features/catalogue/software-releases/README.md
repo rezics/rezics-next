@@ -16,8 +16,15 @@ Application page metadata includes the released definitions for `schema:software
 `schema:datePublished` to validate the selected release's values. The release owns both facts.
 A newer date, position in the list or version suffix establishes neither a designation nor a stable channel.
 
-The routed Releases view reads the planned inverse window of 12 memberships. The standalone links
-reader requests 20. Keep native order, the exact membership and the authorized description. Use a
+The routed Releases view reads the planned inverse window of 12 memberships. The Global page can
+carry [the release's published version and date](../../../../../../services/kernel/src/semantic/docs/releases.md#software-release-history)
+in the same response. Display each independently inside the original link, preserving the recorded
+precision and the version spelling. Require the same Definitions digest and an explicit Global Subject.
+The default route can omit the top-level Context selection. A Realm request or a local Context cannot
+reuse these details. The designated release's separate read takes precedence, including omissions.
+Keep citations on the exact release. The standalone links reader requests 20 and keeps plain memberships.
+
+Keep native order, the exact membership and the authorized description. Use a
 short identifier for rows whose visible content still matches. Keep the continuation even when every
 row is unreadable. A denied point read suppresses the corresponding stale destination. A transient
 failure leaves independently disclosed history available without a current marker.
