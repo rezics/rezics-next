@@ -166,6 +166,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.thread.reading-position.changed.v1': personal('owner'),
   'com.rezics.content.thread.read-frontier.changed.v1': personal('owner'),
   'com.rezics.content.discussion-list.changed.v1': personal('owner'),
+  'com.rezics.content.discussion-view.changed.v1': personal('owner'),
   'com.rezics.content.favorite.changed.v1': personal('owner'),
   'com.rezics.access.account-display-name-changed.v1': personal('subject'),
   'com.rezics.access.account-handle-published.v1': personal('subject'),
