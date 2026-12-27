@@ -43,6 +43,14 @@ not advance it. A private page admission is retired after any observed generatio
 anonymous loader may adopt the first successful session refresh when it began from an unknown session; subsequent
 observed replacements retire that visit. The named Realm route can then load its existing session page for a signed-in reader.
 
+On a public Home, a failed personal read leaves membership unknown. Keep the public discussion links and
+show Check membership beside the group identity. Withhold guest sign-in and member actions while the
+signed-in reader has only a public result. If a prior personal page retired the public visit, request a
+fresh public page once. The reader can then retry the personal read. On keyboard retry, return focus to
+the same reader's membership region if they stayed on the same visit and kept focus there. A failure of
+the public Home itself uses the route's Try again action. The [routed recovery stories](../stories/realms/membership/realm-home-recovery.stories.tsx)
+contrast both failures and follow a member through a failed refresh.
+
 Each board and publication continuation takes its own ticket before calling its existing server action. A ticket binds
 the page visit, current QueryClient observation, shelf generation, cursor window and actual reader origin. The result is
 checked before it changes busy/failure state, merges items, advances the cursor or restarts a list. A replacement

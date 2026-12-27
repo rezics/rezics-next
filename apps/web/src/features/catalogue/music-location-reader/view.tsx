@@ -6,7 +6,7 @@ import { bestRank, fieldLabel, pageText } from '../../pages/shared';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { CandidateValue } from '../../pages/scalar-value';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -138,13 +138,24 @@ export function MusicLocationWindow({
   const { navigation, selected, requested, failure, busy, refreshing } = reading;
   const accepted = navigation.accepted;
   const page = accepted?.page;
-  const content = useRef<HTMLDivElement>(null);
+  const returnedLink = useRef<HTMLAnchorElement>(null);
   const arrived = useRef(false);
+  const restored =
+    restore &&
+    !reading.previous &&
+    !navigation.evicted &&
+    accepted &&
+    accepted.address.stream === restore.stream &&
+    accepted.address.cursor === restore.cursor
+      ? restore
+      : undefined;
+  const restoredRow = restored
+    ? page?.rows.find((row) => row.summary && `${row.holder}:${row.statementId}` === restored.occurrence)
+    : undefined;
   useLayoutEffect(() => {
-    if (!restore || arrived.current || !accepted || !content.current) return;
+    if (!restore || arrived.current || !accepted) return;
     arrived.current = true;
-    if (accepted.address.stream !== restore.stream || accepted.address.cursor !== restore.cursor) return;
-    const row = content.current.querySelector<HTMLAnchorElement>(`a[data-occurrence="${restore.occurrence}"]`);
+    const row = returnedLink.current;
     if (!row || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
     row.scrollIntoView({ block: 'center' });
     row.focus({ preventScroll: true });
@@ -154,6 +165,26 @@ export function MusicLocationWindow({
   const streamRequest = requested?.intent === 'open' || requested?.intent === 'stream';
   const continuationRequest = !!requested && !streamRequest;
   const disabled = busy || refreshing;
+  const boundaryId = useId();
+  const showStart = !!accepted?.address.cursor && selected === page?.stream?.key && requested?.intent !== 'start';
+  const boundary = showStart && !reading.previous && !disabled;
+  const streamHeading = useRef<HTMLHeadingElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const readingTrigger = useRef<HTMLButtonElement | null>(null);
+  const readAction = (read: () => Promise<void> | undefined) => (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && event.currentTarget === document.activeElement)
+      readingTrigger.current = event.currentTarget;
+    void read();
+  };
+  useLayoutEffect(() => {
+    if (disabled) return;
+    const button = readingTrigger.current;
+    readingTrigger.current = null;
+    // A pending read can disable or remove the keyboard trigger. Respect focus moved elsewhere.
+    if (!button || document.activeElement !== document.body) return;
+    if (button.isConnected && !button.disabled) button.focus();
+    else (retryButton.current ?? streamHeading.current)?.focus();
+  }, [disabled, accepted, failure]);
   // The Subject lead already gives the date and venue for simple events. Keep their
   // supporting statements and the other admitted directions available on demand.
   const referenceOnly = !!(
@@ -191,7 +222,12 @@ export function MusicLocationWindow({
       <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="sr-only">{kindLabel(page.kind, locale)}</span>
         {page.stream ? (
-          <h3 className="text-base font-semibold" lang={page.stream.label.lang ?? undefined}>
+          <h3
+            ref={streamHeading}
+            tabIndex={-1}
+            className="scroll-mt-32 text-base font-semibold"
+            lang={page.stream.label.lang ?? undefined}
+          >
             {fieldLabel({ text: page.stream.label.text, lang: page.stream.label.lang ?? undefined }, locale).text}
           </h3>
         ) : null}
@@ -219,6 +255,7 @@ export function MusicLocationWindow({
             label={page.stream.label.text}
             locale={locale}
             rows={page.rows}
+            selected={restoredRow}
           >
             {(row) => {
               const summary = row.summary;
@@ -256,6 +293,7 @@ export function MusicLocationWindow({
                       <h4 className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-base font-medium">
                         {summary && href ? (
                           <a
+                            ref={row === restoredRow ? returnedLink : undefined}
                             className="ui-touch-target inline-flex min-w-0 items-center gap-2 text-primary underline-offset-4 hover:underline"
                             href={href}
                             lang={summary.label?.language}
@@ -327,7 +365,7 @@ export function MusicLocationWindow({
     </section>
   ) : null;
   return (
-    <div ref={content} className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
       <div className="min-w-0 space-y-3">
         {retained && selectedDescriptor && selected !== page.stream?.key ? (
           <p data-slot="music-location-selected" className="min-w-0">
@@ -356,9 +394,7 @@ export function MusicLocationWindow({
                   aria-pressed={stream.key === selected}
                   disabled={disabled}
                   className={cn(buttonVariants({ variant: selected === stream.key ? 'secondary' : 'ghost' }), action)}
-                  onClick={() => {
-                    if (stream.key !== selected) void reading.select(stream.key);
-                  }}
+                  onClick={stream.key === selected ? undefined : readAction(() => reading.select(stream.key))}
                 >
                   <span lang={stream.label.lang ?? undefined}>
                     {fieldLabel({ text: stream.label.text, lang: stream.label.lang ?? undefined }, locale).text}
@@ -376,16 +412,18 @@ export function MusicLocationWindow({
               type="button"
               className={cn(buttonVariants({ variant: 'outline' }), action)}
               disabled={disabled || !reading.previous || !!failure || selected !== page.stream.key}
-              onClick={() => void reading.back()}
+              aria-describedby={boundary ? boundaryId : undefined}
+              onClick={readAction(reading.back)}
             >
               {m.music_location_previous({}, options)}
             </button>
-            {accepted?.address.cursor && selected === page.stream.key && requested?.intent !== 'start' ? (
+            {showStart ? (
               <button
                 type="button"
                 className={cn(buttonVariants({ variant: 'outline' }), action)}
                 disabled={disabled}
-                onClick={() => void reading.start()}
+                aria-describedby={boundary ? boundaryId : undefined}
+                onClick={readAction(reading.start)}
               >
                 {m.music_location_start({}, options)}
               </button>
@@ -395,16 +433,20 @@ export function MusicLocationWindow({
                 type="button"
                 className={cn(buttonVariants({ variant: 'outline' }), action)}
                 disabled={disabled || !!failure}
-                onClick={() => void reading.more()}
+                onClick={readAction(reading.more)}
               >
                 {m.work_parts_more({}, options)}
               </button>
             ) : null}
           </nav>
+          {boundary ? (
+            <p id={boundaryId} className="max-w-prose text-pretty text-sm text-muted-foreground">
+              {restored ? m.music_location_restored({}, options) : m.music_location_boundary({}, options)}
+            </p>
+          ) : null}
           <div aria-live="polite" aria-atomic="true" className="space-y-2">
             {continuationRequest && busy ? <p role="status">{m.music_context_loading({}, options)}</p> : null}
           </div>
-          {page && navigation.evicted && !reading.previous ? <p>{m.music_location_boundary({}, options)}</p> : null}
         </section>
       ) : null}
       {failure || reading.refreshing || reading.refreshFailed ? (
@@ -420,9 +462,10 @@ export function MusicLocationWindow({
               {failure.reason === 'unavailable' ? (
                 <button
                   type="button"
+                  ref={retryButton}
                   className={cn(buttonVariants({ variant: 'outline' }), action)}
                   disabled={disabled}
-                  onClick={() => void reading.retry()}
+                  onClick={readAction(reading.retry)}
                 >
                   {m.music_location_retry({}, options)}
                 </button>
