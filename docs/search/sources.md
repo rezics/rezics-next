@@ -106,8 +106,11 @@ For guest Collection search and other shared visits, send `Search-Visit` on the 
 value in the calling tab, out of addresses and saved criteria. It separates visits and grants
 no rights. A client omitting it can still use a direct read. It cannot continue a visitor order.
 
-Search can retain a [temporary order](../../services/kernel/src/search/collection-visit-store.ts)
-across requests. The [read-only Library ranges](../../services/kernel/src/library/cost-collection-reads.md#shared-collection-ranges)
+For a curated Collection in name order, Search can seek a ready shared title index and
+retain just the current page while preparing it. Other [visitor plans](filtered-list-cost.md#complete-collection-visits)
+can retain a [temporary order](../../services/kernel/src/search/collection-visit-store.ts)
+across requests. Next must continue the same order or restart.
+The [read-only Library ranges](../../services/kernel/src/library/cost-collection-reads.md#shared-collection-ranges)
 require the selected publication or a current curated head. [Source maintenance](../library/collection-source.md#preparation-and-canonical-maintenance)
 runs independently. A visitor cannot enqueue curator work, fill a private Members slot or
 reuse another reader’s selection. Previews, sharing, facets and background reads cannot initiate this visit.

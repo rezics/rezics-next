@@ -45,9 +45,10 @@ their owner.
 
 A [guest Collection search](search.capabilities.md#guest-collection-search) must have a
 [completion path](../architecture.md#bounded-operations) for each supported reader and source.
-The shared route covers direct reads and can continue beyond them. The current
-[visitor plan](../search/filtered-list-cost.md#complete-collection-visits) still has cases
-where a dense order exceeds storage or a sparse search requires thousands of requests.
+The shared route covers direct reads and can continue beyond them. Compare the
+[shared title index and materialized orders](../search/filtered-list-cost.md#complete-collection-visits).
+A dense materialization can exceed storage. Even in an indexed title order a sparse filter
+can require thousands of requests.
 Keep those cases open. Confirm the same caller reaches the last item within the
 [whole-operation budgets](../search/filtered-list-cost.md#budgets) before claiming support
 at the target scale. Qualification also needs sustained recovery and

@@ -309,6 +309,10 @@ search finds Collections. Members GET lists placements. Neither exercises this o
   with the fields that select each plan. At 100 slots try 99/100 ordinary placements,
   150/151 expanded curated placements and 149/150 published originals. Include a cold source
   and a warm one. Check the response without a visit header and the first committed retry with it.
+- In name order, compare a cold opening with an already built shared index. Cross a page
+  boundary within a run of identical names. Account for the inclusive next match exactly
+  once. Change an earlier title between pages. Replacing a build must invalidate its cursor.
+  Include preparation, repair and retirement in the [comparison](../search/filtered-list-cost.md#complete-collection-visits).
 - Put the only match last, then the highest-ranked match last among several pages. Compare
   canonical IDs through exact exhaustion. Include ties, zero and missing ratings, duplicate
   supports, a withheld original, an excluded keyword and an empty result.

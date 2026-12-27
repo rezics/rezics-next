@@ -148,8 +148,26 @@ Compare [native range work](../../services/kernel/src/library/cost-collection-re
 with [Search storage](../../services/kernel/src/search/collection-visit-store.ts). A prepared
 read still owes the whole page budget.
 
-For the [visitor materialization path](../../services/kernel/src/search/collection-search.ts),
-consider one million distinct curated references with stable rights and a ready head.
+Consider one million distinct curated references with stable rights and a ready source.
+Distinguish two [visitor plans](../../services/kernel/src/search/collection-search.ts).
+
+**Shared name order.** With the [title index](../../services/kernel/src/library/cost-collection-reads.md#maintaining-shared-titles)
+ready, the [reader](../../services/kernel/src/search/collection-title-page.ts) seeks by name and
+terminal, including the first unconsumed match from Next. With one visible support per terminal
+and all rows matching, a full page needs 100 rows and one lookahead. A deep page does the same
+work after index descent. First and Next need no private result writes in that case. Include the
+support and membership checks, both disclosures, the [window lookup](../../services/kernel/src/search/collection-title-window.ts),
+change coverage and the closing proof. The number displayed does not price the whole request.
+
+Unfinished work can retain one page and a resume position for the visit. A lost response can
+also leave a ready page. At most 101 locators occupy 18,787 encoded bytes, plus metadata.
+The shared build still reads every support, writes one key per terminal, reacts to edits
+and drains withdrawn generations. Include [steady-state repair](../architecture.md#can-the-algorithm-keep-up).
+If the only match is last, even this index can examine the full million before delivery.
+
+**Materialized order.** A first page without a ready title order, a sealed output or a
+different admitted order can require a private result set. A continuation stays on its
+original plan.
 
 - A single matching Book at the end needs at least 10,000 advances at 100 references each.
   Even with four advances per request that is at least 2,500 POSTs before final exhaustion
@@ -163,9 +181,8 @@ consider one million distinct curated references with stable rights and a ready 
   [drain](../../services/kernel/src/search/collection-visit-drain.sql). Include empty release
   passes, physical storage, snapshot disposal and source repair in the recovery model.
 
-These are lower bounds for this algorithm, not measured latencies or Collection size policies.
-Compare an indexed alternative on sparse, dense, cold, changed and competing cases. Count
-maintenance and fresh disclosure for that plan too.
+These lower bounds leave timing and physical qualification open. Compare the same sparse,
+dense, cold, changed and competing cases on each applicable path.
 
 ### Three-scale checks
 
