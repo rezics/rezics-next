@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { within } from 'storybook/test';
+import { AuthoringDepartureBoundary } from '../../../threads/authoring-departure';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
@@ -34,6 +35,19 @@ const meta = {
 export default meta;
 export const CompareShelves: StoryObj<typeof meta> = {};
 
+export const CorrectDestination: StoryObj<typeof meta> = {
+  globals: { viewport: { value: 'phone390' } },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose the first two works and search for Book club. Pick Summer and close the chooser. Reopen it and switch to Spring before reviewing. Try clearing a full selection and staying on the shelf.',
+      },
+    },
+  },
+  render: () => <Move fullShelf />,
+};
+
 export const RestoreOneAssignment: StoryObj<typeof meta> = {
   globals: { viewport: { value: 'phone390' } },
   parameters: {
@@ -66,14 +80,26 @@ export const RestoreOneAssignment: StoryObj<typeof meta> = {
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
 const source = { id: id(1), name: 'Winter reading', revision: 1 };
 const target = { id: id(2), name: 'Book club · Spring', revision: 1 };
+const summer = { id: id(4), name: 'Book club · Summer', revision: 1 };
 const works: LabelShelfEntry[] = [
   'Kokoro',
   'The Left Hand of Darkness',
   'The Long Way to a Small, Angry Planet',
   'The Dispossessed',
   'Kokoro',
+  'The Left Bank',
+  'The Memory Police',
+  'The Waves',
+  'Snow Country',
+  'The Wall',
+  'The Bell',
+  'The Silent Cry',
+  'The Book of Tea',
+  'A Room with a View',
+  'The City & the City',
+  'The Glass Bead Game',
 ].map((value, i) => ({
-  id: id(10 + i),
+  id: id((i < 5 ? 10 : 110) + i),
   labelId: source.id,
   subjectId: id(20 + i),
   revision: 1,
@@ -86,10 +112,10 @@ const works: LabelShelfEntry[] = [
     cover: null,
   },
 }));
-const existing = (entry: LabelShelfEntry) => ({
+const existing = (entry: LabelShelfEntry, labelId: string) => ({
   ...entry,
-  id: id(30 + works.findIndex((work) => work.subjectId === entry.subjectId)),
-  labelId: target.id,
+  id: id((labelId === target.id ? 40 : 60) + works.findIndex((work) => work.subjectId === entry.subjectId)),
+  labelId,
 });
 
 function scenario(allowRestore: boolean) {
@@ -99,22 +125,28 @@ function scenario(allowRestore: boolean) {
     subscribeRetirement: () => () => {},
   };
   const restored = new Map<string, number>();
-  const destination = new Set([works[1]!.subjectId]);
+  const destinations = new Map([
+    [target.id, new Set([works[1]!.subjectId])],
+    [summer.id, new Set<string>()],
+  ]);
+  let chosen = target;
   let items: ConsolidationResult['items'] = [];
   let status: ConsolidationResult['status'] = 'active';
   let expiresAt: string;
   const result = async () => ({
-    data: { confirmationId: id(3), sourceLabelId: source.id, targetLabelId: target.id, status, expiresAt, items },
+    data: { confirmationId: id(3), sourceLabelId: source.id, targetLabelId: chosen.id, status, expiresAt, items },
     error: null,
   });
   const transport: ConsolidationTransport = {
     review: async (body) => {
-      const offset = body.cursor ? 4 : 0;
+      chosen = body.targetLabelId === summer.id ? summer : target;
+      const destination = destinations.get(chosen.id)!;
+      const offset = Number(body.cursor ?? 0);
       const page: ReviewPage = {
         selection: 'story',
         sourceLabel: source,
-        targetLabel: target,
-        next: body.items.length > offset + 4 ? 'more' : null,
+        targetLabel: chosen,
+        next: body.items.length > offset + 4 ? String(offset + 4) : null,
         items: body.items.slice(offset, offset + 4).map((selected) => {
           const blocked = selected.subjectId === works[3]!.subjectId;
           const already = destination.has(selected.subjectId);
@@ -124,7 +156,10 @@ function scenario(allowRestore: boolean) {
             source: blocked ? null : { id: selected.assignmentId, revision: selected.revision, effective: true },
             target: already
               ? {
-                  id: existing(works.find((work) => work.id === selected.assignmentId)!).id,
+                  id: existing(
+                    works.find((work) => work.id === selected.assignmentId)!,
+                    chosen.id,
+                  ).id,
                   revision: 1,
                   effective: true,
                 }
@@ -145,7 +180,8 @@ function scenario(allowRestore: boolean) {
       const next = items.find((x) => x.status === 'pending');
       if (next?.selected) {
         const work = works.find((x) => x.id === next.selected!.assignmentId)!;
-        next.targetAssignment = { id: existing(work).id, revision: 1 };
+        const destination = destinations.get(chosen.id)!;
+        next.targetAssignment = { id: existing(work, chosen.id).id, revision: 1 };
         next.targetUnchanged = destination.has(work.subjectId);
         destination.add(work.subjectId);
         if (work === works[2]) next.status = 'target_applied_source_retained';
@@ -182,12 +218,13 @@ function scenario(allowRestore: boolean) {
   return { transport, envelope, restoreSource, restored, items: () => items };
 }
 
-function Move({ allowRestore = false }: { allowRestore?: boolean }) {
+function Move({ allowRestore = false, fullShelf = false }: { allowRestore?: boolean; fullShelf?: boolean }) {
   const [client] = useState(() => new QueryClient());
   const [ready, setReady] = useState(false);
   const [visit] = useState(() => scenario(allowRestore));
-  const [from, setFrom] = useState(works);
-  const [to, setTo] = useState([existing(works[1]!)]);
+  const [from, setFrom] = useState(() => (fullShelf ? works : works.slice(0, 5)));
+  const [to, setTo] = useState([existing(works[1]!, target.id)]);
+  const targets = fullShelf ? [target, summer] : [target];
   useEffect(() => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'story' });
     const lifetime = viewerExposureLifetime(client);
@@ -216,45 +253,56 @@ function Move({ allowRestore = false }: { allowRestore?: boolean }) {
   return (
     <QueryClientProvider client={client}>
       <LibraryApplicationContext value={libraryApplication}>
-        <div className="mx-auto max-w-4xl space-y-4">
-          <h2>{source.name}</h2>
-          <ConsolidationWorkspace
-            page={{ state: 'loaded', label: source, entries: from, next: null, csrfToken: 'story' }}
-            locale={locale}
-            viewer="owner"
-            envelope={visit.envelope}
-            isCurrent={() => true}
-            transport={() => visit.transport}
-            catalogue={async ({ data }) => ({
-              state: 'loaded',
-              labels: [source, target].filter((l) => l.name.toLowerCase().startsWith(data.query.toLowerCase())),
-              next: null,
-              provenance: { ...data, viewer: 'owner', csrfToken: 'story' },
-            })}
-            refreshAssignments={() => {
-              for (const item of visit.items()) {
-                const work = works.find((x) => x.id === item.selected?.assignmentId);
-                if (!work) continue;
-                if (item.status === 'moved') {
-                  const revision = visit.restored.get(work.id);
-                  setFrom((rows) => {
-                    const remaining = rows.filter((row) => row.id !== work.id);
-                    return revision ? [{ ...work, revision }, ...remaining] : remaining;
-                  });
+        <AuthoringDepartureBoundary sessionBound={false}>
+          <div className="mx-auto max-w-4xl space-y-4">
+            <h2>{source.name}</h2>
+            <ConsolidationWorkspace
+              page={{ state: 'loaded', label: source, entries: from, next: null, csrfToken: 'story' }}
+              locale={locale}
+              viewer="owner"
+              envelope={visit.envelope}
+              isCurrent={() => true}
+              transport={() => visit.transport}
+              catalogue={async ({ data }) => ({
+                state: 'loaded',
+                labels: [source, ...targets].filter((l) => l.name.toLowerCase().startsWith(data.query.toLowerCase())),
+                next: null,
+                provenance: { ...data, viewer: 'owner', csrfToken: 'story' },
+              })}
+              refreshAssignments={(_, targetId) => {
+                for (const item of visit.items()) {
+                  const work = works.find((x) => x.id === item.selected?.assignmentId);
+                  if (!work) continue;
+                  if (item.status === 'moved') {
+                    const revision = visit.restored.get(work.id);
+                    setFrom((rows) => {
+                      const remaining = rows.filter((row) => row.id !== work.id);
+                      return revision ? [{ ...work, revision }, ...remaining] : remaining;
+                    });
+                  }
+                  if (item.targetAssignment)
+                    setTo((rows) =>
+                      rows.some((x) => x.labelId === targetId && x.subjectId === work.subjectId)
+                        ? rows
+                        : [...rows, existing(work, targetId)],
+                    );
                 }
-                if (item.targetAssignment)
-                  setTo((rows) =>
-                    rows.some((x) => x.subjectId === work.subjectId) ? rows : [...rows, existing(work)],
-                  );
-              }
-            }}
-            restoreSource={visit.restoreSource}
-          >
-            {shelf(from, source)}
-          </ConsolidationWorkspace>
-          <h2>{target.name}</h2>
-          {shelf(to, target)}
-        </div>
+              }}
+              restoreSource={visit.restoreSource}
+            >
+              {shelf(from, source)}
+            </ConsolidationWorkspace>
+            {targets.map((label) => (
+              <section key={label.id}>
+                <h2>{label.name}</h2>
+                {shelf(
+                  to.filter((entry) => entry.labelId === label.id),
+                  label,
+                )}
+              </section>
+            ))}
+          </div>
+        </AuthoringDepartureBoundary>
       </LibraryApplicationContext>
     </QueryClientProvider>
   );

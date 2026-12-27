@@ -140,7 +140,11 @@ The producer exposes internal acknowledgement as `acknowledged` for ordinary cha
 outcome for annotation, journal and observation effects. An `accepted` or `unchanged` personal outcome
 can supply a destination only with the matching native effect and selected target. Validate the exact Entry
 incarnation, Session or provider and record as applicable. Project only the returned field outcomes for
-selected fields. An unchanged comparison without an effect grants no link. A stale result needs fresh review.
+selected fields. Under each result heading, count restored fields, cleared fields, values kept by choice and
+values that already matched. Use the same outcomes for the breakdown. Without field details, show the record
+status alone. Later reads leave these counts intact.
+
+An unchanged comparison without an effect grants no link. A stale result needs fresh review.
 An interrupted apply brings the original retry into focus if the reader stayed on the command.
 
 Canonical destinations open separately to keep the private receipt mounted. The same applies to a recovered
@@ -200,6 +204,8 @@ and retirement boundaries remain unchanged.
 
 The Match Private Note and Restore Private Note stories exercise a current lookup, replacing a note while
 retaining the current priority, original retry after interruption, the addressed receipt and failed re-read.
+Completed Result pairs a restored note with a cleared priority, a restored reflection with three kept fields
+and a second annotation with both values kept. Return from mapping to inspect all three receipts together.
 Fixture responses exercise the Web visit only. Native persistence requires the private Library restore walk.
 The existing upload, populated-review, sparse-continuation, unknown-application and completed-result story IDs now
 author disclosure, later-page mapping, draft return, explicit confirmation, original retry/cancellation and results return.

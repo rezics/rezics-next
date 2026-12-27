@@ -23,6 +23,8 @@ import type { ExactRevision } from '../../../threads/exact-revision';
 
 export const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 export const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+export const alternateRevisionId = '0192f3a0-6c1e-7b2a-9d4f-000000000003';
+export const alternateText = 'At dawn the last ferry turns back. On shore, the station clock is still running.';
 export const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 export const otherSubjectId = '0192f3a0-6c1e-7b2a-9d4f-000000000020';
 export const editionId = '0192f3a0-6c1e-7b2a-9d4e-000000000080';
@@ -84,6 +86,17 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
     voteCitation: null,
     body,
   };
+  const sources = [revision];
+  if (state === 'browse') {
+    // Same Subject, date and abbreviated ID ends. Only the document and exact revision distinguish these.
+    const alternate = fromPlainText(alternateText);
+    sources.push({
+      ...revision,
+      revisionId: alternateRevisionId,
+      body: alternate,
+      sha256: await editionDocumentDigest(alternate),
+    });
+  }
   let edition: EditionMetadata | null = null;
   let subjectIdentity: EditionSubjectIdentity = {
     id: subjectId,
@@ -112,23 +125,24 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
       if (request.headers.get('authorization') !== 'Bearer story-creator')
         return Response.json({ code: 'forbidden' }, { status: 403 });
       if (path === '/v1/media/presentations') return Response.json({ images: [] });
-      if (state === 'browse' && path.startsWith('/v1/posts/') && path !== `/v1/posts/${postId}/revisions/${revisionId}`)
-        return Response.json({ code: 'not_found' }, { status: 404 });
-      if (path === `/v1/posts/${postId}/revisions/${revisionId}`)
+      if (path.startsWith('/v1/posts/')) {
+        const post = sources.find((source) => path === `/v1/posts/${postId}/revisions/${source.revisionId}`);
+        if (!post) return Response.json({ code: 'not_found' }, { status: 404 });
         return Response.json({
-          post: revision,
+          post,
           ...(new URL(request.url).searchParams.get('editionIdentity') === 'true'
             ? {
                 editionIdentity: {
                   postId,
-                  revisionId,
-                  sha256,
+                  revisionId: post.revisionId,
+                  sha256: post.sha256,
                   revisionCreatedAt: editionIdentity().revisionCreatedAt,
-                  subjects: revision.subjectIds.map((id) => ({ ...subjectIdentity, id })),
+                  subjects: post.subjectIds.map((id) => ({ ...subjectIdentity, id })),
                 },
               }
             : {}),
         });
+      }
       if (path === `/v1/accounts/${creatorId}/editions`)
         return Response.json({
           editions: edition
@@ -160,8 +174,9 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
       const requested = revision.subjectIds.find((id) => path === `/v1/subjects/${id}`);
       if (requested) return Response.json({ subject: { id: requested } });
       if (path === '/v1/contentEditions' && request.method === 'POST') {
-        const { targetSubjectId } = JSON.parse(call.body!);
-        if (!revision.subjectIds.includes(targetSubjectId)) return Response.json({}, { status: 400 });
+        const { postId, revisionId, targetSubjectId } = JSON.parse(call.body!);
+        const selected = sources.find((source) => source.id === postId && source.revisionId === revisionId);
+        if (!selected?.subjectIds.includes(targetSubjectId)) return Response.json({}, { status: 400 });
         subjectIdentity = { ...subjectIdentity, id: targetSubjectId };
         edition ??= {
           editionId,
@@ -170,8 +185,8 @@ export async function publicationFixture(state: PublicationExampleState | 'brows
           targetSubjectId,
           creatorAccountId: creatorId,
           revisionId,
-          sha256,
-          licence: revision.licence,
+          sha256: selected.sha256,
+          licence: selected.licence,
         };
         if (lost) {
           lost = false;

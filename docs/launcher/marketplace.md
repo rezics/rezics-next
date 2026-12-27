@@ -13,9 +13,11 @@ then confirm installation for this Launcher profile. Use **Check game support** 
 and select a layout for that instance. Built-in support stays available independently.
 
 An installed ID leads to its actual local record, even if a different source supplied it. **Manage**
-opens the existing controls for disabled, paused or blocked extensions too. Disabling restores the default
-view while retaining the layout preference. Re-enable the provider to reuse the choice. **Restore default**
-clears it. Removing a package removes its settings and contributions while keeping game files and saves.
+opens the existing controls for disabled, paused or blocked extensions too. **Enable** and **Disable**
+apply to all compatible game installations in this Launcher profile. Each installation keeps its own
+view choices. Disabling a provider shows the default view wherever its layout was selected. Enabling
+it again restores those choices once the provider is active. To clear just the current panel's choice,
+use **Restore default**. Removing a package removes its settings and contributions while keeping game files and saves.
 
 Type a name, extension ID, publisher, executable, file suffix, command or target in **Search extensions**.
 Words can match different fields. The filters apply to included examples and installed extensions.
