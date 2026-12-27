@@ -49,6 +49,7 @@ public final class MainActivity extends BridgeActivity {
     private String webOrigin;
     private Intent launchIntent;
     private String readerPathToRetry;
+    private long readerVisit;
     private volatile OfflineReaderBootstrap offlineReader;
     private PendingSignInStore handoff;
     private boolean leftForBrowser;
@@ -153,10 +154,18 @@ public final class MainActivity extends BridgeActivity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                readerVisit++;
                 super.onPageStarted(view, url, favicon);
                 if (isErrorPage(url)) return;
                 String path = retryPath(url);
                 if (path != null || signInCompletion == null) readerPathToRetry = path;
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                // In-document router navigation can change the selection without starting a new page.
+                readerVisit++;
+                super.doUpdateVisitedHistory(view, url, isReload);
             }
 
             @Override
@@ -224,8 +233,13 @@ public final class MainActivity extends BridgeActivity {
         return offlineReader == null ? path : exact;
     }
 
+    long readerVisit() {
+        return readerVisit;
+    }
+
     @Override
     public void onPause() {
+        readerVisit++;
         pausedForBrowser = leftForBrowser;
         super.onPause();
     }
