@@ -60,7 +60,7 @@ import type {
 import { subjectGenerations, subjectIndexName, readSubjectIndexUuid } from './indices.ts';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
-import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
+import type { BookFacetProperty, FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import { createFacetNativeOperations } from './facet-discovery-operations.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
@@ -185,6 +185,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   repair(
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
+    bookFacet?: BookFacetProperty,
   ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
   readTerminalDiscovery?(
     plan: DiscoveryConsumerCaptureInput,
@@ -390,6 +391,49 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       },
     );
   }
+  function facetOperations(
+    generation: number,
+    current: Pick<ActiveRelease, 'digest' | 'release'>,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ) {
+    const physicalTarget = subjectIndexName(config.prefix, generation);
+    return createFacetNativeOperations({
+      ...(prepare && { prepare }),
+      pool: config.pool,
+      routeKey: config.routeKey,
+      access: config.access,
+      search: config.search,
+      clock: config.clock,
+      source,
+      binding,
+      subjects: nativeSource,
+      scopedFacets,
+      retireFacet: async (queried, context) => {
+        const handle = await subjectOperations(physicalTarget, current, context);
+        await handle.closeObservation(queried, context);
+      },
+      query: async (queried, context, property, support) => {
+        const handle = await subjectOperations(physicalTarget, current, context);
+        if (property === undefined) return handle.query(queried, context);
+        if (!handle.executeFacetPopulation) notReady();
+        return handle.executeFacetPopulation(queried, property, context, support);
+      },
+      capture: async (plan, snapshot, context) => {
+        const handle = await subjectOperations(physicalTarget, current, context);
+        return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
+      },
+      async repair(job, context) {
+        const digest = job.consumer.meaningDigest;
+        const release = digest === null ? null : (await requestMeaning(context, digest))?.release;
+        if (!release || digest === null) notReady();
+        return (await subjectOperations(job.consumer.physicalTarget, { digest, release }, context)).repairStep(
+          job,
+          context,
+        );
+      },
+    });
+  }
+
   async function publicationFor(consumer: PublicFilterConsumer, context: PublicFilterConsumerContext) {
     checkDeadline(context);
     const digest = consumer.meaningDigest;
@@ -1224,11 +1268,30 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     privacy(operations) {
       return createQueryPrivacyConsumer(operations);
     },
-    repair(job, context) {
+    repair(job, context, bookFacet) {
       return track(async () => {
         checkDeadline(context);
         const digest = job.consumer.meaningDigest;
         if (digest === null) notReady();
+        if (bookFacet !== undefined) {
+          const locator = /^0:bootstrap:0%3A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(job.job);
+          if (!locator) return { status: 'retired' as const };
+          const bootstrap = `0:${locator[1]}`;
+          const current = await openSubjectPublication(context);
+          if (current.target !== job.consumer.physicalTarget || current.release.digest !== digest)
+            return { status: 'retired' as const };
+          const recovered = await binding.recover({ bootstrap }, context);
+          if (recovered.status !== 'adopted')
+            return { status: 'unready' as const, reason: 'source_pending' as const, cost: recovered.cost };
+          return facetOperations(current.active, current.release).prepareBookFacet(
+            job,
+            bookFacet,
+            recovered,
+            current.active,
+            current.release,
+            context,
+          );
+        }
         // The job only locates producer state. Native repair resolves incarnation, definition and grant again.
         if (job.consumer.physicalTarget.startsWith(`${config.prefix}discovery-g`)) {
           const generation = Number(job.consumer.physicalTarget.slice(`${config.prefix}discovery-g`.length));
@@ -1295,47 +1358,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(acquisition);
         const generation = state.active;
         if (!current || generation === null) return undefined;
-        const physicalTarget = subjectIndexName(config.prefix, generation);
         const meaning = { digest: current.digest, release: current.release };
         const provider = {
           source: config.prefix,
           meaning,
           generation,
-          operations: createFacetNativeOperations({
-            ...(prepare && { prepare }),
-            pool: config.pool,
-            routeKey: config.routeKey,
-            access: config.access,
-            search: config.search,
-            clock: config.clock,
-            source,
-            binding,
-            subjects: nativeSource,
-            scopedFacets,
-            retireFacet: async (queried, context) => {
-              const handle = await subjectOperations(physicalTarget, current, context);
-              await handle.closeObservation(queried, context);
-            },
-            query: async (queried, context, property, support) => {
-              const handle = await subjectOperations(physicalTarget, current, context);
-              if (property === undefined) return handle.query(queried, context);
-              if (!handle.executeFacetPopulation) notReady();
-              return handle.executeFacetPopulation(queried, property, context, support);
-            },
-            capture: async (plan, snapshot, context) => {
-              const handle = await subjectOperations(physicalTarget, current, context);
-              return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
-            },
-            async repair(job, context) {
-              const digest = job.consumer.meaningDigest;
-              const release = digest === null ? null : (await requestMeaning(context, digest))?.release;
-              if (!release || digest === null) notReady();
-              return (await subjectOperations(job.consumer.physicalTarget, { digest, release }, context)).repairStep(
-                job,
-                context,
-              );
-            },
-          }),
+          operations: facetOperations(generation, meaning, prepare),
         };
         checkDeadline(acquisition);
         return provider;

@@ -213,7 +213,21 @@ test('inspection retry retains one frozen selection and leaves the list frontier
             page: { items: [realmBanEpisodeFixture(realmId, { ...ban, accountId })], next: null },
           },
           read: async () => ({ state: 'ready', page: { items: [], next: null } }),
-          inspect: async (input) => ({ state: 'absent', input }),
+          inspect: async (input) => {
+            inspections.push(input);
+            return {
+              state: 'absent',
+              input,
+              account: {
+                state: 'available',
+                accountId,
+                displayName: 'River',
+                label: 'River',
+                handle: 'river-east',
+                destination: '/@river-east',
+              },
+            };
+          },
           resolve: async () => ({
             state: 'ready',
             target: {
@@ -242,9 +256,12 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
     await click(m.realm_bans_receipt_check());
     const inspected = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
-    expect(inspected.value).toBe(accountId);
+    expect(inspections.at(-1)).toEqual({ realmId, accountId });
     expect(inspected.closest('details')?.open).toBe(true);
     expect(host.textContent).toContain(m.realm_bans_inspect_absent());
+    expect(inspected.closest('details')?.textContent).toContain('@river-east');
+    expect(lifted.textContent).not.toContain('River');
+    expect(lifted.textContent).not.toContain('@river-east');
     expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBe(lifted);
     await edit('input[required][maxlength="2048"]', '@river');
     await click(m.realm_bans_target_lookup());
