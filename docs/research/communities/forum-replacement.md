@@ -23,8 +23,7 @@ and the moderator workbench.
 and [counts excluding private children](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/categories_controller_spec.rb#L152-L180).
 An installation can open [shared read-only discovery](../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
 for public Realms. The [Web reader](../../../apps/web/src/community/realm-community/classification-visit.ts)
-uses the visitor's credential and rechecks the same filters. A denied account cannot retry
-as a guest. Sharing omits cursors. The public reader returns eligible choices and labels,
+uses the visitor's credential and rechecks the same filters. A denial ends that read without an anonymous retry. Sharing omits cursors. The public reader returns eligible choices and labels,
 omitting assignment rules and management metadata. Counts in the linked directory are
 minimums. There is no exact unread count per section. The private directory and field editor
 require a separate [account grant](../../../services/kernel/src/access/gates/catalogue.ts).
@@ -58,7 +57,9 @@ can follow original books, people and models without adding them to that control
 **Find a prior workaround — partial.** The [composer](../../../apps/web/src/threads/new-thread-related.tsx)
 compares titles and Subjects against
 [up to 20 active public discussions plus pins](../../../apps/web/src/threads/new-thread-related-read.ts).
-The list searches openings. [Reply search](../../../apps/web/src/threads/discussion-reply-search.tsx)
+Within a [managed selection](../../../services/kernel/src/content/managed-search.md), search a literal
+phrase in visible titles or opening prose across successive pages, including punctuation
+and Chinese text. Authoring suggestions use a separate candidate set. [Reply search](../../../apps/web/src/threads/discussion-reply-search.tsx)
 covers four selected Threads at most. A workaround only in a fifth Thread's reply
 can escape both. Discourse can [search replies](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/lib/search.rb#L490-L496)
 and [filter by tag](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/lib/search.rb#L810-L817).
@@ -82,18 +83,32 @@ the exact reply revision is readable publicly and by the current reader.
 The [HTTP cases](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
 cover an account denied a public reply and a restricted revision still accessible
 by grant. The [Realm list](../../../apps/web/src/community/realm-community/discussion-reader.ts) can
-distinguish silence and search text. The managed query lacks those refinements,
-latest activity and reply counts. Intersecting two loaded pages can miss a report.
+distinguish silence. The managed list shows the opener's byline, delegation, first
+publication time and question flag. It cannot sort by the last reply, distinguish silence
+or count all replies a particular reader can see. Intersecting two loaded pages can miss
+a report.
 
 ## Which additional workflows matter?
 
 | Visit | Fit and limit |
 | --- | --- |
 | Return after a reply | **Match** for [Inbox](../../../apps/web/src/inbox/inbox-page.tsx), mentions, direct replies and explicit read state. The [notice kinds](../../../services/kernel/src/content/notice-routes.ts) omit acceptance and triage changes. Solved can [notify people tracking the topic](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/app/services/discourse_solved/accept_answer.rb#L124-L164). [Email delivery](../../products/community/notifications.md#choose-what-arrives) falls outside the first release. |
-| Watch Bugs and Model X independently | **Partial.** Discourse has [category and tag preferences](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/services/post_alerter.rb#L317-L345). The [scoped watch change](https://github.com/rezics/rezics-next/blob/4247f5a4776d22524a6ebea4319c8c1ce9e7ed3d/apps/web/src/threads/board-watch.md#choose-the-scope) offers the whole place or one direct choice for new discussions. Switching replaces the prior scope. Moving an existing Thread into Bugs sends no alert. Reply watches remain separate. |
+| Watch Bugs and Model X independently | **Partial.** Discourse has [category and tag preferences](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/services/post_alerter.rb#L317-L345). [Publication watches](../../../apps/web/src/threads/board-watch.md#choose-the-scope) cover the whole place or up to 32 direct assignments. A new discussion matching two selections qualifies once. Adding Releases preserves the Bugs subscription. An opening link alone, an approval, a filter intersection and moving an older Thread into Bugs supply no such alert. Reply watches remain separate. |
 | Moderate a section | **Partial.** [Reports, decisions and appeals](../../../apps/web/src/moderation/README.md) address misconduct. Discourse can [restrict readership or replies](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/models/category.rb#L393-L403) or [hold posts for category review](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/lib/new_post_manager.rb#L82-L145). REZICS filing rules do neither. A protected Realm is a separate place outside the [classification reader](../../../services/kernel/src/content/classification-evidence.ts). |
 | Combine duplicates and assign an owner | **Unmet.** A link and [reply lock](../../../apps/web/src/threads/reply-lock.md) leave two histories. Discourse can [merge or move posts](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/controllers/topics_controller.rb#L984-L1057). Assign can [name a user or group](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-assign/app/controllers/discourse_assign/assign_controller.rb#L41-L60). REZICS [case assignment](../../../services/kernel/src/content/report-routes.ts) concerns moderation reports. |
 | Count affected people or prioritize requests | **Unmet** for [personal “Me too” declarations](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/app/services/discourse_solved/shared_issue/toggle.rb#L12-L72) and [limited active votes](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-topic-voting/lib/discourse_topic_voting/user_extension.rb#L18-L43). People can [upvote](../../../apps/web/src/threads/thread-reactions.tsx) without reporting personal impact or spending a vote from a quota. |
+
+## Choose a deployment
+
+| Requirement | Decision |
+| --- | --- |
+| One group, ordinary public conversations, replies and direct Book or model references | Use one Realm. Skip managed fields if the only question is what writers linked. |
+| Contributors must pick a section, staff confirm products and visitors share an intersection | Pilot a public Realm with a required direct field, optional topics and a separate approval. Authorize the operators and decide whether to open the read-only directory. |
+| Each section has different readers or reply permissions | Use independent Realms only where the groups really have independent governance. Keep the current forum for several visibility regimes inside a single conversation space. |
+| The product needs unified duplicate histories, unrestricted reply search, issue ownership, inbound email or per-category review queues | Keep those workflows on their existing service pending equivalent end-to-end behavior. |
+
+This assessment covers a fresh installation. It assumes no transfer of old discussions,
+permalinks, notification state, moderation decisions or plugin records.
 
 ## What would change the decision?
 

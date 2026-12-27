@@ -72,8 +72,15 @@ available, **Show discussions missing a field** finds reports that still need a 
 
 **Questions only** is independent of **Accepted answer**. A report with no visible accepted
 answer may have replies. A selected answer also doesn't tell you whether a fix shipped.
-Choose a discussion to read the replies. **Back** returns to the list. **Copy link** shares
-the selection. Recipients start at the first page they can read.
+To find an error message, enter a phrase in the title and opening search. This keeps your
+other filters. Choose a discussion to read the replies. **Back** returns to the list.
+**Copy link** shares the selection, including a submitted search. Recipients start at the
+first page they can read.
+
+If notifications are available, select a single direct option, open **Discussion notifications**
+and start watching. Repeat with a second option and choose **Add this option**. A new discussion
+matching both qualifies once. Moving an existing discussion into the section sends no new alert.
+A search, approval or combination of filters cannot become a watch.
 
 ### Set up sections and tags
 

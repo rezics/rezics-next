@@ -99,7 +99,9 @@ selection without private cursors. Returning to the discussion list requires a c
 the returning visitor. [Web navigation](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
 and [bounded reads and repair](../services/kernel/src/content/realm-discussions-contract.md#repair-managed-discussion-classifications)
 describe the two paths. A [watch](../apps/web/src/threads/board-watch.md#choose-the-scope) has
-its own scope. Moving an old report cannot turn it into a new publication.
+its own scope. Subscribe to the whole place or up to 32 direct choices. Matching two choices
+qualifies the new publication once. A filter on an opening reference or a search term cannot
+create a narrower subscription. Moving an old report cannot turn it into a new publication.
 
 ## When the Realm speaks about a book
 

@@ -80,7 +80,9 @@ original Subject on the current opening. `emptyFieldId` requires a fully disclos
 no current choice there. Apply those predicates independently of the union. `questionsOnly=yes`
 requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` also requires
 `supportsAnswerStatus` on this place. An unselected or concealed answer gives no evidence
-of silence or of a product fix. `sort` accepts `newest` or `oldest`.
+of silence or of a product fix. `sort` accepts `newest` or `oldest` by first publication.
+The [literal opening search](managed-search.md) adds one `query` against a visible title or
+current opening. This predicate also applies across a union of choices.
 
 Do not combine `fieldsOnly` or `threadId` with list predicates. The [reader](classification-reader.ts)
 binds the cursor to route, visitor, selection, order, policy, home and listing observation.
