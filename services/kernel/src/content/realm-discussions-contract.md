@@ -19,7 +19,7 @@ Under `/v1/realms/{realmId}` use the smallest operation that answers the questio
 | Operation | What it authorizes |
 | --- | --- |
 | GET `discussionForm` | A signed-in writer with `thread:create`, `realm:participate` and current access to a public Realm gets policy and visible choices. No Thread records or private directory grant required. |
-| GET `discussionClassifications?fieldsOnly=yes` | Inspect the policy under the explicit `realm_thread_tags` platform grant and `realm:read`. Unavailable Subject slots omit the Subject ID and name. |
+| GET `discussionClassifications?fieldsOnly=yes` | Inspect the policy under the explicit `realm_discussion_classification` platform grant and `realm:read`. Unavailable Subject slots omit the Subject ID and name. |
 | PUT `discussionFields` | An authorized manager submits `policyRevision` and the full set of fields. Read back the new definition to obtain the assigned IDs. |
 | GET `discussionClassifications?threadId=…` | Inspect one current Thread, its opening revision, selection revision, visible choices, eligible approvals and editing capability. This read bypasses the directory projection. |
 | PUT `discussionClassifications/{threadId}` | Submit `policyRevision`, `revision`, `openingRevisionId`, `asManager` and the entire proposed `choices`. Require current participation and opening authorship, or act explicitly with `realm:manage`. |
@@ -195,7 +195,7 @@ Responses carry `private, no-store`.
 The [reader](classification-reader.ts) checks the public Realm and the actual reader's
 authority, Board, published opening and Subject visibility. It returns public labels only.
 The read-only contracts omit Board IDs, repair slots, restriction rules, manager decisions
-and watch state. `realm_thread_tags` still gates the private directory, management operations
+and watch state. `realm_discussion_classification` still gates the private directory, management operations
 and classification watches. Authoring retains its separate `discussionForm` checks.
 
 For a managed page, at most eight fields and 64 options require at most 65 distinct Subject
@@ -209,7 +209,7 @@ and [Web session cases](../../../../apps/web/tests/public-discussion-transport.t
 ## Linked discussion Subjects
 
 `GET /v1/realms/{realmId}/discussionSubjects` requires a signed-in reader with the
-`gate:realm_thread_tags` grant, current Realm read authority and a publicly readable Realm.
+`gate:realm_discussion_classification` grant, current Realm read authority and a publicly readable Realm.
 The response is private. [Classification](../../../../apps/web/src/community/realm-catalogue-navigation.md#linked-discussion-subjects)
 starts with the distinct types of the Subjects linked by current, published discussion openings.
 An exact `subjectType` lists those Subjects. Adding `subjectId` lists discussions for that exact

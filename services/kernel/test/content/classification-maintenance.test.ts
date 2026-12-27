@@ -148,7 +148,7 @@ test('a missing choice makes coverage incomplete and a late filing restores only
     await w.checked('POST', '/v1/grants', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: w.owner.accountId },
-      actions: ['gate:realm_thread_tags'],
+      actions: ['gate:realm_discussion_classification'],
       valid: '(,)',
     });
     await w.checked(

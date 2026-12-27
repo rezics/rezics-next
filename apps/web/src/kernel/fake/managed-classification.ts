@@ -92,7 +92,7 @@ export function prepareManagedDiscussions(scenario: Scenario) {
   };
 }
 function allowed(request: Request) {
-  return request.headers.has('authorization') && fakeAdmitted.includes('realm_thread_tags');
+  return request.headers.has('authorization') && fakeAdmitted.includes('realm_discussion_classification');
 }
 
 function discussionPage(params: URLSearchParams) {

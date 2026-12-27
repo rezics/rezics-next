@@ -21,7 +21,7 @@ function grantDirectory(w: Awaited<ReturnType<typeof realmBoardWorld>>, id: stri
   return w.checked('POST', '/v1/grants', {
     resource: PLATFORM_RESOURCE,
     subject: { kind: 'account', id },
-    actions: ['gate:realm_thread_tags'],
+    actions: ['gate:realm_discussion_classification'],
     valid: '(,)',
   });
 }

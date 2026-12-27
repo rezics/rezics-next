@@ -23,7 +23,7 @@ test('managed windows keep their original prefix across publication and restart 
       await w.checked('POST', '/v1/grants', {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: account.accountId },
-        actions: ['gate:realm_thread_tags'],
+        actions: ['gate:realm_discussion_classification'],
         valid: '(,)',
       });
     await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);

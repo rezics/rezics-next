@@ -45,7 +45,7 @@ export function classificationGate(
     pool: deps.pool,
     access: () => deps.access,
     actor,
-    group: 'realm_thread_tags',
+    group: 'realm_discussion_classification',
     clientAction,
     deadline,
     clock: deps.clock,

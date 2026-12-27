@@ -18,7 +18,7 @@ test('Linked discussion Subjects require their exact gate and count only current
     const grant = {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: world.owner.accountId },
-      actions: ['gate:realm_thread_tags'],
+      actions: ['gate:realm_discussion_classification'],
       valid: '(,)',
     };
     expect((await world.call('GET', path)).value.code).toBe('platform_closed');

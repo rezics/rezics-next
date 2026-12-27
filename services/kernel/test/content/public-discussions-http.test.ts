@@ -24,7 +24,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     await w.checked('POST', '/v1/grants', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: w.owner.accountId },
-      actions: ['gate:realm_thread_tags', 'gate:realm_discussion_directory'],
+      actions: ['gate:realm_discussion_classification', 'gate:realm_discussion_directory'],
       valid: '(,)',
     });
     // Even holding the new gate personally cannot simulate a public opening.

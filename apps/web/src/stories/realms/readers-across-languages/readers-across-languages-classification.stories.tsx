@@ -22,7 +22,7 @@ const selectedPath = `${conceptsPath}&subject=${translationConcept.id}`;
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Classification',
   id: 'realms-readers-across-languages-classification',
-  parameters: { layout: 'fullscreen', admitted: ['realm_thread_tags'] },
+  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
   render: () => (
     <PageStory
       visitor="Signed In"

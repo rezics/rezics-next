@@ -13,7 +13,7 @@ test('managed filters combine the Thread question flag with public acceptance of
     const grant = {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: w.owner.accountId },
-      actions: ['gate:realm_thread_tags'],
+      actions: ['gate:realm_discussion_classification'],
       valid: '(,)',
     };
     await w.checked('POST', '/v1/grants', grant);

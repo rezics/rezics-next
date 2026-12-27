@@ -142,7 +142,7 @@ export type { ViewerActionBindings } from './viewer-actions.ts';
 export async function classificationWatchAdmission(accountId: string, pool: Pool, at: Date, deadline: number) {
   return withBoundedReadConnection(pool, deadline, async (client) => {
     await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
-    return readExplicitExposureGrant(client, 'realm_thread_tags', accountId, at.toISOString());
+    return readExplicitExposureGrant(client, 'realm_discussion_classification', accountId, at.toISOString());
   });
 }
 

@@ -290,7 +290,7 @@ async function linkedWindow(
       pool: dependencies.pool,
       access: () => dependencies.access,
       actor,
-      group: 'realm_thread_tags',
+      group: 'realm_discussion_classification',
       clientAction: 'realm:read',
       deadline: context.deadline,
       clock: dependencies.clock,

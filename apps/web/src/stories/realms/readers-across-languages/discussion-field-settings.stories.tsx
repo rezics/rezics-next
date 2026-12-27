@@ -32,7 +32,7 @@ function render(scenario: Parameters<typeof prepareDiscussionFields>[0]) {
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Discussion classification',
   id: 'realms-readers-across-languages-discussion-fields',
-  parameters: { layout: 'fullscreen', admitted: ['realm_thread_tags'] },
+  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
   render: render('current'),
 } satisfies Meta;
 export default meta;

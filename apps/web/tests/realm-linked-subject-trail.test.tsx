@@ -74,7 +74,7 @@ async function mount(initial = selected) {
     if (reader.state !== 'signed-in') throw new Error('Missing test reader');
     const key = viewerExposureQuery(reader.observation).queryKey;
     const grant = (allowed: boolean) =>
-      client.setQueryData(key, { subject, admitted: allowed ? ['realm_thread_tags'] : [] });
+      client.setQueryData(key, { subject, admitted: allowed ? ['realm_discussion_classification'] : [] });
     grant(true);
     return grant;
   }

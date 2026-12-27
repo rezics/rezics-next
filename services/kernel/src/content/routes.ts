@@ -781,7 +781,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'realm.discussion_subjects',
-          'x-exposure': 'gate:realm_thread_tags',
+          'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:read',
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
@@ -810,7 +810,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'realm.discussion_classifications',
-          'x-exposure': 'gate:realm_thread_tags',
+          'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:read',
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
@@ -880,7 +880,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'realm.discussion_fields.set',
-          'x-exposure': 'gate:realm_thread_tags',
+          'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:manage',
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
@@ -919,7 +919,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'realm.discussion_classifications.set',
           description: 'Change filing as the opening author with participation, or with current Realm management.',
-          'x-exposure': 'gate:realm_thread_tags',
+          'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:read',
           'x-private-response': true,
           'x-resource-types': ['community.realm', 'content.thread'],

@@ -74,7 +74,7 @@ function owner(request: Request) {
   return (
     request.headers.has('authorization') &&
     storyAccountId() === realmSettingsOwnerId &&
-    fakeAdmitted.includes('realm_thread_tags')
+    fakeAdmitted.includes('realm_discussion_classification')
   );
 }
 

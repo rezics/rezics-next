@@ -246,7 +246,7 @@ test('one direct choice governs delivery across scope replacement, moves and ret
       w.checked('POST', '/v1/grants', {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id },
-        actions: ['gate:realm_thread_tags'],
+        actions: ['gate:realm_discussion_classification'],
         valid: '(,)',
       });
     await grant(w.owner.accountId);
@@ -353,7 +353,7 @@ test('one direct choice governs delivery across scope replacement, moves and ret
     const revoked = await publish([books]);
     const removed = await w.db.admin.query(
       `DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_kind='identity'
-        AND subject_id=$2 AND subject_role='' AND action='gate:realm_thread_tags'`,
+        AND subject_id=$2 AND subject_role='' AND action='gate:realm_discussion_classification'`,
       [GLOBAL_CONTEXT, reader.accountId],
     );
     expect(removed.rowCount).toBe(1);

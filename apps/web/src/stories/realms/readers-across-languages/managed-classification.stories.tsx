@@ -44,7 +44,7 @@ function render(
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Realm classifications',
   id: 'realms-readers-across-languages-managed',
-  parameters: { layout: 'fullscreen', admitted: ['realm_thread_tags'] },
+  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
   render: render({}),
   play: async (context) => {
     await pageReady(context);
