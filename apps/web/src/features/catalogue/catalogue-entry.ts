@@ -137,6 +137,19 @@ export const catalogueEntries = {
       href: origin ? authoredPublicCorrectionHref(base, origin) : base,
     };
   },
+  relations: (address: SubjectVisit): CatalogueEntry => {
+    const origin = createRelationPublicOrigin(address);
+    const base = `${subject(address)}/relation-edit`;
+    return {
+      group: 'edit',
+      label: m.relation_title({}, options(address.locale)),
+      href: origin
+        ? relationPublicCorrectionHref(base, origin)
+        : address.realm
+          ? `${base}?${new URLSearchParams({ realm: address.realm })}`
+          : base,
+    };
+  },
   facts: (address: Subject & { origin?: FactsPublicOrigin | undefined }): CatalogueEntry => ({
     group: 'edit',
     label: m.facts_title({}, options(address.locale)),
@@ -506,18 +519,9 @@ export function subjectHistoryHref(address: SubjectVisit, currentHref: string | 
 /** Exact current Context and Realm addresses come from the page read, never Source provenance or a grant guess. */
 export function subjectContributionEntries(address: SubjectVisit): CatalogueEntry[] {
   const base = subject(address);
-  const relationOrigin = createRelationPublicOrigin(address);
   const o = options(address.locale);
   const realm: Record<string, string> = address.realm ? { realm: address.realm } : {};
-  const entries: CatalogueEntry[] = [
-    {
-      group: 'edit',
-      label: m.relation_title({}, o),
-      href: relationOrigin
-        ? relationPublicCorrectionHref(`${base}/relation-edit`, relationOrigin)
-        : `${base}/relation-edit${address.realm ? `?${new URLSearchParams({ realm: address.realm })}` : ''}`,
-    },
-  ];
+  const entries: CatalogueEntry[] = [catalogueEntries.relations(address)];
   // The Details proposal reader is Global only. Other selections use their own Context review.
   if (!address.realm && address.context === candidateContext)
     entries.push({ group: 'review', label: m.candidate_entry({}, o), href: `${base}/details#candidate-review` });

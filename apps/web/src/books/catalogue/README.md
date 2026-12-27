@@ -20,7 +20,12 @@ An ordinary first-page Book title search also offers **Find originals by full ti
 The reader can choose it even when a catalogue work has the same name. The
 [separate lookup](../../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
 uses only the full title, its own continuation and anonymous access. It never runs per result.
-Compare the Book IDs before opening a namesake. Closing the dialog keeps the catalogue selection.
+When there are several matches or pages, choose **Preview** on one Book to compare its opening
+without leaving the results. The [preview](../../search/original-openings.ts) checks the selected
+Book and revision against the public opening, then checks that exact listing on the same title
+page again. Readers can still use a direct opening link when a listing disappears. Reading
+always checks the current public introduction. Compare Book IDs when excerpts are identical
+or no visible text is available. Closing the dialog keeps the catalogue selection.
 Scoped queries, tags, length conditions and exact Edition lookups retain their own semantics.
 
 A visitor can open a work directly from the cover, title or author area. Back restores focus to that same

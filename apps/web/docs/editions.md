@@ -63,8 +63,15 @@ subject, edition ID, state and command version before the UI reports a draft or 
 
 Keep the fixed document beside publication controls when both fit. On a phone, a keyboard-accessible shortcut
 moves past the document to the same controls. The selector lists only the original revision's bounded subjects
-using the supplied labels and disables unavailable choices. An edited replacement link cannot create a draft from
-the previous preview while the creator is choosing a different revision. Closing that choice keeps the loaded revision.
+using the supplied labels and disables unavailable choices.
+
+Editing a replacement link blocks creation even after clearing the text or closing either chooser. Keeping the
+preview clears the link and preserves the subject. Reading a replacement clears the previous preview, images and
+subject immediately. If admission fails or the exact reads disagree, the creator can correct the link, retry it or
+read the previous revision afresh. Only the previous address survives for recovery. A successful read requires
+a new subject choice. Show the exact revision beside the selection and use the confirmed metadata's revision on
+the draft receipt and on resume, even when two revisions have the same title and date.
+
 Exactly one selected subject receives a current native point read, with redirects refused, before
 each command. Today's post head never supplies extra subjects. Native source reads retain live Context and ancestor
 authority; the UI constructs no fallback Context or permission formula. The existing Web DocumentBody wrapper renders
@@ -132,10 +139,12 @@ Open **Content → Editions → Edition Publication Page** for the creator route
 story IDs use the `pages-content-editionpublication--` prefix. Earlier reports can still open the shell-free URLs
 with prefix `patterns-content-editionpublication--`. Source, fixtures and guidance live in `src/stories/content/editions/`.
 
-Selection and Uncertain retain their focused interaction cases. ResumedDraft reads a saved wire resource into a new
-controller and confirms publication of that same ID without source reconstruction. ReloadedPublished reads current
-publication without writes; ResumedConflict requires explicit version review; UncertainPublish retries the original
-key and quoted version. Published checks readiness of the localized offer
+On **Creator Editions Page**, RevisionChoice follows two same-title revisions with matching dates from inventory
+through the collapsed chooser, the draft receipt and a return to the saved draft. On **Edition Publication Page**,
+Selection keeps the original after an invalid link. Uncertain retries the original create intent. ResumedDraft reads
+a saved wire resource into a new controller and confirms publication of that same ID without source reconstruction.
+ReloadedPublished reads current publication without writes. ResumedConflict requires explicit version review.
+UncertainPublish retries the original key and quoted version. Published checks readiness of the localized offer
 link for the confirmed native edition and the separate reader link. These stories exercise the real controller and
 wire adapter with constructed closed producer responses. Pages mount `EditionCreateRoute` in the existing AppShell
 with one main. ImagePreviewUnavailable adds an actual declared image reference to the authored snapshot and shows
