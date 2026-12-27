@@ -1,0 +1,193 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../../paraglide/messages.js';
+import type { KnowledgeReadRequest } from '../public-read';
+import { sharedSourceLimit } from '../public-reference';
+import { PassagePreview } from '../passage-preview';
+import { knowledgeActionLink, knowledgeControl } from '../workspace';
+import { checkSource, duplicate, passages, sourceHref, type Source } from './evidence';
+import { ReferenceResults, type Position } from './reference-results';
+
+const limit = 4;
+type Place = { request?: KnowledgeReadRequest | undefined; position: Position };
+const first = { page: 1, query: '' };
+
+function Reading({ source, sources, add }: { source: Source; sources: Source[]; add: () => void }) {
+  const { document, request } = source;
+  if (!document) return null;
+  const block = request.citation?.blockId;
+  const choices = passages(document);
+  const text = block
+    ? choices.find((p) => p.id === block)?.text
+    : choices
+        .slice(0, 3)
+        .map((p) => p.text)
+        .join(' … ');
+  return (
+    <section className="max-w-2xl space-y-2">
+      <h3 className="text-lg font-semibold">
+        <a className={knowledgeActionLink + ' gap-1'} href={sourceHref(request)} rel="noreferrer" target="_blank">
+          <bdi>{document.title}</bdi>
+          <ExternalLink aria-hidden className="size-4 shrink-0" />
+        </a>
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        <time dateTime={document.publishedAt}>{document.publishedAt.slice(0, 10)}</time>
+        {' · '}
+        <bdi dir="ltr" className="font-mono text-xs">
+          {shortenIdentifier(
+            document.revisionId,
+            sources.map((s) => s.request.revisionId ?? ''),
+          )}
+        </bdi>
+        {' · '}
+        <bdi>{block ?? m.knowledge_reference_whole()}</bdi>
+      </p>
+      {text ? <PassagePreview text={text} /> : <p className="text-sm">{m.knowledge_backlinks_empty_preview()}</p>}
+      {duplicate(sources, request) ? (
+        <p className="text-sm">{m.research_duplicate()}</p>
+      ) : sources.length >= sharedSourceLimit ? (
+        <p className="text-sm">{m.research_version_full()}</p>
+      ) : (
+        <Button type="button" className={knowledgeControl} onClick={add}>
+          {m.research_add()}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+// History contains only coordinates. A return replaces the current inspection with
+// a new anonymous read of the saved pin, never a previous document or edge label.
+export function ReferenceTrail({
+  sources,
+  refresh,
+  close,
+}: {
+  sources: Source[];
+  refresh: () => Promise<void>;
+  close: (request?: KnowledgeReadRequest) => void;
+}) {
+  const [history, setHistory] = useState<Place[]>([]);
+  const [position, setPosition] = useState<Position>(first);
+  const [current, setCurrent] = useState<Source | null>(null);
+  const [pending, setPending] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const focus = useRef<string | null | undefined>(null);
+  const visit = useRef(0);
+  const displayed = useMemo(() => (current ? [current] : sources), [current, sources]);
+  useLayoutEffect(
+    () => () => {
+      visit.current++;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!panel.current || pending || focus.current === undefined) return;
+    const control = Array.from(panel.current.querySelectorAll<HTMLElement>('[data-trace]')).find(
+      (item) => item.dataset.trace === focus.current,
+    );
+    const target = control ?? panel.current;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: control ? 'center' : 'start' });
+    focus.current = undefined;
+  });
+  async function show(previous: Place[], place: Place) {
+    const id = ++visit.current;
+    setPending(true);
+    setCurrent(null);
+    setHistory(previous);
+    setPosition(place.position);
+    const result = place.request ? await checkSource({ request: place.request, comment: '' }) : null;
+    if (!place.request) await refresh();
+    if (visit.current !== id) return;
+    setCurrent(result);
+    focus.current = place.position.focus ?? null;
+    setPending(false);
+  }
+  function back() {
+    if (pending) return;
+    const parent = history.at(-1);
+    if (parent) void show(history.slice(0, -1), parent);
+    else close();
+  }
+  return (
+    <section
+      ref={panel}
+      tabIndex={-1}
+      className="scroll-mt-20 space-y-5 outline-none"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof HTMLInputElement)) {
+          event.preventDefault();
+          back();
+        }
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">{m.research_trace_title()}</h2>
+        <Button className={knowledgeControl} variant="outline" onClick={() => close()}>
+          {m.research_trace_return()}
+        </Button>
+      </div>
+      {history.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button className={knowledgeControl} variant="ghost" disabled={pending} onClick={back}>
+            <ArrowLeft aria-hidden /> {m.research_trace_back()}
+          </Button>
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {history.length} / {limit}
+          </span>
+        </div>
+      )}
+      {pending ? (
+        <p role="status">{m.knowledge_reference_loading()}</p>
+      ) : current?.failure ? (
+        <div className="space-y-3">
+          <p role="alert">
+            {current.failure === 'missing' ? m.research_missing() : m.knowledge_reference_pasteUnavailable()}
+          </p>
+          {current.failure === 'interrupted' && (
+            <Button
+              className={knowledgeControl}
+              onClick={() => void show(history, { request: current.request, position })}
+            >
+              {m.knowledge_retry()}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          {current ? (
+            <Reading source={current} sources={sources} add={() => close(current.request)} />
+          ) : (
+            <div className="max-w-2xl space-y-2 text-sm">
+              <p>{m.research_trace_hint()}</p>
+              {sources.some((source) => source.failure) && <p role="alert">{m.research_incomplete()}</p>}
+            </div>
+          )}
+          {history.length === limit ? (
+            <p>{m.research_trace_limit()}</p>
+          ) : (
+            <ReferenceResults
+              sources={displayed}
+              position={position}
+              move={(next) => {
+                if (next.page !== position.page && next.query === position.query) focus.current = null;
+                setPosition(next);
+              }}
+              follow={({ key, request }) => {
+                if (!request) return;
+                void show([...history, { request: current?.request, position: { ...position, focus: key } }], {
+                  request,
+                  position: first,
+                });
+              }}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
