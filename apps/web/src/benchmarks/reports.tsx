@@ -87,10 +87,6 @@ function reportSubjects(report: BenchmarkReport) {
   return [report.subjectId, ...report.results.map((result) => result.releaseId)];
 }
 
-function useReportLabels(reports: BenchmarkReport[], selected?: string) {
-  return useSubjectLabels([...new Set([...(selected ? [selected] : []), ...reports.flatMap(reportSubjects)])]);
-}
-
 function ReportText({ value }: { value: string }) {
   const text = (
     <p className={help}>
@@ -177,8 +173,10 @@ export function ReportDirectory({
   const unavailable = !!first && !selectedReport && !pinned.isPending;
   const candidates = reports.filter((report) => report.id !== first);
   const visible = selectedReport && !selectedHere ? [selectedReport, ...reports] : reports;
-  const labels = useReportLabels(visible, scope);
-  const identity = reportIdentity(visible.flatMap(reportSubjects), labels);
+  // A release filter shows just one model. Other rows must not introduce name collisions here.
+  const subjects = query.releaseId ? visible.map((report) => report.subjectId) : visible.flatMap(reportSubjects);
+  const ids = [...new Set(scope ? [scope, ...subjects] : subjects)];
+  const identity = reportIdentity(ids, useSubjectLabels(ids));
   function scores(report: BenchmarkReport, compact = false) {
     const results = query.releaseId ? report.results.filter((r) => r.releaseId === query.releaseId) : report.results;
     const list = (
@@ -412,7 +410,7 @@ function Finding({
         {m.benchmark_not_reported()}
       </>
     );
-  if (item.delta === undefined) return m.benchmark_report_unresolved();
+  if (item.delta === undefined) return m.research_unclear();
   return (
     <>
       <span className={help}>B − A</span>
@@ -464,6 +462,11 @@ function ReportComparison({
   const reports = [first, second];
   const references = reportReferences(reports);
   const findings = compatible && comparison.rows.some((item) => item.first !== null && item.second !== null);
+  const unresolved =
+    findings &&
+    comparison.rows.some(
+      (item) => item.first !== null && item.second !== null && item.delta === undefined && !item.repeated,
+    );
   const side = (index: number) => (index === 0 ? 'A' : 'B');
   const columnName = (report: BenchmarkReport, index: number) => (
     <>
@@ -498,7 +501,11 @@ function ReportComparison({
       {compatible && !findings && comparison.betweenReleases === undefined && (
         <p className={help}>{m.benchmark_report_no_overlap()}</p>
       )}
-      {comparison.sameSource && <p className={help}>{m.benchmark_same_source()}</p>}
+      {comparison.sameSource && (
+        <p className={help}>
+          {m.benchmark_same_source()} {unresolved && m.benchmark_report_unresolved()}
+        </p>
+      )}
       {comparison.betweenReleases !== undefined && (
         <p>
           {m.benchmark_between_releases()} · B − A {difference(comparison.betweenReleases, first.unit)}
@@ -617,9 +624,10 @@ export function ReportDetail({
   locked: boolean;
 }) {
   const router = useRouter();
-  const labels = useReportLabels(reports);
+  const ids = [...new Set(reports.flatMap(reportSubjects))];
+  const labels = useSubjectLabels(ids);
   const first = reports[0]!;
-  const identity = reportIdentity(reports.flatMap(reportSubjects), labels);
+  const identity = reportIdentity(ids, labels);
   if (comparison)
     return (
       <ReportComparison
@@ -660,7 +668,10 @@ export function ReportDetail({
       {selected && (
         <section aria-label={m.conversation_release()} className="grid min-w-0 border-y">
           {observation(selected)}
-          <a className={link + ' justify-self-start'} href={href({ view: 'reports', releaseId: selected.releaseId })}>
+          <a
+            className={link + ' justify-self-start underline decoration-muted-foreground/50'}
+            href={href({ view: 'reports', releaseId: selected.releaseId })}
+          >
             {m.benchmark_report_release_reports()}
           </a>
         </section>
