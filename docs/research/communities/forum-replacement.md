@@ -1,5 +1,7 @@
 # Can one Realm replace Discourse for public feedback?
 
+[Current contract](../../products/community/realms.md#keep-track-of-feedback)
+
 **Use a Realm when one community shares a reading boundary.** The same design works for
 an open feedback forum, a private reading club or a question board. A reader can find a
 workaround in a reply, an author can accept it, and a manager can still leave the product
@@ -51,6 +53,11 @@ returning from the result must still qualify for both the list and the Post.
 
 ### File and verify
 
+A reader looking for a printing error can [start a question from an empty selection](../product-visits/realmquestion.md).
+Keep the explicitly chosen edition and Realm. An empty intermediate page still
+has somewhere to look. A search phrase describes what the reader tried to find
+and should stay out of the new post.
+
 An authorized participant can publish from a [posting form](../../../services/kernel/src/content/realm-discussions-contract.md#file-and-change-a-discussion)
 without private directory access. A question requires a primary Subject. An ordinary
 discussion can omit it. A [filing delegate](../../realm-classification.md#give-someone-a-filing-role)
@@ -65,6 +72,13 @@ and [list and search filters](https://github.com/discourse/discourse/blob/0251c0
 REZICS [configures eligibility per publication place](../../../services/kernel/src/content/reviews-contract.md#accepted-answers).
 One Realm can accept answers on questions, another on any discussion, and Global can
 leave answers off. A Realm needs no fields to use this feature.
+
+Try two hardbacks with the same title. Follow the [accepted reply](../product-visits/editionanswer.md)
+from one printing. Its permalink identifies the reply revision even if the
+chosen answer changes. The original printing can help the same reader
+[choose an edition to correct](../product-visits/correctionchoice.md). Check the
+ISBN or publication date before opening the editor. An accepted explanation
+alone cannot update either catalogue record.
 
 Order by activity to find an old report with a new visible reply. Distinguish **no visible
 replies**, **replies without a visible answer** and an **accepted answer**. Choosing questions
