@@ -328,6 +328,7 @@ export function communityThreadPage(
   place = GLOBAL,
   entry?: unknown,
   realmTitle = 'Selected Realm',
+  visibility: 'public' | 'protected' = 'public',
 ) {
   const context = {
     subject: {
@@ -343,6 +344,7 @@ export function communityThreadPage(
             id: place,
             title: realmTitle,
             headRevisionId: id('97'),
+            visibility,
           },
     kind,
   };
@@ -395,11 +397,12 @@ function communityRows<T extends NativeCommunityThread>(
   subject: { id: string; label: string },
   threads: readonly T[],
   kind: string,
-  dedicated?: { id: string; title: string },
+  dedicated?: { id: string; title: string; visibility: 'public' | 'protected' },
 ) {
   return threads.flatMap((thread) => {
     const direct = thread.subjectIds.includes(subject.id);
-    const realm = !thread.question && thread.placeId === dedicated?.id;
+    const place = thread.placeId === dedicated?.id ? dedicated : undefined;
+    const realm = !thread.question && !!place;
     const rowKind = thread.question ? 'question' : thread.kind;
     if ((!direct && !realm) || (kind !== 'all' && rowKind !== kind)) return [];
     const { replies, acceptedAnswer } = discussionEvidence(thread, request);
@@ -415,8 +418,16 @@ function communityRows<T extends NativeCommunityThread>(
         kind: rowKind,
         source: realm ? (direct ? 'both' : 'realm') : 'direct',
         thread,
-        context: communityThreadPage(thread.kind, subject, [], null, thread.placeId, undefined, dedicated?.title)
-          .context,
+        context: communityThreadPage(
+          thread.kind,
+          subject,
+          [],
+          null,
+          thread.placeId,
+          undefined,
+          place?.title,
+          place?.visibility,
+        ).context,
         publishedAt: thread.createdAt,
         ...(thread.kind === 'discussion' ? { activity } : {}),
       },
@@ -428,7 +439,7 @@ export function communityFeedRecording(
   request: Request,
   subject: { id: string; label: string },
   threads: readonly NativeCommunityThread[],
-  dedicated?: { id: string; title: string },
+  dedicated?: { id: string; title: string; visibility: 'public' | 'protected' },
 ) {
   const search = new URL(request.url).searchParams;
   const kind = search.get('kind') ?? 'all';

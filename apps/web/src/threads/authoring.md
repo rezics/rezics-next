@@ -51,6 +51,11 @@ the beginning and keeps the original filters. It scans by publication and restor
 sort on return. A linked Subject directory uses its explicit Subject. A standard Board visit keeps its discussion filters. Starting on a Subject page searches
 the chosen publication place. A result there can belong to another Subject.
 
+For a question opened from a Realm selection, the Subject thread read supplies the Realm's current
+visibility. Only a confirmed public Realm can use the public directory when the writer lacks private
+directory admission. A protected Realm requires its own directory admission. A search refusal keeps
+the draft and never widens the search.
+
 Continue through sparse windows. A failed or incomplete read cannot establish that the question
 is new. For a title match, **Open thread** shows the current discussion in a new tab with the
 original list return. The title may have changed since the search. Matches in an opening body
@@ -60,9 +65,10 @@ opening body both match, the result shows the body excerpt.
 The editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
 Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
 
-An unfiltered public Board also offers a local comparison of the title and selected Subjects.
+Global and confirmed public Realms also offer a local comparison on unfiltered Boards.
 The [sample read](new-thread-related-read.ts) verifies the signed-in author before requesting up
-to twenty public openings by most recent visible activity and five pins. Only the place ID enters the GET address. A changed
+to twenty public openings by most recent visible activity and five pins. It confirms the Realm is still public with the
+same reader before returning suggestions. Only the place ID enters the GET address. A changed
 or missing session stops the read. The browser ranks up to four suggestions without sending draft
 text or selected Subjects. The sample cannot rule out duplicates.
 

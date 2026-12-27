@@ -25,7 +25,7 @@ const ownerA = { state: 'signed-in' as const, subject: id(40), csrfToken: 'brows
 const ownerB = { state: 'signed-in' as const, subject: id(41), csrfToken: 'browser-csrf-b' };
 const vote = { questionId: '00000000-0000-7000-8000-000000000001', units: 14, revision: 8 };
 
-type PublicationSubject = { kind: 'discussion' | 'review'; id: string; label: string; type?: string };
+type PublicationSubject = { kind: 'discussion' | 'review' | 'question'; id: string; label: string; type?: string };
 type Entry = {
   key: string;
   page: Awaited<ReturnType<typeof preparePage>>['page'];
@@ -46,8 +46,14 @@ function realmHome(placeId: string, title: string) {
   };
 }
 
-function subjectWindow(placeId: string, title: string, subject: PublicationSubject) {
-  const { kind, id: subjectId, label } = subject;
+function subjectWindow(
+  placeId: string,
+  title: string,
+  subject: PublicationSubject,
+  visibility: 'public' | 'protected' = 'public',
+) {
+  const { id: subjectId, label } = subject;
+  const kind = subject.kind === 'question' ? 'discussion' : subject.kind;
   const global = placeId === PAGE_GLOBAL_CONTEXT;
   return {
     threads: [],
@@ -59,7 +65,9 @@ function subjectWindow(placeId: string, title: string, subject: PublicationSubje
         label: { value: label, language: 'en' },
         source: { partition: 0, epoch: 1, position: '1' },
       },
-      place: global ? { kind: 'global', id: placeId } : { kind: 'realm', id: placeId, title, headRevisionId: id(701) },
+      place: global
+        ? { kind: 'global', id: placeId }
+        : { kind: 'realm', id: placeId, title, headRevisionId: id(701), visibility },
       kind,
     },
     entry: {
@@ -102,7 +110,12 @@ function preparedSession(subject: string) {
 
 async function preparePage(
   queryClient: import('@tanstack/react-query').QueryClient,
-  { placeId, subject, preparedSubject }: { placeId: string; subject?: PublicationSubject; preparedSubject: string },
+  {
+    placeId,
+    subject,
+    preparedSubject,
+    visibility,
+  }: { placeId: string; subject?: PublicationSubject; preparedSubject: string; visibility?: 'public' | 'protected' },
 ) {
   const [{ loadAdmittedThreadComposer }, { loadDiscussionPublicationPage, loadSubjectPublicationPage }] =
     await Promise.all([import('../src/threads/new-thread-composition'), import('../src/threads/new-thread-read')]);
@@ -127,8 +140,9 @@ async function preparePage(
       expect(request.headers.get('authorization')).toBe(`Bearer server-access-${preparedSubject}`);
       if (subject) {
         expect(url.pathname).toBe(`/v1/subjects/${subject.id}/threads`);
-        expect(Object.fromEntries(url.searchParams)).toEqual({ place: placeId, kind: subject.kind, limit: '1' });
-        return Response.json(subjectWindow(placeId, title, subject));
+        const kind = subject.kind === 'question' ? 'discussion' : subject.kind;
+        expect(Object.fromEntries(url.searchParams)).toEqual({ place: placeId, kind, limit: '1' });
+        return Response.json(subjectWindow(placeId, title, subject, visibility));
       }
       expect(url.pathname).toBe(`/v1/realms/${placeId}/home`);
       return Response.json(realmHome(placeId, title));
@@ -368,13 +382,18 @@ test('the local comparison reads public openings as the writer and keeps the uns
   start.setStoryRequestContext({ visitor: 'Signed In', accountId: ownerA.subject, url: '/en/compose' });
   const release = start.prepareStoryServerRequests();
   const requests: { request: Request; credentials: RequestCredentials | undefined }[] = [];
+  let visibility: 'public' | 'protected' = 'public';
   const kernelRead = spyOn(kernel, 'kernelClient').mockImplementation((_locale, authorization) =>
     createKernelClient('https://kernel.test', {
       headers: authorization ? { authorization } : {},
       fetch: (async (input, init) => {
         const request = new Request(input, init);
-        if (new URL(request.url).pathname !== `/v1/publication-places/${placeId}/threads`)
-          return new Response(null, { status: 404 });
+        const { pathname } = new URL(request.url);
+        if (pathname === `/v1/realms/${placeId}`) {
+          expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+          return Response.json({ realm: { realmId: placeId, state: 'active', visibility } });
+        }
+        if (pathname !== `/v1/publication-places/${placeId}/threads`) return new Response(null, { status: 404 });
         // Bun's Request constructor reports include even when fetch receives omit.
         requests.push({ request, credentials: init?.credentials });
         return Response.json(page);
@@ -401,7 +420,7 @@ test('the local comparison reads public openings as the writer and keeps the uns
     expect(request.method).toBe('GET');
     expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
       kind: 'discussion',
-      sort: 'active',
+      sort: 'recent',
       limit: '20',
     });
     expect(request.headers.has('cookie')).toBe(false);
@@ -430,13 +449,21 @@ test('the local comparison reads public openings as the writer and keeps the uns
     expect(browser.window.document.activeElement).toBe(browser.title());
     expect(links()).toHaveLength(0);
 
+    // The writer still sees the openings after the Realm becomes protected.
+    visibility = 'protected';
+    await act(async () => button(m.thread_related_check())!.click());
+    await browser.settle(() => !!button(m.board_directory_retry()));
+    expect(links()).toHaveLength(0);
+    expect(requests).toHaveLength(2);
+    await act(async () => button(m.thread_related_continue())!.click());
+
     // The cookie now identifies someone else, before the browser has observed the switch.
     const replacement = preparedSession(ownerB.subject);
     Object.assign(serverEnv, replacement.env);
     await act(async () => button(m.thread_related_check())!.click());
     await browser.settle(() => !!button(m.board_directory_retry()));
     expect(replacement.reads()).toBe(1);
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(2);
     expect(links()).toHaveLength(0);
     expect(browser.writes).toHaveLength(0);
     expect(browser.navigation).toHaveLength(0);
@@ -1098,13 +1125,14 @@ test('a required Realm assignment gates a direct publication and stays frozen th
 test('a protected Realm enforces a new requirement and drops old choices on access loss without losing the Subject or prose', async () => {
   const client = await queryClientWith(ownerA);
   const subject = { kind: 'discussion' as const, id: id(30), label: 'Faye Valentine' };
-  const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
-  const browser = await mountCompositions(client, [
-    {
-      key: 'new-field',
-      page: { ...page, destination: { ...page.destination, visibility: 'protected' } },
-    },
-  ]);
+  const { page } = await preparePage(client, {
+    placeId: realmWithForm,
+    subject,
+    preparedSubject: ownerA.subject,
+    visibility: 'protected',
+  });
+  expect(page.destination.visibility).toBe('protected');
+  const browser = await mountCompositions(client, [{ key: 'new-field', page }]);
   const { m } = await import('../src/paraglide/messages.js');
   const confirm = () =>
     Array.from(browser.host.querySelectorAll('label')).find((label) => label.textContent?.trim() === m.rfc_confirm());
@@ -1113,6 +1141,7 @@ test('a protected Realm enforces a new requirement and drops old choices on acce
   try {
     await browser.render();
     await browser.fill('Parallel editions', 'An opening about two translations.');
+    expect(browser.host.textContent).not.toContain(m.thread_related_check());
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     const first = browser.writes[0]!;
@@ -1277,6 +1306,38 @@ async function mountModelFilter() {
   }
   return { browser, link, draft, directory, ready, model, returnTo, dispose, m };
 }
+
+test('a public Realm question keeps the selection for a writer with only public directory access', async () => {
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { publicDiscussionExposureKey } = await import('../src/kernel/exposure');
+  const { m } = await import('../src/paraglide/messages.js');
+  const client = await queryClientWith(ownerA);
+  const readers = viewerExposureLifetime(client);
+  const stop = readers.subscribe(() => {});
+  const viewer = readers.getSnapshot();
+  if (viewer.state !== 'signed-in') throw new Error('Missing writer');
+  const exposure = { state: 'ready', admitted: ['realm_discussion_directory'] };
+  client.setQueryData(publicDiscussionExposureKey, exposure);
+  client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, { ...exposure, subject: ownerA.subject });
+  const subject = { id: id(115), kind: 'question' as const, label: 'Translation model' };
+  const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
+  const returnTo = `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${subject.id}&replyStatus=unaccepted&query=translation`;
+  const browser = await mountCompositions(client, [{ key: 'question', page, returnTo }]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.host.textContent?.includes(m.selection_search_answers()));
+    expect(browser.host.textContent).not.toContain(m.thread_related_check());
+    await act(async () => {
+      client.setQueryData(publicDiscussionExposureKey, { state: 'ready', admitted: [] });
+    });
+    await browser.settle(() => !browser.host.textContent?.includes(m.selection_search_answers()));
+    expect(browser.host.textContent).not.toContain(m.selection_search_place());
+  } finally {
+    await browser.dispose();
+    stop();
+    client.clear();
+  }
+}, 15_000);
 
 test('a writer can inspect a current title or an exact reply without changing the draft', async () => {
   const transport = await import('../src/community/realm-community/managed-reply-search');

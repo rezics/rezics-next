@@ -83,7 +83,13 @@ const categorySubjectPage: FakeRoute['story'] = async ({ request }) => {
           context: {
             ...page.context,
             subject: { ...page.context.subject, label },
-            place: { kind: 'realm', id: realm.realmId, title: realm.title, headRevisionId: realm.headRevisionId },
+            place: {
+              kind: 'realm',
+              id: realm.realmId,
+              title: realm.title,
+              headRevisionId: realm.headRevisionId,
+              visibility: realm.visibility,
+            },
           },
         },
       };

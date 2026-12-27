@@ -259,9 +259,10 @@ The response retains `threads` and `next` and adds required `context: {subject, 
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
 `prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
-as a decimal string. Realm identity uses the ordinary `readRealm` result: its exact id, current title
-and head revision. Only the exact Global Context id produces `place.kind: global`. Missing and concealed Realms
-both return 404, including on an empty index; they never produce a Global page.
+as a decimal string. The ordinary `readRealm` observation supplies the exact Realm id, current title,
+head revision and `public` or `protected` visibility. The Subject thread context, current posting
+observations and mixed feed use the same place shape. Only the exact Global Context id produces
+`place.kind: global`. Missing and concealed Realms both return 404, including on an empty index.
 
 Retain requested Subject/place keys, conceal redirected Subject identities, and fail the page when
 a required current context observation changes; context conveys no creation or command authority.

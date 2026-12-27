@@ -67,7 +67,7 @@ function discussionRegion(paged: boolean): Extract<CommunityRegion, { state: 're
     context: {
       subjectId,
       subjectLabel: 'Subject',
-      place: { kind: 'realm', id: realmId, title: 'Realm', headRevisionId: boardId },
+      place: { kind: 'realm', id: realmId, title: 'Realm', headRevisionId: boardId, visibility: 'public' },
     },
     reactionsAsOf: null,
     request: {

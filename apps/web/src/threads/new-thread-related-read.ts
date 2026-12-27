@@ -1,4 +1,5 @@
 import type { PublicationThreadsResponse } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -94,13 +95,26 @@ export const readRelatedDiscussions = createServerFn({ method: 'GET' })
           const authorization = viewerCredential(request);
           if (!authorization || sessionSubject(request) !== writer) return null;
           signal.throwIfAborted();
-          const result = await kernelClient(undefined, authorization)
-            ['publication-places']({ placeId })
-            .threads.get({
-              query: { kind: 'discussion', sort: boardRequestSort('active'), limit },
-              fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
-            });
+          const client = kernelClient(undefined, authorization);
+          const fetch = { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' } as const;
+          const result = await client['publication-places']({ placeId }).threads.get({
+            query: { kind: 'discussion', sort: boardRequestSort('active'), limit },
+            fetch,
+          });
           if (result.error || result.status !== 200 || !result.data) return null;
+          // The author may still be a member after a Realm stops being public.
+          if (placeId !== PAGE_GLOBAL_CONTEXT) {
+            const current = await client.realms({ realmId: placeId }).get({ fetch });
+            const realm = current.data?.realm;
+            if (
+              current.error ||
+              current.status !== 200 ||
+              realm?.realmId !== placeId ||
+              realm.state !== 'active' ||
+              realm.visibility !== 'public'
+            )
+              return null;
+          }
           return publicOpenings(result.data, placeId);
         },
         request.signal,

@@ -20,7 +20,11 @@ import { searchSourceInput, type SearchSourceInput } from './selection-search-st
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import { prepareSubjectThreadEntry } from './subject-entry.ts';
 import { projectSubjectThreadCards, type SubjectThreadCardEntry } from './subject-threads-cards.ts';
-import { prepareSubjectThreadContext, type SubjectThreadContext } from './subject-threads-context.ts';
+import {
+  prepareSubjectThreadContext,
+  subjectThreadPlace,
+  type SubjectThreadContext,
+} from './subject-threads-context.ts';
 import { selectSubjectThreadConversationActivity } from './subject-threads-conversation-activity.ts';
 import type { SubjectThreadDependencies } from './subject-threads.ts';
 
@@ -148,15 +152,10 @@ async function readPlace(
   placeId: string,
   context: ReadContext,
 ): Promise<SubjectThreadContext['place']> {
-  if (placeId === GLOBAL_CONTEXT) return { kind: 'global', id: placeId };
+  if (placeId === GLOBAL_CONTEXT) return subjectThreadPlace(null);
   const realm = await readRealm(dependencies, context.actor, placeId, { deadline: context.deadline });
   if (!realm) throw new ProblemError('dependency_unavailable');
-  return {
-    kind: 'realm',
-    id: realm.realmId,
-    title: realm.title,
-    headRevisionId: realm.headRevisionId,
-  };
+  return subjectThreadPlace(realm);
 }
 
 function newestFirst(left: Candidate, right: Candidate): number {

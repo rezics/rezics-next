@@ -221,7 +221,7 @@ test('native Subject lists preserve readable Realm identity and withhold changed
     expect(listed.response.status, listed.text).toBe(200);
     expect(listed.value?.context).toMatchObject({
       subject: { id: world.conceptId, label: { language: 'en', value: expect.stringContaining('concept') } },
-      place: { kind: 'realm', id: realmId, title: expect.stringContaining('public') },
+      place: { kind: 'realm', id: realmId, title: expect.stringContaining('public'), visibility: 'public' },
       kind: 'discussion',
     });
     const slow = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
@@ -248,7 +248,11 @@ test('native Subject lists preserve readable Realm identity and withhold changed
     expect(denied.value).not.toHaveProperty('threads');
     const owner = await world.call('GET', protectedPath, { bearer: world.author.bearer });
     expect(owner.response.status, owner.text).toBe(200);
-    expect(owner.value?.context.place).toMatchObject({ kind: 'realm', id: protectedTarget.realmId });
+    expect(owner.value?.context.place).toMatchObject({
+      kind: 'realm',
+      id: protectedTarget.realmId,
+      visibility: 'protected',
+    });
 
     const beforeHide = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'review', context);
     await pool.query(
