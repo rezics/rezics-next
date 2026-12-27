@@ -102,6 +102,7 @@ function SubjectPublicationComposer() {
       returnTo={returnHref}
       presetSubject={subject.id}
       presetSubjectTitle={label}
+      presetSubjectType={subject.type}
       existingReview={existingReview}
       {...(subject.artwork ? { reviewArtwork: subject.artwork } : {})}
     />

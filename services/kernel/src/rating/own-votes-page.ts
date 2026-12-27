@@ -44,7 +44,7 @@ import {
   VOTE_SCOPE,
   VoteInvalidError,
 } from './votes.ts';
-import { ratingTargetGrain } from './question-target.ts';
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import selectAudiencePage from './own-votes-audience-page.sql';
 import selectPage from './own-votes-page.sql';
 import selectCurrent from './own-votes-current.sql';

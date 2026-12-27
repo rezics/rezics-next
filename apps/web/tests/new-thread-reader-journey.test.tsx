@@ -23,7 +23,7 @@ const ownerA = { state: 'signed-in' as const, subject: id(40), csrfToken: 'brows
 const ownerB = { state: 'signed-in' as const, subject: id(41), csrfToken: 'browser-csrf-b' };
 const vote = { questionId: '00000000-0000-7000-8000-000000000001', units: 14, revision: 8 };
 
-type PublicationSubject = { kind: 'discussion' | 'review'; id: string; label: string };
+type PublicationSubject = { kind: 'discussion' | 'review'; id: string; label: string; type?: string };
 type Entry = {
   key: string;
   page: Awaited<ReturnType<typeof preparePage>>['page'];
@@ -116,7 +116,11 @@ async function preparePage(
         return Response.json({ threads: [], next: null });
       }
       if (subject?.kind === 'review' && url.pathname === `/v1/subjects/${subject.id}`) {
-        return new Response(null, { status: 404 });
+        if (!subject.type) return new Response(null, { status: 404 });
+        return Response.json({
+          subject: { id: subject.id, type: subject.type, labels: { en: subject.label } },
+          summary: { id: subject.id, type: subject.type, types: [subject.type, 'schema:CreativeWork'] },
+        });
       }
       expect(request.headers.get('authorization')).toBe(`Bearer server-access-${preparedSubject}`);
       if (subject) {
@@ -234,7 +238,11 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
             idempotencyKey={page.idempotencyKey}
             readerAdmission={page.readerAdmission}
             {...('subject' in page
-              ? { presetSubject: page.subject.id, presetSubjectTitle: page.subject.label ?? 'Untitled' }
+              ? {
+                  presetSubject: page.subject.id,
+                  presetSubjectType: page.subject.type,
+                  presetSubjectTitle: page.subject.label ?? 'Untitled',
+                }
               : {})}
             {...(returnTo ? { returnTo } : {})}
           />
@@ -543,6 +551,8 @@ test.each(['discussion', 'review'] as const)(
           await Promise.resolve();
         });
         await browser.settle(() => browser.host.querySelector('[role="checkbox"]') !== null);
+        // The optional public Subject read failed. The authorized citation stays available without an editor.
+        expect(browser.host.querySelector('[data-slot="personal-rating-trigger"]')).toBeNull();
         await act(async () => browser.user.click(browser.host.querySelector('[role="checkbox"]') as HTMLElement));
       }
       await browser.fill(`A ${kind} thread`, 'This draft belongs to the original observed reader.');
@@ -590,6 +600,33 @@ test.each(['discussion', 'review'] as const)(
       expect(destination.searchParams.get('subjectReturn')).toBe(returnTo);
       expect(browser.window.document.cookie).toContain(`rezics_draft_key=${id(50)}.${write.data.idempotencyKey}`);
       expect(browser.writes).toHaveLength(1);
+    } finally {
+      await browser.dispose();
+      client.clear();
+    }
+  },
+);
+
+test.each(['schema:Book', 'schema:BookSeries'])(
+  'a review of %s keeps the writer and offers a new standard score only on a work',
+  async (type) => {
+    const client = await queryClientWith(ownerA);
+    const { page } = await preparePage(client, {
+      placeId: PAGE_GLOBAL_CONTEXT,
+      subject: { id: id(30), label: 'The Lantern Fleet', kind: 'review', type },
+      preparedSubject: ownerA.subject,
+    });
+    const browser = await mountCompositions(client, [{ key: type, page }]);
+    try {
+      await browser.render();
+      await browser.settle(() => !!browser.editor() && browser.voteReads.length === 1);
+      await act(async () => {
+        browser.voteReads[0]!.work.resolve(vote);
+        await Promise.resolve();
+      });
+      await browser.settle(() => browser.host.querySelector('[role="checkbox"]') !== null);
+      expect(!!browser.host.querySelector('[data-slot="personal-rating-trigger"]')).toBe(type === 'schema:Book');
+      expect(browser.editor()).not.toBeNull();
     } finally {
       await browser.dispose();
       client.clear();

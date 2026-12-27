@@ -40,6 +40,7 @@ export const PersonalQuestionPage = t.Object(
           ...text,
           lifecycle: RatingQuestionLifecycleSchema,
           grain: t.Literal('work'),
+          targetChanged: t.Boolean(),
           scale: t.Object({ min: t.Literal(0), max: t.Literal(10), displayStep: t.Literal(1) }, closed),
           answer: t.Union([t.Object({ units, revision }, closed), t.Null()]),
         },

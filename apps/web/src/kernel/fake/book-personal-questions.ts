@@ -1,6 +1,7 @@
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
-import { book, bookId } from '../fixtures/book-showcase';
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
+import { book, bookId, bookSubjectMap } from '../fixtures/book-showcase';
 
 export function bookPersonalQuestions() {
   const id = bookId(9740);
@@ -32,6 +33,8 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
         const targetId = query.get('targetId')!;
         const id = query.get('questionId');
         const { questions, answers } = current();
+        const targetChanged = ratingTargetGrain(bookSubjectMap.get(targetId)?.type) !== 'work';
+        if (targetChanged && (!id || !answers.has(id + targetId))) return missing;
         const state = query.get('state') ?? 'active';
         const page = questions.filter((q) => (id ? q.id === id : q.lifecycle.state === state));
         if (id && !page.length) return missing;
@@ -42,6 +45,7 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
           questions: page.map((q) => ({
             ...q,
             grain: 'work',
+            targetChanged,
             scale: { min: 0, max: 10, displayStep: 1 },
             answer: answers.get(q.id + targetId) ?? null,
           })),
@@ -102,7 +106,10 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
           units: number | null;
           expectedRevision: number | null;
         };
+        if (units !== null && ratingTargetGrain(bookSubjectMap.get(match![2]!)?.type) !== 'work')
+          return { status: 400, code: 'invalid_request' };
         if (
+          (units === null && expectedRevision === null) ||
           question.lifecycle.revision !== expectedLifecycleRevision ||
           (question.lifecycle.state === 'retired' && units !== null) ||
           (answers.get(pair)?.revision ?? null) !== expectedRevision

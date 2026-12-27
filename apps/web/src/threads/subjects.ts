@@ -9,6 +9,8 @@ export const THREAD_SUBJECT_LIMIT = 4;
 /** What a thread page needs to draw one attached subject: its title in every language and its cover summary. */
 export type ThreadSubject = {
   id: string;
+  /** Only a direct Subject read supplies the exact type. Cover ancestry cannot establish a rating grain. */
+  type?: string;
   types: string[];
   /** The kernel's chosen label, when the read carries a summary. */
   label: string | null;
@@ -33,6 +35,7 @@ export async function readThreadSubjects(
         const { subject, summary } = read;
         return {
           id: subject.id,
+          type: subject.type,
           types: summary?.types.length ? summary.types : [subject.type],
           label: summary?.label?.value ?? null,
           labels: subject.labels,

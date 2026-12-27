@@ -112,8 +112,10 @@ on arrival, show any browser preview before the fields, and wait for Restore. Ke
 return address across the change.
 
 [ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
-[editor](../stories/book/works/review-composer.stories.tsx). The personal rating dialog uses the work
-question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
+[editor](../stories/book/works/review-composer.stories.tsx). Offer the editor only when the existing
+Subject read identifies an exact [work target](../../../../services/kernel/src/rating/docs/votes.md#target-types).
+A missing type or a different grain leaves the review writer and independently admitted citations available.
+The rating dialog uses the standard work question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
 Only **Show in review** includes the confirmed answer and its revision. Before selection, a screen reader
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.

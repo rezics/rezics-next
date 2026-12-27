@@ -115,9 +115,11 @@ export async function resolvePersonalQuestions(
           },
           options,
         );
-        if (result.status === 200 && result.data?.revision === (action.expectedRevision ?? 0) + 1)
-          selected = action.questionId;
-        else return failure(result.status);
+        // A formerly valid work may have changed type. Read its exact slot before offering another edit.
+        if (result.status === 400) return { kind: 'conflict' };
+        if (result.status !== 200 || result.data?.revision !== (action.expectedRevision ?? 0) + 1)
+          return failure(result.status);
+        selected = action.questionId;
       }
     } catch {
       return { kind: 'uncertain' };
@@ -152,6 +154,7 @@ export async function resolvePersonalQuestions(
           text(q.label, 200) &&
           text(q.meaning, 2000) &&
           q.grain === 'work' &&
+          (q.targetChanged === false || (q.targetChanged === true && !!query.questionId && q.answer !== null)) &&
           validState(q.lifecycle?.state) &&
           validVoteRevision(q.lifecycle.revision) &&
           (query.questionId ||
