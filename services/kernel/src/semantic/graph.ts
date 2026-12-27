@@ -11,7 +11,7 @@ import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { redirectOf } from './subject-redirect.ts';
 import readVisibility from './read-visibility.sql';
 import readGraphExpansions from './read-graph-expansions.sql';
-import readTypes from './read-item-types.sql';
+import readGraphVisibility from './read-graph-visibility.sql';
 import { readSubjectSummaries, type SubjectSummary, type SummaryDependencies } from './summaries.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 
@@ -24,7 +24,7 @@ const MAX_SUMMARY_CHUNKS = Math.ceil((EDGE_LIMIT + 1) / SUMMARY_CHUNK_SIZE);
 export type GraphDirection = 'out' | 'in' | 'both';
 type EdgeDirection = Exclude<GraphDirection, 'both'>;
 
-type Expansion = { node: string; property: string; direction: EdgeDirection };
+type FrontierNode = { id: string; route: number; home: number; epoch: number };
 type GraphNode = { id: string; type: string; label: string; summary: SubjectSummary };
 type GraphEdge = { from: string; property: string; to: string; statement: string };
 type TruncatedExpansion = {
@@ -44,101 +44,27 @@ export type SubjectGraph = {
 
 type ExpansionRow = {
   ordinal: number;
-  node: string;
-  property: string;
-  direction: EdgeDirection;
-  page_rows: { other: string | null; statement: string; orderKey: string }[] | null;
-  fetched_count: number;
-  available_before: number | null;
-  emitted_before: number;
-  emitted_after: number;
-  used: number;
-  epoch: number;
+  page_rows: { other: string | null; statement: string; orderKey: string }[];
 };
 
-function groupsOf(ids: readonly string[]): Map<number, string[]> {
-  const groups = new Map<number, string[]>();
-  for (const id of new Set(ids)) {
+async function visibleNeighbours(client: PoolClient, discovered: ReadonlySet<string>, expand: boolean) {
+  const groups = new Map<number, { id: string; route: number; home: number }[]>();
+  for (const id of discovered) {
     const route = routeOf(id);
     if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(id);
-    groups.set(partition, group);
+    const home = partitionOf(route);
+    const group = groups.get(home) ?? [];
+    group.push({ id, route, home });
+    groups.set(home, group);
   }
-  return groups;
-}
-
-async function visibleIdsFor(client: PoolClient, ids: readonly string[]): Promise<string[]> {
-  const visible: string[] = [];
-  for (const [partition, subjects] of groupsOf(ids)) {
-    const rows = (await readTypes.run(client, {
-      partition_no: partition,
-      routes: subjects.map((id) => routeOf(id)!),
-      subject_ids: subjects,
-    })) as { id: string; type: string }[];
-    for (const row of rows) visible.push(row.id);
-  }
-  return visible;
+  if (!groups.size) return [];
+  // Keep the first-seen home order for summaries. The next expansion has its own numeric home order.
+  const keys = [...groups.values()].flat().map((key, ordinal) => ({ ...key, ordinal }));
+  return readGraphVisibility.run(client, { keys, expand });
 }
 
 function directionsOf(direction: GraphDirection): EdgeDirection[] {
   return direction === 'both' ? ['out', 'in'] : [direction];
-}
-
-function expansionsFor(
-  nodes: readonly string[],
-  properties: readonly string[],
-  direction: GraphDirection,
-): Expansion[] {
-  const result: Expansion[] = [];
-  const directions = directionsOf(direction);
-  for (const node of nodes) {
-    for (const property of properties) {
-      for (const expansionDirection of directions) result.push({ node, property, direction: expansionDirection });
-    }
-  }
-  return result;
-}
-
-async function readExpansions(
-  client: PoolClient,
-  options: {
-    requests: readonly Expansion[];
-    limit: number;
-    remaining: number;
-  },
-): Promise<{ rows: ExpansionRow[]; used: number }> {
-  const partitions = new Map<number, Expansion[]>();
-  for (const request of options.requests) {
-    const route = routeOf(request.node);
-    if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = partitions.get(partition) ?? [];
-    group.push(request);
-    partitions.set(partition, group);
-  }
-  const output: ExpansionRow[] = [];
-  let remaining = options.remaining;
-  for (const [partition, requests] of [...partitions].sort(([left], [right]) => left - right)) {
-    const input = requests.map((request, ordinal) => ({
-      ordinal: ordinal + 1,
-      node: request.node,
-      route: routeOf(request.node)!,
-      property: request.property,
-      direction: request.direction,
-    }));
-    const rows = (await readGraphExpansions.run(client, {
-      partition_no: partition,
-      limit: options.limit,
-      edge_budget: remaining,
-      requests: input,
-    })) as ExpansionRow[];
-    const used = Number(rows[0]?.used ?? 0);
-    remaining = Math.max(0, remaining - used);
-    output.push(...rows);
-  }
-  return { rows: output, used: options.remaining - remaining };
 }
 
 export async function listSubjectGraph(
@@ -175,7 +101,10 @@ export async function listSubjectGraph(
     if (redirect) throw new SubjectRedirectError(options.subject, redirect);
 
     const visibleNodes = new Set([options.subject]);
-    let frontier = [options.subject];
+    let frontier: FrontierNode[] = [{ id: options.subject, route, home: partitionNo, epoch: partition.epoch }];
+    const branches = options.properties.flatMap((property) =>
+      directionsOf(options.direction).map((direction) => ({ property, direction })),
+    );
     const edges: GraphEdge[] = [];
     const edgeKeys = new Set<string>();
     const truncated: TruncatedExpansion[] = [];
@@ -183,44 +112,46 @@ export async function listSubjectGraph(
     let remaining = EDGE_LIMIT;
 
     for (let currentDepth = 1; currentDepth <= options.depth; currentDepth++) {
-      const requests = expansionsFor(frontier, options.properties, options.direction);
-      const expansionResult = await readExpansions(client, {
-        requests,
+      if (!frontier.length || !branches.length || !remaining) break;
+      // One repeatable-read snapshot for all homes. Visit nodes in the original budget order.
+      frontier.sort((a, b) => a.home - b.home);
+      const pages = (await readGraphExpansions.run(client, {
+        frontier,
+        branches,
         limit: options.limit,
-        remaining,
-      });
-      remaining = Math.max(0, remaining - expansionResult.used);
-
+        edge_budget: remaining,
+      })) as ExpansionRow[];
       const discovered = new Set<string>();
-      for (const row of expansionResult.rows) {
-        const rows = Array.isArray(row.page_rows) ? row.page_rows : [];
-        const pageCapacity = Math.max(0, Math.min(options.limit, row.available_before ?? 0, row.fetched_count));
-        const selected = rows.slice(0, pageCapacity);
-        if (row.fetched_count > selected.length) {
+      for (const { ordinal, page_rows } of pages) {
+        const { id: node, epoch } = frontier[Math.floor(ordinal / branches.length)]!;
+        const { property, direction } = branches[ordinal % branches.length]!;
+        const selected = page_rows.slice(0, Math.min(options.limit, remaining));
+        remaining -= selected.length;
+        if (page_rows.length > selected.length) {
           const last = selected.at(-1);
           const after = last ? [last.orderKey, last.other ?? NIL_UUID, last.statement] : ['', NIL_UUID, NIL_UUID];
           truncated.push({
-            node: row.node,
-            property: row.property,
-            direction: row.direction,
+            node,
+            property,
+            direction,
             cursor: encodeCursor(
               ring,
               linkPageBinding(
-                row.direction,
-                { subject: row.node, property: row.property },
+                direction,
+                { subject: node, property },
                 options.languages,
                 (cursorRelease ??= releaseDigest(options.release)),
               ),
-              { epoch: row.epoch, after },
+              { epoch, after },
             ),
           });
         }
         for (const entry of selected) {
           if (entry.other === null) continue;
-          const from = row.direction === 'out' ? row.node : entry.other;
-          const to = row.direction === 'out' ? entry.other : row.node;
-          discovered.add(entry.other);
-          const edge = { from, property: row.property, to, statement: entry.statement };
+          const from = direction === 'out' ? node : entry.other;
+          const to = direction === 'out' ? entry.other : node;
+          if (!visibleNodes.has(entry.other)) discovered.add(entry.other);
+          const edge = { from, property, to, statement: entry.statement };
           const key = JSON.stringify([edge.from, edge.property, edge.to, edge.statement]);
           if (!edgeKeys.has(key)) {
             edgeKeys.add(key);
@@ -229,13 +160,16 @@ export async function listSubjectGraph(
         }
       }
 
-      const previouslyVisible = new Set(visibleNodes);
-      const visible = await visibleIdsFor(
-        client,
-        [...discovered].filter((id) => !visibleNodes.has(id)),
-      );
-      for (const id of visible) visibleNodes.add(id);
-      frontier = [...discovered].filter((id) => visibleNodes.has(id) && !previouslyVisible.has(id));
+      const expand = currentDepth < options.depth && remaining > 0;
+      const visible = await visibleNeighbours(client, discovered, expand);
+      frontier = [];
+      for (const { id, epoch } of visible) {
+        visibleNodes.add(id);
+        if (expand && epoch !== null) {
+          const key = routeOf(id)!;
+          frontier.push({ id, route: key, home: partitionOf(key), epoch });
+        }
+      }
     }
 
     const currentRelations = await currentRelationFacts(

@@ -10,6 +10,8 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { expandSlot } from '../../src/semantic/slots.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
+import readGraphExpansions from '../../src/semantic/read-graph-expansions.sql';
+import readGraphVisibility from '../../src/semantic/read-graph-visibility.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
 import readRepresentatives from '../../src/semantic/summaries-representative-editions.sql';
@@ -395,6 +397,11 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
       graph.nodes.some((node: { id: string }) => node.id === entry.node),
     ),
   ).toBe(true);
+  // The 20 first-hop neighbours span two homes. A split expansion or endpoint
+  // lookup per home used to multiply round trips even on the same physical client.
+  for (const query of [readGraphExpansions, readGraphVisibility]) {
+    expect(measured.capture.statements.filter((text) => text === query['~standard'].query.text)).toHaveLength(2);
+  }
   // Two chunks, each batching both subject homes.
   const summaryReads = measured.capture.statements.filter(
     (text) => text === readSummaries['~standard'].query.text || text === readRequestedSummaries['~standard'].query.text,

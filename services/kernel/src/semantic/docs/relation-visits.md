@@ -100,8 +100,36 @@ as the receiving link or relation reader. The release, property, direction and r
 languages must still match when the visitor resumes. The next page runs its own current
 Access and disclosure checks. See the [Global graph continuation test](../../../test/semantic/graph-context.test.ts).
 
-- Touches: for each depth, one index range of at most `limit + 1` rows per `(node, property, direction)`, batched into one statement per partition, plus one count probe per expansion. Every forward and inverse range, including recursive walk branches, and both count probes are pinned to Global. Community projection rows cannot change graph membership, truncation counts or continuation pages. A batched visibility/type read per discovered partition retains the existing traversal frontier. After releasing the traversal connection, the bounded node set uses `readSubjectSummaries`, allowing Access to prepare evidence through the pool. It receives the active release, the whole parsed language list and current related-subject authorization, including for representative editions. Each node carries `summary`; `type` and `label` copy `summary.type` and `summary.label.value` (an absent label copies as the empty string).
-- Bound: at most eight explicit properties, two directions, depth two, 25 rows per expansion and 500 emitted edges. The anchor plus at most 500 discovered nodes means at most 501 summary inputs, split into **at most two chunks of 256 ids**. The shared primitive still rejects more than 256 input ids. Graph traversal rows remain O(min(500, (p × l)²)); summary rows add O(i × (labels + 65)) for i ≤ 501, with the bounded image and representative probes in the [Cost table](../README.md#cost). Summary statements are O(fixed chunks × (subject partitions + edition partitions + media partitions)); access checks retain their separately documented evidence costs. Traversal and summary reads use the unforced planner. Cost is independent of graph size beyond these bounds.
-- Disclosure: missing, hidden, taken-down and unauthorized nodes have no summary and are omitted together with incident edges and their truncation entries. Nodes disconnected from the anchor after disclosure are omitted too; if the anchor loses disclosure during filling, all three arrays are empty. Filtering retains the original node, edge and truncation ordering and never refills a page or increases a budget. Counts and continuation cursors of retained expansions keep their existing semantics. Covers use current content availability and the shared private-statement and language-selection rules; unavailable or unreadable selected editions and media yield a null cover.
-- Growth check: `test/semantic/graph-read.test.ts`: `a graph read costs the same whatever the size of the graph beyond its bounds`; indexed runtime plan check: `test/semantic/graph-read.test.ts`: `graph and summary covering reads use unforced indexed access as their populations grow`; isolation regression: `test/semantic/graph-context.test.ts`: `the Global graph excludes community-only forward and inverse relations and counts`.
-- API and measured chunk check: `test/semantic/graph-summaries.test.ts`: `graph nodes carry the shared current display summary`, `undisclosed graph nodes disclose no summary or attached edges`, and `bounded graph summary filling preserves the shared 256 ID limit`.
+**Traversal.** One repeatable-read snapshot carries the anchor and both depths.
+[Expansion](../read-graph-expansions.sql) and [endpoint visibility](../read-graph-visibility.sql)
+each use at most one statement per depth on the same backend, including when every endpoint
+has a different logical home. A visible endpoint can be expanded only with its own partition
+epoch from that snapshot. The cursor uses this epoch. Neither query reads totals.
+
+The first range is the first node, property and direction. Consume the 500 raw edge slots in
+ascending home order, discovery order within a home, request property order and outbound
+before inbound. A branch at most looks ahead one row beyond the smaller of the requested
+limit and the remaining slots. A duplicate or a later denial still spends its slot.
+Both directions use the Global range for that property. Community edges cannot spend slots.
+
+With `b ≤ 8 × 2` branches and `l ≤ 25` slots per branch, the first depth has at most
+`b × l ≤ 400` new nodes. The second has at most `b² × l ≤ 6,400` branch seeks,
+including empty ones. Index the frontier and branches separately by position and stop at
+the edge budget. At most 500 edge candidates plus one lookahead per visited branch come back.
+There are at most 500 keyed visibility probes and 400 next-depth epoch probes.
+[Current relation proof](../current-relations-cost.md), Access and summaries are additional
+work. Four statements is only the traversal and visibility ceiling.
+
+**Disclosure.** Release the traversal connection before `readSubjectSummaries` prepares Access
+evidence. Pass the active release, languages and current authorization including representative
+editions. At most 501 nodes require two batches of at most 256 IDs each. See the
+[summary bounds](../README.md#cost). Drop disconnected nodes after checking edges and endpoints.
+Each node copies its type and label from its summary, with an empty string for an absent label.
+Omit missing or unreadable nodes, their incident edges and truncations in place, without refill.
+An undisclosed anchor leaves all three arrays empty. Keep the current language, private statement
+and cover checks. An unavailable representative or media object supplies no cover.
+
+- [Graph reads](../../../test/semantic/graph-read.test.ts) exercise growth and unforced index access.
+- [Context isolation](../../../test/semantic/graph-context.test.ts) excludes community-only edges.
+- [Graph summaries](../../../test/semantic/graph-summaries.test.ts) cover disclosure, the two-home
+  traversal statement count, continuation and the shared 256-ID limit.
