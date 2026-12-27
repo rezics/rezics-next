@@ -98,6 +98,16 @@ versions and binds the receipt and every emitted event to that Semantic Source s
 support transaction still governs public label disclosure. The communal revision carries no author grant.
 `terms.ts:correctTerms` initializes the actual new `terms` revision after insertion in its native transaction.
 Its current terms, field/language explanation, receipt and canonical publication commit together. There is no backfill.
+
+A label edit with zero net facts retains the Subject writer lock and count bound. The label refresh supplies
+the Subject witnesses. Edits without a label retain the counter write because alias changes also affect credited
+names and may publish no Page component. [One statement](../terms-write-heads.sql) replaces each changed
+field and language once alongside its asserted facts. A deletion has an inactive head and no assertion.
+The Fact trigger verifies the native correction revision and the exact active slots before omitting recapture.
+Mixed inserts and replacements preserve each label's witnesses while writing the final canonical name once.
+The existing head supplies the original Source even on restoration. The Source set takes each original/current
+pair once per language and field, including a whole alias array as one unit.
+
 When the normalized default name changes, the same transaction emits one holder
 and one target key change at the new revision and current security revision.
 Each existing relay walk pages the corresponding projection by 100 rows.

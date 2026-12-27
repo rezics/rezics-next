@@ -269,7 +269,45 @@ test('The mounted native terms write enrolls exact old and current field-languag
   const subject = created.body.subject.id as string;
   const key = `"${randomUUID()}"`;
   const body = { labels: { en: 'Corrected', fr: 'Livre', ja: null }, aliases: { en: ['Third', 'Fourth'] } };
-  expect((await patch(subject, 1, body, key)).status).toBe(200);
+  // Final rows alone hide intermediate null names, repeated alias upserts
+  // and discarded Source allocations. Observe this correction after birth.
+  await f.admin.query(`
+    CREATE TABLE public.term_edit_writes(subject_id uuid, relation text, prior text, current_name text);
+    CREATE FUNCTION public.observe_term_edit() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      INSERT INTO public.term_edit_writes VALUES
+        (NEW.subject_id,TG_TABLE_NAME,CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD)->>'canonical_name' END,
+         to_jsonb(NEW)->>'canonical_name');
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER observe_term_edit AFTER UPDATE ON semantic.subject
+      FOR EACH ROW EXECUTE FUNCTION public.observe_term_edit();
+    CREATE TRIGGER observe_term_edit AFTER INSERT OR UPDATE ON semantic.term_head
+      FOR EACH ROW EXECUTE FUNCTION public.observe_term_edit();
+    CREATE TRIGGER observe_term_edit BEFORE INSERT ON semantic.record_source_set_member
+      FOR EACH ROW EXECUTE FUNCTION public.observe_term_edit();
+  `);
+  try {
+    expect((await patch(subject, 1, body, key)).status).toBe(200);
+    const writes = await f.admin.query(
+      `SELECT relation,prior,current_name,count(*)::int AS writes FROM public.term_edit_writes
+       WHERE subject_id=$1 GROUP BY relation,prior,current_name ORDER BY relation`,
+      [subject],
+    );
+    expect(writes.rows).toEqual([
+      { relation: 'record_source_set_member', prior: null, current_name: null, writes: 6 },
+      { relation: 'subject', prior: 'Original', current_name: 'Corrected', writes: 1 },
+      { relation: 'term_head', prior: null, current_name: null, writes: 4 },
+    ]);
+  } finally {
+    await f.admin.query(`
+      DROP TRIGGER observe_term_edit ON semantic.record_source_set_member;
+      DROP TRIGGER observe_term_edit ON semantic.term_head;
+      DROP TRIGGER observe_term_edit ON semantic.subject;
+      DROP FUNCTION public.observe_term_edit();
+      DROP TABLE public.term_edit_writes;
+    `);
+  }
   const enrolled = await termSourceMembers(subject, 2);
   expect(enrolled.set.members).toBe(4);
   // An alias array is one unit. Deletion keeps only the actual original support.
