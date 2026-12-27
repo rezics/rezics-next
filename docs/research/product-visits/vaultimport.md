@@ -28,8 +28,8 @@ import or hosted conversion was performed.
   folder into pages. The latter carries hierarchy. It warns of partial
   imports even below its byte ceiling, problems with hidden files and
   uncertain anchor conversion. Offer ZIP on phones without a folder picker,
-  show the actual page count including parents and stop before writing if
-  the selection exceeds the limit.
+  show the actual page count including parents and ask for a new
+  confirmation at each batch boundary.
 - [Joplin’s directory import](https://joplinapp.org/help/apps/import_export/)
   maps directories to nested notebooks. Its [Markdown importer](https://github.com/laurent22/joplin/blob/b976a52a673b1a5820c663558ae8cb6364fefc32/packages/lib/services/interop/InteropService_Importer_Md.ts)
   imports notes before a local file pass. Its [Obsidian importer](https://github.com/laurent22/joplin/blob/b976a52a673b1a5820c663558ae8cb6364fefc32/packages/lib/services/interop/InteropService_Importer_Obsidian.ts)
@@ -55,7 +55,7 @@ takes the chosen directory or a single ZIP, up to 128 files, 32 MiB archived,
 root. Folder names below it become parent documents only for selected notes.
 The content stays editable as text, including any sensitive paths. Attachments
 are never uploaded. The confirmation shows the new pages and references
-before the first write. Repeat imports create new pages.
+before the first write. Without a [transfer record](vaultreturn.md), repeat imports create new pages.
 
 **Worked example.** Select `Start.md`, `North/Index.md` and `South/Index.md`.
 Leave `Diary.md` unchecked. Keep the CSV and beacon image locally.
@@ -82,10 +82,10 @@ REZICS backup with cycles and an admitted restore, prefer that atomic path.
 
 For F input files and B source bytes, inventory sorts F paths and examines
 bounded lines and links. The review retains text and validated blocks locally.
-For at most 32 output pages and 64 recognized links per note, the dependency
+For at most 128 input files and 64 recognized links per note, the dependency
 walk visits each selected page and link once. Each native reference insertion
 revalidates its growing body. Cost can therefore reach one body pass per
-distinct selected target. There is no scan of existing notebook pages.
+distinct selected target. A first import needs no scan of existing notebook pages.
 
 One metadata read and one root outline read precede confirmation. The
 [writer](../../../apps/web/src/knowledge/folder-transfer.ts) prepares and
@@ -93,9 +93,9 @@ sends one command at a time. The Kernel checks unshared status and the
 expected structure revision in the write transaction. A lost reply keeps
 the same intent and key for retry. A changed structure or audience stops
 the batch. Earlier receipts remain valid. Closing the sheet pauses work,
-but leaving the visit discards the local plan. Inspect the outline before
-starting again. This is a bounded copy, with no persistent import ledger,
-cross-batch link repair or rollback.
+but leaving the visit discards the local plan and retry. For another visit,
+keep the [private transfer record](vaultreturn.md) and check the current
+destinations before reusing them. There is no automatic rollback.
 
 [Web examples](../../../apps/web/src/stories/content/knowledge/knowledge-folder.stories.tsx)
 exercise the owner route against synthetic receipts, including a lost reply

@@ -178,9 +178,15 @@ Placement identifiers remain in details for checking duplicate titles. A confirm
 
 Offer [folder review](folder-import.tsx) on the owner outline with metadata, lifecycle access,
 document creation and private reading. Read a fresh destination and use the
-unshared condition on every creation. A pause keeps only the current visit.
-Keep [folder limits and link decisions](../../../../docs/research/product-visits/vaultimport.md)
-separate from [backup restore](../../../../docs/knowledge/references.md#restore-authoring-files).
+unshared condition and expected structure on every creation. Pause and exact retry
+belong to this visit. For another visit, [check the private record](folder-recovery.ts)
+against the chosen source, fresh heads and current outline. Require actual parent
+membership before reuse. Recheck after each batch of up to 32 pages. A record
+never supplies a credential, replay key or permission to edit an existing page.
+See [return and cost decisions](../../../../docs/research/product-visits/vaultreturn.md)
+and [source limits](../../../../docs/research/product-visits/vaultimport.md).
+[Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
+has separate grants and a different file format.
 
 ### Write from a saved memo
 

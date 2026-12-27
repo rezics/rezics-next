@@ -1,3 +1,4 @@
+import type { FolderStep } from './folder-plan';
 import type { KnowledgePlacementRow } from './navigation-read';
 import { readKnowledgeLifecycleVisit, readKnowledgeNavigationVisit, readKnowledgePrivateVisit } from './private-server';
 import type { KnowledgeDocumentReceipt } from './private-knowledge';
@@ -142,4 +143,39 @@ export async function recoverFolder(
     }
   }
   return { destination, record: withReceipts(record, verified), verified, findings, references };
+}
+
+// Editing a note need not advance the structure revision. Refresh the heads the batch
+// will actually use before showing the final confirmation, including their ancestors.
+export async function currentFolderTargets(
+  recovery: FolderRecovery,
+  steps: readonly FolderStep[],
+  expected: { viewer: string; csrfToken: string },
+  current: () => boolean,
+) {
+  const required = new Set<string>();
+  for (const step of steps) {
+    for (let path of [step.parent, ...step.targets]) {
+      while (path && !required.has(path)) {
+        required.add(path);
+        path = pageParent(path);
+      }
+    }
+  }
+  const headers = { 'X-CSRF-Token': expected.csrfToken };
+  for (const path of required) {
+    const page = recovery.verified.get(path);
+    if (!page) continue;
+    if (!current()) return false;
+    const address = { documentId: page.documentId, notebookId: recovery.destination.notebookId };
+    const visit = await readKnowledgePrivateVisit({ data: { address, expected }, headers });
+    if (
+      visit.state !== 'ready' ||
+      visit.head.revisionId !== page.revisionId ||
+      visit.head.placement?.structureRevisionId !== recovery.destination.structureRevisionId ||
+      visit.head.placement.placementId !== page.placementId
+    )
+      return false;
+  }
+  return current();
 }

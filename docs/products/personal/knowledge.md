@@ -185,16 +185,34 @@ a ZIP of the folder. Open **Skipped** and keep any attachments separately.
 Check the full paths and original text before selecting notes. Paths and
 addresses in your Markdown remain visible in the saved text.
 
-Choose **Review selection**. Each folder listed becomes a parent page.
-An arrow shows a live reference to another selected note. A return link in
-a cycle can appear on a **Links** child page. Ambiguous links stay as text.
-Check the notebook, then choose **Create private pages**. Each import creates
-new pages. Anyone granted access later can read them.
+Choose **Review selection**. Each listed folder becomes a parent page. An
+arrow shows a live reference. Ambiguous links stay as text. A return link
+in a cycle can appear on a **Links** child page. For a Notion Markdown
+export, keep the subfolders and the exact filenames. A page and a folder
+with the same stem stay separate. CSV databases and media stay on your device.
 
-Stay on this screen to **Resume import** after a pause. If a save has no
-confirmation, retry the same action here. Leaving loses that retry. Check
-the outline before importing again. Open a saved page and choose **Read in
-this notebook** on a reference to follow it.
+Choose **Download transfer record** before saving and again after each batch.
+Keep the newest file private. It lists paths even for unselected notes,
+account and destination IDs, fingerprints and available confirmations.
+Keep your Markdown separately. Check the notebook and choose **Create
+private pages** for up to 32 pages, including folders and links. Anyone
+granted access later can read them. **Review remaining files** checks the
+notebook again before you choose another batch.
+
+**Returning after an interruption.** While the notebook is still open,
+resume a pause or retry the same action after a missing reply. Leaving
+discards that retry. Open **Import folder** in the same notebook, choose
+the folder again and select **Check a transfer record**. Open **Verified
+pages** to inspect the actual destinations. A record saved before the
+reply can still help find a matching page. An older record knows nothing
+about later batches.
+
+Check the outline before choosing a separate copy of an unconfirmed,
+moved, edited or trashed page. A missing file never deletes a page.
+Selecting new files can link them to verified pages. To add a missing
+link from an earlier page, choose **Add a Links child page**. This keeps
+the original page intact. Open a saved page and choose **Read in this
+notebook** on a reference to follow it.
 
 ## Follow the evidence
 

@@ -72,7 +72,7 @@ export function RecordPicker({ load, disabled }: { load: (file: File) => void; d
 
 export function findingLabels() {
   return {
-    checked: m.knowledge_folder_checked(),
+    checked: m.notes_import_saved(),
     found: m.knowledge_folder_found(),
     unknown: m.knowledge_folder_unknown(),
     moved: m.knowledge_folder_moved(),
@@ -85,45 +85,59 @@ export function findingLabels() {
 export function RecoverySummary({ recovery }: { recovery: FolderRecovery }) {
   const { verified, findings } = recovery;
   const labels = findingLabels();
+  const excluded = new Map<keyof typeof labels, string[]>();
+  for (const [path, result] of findings) {
+    if (verified.has(path)) continue;
+    const paths = excluded.get(result) ?? [];
+    paths.push(path);
+    excluded.set(result, paths);
+  }
   return (
     <div className="space-y-2">
       <p>{m.knowledge_folder_use({ count: verified.size })}</p>
-      <KnowledgeDetails label={m.knowledge_folder_checked() + ' (' + verified.size + ')'}>
-        <ul className="divide-y divide-border">
-          {[...verified].map(([path, { notebookId, documentId }]) => (
-            <li key={path} className="py-1">
-              <Link
-                className={knowledgeActionLink}
-                preload={false}
-                target="_blank"
-                rel="noopener noreferrer"
-                to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                params={{ notebookId, documentId }}
-              >
-                <bdi>{displayPath(path)}</bdi>
-              </Link>
-              <p className="text-muted-foreground">
-                {labels[findings.get(path)!]} · <bdi>{documentId}</bdi>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </KnowledgeDetails>
-      {verified.size < findings.size && (
-        <>
-          <p>{m.knowledge_folder_conflicts()}</p>
-          <ul className="border-s-2 border-border ps-3">
-            {[...findings].map(
-              ([path, result]) =>
-                !verified.has(path) && (
-                  <li key={path}>
-                    <bdi>{displayPath(path)}</bdi> · {labels[result]}
-                  </li>
-                ),
-            )}
+      {verified.size > 0 && (
+        <KnowledgeDetails label={m.knowledge_folder_checked() + ' (' + verified.size + ')'}>
+          <ul className="divide-y divide-border">
+            {[...verified].map(([path, { notebookId, documentId }]) => (
+              <li key={path} className="py-1">
+                <Link
+                  className={knowledgeActionLink}
+                  preload={false}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                  params={{ notebookId, documentId }}
+                >
+                  <bdi>{displayPath(path)}</bdi>
+                </Link>
+                <p className="text-muted-foreground">
+                  {labels[findings.get(path)!]} · <bdi>{documentId}</bdi>
+                </p>
+              </li>
+            ))}
           </ul>
-        </>
+        </KnowledgeDetails>
       )}
+      {findings.size > verified.size + (excluded.get('absent')?.length ?? 0) && <p>{m.knowledge_folder_conflicts()}</p>}
+      {[...excluded].map(([result, paths]) => {
+        const list = (
+          <ul className="border-s-2 border-border ps-3">
+            {paths.map((path) => (
+              <li key={path}>
+                <bdi>{displayPath(path)}</bdi>
+                {paths.length === 1 && ' · ' + labels[result]}
+              </li>
+            ))}
+          </ul>
+        );
+        return paths.length === 1 ? (
+          <div key={result}>{list}</div>
+        ) : (
+          <KnowledgeDetails key={result} label={labels[result] + ' (' + paths.length + ')'}>
+            {list}
+          </KnowledgeDetails>
+        );
+      })}
     </div>
   );
 }

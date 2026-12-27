@@ -8,7 +8,7 @@ import { folderLimits, readFolder, returningFolder, type FolderSource } from './
 import { folderPlan } from './folder-plan';
 import { folderDestination, FolderTransfer, type FolderDestination, type ImportStatus } from './folder-transfer';
 import { prepareFolderRecord, readFolderRecord, withReceipts, type FolderRecord } from './folder-record';
-import { recoverFolder, type FolderRecovery } from './folder-recovery';
+import { currentFolderTargets, recoverFolder, type FolderRecovery } from './folder-recovery';
 import { RecordPicker, RecordDownload, RecoverySummary } from './folder-return';
 import { FolderReview, PlannedPages } from './folder-review';
 
@@ -82,8 +82,8 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
   }, [active]);
   useLayoutEffect(() => {
     if (!open || (!source && !error)) return;
-    start.current?.focus();
-    start.current?.scrollIntoView({ block: 'nearest' });
+    start.current?.focus({ preventScroll: true });
+    start.current?.scrollIntoView({ block: 'start' });
   }, [source, destination, open, error, transfer, active, recovery, loading]);
 
   function clear() {
@@ -99,18 +99,21 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     setLoading(false);
   }
 
-  function dismiss() {
+  function endVisit() {
     setOpen(false);
-    if (active) transfer?.pause();
-    else {
-      clear();
-      if (transfer) {
-        setTransfer(undefined);
-        setStatus(undefined);
-        setProgress(0);
-        refresh();
-      }
+    clear();
+    if (transfer) {
+      setTransfer(undefined);
+      setStatus(undefined);
+      setProgress(0);
+      refresh();
     }
+  }
+
+  function dismiss() {
+    if (!active) return endVisit();
+    setOpen(false);
+    transfer?.pause();
   }
 
   async function inspect(files: FileList | null, archive: boolean) {
@@ -142,7 +145,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     try {
       const index = input instanceof File ? await readFolderRecord(input, viewer, notebookId) : input;
       if (!live()) return;
-      const updated = returningFolder(source, [...index.files, ...index.pages.map((p) => p.path)]);
+      const updated = returningFolder(source, index.files);
       const result = await recoverFolder(index, updated, { viewer, csrfToken }, live, (count) => {
         setChecking(m.knowledge_folder_progress_check({ count, total: index.pages.length }));
       });
@@ -180,8 +183,15 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       if (
         recovery &&
         (target.subjectId !== recovery.record.subjectId ||
-          target.structureRevisionId !== recovery.destination.structureRevisionId)
+          target.structureRevisionId !== recovery.destination.structureRevisionId ||
+          !(await currentFolderTargets(
+            recovery,
+            steps,
+            { viewer, csrfToken },
+            () => !reader.signal.aborted && current(),
+          )))
       ) {
+        if (reader.signal.aborted || !current()) return;
         setBlocked(true);
         setError(m.knowledge_folder_invalid());
         return;
@@ -237,7 +247,11 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
         className="sm:max-w-2xl"
       >
         {open && (
-          <div ref={start} tabIndex={-1} className="min-w-0 space-y-3 text-sm outline-none [overflow-wrap:anywhere]">
+          <div
+            ref={start}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-20 space-y-3 text-sm outline-none [overflow-wrap:anywhere]"
+          >
             {error && <p role="alert">{error}</p>}
             {!source && (
               <>
@@ -294,7 +308,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                   )}
                 </div>
                 {recovery && <RecoverySummary recovery={recovery} />}
-                <fieldset disabled={loading || blocked} className="min-w-0">
+                <fieldset disabled={loading || blocked} className="min-w-0 space-y-2">
                   <FolderReview
                     source={source}
                     selected={selected}
@@ -375,6 +389,11 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                     transfer={transfer}
                     failed={() => setError(m.knowledge_restore_unavailable())}
                   />
+                )}
+                {(status === 'paused' || status === 'retry') && (
+                  <Button className={knowledgeControl} variant="ghost" onClick={endVisit}>
+                    {m.knowledge_folder_end()}
+                  </Button>
                 )}
                 {record && transfer && !active && (
                   <Button
