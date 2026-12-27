@@ -165,12 +165,18 @@ opening revision alone. [Selection decision](../../../../../docs/research/produc
 
 One turn reads up to 20 answers or 8 openings. A search continuation scans
 at most four windows, stopping on the first match. Keep one current window,
-eight return cursors and twelve choices. Download reopens each distinct
-contributing window once in sequence, at most twelve page reads plus one
+eight return cursors and twelve choices. Each transfer reopens the contributing
+windows once in sequence, at most twelve page reads plus one
 Subject batch per review page. Compare the exact key, revision and full output
-for every choice. A changed, removed or displaced item stops the entire file.
+for every choice. A changed, removed or displaced item stops the transfer.
 An unavailable read allows retry. Closing cancels delivery. These are distinct
 observations, with no cross-page snapshot or background download.
+
+Download and Select all text use the same checked text, with a blank line
+between entries and a final newline. Only an explicit selection opens the
+read-only field. Focus and select its entire value without a clipboard write.
+Back returns to the preview. Every transfer clears the field before reading
+again, including another Select all text after a missing download.
 
 ## Cost
 
