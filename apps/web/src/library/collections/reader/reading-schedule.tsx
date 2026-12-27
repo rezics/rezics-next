@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
+import { discussionHref } from '../reading-discussion';
 import { readingDate, type ReadingTarget } from '../reading-schedule';
 
 export function ReadingAssignment({ target }: { target: ReadingTarget }) {
-  const { chapter, day, prompt } = target;
+  const { chapter, day, prompt, discussion } = target;
   return (
     <div className="min-w-0 max-w-prose text-sm wrap-anywhere" data-reading-assignment>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
@@ -16,6 +17,15 @@ export function ReadingAssignment({ target }: { target: ReadingTarget }) {
           {m.collection_lists_reading_by({ date: readingDate(day, getLocale()) })}
         </time>
       </div>
+      {discussion && (
+        <a
+          className="ui-control inline-flex max-w-full items-center underline underline-offset-4"
+          href={discussionHref(discussion, getLocale())}
+        >
+          {m.collection_lists_agenda_discussion()}
+          <span className="sr-only"> · {chapter}</span>
+        </a>
+      )}
       {prompt.trim() && <ReadingPrompt key={JSON.stringify(target)} chapter={chapter} prompt={prompt} />}
     </div>
   );

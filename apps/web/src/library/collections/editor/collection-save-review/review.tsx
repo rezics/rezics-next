@@ -1,5 +1,6 @@
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { getLocale } from '../../../../paraglide/runtime.js';
+import { discussionHref } from '../../reading-discussion';
 import { readingDate, readingTarget } from '../../reading-schedule';
 import { memberTitle } from '../../collection-resource';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
@@ -62,7 +63,9 @@ function formatNote(value: string | null): string {
   const target = readingTarget(value);
   if (!target) return value;
   const deadline = m.collection_lists_reading_by({ date: readingDate(target.day, getLocale()) });
-  return [target.chapter, deadline, target.prompt].filter(Boolean).join('\n');
+  return [target.chapter, deadline, target.discussion && discussionHref(target.discussion, getLocale()), target.prompt]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function metadataLabel(change: CollectionMetadataChange): string {

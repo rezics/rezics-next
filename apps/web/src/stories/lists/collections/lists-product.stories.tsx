@@ -93,6 +93,22 @@ export const ClubByChapter: Story = {
   render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={weekly.prepare} />,
 };
 
+function programmeStory(calendar: 'programme' | 'changed' | 'withdrawn' | 'interrupted'): Story {
+  const fixture = exactCollectionShareFixture({
+    calendar,
+    readings: [
+      readings[0],
+      readings[1].replace(']', ' 01a17a3b-09b4-77bf-a24b-1234ebeab5b2/01a17a3b-09b4-77c0-86c5-123438ddb82b]'),
+    ],
+  });
+  return { render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={fixture.prepare} /> };
+}
+
+export const ClubProgramme: Story = programmeStory('programme');
+export const RescheduledChapter: Story = programmeStory('changed');
+export const WithdrawnChapter: Story = programmeStory('withdrawn');
+export const InterruptedAgenda: Story = programmeStory('interrupted');
+
 export const OpenClubEntry: Story = {
   render: () => <PageStory visitor="Signed Out" path="/collections" prepareFixture={club.prepare} />,
 };

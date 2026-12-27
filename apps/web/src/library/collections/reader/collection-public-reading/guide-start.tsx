@@ -7,6 +7,10 @@ import { collectionSharedMemberAddress } from '../../../../subject/collection-re
 import { copyCollectionMemberReference } from '../collection-member-details';
 import { CollectionContextLink, CollectionReadMembers } from '../collection-reading';
 import type { SharedCollectionContext, SharedCollectionMember } from './guide-start-query';
+import { readingTarget } from '../../reading-schedule';
+import { memberTitle } from '../../collection-resource';
+import { ReadingCalendar } from './reading-calendar';
+import { ReadingDownload } from './reading-download';
 import { usePublicCollectionRestore } from './document';
 
 export function CollectionGuideStart({
@@ -21,6 +25,7 @@ export function CollectionGuideStart({
   const collectionAddress = layout ? `${collectionHref}?layout=${layout}` : collectionHref;
   const point = 'member' in page ? page.member : undefined;
   const anchorId = 'anchorMemberId' in page ? page.anchorMemberId : undefined;
+  const target = point && readingTarget(point.note);
   const currentHref = point && collectionSharedMemberAddress(collectionAddress, point.id);
   const members = useMemo(() => ('members' in page ? page.members : [page.member]), [page]);
   const anchor = members.findIndex((member) => member.id === anchorId);
@@ -99,6 +104,19 @@ export function CollectionGuideStart({
         shareMembers={{ pageHref: collectionAddress, copy }}
         onCopy={copyCollectionMemberReference}
       />
+      {point && target && currentHref && (
+        <div className="space-y-3 border-t pt-3">
+          <ReadingDownload
+            key={point.id}
+            memberId={point.id}
+            href={currentHref}
+            title={memberTitle(point)}
+            day={target.day}
+            chapter={target.chapter}
+          />
+          <ReadingCalendar collectionId={page.collection.id} pageHref={collectionAddress} />
+        </div>
+      )}
     </div>
   );
 }

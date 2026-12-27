@@ -1,10 +1,18 @@
-import { notFound } from '@tanstack/react-router';
+import { readingDay, readingTarget } from '@rezics/operations/resource';
+import { isNotFound, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { acceptLanguage, configuredKernelOrigin, requestLocale } from '../../../../kernel/client';
 import { recordPageReadCacheControl, recordPublicPageCachePolicy } from '../../../../security/page-cache';
-import { collectionMemberOf, readLibraryResult, type RawMember, type CollectionMember } from '../../../reads';
+import { memberTitle } from '../../collection-resource';
+import {
+  collectionMemberOf,
+  StaleCursorError,
+  readLibraryResult,
+  type RawMember,
+  type CollectionMember,
+} from '../../../reads';
 
 type SharedCollectionSummary = { id: string; title: string; revision: number };
 
@@ -29,16 +37,17 @@ function validateAddress(input: unknown) {
 }
 
 async function readAnonymousShare<T>(data: v.InferOutput<typeof address>, view: '' | '/context'): Promise<T> {
+  return readPublicMembers<T>(data.collectionId, '/' + encodeURIComponent(data.memberId) + view);
+}
+
+async function readPublicMembers<T>(collectionId: string, suffix: string): Promise<T> {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
   recordPublicPageCachePolicy(request, 'private');
   const origin = configuredKernelOrigin();
   if (!origin) throw new Error('Kernel origin is unavailable');
   const locale = requestLocale(request);
-  const url = new URL(
-    `/v1/collections/${encodeURIComponent(data.collectionId)}/members/${encodeURIComponent(data.memberId)}${view}`,
-    origin,
-  );
+  const url = new URL(`/v1/collections/${encodeURIComponent(collectionId)}/members${suffix}`, origin);
   const response = await fetch(url, {
     headers: locale ? { 'accept-language': acceptLanguage(locale) } : {},
     signal: request.signal,
@@ -48,6 +57,9 @@ async function readAnonymousShare<T>(data: v.InferOutput<typeof address>, view: 
   });
   recordPageReadCacheControl(request, response.headers.get('cache-control'));
   const body: unknown = await response.json().catch(() => null);
+  if (response.status === 400 && body && typeof body === 'object' && 'code' in body && body.code === 'invalid_cursor') {
+    throw new StaleCursorError();
+  }
   return readLibraryResult<T>({
     status: response.status,
     ...(response.ok ? { data: body as T | null } : { error: body }),
@@ -109,4 +121,41 @@ export const readSharedCollectionContext = createServerFn({ method: 'GET' })
       anchorMemberId,
       members: rows,
     };
+  });
+
+const calendarAddress = v.strictObject({
+  collectionId: operand,
+  readingFrom: v.pipe(v.string(), v.length(10), v.check(readingDay)),
+  cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
+});
+
+export const readGuideCalendar = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(calendarAddress, input))
+  .handler(async ({ data }) => {
+    const query = new URLSearchParams({ view: 'FULL', readingFrom: data.readingFrom, limit: '12' });
+    if (data.cursor) query.set('cursor', data.cursor);
+    try {
+      const page = await readPublicMembers<{ members: RawMember[]; next: string | null }>(
+        data.collectionId,
+        '?' + query,
+      );
+      if (
+        !Array.isArray(page.members) ||
+        page.members.length > 12 ||
+        (page.next !== null && (typeof page.next !== 'string' || !page.next || page.next === data.cursor))
+      )
+        throw new Error('Invalid reading page');
+      // Do not pass prompt text or discussion addresses to the date finder.
+      const rows = page.members.map((raw) => {
+        const member = sharedMemberOf(raw);
+        const target = readingTarget(member.note);
+        if (!target || target.day < data.readingFrom) throw new Error('Invalid reading');
+        return { id: raw.id, title: memberTitle(member), chapter: target.chapter, day: target.day };
+      });
+      return { kind: 'ready', rows, next: page.next } as const;
+    } catch (error) {
+      if (error instanceof StaleCursorError) return { kind: 'stale' } as const;
+      if (isNotFound(error)) return { kind: 'gone' } as const;
+      throw error;
+    }
   });
