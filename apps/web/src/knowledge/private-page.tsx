@@ -1,6 +1,8 @@
 import { ActionBar } from '@rezics/ui/toolbar';
 import { PasteConnectClips } from './connect-insert';
 import { ImportNotebookPage } from './notebook-page-import';
+import { ManualSuccession } from './manual-succession';
+import type { ManualOperations } from './manual-operations';
 import { NotebookHandover } from './notebook-handover';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
@@ -289,6 +291,7 @@ type LifecycleFocusRequest = {
 
 export type KnowledgePrivateOperations = KnowledgePublicationOperations &
   Readonly<{
+    manual?: ManualOperations;
     lifecycle?: KnowledgeLifecycleOperations;
     history?: KnowledgeHistoryOperations;
     backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
@@ -895,7 +898,8 @@ function PrivateKnowledgeEditor({
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
-  const transferPending = transferState === 'command' || transferState === 'readback';
+  const [manualPending, setManualPending] = useState(false);
+  const transferPending = manualPending || transferState === 'command' || transferState === 'readback';
   const transferLocked = transferState === 'busy' || transferPending;
   const [transferSelection, setTransferSelection] = useState<
     Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | 'lost' | null
@@ -2890,6 +2894,21 @@ function PrivateKnowledgeEditor({
     setVersionRestored(true);
     return true;
   }
+  const succession = (operations === nativeOperations || operations.manual || access.collaborationRole === 'editor') && (
+    <ManualSuccession
+      key={head.revisionId}
+      head={head}
+      role={access.collaborationRole ?? 'owner'}
+      csrfToken={access.csrfToken}
+      read={operations.read}
+      readOutline={operations.readOutline}
+      destination={nativeOperations}
+      fixture={operations.manual}
+      disabled={!canRestoreVersion || transferBlocked || !!transferSelection}
+      retire={retire}
+      pending={setManualPending}
+    />
+  );
   return (
     <PrivatePageFrame
       title={head.title}
@@ -2930,6 +2949,7 @@ function PrivateKnowledgeEditor({
               }}
             />
           )}
+          {access.collaborationRole === 'editor' && access.revise === 'available' && succession}
           {(localSource || showHistory || showPublication) && (
             <div className="flex min-w-0 flex-wrap gap-x-1 sm:gap-x-4">
               {localSource && (
@@ -3408,6 +3428,7 @@ function PrivateKnowledgeEditor({
                 />
               )}
             </div>
+            {succession}
             {lifecyclePanel}
           </KnowledgeDetails>
         )}

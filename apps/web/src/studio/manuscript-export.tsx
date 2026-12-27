@@ -24,6 +24,7 @@ import {
   type ManuscriptPreview,
   type ManuscriptReview,
 } from './manuscript-export-job';
+import { returnCopy } from './manuscript-return-copy';
 import { proofCopy } from './manuscript-proof-copy';
 import { ManuscriptSelection } from './manuscript-export-selection';
 import { ExportStopped, type ExportIssue } from './manuscript-export-text';
@@ -225,6 +226,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
           <div className="grid gap-1">
             <bdi className="work-title text-xl">{title || manuscriptCopy[locale].opening}</bdi>
             <p className="leading-relaxed">{copy.scope}</p>
+            <p className="text-sm text-muted-foreground">{returnCopy[locale].hint}</p>
           </div>
           <label className="grid gap-1.5 font-medium">
             {copy.byline}
