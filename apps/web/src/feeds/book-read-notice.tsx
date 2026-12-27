@@ -31,18 +31,21 @@ export function BookReadNotice({
   label,
   busy,
   retry,
+  retryKey,
 }: {
   failure: BookReadFailure;
   surface: Surface | 'facets';
   label?: string | undefined;
   busy: boolean;
   retry: (keyboard: boolean) => void;
+  retryKey?: string;
 }) {
   const id = useId();
   const { state, retryAt } = failure;
   const waiting = useRetryWait(retryAt);
   const owner = surface === 'facets' ? 'discovery' : surface;
   const preparingTopics = surface === 'facets' && state === 'preparing' && !busy;
+  const keepRetry = surface === 'facets' || (surface === 'discovery' && state === 'preparing' && !!label);
   const restart = owner === 'discovery' ? m.discovery_restart_action : m.home_feed_restart;
   return (
     <div role="status" className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
@@ -51,15 +54,16 @@ export function BookReadNotice({
         {busy ? m.candidate_loading() : preparingTopics ? m.books_discovery_topics_preparing() : message(state, owner)}
         {waiting && !busy && <> {m.search_recovery_wait()}</>}
       </div>
-      {(!busy || surface === 'facets') && state !== 'denied' && state !== 'unsupported' && (
+      {(!busy || keepRetry) && state !== 'denied' && state !== 'unsupported' && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="ui-touch-target"
+          className="ui-touch-target scroll-my-20"
+          data-retry-key={retryKey}
           aria-describedby={id}
           disabled={busy || waiting}
-          focusableWhenDisabled={surface === 'facets'}
+          focusableWhenDisabled={keepRetry}
           onClick={(event) => {
             if (busy || (retryAt && retryAt > Date.now())) return;
             retry(!event.detail);

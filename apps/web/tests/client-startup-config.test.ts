@@ -288,7 +288,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['contexts/new', '/features/catalogue/editorial-context-route.tsx'],
   ['moderation/workbench', '/moderation/workbench-queue/route-page.tsx'],
   ['zones/$id', '/zones/zone-shell.tsx'],
-  ['settings', '/settings/settings-page.tsx', ['readSettingsPage']],
+  ['settings', '/routes/-settings-workspace.tsx', ['readSettingsPage']],
   ['knowledge/new', '/knowledge/private-page.tsx'],
   ['offers/$id', '/checkout/offer-page.tsx', ['readOffer']],
   [
@@ -337,6 +337,9 @@ test('Books, Settings, Collection and Offer keep blocking reads while views and 
                 'Settings loads its native read after entering the private route',
               );
               assert.ok(!reference.deps.includes('/src/settings/actions.ts'));
+              assert.ok(!reference.deps.includes('/src/settings/settings-page.tsx'));
+              const workspace = await ssr('/src/routes/-settings-workspace.tsx');
+              assert.ok(workspace.deps.includes('/src/settings/settings-page.tsx'), 'the workspace owns the Settings view');
             }
             const visited = await ssr(path + '?tsr-split=component');
             assert.ok(visited.code.includes(view), file + ': visiting loads the unchanged view');

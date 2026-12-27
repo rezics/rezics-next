@@ -34,7 +34,7 @@ function sameMetadata(left: Metadata, right: Metadata) {
   );
 }
 
-/** Keep the original Access predicate and opening through all dependent work.
+/** Retain the selected opening and security revision through all dependent work.
  * A public opening alone never selects a private structure or chapter. */
 async function retainOpening<T>(
   deps: Dependencies,
@@ -46,8 +46,8 @@ async function retainOpening<T>(
   const route = routeOf(catalogueId);
   if (route === null || (requireRevise && context.actor.kind !== 'account')) throw new ContentNotFoundError();
   const allowed = await (requireRevise ? prepareManuscriptOwner : prepareManuscriptPublic)(deps, catalogueId, context);
-  const read = async (client: AccessClient) => {
-    if (!(await allowed(client))) throw new ContentNotFoundError();
+  const read = async (client: AccessClient, check = allowed) => {
+    if (!(await check(client))) throw new ContentNotFoundError();
     const row = await openingSql.run(client, { route, catalogue_id: catalogueId, owner: requireRevise });
     if (
       !row ||
@@ -80,9 +80,9 @@ async function retainOpening<T>(
     return { row, selected: await select(client, row.authorId, row) };
   });
   const { securityRevision, publication, ...value } = initial.value.row;
-  const current = async (verify?: Verify) => {
+  const current = async (verify?: Verify, check = allowed) => {
     const result = await snapshot(deps, catalogueId, context, async (client) => {
-      const row = await read(client);
+      const row = await read(client, check);
       if (
         !sameMetadata(initial.value.row, row) ||
         // Private saves advance the editor's validator without interrupting a public read.
@@ -106,13 +106,16 @@ export async function prepareManuscriptOpening(
   context: ReadContext,
   requireRevise = false,
 ) {
-  const { value, anchor, current, publication } = await retainOpening(
-    deps,
-    catalogueId,
-    context,
-    requireRevise,
-    async () => undefined,
-  );
+  const {
+    value,
+    anchor,
+    current: close,
+    publication,
+  } = await retainOpening(deps, catalogueId, context, requireRevise, async () => undefined);
+  // A draft selection can span many chapter and translation reads. Prepare the owner's
+  // short-lived evidence outside the closing snapshot, then check the original opening.
+  const current = async (verify?: Verify) =>
+    close(verify, requireRevise ? await prepareManuscriptOwner(deps, catalogueId, context) : undefined);
   return { value, anchor, current, publication };
 }
 

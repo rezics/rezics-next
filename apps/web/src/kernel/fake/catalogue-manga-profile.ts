@@ -72,6 +72,18 @@ export function mangaExample(volume = false): MangaItem {
   };
 }
 
+export const otherSeriesId = '0192f3a0-6c1e-7b2a-9d4e-00000000d104';
+
+export function addNamesakeSeries(volume: SubjectRead) {
+  const members = volume.subject.statements['wdt:P179']!;
+  volume.related[otherSeriesId] = structuredClone(volume.related[mangaSeriesId]!);
+  const other = structuredClone(members[0]!);
+  other.id = '00000000-0000-4000-8000-00000000d194';
+  other.value = { type: 'value', content: otherSeriesId };
+  other.qualifiers[0]!.value = { type: 'value', content: '2a' };
+  members.push(other);
+}
+
 /** Declared request examples reuse the real generated client and editor helpers; no native-proof claim. */
 export function mangaFixture(scenario: MangaScenario = 'ready', locale = 'en') {
   const release = structuredClone(definitions.release) as Release;
@@ -106,6 +118,7 @@ export function mangaFixture(scenario: MangaScenario = 'ready', locale = 'en') {
       subject: {
         ...structuredClone(base.subject),
         id,
+        release: definitions.digest,
         type: item.type,
         labels: item.labels,
         descriptions: item.descriptions ?? {},

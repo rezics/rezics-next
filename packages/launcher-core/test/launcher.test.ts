@@ -291,15 +291,15 @@ test('uses a selected world through backup, portable transfer and pre-restore re
   expect(imported.selection).toEqual(selection);
   const target = join(dataDir, 'instances', receiving.id, 'game', 'saves', selection.id);
   expect((await launcher.previewRestore(receiving.id, imported.id)).targets[0]?.path).toBe(target);
-  await launcher.restoreSnapshot(receiving.id, imported.id);
+  expect(await launcher.restoreSnapshot(receiving.id, imported.id)).toEqual({ recoverySnapshotId: null });
   expect(await readFile(join(target, 'level.dat'), 'utf8')).toBe('first');
 
   await writeFile(join(selected, 'level.dat'), 'second');
-  await launcher.restoreSnapshot(original.id, snapshot.id);
+  const { recoverySnapshotId } = await launcher.restoreSnapshot(original.id, snapshot.id);
   expect(await readFile(join(sibling, 'level.dat'), 'utf8')).toBe('sibling');
   expect(await readFile(join(selected, 'level.dat'), 'utf8')).toBe('first');
-  const recovery = (await launcher.listSnapshots(original.id)).find(({ label }) => label === 'Before restore');
-  expect(recovery?.selection).toEqual(selection);
+  const recovery = (await launcher.listSnapshots(original.id)).find(({ id }) => id === recoverySnapshotId);
+  expect(recovery).toMatchObject({ label: 'Before restore', selection });
   expect((await launcher.previewRestore(original.id, recovery!.id)).targets[0]?.path).toBe(selected);
   await launcher.setSnapshotPinned(original.id, snapshot.id, false);
   await launcher.deleteSnapshot(original.id, snapshot.id);

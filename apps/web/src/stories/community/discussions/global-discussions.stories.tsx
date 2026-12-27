@@ -13,6 +13,7 @@ import {
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
+  questionReplies,
   publicAcceptedAnswer,
   concealQuestionAnswerOnExactRead,
   resetQuestionExamples,
@@ -197,6 +198,67 @@ export const AnsweredQuestions: Story = {
     await userEvent.click(filter);
   },
 };
+
+const replyPhrase = 'restores the pause';
+
+function matchedAnswer() {
+  const reply = questionReplies[1]!;
+  const place = discussionWindowHref(getLocale(), { sort: 'hot', questionStatus: 'answered' });
+  return {
+    context: threadLocation(getLocale(), questionThread, undefined, reply.id, undefined, place),
+    version: exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
+  };
+}
+
+// Give the recorded answer its own tab so the reader can return to the still-open picker.
+function answerTab(destination: URL) {
+  const href = destination.pathname + destination.search + destination.hash;
+  const { context, version } = matchedAnswer();
+  if (href !== context && href !== version) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set('id', 'pages-community-global-discussions--find-answer-in-replies');
+  preview.searchParams.set('globals', 'locale:' + getLocale());
+  preview.searchParams.set('answer', href === context ? 'context' : 'version');
+  return preview;
+}
+
+function answerDestination() {
+  const target = new URLSearchParams(window.location.search).get('answer');
+  return target === 'context' || target === 'version' ? matchedAnswer()[target] : undefined;
+}
+
+export const FindAnswerInReplies: Story = {
+  name: 'Find a phrase from an answer after opening posts have no matches',
+  args: { path: '/discussions?sort=hot&questionStatus=answered' },
+  render: (args) => <PageStory {...args} path={answerDestination() ?? args.path} previewNewTabs={answerTab} />,
+  play: async ({ canvasElement }) => {
+    if (answerDestination()) return;
+    const canvas = within(canvasElement);
+    const opening = await canvas.findByRole('searchbox', { name: m.board_discussion_search_label() });
+    await userEvent.type(opening, replyPhrase + '{Enter}');
+    await canvas.findByText(m.board_discussion_search_open_empty());
+    await userEvent.click(await canvas.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
+    const picker = within(await canvas.findByRole('search', { name: m.discussion_reply_search_title() }));
+    await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue(replyPhrase);
+    const submit = picker.getByRole('button', { name: m.search_submit() });
+    const choices = picker.getAllByRole('checkbox');
+    await expect(choices).toHaveLength(2);
+    for (const choice of choices) await expect(choice).not.toBeChecked();
+    const selected = picker.getByRole('checkbox', { name: /Which translation keeps the repeated line/ });
+    selected.focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(selected).toBeChecked());
+    await userEvent.click(submit);
+    const matches = await canvas.findByRole('list', { name: /Which translation keeps the repeated line/ });
+    await expect(within(matches).getByText(/restores the pause/)).toBeVisible();
+    const [context, version] = within(matches).getAllByRole('link');
+    await expect(context).toHaveAttribute('href', matchedAnswer().context);
+    await expect(context).toHaveAttribute('target', '_blank');
+    await expect(version).toHaveAttribute('href', matchedAnswer().version);
+  },
+};
+
 export const WithdrawnAnswer: Story = {
   args: { path: '/discussions?questionStatus=answered', prepareFixture: directory('withdrawn') },
 };

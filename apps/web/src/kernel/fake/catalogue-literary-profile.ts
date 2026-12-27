@@ -22,6 +22,7 @@ export const literaryWorkId = '00000000-0000-4000-8000-00000000b001';
 export const literaryCandidateId = '00000000-0000-4000-8000-00000000b002';
 export type LiteraryScenario =
   | 'ready'
+  | 'estimates'
   | 'loading'
   | 'metadata-unavailable'
   | 'empty'
@@ -110,6 +111,25 @@ export function literaryFixture(
   }[] = [];
   const receipts = new Map<string, LiteraryItem>();
   let item = initial(type);
+  if (scenario === 'estimates') {
+    item.statements = {
+      'rezics:characterCount': ['+12004', '+12040', '+12040'].map<StatementInput>((amount, index) => ({
+        ...literaryWords,
+        property: { id: 'rezics:characterCount' },
+        value: { type: 'value', content: { amount, unit: '1' } },
+        references: [
+          {
+            parts: [
+              {
+                property: { id: 'schema:url' },
+                value: { type: 'value', content: 'https://example.org/count/' + (index + 1) },
+              },
+            ],
+          },
+        ],
+      })),
+    };
+  }
   let lost = false;
   let created = false;
   let createdReadGate: Promise<unknown> | undefined;

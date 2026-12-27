@@ -1,4 +1,12 @@
-import { type Chapter, type ChoiceOption, type Condition, choiceLimits } from './choice.ts';
+import type { DocumentNode } from '@rezics/document';
+import {
+  type Chapter,
+  type ChoiceOption,
+  type Condition,
+  choiceLimits,
+  choiceMemoryKey,
+  readVariant,
+} from './choice.ts';
 import { isVisit, saveLimits, type Position, type Visit } from './save.ts';
 
 export function start(occurrenceId: string): Visit {
@@ -11,7 +19,7 @@ export class InvalidMove extends Error {
   }
 }
 
-function allows(rules: readonly Condition[] | undefined, state: ReadonlyMap<string, number>): boolean {
+export function allows(rules: readonly Condition[] | undefined, state: ReadonlyMap<string, number>): boolean {
   return (
     !rules ||
     rules.every(({ key, op, value }) => {
@@ -55,12 +63,26 @@ export function decision(chapter: Pick<Chapter, 'choices'>, visit: Visit) {
       : ('finished' as const);
   return { choice, options, min, max, status };
 }
+// Keep the source block anchor across alternatives. A decision index never depends on paragraph count.
+function resolveProse(block: DocumentNode, state: ReadonlyMap<string, number>): DocumentNode {
+  const variant = readVariant(block);
+  if (!variant) return block;
+  const text = variant.alternatives.find((row) => allows(row.when, state))?.text ?? String(block.attrs?.fallback);
+  const content: DocumentNode[] = [];
+  for (const [index, line] of text.replace(/\r\n?/g, '\n').split('\n').entries()) {
+    if (index) content.push({ type: 'hardBreak' });
+    if (line) content.push({ type: 'text', text: line });
+  }
+  return { type: 'paragraph', attrs: { id: block.attrs!.id! }, content };
+}
 export function passage(chapter: Chapter, visit: Visit) {
   const view = decision(chapter, visit);
   const { point } = visit.position;
   const from = point === 0 ? 0 : chapter.offsets[point - 1]! + 1;
   const blocks = visit.ended ? [] : chapter.blocks.slice(from, chapter.offsets[point]);
-  return { ...view, blocks };
+  if (!chapter.variants.length || !blocks.length) return { ...view, blocks };
+  const state = new Map(visit.counters.map(({ key, value }) => [key, value]));
+  return { ...view, blocks: blocks.map((block) => resolveProse(block, state)) };
 }
 export type Passage = ReturnType<typeof passage>;
 
@@ -69,7 +91,8 @@ export function destination(visit: Visit, option?: ChoiceOption): Position | und
   if (outcome?.kind === 'call' || outcome?.kind === 'goto') return { occurrenceId: outcome.occurrenceId, point: 0 };
   if (outcome?.kind === 'continue') return { ...visit.position, point: visit.position.point + 1 };
   if (outcome?.kind === 'end') return;
-  return visit.returns.at(-1);
+  const previous = visit.returns.at(-1);
+  return previous && { occurrenceId: previous.occurrenceId, point: previous.point };
 }
 
 /** A decision reads the same pre-choice state for every condition. Effects run once, in author order. */
@@ -94,6 +117,7 @@ export function advance(
 
   const state = new Map(visit.counters.map(({ key, value }) => [key, value]));
   for (const option of selected) {
+    if (option.remember) state.set(choiceMemoryKey(visit.position.occurrenceId, option.id), 1);
     for (const { key, op, value } of option.effects ?? []) {
       const next = op === 'add' ? (state.get(key) ?? 0) + value : value;
       if (Math.abs(next) > choiceLimits.integer) throw new InvalidMove('limit');
@@ -104,10 +128,15 @@ export function advance(
   const position = destination(visit, selected[0]);
   const kind = selected[0]?.outcome.kind ?? 'return';
   const returns = [...visit.returns];
-  if (kind === 'call') returns.push({ ...visit.position, point: visit.position.point + 1 });
-  if (kind === 'return') returns.pop();
+  if (kind === 'call') returns.push({ ...visit.position, point: visit.position.point + 1, step: parent });
+  const resumeStep = kind === 'return' ? returns.pop()?.step : undefined;
+  const lastFork = status === 'choose' && options.filter((o) => !o.disabled).length > min ? parent : visit.lastFork;
   const next: Visit = {
     parent,
+    transition: kind,
+    ...(selected.length > 0 && { chosenAt: visit.position.occurrenceId }),
+    ...(lastFork !== undefined && { lastFork }),
+    ...(resumeStep !== undefined && { resumeStep }),
     selected: selected.map((o) => o.id),
     position: position ?? visit.position,
     returns: position ? returns : [],

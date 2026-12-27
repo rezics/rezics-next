@@ -8,6 +8,8 @@ import {
   start,
   type ChoiceOption,
   type SaveReceipt,
+  type Head,
+  reviseStory,
   type Visit,
 } from '@rezics/narrata';
 import { hostedBookAddressHref } from '../books/reader/address';
@@ -16,7 +18,14 @@ import {
   illustrativeBookIds as ids,
   illustrativePublication as publication,
 } from '../books/reader/illustrative-source';
-import type { BookChapterAddress, BookContentsAddress, HostedBookSource, BookNavigation } from '../books/reader/source';
+import {
+  sameSelection,
+  type BookSelection,
+  type BookChapterAddress,
+  type BookContentsAddress,
+  type HostedBookSource,
+  type BookNavigation,
+} from '../books/reader/source';
 import type { Locale } from '../paraglide/runtime';
 import { ReaderFailure, type GamebookSource } from './contract';
 
@@ -160,19 +169,49 @@ function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
   return { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: blocks } };
 }
 
-export type Interruption = 'conflict' | 'uncertain' | 'withdrawn' | 'withdrawn-detour';
-export async function openStormLedger(locale: Locale, interruption?: Interruption) {
+export type Interruption =
+  | 'conflict'
+  | 'uncertain'
+  | 'withdrawn'
+  | 'withdrawn-detour'
+  | 'late-choice'
+  | 'late-reply'
+  | 'changing-preview';
+export type PrepareChapter = (
+  scene: Scene,
+  language: NarrataLanguage,
+  original: DocumentSnapshot,
+  occurrenceId: typeof occurrence,
+) => DocumentSnapshot;
+
+export async function openStormLedger(locale: Locale, interruption?: Interruption, prepare?: PrepareChapter) {
+  return openIllustratedStory(
+    locale,
+    (language) =>
+      story.map((scene, index) => {
+        const original = manuscript(scene, language);
+        const document = prepare ? prepare(scene, language, original, occurrence) : original;
+        return { occurrenceId: occurrence(scene), source: index, title: scenes[scene].title[language], document };
+      }),
+    interruption,
+  );
+}
+
+type Leaf = { occurrenceId: string; source: number; title: string; document: DocumentSnapshot };
+export async function openIllustratedStory(
+  locale: Locale,
+  leaves: (language: NarrataLanguage) => Leaf[],
+  interruption?: Interruption,
+) {
   const initial: NarrataLanguage = locale.startsWith('zh-') ? 'zh-Hans' : 'en';
   async function chapters(language: NarrataLanguage) {
     return Promise.all(
-      story.map(async (scene, index) => {
-        const document = manuscript(scene, language);
+      leaves(language).map(async ({ occurrenceId, document, source, title }) => {
         const { exact } = await createIllustrativeBookBody(
           document,
-          id(index + 10),
-          id(index + (language === 'en' ? 20 : 30)),
+          id(source + 100),
+          id(source + (language === 'en' ? 200 : 300)),
         );
-        const occurrenceId = occurrence(scene);
         const address: BookChapterAddress = {
           kind: 'chapter',
           publication,
@@ -181,7 +220,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
         return {
           occurrenceId,
           address,
-          title: scenes[scene].title[language],
+          title,
           document,
           language,
           href: hostedBookAddressHref(address, locale),
@@ -196,7 +235,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
   let revision = 0;
   const visits: Visit[] = [];
   if (interruption === 'withdrawn' || interruption === 'withdrawn-detour') {
-    let current = start(occurrence('signal'));
+    let current = start(translations[initial][0]!.occurrenceId);
     for (const option of [1, 7, 4]) {
       const row = translations[initial].find((row) => row.occurrenceId === current.position.occurrenceId)!;
       current = advance(compileChapter(row.document), current, cursor, ['option:' + token(option)]);
@@ -208,25 +247,40 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     for (const language of ['en', 'zh-Hans'] as const)
       translations[language] = translations[language].filter((row) => row.occurrenceId !== withdrawn);
   }
+  let head: Head = { count: visits.length, cursor, ...(cursor && { endings: [cursor] }) };
   const receipts = new Map<string, SaveReceipt>();
+  let attempts = 0;
   const source: GamebookSource = {
     async chapter(occurrenceId, preference) {
+      if (interruption === 'late-choice' && occurrenceId === occurrence('ledger')) {
+        attempts++;
+        if (attempts === 1) throw new ReaderFailure('unavailable');
+        if (attempts === 2) throw new ReaderFailure('denied');
+      }
       const row = translations[languageOf(preference?.language)].find((row) => row.occurrenceId === occurrenceId);
       if (!row) throw new ReaderFailure('denied');
       return row;
     },
     async program(id, preference) {
+      if (interruption === 'changing-preview' && id === occurrence('ledger')) {
+        attempts++;
+        if (attempts === 1) throw new ReaderFailure('unavailable');
+        if (attempts > 2) throw new ReaderFailure('denied');
+      }
+      if (interruption === 'late-reply' && id === occurrence('ledger')) {
+        interruption = undefined;
+        throw new ReaderFailure('unavailable');
+      }
       const { occurrenceId, language, title, href, document } = await source.chapter(id, preference);
       return { occurrenceId, language, title, href, choices: compileChapter(document).choices };
     },
     async languages() {
       return { items: ['en', 'zh-Hans'], nextCursor: null };
     },
-    async read(step = cursor) {
+    async read(step = head.cursor) {
       const first = firstOnPage(step);
       return {
-        count: visits.length,
-        cursor,
+        ...head,
         generation: 0,
         revision,
         writable: true,
@@ -238,7 +292,7 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     async save({ key, input }) {
       const duplicate = receipts.get(key);
       if (duplicate) {
-        if (duplicate.revision !== revision) throw new ReaderFailure('conflict');
+        if (duplicate.revision !== revision) throw new ReaderFailure('conflict', true);
         return source.read();
       }
       if (interruption === 'conflict') {
@@ -247,7 +301,9 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
         throw new ReaderFailure('conflict');
       }
       if (input.expectedRevision !== revision) throw new ReaderFailure('conflict');
-      cursor = input.change.kind === 'visit' ? visits.push(input.change.visit) : input.change.step;
+      const next = reviseStory(head, input);
+      head = next.head;
+      visits.push(...next.appended);
       const receipt = { revision: ++revision, generation: 0 };
       receipts.set(key, receipt);
       if (interruption === 'uncertain') {
@@ -257,7 +313,12 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
       return source.read();
     },
   };
-  const scope = { catalogueId: ids.catalogue, release: ids.release, gamebookEntryId: occurrence('signal'), locale };
+  const scope = {
+    catalogueId: ids.catalogue,
+    release: ids.release,
+    gamebookEntryId: translations[initial][0]!.occurrenceId,
+    locale,
+  };
   const contents: BookContentsAddress = {
     kind: 'contents',
     publication,
@@ -320,5 +381,8 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
       };
     },
   };
-  return { scope, source, book, contents, origin: translations[initial][0]!.address };
+  const chapterTitle = (selection: BookSelection) =>
+    translations[languageOf(selection.bodyLanguage)].find((row) => sameSelection(row.address.selection, selection))
+      ?.title;
+  return { scope, source, book, contents, chapterTitle, origin: translations[initial][0]!.address };
 }

@@ -103,12 +103,7 @@ export function AccountPassageBookmarks({
 
   async function request(intent?: Intent) {
     if (!active.current || !isCurrent() || running.current) return;
-    if (navigator.onLine === false) {
-      setObservation(null);
-      setRetryIntent(intent ?? null);
-      setFeedback('unavailable');
-      return;
-    }
+    // The browser can report offline while the signed-in Book is reachable. Let the request decide.
     const controller = new AbortController();
     running.current = controller;
     const ownsRequest = () => active.current && isCurrent() && running.current === controller;

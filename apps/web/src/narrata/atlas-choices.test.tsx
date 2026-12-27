@@ -59,6 +59,45 @@ test('lazy Atlas disclosure follows parent links rather than all choices up to a
   await expect(stale.read(keys, signal)).rejects.toThrow('conflict');
 });
 
+test('a missing clue on a long path uses one revision-bound batch and never fetches older pages', async () => {
+  const scoped = 'picked:' + entry + '/' + recent;
+  const page: SavePage = {
+    count: 16001,
+    cursor: 16001,
+    generation: 2,
+    revision: 17000,
+    writable: true,
+    lastRelease: null,
+    first: 16001,
+    visits: [{ ...start(entry), parent: 16000, chosenAt: entry, selected: [recent] }],
+  };
+  let requests = 0;
+  const controller = new AbortController();
+  const saved = confirmedChoices(
+    new Timeline(
+      page,
+      {
+        read: async () => {
+          throw new Error('Unexpected save page walk');
+        },
+        hints: async (keys, generation, revision, signal) => {
+          expect(signal).toBe(controller.signal);
+          expect([generation, revision]).toEqual([2, 17000]);
+          expect(keys).toEqual([option, other]);
+          requests++;
+          return [option, 'unrequested'];
+        },
+      },
+      entry,
+    ),
+  );
+  const query = new Set([scoped, option, other, 'picked:' + '-'.repeat(36) + '/' + other]);
+  expect([...(await saved.read(query, controller.signal))]).toEqual([scoped, option]);
+  controller.abort();
+  expect([...(await saved.read(query, controller.signal))]).toEqual([]);
+  expect(requests).toBe(1);
+});
+
 test('checkout and an unconfirmed save retire revealed options before a delayed reply can arrive', async () => {
   const event = { key: 'ship', title: 'Arrival', sheet: 'harbor', at: null, choice: option };
   const atlas = { sheets: [], events: [event] };

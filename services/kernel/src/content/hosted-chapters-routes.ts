@@ -41,6 +41,7 @@ import { createHostedVersionDraftMoveNativeAdapter } from './hosted-version-draf
 import { updateHostedDraftPoint } from './hosted-version-draft-update-command.ts';
 import {
   readHostedCatalogue,
+  reviewHostedGamebook,
   readHostedPublicationPartPath,
   listHostedChildren,
   listHostedAuthorOutline,
@@ -70,6 +71,7 @@ import {
   HostedUpdateDraftPointSchema,
   HostedMoveDraftPointSchema,
   HostedPublishSchema,
+  HostedGamebookReviewSchema,
   HostedPublishChapterSchema,
   HostedReplacePublishedChapterSchema,
   HostedCommandSchema,
@@ -372,6 +374,28 @@ export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: Hos
         session.record(result);
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/hostedCatalogues/:id', 'reviewGamebook'),
+      {
+        params: params(),
+        body: strictContentSchema(HostedGamebookReviewSchema),
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
+        detail: { ...authorDetail, 'x-read-only': true, operationId: 'hosted_catalogue.review_gamebook' },
+      },
+      async ({ actor, params: { id }, body, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const { anchor, value } = await operation(() =>
+          admission.run('normal', job, () => reviewHostedGamebook(deps, id, body, { actor, deadline: job.deadline })),
+        );
+        session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        set.headers['cache-control'] = 'private, no-store';
+        return value;
       },
     )
     .post(

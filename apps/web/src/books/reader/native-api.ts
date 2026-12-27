@@ -152,7 +152,7 @@ const languagesSchema = v.strictObject({
   ),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
-const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
+export const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
 export type HostedOccurrence = HostedPage['items'][number] & { selectedLanguage?: string | null };
 export type HostedFailure = { state: 'denied' | 'not-found' | 'unavailable' | 'changed' };
 export type HostedRead<T> = { state: 'ready'; value: T } | HostedFailure;

@@ -106,6 +106,14 @@ an invitation for that viewer. Store only the explicitly saved reference and dis
 name in that account’s browser storage. Recheck the native grant when choosing an author.
 General Settings visits and authors with no saved invitation need no recipient lookup.
 
+The owner's list includes past grants. Show each status beside the recipient and label the
+original permissions and expiry on ended grants. Revoking one grant leaves every other grant
+independent, including grants to the same recipient. Keep the acknowledged grant and its scope
+visible through list refresh or failure. Within the signed-in visit, an older list cannot restore
+that grant's actions. A lost response leaves revocation unconfirmed until the original command
+is resolved. Keep its retry separate from refreshing the list. Never include the private
+invitation or retry key in the receipt.
+
 For a direct grant, accept a handle or profile link. Parse the link locally and send only the handle or an
 explicit account reference to the authenticated review. A discussion or Realm link must identify a route
 on this site. A fragment pointing at one reply still scopes the grant to its discussion. Review the resolved

@@ -246,7 +246,7 @@ export async function checkHits<NativeHit extends Hit>(
     includeUnprovenCandidates?: true;
     /** A prefix window needs only names and scalar Book terms, but cannot consume a rejected live relation. */
     bookPrefix?: true;
-    /** A ranked candidate superset can consume an authoritatively false predicate. */
+    /** A Book window can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
     /** Resolve both polarities over a complete intrinsic keyword window. */
     requireLiveKeyword?: true;
@@ -551,13 +551,14 @@ export async function checkHits<NativeHit extends Hit>(
                 value,
                 ...(clause.qualifiers ? { qualifiers: clause.qualifiers } : {}),
                 ...(options?.spoilerThreshold === undefined ? {} : { spoilerThreshold: options.spoilerThreshold }),
+                // No active selection of this value also proves absence under a
+                // spoiler limit. A withheld positive still needs its full witness.
                 ...(options?.allowDefiniteRelationNonmatches &&
                   subject.type === 'schema:Book' &&
-                  clause.property === 'schema:keywords' &&
+                  (clause.property === 'schema:keywords' || clause.property === 'schema:genre') &&
                   (plan.positive.has(leaf) || options.requireLiveKeyword) &&
                   !inverse &&
-                  !clause.qualifiers &&
-                  options.spoilerThreshold === undefined && { proveAbsence: true }),
+                  !clause.qualifiers && { proveAbsence: true }),
               };
               const key = JSON.stringify([inverse === true, probe]);
               let point = points.get(key);
