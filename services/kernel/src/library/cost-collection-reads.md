@@ -36,6 +36,35 @@ standing, complete empty membership inverse and local denials. Recheck Collectio
 seal, exact mappings, and all decisions. Additional [physical limits](../../../../docs/search/filtered-list-cost.md#budgets)
 still apply independently of compatibility accounting.
 
+## Maintaining shared titles
+
+The [shared sweep](canonical-shared-heads.ts) checks one additional title header per candidate. On a miss or
+after publication it can [seed](collection-title-seed.sql) one pending build under a locked, complete curated
+cut. Only active, public or unlisted stored Collections qualify. The existing recovery sweep covers interrupted
+setup. No reader can enqueue preparation or supply title bytes.
+
+Each [worker turn](collection-title-index.ts) rotates one of the two earliest due headers under a version check.
+An abandoned ticket becomes due at the deadline. The next turn reopens native metadata and checks the complete
+source, including current identity. Each local transaction reacquires that cut. The Search projector opens
+lazily and confirms outside every transaction. One Library database assumes one active installation format.
+
+- Record a Semantic barrier before the first range. Read at most 100 strict raw successors, including duplicates
+  and hidden supports. Carry a split group's emitted bit. Upsert a single binary name key per distinct terminal
+  and commit its frontier with the same build and version. Keep supports in the canonical generation. A million
+  distinct single-support groups need 10,000 full ranges, an empty range and a clean change suffix.
+- After exhaustion, read up to 101 base changes after the last stamp without an upper filter. Intersect at most
+  100 IDs with both original and terminal prefixes. Each ID contributes at most one affected terminal under
+  the same identity cut. Recompute just those keys. Advance no further than the new barrier or the covered
+  prefix. Require a clean suffix after corrections. A disjoint stamp advance preserves the order revision.
+  A ready header still needs the visitor's fresh change, disclosure and source checks.
+- Beyond [metadata](canonical-source-bounds.ts), reserve at most 264 candidates (100 read, 100 settlement,
+  64 possible withdrawal), 200 witness keys, 8192 native rows, 2048 points and possible misses, 48 statements
+  and 1 MiB per Library turn including change observation. Search separately bounds projection and confirmation.
+  The [ordered index](../../db/library/migrations/20261227085622_collection_title_index.sql) stores the same
+  1–1537 bytes as the terminal record. Storage grows with distinct terminals per prepared Collection. These
+  bounds establish neither physical cost nor completion under continual edits.
+- [Retire obsolete orders](retention-inventory.md#retention-inventory) independently of setup and projection.
+
 ## Ordered Collection Search
 
 [Population admission](direct-collection.ts) uses the authorized count plus one key for direct exhaustion.

@@ -1,0 +1,20 @@
+-- After the structural lock, change both the durable proof and the terminal index
+-- in one statement. No changed prefix moves on a lost ticket or partial array.
+WITH moved AS (
+  UPDATE library.collection_title_index h
+  SET state=:state::text, frontier=:frontier::nullable(text), format=:format::text,
+      stamp=:stamp::text::bigint, lineage=:lineage::text, version=version+1,
+      revision=revision+CASE WHEN :repair::boolean THEN 1 ELSE 0 END,
+      due_at=clock_timestamp()+CASE WHEN :idle::boolean THEN interval '10 seconds' ELSE interval '0' END
+  WHERE (route,collection_id,build,version)=(:route::integer,:collection_id::uuid,:build::uuid,:version::text::bigint)
+    AND generation=:generation::uuid AND basis=:basis::text AND due_at>clock_timestamp()
+    AND state<>'drain'
+  RETURNING route,collection_id,build
+), applied AS (
+  INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key)
+  SELECT h.route,h.collection_id,h.build,k.id,decode(k.encoded,'hex')
+  FROM moved h CROSS JOIN unnest(:ids::uuid[], :encoded::text[]) k(id,encoded)
+  ON CONFLICT (route,collection_id,build,terminal) DO UPDATE SET name_key=excluded.name_key
+  RETURNING true
+)
+SELECT EXISTS(SELECT 1 FROM moved) AS moved, (SELECT count(*)::integer FROM applied) AS applied LIMIT 1;

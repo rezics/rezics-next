@@ -162,6 +162,10 @@ async function advanceSourceStep(
     basis: observed.basis,
     repair: next.repair,
   });
+  // The new cut can be published long after the edited header left the recent sweep.
+  // A fresh fenced attempt seeds its title order. Cold recovery covers an interrupted step.
+  if (published.state === 'published' && observed.basis.authority.kind === 'curated')
+    await wakeSharedHead(context, input.collectionId, deadline);
   return published.state === 'published' ? 'ready' : 'unavailable';
 }
 /** Advance one committed custody or cleanup step for the retained generation. */

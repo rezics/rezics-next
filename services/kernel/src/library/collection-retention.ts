@@ -23,6 +23,7 @@ import { requireRoute, workStepDeadline } from './collection-command-work.ts';
 import due from './collection-retention-due.sql';
 import lock from './collection-retention-lock.sql';
 import members from './collection-retention-members.sql';
+import titles from './collection-title-drain.sql';
 import facts from './collection-retention-facts.sql';
 import state from './collection-retention-state.sql';
 import references from './collection-retention-references.sql';
@@ -119,6 +120,11 @@ async function removeLocalPage(
   episode: CollectionRetirementEpisode,
 ): Promise<CollectionCleanupPage> {
   const args = { route, collection_id: collectionId };
+  // The parent and account are fenced. A derivative has no public provenance
+  // obligation and must drain even if the source itself is retained.
+  const retired = await executeCollectionRetentionQuery('titles', titles, tx, { ...args, build: null, version: null });
+  if (!retired) throw new Error('Unknown Collection title disposition');
+  if (retired.removed) return { status: 'progress', removed: retired.removed };
   return collectionMutationApplication().removeRetainedPage(tx, parent, {
     retireCapture: () => retentionNative().retireCapture(tx, { accountId, collectionId, episode }),
     children: [

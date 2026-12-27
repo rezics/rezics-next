@@ -18,6 +18,7 @@ import collectionRestore from './collection-store-collection-restore.sql';
 import authorizedCollection from './collection-store-collection-authorization.sql';
 import collectionDue from './collection-retention-due.sql';
 import collectionLock from './collection-retention-lock.sql';
+import collectionTitles from './collection-title-drain.sql';
 import collectionMembers from './collection-retention-members.sql';
 import collectionFacts from './collection-retention-facts.sql';
 import collectionState from './collection-retention-state.sql';
@@ -60,6 +61,7 @@ export type StatementId =
   | 'due'
   | 'partition'
   | 'lock'
+  | 'titles'
   | 'members'
   | 'facts'
   | 'state'
@@ -415,6 +417,16 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         4,
         lockRow,
       ),
+      titles: statement(
+        collectionTitles,
+        { route: ROUTE, collection_id: UUID, build: null, version: null },
+        MAX_PAGE,
+        768,
+        208,
+        5,
+        { removed: MAX_PAGE },
+        1,
+      ),
       members: statement(
         collectionMembers,
         { route: ROUTE, collection_id: UUID },
@@ -472,8 +484,8 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         { route: ROUTE, collection_id: UUID, account_id: UUID, revision: INT, source_generation: BIGINT },
         1,
         1,
+        12,
         11,
-        10,
         trueRow,
         1,
       ),
@@ -666,7 +678,9 @@ function childProgress() {
   );
 }
 function cleanupPage() {
-  return memoizedValue(cleanupPage, () => maxBound(childProgress(), headProgress()));
+  return memoizedValue(cleanupPage, () =>
+    plus(statementOperationBound('titles'), maxBound(childProgress(), headProgress())),
+  );
 }
 function lockOnce() {
   return memoizedValue(lockOnce, () =>
@@ -720,7 +734,10 @@ function removeNoEffect() {
 }
 function removeRetained() {
   return memoizedValue(removeRetained, () =>
-    maxBound(removeNoEffect(), plus(lockOnce(), nativePage(), noEffectCompletion())),
+    plus(
+      statementOperationBound('titles'),
+      maxBound(removeNoEffect(), plus(lockOnce(), nativePage(), noEffectCompletion())),
+    ),
   );
 }
 function removeFailedAfterWork() {
@@ -1309,6 +1326,7 @@ export function COLLECTION_RETENTION_OPERATION_PLAN() {
         failedDeleteRollback: actorDeleteRollback(),
         failedUndoRollback: actorUndoRollback(),
         staleOrNotDue: removeNoEffect(),
+        titleProgress: statementOperationBound('titles'),
         memberProgress: memberPage(),
         factProgress: factProgress(),
         canonicalStateProgress: stateProgress(),
