@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useSyncExternalStore, type ComponentT
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useFeatureSlots } from '../../shell/feature-slots';
+import { Exposure } from '../../kernel/exposure';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
@@ -209,6 +210,12 @@ export function SubjectExploreSlot({
         label={m.conversation_title({}, o)}
       />
       <SubjectBenchmarkEntry subjectId={subjectId} subjectType={subjectType} locale={locale} />
+      <Exposure operation="opening.read">
+        <CompanionLink
+          href={`/${encodeURIComponent(locale)}/openings?subjectId=${encodeURIComponent(subjectId)}`}
+          label={m.opening_title({}, o)}
+        />
+      </Exposure>
       {quotations && 'href' in quotations ? (
         <CompanionLink href={quotations.href} label={quotations.label} />
       ) : quotations ? (

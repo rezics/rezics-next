@@ -43,6 +43,7 @@ export function productEventTypes() {
         'com.rezics.history.family-coverage-advanced.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.economy.market.repair_accepted.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.path.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.opening.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.application-data.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...DISCOVERY_CREDIT_EVENTS,
         ...RECENT_SEARCH_EVENTS,

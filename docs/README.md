@@ -46,6 +46,10 @@ uses the same chapter twice.
 [Execution](benchmarks.md#optional-execution) can add answers later. Check whether a reader
 can still compare two labs after the provider is disabled.
 
+**Openings.** A participant can [save interest in a version](openings.md#what-persists)
+before a venue offers dates. Two rooms can cover a shift together. Check what the host
+can still book after six people withdraw.
+
 ## Work from the repository
 
 Read [AGENTS.md](../AGENTS.md). Find the engineering owner for a source path. Follow the

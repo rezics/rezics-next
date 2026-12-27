@@ -33,6 +33,9 @@ import { ratingNativeWorkModule } from '../rating/module.ts';
 import { coverEmptyRealmRankCanonicalOrder, rebuildRealmRankCanonicalOrder } from '../rating/realm-rank-convergence.ts';
 import { workflowRetentionWorkModule } from '../work/retention.ts';
 import { importsWorkModule } from '../imports/erasure.ts';
+import { readMembershipRouteKey } from '../access/membership-work-config.ts';
+import { openingWorkModule } from '../openings/work.ts';
+import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { composeContentApplication } from './content.ts';
 import { readRealmSubjectIdentityMappings } from '../content/adapters/index.ts';
 import { installIdentityRatingRepairProducer } from './identity-rating-repair.ts';
@@ -168,6 +171,20 @@ export function createKernelWorkModules(
     semanticWorkModule,
     searchWorkModule,
     importsWorkModule,
+    openingWorkModule((context) => async (ids, deadline) => {
+      const read = await readCurrentSubjectSummaries(
+        {
+          pool: context.pool,
+          routeKey: readMembershipRouteKey(context.env),
+          access: context.getAuthorization().access,
+          actor: { kind: 'anonymous' },
+          deadline,
+        },
+        ids,
+      );
+      await read.verify();
+      return new Set(ids.filter((id) => read.summaries.get(id)));
+    }),
     contentWorkModule,
     workflowRetentionWorkModule,
   ];

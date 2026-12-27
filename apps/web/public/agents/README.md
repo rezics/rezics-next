@@ -14,6 +14,7 @@ Pass a single `tool` name to `rezics_capabilities` for its arguments, access and
 | Resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
+| Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |
 | Prepare a chat excerpt or continue an answer privately     | [Conversations](/agents/skills/rezics-conversations/SKILL.md) | `conversations`          |
 | Write a document that cites a published reply              | [Knowledge](/agents/skills/rezics-knowledge/SKILL.md)         | `knowledge`              |
 
@@ -44,6 +45,9 @@ The host operator configures the environment. Keep credentials out of prompts, c
 - To limit the tool list, set `REZICS_AGENT_TOPICS` to a comma-separated selection of the topics above.
   For example, `subjects,conversations` lets an importer check model identities and work on transcripts.
   All local guides remain readable.
+- Openings is closed by default. Even for reads, explicitly include `openings` and use an account
+  with a direct grant. [Review one change](/agents/skills/rezics-openings/SKILL.md#review-one-change)
+  in the trusted host before enabling a private write.
 - Choose `library` explicitly for private Continue reads. An export also requires a write grant,
   `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` and confirmation that this host may receive the records.
 - Moving a private memo to trash or discarding an unpublished Conversation also requires

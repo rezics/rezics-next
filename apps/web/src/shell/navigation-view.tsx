@@ -2,6 +2,7 @@ import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookOpen,
+  CalendarDays,
   ChartNoAxesColumn,
   FilePenLine,
   FileText,
@@ -116,6 +117,17 @@ export const defaultNavigation = createNavigation([
     match: 'prefix',
     label: ({ locale }) => m.wikidesk_title({}, { locale }),
     icon: BookOpen,
+  },
+  {
+    id: 'openings.directory',
+    kind: 'navigation',
+    group: 'primary',
+    order: 26,
+    href: '/openings',
+    icon: CalendarDays,
+    signedIn: true,
+    operation: 'opening.read',
+    label: ({ locale }) => m.opening_title({}, { locale }),
   },
   {
     id: 'shell.home',

@@ -547,7 +547,7 @@ export function InboxPreferencesLink({
 
 type NoticeSeenStoryTransport = (attempt: InboxNoticeSeenAttempt, csrfToken: string) => Promise<void>;
 
-type AdditionalNotices = ReactNode | ((rememberOrigin?: () => void) => ReactNode);
+type AdditionalNotices = ReactNode | ((rememberOrigin?: (source?: 'achievements' | 'openings') => void) => ReactNode);
 
 export function InboxPageView({
   loadPage,
@@ -1051,8 +1051,8 @@ export function ViewerInboxPage({
     const completed = completeInboxReturn(router, receipt.id);
     if (!completed) return;
     resolvedReturnId.current = receipt.id;
-    // The additional projection restores its own link after reading the current award.
-    if (completed.receipt.source === 'achievements') return;
+    // Each additional panel restores its own link after reading its current notice.
+    if (completed.receipt.source === 'achievements' || completed.receipt.source === 'openings') return;
     if (completed.receipt.source === 'settings') {
       if (matchesAddress && completed.restoreFocus && episodeOwnerCurrent()) settingsLink.current?.focus();
       return;
@@ -2161,7 +2161,7 @@ export function ViewerInboxPage({
       {inbox}
       {appliedKind === undefined &&
         (typeof additionalNotices === 'function'
-          ? additionalNotices(() => rememberOrigin(null, 'achievements'))
+          ? additionalNotices((source = 'achievements') => rememberOrigin(null, source))
           : additionalNotices)}
     </>
   );

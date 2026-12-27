@@ -17,6 +17,7 @@ export const entryPaths = {
   discussions: '/discussions',
   search: '/search',
   catalogue: '/discover',
+  openings: '/openings',
   realms: '/realms/directory',
   zones: '/zones',
 } as const;

@@ -49,6 +49,12 @@
       "name": "rezics-benchmarks",
       "description": "Find comparable evaluation evidence, publish tasks and submit attributable results.",
       "href": "/agents/skills/rezics-benchmarks/SKILL.md"
+    },
+    {
+      "topic": "openings",
+      "name": "rezics-openings",
+      "description": "Find an opening, return to private requests and proposals, or review one availability reply.",
+      "href": "/agents/skills/rezics-openings/SKILL.md"
     }
   ]
 }

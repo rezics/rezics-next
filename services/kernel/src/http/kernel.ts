@@ -143,6 +143,7 @@ import { launcherDistributionRoutes } from '../launcher/routes.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { atlasRoutes } from '../atlas/routes.ts';
+import { openingRoutes } from '../openings/routes.ts';
 import { pathRoutes } from '../paths/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
@@ -980,6 +981,17 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     tokens,
   });
+  const subjectSummaries = (actor: Actor, deadline: number, ids: readonly string[]) =>
+    readCurrentSubjectSummaries(
+      {
+        pool: dependencies.pool,
+        actor,
+        deadline,
+        routeKey: dependencies.routeKey,
+        access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+      },
+      ids,
+    );
   const publicationReaders: Parameters<typeof templateRoutes>[1] = {
     pool: dependencies.pool,
     clock,
@@ -987,21 +999,22 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     roles: realmRoleReader,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
     async requireSubjects(actor, ids, deadline) {
-      const read = await readCurrentSubjectSummaries(
-        {
-          pool: dependencies.pool,
-          actor,
-          deadline,
-          routeKey: dependencies.routeKey,
-          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-        },
-        ids,
-      );
+      const read = await subjectSummaries(actor, deadline, ids);
       await read.verify();
       if (ids.some((id) => !read.summaries.get(id))) throw new ProblemError('not_found');
     },
   };
   atlasRoutes(app, publicationReaders);
+  openingRoutes(app, {
+    pool: dependencies.pool,
+    clock,
+    tokens,
+    async publicSubjects(ids, deadline) {
+      const read = await subjectSummaries({ kind: 'anonymous' }, deadline, ids);
+      await read.verify();
+      return new Set(ids.filter((id) => read.summaries.get(id)));
+    },
+  });
   pathRoutes(app, {
     pool: dependencies.pool,
     clock,
@@ -1032,17 +1045,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     tokens,
     canLinkProgress: canLinkFootprintProgress,
     ...(dependencies.footprintSteamPlaytime ? { steamPlaytime: dependencies.footprintSteamPlaytime } : {}),
-    subjectSummaries: (actor, deadline, ids) =>
-      readCurrentSubjectSummaries(
-        {
-          pool: dependencies.pool,
-          actor,
-          deadline,
-          routeKey: dependencies.routeKey,
-          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-        },
-        ids,
-      ),
+    subjectSummaries,
   });
   for (const module of dependencies.modules ?? []) module(app);
   viewerActionsRoutes(app, {
@@ -1099,6 +1102,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof definitionRoutes> &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof atlasRoutes> &
+  ReturnType<typeof openingRoutes> &
   ReturnType<typeof pathRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &

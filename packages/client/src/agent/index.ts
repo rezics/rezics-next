@@ -1,6 +1,7 @@
 import type { PublishingAs } from '@rezics/access';
 import { publishingTools } from './publishing.ts';
 import { benchmarkTools } from './benchmarks.ts';
+import { openingTools, type OpeningPreview, type OpeningSelection } from './openings.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
@@ -10,12 +11,13 @@ import { knowledgeTools } from './knowledge.ts';
 import { libraryTools } from './library.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
-export { AgentError, type AgentOptions };
+export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
 
 export const agentTopics = [
   'api',
   'subjects',
   'benchmarks',
+  'openings',
   'conversations',
   'knowledge',
   'library',
@@ -33,9 +35,11 @@ export interface Guide {
 export interface RezicsAgentOptions extends AgentOptions {
   /** Host-selected author and grant. A model cannot select or issue a grant. */
   publishingAs?: PublishingAs;
+  /** One reviewed private change. Only an explicit openings topic can use it. */
+  openingSelection?: OpeningSelection;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
-  /** An optional host allowlist further restricts domain tools. Local guides remain available. */
+  /** Library and Openings require explicit selection. Local guides remain available. */
   topics?: readonly (typeof agentTopics)[number][];
   /** Permit the selected Library host to receive a private export under a write grant. */
   allowLibraryExport?: boolean;
@@ -86,6 +90,8 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (enabled('subjects')) tools.push(...subjectTools(context));
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
+    if (options.topics?.includes('openings'))
+      tools.push(...openingTools(context, options.origin, options.openingSelection));
     if (enabled('conversations')) tools.push(...conversationTools(context));
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
     // Existing hosts did not opt in to private reading sessions or archive delivery.

@@ -89,6 +89,15 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['launcher_report', 'reporter'],
   ['launcher_submission', 'account_id'],
   ['launcher_publisher', 'account_id'],
+  ['opening_intent', 'account_id'],
+  ['opening_intent', 'host_id'],
+  ['opening_seat', 'account_id'],
+  ['opening_seat', 'host_id'],
+  ['opening_activation', 'host_id'],
+  ['opening_venue', 'owner_id'],
+  ['opening_standing', 'account_id'],
+  ['opening_notice', 'account_id'],
+  ['opening_notice', 'host_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {
@@ -97,6 +106,12 @@ export function nativeErasureTable(store: string): string {
   if (store === 'launcher_report') return 'launcher.report';
   if (store === 'launcher_submission') return 'launcher.submission';
   if (store === 'launcher_publisher') return 'launcher.publisher';
+  if (store === 'opening_intent') return 'openings.intent';
+  if (store === 'opening_seat') return 'openings.seat';
+  if (store === 'opening_activation') return 'openings.activation';
+  if (store === 'opening_venue') return 'openings.venue';
+  if (store === 'opening_standing') return 'openings.standing';
+  if (store === 'opening_notice') return 'openings.notice';
   return 'access.' + store;
 }
 
@@ -281,6 +296,7 @@ export function nativeMinimization(store: string, role?: string): string | null 
   if (store === 'governance_bootstrap') return 'account_id=NULL,transaction_id=NULL';
   // Keep the public signing identity pinned. A subsequent submission cannot reclaim the namespace.
   if (store === 'launcher_publisher') return 'account_id=NULL';
+  if (store === 'opening_venue') return 'owner_id=NULL,retired=true,current_round=NULL,evaluate_at=NULL';
   return null;
 }
 

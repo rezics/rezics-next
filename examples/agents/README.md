@@ -15,6 +15,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Resume reading or create, page, recover and cancel a private export. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
+| [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
 | [Knowledge](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md) | Prepare a note with native citations, review its public projection or withdraw it. |
 
@@ -68,7 +69,8 @@ protocol errors. Inspect `error.next` before retrying. The
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `conversations`, `publishing`, `knowledge` and `library`. Select `library` explicitly to enable private Continue. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `openings`, `conversations`, `publishing`, `knowledge` and `library`. Select `library` explicitly for private Continue, or `openings` for private venue requests. Local guides remain discoverable. |
+| `REZICS_AGENT_OPENING_SELECTION_FILE` | Private host file for one reviewed change. Use [the review example](#review-an-opening) with the `openings` topic alone and `draft` access. |
 | `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` | Permit private export delivery only with an explicit `library` topic, bound account, token and write grant. Review which host and model may see those records before creating a capture. |
 | `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit confirmed trash of a private memo or discard of an unpublished Conversation under a write grant. |
 
@@ -78,6 +80,65 @@ The host fixes the origin, refuses redirects and checks the same allowlist on di
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
+
+## Review an opening
+
+Openings is closed by default. Use a trusted host with the origin, account ID and token set for
+one account with a direct `gate:openings` grant and `opening:read`. Keep its pages and review files
+private. Stop if access is missing. The local guide remains available without an account.
+
+> I can attend the 35mm screening on Saturday. Show me my pending polls, the venue, date,
+> local start time and posted price. Tell me which dates I'd be declining. Stop before replying.
+
+```sh
+export REZICS_AGENT_TOPICS=openings REZICS_AGENT_ACCESS=read
+echo '{"topic":"openings"}' | bun examples/agents/cli.ts rezics_guide
+echo '{"view":"inbox"}' | bun examples/agents/cli.ts opening_read
+```
+
+Use `view: "mine"` for existing venue requests, `view: "standing"` for saved requests or `{}` for
+the directory. Follow each non-null `nextCursor` as `cursor` with the same inputs, even on empty
+pages. Use the chosen venue ID as `OPENING_ID` and a fresh private directory as `review`. Inspect
+the dates in `detail.windows`, the corresponding `mine.eligibleWindowIds` and the poll deadline.
+
+```sh
+jq -cn --arg id "$OPENING_ID" '{id:$id}' |
+  bun examples/agents/cli.ts opening_read > "$review/venue.json"
+jq '.detail | {title,venue,timezone,currency,exponent,activities,windows,round,mine}' "$review/venue.json"
+```
+
+After the person selects exactly one eligible date as `WINDOW_ID`, prepare this reply. A poll
+accepts one response. Omitted eligible dates stay excluded for this request. Availability
+does not commit anyone to attendance or spending.
+
+```sh
+jq -e --arg window "$WINDOW_ID" '
+  .detail | select(.phase == "poll" and .mine.availableWindowIds == null and
+    (.mine.eligibleWindowIds | index($window) != null)) |
+  {change:{kind:"respond",id,roundId:.round.roundId,intentId:.mine.intentId,windowIds:[$window]}}
+' "$review/venue.json" > "$review/proposal.json" &&
+bun examples/agents/review-opening.ts "$review/proposal.json" "$review/selection.json"
+```
+
+The [review program](review-opening.ts) uses `opening_prepare` to fetch current terms and display
+the proposed change in the person's terminal. Only typing `approve` writes a new private selection
+file with the origin, account ID, change and fresh key. Keep this file outside the model's reach.
+The review program sends no write. Stop here for a preview.
+
+Only after approval and with `opening:write`, enable this selection for the single command below.
+For MCP, start a separate host with these same settings and stop it after the approved change.
+
+```sh
+REZICS_AGENT_ACCESS=draft REZICS_AGENT_OPENING_SELECTION_FILE="$review/selection.json" \
+  bun examples/agents/cli.ts opening_apply < "$review/proposal.json"
+```
+
+Read the returned venue ID again to check `mine.availableWindowIds` or a later outcome.
+Keep both files unchanged after an uncertain result. Retry only with the original selection.
+If the result is applied, read back without resubmitting. A stale proposal needs a fresh decision.
+The [Openings guide](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) also covers
+requests and withdrawals. Confirmation, standby, moving saved requests and organizer actions
+stay with the person.
 
 ## Publish as a designated author
 

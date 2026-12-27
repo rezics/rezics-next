@@ -27,7 +27,7 @@ export type InboxReturnReceipt = Readonly<{
   cursor: string | undefined;
   /** Share the same bounded addresses. Never carry notice content through a return. */
   trail?: Pick<InboxPagination, 'position' | 'history'>;
-  /** Settings and separate achievement notices have no originating Inbox row. */
+  /** Settings and notices owned by other products have no originating Inbox row. */
   noticeId: string | null;
   /** A viewport coordinate on this tab only, without retaining the departed row. */
   rowTop?: number;
@@ -35,7 +35,7 @@ export type InboxReturnReceipt = Readonly<{
   markedRead?: boolean;
   /** One visible neighbour can resume Unread after a confirmed detail acknowledgement. */
   neighbourId?: string;
-  source?: 'preferences' | 'mutes' | 'detail' | 'settings' | 'achievements';
+  source?: 'preferences' | 'mutes' | 'detail' | 'settings' | 'achievements' | 'openings';
   phase: 'armed' | 'departed' | 'arrived';
   intentVersion: number;
   owner: InboxReturnOwner;
@@ -151,6 +151,7 @@ export function armInboxReturn(
         routePath(toLocation.pathname) !== '/inbox' &&
         (current.source !== 'detail' || routePath(toLocation.pathname) === '/inbox/notice') &&
         (current.source !== 'achievements' || routePath(toLocation.pathname) === '/achievements') &&
+        (current.source !== 'openings' || routePath(toLocation.pathname) === '/openings') &&
         (!['settings', 'preferences', 'mutes'].includes(current.source ?? '') ||
           routePath(toLocation.pathname) === '/settings') &&
         current.owner.admitDeparture()

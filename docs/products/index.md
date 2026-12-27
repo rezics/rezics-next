@@ -16,6 +16,7 @@ The guides below follow a topic across products.
 
 - **[Books](guides/books.md)** Find a translation, compare editions, read a serial or publish a chapter.
 - **[Benchmarks](knowledge/benchmarks.md)** Compare reported scores and trace each result to its source.
+- **[Openings](guides/openings.md)** With private access, ask for a screening or decide when to open a venue.
 - **[Music and screen](guides/music-and-screen.md)** Trace a soundtrack credit from a scene to a recording.
 - **[Games and software](guides/games.md)** Pick a release, check a mod’s requirements and manage installations.
 - **[Research and writing](guides/research.md)** Follow a source, compare answers and publish a finding.

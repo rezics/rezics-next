@@ -70,6 +70,9 @@ individual Subject can still be read elsewhere.
 - **[Benchmarks](benchmarks.md).** Do independent measurements agree under the same conditions?
   The index connects methods, version lineage, suites and model releases. Report intake,
   task publication, Arena, Judgment and optional execution each have their own rules.
+- **[Openings](openings.md).** Can enough people attend the same shift to cover the cost of opening?
+  A Subject identifies the work. A private request can outlive a failed round. A booked party
+  occupies one activity at the accepted price.
 - **[Music and screen](products/guides/music-and-screen.md).** Which scenes use this performance?
   [Compare entries](entity-analysis.md#compare-two-entries) for shared performers, recordings and credits. Media playback depends on access
   to the particular release.
