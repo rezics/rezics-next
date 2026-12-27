@@ -237,3 +237,15 @@ export const highlighted: SavedClip[] = [
     highlights: item.quote ? [{ start: 0, end: item.quote.exact.length, note: '' }] : undefined,
   })),
 ];
+
+const earlier = fieldNotes.indexOf(refrain, 1);
+export const interruptedReading: SavedClip[] = [
+  {
+    ...readLater[0]!,
+    markdown: fieldNotes,
+    reading: { added: '2026-07-02T10:00:00.000Z', part: 1, start: last },
+    highlights: [{ start: 0, end: refrain.length, note: 'Morning recording' }],
+    highlightDraft: { start: earlier, end: earlier + refrain.length, note: 'Did we disconnect the cable before' },
+  },
+  ...readLater.slice(1),
+];

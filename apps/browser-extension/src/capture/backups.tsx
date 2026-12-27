@@ -7,6 +7,7 @@ import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
 import { createBackup, planRestore, readBackup, type Backup, type Restore } from './backup';
 import { location } from './highlights';
+import { placeLabel, progress } from './position';
 import { readingParts } from './saved';
 
 type Review = { backup: Backup } & ({ blob: Blob } | { file: File; plan: Restore });
@@ -42,6 +43,11 @@ function RecordDetails({ item }: { item: Backup['clips'][number] }) {
         <br />
         {item.captured} · {item.url}
       </small>
+      {item.reading && (
+        <p>
+          Read later · {progress(item.reading)} · {placeLabel(item.reading, parts)}
+        </p>
+      )}
       {item.originalTitle && item.originalTitle !== item.title && <p>Originally “{item.originalTitle}”</p>}
       {item.note && (
         <div>
@@ -358,7 +364,7 @@ export function Backups({ back }: { back: (restored: boolean) => void }) {
             ) : (
               <p>
                 Anyone with this unencrypted file can read full addresses, saved text, surrounding words, Subject links,
-                tags and private notes.
+                tags and private notes. Unfinished highlight drafts stay on this device.
               </p>
             )}
             {!empty &&

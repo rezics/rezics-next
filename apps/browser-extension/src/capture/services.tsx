@@ -7,6 +7,8 @@ import { getClip, listClips, updateClip, readSelection, listSets, writeSet } fro
 
 const browser = {
   readPage,
+  readerSize: () => localStorage.getItem('connect.reader.size'),
+  saveReaderSize: (size: string) => localStorage.setItem('connect.reader.size', size),
   locate,
   pickField,
   getClip,

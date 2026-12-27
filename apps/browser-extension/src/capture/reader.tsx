@@ -7,6 +7,7 @@ import {
   Download,
   FileInput,
   Highlighter,
+  Bookmark,
   ArrowDown,
   Copy,
 } from 'lucide-react';
@@ -20,7 +21,9 @@ import { HighlightCopy } from './highlight-copy';
 import { HighlightEditor, LinePicker, selectedWords } from './highlight-editor';
 import { excerpt, location, savedText, type Highlight } from './highlights';
 import { useCapture } from './services';
-import { passageFile, readPassage } from './reading';
+import { useReadingSize } from './reading-size';
+import { placeLabel, progress } from './position';
+import { passageFile, queuePlace, readPassage } from './reading';
 
 export function PassageInput({ open }: { open: (item: SavedClip) => void }) {
   const { selectPassage } = useCapture();
@@ -93,7 +96,7 @@ function Transfer({ item }: { item: SavedClip }) {
           <Textarea readOnly rows={6} value={output} />
         </label>
         <Check checked={include} set={allow}>
-          Include the full address, citation, passage and reading position (part {item.reading!.part + 1})
+          Include the full address, citation, passage and part number only (part {item.reading!.part + 1})
         </Check>
         <Button
           className="ui-control-sm"
@@ -138,6 +141,7 @@ export function Reader({
   webOrigin,
   initialStart,
   saveMarks,
+  saveDraft,
   busy,
   error,
   back,
@@ -149,6 +153,7 @@ export function Reader({
   webOrigin: string;
   initialStart?: number;
   saveMarks: (marks: Highlight[]) => Promise<boolean>;
+  saveDraft: (highlightDraft?: Highlight) => Promise<void>;
   busy: boolean;
   error: string;
   back: () => void;
@@ -157,6 +162,8 @@ export function Reader({
   move: (reading: SavedClip['reading']) => Promise<boolean>;
 }) {
   const text = savedText(item);
+  const { reading, highlightDraft } = item;
+  const typography = useReadingSize();
   const parts = useMemo(() => readingParts(text), [text]);
   const marks = item.highlights ?? [];
   const [place, go] = useState(() => ({
@@ -165,13 +172,15 @@ export function Reader({
   }));
   const { part, start } = place;
   const [draft, editMark] = useState<Highlight>();
-  const [picking, pick] = useState(false);
+  const [picking, pick] = useState<'place' | 'highlight'>();
+  const anchor = useRef<HTMLSpanElement>(null);
   const [copying, review] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
   const activeRow = useRef<HTMLButtonElement>(null);
+  const away = reading && (start !== undefined || reading.part !== part);
   const selected = marks.find((mark) => mark.start === start);
   const offset = parts.slice(0, part).reduce((sum, part) => sum + part.length, 0);
   const end = offset + parts[part]!.length;
@@ -187,6 +196,9 @@ export function Reader({
       }
       current.current.focus({ preventScroll: true });
       current.current.scrollIntoView({ block: 'center' });
+    } else if (anchor.current) {
+      anchor.current.focus({ preventScroll: true });
+      anchor.current.scrollIntoView({ block: 'center' });
     } else {
       window.scrollTo(0, 0);
       copy.current?.focus({ preventScroll: true });
@@ -194,19 +206,50 @@ export function Reader({
   }, [place, copying, picking, draft]);
 
   async function turn(part: number) {
-    if (!item.reading || (await move({ ...item.reading, part }))) go({ part, start: undefined });
+    const first = parts[part]!.search(/\S/u);
+    if (!reading || (await move({ ...reading, part, start: !part && first >= 0 ? first : undefined })))
+      go({ part, start: undefined });
+  }
+
+  async function bookmark(range: Highlight) {
+    let point = range.start + excerpt(text, range).search(/\S/u);
+    if (point > offset && /[\uDC00-\uDFFF]/.test(text[point]!) && /[\uD800-\uDBFF]/.test(text[point - 1]!)) point--;
+    if (await move({ added: reading?.added ?? queuePlace().added, part, start: point })) {
+      pick(undefined);
+      window.getSelection()?.removeAllRanges();
+      go({ part, start: undefined });
+    }
   }
 
   function choose(range: Highlight) {
-    pick(false);
+    pick(undefined);
     editMark(marks.find((saved) => saved.start === range.start && saved.end === range.end) ?? range);
   }
 
   if (copying) return <HighlightCopy item={item} parts={parts} webOrigin={webOrigin} back={() => review(false)} />;
+  if (draft && highlightDraft && (draft.start !== highlightDraft.start || draft.end !== highlightDraft.end))
+    return (
+      <section className="stack">
+        <h1>Unfinished highlight</h1>
+        <p>Finish or discard the draft in this clip before editing another highlight.</p>
+        <small>{location(parts, highlightDraft.start).label}</small>
+        <blockquote className="clip-passage">{excerpt(text, highlightDraft)}</blockquote>
+        <div className="row">
+          <Button size="sm" className="ui-control-sm" autoFocus onClick={() => choose(highlightDraft)}>
+            Resume highlight draft
+          </Button>
+          <Button size="sm" className="ui-control-sm" variant="outline" onClick={() => editMark(undefined)}>
+            Back to reading
+          </Button>
+        </div>
+      </section>
+    );
   if (draft)
     return (
       <HighlightEditor
         initial={draft}
+        pending={highlightDraft}
+        saveDraft={saveDraft}
         marks={marks}
         parts={parts}
         text={text}
@@ -215,19 +258,48 @@ export function Reader({
         save={async (next, start) => {
           if (await saveMarks(next)) {
             editMark(undefined);
-            go({ part, start });
+            go({ part: location(parts, draft.start).part, start });
           }
         }}
         cancel={() => editMark(undefined)}
       />
     );
-  if (picking) return <LinePicker part={parts[part]!} offset={offset} cancel={() => pick(false)} choose={choose} />;
+  if (picking)
+    return (
+      <LinePicker
+        part={parts[part]!}
+        offset={offset}
+        savingPlace={picking === 'place'}
+        busy={busy}
+        error={error}
+        cancel={() => pick(undefined)}
+        choose={picking === 'place' ? bookmark : choose}
+      />
+    );
+
+  // Keep the saved string intact for selection, including a place inside an existing highlight.
+  function words(from: number, to: number) {
+    const point = reading?.start;
+    if (point === undefined || point < from || point >= to) return text.slice(from, to);
+    const token = text.slice(point, to).match(/^\S{1,24}/u)?.[0];
+    if (!token) return text.slice(from, to);
+    const until = point + token.length;
+    return (
+      <>
+        {text.slice(from, point)}
+        <span ref={anchor} className="clip-place" aria-current="location" tabIndex={-1} title="Saved place">
+          {text.slice(point, until)}
+        </span>
+        {text.slice(until, to)}
+      </>
+    );
+  }
 
   let at = offset;
   const content = marks
     .filter((mark) => mark.start >= offset && mark.start < end)
     .map((mark) => {
-      const before = text.slice(at, mark.start);
+      const before = words(at, mark.start);
       at = mark.end;
       return (
         <span key={mark.start}>
@@ -243,11 +315,11 @@ export function Reader({
             onClick={() => {
               if (!selectedWords(body.current!, offset)) {
                 go({ part, start: mark.start });
-                editMark(mark);
+                choose(mark);
               }
             }}
           >
-            <mark>{excerpt(text, mark)}</mark>
+            <mark>{words(mark.start, mark.end)}</mark>
           </button>
         </span>
       );
@@ -255,10 +327,10 @@ export function Reader({
 
   return (
     <div className="stack clip-reader">
-      <header className="clip-status">
+      <header className="clip-status" data-extra={!!highlightDraft || !!away}>
         <div className="row justify-between">
           <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={back}>
-            <ArrowLeft aria-hidden /> {backLabel}
+            <ArrowLeft aria-hidden /> <span className="clip-back-label">{backLabel}</span>
           </Button>
           <Button
             className="ui-control-sm"
@@ -269,15 +341,57 @@ export function Reader({
             onClick={() => {
               const mark = selectedWords(body.current!, offset);
               if (mark) choose(mark);
-              else pick(true);
+              else pick('highlight');
             }}
           >
             <Highlighter className="clip-marker-icon" aria-hidden /> Highlight
           </Button>
-          <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={edit}>
-            Clip details
+          <Button
+            className="ui-control-sm"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const range = selectedWords(body.current!, offset);
+              if (range) void bookmark(range);
+              else pick('place');
+            }}
+          >
+            <Bookmark aria-hidden className="clip-marker-icon" /> {reading ? 'Save place' : 'Read later'}
           </Button>
+          {typography.toggle}
         </div>
+        {typography.options}
+        {reading && away && (
+          <div className="row mt-1">
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => go({ part: reading.part, start: undefined })}
+            >
+              <Bookmark aria-hidden /> Saved place
+            </Button>
+            <small role="status">{placeLabel(reading, parts)}</small>
+          </div>
+        )}
+
+        {highlightDraft && (
+          <div className="row mt-1">
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => choose(highlightDraft)}
+            >
+              Resume highlight draft
+            </Button>
+            <small>{location(parts, highlightDraft.start).label}</small>
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
       </header>
       <ClipSource item={item} />
@@ -296,47 +410,82 @@ export function Reader({
                 )}
                 Saved {item.quote ? 'passage' : 'text'} · {new Date(item.captured).toLocaleString()}
               </small>
-              {!!marks.length && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="ui-control-sm clip-jump"
-                  onClick={() => {
-                    list.current?.focus();
-                    list.current?.scrollIntoView({ block: 'start' });
-                  }}
-                >
-                  {marks.length} {marks.length === 1 ? 'highlight' : 'highlights'} <ArrowDown aria-hidden />
+              <div className="row">
+                <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={edit}>
+                  Clip details
                 </Button>
-              )}
+                {!!marks.length && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ui-control-sm clip-jump"
+                    onClick={() => {
+                      list.current?.focus();
+                      list.current?.scrollIntoView({ block: 'start' });
+                    }}
+                  >
+                    {marks.length} {marks.length === 1 ? 'highlight' : 'highlights'} <ArrowDown aria-hidden />
+                  </Button>
+                )}
+              </div>
             </div>
-            <div className="clip-words" ref={body} dir="auto">
+            <div className="clip-words" ref={body} dir="auto" style={{ fontSize: typography.size }}>
               {content}
-              {text.slice(at, end)}
+              {words(at, end)}
             </div>
           </article>
           {parts.length > 1 && (
-            <div>
-              <div className="row justify-between">
-                <Button
-                  className="ui-control-sm"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || !part}
-                  onClick={() => void turn(part - 1)}
-                >
-                  <ChevronLeft aria-hidden /> Previous
-                </Button>
-                <Button
-                  className="ui-control-sm"
-                  size="sm"
-                  disabled={busy || part + 1 === parts.length}
-                  onClick={() => void turn(part + 1)}
-                >
-                  Next <ChevronRight aria-hidden />
-                </Button>
+            <div className="row justify-between">
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={busy || !part}
+                onClick={() => void turn(part - 1)}
+              >
+                <ChevronLeft aria-hidden /> Previous
+              </Button>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                disabled={busy || part + 1 === parts.length}
+                onClick={() => void turn(part + 1)}
+              >
+                Next <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          )}
+          {reading && (
+            <div className="row justify-between">
+              <small role="status">
+                {progress(reading)} · {placeLabel(reading, parts)}
+              </small>
+              <div className="row">
+                {!reading.finished && (
+                  <Button
+                    size="sm"
+                    className="ui-control-sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void move({ ...reading, finished: true })}
+                  >
+                    Mark read
+                  </Button>
+                )}
+                {progress(reading) !== 'Unread' && (
+                  <Button
+                    size="sm"
+                    className="ui-control-sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await move({ added: reading.added, part: 0 })) go({ part: 0, start: undefined });
+                    }}
+                  >
+                    Mark unread &amp; restart
+                  </Button>
+                )}
               </div>
-              {item.reading && <small className="mt-2">Read later resumes at part {item.reading.part + 1}.</small>}
             </div>
           )}
         </div>
@@ -380,7 +529,7 @@ export function Reader({
           ))}
         </aside>
       </div>
-      {item.quote && item.reading && <Transfer item={item} key={part} />}
+      {item.quote && item.reading && <Transfer item={item} key={item.revision} />}
       {item.reading && (
         <div className="clip-remove">
           <Button

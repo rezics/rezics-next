@@ -1,12 +1,14 @@
 import type { Clipping } from '@rezics/web-clipper';
 import { setLimit, validSelection } from './selection';
 import { excerpt, highlightError, location, savedText, type Highlight } from './highlights';
+import { placeLabel, progress, type ReadingPlace } from './position';
 
 export interface SavedClip extends Clipping {
   id: string;
   revision: number;
   highlights?: Highlight[];
-  reading?: { added: string; part: number };
+  reading?: ReadingPlace;
+  highlightDraft?: Highlight;
   originalTitle?: string;
   note: string;
   tags: string;
@@ -30,7 +32,9 @@ export interface Entry {
   highlight?: { start: number; label: string; note: string; revision: number };
   highlightCount?: number;
   matchedNote: boolean;
-  reading?: SavedClip['reading'];
+  reading?: ReadingPlace;
+  resume?: string;
+  hasDraft?: boolean;
   address?: string;
   id: string;
   title: string;
@@ -190,6 +194,7 @@ export function readingParts(text: string) {
 export type ClipFilters = {
   highlights?: boolean;
   later?: boolean;
+  progress?: ReturnType<typeof progress>;
   mode?: Clipping['mode'];
   tag?: string;
   annotated?: boolean;
@@ -205,7 +210,7 @@ function snippet(text: string, term: string, size = 126) {
 
 export function matchingEntries(item: SavedClip, term: string, filters: ClipFilters = {}, after?: ClipCursor): Entry[] {
   const { id, title, originalTitle, site, captured, tags, mode, subjectHint } = item;
-  if (filters.later && !item.reading) return [];
+  if (filters.later && (!item.reading || (filters.progress && progress(item.reading) !== filters.progress))) return [];
   if (filters.mode && filters.mode !== mode) return [];
   const tag = filters.tag?.trim().toLowerCase();
   if (tag && !tags.split(',').some((value) => value.trim().toLowerCase() === tag)) return [];
@@ -267,8 +272,14 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
     const host = new URL(item.url).host;
     const body = item.quote?.exact ?? (filters.later ? item.markdown : '');
     const queuePreview = filters.later && !term;
-    const part = queuePreview && item.reading?.part;
-    const excerpt = part ? readingParts(body)[part]! : body;
+    const place = item.reading;
+    const parts = place && (place.part || place.start !== undefined) ? readingParts(savedText(item)) : undefined;
+    const excerpt =
+      queuePreview && place && parts
+        ? place.start === undefined
+          ? parts[place.part]!
+          : body.slice(place.start)
+        : body;
     return [
       {
         highlightCount: item.highlights?.length,
@@ -280,7 +291,9 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
         mode,
         subjectHint: queuePreview ? undefined : subjectHint,
         matchedNote,
-        reading: item.reading,
+        reading: place,
+        resume: place && parts ? placeLabel(place, parts) : undefined,
+        hasDraft: !!item.highlightDraft,
         address: filters.later ? item.url : undefined,
         tags: queuePreview ? '' : tags,
         originalTitle: !queuePreview && originalTitle && originalTitle !== title ? originalTitle : undefined,

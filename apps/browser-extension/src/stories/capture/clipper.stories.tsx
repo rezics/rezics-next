@@ -3,7 +3,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { annotated, highlighted, fieldJournal, readLater, sets, interrupted } from './fixtures';
+import { createTab } from './tab';
+import {
+  interruptedReading,
+  wiki,
+  annotated,
+  highlighted,
+  fieldJournal,
+  readLater,
+  sets,
+  interrupted,
+} from './fixtures';
 import { createCapture } from './runtime';
 import { createConversations } from '../conversations/runtime';
 
@@ -15,6 +25,7 @@ const views = [
   'subjects',
   'journal',
   'later',
+  'resume',
   'highlights',
   'tab',
   'interrupted',
@@ -24,6 +35,7 @@ const sampleClips = new Map<string, typeof readLater>([
   ['empty', []],
   ['journal', fieldJournal],
   ['later', readLater],
+  ['resume', interruptedReading],
   ['highlights', highlighted],
 ]);
 
@@ -32,6 +44,7 @@ function Clipper({ view }: { view: (typeof views)[number] }) {
   const [services] = useState(() =>
     createCapture(record, {
       clips: sampleClips.get(view),
+      tab: view === 'resume' ? createTab({ ...wiki, passage: 'Water levels vary from port to port.' }) : undefined,
       sets: view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
       failReadOnce: view === 'interrupted',
     }),
@@ -84,6 +97,17 @@ export const ReadLater: Story = {
       description: {
         story:
           'Choose Read later. Resume the sound walk, compare two copies of the same passage, then reopen a log beyond the first page.',
+      },
+    },
+  },
+};
+export const InterruptedReading: Story = {
+  args: { view: 'resume' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Read later, reopen the last repeated line of the sound walk. Finish the draft on the earlier take and jump back to Saved place. Try Find passage on the Wikipedia copy of Tides after the source changed.',
       },
     },
   },
