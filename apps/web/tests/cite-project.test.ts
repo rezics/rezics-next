@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
+import { currentEditions, openCsl } from '../src/features/catalogue/cite/intake';
 import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
 import { projectSource, type Source } from '../src/features/catalogue/cite/source';
@@ -65,6 +66,38 @@ test('a project can carry locators but cannot supply bibliography text or introd
   const injected = { ...saved, citations: [{ ...saved.citations[0], source }] };
   await expect(openProject(file(JSON.stringify(injected)))).rejects.toThrow();
   await expect(openProject(file(projectFile([locations[0]!, locations[0]!], false)))).rejects.toThrow();
+});
+
+test('a second ISBN hit changing edition cannot silently promote the first file candidate', async () => {
+  const other = bookId(103);
+  const isbn = '9784991000027';
+  const book = { type: 'book', title: 'Shared title', id: other, ISBN: '978-4-9910000-2-7' };
+  const input = [
+    { ...book, type: 'chapter', page: '10-45' },
+    { ...book, author: [{ literal: 'Group' }, { family: 'Lee', given: 'Kai', suffix: 'Jr.' }] },
+  ];
+  const { items } = await openCsl(new File([JSON.stringify(input)], 'items.json'));
+  expect(items[0]?.isbn).toBeUndefined();
+  expect(items[1]).toMatchObject({ position: 2, isbn, unsupportedNames: true });
+  expect(items[1]?.authors).toBeUndefined();
+
+  const result = await currentEditions(
+    items[1]!.isbn!,
+    async () => ({
+      kind: 'ready',
+      items: [id, other].map((id) => ({
+        id,
+        isbn,
+        title: book.title,
+        types: ['bf:Instance'],
+        typeLabel: 'Edition',
+        cover: null,
+      })),
+    }),
+    async (current) => ({ ...source, id: current, isbn: current === id ? isbn : '9784991000034' }),
+    new AbortController().signal,
+  );
+  expect(result).toBe('unavailable');
 });
 
 test('CSL keeps one item per checked ID and separates literal roles, dates and private locations', async () => {
