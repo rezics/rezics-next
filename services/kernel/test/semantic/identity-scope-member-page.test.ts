@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { CommandTransaction } from '../../src/command/command.ts';
+import { fundEnrollment, writeEnrollment } from '../../src/semantic/identity-scope-enrollment.ts';
 import { nativeMemberCaptureBound } from '../../src/library/native-source-custody-bounds.ts';
 import type { NativeSourceFrontier } from '../../src/library/native-source-custody.ts';
 import {
@@ -60,4 +62,44 @@ test('a committed member page keeps its width and reserves the forward transfer 
       used: { candidateKeys: limit, nativeRows: before.nativeRows + page.nativeRows },
     },
   });
+});
+
+test('a funded enrollment prefix requires every original even when the directory terminal is shared', async () => {
+  const work = (candidateKeys: number) =>
+    memberEntry(
+      {
+        reservationId: 'enroll',
+        remaining: {
+          ...nativeMemberCaptureBound(99),
+          candidateKeys,
+          nativeRows: 8192,
+          nativePoints: 1024,
+          statements: 256,
+          emptySeeks: 1024,
+          bytes: 1048576,
+        },
+      },
+      Date.now() + 5000,
+      'register',
+    )!;
+  const smaller = work(2);
+  expect(fundEnrollment(smaller, 5)).toBe(2);
+  expect(fundEnrollment(smaller, 5)).toBe(0);
+  expect(fundEnrollment(work(5), 1)).toBe(1);
+
+  const id = (n: number) => `00000000-0000-7000-8000-00000000000${n}`;
+  const address = { partition_no: 0, source_key: 'registration', scope_id: 'collection-source', registration: id(1) };
+  const targets = [id(2), id(3)].map((original) => ({ original, home: 0, generation: id(4), group: id(5) }));
+  const written = (...returned: number[]) =>
+    writeEnrollment(
+      {
+        query: async () => ({ rowCount: returned.length, rows: returned.map((n) => ({ original: id(n) })) }),
+      } as unknown as CommandTransaction,
+      address,
+      targets,
+    );
+  expect(await written(3, 2)).toBe(true);
+  expect(await written(2)).toBe(false);
+  expect(await written(2, 2)).toBe(false);
+  expect(await written(2, 6)).toBe(false);
 });

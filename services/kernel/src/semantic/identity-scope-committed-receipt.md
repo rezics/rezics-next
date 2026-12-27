@@ -190,6 +190,26 @@ unfunded checkout or command before the admission is rebound. Existing
 observation/foreign producer bodies keep their own original accounting; this
 additive package cannot stand in for their whole-parent funding.
 
+For stored curated enrollment, each Source command additionally binds its exact distinct original IDs
+and registration to the admission. Its [callback probe](identity-scope-enrollment-written.sql) must find
+every changed forward at the current transaction xmin before inserting the ordinary association. A
+summary write alone cannot qualify. For B changed originals add 2B rows, B points, B possible misses,
+one statement and the probe bytes plus 2048 bytes. One fresh turn after capture pays one register,
+two Source and up to five independent directory command packages. Including both probes at width five
+costs 122 points and 82 statements. Six would take 138 points against the usual 128.
+
+[Enrollment body pricing](identity-scope-enrollment.ts) uses the current curated member ledger. The
+ordered range pays its requested width, even on a short read. For a nonempty result the fixed part
+covers two released read transactions and two Source heads and updates. Each admitted row funds
+both mapping probes, membership, bridge, release and conflict checks, both consumer guards per
+Source update, index and FK work, one subject role with erasure capture and the joined receipt read.
+The per-row 24 statements include the two provenance callbacks and prearm insert. The 128 KiB
+per row includes SQL, bindings, two scope copies and bounded receipt projections. At width five,
+including the registration entry, this reserves 2,922 rows, 973 points and possible misses,
+172 statements and 958,464 bytes before any replacement basis. Empty selection instead pays a
+ready body and composes the actual hold separately. The adapter transfers this debit once on success
+or failure. Maintenance packages remain independent and single-use.
+
 Writer deadlines must be safe integer milliseconds within the original immutable
 deadline. This also bounds the literal timeout representation charged above.
 

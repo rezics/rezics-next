@@ -1,5 +1,9 @@
 import { memoizedValue } from '../memoized.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { routeOf } from '../route/contract.ts';
+import { enrollmentWidth } from './identity-scope-enrollment.ts';
+import written from './identity-scope-enrollment-written.sql';
 import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import {
@@ -31,7 +35,9 @@ type Phase = 'registration' | 'capture' | 'enrollment' | 'ready' | 'progress' | 
 type Purpose = 'identity-scope-registration' | 'identity-scope-enrollment' | 'identity-scope-finish';
 declare const admission: unique symbol;
 export type IdentityScopeNativeAssociationAdmission = Readonly<{ deadline: number; [admission]: true }>;
+type Enrollment = Readonly<{ registration: string; originals: readonly string[] }>;
 type Binding = {
+  enrollment?: Enrollment | undefined;
   pool: Pool;
   context: IdentitySourceConsumerMaintenanceContext;
   work: NativeCollectionWork;
@@ -82,26 +88,69 @@ export function identityScopeNativeAssociationPrices() {
   );
 }
 
+function commandPrice(width = 0) {
+  const total = { ...zero };
+  for (const cost of Object.values(identityScopeNativeAssociationPrices()))
+    for (const axis of Object.keys(total) as (keyof WorkDimensions)[]) total[axis] += cost[axis];
+  if (width) {
+    total.nativeRows += 2 * width; // unnest plus one PK probe per original
+    total.nativePoints += width;
+    total.emptySeeks += width;
+    total.statements++;
+    total.bytes += statementBytes(written) + 2048;
+  }
+  return total;
+}
+
+// The register command was already charged. Price both Source commands and
+// every directory separately. This check is not a token or a new allowance.
+export function availableEnrollmentWidth(pool: Pool, deadline: number): number {
+  const context = activeIdentitySourceConsumerMaintenance(pool);
+  const work = context && identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, deadline);
+  if (!work) return 0;
+  const directory = commandPrice();
+  for (let n = enrollmentWidth; n > 0; n--) {
+    const source = commandPrice(n);
+    if (
+      (Object.keys(source) as (keyof WorkDimensions)[]).every(
+        (axis) => work.available(axis) >= 2 * source[axis] + n * directory[axis],
+      )
+    )
+      return n;
+  }
+  return 0;
+}
+
 /** Admission from the CURRENT original only, before starting the narrow command.
  * No allowance, configuration, or caller-created work object is accepted here.
  */
 export function prepayIdentityScopeNativeAssociation(
   pool: Pool,
   deadline: number,
+  enrollment?: Enrollment,
 ): IdentityScopeNativeAssociationAdmission {
   const context = activeIdentitySourceConsumerMaintenance(pool);
   const effective = Math.min(deadline, context?.deadline ?? NaN);
   const work = context && identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, effective);
   if (!context || !work || !Number.isSafeInteger(effective) || effective <= Date.now())
     throw new ProblemError('dependency_unavailable');
-  const total = { ...zero };
-  for (const cost of Object.values(identityScopeNativeAssociationPrices()))
-    for (const axis of Object.keys(total) as (keyof WorkDimensions)[]) total[axis] += cost[axis];
-  const reserved = work.reserve(total);
+  if (enrollment) {
+    const { originals } = enrollment;
+    if (
+      !originals.length ||
+      originals.length > enrollmentWidth ||
+      new Set(originals).size !== originals.length ||
+      originals.some((id) => routeOf(id) === null) ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(enrollment.registration)
+    )
+      throw new TypeError('Invalid enrollment binding');
+    enrollment = { registration: enrollment.registration, originals: [...originals] };
+  }
+  const reserved = work.reserve(commandPrice(enrollment?.originals.length));
   reserved.dispatch();
   reserved.settle(); // fixed operation bounds; no success/absence/rollback refund
   const token = Object.freeze({ deadline: effective }) as IdentityScopeNativeAssociationAdmission;
-  bindings.set(token, { pool, context: { ...context, deadline: effective }, work, queued: false });
+  bindings.set(token, { pool, context: { ...context, deadline: effective }, work, enrollment, queued: false });
   return token;
 }
 
@@ -158,6 +207,22 @@ export function recordIdentityScopeNativeAssociation(
   registerCommandCallback(tx, async (transactionId) => {
     bindIdentityScopeNativeAssociation(tx, token);
     if (transactionId !== command.transactionId) throw new TypeError('Foreign scope association transaction');
+    if (b.enrollment) {
+      const { registration, originals } = b.enrollment;
+      if (phase !== 'enrollment' || binding?.dependency !== originals[0])
+        throw new TypeError('Wrong enrollment binding');
+      const proof = await tx.query(
+        written.sql,
+        nativeQueryValues(written, {
+          partition_no: address.partition,
+          source_key: address.source,
+          scope_id: address.scope,
+          registration,
+          originals: [...originals],
+        }),
+      );
+      if (proof.rowCount !== originals.length) throw new ProblemError('dependency_unavailable');
+    }
     const result = await tx.query(insert.sql, [
       address.partition,
       address.source,
@@ -193,7 +258,7 @@ export function recordIdentityScopeDirectoryEnrollment(
 ): CommandEvent {
   bindIdentityScopeNativeAssociation(tx, token);
   const binding = bindings.get(token)!;
-  if (binding.queued) throw new TypeError('Scope association already queued');
+  if (binding.enrollment || binding.queued) throw new TypeError('Scope association already queued');
   binding.queued = true;
   const address = identityScopeAddress(key);
   registerCommandCallback(tx, () => bindIdentityScopeNativeAssociation(tx, token));
