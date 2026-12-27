@@ -43,8 +43,8 @@ Explain beside the choice that the writer must press Save private draft to reque
 Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
 Polls and account draft saving remain mutually exclusive.
 
-Before sending, [search for an earlier answer](new-thread-related.tsx). Edit the phrase suggested
-from the title or enter a shorter phrase. Only submitting the search sends that phrase in a private
+You can [search for an earlier answer](new-thread-related.tsx) before writing. Enter a phrase or
+edit the suggestion from the title. Only submitting the search sends that phrase in a private
 request. It never sends the body or changes the opening. From a Realm selection such as **Bugs**
 and a linked model, the search covers openings and replies across that selection. It starts from
 the beginning and keeps the original filters and order. A linked Subject directory uses its explicit

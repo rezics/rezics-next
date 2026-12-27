@@ -424,7 +424,7 @@ export function visibleTextExcerpt(run: string, query: string) {
   // Keep the visible case unless lowercasing expanded a character and moved the match.
   const source = folded.length === visible.length ? visible : folded;
   const left = Math.max(0, start - 28);
-  const right = Math.min(source.length, start + query.length + 28);
+  const right = Math.min(source.length, start + query.length + 72);
   const text = source.slice(left, right).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '');
   return (left ? '…' : '') + text + (right < source.length ? '…' : '');
 }

@@ -5,6 +5,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { kernelClient, requestLocale } from '../kernel/client';
+import { problemCode } from '../kernel/problem-code';
 import { readWithin } from '../kernel/read-deadline';
 import { MediaProblem } from '../media/kernel';
 import { locales } from '../paraglide/runtime.js';
@@ -94,7 +95,8 @@ export const readSelectionSearch = createServerOnlyFn(
           });
           signal.throwIfAborted();
           if ([401, 403, 404].includes(result.status)) return { state: 'denied' };
-          if (data.cursor && result.status === 400) return { state: 'expired' };
+          if (data.cursor && result.status === 400 && problemCode(result.error) === 'invalid_cursor')
+            return { state: 'expired' };
           if (result.status !== 200 || result.error || !v.is(resultPage, result.data)) return { state: 'unavailable' };
           const page = result.data;
           if (
