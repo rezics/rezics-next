@@ -4612,10 +4612,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         'representation' in canonical
           ? assetCoveragePlan(canonical, config.registry, meaning.release, assetEnrollment)
           : undefined;
-      // Keep the worker and numeric readers in the same consumer generation.
+      // Keep the worker and eligible asset readers in the same consumer generation.
       // Unrelated Book, Home and type-only reads cannot borrow this broader proof.
       const configuration = resolved.definition.source.configuration;
-      const consumerGeneration = assetPlan ? 'asset-numbers-v1:' + configuration : configuration;
+      const consumerGeneration = assetPlan ? 'asset-numbers-v2:' + configuration : configuration;
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
       const registered = m.take(
         await custody.register(
