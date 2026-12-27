@@ -161,7 +161,34 @@ occurrence, target, public parent/before anchors and at most 15 explicitly inclu
 observes each required draft ancestor and either includes its title or confirms the corresponding public part.
 Ancestor insertion anchors also come from the expected public snapshot. Newly included parts retain draft ancestry;
 the chapter can use a reviewed new part or a public part as its parent. Replacement observes the matching public
-chapter, keeps its public title/parent/order and freezes only the exact changed target.
+chapter. The [point writer](../../../../services/kernel/src/content/hosted-publication.md)
+keeps the public title, parent and position. The draft supplies the exact target, role, default
+language and attached alternatives. A newer private head does not displace the reviewed pin.
+
+### Which copy will readers get?
+
+Choose **Replace a public revision**, select the saved draft chapter and open its exact version.
+On each public page, only the same occurrence of the same source can be chosen. A second use of the
+same document with the same title can appear on page one while the intended placement is on page two.
+A page without a match says nothing about other pages. Each step compares at most 20 headers locally
+and keeps the existing continuation. There is no extra read or change to the publication request.
+
+Check the retained public title and position against the draft title. Compare the public and proposed
+default languages and revision references again before confirming. Equal default versions do not prove
+that all alternatives are unchanged. The outline headers cannot enumerate those alternatives or prove
+anonymous access. **Compare published chapter** checks access separately. After confirmation, check
+the receipt for the retained title, occurrence, language and version, even if the first page of the
+published outline contains a different chapter with the same name.
+
+The [WordPress revision screen](https://wordpress.org/documentation/article/revisions/) separates comparison
+from restore. Its [classic comparison code](https://github.com/WordPress/wordpress-develop/blob/6.9/src/wp-admin/includes/revision.php)
+checks both revisions against the same post and orders them by time. Studio also checks identity,
+but orders by publication effect because the author may choose an older save.
+[Contentful versions](https://www.contentful.com/help/content-and-entries/versions/) lets an editor
+compare fields with a published snapshot and restore individual changes. Its
+[versioning FAQ](https://www.contentful.com/help/faq/versioning/) limits the comparison to selected locales.
+Studio keeps the language visible even when the title stays fixed. It offers no per-field restore or
+translation switch here because this operation takes the draft language set together.
 
 A 412 retains choices but refresh invalidates every prior anchor observation and body review, even if pointers
 happen to match. A fresh intent needs reobserved anchors and an explicit exact-version read. Unknown results lock
@@ -176,6 +203,10 @@ observed without presenting it as the current owner pointer. Account/session/sou
 boundaries retire drafts, responses, links and focus effects. Controls retain Studio's wrapped labels.
 
 ## Check continuation
+
+In [Replace across pages](../stories/content/studio/studio-hosted-publication-point.stories.tsx),
+check that the first “First light” cannot replace the selected draft. Choose the second one, return
+from review and verify that the French pin survives. Refresh must require a fresh choice.
 
 Use [root append](../../tests/studio-hosted-root-append.test.tsx),
 [placement edits](../../tests/studio-hosted-draft-points.test.tsx) and
