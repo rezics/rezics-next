@@ -14,25 +14,28 @@ import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
 
 async function recordedEvents(world: Awaited<ReturnType<typeof realmBoardWorld>>, subject: string, ...types: string[]) {
-  const found = new Map<string, CloudEvent>();
+  // Repeated types select successive events in commit order.
+  const found = new Array<CloudEvent | undefined>(types.length).fill(undefined);
   const partition = partitionOf(routeOf(subject)!);
   const consumer = `place_watch_${crypto.randomUUID().replaceAll('-', '')}`;
-  while (found.size < types.length) {
+  while (found.includes(undefined)) {
     const batch = await readBatch(world.db.pool, {
       consumer,
       partition,
       async apply(envelopes) {
         for (const { events } of envelopes) {
           for (const event of events) {
-            if (event?.subject === subject && types.includes(event.type)) found.set(event.type, event);
+            if (event?.subject !== subject) continue;
+            const index = types.findIndex((type, i) => type === event.type && !found[i]);
+            if (index >= 0) found[index] = event;
           }
         }
       },
     });
     if (batch.status !== 'read' || batch.envelopes === 0) break;
   }
-  return types.map((type) => {
-    const event = found.get(type);
+  return types.map((type, i) => {
+    const event = found[i];
     if (!event) throw new Error(`Missing event: ${type}`);
     return event;
   });
@@ -536,19 +539,19 @@ test('a private saved intersection enrolls separately and all overlapping views 
             options: [bugs, { ...option('Editor'), parentId: bugs.id }],
           },
           { ...field, id: crypto.randomUUID(), name: 'Topic', options: [option('Translation')] },
-          {
+          ...['Verified', 'Reviewed'].map((name) => ({
             ...field,
             id: crypto.randomUUID(),
-            name: 'Verified',
+            name,
             source: 'approval',
             options: [{ id: crypto.randomUUID(), subjectId: edition, managerOnly: true }],
-          },
+          })),
         ],
       },
       200,
     );
     const { policyRevision, fields } = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
-    const [section, topic, verified] = fields;
+    const [section, topic, verified, reviewed] = fields;
     const choices = [section.options[0].id, topic.options[0].id] as string[];
     const selection = { subjectId: w.conceptId, filters: choices.join(','), sort: 'oldest' };
     const save = {
@@ -617,12 +620,14 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const ask = () =>
       publish({ filed: [], subject: edition, question: true, title: 'Is this edition missing a page?' });
     type Question = Awaited<ReturnType<typeof ask>>;
-    async function reply({ threadId }: Question) {
-      const { post } = await w.checked('POST', '/v1/threads/' + threadId + '/posts', {
-        visibility: 'published',
-        licence: 'MIT',
-        body: fromPlainText('Check the appendix.'),
-      });
+    async function reply({ threadId }: Question, bearer = w.owner.bearer, parentId?: string) {
+      const { post } = await w.checked(
+        'POST',
+        '/v1/threads/' + threadId + '/posts',
+        { parentId, visibility: 'published', licence: 'MIT', body: fromPlainText('Check the appendix.') },
+        201,
+        { bearer },
+      );
       return { postId: post.id as string, revisionId: post.revisionId as string };
     }
     async function hiddenReply(question: Question) {
@@ -643,10 +648,13 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const accepted = 'com.rezics.content.thread.accepted-answer.changed.v1';
     const classified = 'com.rezics.content.thread.classified.v1';
     const published = 'com.rezics.content.post.published.v1';
-    async function destinations({ threadId }: Question, type: string, subject = threadId) {
+    async function destinations(question: Question, type: string, subject = question.threadId) {
       const [event] = await recordedEvents(w, subject, type);
-      expect(effect.types).toContain(type);
-      await effect.run(event!);
+      return dispatch(question, event!);
+    }
+    async function dispatch({ threadId }: Question, event: CloudEvent) {
+      expect(effect.types).toContain(event.type);
+      await effect.run(event);
       const { items } = await w.checked(
         'GET',
         '/v1/accounts/' + reader.accountId + '/notifications?kind=discussion_view',
@@ -670,6 +678,27 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const privateReply = await ask();
     await hiddenReply(privateReply);
     expect(await privateReply.deliver()).toEqual([{ kind: 'discussion_view' }]);
+
+    // Dispatch the event that should fail first so the shared decision cannot hide a false positive.
+    const stopNested = await subscribe('Questions with replies', { ...editionQuestions, replyStatus: 'unaccepted' });
+    for (const denied of [false, true]) {
+      const question = await ask();
+      const parent = await reply(question);
+      const child = await reply(question, undefined, parent.postId);
+      await w.checked('DELETE', '/v1/posts/' + parent.postId, undefined, 204);
+      if (denied) {
+        await seedResourceDenial(w.db.admin, routeOf(parent.postId)!, parent.postId, reader.accountId, ['post:read']);
+      }
+      await w.checked('GET', '/v1/posts/' + child.postId, undefined, denied ? 404 : 200, viewer);
+      if (denied) {
+        expect(await destinations(question, published, child.postId)).toEqual([]);
+        expect(await question.deliver()).toEqual([{ kind: 'discussion_view' }]);
+      } else {
+        expect(await question.deliver()).toEqual([]);
+        expect(await destinations(question, published, child.postId)).toEqual([question.post.id]);
+      }
+    }
+    await stopNested();
     await stopWaiting();
 
     const stopOpen = await subscribe('Still open', { ...editionQuestions, answerStatus: 'no-accepted-answer' });
@@ -741,6 +770,28 @@ test('a private saved intersection enrolls separately and all overlapping views 
     await stopApproved();
     await stopAnswered();
     await stopReplied();
+
+    // Both approvals survive at dispatch. Only revision 1 completes ANY and only revision 2 completes ALL.
+    const approvals = [approved, reviewed.options[0].id as string];
+    for (const any of [true, false]) {
+      const stop = await subscribe(any ? 'Either review' : 'Both reviews', {
+        ...editionQuestions,
+        filters: approvals.join(','),
+        ...(any ? { match: 'any' } : {}),
+      });
+      for (const matchFirst of [true, false]) {
+        const question = await ask();
+        await approve(question);
+        await approve(question, 1, approvals);
+        const [first, second] = await recordedEvents(w, question.threadId, classified, classified);
+        const match = any ? first! : second!;
+        const other = any ? second! : first!;
+        const expected = [question.post.id];
+        expect(await dispatch(question, matchFirst ? match : other)).toEqual(matchFirst ? expected : []);
+        expect(await dispatch(question, matchFirst ? other : match)).toEqual(expected);
+      }
+      await stop();
+    }
 
     // The reply alone cannot satisfy an approval intersection. Eight newer, hidden replies fill the first window.
     const stopCombined = await subscribe('Verified with replies', {
