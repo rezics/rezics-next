@@ -1,7 +1,12 @@
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { ProblemError } from '../http/problem-error.ts';
-import type { CollectionWitness, OrderedCollectionRead, OrderedCollectionRow } from '../library/contract/index.ts';
+import type {
+  CollectionWitness,
+  OrderedCollectionReader,
+  OrderedCollectionRead,
+  OrderedCollectionRow,
+} from '../library/contract/index.ts';
 import type { AccountActor } from '../request/access.ts';
 import type { CollectionSelection, openCollectionPage } from './collection-order.ts';
 import { encodeSearchCursor } from './cursor.ts';
@@ -128,6 +133,7 @@ export async function seekCollectionPage(
   { options }: Page,
   identity: ReturnType<typeof orderedCollectionIdentity>,
   turn: OrderedCollectionRead,
+  reader: OrderedCollectionReader,
 ) {
   const { limit, binding, cursors, now } = options;
   const { episode, count, after, delivered, generation, digest } = identity;
@@ -138,7 +144,7 @@ export async function seekCollectionPage(
     (episode !== undefined && (episode !== turn.episode || turn.count !== count))
   )
     changed();
-  const rows = await turn.seek(after, limit);
+  const rows = await turn.seek(after, limit, reader);
   if (rows.length !== Math.min(limit, turn.count - delivered) || rows.some((row) => row.terminal === after)) changed();
   const position = delivered + rows.length;
   const next =

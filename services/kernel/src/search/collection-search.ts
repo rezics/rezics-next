@@ -360,11 +360,12 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       collectionId,
       deadline,
       source: members,
+      reservationId: reservation,
       workClient: await route.workClient(),
       charge: (cost) => work.consume(cost),
       basis: identity.basis,
       observation,
-      ...(identity.episode !== undefined && { episode: identity.episode }),
+      ...(identity.episode !== undefined && { episode: identity.episode, after: identity.after }),
     });
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
@@ -403,7 +404,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     }
 
     if (turn.kind === 'ready') {
-      const { rows, next } = await seekCollectionPage(page, identity, turn);
+      const { rows, next } = await seekCollectionPage(page, identity, turn, cut);
       if (sort === 'relevance') order = { kind: 'sealed-relevance', scores: sealedCollectionScores(rows) };
       const result = await capture(rows);
       verifyCollectionPage(sort, rows, result.rows);

@@ -13,7 +13,7 @@ JOIN library.canonical_source_scope s
 JOIN semantic.identity_scope_summary i
   ON (i.partition_no,i.source_key,i.scope_id)=(p.partition_no,:source_key::text,:scope_id::text)
 WHERE (c.route,c.collection_id,c.curator_account_id)=(:route::integer,:collection_id::uuid,:owner_id::uuid)
-  AND c.state='active' AND c.membership_kind='curated' AND c.visibility=:visibility
+  AND c.state='active' AND c.membership_kind='curated' AND c.builtin_kind IS NULL AND c.visibility=:visibility
   AND c.source_generation=:source_generation::text::bigint AND c.revision=:revision
   AND c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text=:incarnation::text
   AND p.write_state='active' AND p.moved_to IS NULL AND p.epoch=:epoch

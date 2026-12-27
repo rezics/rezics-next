@@ -3,7 +3,7 @@
 import type { AuthoritativeTime } from '../command/command.ts';
 import { visitorDisclosure } from './direct-collection-visitor.ts';
 import type { UnbuiltCollectionSource } from './canonical-source-wake.ts';
-import { openOrderedSource } from './direct-collection-ordered.ts';
+import { openOrderedSource, type OrderedOpening } from './direct-collection-ordered.ts';
 import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -33,7 +33,30 @@ import {
   visitorWindow,
 } from './direct-collection-proof.ts';
 
-export { guardOrderedCollectionSource } from './direct-collection-ordered.ts';
+// Only the authorized owner branch below may issue a turn. The Source constructor,
+// a copied actor or an equal digest cannot transfer that admission to another request.
+type Reader = Pick<Input, 'pool' | 'access' | 'clock' | 'actor' | 'collectionId' | 'deadline'>;
+const openings = new WeakMap<OrderedOpening['source'], { reader: Reader; opening: OrderedOpening }>();
+
+export function takeOrderedOpening(request: Reader & { source: OrderedOpening['source']; reservationId: string }) {
+  const bound = openings.get(request.source);
+  if (!bound) unavailable();
+  const { reader } = bound;
+  if (
+    !request.reservationId ||
+    bound.opening.source.work.reservationId !== request.reservationId ||
+    reader.actor !== request.actor ||
+    reader.pool !== request.pool ||
+    reader.access !== request.access ||
+    reader.clock !== request.clock ||
+    reader.deadline !== request.deadline ||
+    reader.collectionId !== request.collectionId ||
+    Date.now() >= reader.deadline
+  )
+    unavailable();
+  openings.delete(request.source);
+  return bound.opening;
+}
 
 async function curated(
   input: Input,
@@ -188,7 +211,11 @@ async function observeSource(
   if (disclosure && count * 2 + Number(sealed) > ledger.allowance().remaining.candidateKeys)
     throw new ProblemError('unsupported_query');
   if (overflow && actor.kind === 'account') {
-    return { ordered: await openOrderedSource({ ...input, actor }, metadata, ledger) };
+    const reader = { ...input, actor };
+    const opening = await openOrderedSource(reader, metadata, ledger);
+    if ('kind' in opening) return { ordered: opening };
+    openings.set(opening.source, { reader, opening });
+    return { ordered: opening.source };
   }
   const population = manual
     ? await curated(input, ledger, metadata, count)
@@ -246,7 +273,10 @@ export function readCompleteCollection(input: Input): Promise<CompleteCollection
 }
 
 /** Only a count overflow on the authorized owner path can select derived work. */
-export async function readCollectionPopulation(input: Input): Promise<CollectionPopulation | UnbuiltCollectionSource> {
+export async function readCollectionPopulation(
+  request: Input,
+): Promise<CollectionPopulation | UnbuiltCollectionSource> {
+  const input = { ...request };
   const sample = await observe(input, input.allowance, true);
   if ('ordered' in sample) {
     if ('kind' in sample.ordered) return sample.ordered;

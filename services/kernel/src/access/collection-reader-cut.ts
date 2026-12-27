@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import { hasNativeRealmRoleReader } from '../community/native-realm-role-reader.ts';
 import { authoritativeTimeValue, withNativeReadTime } from '../command/command.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { appendSql } from '../database/pg-parameters.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -25,6 +27,7 @@ type BatchProfile = {
   pool: Pool;
   clock: KernelClock;
   latest: number;
+  viewer: string;
   roles: CollectionRoles | null;
 };
 const profiles = new WeakMap<object, BatchProfile>();
@@ -54,6 +57,43 @@ export function collectionBatchProfile(
   if (profile.roles && !hasNativeRealmRoleReader(privateSubjectReader(access, actor, pool)?.realmRoles, pool)) return;
   profile.latest = time;
   return profile.roles;
+}
+
+/** Embed the same live account point in the owner's sealed header or range.
+ * Only a genuine cut can bind the latter to the reader observed by coverage. */
+export function collectionViewerPoint(
+  access: Access,
+  actor: AccountActor,
+  pool: Pool,
+  source: object,
+  time: number,
+  cut?: Readonly<{ validUntil: number }>,
+) {
+  const reader = privateSubjectReader(access, actor, pool);
+  const route = routeOf(actor.accountId);
+  if (!reader || route === null || Date.now() >= reader.deadline || !Number.isFinite(time)) return;
+  const roles = cut && collectionBatchProfile(cut, source, access, actor, pool, time);
+  if (cut && roles === undefined) return;
+  const at = new Date(time).toISOString();
+  return {
+    at,
+    viewer: cut && profiles.get(cut)?.viewer,
+    hasGroups: !!roles,
+    append(values: unknown[]) {
+      return appendSql(
+        values,
+        viewerRead.sql.trimEnd().replace(/;$/, ''),
+        nativeQueryValues(viewerRead, {
+          at,
+          route,
+          partition_no: partitionOf(route),
+          account_id: actor.accountId,
+          floor: BigInt(reader.floor),
+          account_version: reader.accountVersion,
+        }),
+      );
+    },
+  };
 }
 
 // Five viewer points, then denial source, recipient bucket and the next start and end.
@@ -168,7 +208,7 @@ export async function readCollectionReaderCut(
       ]),
     )
     .digest('base64url');
-  const profile = { source: context.source, root, actor, pool, clock, latest: time, roles };
+  const profile = { source: context.source, root, actor, pool, clock, latest: time, viewer, roles };
   const cut = Object.freeze({
     basis,
     validUntil,
