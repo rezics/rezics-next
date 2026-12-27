@@ -9,12 +9,14 @@ export function OrganizationIdentity({
   organization,
   label,
   handle,
+  compareInSecurity = false,
 }: {
   accountId: string;
   organizationId?: string | undefined;
   organization?: Pick<MembershipIdentity, 'handle' | 'displayName'> | undefined;
   label: string;
   handle?: string | null | undefined;
+  compareInSecurity?: boolean;
 }) {
   const peers = organizationId ? [organizationId, accountId] : [accountId];
   const name = organization?.displayName?.trim();
@@ -35,8 +37,18 @@ export function OrganizationIdentity({
         email={null}
         handle={handle}
         label={label}
-        fallback={<AuthIdentifier value={accountId} label={label} peers={peers} />}
+        fallback={<AuthIdentifier full={compareInSecurity} value={accountId} label={label} peers={peers} />}
       />
+      {compareInSecurity && (
+        <a
+          className="inline-flex min-h-11 w-fit items-center text-sm text-balance underline underline-offset-4"
+          href="/security"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {m.auth_organization_compare_account()}
+        </a>
+      )}
     </div>
   );
 }

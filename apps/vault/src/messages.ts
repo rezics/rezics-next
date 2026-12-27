@@ -571,6 +571,7 @@ const statuses = {
 } satisfies Record<State['status'], string>;
 
 export function syncLabel(state: State) {
+  if (state.status === 'account-paused' && !state.pairedAccount) return 'Paired account unavailable · sync paused';
   return state.passwordChange && state.status === 'synced' ? security.itemsSynced : statuses[state.status];
 }
 

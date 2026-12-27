@@ -144,9 +144,16 @@ and nonterminal empty pages. Bind the traversal to query, locale and initial `as
 Offer a return to the start after traversal or a limit, without renewing that budget.
 A complete initial directory needs no restart.
 
+In [Filters](criteria.md#filters-and-condition-authoring), count all selected result types in the
+draft and identify the subset outside the loaded choices. Keep those names for the same directory
+when the sheet reopens. Unchecking the last visible type leaves any other selections in place.
+**Use all types** clears only this type selection. Keep the submitted filter count on the opener
+and current-filter list. Apply owns the change to the result window.
+
 Check [keyboard selection](../../tests/search-constraint-identity.test.tsx) and
 [Back with multiple selections](../../tests/search-route-session-owner.test.tsx). Compare
-**Mixed Cards** and **More Kind Metadata** at 390 and 1280 pixels under **Discover → Search → Results**.
+**Mixed Cards**, **More Kind Metadata** and **Types selected across pages** at 390 and 1280 pixels
+under **Discover → Search → Results**.
 
 ## Result traversal and native windows
 

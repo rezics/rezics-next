@@ -21,6 +21,9 @@ import type { OwnVoteReadback } from '../../../ratings/own-votes/readback';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type Mode =
+  | 'release'
+  | 'separate'
+  | 'indistinguishable'
   | 'rich'
   | 'similar'
   | 'similar-read-only'
@@ -95,12 +98,76 @@ function entry(
   };
 }
 
-function fixture(mode: Mode): OwnVotesPage {
+const circle = '019a1b2c-3d4e-7f00-8a00-5ab1ec702001';
+const guild = '019a1b2c-3d4e-7f00-8a00-5ab1ed702001';
+const editionCursor = 'next-edition-window';
+function release(target: string, question: string): OwnVoteEntry {
+  const vote = entry(target, question);
+  const web = target === targetA;
+  const first = question === questionA;
+  return {
+    ...vote,
+    subject: {
+      ...vote.subject,
+      type: 'bf:Instance',
+      types: ['bf:Instance'],
+      label: { value: 'The Lantern Ferry', language: 'en' },
+      description: {
+        value: web ? 'English Web serial by Ada Marsh.' : 'French pocket paperback translated by Louise Vidal.',
+        language: 'en',
+      },
+    },
+    realmTitle: first ? 'Harbour readers' : 'Ferry translators',
+    question: {
+      id: question,
+      revision: 1,
+      grain: 'release',
+      scale: { min: 0, max: 4, displayStep: 1 },
+      realmId: first ? circle : guild,
+      label: 'Translation quality',
+      canonicalLabel: 'Translation quality',
+      labelRevision: 1,
+      meaning: 'Does the dialogue preserve the original tone?',
+      lifecycle: { state: 'active', revision: 1 },
+    },
+  };
+}
+
+function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
+  if (mode === 'release')
+    return {
+      viewer: { accountId: subjectId },
+      votes: [release(targetA, questionA), release(targetB, questionA), release(targetB, questionB)],
+      next: null,
+    };
+  if (mode === 'separate')
+    return {
+      viewer: { accountId: subjectId },
+      votes: [cursor ? release(targetB, questionB) : release(targetA, questionA)],
+      next: cursor ? null : editionCursor,
+    };
+  if (mode === 'indistinguishable') {
+    const first = release(targetA, questionA);
+    const second = release(targetB, questionB);
+    for (const vote of [first, second]) {
+      delete vote.subject.description;
+      vote.realmTitle = 'Harbour readers';
+    }
+    second.question.lifecycle = { state: 'retired', revision: 2 };
+    if (second.actions.state === 'editable')
+      second.actions = {
+        state: 'retired',
+        reason: 'question_retired',
+        clear: second.actions.clear,
+        readback: second.actions.readback,
+      };
+    return { viewer: { accountId: subjectId }, votes: [first, second], next: null };
+  }
   const editableA = entry(targetA, questionA);
   if (mode === 'similar' || mode === 'similar-read-only') {
     const common = {
       ...editableA.question,
-      realmId: '019a1b2c-3d4e-7f00-8a00-5ab1ec702001',
+      realmId: circle,
       canonicalLabel: editableA.question.label,
       labelRevision: 1,
       lifecycle: { state: 'active' as const, revision: 1 },
@@ -133,6 +200,7 @@ function fixture(mode: Mode): OwnVotesPage {
     };
     retired.own.units = 3;
     const votes = [editableA, differentBook, other, retired];
+    for (const vote of votes) vote.realmTitle = 'Harbour readers';
     if (mode === 'similar-read-only')
       for (const vote of votes) vote.actions = { state: 'unavailable', reason: 'read_only' };
     return {
@@ -199,9 +267,19 @@ function fixture(mode: Mode): OwnVotesPage {
   if (mode === 'merged')
     return {
       viewer: { accountId: subjectId },
-      votes: [targetA, targetB].map((target) =>
-        entry(target, questionA, { state: 'unavailable', reason: 'merged_source' }),
-      ),
+      votes: [targetA, targetB].map((target): OwnVoteEntry => {
+        const vote = release(target, questionA);
+        return {
+          ...vote,
+          subject: {
+            ...vote.subject,
+            id: subjectId,
+            description: { value: 'Current catalogue description', language: 'en' },
+          },
+          subjectHref: '/v1/subjects/' + subjectId,
+          actions: { state: 'unavailable', reason: 'merged_source' },
+        };
+      }),
       next: null,
     };
 
@@ -220,6 +298,7 @@ function fixture(mode: Mode): OwnVotesPage {
 function StoryScreen() {
   const { mode, locale } = useContext(FixtureContext);
   const [page, setPage] = useState(() => fixture(mode));
+  const [cursor, setCursor] = useState(mode === 'previous' ? 'sealed-current-cursor' : null);
   const [failed, setFailed] = useState(mode === 'dependency' || mode === 'return-failed');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const commandCount = useRef(0);
@@ -287,8 +366,17 @@ function StoryScreen() {
           mode === 'denied' ? 'denied' : failed ? 'unavailable' : mode === 'return-refreshing' ? 'preparing' : 'ready'
         }
         page={mode === 'denied' || failed || mode === 'return-refreshing' ? null : page}
-        cursor={mode === 'previous' ? 'sealed-current-cursor' : null}
-        hasPrevious={mode === 'previous'}
+        cursor={cursor}
+        hasPrevious={cursor !== null}
+        {...(mode === 'separate' && {
+          onNavigate: ({ cursor: next }: { cursor: string | null }) => {
+            const response = fixture(mode, next);
+            // A new admitted observation of the first window after a rename.
+            if (next === null) response.votes[0]!.realmTitle = 'Harbour reviewers';
+            setCursor(next);
+            setPage(response);
+          },
+        })}
         previousCursor={mode === 'previous' ? 'sealed-prior-cursor' : null}
         locale={locale}
         isCurrent={() => true}
@@ -342,6 +430,85 @@ export default meta;
 type StoryType = StoryObj<typeof meta>;
 
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
+export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
+export const ChooseExactEditionAndRealm: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="release" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const description = /French pocket paperback.*original tone.*Ferry translators/;
+    const manage = await canvas.findByRole('button', { name: m.library_my_ratings_inspect(), description });
+    await userEvent.click(manage);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit(), description }));
+    await expect(canvas.getByRole('spinbutton', { description })).toHaveValue(0);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear(), description }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await expect(dialog.getByText(shortenIdentifier(targetB))).toBeVisible();
+    await expect(dialog.getByText(shortenIdentifier(questionB))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear(), description }));
+    await waitFor(() => expect(manage).not.toBeInTheDocument());
+    await expect(
+      canvas.getByRole('button', {
+        name: m.library_my_ratings_inspect(),
+        description: /English Web serial.*Harbour readers/,
+      }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', {
+        name: m.library_my_ratings_inspect(),
+        description: /French pocket paperback.*Harbour readers/,
+      }),
+    ).toBeVisible();
+  },
+};
+export const OneEditionPerPage: StoryType = {
+  render: () => <Story mode="separate" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = await canvas.findByRole('button', {
+      name: m.library_my_ratings_inspect(),
+      description: /English Web serial.*Harbour readers/,
+    });
+    await userEvent.click(first);
+    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_continue() }));
+    await expect(
+      await canvas.findByRole('button', {
+        name: m.library_my_ratings_inspect(),
+        description: /French pocket paperback.*original tone.*Ferry translators/,
+      }),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Harbour readers')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_previous() }));
+    const renamed = await canvas.findByRole('button', {
+      name: m.library_my_ratings_inspect(),
+      description: /English Web serial.*Harbour reviewers/,
+    });
+    await userEvent.click(renamed);
+    await expect(
+      canvas.getByRole('button', {
+        name: m.library_my_ratings_clear(),
+        description: /English Web serial.*Harbour reviewers/,
+      }),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Harbour readers')).toBeNull();
+    await expect(canvas.queryByText('Ferry translators')).toBeNull();
+  },
+};
+export const IndistinguishableProfiles: StoryType = {
+  render: () => <Story mode="indistinguishable" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_view() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await expect(dialog.getByText(shortenIdentifier(guild, [circle, guild]))).toBeVisible();
+    await expect(dialog.getByText(shortenIdentifier(targetB))).toBeVisible();
+    await expect(dialog.getByText(shortenIdentifier(questionB))).toBeVisible();
+    await expect(dialog.queryByText(/French|English/)).toBeNull();
+  },
+};
 export const SimilarQuestions: StoryType = {
   render: () => <Story mode="similar" />,
   play: async ({ canvasElement }) => {
@@ -350,7 +517,7 @@ export const SimilarQuestions: StoryType = {
     await expect(canvas.getAllByText(shortenIdentifier(questionA))).toHaveLength(1);
     await expect(canvas.getByText(shortenIdentifier(questionB))).toBeVisible();
     await expect(canvas.queryByText(shortenIdentifier(targetA))).toBeNull();
-    await expect(canvas.getAllByText(/Consider the scenes/)).toHaveLength(1);
+    await expect(canvas.getAllByText(/Consider the scenes/)).toHaveLength(2);
     await expect(canvas.getByText(/the final chapter/)).toBeVisible();
     await expect(canvas.getByText(m.library_my_ratings_clear_only())).toBeVisible();
   },
@@ -525,6 +692,8 @@ export const MergedSource: StoryType = {
   play: async ({ canvasElement }) => {
     const canvas = await inspectFirst(canvasElement, m.library_my_ratings_view());
     await expect(canvas.getByText(m.library_my_ratings_merged())).toBeVisible();
+    await expect(canvas.queryByText('Current catalogue description')).toBeNull();
+    await expect(canvas.getAllByText(m.subject_community_merged_target())).toHaveLength(2);
     for (const target of [targetA, targetB]) {
       await expect(canvas.getByText(shortenIdentifier(target))).toBeVisible();
       await expect(canvas.queryByText(target)).toBeNull();
