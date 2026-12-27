@@ -134,7 +134,7 @@ function directory(scenario: Scenario) {
             ...row,
             activity: {
               replyStatus: selected(row.id) ? 'answered' : 'unaccepted',
-              latestReply: { postId: reply.id, at: visibleReply ? '2026-12-02T14:02:01.000001Z' : reply.createdAt },
+              latestReply: { postId: reply.id, at: reply.createdAt },
             },
           };
         }),

@@ -236,9 +236,10 @@ export const questionReplyTexts = [
   'The library translation repeats the line at the end of all three visits.',
   'The revised translation keeps the repeated line and restores the pause before it.',
 ] as const;
-export const questionReplies = questionReplyTexts.map((body, index) =>
-  questionReply(questionThread, 101 + index, body),
-);
+export const questionReplies = [
+  questionReply(questionThread, 101, questionReplyTexts[0]),
+  { ...questionReply(questionThread, 102, questionReplyTexts[1]), createdAt: '2026-12-02T14:02:01.000001Z' },
+];
 const otherAuthorsAnswer = questionReply(
   otherAuthorsQuestionThread,
   141,
