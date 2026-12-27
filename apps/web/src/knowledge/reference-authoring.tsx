@@ -128,7 +128,11 @@ export function KnowledgeReferenceAuthoring({
       : null;
   const subjectLabels = useSubjectLabels(existingSubject ? [existingSubject] : []);
   const [invalid, setInvalid] = useState(false);
+  const [localEntry, setLocalEntry] = useState<string | null>(null);
   const [choosingLocal, setChoosingLocal] = useState(false);
+  useLayoutEffect(() => {
+    if (choosingLocal) setLocalEntry(null);
+  }, [choosingLocal]);
   const [address, setAddress] = useState('');
   const [pasteState, setPasteState] = useState<'idle' | 'loading' | 'invalid' | 'unavailable' | 'ready'>('idle');
   const [turnPreview, setTurnPreview] = useState<Extract<ReferenceInspection, { state: 'turn' }> | null>(null);
@@ -321,14 +325,15 @@ export function KnowledgeReferenceAuthoring({
     if (event.detail === 0) requestFocus(() => returnFocusTarget(origin));
     else cancelFocusRequest();
   }
-  function beginAdd(event: MouseEvent<HTMLButtonElement>, source = '') {
+  function beginAdd(event: MouseEvent<HTMLButtonElement>, source = '', notebook = false) {
     originAction.current = event.currentTarget;
     onEditingChange(true);
     setInvalid(false);
     const fact = parseFactCitation(source);
     changeAddress(fact ? '' : source);
     const next = entry({ id: crypto.randomUUID(), role: 'cites', target: fact ?? null }, draft);
-    if (!fact) next.kind = 'revision';
+    if (!fact) next.kind = notebook ? 'document' : 'revision';
+    setLocalEntry(notebook ? next.id : null);
     setEditing(next);
     if (fact) void checkFact(fact);
     else if (source) void fillTarget(next, source);
@@ -458,7 +463,11 @@ export function KnowledgeReferenceAuthoring({
     } else cancelFocusRequest();
   }
   return (
-    <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={heading}>
+    <section
+      id={localSource ? 'knowledge-references' : undefined}
+      className="min-w-0 space-y-4 border-t border-border pt-5"
+      aria-labelledby={heading}
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 id={heading} ref={headingRef} tabIndex={-1} className="text-base font-semibold">
           {copy.title}
@@ -473,6 +482,17 @@ export function KnowledgeReferenceAuthoring({
             onClick={(event) => beginAdd(event, citation)}
           >
             {incomingFact ? copy.factReview : copy.cite}
+          </Button>
+        )}
+        {localSource && inspect && (
+          <Button
+            type="button"
+            variant="outline"
+            className={`${referenceControl} ms-auto`}
+            disabled={disabled || draft.references.length >= referenceLimit || !!editing}
+            onClick={(event) => beginAdd(event, '', true)}
+          >
+            {m.knowledge_outline_link({}, options)}
           </Button>
         )}
         <Button
@@ -576,6 +596,7 @@ export function KnowledgeReferenceAuthoring({
                     editing.kind,
                     locale,
                   ])}
+                  initiallyOpen={localEntry === editing.id}
                   live={live}
                   onOpenChange={setChoosingLocal}
                   source={localSource}
@@ -704,7 +725,7 @@ export function KnowledgeReferenceAuthoring({
                   }}
                 />
               )}
-              {!chapter && (
+              {!chapter && !choosingLocal && (
                 <>
                   {!editing.fact && (
                     <details
@@ -780,6 +801,7 @@ export function KnowledgeReferenceAuthoring({
                   <Button
                     type="button"
                     className={referenceControl}
+                    hidden={choosingLocal}
                     disabled={!!address || choosingLocal || (!!editing.fact && factReview?.state !== 'fact' && adding)}
                     onClick={apply}
                   >

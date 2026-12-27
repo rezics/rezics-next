@@ -18,22 +18,6 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
-## Find a passage and return
-
-Choose **Find** or press **Ctrl+F** (**Command+F** on macOS). Select a short
-phrase in Source first to start with that text. Find searches the full Markdown source,
-including unsaved changes and text outside the current preview excerpt.
-
-- Type a single line of up to 256 characters. Turn on **Match case** to
-  distinguish words like “March” and “march”.
-- Compare the surrounding words, line and column. Press **Down** to enter the
-  matches. **Page Down** moves by 20 matches and **End** reaches the last one.
-  Press **Enter** to select the passage in Source, or **Esc** to stay where you were.
-- Use **Back** to return to the previous selection or preview and **Forward** to
-  revisit the match. On Windows and Linux use **Alt+Left** and **Alt+Right**.
-  These arrows also retrace jumps from Outline and Compare. They leave your
-  edits intact. Starting a new manuscript or opening another file clears the history.
-
 ## Find a scene
 
 Choose **Outline** or press **Ctrl+Shift+O** (**Command+Shift+O** on macOS).
@@ -55,6 +39,36 @@ every scene. Use the source line number to tell two chapters with the same name 
 For long manuscripts, Live Preview shows an excerpt with its line range. Use
 the arrows by the line range to read nearby passages. Formatting that crosses an
 excerpt boundary can look different. Source, undo and saving still cover the whole file.
+
+## Find words across chapters
+
+Choose **Find** or press **Ctrl+F** (**Command+F** on macOS) in Source or Live
+Preview. A short selection in Source fills the search field. Type a word or phrase
+from the Markdown, including any punctuation. Turn on **Match case** if needed.
+The search includes unsaved edits and text outside the preview excerpt. If a
+phrase from the preview has no matches, check how the words are marked up in
+Source or try a shorter phrase. If the search fails, choose **Retry**.
+
+- Check the words around each match. Two occurrences in the same paragraph
+  have different columns. The first highlighted result starts at or after the
+  start of your source selection, wrapping to the beginning if necessary.
+- Press **Down** to enter the results. Use the arrow and page keys as in Outline.
+  The arrows beside the result range move a page at a time.
+  **Home** and **End** reach the first and last results across all pages. **Esc**
+  or **Cancel** keeps your place, even while the search is running.
+- Click a result or press **Enter** to select those exact words in **Source**.
+  Typing now replaces the selection. Use **Back** to resume writing where you
+  left off or return to the preview excerpt. **Forward** revisits the other place.
+  On Windows and Linux use **Alt+Left** and **Alt+Right**.
+
+Back and Forward also work for Outline jumps and **Go to Source** from Compare.
+They leave edits intact. Use Undo for text changes. A new jump after Back replaces
+the forward path. Saving a copy keeps your place. Opening another file or starting
+a new manuscript clears both directions once the switch succeeds.
+
+If the file changes on disk, Find still searches your open draft. Use **Save**
+to check for a conflict and **Compare** to inspect the other version. A word
+added only on disk will be absent from your search results.
 
 ## Start another manuscript
 
@@ -94,7 +108,7 @@ Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
 saves revisions there independently of your file.
 
-## Why the preview follows your manuscript
+## Design and limits
 
 [KDE ghostwriter](https://ghostwriter.kde.org/) describes keyboard jumps from
 its outline into live preview. [VS Code](https://code.visualstudio.com/docs/languages/markdown)
@@ -105,3 +119,36 @@ tracks the file, editor column and lock state.
 Local Editor keeps one manuscript open. Heading jumps work in either view,
 and Back brings you to the passage you left. A separate preview lock would
 add a choice without a second file to follow.
+
+[VS Code navigation](https://code.visualstudio.com/docs/editing/editingevolved)
+supports returning within a file. The open-source workbench
+[records the origin of a jump](https://github.com/microsoft/vscode/blob/cf7f2fc413db5784bb4b103ada8fa7b27cc3fbfb/src/vs/workbench/services/history/browser/historyService.ts#L2041-L2070)
+and [drops the forward branch on a new jump](https://github.com/microsoft/vscode/blob/cf7f2fc413db5784bb4b103ada8fa7b27cc3fbfb/src/vs/workbench/services/history/browser/historyService.ts#L2399-L2424).
+Its [Find model](https://github.com/microsoft/vscode/blob/cf7f2fc413db5784bb4b103ada8fa7b27cc3fbfb/src/vs/editor/contrib/find/browser/findModel.ts#L384-L430)
+can advance beyond the highlighted ranges. These observations cover Code OSS.
+They make no assumptions about proprietary distribution components.
+
+[Zettlr Search](https://docs.zettlr.com/en/editor/search.html) distinguishes
+highlighting from selecting text. Its [4.11.1 keymap](https://github.com/Zettlr/Zettlr/blob/20f54980b04e61cc6a36571a9615f16d171c697a/source/common/modules/markdown-editor/keymaps/default.ts#L278-L284)
+delegates to the [CodeMirror Search dependency](https://github.com/Zettlr/Zettlr/blob/20f54980b04e61cc6a36571a9615f16d171c697a/package.json#L78),
+whose [next and previous commands](https://github.com/codemirror/search/blob/4db1811530f9e77239e5de8bd7bb155ffc0377e0/src/search.ts#L441-L470)
+move the editor selection. Local Editor uses
+the existing CodeMirror draft and Outline's list controls. Browsing sixty
+identically titled scenes should leave the starting edit untouched until the
+writer chooses a passage. Searching rendered text would miss Markdown markers
+and later excerpts.
+
+**Cost.** [Passage search](../../../apps/local-editor/src/passage-search.ts)
+scans one immutable draft in source order. Queries are single-line literals up
+to 256 UTF-16 units. Matches are non-overlapping. Columns count the same units
+from one, so an emoji can occupy two. Each 32,768-unit block reads enough of
+the next block to finish a match. The scan yields between batches, retaining
+one checkpoint per matching block. Result 21 starts a new page of up to 20
+rows. Reading a page skips earlier blocks by count and rescans only the blocks
+needed for those rows. A common letter still requires scanning the full draft.
+
+[Navigation](../../../apps/local-editor/src/manuscript-navigation.ts) keeps up
+to 50 places in memory for this visit. Source positions move with edits. Removing
+a passage can collapse a selection to the deletion point. Preview restores the
+excerpt and scroll offset, so changed formatting or window size can shift the
+visible text. There is no disk watcher, folder search or persistent history.

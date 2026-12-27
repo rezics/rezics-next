@@ -86,6 +86,9 @@ language and history entry. Reread the page on Back and focus the same row if st
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
 at the first page. No Subject, checkpoint, export or device bookmark participates.
 
+[Study cards](../continue/study.md) turn a checked account bookmark into a local question.
+Each answer requires a fresh read of the exact saved passage.
+
 ## Saved hosted Book chapters
 
 The unfiltered first shelf page reads up to three recent saves. Below 48rem of section width, show the

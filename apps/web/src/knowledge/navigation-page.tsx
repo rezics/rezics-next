@@ -1,10 +1,12 @@
+import { Input } from '@rezics/ui/shadcn/input';
+import { outlineFilter } from './outline-filter';
 import { placementLabels } from './placement-labels';
 import { notebookChoices, NotebookInformation } from './notebook-identity';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeSummary } from './workspace';
-import { ArrowLeft, BookOpen, ChevronRight, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronRight, Plus, Search, X } from 'lucide-react';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
 import { searchContentSubjects } from '../threads/content-subject-search';
@@ -432,12 +434,12 @@ function NavigationFailure({
               : m.knowledge_navigation_unavailable({}, options)}
       </p>
       {state === 'changed' && (
-        <Button className={knowledgeNavigationControl} onClick={restart}>
+        <Button type="button" className={knowledgeNavigationControl} onClick={restart}>
           {m.knowledge_navigation_restart({}, options)}
         </Button>
       )}
       {state === 'unavailable' && (
-        <Button className={knowledgeNavigationControl} onClick={retry}>
+        <Button type="button" className={knowledgeNavigationControl} onClick={retry}>
           {m.knowledge_navigation_retry({}, options)}
         </Button>
       )}
@@ -545,11 +547,14 @@ function KnowledgeOutlineOwner({
   );
 }
 
-function KnowledgeOutlineRows({
+type InspectNote = (event: React.MouseEvent<HTMLButtonElement>, documentId: string, suffix: string) => void;
+
+export function KnowledgeOutlineRows({
   reading,
   ...props
 }: {
   reading: KnowledgeOutlineReading;
+  inspectNote?: InspectNote | undefined;
   canCreateChild: boolean;
   locale: string;
   binding: string;
@@ -560,20 +565,82 @@ function KnowledgeOutlineRows({
 }) {
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
   const regionPrefix = useId();
+  const [query, setQuery] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  const root = snapshot.branches.get(snapshot.root)!;
+  const options = { locale: props.locale as never };
+  const filter = useMemo(() => outlineFilter(snapshot, query, props.locale), [snapshot, query, props.locale]);
+  const available = root.rows.length > 0 || root.next !== null;
+  if (!available && query) setQuery('');
   return (
-    <KnowledgeOutlineBranchRows
-      {...props}
-      reading={reading}
-      snapshot={snapshot}
-      parent={snapshot.root}
-      regionPrefix={regionPrefix}
-    />
+    <div className="min-w-0 space-y-2">
+      {available && (
+        <>
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={field}
+              type="search"
+              autoComplete="off"
+              className="ui-control w-full ps-9 pe-11 [&::-webkit-search-cancel-button]:hidden"
+              aria-label={m.knowledge_outline_filter({}, options)}
+              placeholder={m.knowledge_outline_filter({}, options)}
+              maxLength={512}
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Enter') event.preventDefault();
+                if (event.key === 'Escape' && query) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setQuery('');
+                }
+              }}
+            />
+            {query && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={m.knowledge_outline_clear({}, options)}
+                className="ui-touch-target absolute end-0 top-1/2 -translate-y-1/2"
+                onClick={() => {
+                  setQuery('');
+                  field.current?.focus();
+                }}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </div>
+          {filter && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.knowledge_outline_matches({ count: filter.matches.size }, options)}
+            </p>
+          )}
+        </>
+      )}
+      <KnowledgeOutlineBranchRows
+        filter={filter}
+        {...props}
+        reading={reading}
+        snapshot={snapshot}
+        parent={snapshot.root}
+        regionPrefix={regionPrefix}
+      />
+    </div>
   );
 }
 
 function KnowledgeOutlineBranchRows({
   reading,
   snapshot,
+  filter,
+  inspectNote,
   parent,
   regionPrefix,
   locale,
@@ -585,8 +652,10 @@ function KnowledgeOutlineBranchRows({
   canCreateChild,
 }: {
   reading: KnowledgeOutlineReading;
+  inspectNote?: InspectNote | undefined;
   canCreateChild: boolean;
   snapshot: KnowledgeOutlineSnapshot;
+  filter: ReturnType<typeof outlineFilter>;
   parent: string | null;
   regionPrefix: string;
   locale: string;
@@ -649,7 +718,9 @@ function KnowledgeOutlineBranchRows({
           {branch.rows.map((supplied) => {
             const row = supplied.placement;
             const child = snapshot.branches.get(row.placementId);
-            const expanded = child?.expanded ?? false;
+            const match = filter?.matches.has(row.placementId);
+            const expanded = filter ? filter.paths.has(row.placementId) : (child?.expanded ?? false);
+            if (filter && !match && !expanded) return null;
             const regionId = `${regionPrefix}-${row.placementId}`;
             return (
               <li key={row.placementId} data-knowledge-placement={row.placementId} className="min-w-0">
@@ -658,60 +729,89 @@ function KnowledgeOutlineBranchRows({
                     row.documentId === selectedDocumentId ? 'bg-accent text-accent-foreground' : ''
                   }`}
                 >
-                  <Button
-                    size="icon-lg"
-                    variant="ghost"
-                    className="ui-touch-target shrink-0 text-muted-foreground"
-                    title={
-                      expanded
-                        ? m.knowledge_navigation_collapse({}, options)
-                        : m.knowledge_navigation_children({}, options)
-                    }
-                    aria-expanded={expanded}
-                    aria-controls={regionId}
-                    disabled={branch.frontier.breadcrumbs.length >= 32}
-                    onClick={() => actions.toggle(row)}
-                  >
-                    <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
-                    <span className="sr-only">
-                      {expanded
-                        ? m.knowledge_navigation_collapse({}, options)
-                        : m.knowledge_navigation_children({}, options)}
-                      : {placementTitle(row)}
+                  {filter ? (
+                    <span className="flex min-h-11 w-6 shrink-0 items-center justify-center">
+                      {expanded && <ChevronRight aria-hidden className="size-4 rotate-90 text-muted-foreground" />}
                     </span>
-                  </Button>
-                  <RowHeading className="min-w-0 flex-1 font-medium leading-snug">
-                    <Link
-                      to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                      params={{ notebookId: branch.frontier.request.notebookId, documentId: row.documentId }}
-                      preload={false}
-                      className={`ui-control flex items-center rounded-sm py-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${embedded ? 'text-sm' : 'text-base'}`}
-                      ref={
-                        (
-                          restored?.placementId
-                            ? row.placementId === restored.placementId
-                            : row.documentId === selectedDocumentId
-                        )
-                          ? selected
-                          : undefined
+                  ) : (
+                    <Button
+                      type="button"
+                      size="icon-lg"
+                      variant="ghost"
+                      className="ui-touch-target shrink-0 text-muted-foreground"
+                      title={
+                        expanded
+                          ? m.knowledge_navigation_collapse({}, options)
+                          : m.knowledge_navigation_children({}, options)
                       }
-                      aria-current={row.documentId === selectedDocumentId ? 'page' : undefined}
-                      onClick={(event) => {
-                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                          return;
-                        const frontier = reading.remember(parent, branch, supplied);
-                        if (frontier)
-                          returning?.save(
-                            binding,
-                            { notebookId: branch.frontier.request.notebookId, documentId: row.documentId },
-                            frontier,
-                            row.placementId,
-                          );
-                      }}
+                      aria-expanded={expanded}
+                      aria-controls={regionId}
+                      disabled={branch.frontier.breadcrumbs.length >= 32}
+                      onClick={() => actions.toggle(row)}
                     >
-                      <span className="sr-only">{m.knowledge_navigation_open_document({}, options)}: </span>
-                      {placementTitle(row)}
-                    </Link>
+                      <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
+                      <span className="sr-only">
+                        {expanded
+                          ? m.knowledge_navigation_collapse({}, options)
+                          : m.knowledge_navigation_children({}, options)}
+                        : {placementTitle(row)}
+                      </span>
+                    </Button>
+                  )}
+                  <RowHeading
+                    className={`min-w-0 flex-1 font-medium leading-snug ${match ? 'font-semibold' : filter ? 'text-muted-foreground' : ''}`}
+                  >
+                    {inspectNote ? (
+                      row.documentId === selectedDocumentId ? (
+                        <span aria-current="page" className="ui-control flex items-center py-2 text-sm">
+                          {placementTitle(row)}
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="ui-control w-full justify-start px-0 py-2 text-start leading-snug text-inherit"
+                          aria-label={`${m.knowledge_reference_inspect({}, options)} — ${placementTitle(row)}`}
+                          onClick={(event) =>
+                            inspectNote(event, row.documentId, placementTitle(row).slice(row.title.length))
+                          }
+                        >
+                          <bdi className="min-w-0 wrap-anywhere">{placementTitle(row)}</bdi>
+                        </Button>
+                      )
+                    ) : (
+                      <Link
+                        to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                        params={{ notebookId: branch.frontier.request.notebookId, documentId: row.documentId }}
+                        preload={false}
+                        className={`ui-control flex items-center rounded-sm py-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${embedded ? 'text-sm' : 'text-base'}`}
+                        ref={
+                          (
+                            restored?.placementId
+                              ? row.placementId === restored.placementId
+                              : row.documentId === selectedDocumentId
+                          )
+                            ? selected
+                            : undefined
+                        }
+                        aria-current={row.documentId === selectedDocumentId ? 'page' : undefined}
+                        onClick={(event) => {
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                            return;
+                          const frontier = reading.remember(parent, branch, supplied);
+                          if (frontier)
+                            returning?.save(
+                              binding,
+                              { notebookId: branch.frontier.request.notebookId, documentId: row.documentId },
+                              frontier,
+                              row.placementId,
+                            );
+                        }}
+                      >
+                        <span className="sr-only">{m.knowledge_navigation_open_document({}, options)}: </span>
+                        {placementTitle(row)}
+                      </Link>
+                    )}
                   </RowHeading>
                   {canCreateChild &&
                   branch.state === 'ready' &&
@@ -746,6 +846,8 @@ function KnowledgeOutlineBranchRows({
                 >
                   {expanded && (
                     <KnowledgeOutlineBranchRows
+                      filter={filter}
+                      inspectNote={inspectNote}
                       reading={reading}
                       snapshot={snapshot}
                       parent={row.placementId}
@@ -784,7 +886,11 @@ function KnowledgeOutlineBranchRows({
           )}
           {branch.frontier.breadcrumbs.length >= 32 && <p role="status">{m.knowledge_navigation_depth({}, options)}</p>}
           {branch.next && (
-            <Button className={knowledgeNavigationControl} onClick={(event) => activate(event, actions.more)}>
+            <Button
+              type="button"
+              className={knowledgeNavigationControl}
+              onClick={(event) => activate(event, actions.more)}
+            >
               {m.knowledge_navigation_more({}, options)}
             </Button>
           )}

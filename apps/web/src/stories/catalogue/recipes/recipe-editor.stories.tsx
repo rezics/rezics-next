@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import { RecipeEditor } from '../../../features/catalogue/recipe-editor-view';
 import {
+  recipeCookingExample,
   recipeExample,
   recipeFixture,
   recipeId,
@@ -31,10 +32,12 @@ function RecipeStory({
   onCreate,
   onFixture,
   evidenceReview = false,
+  cooking,
 }: {
   scenario?: RecipeScenario;
   correction?: boolean;
   evidenceReview?: boolean;
+  cooking?: 'measured' | 'wording';
   signedOut?: boolean;
   onCreate?: ObserveCreate;
   onFixture?: (fixture: ReturnType<typeof recipeFixture>) => void;
@@ -48,7 +51,7 @@ function RecipeStory({
         ? {
             ...fixture.corrections,
             load: async () => {
-              const item = recipeExample();
+              const item = cooking ? recipeCookingExample(fixture, cooking) : recipeExample();
               if (evidenceReview) {
                 const evidence = item.statements['schema:recipeIngredient']![0]!.references;
                 evidence[0]!.parts.push({
@@ -70,7 +73,7 @@ function RecipeStory({
               return result;
             },
           },
-    [fixture, scenario, correction, onCreate, evidenceReview],
+    [fixture, scenario, correction, onCreate, evidenceReview, cooking],
   );
   return (
     <PatternStory
@@ -278,6 +281,8 @@ export const ReaderUnavailable: Story = {
   },
 };
 export const Correction: Story = { args: { correction: true } };
+export const CookingForGuests: Story = { args: { correction: true, cooking: 'measured' } };
+export const IngredientWording: Story = { args: { correction: true, cooking: 'wording', signedOut: true } };
 export const CheckARecipe: Story = {
   args: { correction: true, signedOut: true },
   play: async ({ canvasElement }) => {

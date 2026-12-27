@@ -15,6 +15,18 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Locate a saved passage
+
+Use `findSnapshotPassages(snapshot, phrase, start, limit)` with an admitted snapshot. Start at zero.
+Continue with the returned `next` offset on the same revision until it is null. Matching follows
+the editor’s literal, case-insensitive find operation. Excerpts include spoiler text.
+
+Verify the document identity and saved version before passing a passage to the mounted
+`editPositionRef`. It selects only the matching text at those coordinates. The separate
+`{ blockId, offset }` input restores a caret even if the block has shortened.
+[Studio’s chapter search](../../apps/web/src/studio/manuscript-contract.md#find-a-passage-in-saved-chapters)
+keeps passages in the author’s current visit.
+
 ## Inline spoilers
 
 Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.com/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)

@@ -157,7 +157,10 @@ export function SiteBatch({ space, tabs, mode }: { space: Workspace; tabs: chrom
             <bdi className="font-semibold">{review.space.name}</bdi>.
           </p>
           {save ? (
-            <p>Choose public links only. Titles, queries and fragments are omitted. Your tabs stay open.</p>
+            <p>
+              Choose public links only. Titles, queries and fragments are omitted. Your tabs stay open. To reopen a set
+              together, use Home → Layouts → New layout.
+            </p>
           ) : (
             <p>Only unopened links without queries or fragments are listed. Opening a tab contacts that site.</p>
           )}

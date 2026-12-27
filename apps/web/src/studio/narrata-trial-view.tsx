@@ -1,10 +1,11 @@
 import { useId, useMemo, useState } from 'react';
-import { CornerUpLeft, RotateCcw, SquarePen } from 'lucide-react';
+import { CornerUpLeft, GitBranch, RotateCcw, SquarePen, Undo2 } from 'lucide-react';
 import {
   allows,
   choiceLimits,
   choiceMemoryKey,
   passage,
+  trialStop,
   type Condition,
   type TrialAddress,
   type TrialStep,
@@ -38,8 +39,10 @@ export function rememberedOption(book: TrialBook, key: string, within?: string) 
   return title && id !== within ? title + ' · ' + label : label;
 }
 
-function counterTitle(book: TrialBook, key: string) {
-  return key.startsWith('picked:') ? trialCopy(book.binding.locale).picked + ' · ' + rememberedOption(book, key) : key;
+function counterTitle(book: TrialBook, key: string, within?: string) {
+  return key.startsWith('picked:')
+    ? trialCopy(book.binding.locale).picked + ' · ' + rememberedOption(book, key, within)
+    : key;
 }
 
 function stateOf(visit?: Visit) {
@@ -165,6 +168,88 @@ function StateExplanation({ play }: { play: TrialPlay }) {
   );
 }
 
+function BranchComparison({ play, restoreOriginal }: Pick<PlayProps, 'play' | 'restoreOriginal'>) {
+  const { book, branch, visits, steps } = play;
+  const destination = useId();
+  if (!branch) return null;
+  const { original, shared } = branch;
+  const copy = trialCopy(book.binding.locale);
+  const stop = original.visits.at(-1)!;
+  const before = stateOf(stop);
+  const now = stateOf(visits.at(-1));
+  const differences = [...new Set([...before.keys(), ...now.keys()])].filter(
+    (key) => (before.get(key) ?? 0) !== (now.get(key) ?? 0),
+  );
+  const first = original.steps[shared];
+  const other = steps[shared];
+  return (
+    <div className="grid min-w-0 gap-1.5 border-s-2 border-primary ps-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p id={destination} className="min-w-0 wrap-anywhere">
+          <span className="text-muted-foreground">
+            {copy.original} · {copy.step} {original.steps.length + 1}
+          </span>
+          <br />
+          <bdi className="font-medium">{original.frame.row.title}</bdi>
+          {trialStop(original.frame.chapter, stop).kind === 'finished' && ' · ' + copy.finished}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-control h-auto max-w-full whitespace-normal"
+          aria-describedby={destination}
+          onClick={restoreOriginal}
+        >
+          <Undo2 aria-hidden />
+          {copy.restoreOriginal}
+        </Button>
+      </div>
+      <NativeDisclosure key={steps.length} label={copy.compare}>
+        <div className="grid min-w-0 gap-2">
+          {first && other && (
+            <div>
+              <p className="font-medium">
+                {copy.step} {shared + 1} · {book.title(first.occurrenceId)}
+              </p>
+              <p>
+                {copy.original} · <bdi>{stepTitle(book, first)}</bdi>
+              </p>
+              <p>
+                {copy.currentPath} · <bdi>{stepTitle(book, other)}</bdi>
+              </p>
+            </div>
+          )}
+          {differences.length ? (
+            <table className="w-full table-fixed text-start tabular-nums">
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th className="w-2/5 text-start font-medium sm:w-1/2">{copy.state}</th>
+                  <th className="text-end font-medium">{copy.original}</th>
+                  <th className="text-end font-medium">{copy.currentPath}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {differences.map((key) => (
+                  <tr key={key} className="border-t">
+                    <th scope="row" className="py-1 text-start font-normal">
+                      {counterTitle(book, key, first && other ? first.occurrenceId : undefined)}
+                    </th>
+                    <td className="text-end">{before.get(key) ?? 0}</td>
+                    <td className="text-end">{now.get(key) ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>{copy.sameCounters}</p>
+          )}
+        </div>
+      </NativeDisclosure>
+    </div>
+  );
+}
+
 function TrialTrace({ play, jump, rewind }: Pick<PlayProps, 'play' | 'jump' | 'rewind'>) {
   const { book, steps } = play;
   const copy = trialCopy(book.binding.locale);
@@ -226,6 +311,7 @@ type PlayProps = {
   choose: (ids: string[]) => void;
   jump: (address: TrialAddress) => void;
   rewind: (step: number) => void;
+  restoreOriginal: () => void;
   reset: (values: Visit['counters']) => void;
   record: () => void;
   replay: () => void;
@@ -240,6 +326,7 @@ export function TrialPlayView({
   choose,
   jump,
   rewind,
+  restoreOriginal,
   reset,
   record,
   replay,
@@ -258,6 +345,7 @@ export function TrialPlayView({
   const current = visits.at(-1)!;
   const view = passage(frame.chapter, current);
   const { row } = frame;
+  const fork = current.lastFork;
   const recordable = !problem && !simulation && steps.length > 0;
   const recordNote = useId();
   const disclosure = useMemo<AtlasChoiceSource>(
@@ -314,6 +402,7 @@ export function TrialPlayView({
             {row.title}
           </h2>
         </div>
+        <BranchComparison play={play} restoreOriginal={restoreOriginal} />
         {phone && (
           <NativeDisclosure key={steps.length} label={copy.state + ' · ' + copy.trace + ' ' + steps.length}>
             <div className="grid gap-4 py-3">{explanation}</div>
@@ -325,11 +414,24 @@ export function TrialPlayView({
           language={row.language}
           passage={view}
           selection={selected}
+          previous={play.previous}
           disclosure={disclosure}
           disabled={busy}
-          visitKey={row.occurrenceId + '/' + steps.length}
+          visitKey={row.occurrenceId + '/' + steps.length + (play.branch ? '/branch' : '')}
           onChoose={choose}
         />
+        {fork !== undefined && !simulation && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ui-control h-auto max-w-full justify-self-start whitespace-normal"
+            onClick={() => rewind(fork)}
+          >
+            <GitBranch aria-hidden />
+            {copy.tryAnother} · {copy.step} {fork + 1}
+          </Button>
+        )}
         <div className="flex flex-wrap items-center gap-1 border-t pt-2">
           {recordable && (
             <p id={recordNote} className="w-full text-sm text-muted-foreground">

@@ -285,3 +285,62 @@
     max-height: 45vh;
   }
 }
+
+.clipper .clip-later {
+  color: var(--primary);
+  font-weight: 700;
+}
+.clipper .clip-address {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clipper .clip-remove {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.clipper .clip-views {
+  gap: 3px;
+}
+.clipper .clip-import {
+  margin-inline-start: auto;
+}
+.clipper .clip-views [role='alert'] {
+  flex-basis: 100%;
+  margin-top: 6px;
+}
+.clipper .clip-delete-source {
+  max-height: 15vh;
+  overflow: auto;
+}
+.clipper .clip-remove {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+}
+.clipper .clip-reader {
+  max-width: 66ch;
+  margin-inline: auto;
+}
+.clipper .clip-copy {
+  white-space: pre-wrap;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.clipper .clip-copy small {
+  margin-bottom: 10px;
+  font-weight: 650;
+}
+.clipper .clip-copy:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+@container connect (width < 440px) {
+  .clipper .clip-file-kind {
+    display: none;
+  }
+  .clipper .clip-views button {
+    padding-inline: 8px;
+  }
+}
