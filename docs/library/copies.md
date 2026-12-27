@@ -43,6 +43,31 @@ decisions stay in this visit only. Selecting an ISBN again repeats the reads. Re
 to Copies to leave the visit and refresh the original inventory after a save.
 [Comparison and counterexample](../research/product-visits/shelfscan.md)
 
+## Check a shelf
+
+In **Copies → Check shelf**, choose a named location from the current page or type
+its exact saved text, including case and spaces. This opens a separate check of
+owned physical Copies at that location across Subjects and platforms. Match a
+binding note and Copy ID before choosing **Seen here**, **Not seen** or **Skipped**.
+Choose the same mark again to clear it. An unmarked copy with no open loan remains unchecked.
+A lent copy stays separate. Finding it calls for a loan review. Until a successful
+loan read, even a marked copy has unknown loan status and stays out of the count
+seen at home. Refresh loans to retry.
+
+**Review and pause** and **Resume check** each read the page again. A mark survives
+only for the same Copy ID and revision on that page. A changed or departed row
+offers an explicit location read when permitted. A failed page read offers retry.
+Pausing works only while this view stays open. Ending, continuing to the next page
+or leaving clears these private marks. Return to **Copies** after checking a shelf
+to refresh the original inventory. No step updates Copies or loans.
+
+The [Web check](../../apps/web/src/library/shelf-walk/page.tsx) uses one
+[location window](../../services/kernel/src/library/cost-copies.md) of up to 100 raw
+rows per request and one batch of loan summaries for the visible IDs when nonempty.
+Kind and status filters can leave a page empty with a continuation. Counts always
+describe just the displayed page. A cursor restart clears earlier observations.
+[Product comparison and two-bookcase example](../research/product-visits/inventorywalk.md)
+
 ## Open and compare the right Copies
 
 An empty Subject selector means all Copies. Otherwise it must be a UUID. The opaque page cursor is at
