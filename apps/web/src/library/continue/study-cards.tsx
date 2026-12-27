@@ -1,0 +1,437 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDownIcon, LayersIcon } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { StudyNavigation } from './study-navigation';
+import { StudySource, StudyRatings } from './study-content';
+import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
+import { cardLimit, newCard, passageId, promptLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
+
+export type StudyAction = (target: PassageKey) => ReactNode;
+type Props = {
+  reader: string | null;
+  enabled: boolean;
+  admitted: boolean;
+  locale: Locale;
+  returning: PassageKey | undefined;
+  opening: boolean;
+  dismissBookmark: () => void;
+  request: (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
+  open: (target: PassageKey, failed: (failure: PassageResult) => void) => void;
+  denied: () => void;
+};
+type Draft = { previous?: StudyCard; target: PassageKey; prompt: string };
+type Undo = { cards: StudyCard[]; target: PassageKey };
+const byDue = (a: StudyCard, b: StudyCard) => a.due - b.due;
+const idOf = (card: StudyCard) => passageId(card.target);
+
+export function useStudyCards({
+  reader,
+  enabled,
+  admitted,
+  locale,
+  returning,
+  opening,
+  dismissBookmark,
+  request,
+  open,
+  denied,
+}: Props) {
+  const options = { locale };
+  const [deck, setDeck] = useState<Deck>();
+  const [storage, setStorage] = useState<'conflict' | 'unavailable'>();
+  const [saving, setSaving] = useState(false);
+  const [expanded, setExpanded] = useState(!!returning);
+  const [selected, setSelected] = useState(returning && passageId(returning));
+  const [now, setNow] = useState(Date.now);
+  const [undo, setUndo] = useState<Undo>();
+  const [draft, setDraft] = useState<Draft>();
+  const [mode, setMode] = useState<'review' | 'remove' | 'replace'>('review');
+  const [source, setSource] = useState<PassageResult>();
+  const [loading, setLoading] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const focus = useRef(!!returning);
+  const lifetime = useRef<AbortController | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const cards = deck?.cards ?? [];
+  const current = cards.find((card) => idOf(card) === selected) ?? cards[0];
+  const due = cards.filter((card) => card.due <= now).length;
+  const busy = saving || opening;
+  const tied = current && cards.some((item) => item !== current && item.prompt === current.prompt);
+
+  function hideSource() {
+    pending.current?.abort();
+    setLoading(false);
+    setSource(undefined);
+  }
+
+  function review(target?: PassageKey) {
+    hideSource();
+    setDraft(undefined);
+    setMode('review');
+    setSelected(target && passageId(target));
+    setExpanded(true);
+    setNow(Date.now());
+    focus.current = true;
+  }
+
+  // A directory page change does not replace an in-progress question. Session changes unmount Directory.
+  const ready = enabled && !!reader && (admitted || !!deck);
+  useLayoutEffect(() => {
+    if (!ready || !reader) {
+      setDeck(undefined);
+      setStorage(undefined);
+      setSaving(false);
+      setUndo(undefined);
+      setDraft(undefined);
+      setMode('review');
+      hideSource();
+      return;
+    }
+    const controller = new AbortController();
+    lifetime.current = controller;
+    void studyDeck(reader, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.state !== 'ready') return setStorage(result.state);
+      setStorage(undefined);
+      setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
+      setNow(Date.now());
+    });
+    return () => {
+      controller.abort();
+      pending.current?.abort();
+    };
+  }, [ready, reader, revision]);
+
+  const upcoming = cards[due]?.due;
+  useLayoutEffect(() => {
+    if (upcoming === undefined) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, Math.min(86400000, upcoming - Date.now())));
+    return () => window.clearTimeout(timer);
+  }, [upcoming, now]);
+
+  useLayoutEffect(() => {
+    if (!focus.current || !panel.current) return;
+    focus.current = false;
+    const node = panel.current.querySelector('textarea') ?? panel.current;
+    node.focus({ preventScroll: true });
+    (node === panel.current || panel.current.clientHeight < window.innerHeight - 200
+      ? panel.current
+      : node
+    ).scrollIntoView({ block: 'nearest' });
+  });
+
+  async function reveal(target: PassageKey) {
+    hideSource();
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    if (!draft && panel.current?.contains(document.activeElement)) focus.current = true;
+    const result = await request({ kind: 'study', target }, controller.signal);
+    if (controller.signal.aborted) return;
+    setLoading(false);
+    if (result?.state === 'denied') return denied();
+    setSource(result ?? { state: 'unavailable' });
+    if (panel.current?.contains(document.activeElement)) focus.current = true;
+  }
+
+  function edit(target: PassageKey, previous?: StudyCard) {
+    review(previous?.target);
+    setDraft({ target, prompt: previous?.prompt ?? '', ...(previous && { previous }) });
+    void reveal(target);
+  }
+
+  async function commit(next: StudyCard[], target?: PassageKey, restore?: PassageKey) {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || !reader || !deck || busy) return;
+    setSaving(true);
+    const result = await studyDeck(reader, signal, { version: deck.version, cards: next });
+    if (signal.aborted) return;
+    setSaving(false);
+    if (result.state !== 'ready') return setStorage(result.state);
+    setStorage(undefined);
+    setUndo(restore ? { cards, target: restore } : undefined);
+    setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
+    review(target);
+  }
+
+  function save(question: Draft) {
+    const prompt = question.prompt.trim();
+    if (!prompt || source?.state !== 'answer') return;
+    const { previous, target } = question;
+    const card = previous && idOf(previous) === passageId(target) ? { ...previous, prompt } : newCard(target, prompt);
+    void commit([...cards.filter((item) => item !== previous), card], target, previous?.target);
+  }
+
+  function reload() {
+    review();
+    setUndo(undefined);
+    setDeck(undefined);
+    setStorage(undefined);
+    setRevision((value) => value + 1);
+  }
+
+  const studyAction: StudyAction = (target) => {
+    if (!deck || !ready) return null;
+    const existing = cards.find((card) => idOf(card) === passageId(target));
+    const replacing = mode === 'replace';
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy || !!draft || (replacing && !!existing)}
+        onClick={() => {
+          dismissBookmark();
+          if (existing) review(target);
+          else edit(target, replacing ? current : undefined);
+        }}
+      >
+        {existing ? m.study_view() : replacing ? m.study_use() : m.study_add()}
+      </Button>
+    );
+  };
+  const target = draft?.target ?? current?.target;
+  const answer = source?.state === 'answer' ? source : undefined;
+  const readable = target && (
+    <StudySource target={target} source={source} loading={loading} cards={cards} locale={locale} reveal={reveal} />
+  );
+  const previous = undo && cards.find((card) => idOf(card) === passageId(undo.target));
+  const cancel = () => review(draft?.previous?.target ?? current?.target);
+  const full = cards.length >= cardLimit;
+  const date = (time: number) => new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const conflict = storage === 'conflict';
+  const label = m.study_title({}, options);
+  const studyPanel =
+    !ready || (!deck && !storage) ? null : (
+      <div className="min-w-0 text-sm wrap-anywhere">
+        <button
+          type="button"
+          ref={toggle}
+          aria-expanded={expanded}
+          className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          onClick={() => {
+            if (expanded) {
+              hideSource();
+              setMode('review');
+              setDraft(undefined);
+              setExpanded(false);
+            } else review();
+          }}
+          disabled={busy}
+        >
+          <LayersIcon aria-hidden className="size-4" />
+          {label}
+          {cards.length > 0 && (
+            <span className="font-normal text-muted-foreground">{m.study_count({ due, total: cards.length })}</span>
+          )}
+          <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
+        </button>
+        {storage && (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            {conflict ? m.study_conflict() : m.study_storage()}
+            {(conflict || !deck) && (
+              <Button variant="outline" size="sm" disabled={busy} onClick={reload}>
+                {m.library_hosted_refresh()}
+              </Button>
+            )}
+          </div>
+        )}
+        {expanded && deck && (
+          <div
+            ref={panel}
+            tabIndex={-1}
+            role="region"
+            aria-label={label}
+            className="max-w-2xl scroll-my-24 space-y-3 rounded-lg bg-muted/50 p-4 focus-visible:outline-2 focus-visible:outline-ring"
+            onKeyDown={(event) => {
+              if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || busy) return;
+              event.preventDefault();
+              if (draft || mode !== 'review') cancel();
+              else {
+                hideSource();
+                setExpanded(false);
+                toggle.current?.focus();
+              }
+            }}
+          >
+            <p className="text-muted-foreground">{m.study_scope()}</p>
+            {draft ? (
+              <form
+                className="space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save(draft);
+                }}
+              >
+                {readable}
+                <label className="grid gap-1 font-medium">
+                  {m.study_question()}
+                  <Textarea
+                    className="bg-background font-normal"
+                    dir="auto"
+                    maxLength={promptLimit}
+                    value={draft.prompt}
+                    readOnly={busy}
+                    onChange={(event) => setDraft({ ...draft, prompt: event.target.value })}
+                  />
+                </label>
+                {!draft.previous && full && <p role="status">{m.study_full({ limit: cardLimit })}</p>}
+                {draft.previous && idOf(draft.previous) !== passageId(draft.target) && <p>{m.study_reset()}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="submit"
+                    disabled={busy || conflict || !answer || !draft.prompt.trim() || (!draft.previous && full)}
+                  >
+                    {m.study_save()}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>
+                    {m.action_cancel()}
+                  </Button>
+                </div>
+              </form>
+            ) : current ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                  <span>{m.study_history({ reviews: current.reviews, misses: current.misses })}</span>
+                  <span>{current.due <= now ? m.study_due() : m.study_next({ date: date(current.due) })}</span>
+                </div>
+                <h3 className="text-xl leading-snug font-semibold" dir="auto">
+                  {current.prompt}
+                  {tied && (
+                    <bdi className="ms-2 text-sm font-normal text-muted-foreground">
+                      {shortenIdentifier(
+                        current.target.id,
+                        cards.map((item) => item.target.id),
+                      )}
+                    </bdi>
+                  )}
+                </h3>
+                {mode !== 'review' ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p>{mode === 'remove' ? m.study_confirm() : m.study_choose()}</p>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={cancel}>
+                      {m.action_cancel()}
+                    </Button>
+                    {mode === 'remove' && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={busy || conflict}
+                        onClick={() =>
+                          void commit(
+                            cards.filter((item) => item !== current),
+                            undefined,
+                            current.target,
+                          )
+                        }
+                      >
+                        {m.library_remove()}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {readable}
+                    <div className="flex flex-wrap gap-2">
+                      {!source && !loading && (
+                        <Button onClick={() => void reveal(current.target)}>{m.study_reveal()}</Button>
+                      )}
+                      {answer && current.due <= now && (
+                        <StudyRatings
+                          current={current}
+                          locale={locale}
+                          disabled={busy || conflict}
+                          grade={(rated) =>
+                            void commit(
+                              cards.map((item) => (item === current ? rated : item)),
+                              undefined,
+                              current.target,
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {answer && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-disabled={busy}
+                          onClick={() => !busy && open(current.target, setSource)}
+                        >
+                          {m.library_passage_open()}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => edit(current.target, current)}>
+                        {m.study_edit()}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          hideSource();
+                          setMode('replace');
+                          focus.current = true;
+                        }}
+                      >
+                        {m.study_change()}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          hideSource();
+                          setMode('remove');
+                          focus.current = true;
+                        }}
+                      >
+                        {m.study_remove()}
+                      </Button>
+                    </div>
+                    {cards.length > 1 && (
+                      <StudyNavigation
+                        key={idOf(current)}
+                        cards={cards}
+                        current={current}
+                        busy={busy}
+                        review={review}
+                        now={now}
+                        date={date}
+                      />
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <p>{m.study_empty()}</p>
+            )}
+            {undo && !draft && mode === 'review' && (
+              <div className="flex flex-wrap items-center gap-2" role="status">
+                {previous && previous !== current && (
+                  <span className="text-muted-foreground">
+                    <bdi>{previous.prompt}</bdi> · {m.study_next({ date: date(previous.due) })}
+                  </span>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || conflict}
+                  onClick={() => void commit(undo.cards, undo.target)}
+                >
+                  {m.study_undo()}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  return { studyAction, studyPanel };
+}

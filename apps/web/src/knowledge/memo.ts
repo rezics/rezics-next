@@ -34,7 +34,7 @@ export type MemoDetail = MemoReceipt &
 export type MemoState = 'active' | 'trashed';
 export type MemoList =
   | { kind: MemoState }
-  | { kind: 'search'; filters: MemoFilters }
+  | { kind: 'search'; filters: MemoFilters; limit?: 1 }
   | { kind: 'history'; memoId: string };
 export type MemoQuery =
   | (MemoList & { cursor?: string })
@@ -60,7 +60,9 @@ export type MemoOutcome =
   | { state: 'retired' | 'uncertain' | 'rejected' | 'conflict' | 'missing' | 'unavailable' };
 
 const fetch = { cache: 'no-store', redirect: 'manual' } as const;
-const limit = 20;
+function pageLimit(query: MemoList) {
+  return query.kind === 'search' && query.limit === 1 ? 1 : 20;
+}
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const date = (value: unknown): value is string =>
@@ -143,7 +145,15 @@ export function memoQuery(value: unknown): MemoQuery {
         ...(value.resolveLinks === false ? { resolveLinks: false as const } : {}),
       };
     if (cursor === undefined || token(cursor)) {
-      if (kind === 'search') return { kind, filters: memoFilters(value.filters), ...(cursor ? { cursor } : {}) };
+      if (kind === 'search') {
+        if (value.limit !== undefined && value.limit !== 1) throw new Error('Invalid memo search size');
+        return {
+          kind,
+          filters: memoFilters(value.filters),
+          ...(value.limit === 1 ? { limit: 1 as const } : {}),
+          ...(cursor ? { cursor } : {}),
+        };
+      }
       if (kind === 'history' && isKnowledgeId(memoId)) return { kind, memoId, ...(cursor ? { cursor } : {}) };
       if (kind === 'active' || kind === 'trashed') return { kind, ...(cursor ? { cursor } : {}) };
     }
@@ -207,7 +217,7 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): 
   if (
     !record(value) ||
     !Array.isArray(value.items) ||
-    value.items.length > limit ||
+    value.items.length > pageLimit(query) ||
     !(value.next === null || (token(value.next) && value.next !== query.cursor))
   )
     return failed;
@@ -276,7 +286,10 @@ export async function readMemo(client: KernelClient, accountId: string, request:
         query: request.revisionId ? { revisionId: request.revisionId } : {},
         fetch,
       });
-    const page = { limit, ...(request.cursor ? { cursor: request.cursor } : {}) };
+    const page = {
+      limit: pageLimit(request),
+      ...(request.cursor ? { cursor: request.cursor } : {}),
+    };
     if (request.kind === 'search') return memos.$search.post({ ...request.filters, ...page }, { fetch });
     if (request.kind === 'history') return memos({ memoId: request.memoId }).history.get({ query: page, fetch });
     return memos.get({ query: { state: request.kind, ...page }, fetch });

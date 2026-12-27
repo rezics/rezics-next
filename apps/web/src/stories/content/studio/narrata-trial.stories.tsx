@@ -4,6 +4,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { choiceCopy } from '../../../studio/narrata-choice-copy';
 import { authorCopy } from '../../../studio/narrata-author-copy';
+import { trialCopy } from '../../../studio/narrata-trial-copy';
 import { trialMenuCopy } from '../../../studio/narrata-trial-menu';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { sourceHash } from '../../../studio/narrata-source-address';
@@ -26,6 +27,31 @@ const review = prepareManuscript('trial-review');
 
 export const Draft: StoryObj<typeof meta> = {
   name: 'The signal desk, quay and rail junction',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
+};
+
+export const ComparePaths: StoryObj<typeof meta> = {
+  name: 'Compare the stairs with a detour to the quay',
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const copy = trialCopy(getLocale());
+    await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
+    await userEvent.click(await page.findByText(copy.play, {}, ready));
+    const trial = within(await page.findByRole('dialog', { name: copy.trial }, ready));
+    const choose = async (name: string) => {
+      const button = await trial.findByRole('button', { name }, ready);
+      await waitFor(() => expect(button).toBeEnabled(), ready);
+      await userEvent.click(button);
+    };
+    await choose('Lend him the lamp');
+    await choose('Walk to the quay');
+    await choose(copy.tryAnother + ' · ' + copy.step + ' 2');
+    await choose(copy.tryAnother + ' · ' + copy.step + ' 1');
+    await choose('Keep it at the desk');
+    await choose('Take the unlit stairs');
+    await trial.findByRole('button', { name: 'Wait for another whistle' }, ready);
+    await userEvent.click(await trial.findByText(copy.compare, {}, ready));
+  },
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
 };
 

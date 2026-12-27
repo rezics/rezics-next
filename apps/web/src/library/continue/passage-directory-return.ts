@@ -10,7 +10,7 @@ import type { RecoveryObserver } from '../application';
 import type { PassageKey } from './passage-directory-read';
 
 export type DirectoryWindow = { cursor: string | undefined; trail: PageTrail };
-type Origin = { window: DirectoryWindow; target: PassageKey };
+type Origin = { window: DirectoryWindow; target: PassageKey; study?: boolean };
 export type PassageExit = {
   preview: 'passages';
   go(): void;

@@ -8,6 +8,8 @@ type DirectoryCopy = {
   directLink: string;
   sites: string;
   signIn: string;
+  reading: string;
+  community: string;
   guides: string;
   example: string;
   unavailable: string;
@@ -16,6 +18,8 @@ type DirectoryCopy = {
 
 export const directoryCopy: Record<Locale, DirectoryCopy> = {
   en: {
+    reading: 'Reading',
+    community: 'Community',
     help: 'Help & direct links',
     access:
       'Use your REZICS account for private work. If a tool is unavailable, check which account you’re using. Some tools need extra permissions.',
@@ -42,6 +46,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hant': {
+    reading: '閱讀',
+    community: '社群',
     help: '說明與直接連結',
     access: '登入 REZICS 帳號即可處理私人內容。如果某項工具無法使用，請確認目前登入的帳號。有些工具需要額外權限。',
     returning: '將產品加入書籤，或複製目前語言的首頁連結。連結只會開啟產品，不會分享你的內容。',
@@ -64,6 +70,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hans': {
+    reading: '阅读',
+    community: '社区',
     help: '帮助与直达链接',
     access: '登录 REZICS 账号即可处理私人内容。如果某项工具无法使用，请确认当前登录的账号。有些工具需要额外权限。',
     returning: '将产品加入书签，或复制当前语言的首页链接。链接只会打开产品，不会分享你的内容。',
@@ -86,6 +94,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ja: {
+    reading: '読書',
+    community: 'コミュニティ',
     help: 'ヘルプと直接リンク',
     access:
       '非公開の作業には REZICS アカウントを使います。ツールが使えないときは、ログイン中のアカウントをご確認ください。追加の権限が必要な場合もあります。',
@@ -112,6 +122,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ko: {
+    reading: '독서',
+    community: '커뮤니티',
     help: '도움말 및 바로가기',
     access:
       '비공개 작업에는 REZICS 계정이 필요합니다. 도구를 사용할 수 없다면 로그인한 계정을 확인하세요. 별도 권한이 필요한 도구도 있습니다.',
@@ -137,6 +149,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   de: {
+    reading: 'Lesen',
+    community: 'Community',
     help: 'Hilfe und Direktlinks',
     access:
       'Für private Inhalte brauchst du dein REZICS-Konto. Prüfe bei Problemen, mit welchem Konto du angemeldet bist. Einige Werkzeuge erfordern zusätzliche Rechte.',
@@ -163,6 +177,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   fr: {
+    reading: 'Lecture',
+    community: 'Communauté',
     help: 'Aide et liens directs',
     access:
       'Utilisez votre compte REZICS pour vos travaux privés. Si un outil est indisponible, vérifiez le compte utilisé. Certains outils exigent des droits supplémentaires.',
@@ -189,6 +205,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   es: {
+    reading: 'Lectura',
+    community: 'Comunidad',
     help: 'Ayuda y enlaces directos',
     access:
       'Usa tu cuenta de REZICS para trabajar en privado. Si una herramienta no está disponible, comprueba qué cuenta usas. Algunas requieren permisos adicionales.',

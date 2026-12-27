@@ -47,6 +47,8 @@ import { ShellPathLink } from '../shell/path-link';
 import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptView } from './manuscript-contract';
+import type { DraftHit } from './manuscript-find';
+import { findCopy } from './manuscript-find-copy';
 import { useManuscriptProgress } from './manuscript-progress';
 import { writingDeskCopy } from './writing-desk-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
@@ -83,6 +85,7 @@ type Props = {
   structure?: BookStructure | null | undefined;
   onNavigationChange?: ((structure: BookStructure | null) => void) | undefined;
   selection: ManuscriptSelection;
+  hit?: DraftHit | undefined;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
   offerChapterReview: boolean;
@@ -187,6 +190,7 @@ function BookLinks({
 function Editor({
   visit,
   binding,
+  hit,
   selection,
   structure,
   owner,
@@ -210,6 +214,7 @@ function Editor({
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
   const progress = useManuscriptProgress(visit, binding, state);
   const [positionMissing, setPositionMissing] = useState(false);
+  const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
   const keptNotice = useRef<HTMLParagraphElement>(null);
   const desk = writingDeskCopy[locale];
@@ -223,6 +228,33 @@ function Editor({
     if (creation.pending.id && saved.subjectIds.includes(creation.pending.id)) creation.dismiss();
     else if (metadata.current) metadata.current.open = true;
   }, [creation?.pending, saved]);
+  const { restoreRef } = progress.editPosition;
+  const revealedPassage = useRef(false);
+  const restorePosition = useMemo(() => {
+    if (!hit) return restoreRef;
+    // The editor attaches its imperative handle once before the editable view exists,
+    // then again with the mounted view. Only the current, untouched head can take focus.
+    return (restore: typeof restoreRef.current) => {
+      restoreRef.current = restore;
+      if (!restore || revealedPassage.current || !saved) return;
+      const frame = requestAnimationFrame(() => {
+        const state = visit.snapshot();
+        if (revealedPassage.current || !visit.isCurrent() || state.saved !== saved || state.dirty || state.phase !== 'editing')
+          return;
+        if (!sameHostedTarget(saved, hit.item)) {
+          revealedPassage.current = true;
+          setMissed(true);
+        } else if (restore(hit.passage)) {
+          revealedPassage.current = true;
+          setMissed(false);
+        } else setMissed(true);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        restoreRef.current = null;
+      };
+    };
+  }, [restoreRef, hit, saved, visit]);
   const [preview, setPreview] = useState(false);
   const writing = useRef<HTMLDivElement>(null);
   const caret = useAuthoringSelection(writing, id);
@@ -550,13 +582,15 @@ function Editor({
       ) : null}
     </div>
   ) : null;
-  const returnLabel = fromChapterList
-    ? copy.chapters
-    : placement
-      ? bookHref
-        ? copy.openBook
-        : m.studio_point_back_draft({}, options)
-      : copy.close;
+  const returnLabel = hit
+    ? findCopy[locale].title
+    : fromChapterList
+      ? copy.chapters
+      : placement
+        ? bookHref
+          ? copy.openBook
+          : m.studio_point_back_draft({}, options)
+        : copy.close;
   const documentContext = (
     <div className="studio-manuscript-context" data-placed={Boolean(bookHref && placement) || undefined}>
       {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
@@ -841,6 +875,11 @@ function Editor({
               </>
             )}
             {!placement && !published && !previewing && reviewActions}
+            {missed && !dirty && !state.acknowledged && (
+              <p role="status" className="studio-help">
+                {findCopy[locale].moved}
+              </p>
+            )}
             {!previewing && !stale && !busy && !dirty && !state.acknowledged && progress.editPosition.hasPosition && (
               <div className="studio-action-row">
                 <Button
@@ -946,6 +985,7 @@ function Editor({
               <PreferredRichTextEditor
                 {...extensions}
                 {...progress.editorProps}
+                editPositionRef={restorePosition}
                 className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
                 toolbar="auto"
                 lang={language}

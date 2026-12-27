@@ -29,6 +29,20 @@ When signed in, write a thought and choose **Save** or press
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts. Unsaved writing stays in the open editor.
 
+## Revisit a day
+
+Open **Journal** beside the memo list. Start with today, tap a nearby day or
+enter a date and choose **Open day**. **Earlier entries** and **Later entries**
+skip days without memos. Imported entries use the original date if you kept it.
+**Search this day** looks only within the selected local day. Choosing a new day
+clears that search. **Exit journal** brings back your previous filters and page.
+
+Choose **Write today** to start a new memo or return to your current draft.
+To build on an older memo, open it and choose **Copy to new memo**. Edit the
+copy and choose **Save**. It gets today's date and its own history. The original
+keeps its tags, pin and Subject links. Editing the original directly keeps it
+on its old day. Browsing days alone never creates a memo.
+
 ## Find a thought again
 
 Choose **Pin** for work in progress, or open **Tags** and press Enter after
@@ -141,10 +155,20 @@ Organize documents under one another and cite a particular passage or [Conversat
 answer. Moving a document changes where you find it. A cited revision still identifies the
 same text, subject to the reader's current access.
 
-Choose a note by title and check the passage before applying the reference. Use a live
-link to follow later changes or a saved revision to keep the citation fixed. Only the
-link text you supply becomes part of your writing. To repair a citation, paste the new
-link and compare the two revisions and locations before saving.
+In your notebook, open a branch and use **Filter loaded titles**. **More** checks
+the next group under that parent. Clear the filter to explore unopened branches.
+
+In the editor, choose **References** and **Link a note**. Select a title to check
+its opening lines. **Notebook outline** takes you back to the same choices. Use a
+live link to follow later changes or choose a saved revision to keep the citation
+fixed. Only the link text you supply becomes part of your writing. Choose
+**Apply reference**, then save your draft.
+
+Choose **Read in this notebook** to check a linked page while you write.
+**Close inspection** takes you back to the link. **Open current note** opens
+the latest version in another tab, even when the reference cites an earlier
+revision. To repair a citation, paste the new link and compare the two revisions
+and locations before saving.
 
 Use the saved title and time to compare earlier drafts. A short code distinguishes
 matching entries. The selections stay in place while you browse other pages. When you

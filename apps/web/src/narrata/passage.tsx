@@ -207,12 +207,17 @@ export function GamebookText({
 }
 
 /** Trial and publication share the same prose, replies, selection controls and conditional choices. */
-export function GamebookPassage({ onChoose, ...text }: GamebookPassageProps) {
+export function GamebookPassage({
+  onChoose,
+  previous,
+  ...text
+}: GamebookPassageProps & Pick<DecisionProps, 'previous'>) {
   return (
     <>
       <GamebookText {...text} />
       <GamebookDecision
         key={text.visitKey}
+        previous={previous}
         locale={text.locale}
         passage={text.passage}
         disabled={text.disabled}

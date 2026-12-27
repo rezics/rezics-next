@@ -173,7 +173,7 @@ export class TrialBook {
   }
 }
 
-export type TrialPlay = {
+type TrialPath = {
   book: TrialBook;
   frame: TrialFrame;
   visits: Visit[];
@@ -183,6 +183,19 @@ export type TrialPlay = {
   problem?: TrialProblem;
   interrupted?: TrialRoute;
 };
+
+export type TrialPlay = TrialPath & {
+  // Keep one frozen stop across repeated rewinds. The two paths share immutable visits.
+  branch?: { original: TrialPath; shared: number };
+  previous?: string[];
+};
+
+export async function resumeTrial(play: TrialPlay, signal: AbortSignal) {
+  const { book, frame } = play;
+  await book.verify(book.local.occurrenceId, signal);
+  if (frame.row.occurrenceId !== book.local.occurrenceId) await book.verify(frame.row.occurrenceId, signal);
+  return play;
+}
 
 export function recordedRoute(play: TrialPlay): TrialRoute {
   // Resume can open an earlier failed replay after a repair. Its visible prefix
@@ -224,7 +237,17 @@ export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortS
   const destinationId = move.visit.position.occurrenceId;
   try {
     const next = destinationId === frame.row.occurrenceId ? frame : await book.frame(destinationId, signal);
+    let branch = play.branch;
+    if (branch && branch.shared === steps.length) {
+      // In one frozen book, identical choices from the same prefix yield the same visit.
+      // trialMove canonicalizes multi-select answers in author order.
+      const expected = branch.original.steps[branch.shared]?.optionIds;
+      const actual = move.step.optionIds;
+      if (expected && expected.length === actual.length && expected.every((id, i) => id === actual[i]))
+        branch = { ...branch, shared: branch.shared + 1 };
+    }
     return {
+      ...(branch && { branch }),
       book,
       frame: next,
       visits: [...visits, move.visit],
@@ -276,5 +299,15 @@ export async function rewindTrial(play: TrialPlay, step: number, signal: AbortSi
   const last = steps.at(-1);
   const selected = last ? selectedOptions((await book.frame(last.occurrenceId, signal)).chapter, last) : null;
   const frame = await book.frame(visits.at(-1)!.position.occurrenceId, signal);
-  return { book, frame, visits, steps, selected, simulation };
+  const original = play.branch?.original ?? play;
+  return {
+    book,
+    frame,
+    visits,
+    steps,
+    selected,
+    simulation,
+    previous: play.steps[step]!.optionIds,
+    ...(!simulation && { branch: { original, shared: Math.min(step, play.branch?.shared ?? step) } }),
+  };
 }

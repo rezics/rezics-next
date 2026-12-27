@@ -323,7 +323,13 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
         {m.library_continue()}
       </PageHeading>
       {progressAvailable && (
-        <AccountPassageDirectory locale={locale} linked={location.hash.replace(/^#/, '') === 'account-bookmarks'} />
+        <AccountPassageDirectory
+          locale={locale}
+          linked={
+            location.hash.replace(/^#/, '') === 'account-bookmarks' ||
+            new URLSearchParams(location.searchStr).get('section') === 'bookmarks'
+          }
+        />
       )}
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
       <InteractiveReading locale={locale} />

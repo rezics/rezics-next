@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
+import { fromMarkdown } from '@rezics/document';
 import { getSchema } from '@tiptap/core';
 import { history, undo, redo } from '@tiptap/pm/history';
 import { EditorState } from '@tiptap/pm/state';
 import { documentExtensionsForProfile } from '../src/components/document-extensions.ts';
-import { findDocumentMatches, replaceDocumentMatches } from '../src/components/editor-find.tsx';
+import { findDocumentMatches, findSnapshotPassages, replaceDocumentMatches } from '../src/components/editor-find.tsx';
 import { editorShortcutMatches, orderedEditorCommands } from '../src/components/editor-command-preferences.ts';
 
 const schema = getSchema(documentExtensionsForProfile('blocks'));
@@ -33,6 +34,16 @@ test('find respects case and word options and never crosses atoms, ruby boundari
   expect(findDocumentMatches(doc, ' end', options).total).toBe(0);
   expect(findDocumentMatches(doc, 'endcat', options).total).toBe(0);
   expect(findDocumentMatches(doc, 'catcat', options).total).toBe(0);
+});
+
+test('resume at the omitted passage in a marked paragraph and select its exact editor range', () => {
+  const draft = fromMarkdown('🌊 **Blue** boat, blue boat.\n\nBLUE boat.');
+  const first = findSnapshotPassages(draft, 'blue boat', 0, 1);
+  expect(first.passages.map((hit) => hit.text)).toEqual(['Blue boat']);
+  const rest = findSnapshotPassages(draft, 'blue boat', first.next!, 2);
+  const doc = schema.nodeFromJSON(draft.doc);
+  expect(rest.passages.map((hit) => doc.textBetween(hit.from, hit.to))).toEqual(['blue boat', 'BLUE boat']);
+  expect(rest.next).toBeNull();
 });
 
 test('replace all retains marks at an unmarked to bold boundary, opaque nodes and one undo event', () => {

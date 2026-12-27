@@ -211,22 +211,24 @@ export const EmptyWithCollectionRetry: Story = {
   },
 };
 
-export const AccountBookmarks: Story = {
-  render: () => {
-    setLibraryMemberStoryState('first-use');
-    setContinueStorySize(0);
-    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-    return (
-      <PageStory
-        visitor="Signed In"
-        accountId={chapterReaderId}
-        credentialMode="session"
-        path="/library"
-        prepareFixture={preparePassageDirectory}
-      />
-    );
-  },
-};
+function bookmarks(path: string) {
+  setLibraryMemberStoryState('first-use');
+  setContinueStorySize(0);
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={path}
+      prepareFixture={preparePassageDirectory}
+    />
+  );
+}
+
+export const AccountBookmarks: Story = { render: () => bookmarks('/library') };
+
+export const StudyCards: Story = { render: () => bookmarks('/library/continue?section=bookmarks') };
 
 export const OpenEarlierPassage: Story = {
   ...AccountBookmarks,

@@ -3,17 +3,27 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { annotated, fieldJournal, sets, interrupted } from './fixtures';
+import { annotated, fieldJournal, readLater, sets, interrupted } from './fixtures';
 import { createCapture } from './runtime';
 import { createConversations } from '../conversations/runtime';
 
-const views = ['saved', 'annotation', 'article', 'empty', 'subjects', 'journal', 'tab', 'interrupted'] as const;
+const views = [
+  'saved',
+  'annotation',
+  'article',
+  'empty',
+  'subjects',
+  'journal',
+  'later',
+  'tab',
+  'interrupted',
+] as const;
 
 function Clipper({ view }: { view: (typeof views)[number] }) {
   const record = useRecord();
   const [services] = useState(() =>
     createCapture(record, {
-      clips: view === 'empty' ? [] : view === 'journal' ? fieldJournal : undefined,
+      clips: view === 'empty' ? [] : view === 'journal' ? fieldJournal : view === 'later' ? readLater : undefined,
       sets: view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
       failReadOnce: view === 'interrupted',
     }),
@@ -59,6 +69,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SavedResearch: Story = { name: 'Saved research' };
+export const ReadLater: Story = {
+  args: { view: 'later' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Read later. Resume the sound walk, compare two copies of the same passage, then reopen a log beyond the first page.',
+      },
+    },
+  },
+};
 export const LibraryTab: Story = { args: { view: 'tab' } };
 export const InterruptedReview: Story = {
   args: { view: 'interrupted' },

@@ -8,34 +8,19 @@ import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { memoTag, validMemoTag, type MemoFilters } from './memo';
 import { knowledgeControl } from './workspace';
-
-function day(iso?: string, shift = 0) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  date.setDate(date.getDate() + shift);
-  return [
-    date.getFullYear().toString().padStart(4, '0'),
-    ('0' + (date.getMonth() + 1)).slice(-2),
-    ('0' + date.getDate()).slice(-2),
-  ].join('-');
-}
-
-// A calendar day can be shorter or longer than 24 hours.
-function midnight(value: string, next = false) {
-  const date = new Date(value + 'T00:00:00');
-  if (next) date.setDate(date.getDate() + 1);
-  return date.toISOString();
-}
+import { day, midnight } from './memo-days';
 
 export function MemoFinder({
   filters,
   apply,
   embedded,
+  journal = false,
   current,
 }: {
   filters: MemoFilters;
   apply: (filters: MemoFilters) => void;
   embedded: boolean;
+  journal?: boolean;
   current: () => boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -46,7 +31,7 @@ export function MemoFinder({
     latest.current = { current, apply };
   }, [current, apply]);
   const visit = useId();
-  const label = m.notes_workspace_search();
+  const label = journal ? m.notes_daily_search() : m.notes_workspace_search();
   const scopeLabel = productName('notes', getLocale());
   const header = useRegisterHeaderSearchPreset(
     useMemo(
@@ -75,8 +60,9 @@ export function MemoFinder({
     ),
   );
   const oldest = filters.order === 'oldest';
-  const dates =
-    filters.from && filters.until
+  const dates = journal
+    ? ''
+    : filters.from && filters.until
       ? day(filters.from) + ' – ' + day(filters.until, -1)
       : filters.from
         ? m.notes_workspace_from() + ' ' + day(filters.from)
@@ -149,45 +135,47 @@ export function MemoFinder({
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-1">
-        <Button
-          type="button"
-          variant={filters.pinned ? 'secondary' : 'ghost'}
-          aria-pressed={!!filters.pinned}
-          className={knowledgeControl}
-          onClick={() => {
-            const { pinned, ...rest } = filters;
-            apply(pinned ? rest : { ...rest, pinned: true });
-          }}
-        >
-          <Pin aria-hidden className={filters.pinned ? 'fill-current' : ''} />
-          {m.notes_workspace_pinned()}
-        </Button>
-        <Button
-          type="button"
-          ref={toggle}
-          variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
-          aria-expanded={expanded}
-          className={knowledgeControl}
-          onClick={() => (expanded ? close() : setExpanded(true))}
-        >
-          <ListFilter aria-hidden />
-          {m.search_filters()}
-        </Button>
-        <Button
-          type="button"
-          className={knowledgeControl + ' ms-auto'}
-          variant="ghost"
-          onClick={() => {
-            const { order, ...rest } = filters;
-            apply(order === 'oldest' ? rest : { ...rest, order: 'oldest' });
-          }}
-        >
-          {oldest ? <ArrowUpNarrowWide aria-hidden /> : <ArrowDownWideNarrow aria-hidden />}
-          {oldest ? m.library_sort_oldest() : m.library_sort_newest()}
-        </Button>
-      </div>
-      {expanded && (
+      {!journal && (
+        <div className="flex flex-wrap items-center gap-x-1">
+          <Button
+            type="button"
+            variant={filters.pinned ? 'secondary' : 'ghost'}
+            aria-pressed={!!filters.pinned}
+            className={knowledgeControl}
+            onClick={() => {
+              const { pinned, ...rest } = filters;
+              apply(pinned ? rest : { ...rest, pinned: true });
+            }}
+          >
+            <Pin aria-hidden className={filters.pinned ? 'fill-current' : ''} />
+            {m.notes_workspace_pinned()}
+          </Button>
+          <Button
+            type="button"
+            ref={toggle}
+            variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
+            aria-expanded={expanded}
+            className={knowledgeControl}
+            onClick={() => (expanded ? close() : setExpanded(true))}
+          >
+            <ListFilter aria-hidden />
+            {m.search_filters()}
+          </Button>
+          <Button
+            type="button"
+            className={knowledgeControl + ' ms-auto'}
+            variant="ghost"
+            onClick={() => {
+              const { order, ...rest } = filters;
+              apply(order === 'oldest' ? rest : { ...rest, order: 'oldest' });
+            }}
+          >
+            {oldest ? <ArrowUpNarrowWide aria-hidden /> : <ArrowDownWideNarrow aria-hidden />}
+            {oldest ? m.library_sort_oldest() : m.library_sort_newest()}
+          </Button>
+        </div>
+      )}
+      {!journal && expanded && (
         <div
           key={JSON.stringify([filters.tag, filters.from, filters.until])}
           className="grid min-w-0 gap-3 rounded-xl bg-muted/50 p-3 text-sm"

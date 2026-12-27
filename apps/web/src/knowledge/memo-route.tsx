@@ -16,6 +16,7 @@ import { usePrivateNoteEntry } from './note-entry';
 import { isKnowledgeId } from './private-knowledge';
 import { prepareKnowledgeOrganizationVisit, readKnowledgeMemoVisit, writeKnowledgeMemoVisit } from './private-server';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { tableCopy } from './table/copy';
 import { memoReturn } from './memo-return';
 import { MemoVisitor } from './memo-visitor';
 import { MemoWorkspace, type MemoOperations } from './memo-workspace';
@@ -128,6 +129,11 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
       {m.knowledge_private_choose_notebook()}
     </Link>
   ) : null;
+  const tableAction = !capture && (
+    <Link to="/knowledge" search={{ view: 'table' }} preload={false} className={knowledgeActionLink}>
+      {tableCopy[locale].name}
+    </Link>
+  );
   const failed =
     session.state === 'unavailable' ||
     (session.state === 'signed-in' && (!isKnowledgeId(viewer) || !csrfToken)) ||
@@ -143,6 +149,7 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
         <header className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="notes" />
           {session.state === 'signed-in' && notebookAction}
+          {visitor && tableAction}
         </header>
       )}
       {visitor ? (
@@ -178,7 +185,12 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
             locale={locale}
             returning={returning}
             capture={capture}
-            notebooks={notebookAction}
+            notebooks={
+              <>
+                {notebookAction}
+                {tableAction}
+              </>
+            }
             canDevelop={choose && !!canList && access.can('read')}
           />
         </AuthoringDepartureBoundary>

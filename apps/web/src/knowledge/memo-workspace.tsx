@@ -2,11 +2,12 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { Check, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
+import { Check, CopyPlus, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ProductHeading } from '../shell/page-heading';
 import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
+import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
 import { MemoComposer } from './memo-composer';
@@ -38,7 +39,7 @@ export type MemoOperations = {
   write(intent: MemoIntent): Promise<MemoOutcome>;
 };
 
-type Review = { memoId: string; receipt?: MemoReceipt; conflict?: boolean };
+type Review = { memoId: string; receipt?: MemoReceipt; conflict?: boolean; created?: boolean };
 type Progress =
   | { state: 'idle' | 'saving' | 'rejected' | 'saved' | 'trashed' | 'unavailable' | 'missing' }
   | { state: 'uncertain'; intent: MemoIntent }
@@ -132,6 +133,7 @@ export function MemoWorkspace({
   const [organization, setOrganization] = useState(() => organize());
   const timelineRef = useRef<HTMLDivElement>(null);
   const [undo, setUndo] = useState<MemoReceipt>();
+  const [copied, setCopied] = useState(false);
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
@@ -223,7 +225,7 @@ export function MemoWorkspace({
     setEditor((id) => id + 1);
   }
 
-  function reset() {
+  function reset(copy?: DocumentSnapshot) {
     retire();
     locked.current = false;
     setLifecycle(false);
@@ -233,9 +235,22 @@ export function MemoWorkspace({
     setUndo(undefined);
     setHistory(false);
     setConfirm(false);
-    replaceBody(fromPlainText(''));
+    setCopied(!!copy);
+    replaceBody(copy ?? fromPlainText(''));
+    if (copy) base.current = fromPlainText('');
     setProgress({ state: 'idle' });
     moveFocus();
+  }
+
+  function focusEditor() {
+    requestAnimationFrame(() => focus.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
+  }
+
+  function startMemo() {
+    requestNavigation(() => {
+      reset();
+      focusEditor();
+    });
   }
 
   async function read(review: Review) {
@@ -260,6 +275,11 @@ export function MemoWorkspace({
       return;
     }
     const fresh = result.detail;
+    // The saved day can differ from the retry day after a lost acknowledgement at midnight.
+    if (review.created && place.active.beforeJournal) {
+      place.active = journalDay(place.active, day(fresh.createdAt));
+      setTimeline((n) => n + 1);
+    }
     if (
       review.conflict ||
       (review.receipt &&
@@ -281,6 +301,7 @@ export function MemoWorkspace({
     setResume(fresh.memoId);
     setOrganization(organize(fresh));
     setHead(fresh);
+    setCopied(false);
     setRecovered(false);
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
   }
@@ -330,10 +351,11 @@ export function MemoWorkspace({
       return;
     }
     // Edits and link changes keep their capture position, including on a continuation page.
-    if (change.kind === 'create' && !Object.keys(place.active.filters).length) {
+    const created = change.kind === 'create';
+    if (created && !Object.keys(place.active.filters).length) {
       place.active = firstMemos();
       setTimeline((n) => n + 1);
-    } else setRefresh((n) => n + 1);
+    } else if (!created || !place.active.beforeJournal || !operations.can('read')) setRefresh((n) => n + 1);
     if (change.kind === 'trash') {
       reset();
       delete place.memoId;
@@ -351,7 +373,7 @@ export function MemoWorkspace({
       setProgress({ state: 'saved' });
       return;
     }
-    await read({ memoId: result.receipt.memoId, receipt: result.receipt });
+    await read({ memoId: result.receipt.memoId, receipt: result.receipt, created });
   }
 
   function save() {
@@ -430,7 +452,12 @@ export function MemoWorkspace({
           tabIndex={-1}
           className="min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1"
         >
-          {!head && !blocked && resume && operations.can('read') && (
+          {!head && copied && !blocked && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {m.notes_daily_hint()}
+            </p>
+          )}
+          {!head && !blocked && resume && !copied && operations.can('read') && (
             <Button
               variant="ghost"
               className={knowledgeControl}
@@ -446,6 +473,7 @@ export function MemoWorkspace({
             </Button>
           )}
           {(head ||
+            copied ||
             waiting ||
             progress.state === 'missing' ||
             (checking && progress.review.receipt) ||
@@ -462,16 +490,22 @@ export function MemoWorkspace({
                   <MemoCaptureTimes memo={head} locale={locale} />
                 </div>
               )}
-              <Button
-                variant="outline"
-                className={knowledgeControl}
-                onClick={() =>
-                  requestNavigation(() => {
-                    reset();
-                    requestAnimationFrame(() => focus.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
-                  })
-                }
-              >
+              {head && operations.can('create') && !blocked && (
+                <Button
+                  variant="ghost"
+                  className={knowledgeControl}
+                  disabled={dirty}
+                  onClick={() => {
+                    if (pending.current || !operations.current()) return;
+                    reset(head.body);
+                    focusEditor();
+                  }}
+                >
+                  <CopyPlus aria-hidden />
+                  {m.notes_daily_copy()}
+                </Button>
+              )}
+              <Button variant="outline" className={knowledgeControl} onClick={startMemo}>
                 <Plus aria-hidden />
                 {operations.can('create') ? m.knowledge_memo_new() : m.knowledge_memo_recent()}
               </Button>
@@ -790,6 +824,7 @@ export function MemoWorkspace({
           >
             <MemoRows
               initial={place[list]}
+              writeToday={operations.can('create') && !blocked ? (head ? startMemo : focusEditor) : undefined}
               remember={(position) => {
                 place[list] = position;
               }}

@@ -10,6 +10,7 @@ import {
 } from '../../capture/saved';
 import type { CaptureServices } from '../../capture/services';
 import { annotated, discussions, realms, saved, subjects, template } from './fixtures';
+import { passageFile, queuePlace } from '../../capture/reading';
 import { createTab } from './tab';
 
 interface Options {
@@ -59,11 +60,12 @@ export function createCapture(record: (message: string) => void, options: Option
     },
     async listClips(query, after, filters) {
       const term = query.trim().toLowerCase();
+      const time = (item: SavedClip) => (filters?.later ? (item.reading?.added ?? '') : item.captured);
       const results = [...clips.values()]
-        .filter(({ captured, id }) => !after || captured < after[0] || (captured === after[0] && id < after[1]))
-        .sort((a, b) => b.captured.localeCompare(a.captured) || (a.id < b.id ? 1 : -1))
+        .filter((item) => !after || time(item) < after[0] || (time(item) === after[0] && item.id < after[1]))
+        .sort((a, b) => time(b).localeCompare(time(a)) || (a.id < b.id ? 1 : -1))
         .flatMap((clip) => matchingEntry(clip, term, filters) ?? []);
-      return clipPage(results);
+      return clipPage(results, filters?.later);
     },
     async getClip(id) {
       const item = clips.get(id);
@@ -81,6 +83,17 @@ export function createCapture(record: (message: string) => void, options: Option
       if (action === 'delete') clips.delete(clip.id);
       else clips.set(clip.id, next);
       return next;
+    },
+    selectPassage() {
+      const passage = passageFile({
+        ...annotated,
+        title: 'Harbor soundings',
+        url: 'https://survey.example/soundings',
+        site: 'Coast survey',
+        author: 'Mina Park',
+        reading: queuePlace(),
+      });
+      return new File([passage], 'passage.json', { type: 'application/json' });
     },
     selectTemplate() {
       const data = { ...template, name: 'Lead paragraph', body: '#lead' };

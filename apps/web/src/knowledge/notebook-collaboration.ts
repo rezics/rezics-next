@@ -10,8 +10,10 @@ export type KnowledgeCollaborator = Readonly<{
   role: KnowledgeCollaboratorRole;
   identity?: KnowledgeCollaborationIdentity;
 }>;
+export type KnowledgeRealmCollaborator = Readonly<{ realmId: string; role: KnowledgeCollaboratorRole }>;
 export type KnowledgeCollaboratorPage = Readonly<{
   collaborators: readonly KnowledgeCollaborator[];
+  realms: readonly KnowledgeRealmCollaborator[];
   next: string | null;
 }>;
 export type KnowledgeCollaborationFailure = 'denied' | 'missing' | 'signed-out' | 'retired' | 'unavailable';
@@ -21,12 +23,12 @@ export type KnowledgeCollaboratorsRead =
   | { state: 'ready'; page: KnowledgeCollaboratorPage; credential: string }
   | Failure;
 export type KnowledgeCollaboratorLookup = { state: 'ready'; identity: KnowledgeCollaborationIdentity } | Failure;
-export type KnowledgeCollaboratorChange = Readonly<{
-  accountId: string;
-  role: KnowledgeCollaboratorRole | null;
-  idempotencyKey: string;
-  credential: string;
-}>;
+export type KnowledgeCollaboratorTarget =
+  | { accountId: string; role: KnowledgeCollaboratorRole | null }
+  | { realmId: string; role: null };
+export type KnowledgeCollaboratorChange = Readonly<
+  KnowledgeCollaboratorTarget & { idempotencyKey: string; credential: string }
+>;
 export type KnowledgeCollaboratorChangeResult = { state: 'acknowledged' | 'uncertain' | 'rejected' } | Failure;
 
 export function isKnowledgeCollaboratorRole(value: unknown): value is KnowledgeCollaboratorRole {
@@ -67,7 +69,8 @@ export function admitKnowledgeCollaborators(value: unknown): KnowledgeCollaborat
   if (
     !record(value) ||
     !Array.isArray(value.collaborators) ||
-    value.collaborators.length > KNOWLEDGE_COLLABORATOR_PAGE_SIZE ||
+    !Array.isArray(value.realms) ||
+    value.collaborators.length + value.realms.length > KNOWLEDGE_COLLABORATOR_PAGE_SIZE ||
     !(value.next === null || (typeof value.next === 'string' && value.next.length > 0 && value.next.length <= 4096))
   )
     return null;
@@ -84,7 +87,20 @@ export function admitKnowledgeCollaborators(value: unknown): KnowledgeCollaborat
     seen.add(entry.accountId);
     collaborators.push({ accountId: entry.accountId, role: entry.role });
   }
-  return { collaborators, next: value.next };
+  const realms: KnowledgeRealmCollaborator[] = [];
+  seen.clear();
+  for (const entry of value.realms) {
+    if (
+      !record(entry) ||
+      !isKnowledgeId(entry.realmId) ||
+      !isKnowledgeCollaboratorRole(entry.role) ||
+      seen.has(entry.realmId)
+    )
+      return null;
+    seen.add(entry.realmId);
+    realms.push({ realmId: entry.realmId, role: entry.role });
+  }
+  return { collaborators, realms, next: value.next };
 }
 
 export function admitKnowledgeCollaborationIdentity(value: unknown): KnowledgeCollaborationIdentity | undefined {

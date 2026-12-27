@@ -1,0 +1,95 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { languageName } from '../../subject/language';
+import type { PassageKey, PassageResult } from './passage-directory-read';
+import { schedule, type StudyCard } from './study-deck';
+
+export function StudySource({
+  target,
+  source,
+  loading,
+  cards,
+  locale,
+  reveal,
+}: {
+  target: PassageKey;
+  source: PassageResult | undefined;
+  loading: boolean;
+  cards: StudyCard[];
+  locale: Locale;
+  reveal: (target: PassageKey) => Promise<void>;
+}) {
+  const answer = source?.state === 'answer' ? source : undefined;
+  return answer ? (
+    <figure className="space-y-1 border-s-2 border-primary ps-3">
+      <blockquote dir="auto" className="whitespace-pre-line text-base leading-relaxed" lang={answer.language}>
+        {answer.excerpt}
+      </blockquote>
+      <figcaption className="text-sm text-muted-foreground">
+        {answer.book && (
+          <>
+            {m.library_passage_current()} · <bdi>{answer.book}</bdi>
+            <br />
+          </>
+        )}
+        <bdi>{answer.title}</bdi>
+        {answer.language && <> · {languageName(answer.language, locale) ?? answer.language}</>}
+        {' · '}
+        {m.library_passage_release({
+          ref: shortenIdentifier(
+            target.publicationRevisionId,
+            cards.map((item) => item.target.publicationRevisionId),
+          ),
+        })}
+      </figcaption>
+    </figure>
+  ) : loading ? (
+    <p role="status">{m.library_passage_loading()}</p>
+  ) : source ? (
+    <div role="status" className="flex flex-wrap items-center gap-2">
+      {source.state === 'missing'
+        ? m.library_passage_missing()
+        : source.state === 'withheld'
+          ? m.library_passage_notebook_target_unavailable()
+          : m.library_passage_error()}
+      <Button variant="outline" size="sm" onClick={() => void reveal(target)}>
+        {m.library_progress_retry()}
+      </Button>
+    </div>
+  ) : null;
+}
+
+export function StudyRatings({
+  current,
+  locale,
+  disabled,
+  grade,
+}: {
+  current: StudyCard;
+  locale: Locale;
+  disabled: boolean;
+  grade: (rated: StudyCard) => void;
+}) {
+  const labels = [m.study_again(), m.study_good(), m.study_easy()];
+  return (
+    <>
+      {schedule(current).map((choice, index) => (
+        <Button
+          key={index}
+          variant={index === 1 ? 'default' : 'outline'}
+          disabled={disabled}
+          onClick={() => grade(choice.apply())}
+        >
+          {labels[index]} ·{' '}
+          {new Intl.NumberFormat(locale, {
+            style: 'unit',
+            unit: choice.days ? 'day' : 'minute',
+            unitDisplay: 'short',
+          }).format(choice.days || choice.delay / 60000)}
+        </Button>
+      ))}
+    </>
+  );
+}
