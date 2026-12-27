@@ -149,8 +149,7 @@ async function qualifying(
     const possible = rows.flatMap((row) => {
       const query = storedSelection(row.selection);
       if (
-        !viewSignals(fields, query).includes(opening.signal) ||
-        ((query.answerStatus || query.replyStatus === 'answered') && answerMode === 'off') ||
+        !viewSignals(fields, query, answerMode).includes(opening.signal) ||
         (query.questionsOnly && !opening.question)
       )
         return [];

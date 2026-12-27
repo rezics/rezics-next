@@ -100,9 +100,7 @@ async function targetOf(
   if (query.query && query.query !== query.query.trim().replace(/\s+/gu, ' ')) invalid();
   selection(policy.fields, query, new Set(ids), false);
   // A view is valid even on an empty Board. Check the same place policy without traversing its results.
-  if (query.answerStatus && query.replyStatus) invalid();
-  if ((query.answerStatus || query.replyStatus === 'answered') && policy.answerMode === 'off') invalid();
-  const signals = viewSignals(policy.fields, query);
+  const signals = viewSignals(policy.fields, query, policy.answerMode);
   if (!signals.length) invalid();
   return { realm, policy, ids, signals, observedRevision: saved?.revision };
 }
