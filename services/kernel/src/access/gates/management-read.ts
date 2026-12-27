@@ -10,7 +10,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../.
 import type { KeyRing } from '../../tokens/seal.ts';
 import { deadlineClient, within } from '../deadline.ts';
 import { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../unavailable.ts';
-import { GLOBAL_CONTEXT, readExposureGroups, studioFeatureGates } from './catalogue.ts';
+import { GLOBAL_CONTEXT, readExposureGroups, requiresExplicitExposureGrant, studioFeatureGates } from './catalogue.ts';
 import { mountedExposureCatalogue } from './visibility.ts';
 
 export type ExposureManagementDependencies = {
@@ -23,7 +23,7 @@ export type ExposureManagementDependencies = {
 export type ExposureManagementPage = {
   viewer: { accountId: string; clientId: string };
   actions: { open: boolean; close: boolean };
-  exposureGroups: { group: string; open: boolean; at: string }[];
+  exposureGroups: { group: string; grantOnly: boolean; open: boolean; at: string }[];
   next: string | null;
 };
 
@@ -72,7 +72,14 @@ function catalogueOf(routes: readonly MountedRoute[]): Catalogue {
     groups,
     actions,
     digest: createHash('sha256')
-      .update(JSON.stringify([exposureCatalogue.digestEntries, groups, actions]))
+      .update(
+        JSON.stringify([
+          exposureCatalogue.digestEntries,
+          groups,
+          groups.filter(requiresExplicitExposureGrant),
+          actions,
+        ]),
+      )
       .digest('hex'),
   });
   catalogues.set(routes, catalogue);
@@ -174,7 +181,7 @@ export async function readExposureManagementPage(
           open: actionsBefore.open && actionsAfter.open,
           close: actionsBefore.close && actionsAfter.close,
         },
-        exposureGroups,
+        exposureGroups: exposureGroups.map((row) => ({ ...row, grantOnly: requiresExplicitExposureGrant(row.group) })),
         next,
       };
     } finally {

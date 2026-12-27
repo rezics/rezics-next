@@ -30,9 +30,12 @@ export function exposureManagementRoutes(
           {
             viewer: t.Object({ accountId: t.String(), clientId: t.String() }, closed),
             actions: t.Object({ open: t.Boolean(), close: t.Boolean() }, closed),
-            exposureGroups: t.Array(t.Object({ group: t.String(), open: t.Boolean(), at: t.String() }, closed), {
-              maxItems: 100,
-            }),
+            exposureGroups: t.Array(
+              t.Object({ group: t.String(), grantOnly: t.Boolean(), open: t.Boolean(), at: t.String() }, closed),
+              {
+                maxItems: 100,
+              },
+            ),
             next: t.Union([t.String(), t.Null()]),
           },
           closed,

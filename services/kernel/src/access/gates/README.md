@@ -230,13 +230,19 @@ The native export is
 `readExposureManagementPage({ pool, access, clock?, cursorKeys, routes }, actor, { cursor?, limit? }, { deadline })`.
 `cursorKeys` is the existing `KeyRing` from `tokens/seal.ts`; `routes` is a readonly array of native `MountedRoute`.
 The closed result is `{ viewer: { accountId, clientId }, actions: { open, close }, exposureGroups: [{ group,
-open, at }], next }`. Viewer context contains only the admitted acting account and client IDs. Each action is true
+grantOnly, open, at }], next }`. Viewer context contains only the admitted acting account and client IDs. Each action is true
 only when its installed command operation targets the fixed Global authority and passes independent native checks
 before and after the configuration read. The result contains no identity labels, session data, proofs, grants or
 inferred roles. `limit` is an integer from 1 through 100, defaulting to 20. The signed native list cursor binds the
 current viewer, query and immutable mounted catalogue digest; malformed, expired and old-definition cursors return 400.
 
-Only nonhidden mounted gate declarations supply groups, sorted and deduplicated after composition. Each selected
+The catalogue combines nonhidden mounted gates and Studio admissions, sorted and deduplicated.
+The cursor binds the grant-only policy for each group. `grantOnly` describes how that group can
+be exposed, independently of the viewer’s grants. A grant-only row always has `open: false`.
+Direct operators to Global resource access for individual grants. Offer a platform-wide action
+only for an eligible row with current command advice. The command still checks current authority.
+
+Each selected
 group reads one genuine temporal opening at the same minted authoritative kernel T. The `at` string preserves that
 database instant, including submillisecond precision; it is not an opening's change time. An absent opening means
 closed. Failed or moved sources return a typed 503, never a closed configuration. Checkouts are sequential and released
