@@ -96,6 +96,20 @@ fresh hold; native tuple exhaustion alone or caller counts cannot establish a co
 scanned native session; they never search other owners to discover dependencies. Publication tombstones without
 an account or subject carry no dependency. No subject normalization or eligibility classifier runs here.
 
+During registration of a stored curated `collection-source`, Semantic opens its own capture. The first outer
+finish spends one of the 100 raw keys. The registration member range therefore requests 99 keys, even on its
+final empty seek. Only a full page stays on that driver. The persisted scanned count equals the page width
+times the version while still on member, so an existing one-key frontier keeps its width. A smaller caller
+defers to a funded Source turn. One committed page ahead replays under both original fences. If the first
+reply was lost before the registration saved a cursor, the next open uses a fresh capture ID.
+
+The [member page budget](../../services/kernel/src/semantic/identity-scope-member-page.ts) reserves native
+custody and the locked forward transfer together. Each attempted UUID pays for both consumer guard points,
+conflict and index writes. The Source receives all eight dimensions, including failed dispatch. The command
+association has its separate maintenance debit. Duplicates advance the raw cursor and exact original UUIDs
+share a forward row within this registration. Two aliases of one terminal still require independent tickets.
+The other drivers, final receipt, hold and ready checks retain their own steps.
+
 `native_source_fence` holds only route-leading native writer counters. Every insert/update/delete of these
 owner rows, including raw reorder/rebalance, retained deletion/restoration, Collection activation and participant
 writes, advances the corresponding control in that same transaction. Direct native `fact_source_head` writes, including
