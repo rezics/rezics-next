@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -80,7 +80,9 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
   const [page, setPage] = useState(0);
   const [translations, setTranslations] = useState<{ id: string; data: TranslationComparison }>();
   const request = useRef<AbortController | null>(null);
+  const [selected, setSelected] = useState<string>();
   const restore = useRef<HTMLButtonElement | null>(null);
+  const returning = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const top = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLParagraphElement>(null);
@@ -90,6 +92,11 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
   }
+  useLayoutEffect(() => {
+    if (!open || !returning.current || busy) return;
+    returning.current = false;
+    focus(status === 'ready' && restore.current ? restore.current : heading.current);
+  }, [busy, open, status]);
   async function run(action: (signal: AbortSignal) => Promise<void>, done?: () => void) {
     if (request.current || !visit.isCurrent()) return;
     const current = new AbortController();
@@ -103,13 +110,34 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
     } catch (error) {
       if (current.signal.aborted || !visit.isCurrent()) return;
       setStatus(error instanceof Changed ? 'changed' : error instanceof Denied ? 'denied' : 'failed');
-      requestAnimationFrame(() => focus(heading.current));
+      if (!returning.current) requestAnimationFrame(() => focus(heading.current));
     } finally {
       if (request.current === current) request.current = null;
     }
   }
   const scan = () => run((signal) => audit.scan(signal));
   const blocked = status === 'changed' || status === 'denied';
+  if (!open)
+    return state.phase === 'idle' || state.phase === 'rejected' ? (
+      <Button
+        type="button"
+        variant="outline"
+        ref={top}
+        className={control + ' w-fit'}
+        onClick={() => {
+          returning.current = true;
+          show(true);
+          if (audit.complete && !blocked)
+            void run(async (s) => {
+              await audit.verify(s);
+              await audit.admit(s);
+            });
+          else if (!blocked) void scan();
+        }}
+      >
+        {audit.complete ? copy.back : copy.compare}
+      </Button>
+    ) : null;
   const count = (n: number) => n.toLocaleString(locale);
   const matches = (placement?: Placement) =>
     placement &&
@@ -131,30 +159,6 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
     setPage(page + offset);
     requestAnimationFrame(() => focus(results.current));
   };
-  if (!open)
-    return state.phase === 'idle' || state.phase === 'rejected' ? (
-      <Button
-        type="button"
-        variant="outline"
-        ref={top}
-        className={control + ' w-fit'}
-        onClick={() => {
-          show(true);
-          if (audit.complete && !blocked)
-            void run(
-              async (s) => {
-                await audit.verify(s);
-                await audit.admit(s);
-              },
-              () => requestAnimationFrame(() => focus(restore.current ?? heading.current)),
-            );
-          else if (!blocked) void scan();
-          requestAnimationFrame(() => focus(heading.current));
-        }}
-      >
-        {audit.complete ? copy.back : copy.compare}
-      </Button>
-    ) : null;
   const reader = visit.readerLink.snapshot();
   return (
     <section className="studio-stack" aria-label={copy.compare}>
@@ -298,12 +302,9 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
                             className={control}
                             variant="outline"
                             disabled={busy}
-                            ref={(node) => {
-                              if (node && restore.current?.dataset.occurrence === id) restore.current = node;
-                            }}
-                            data-occurrence={id}
-                            onClick={(event) => {
-                              restore.current = event.currentTarget;
+                            ref={selected === id ? restore : undefined}
+                            onClick={() => {
+                              setSelected(id);
                               void run(
                                 async (signal) => {
                                   await audit.verify(signal);
