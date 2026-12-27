@@ -26,7 +26,13 @@ function fixture(scenario: Args['scenario']) {
       state: i === 2 ? 'suspended' : 'active',
       fenced: i === 2,
       governor: i === 0,
-      grants: { vault: i === 1, account_authenticator: true, device_authorization: false },
+      grants: {
+        vault: i === 1,
+        account_authenticator: true,
+        device_authorization: false,
+        realm_discussion_classification: i === 3,
+        realm_book_labels: i === 2,
+      },
       revision: 'a'.repeat(43),
     }),
   );
@@ -174,14 +180,68 @@ export default {
 };
 export const ReviewAccount = {};
 
+async function findReader(canvasElement: HTMLElement) {
+  const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#admin-account'));
+  fill(input, '@mina-lee');
+  const find = await waitFor(() => button(canvasElement, m.auth_admin_lookup()));
+  await waitFor(() => !find.disabled);
+  find.click();
+  return waitFor(() => button(canvasElement, m.auth_admin_account_log()));
+}
+
+export const RealmProductAccess = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Allow Realm discussion classification or Realm book labels for @mina-lee. Review a removal, then compare the two direct grants and account activity.',
+      },
+    },
+  },
+  play: async ({ canvasElement, args }: { canvasElement: HTMLElement; args: Args }) => {
+    if (args.scenario === 'verify' || args.scenario === 'denied') return;
+    await findReader(canvasElement);
+    canvasElement.querySelector('ul.platform-admin-rows')?.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const IndependentRealmGrants = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await findReader(canvasElement);
+    const discussions = m.auth_admin_realm_discussion_classification();
+    const books = m.auth_admin_realm_book_labels();
+    async function change(product: string, operation: 'grant' | 'revoke') {
+      const action = (operation === 'grant' ? m.auth_admin_grant : m.auth_admin_revoke)({ product });
+      const trigger = await waitFor(() => button(canvasElement, action));
+      trigger.click();
+      const confirm = await waitFor(() => button(canvasElement, m.auth_admin_confirm()));
+      if (canvasElement.querySelector('#admin-change')?.textContent !== action)
+        throw new Error('The review must name the selected action and product.');
+      if (canvasElement.textContent?.includes(m.auth_admin_saved()))
+        throw new Error('The previous receipt must stay out of a new confirmation.');
+      if (operation === 'revoke' && !canvasElement.textContent?.includes(m.auth_admin_remove_direct()))
+        throw new Error('Review the removal of the direct grant.');
+      confirm.click();
+      await waitFor(() => button(canvasElement, m.auth_admin_account_log()));
+      const receipt = canvasElement.querySelector('.platform-admin-workspace [role="status"]')?.textContent;
+      if (!receipt?.includes(product) || !receipt.includes(m.auth_admin_saved()))
+        throw new Error('The receipt must identify which product changed.');
+    }
+    await change(discussions, 'grant');
+    await change(books, 'grant');
+    await change(books, 'revoke');
+    if (
+      !button(canvasElement, m.auth_admin_grant({ product: books })) ||
+      !button(canvasElement, m.auth_admin_revoke({ product: discussions }))
+    )
+      throw new Error('Removing book labels must leave discussion classification available.');
+  },
+};
+
 export const GrantActivity = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#admin-account'));
-    fill(input, '@mina-lee');
-    const find = await waitFor(() => button(canvasElement, m.auth_admin_lookup()));
-    await waitFor(() => !find.disabled);
-    find.click();
-    const activity = await waitFor(() => button(canvasElement, m.auth_admin_account_log()));
+    const activity = await findReader(canvasElement);
     activity.click();
     const records = await waitFor(() => {
       const rows = canvasElement.querySelectorAll('ol summary');
