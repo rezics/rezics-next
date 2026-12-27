@@ -131,13 +131,14 @@ type State = {
   reads: number;
   patches: { key: string; body: string }[];
   replays: Map<string, { body: string; response: KernelRecording }>;
+  loseJournalReply: boolean;
   failed: boolean;
   conflicted: boolean;
   reopened?: string;
   viewings: DiaryOccurrence[];
 };
 let state: State | undefined;
-export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
+export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario, loseJournalReply = false) {
   state =
     scenario === undefined
       ? undefined
@@ -148,6 +149,7 @@ export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
           reads: 0,
           patches: [],
           replays: new Map(),
+          loseJournalReply,
           failed: false,
           conflicted: false,
         };
@@ -477,11 +479,20 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const current = state;
       if (current?.scenario !== 'film') return;
-      const body = (await request.json()) as Parameters<typeof newViewing>[0];
+      const key = request.headers.get('idempotency-key')!;
+      const text = await request.text();
+      const replay = current.replays.get(key);
+      if (replay)
+        return replay.body === text
+          ? structuredClone(replay.response)
+          : { status: 422, code: 'idempotency_conflict', headers };
+      const body = JSON.parse(text) as Parameters<typeof newViewing>[0];
       const row = newViewing(body, occurrences(current));
       if (!row) return { status: 400, code: 'invalid_request', headers };
       current.viewings.unshift(row);
-      return { status: 201, progressSession: sessionFor(row.id, 'film', request), headers };
+      const response = { status: 201, progressSession: sessionFor(row.id, 'film', request), headers };
+      current.replays.set(key, { body: text, response });
+      return response;
     },
   },
   {
@@ -706,7 +717,7 @@ export const routes: FakeRoute[] = [
         headers,
       };
       current.replays.set(key, { body, response });
-      if (current.scenario === 'failed-save' && !current.failed) {
+      if ((current.scenario === 'failed-save' || current.loseJournalReply) && !current.failed) {
         current.failed = true;
         return { status: 503, code: 'dependency_unavailable', headers };
       }
