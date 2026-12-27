@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "部分篩選選項目前無法使用。已選取的篩選條件仍會套用。",
   "search_reader_facets_unavailable": "部分篩選選項無法載入。已選取的篩選條件仍會套用。",
   "search_reader_rating_help_title": "關於依評分排序",
+  "search_reader_results_not_ready": "搜尋結果尚未就緒。已保留你的搜尋內容和篩選條件。",
   "search_reader_results_unavailable": "搜尋結果目前無法使用。你的搜尋內容和篩選條件會保留。",
   "search_realm_author_invalid": "請選擇 Realm 並輸入有效的帳號名稱。",
   "search_realm_author_missing": "此 Realm 無法存取。",

@@ -94,6 +94,13 @@ operators, saved conditions and other refinements to their existing controls.
 Type alternative. Keep that group editable in the released picker. Every selected statement
 and the text constrain the hit itself. A parent cannot supply a version's missing property.
 
+While loading or waiting to retry, keep the explicit type pair together as one removable
+choice. Check the selected kind against the released field's finite string choices. When
+definitions are missing, only the [fixed Browse choices](../features/catalogue/asset-codes.ts)
+have known names, even after removing the type pair. A package code pasted as an asset kind
+has no such label. Keep its exact value in technical details. These names establish no result
+or filter availability.
+
 [Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
 for a single model or sprite kind. Share the Filters draft, option recovery and submission.
 Keep the original code when a value has no label. The [artist stories](../stories/discover/search/creative-assets.stories.tsx)

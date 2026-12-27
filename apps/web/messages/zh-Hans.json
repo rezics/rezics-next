@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "部分筛选选项目前不可用。已选筛选条件仍会应用。",
   "search_reader_facets_unavailable": "部分筛选选项无法加载。已选筛选条件仍会应用。",
   "search_reader_rating_help_title": "关于按评分排序",
+  "search_reader_results_not_ready": "搜索结果尚未就绪。已保留你的搜索内容和筛选条件。",
   "search_reader_results_unavailable": "搜索结果目前不可用。你的搜索内容和筛选条件已保留。",
   "search_realm_author_invalid": "请选择 Realm 并输入有效的账户名。",
   "search_realm_author_missing": "无法访问此 Realm。",

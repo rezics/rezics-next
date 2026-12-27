@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "Some filter choices are unavailable right now. Your selected filters remain applied.",
   "search_reader_facets_unavailable": "Some filter choices could not be loaded. Your selected filters remain applied.",
   "search_reader_rating_help_title": "About rating order",
+  "search_reader_results_not_ready": "Search results are not ready yet. Your query and filters are unchanged.",
   "search_reader_results_unavailable": "Search results are unavailable right now. Your query and filters are kept.",
   "search_realm_author_invalid": "Choose a Realm and enter a valid account handle.",
   "search_realm_author_missing": "This Realm is unavailable.",

@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "Certaines options de filtre sont indisponibles pour le moment. Les filtres sélectionnés restent appliqués.",
   "search_reader_facets_unavailable": "Certaines options de filtre n’ont pas pu être chargées. Les filtres sélectionnés restent appliqués.",
   "search_reader_rating_help_title": "À propos du classement par note",
+  "search_reader_results_not_ready": "Les résultats de recherche ne sont pas encore prêts. Votre recherche et vos filtres sont conservés.",
   "search_reader_results_unavailable": "Les résultats de recherche sont indisponibles pour le moment. Votre recherche et vos filtres sont conservés.",
   "search_realm_author_invalid": "Choisissez un Realm et saisissez un nom d’utilisateur valide.",
   "search_realm_author_missing": "Ce Realm est indisponible.",

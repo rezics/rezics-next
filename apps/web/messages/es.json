@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "Algunas opciones de filtro no están disponibles ahora. Los filtros seleccionados siguen aplicándose.",
   "search_reader_facets_unavailable": "No se pudieron cargar algunas opciones de filtro. Los filtros seleccionados siguen aplicándose.",
   "search_reader_rating_help_title": "Acerca del orden por valoración",
+  "search_reader_results_not_ready": "Los resultados de búsqueda aún no están listos. Se conservan tu búsqueda y tus filtros.",
   "search_reader_results_unavailable": "Los resultados de búsqueda no están disponibles ahora. Se conservan tu búsqueda y tus filtros.",
   "search_realm_author_invalid": "Elige un Realm e introduce un nombre de usuario válido.",
   "search_realm_author_missing": "Este Realm no está disponible.",

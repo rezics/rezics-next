@@ -146,7 +146,7 @@ import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
-import { assetValueLabel } from '../features/catalogue/asset-codes';
+import { assetCodeLabel, assetCodeOptions, assetValueLabel, browseAssetKinds } from '../features/catalogue/asset-codes';
 import { sheetUnits } from '../features/catalogue/asset-grid';
 import {
   assetCriteria,
@@ -540,6 +540,7 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
+  const recoverable = ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
   // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
     cursor: committedState.cursor,
@@ -548,7 +549,7 @@ export function SearchPage({
     session,
     ready: data?.recovery?.status === 'ready',
     settled: data?.recovery?.status !== 'loading',
-    recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
+    recoverable,
     isCurrent,
     enabled: !filtersOnly && isCurrent(),
     resultReturn: standalone,
@@ -818,9 +819,25 @@ export function SearchPage({
       description.lang ?? undefined,
     );
   }
+  // An explicit Browse selection survives a failed read. It grants no refinement capability.
+  const pendingCatalogue = standalone && publicCatalogue && (recoverable || data?.recovery?.status === 'loading');
+  const appliedAssetTypes = assetTypes ?? (pendingCatalogue ? assetScope(committedState) : undefined);
   const addFacet = (key: string, property: string, value: string, remaining: SearchLoaderDeps) => {
-    const assetLabel = assetValueLabel(property, value, locale);
-    if (assetTypes && [assetFormat, assetLicence, 'rezics:assetKind'].includes(property)) {
+    if (property === 'rezics:assetKind' && standalone && publicCatalogue) {
+      const definition = data?.conditionMetadata?.properties[property];
+      const choices: readonly string[] =
+        !data?.conditionMetadata && pendingCatalogue
+          ? browseAssetKinds
+          : definition?.datatype === 'string'
+            ? assetCodeOptions(property, definition.value?.pattern)
+            : [];
+      if (choices.includes(value)) {
+        add(key, assetCodeLabel(value, locale), remaining, { property, value });
+        return;
+      }
+    }
+    const assetLabel = property === assetFormat ? assetValueLabel(property, value, locale) : undefined;
+    if (assetTypes && (property === assetFormat || property === assetLicence)) {
       const text =
         assetLabel ?? (property === assetLicence ? m.asset_search_licence({}, options) + ' · ' + value : value);
       add(key, text, remaining, { property, value });
@@ -864,7 +881,7 @@ export function SearchPage({
       }: ${
         property === RESOURCE_LANGUAGE_PROPERTY
           ? languageLabel?.text.trim() || fallbackValue
-          : property === assetFormat && assetLabel
+          : assetLabel
             ? assetLabel
             : label(
                 valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
@@ -877,7 +894,7 @@ export function SearchPage({
     );
   };
   for (const [property, values] of Object.entries(selectedFacets)) {
-    if (property === 'type' && assetTypes?.length === 2) {
+    if (property === 'type' && appliedAssetTypes?.length === 2) {
       add(
         'asset-types',
         m.asset_search_scope({}, options),

@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "일부 필터 옵션을 지금 사용할 수 없습니다. 선택한 필터는 계속 적용됩니다.",
   "search_reader_facets_unavailable": "일부 필터 옵션을 불러오지 못했습니다. 선택한 필터는 계속 적용됩니다.",
   "search_reader_rating_help_title": "평점순 정렬 안내",
+  "search_reader_results_not_ready": "검색 결과가 아직 준비되지 않았습니다. 검색어와 필터는 그대로 유지됩니다.",
   "search_reader_results_unavailable": "검색 결과를 지금 사용할 수 없습니다. 검색어와 필터는 유지됩니다.",
   "search_realm_author_invalid": "Realm을 선택하고 올바른 계정 핸들을 입력하세요.",
   "search_realm_author_missing": "이 Realm에 접근할 수 없습니다.",

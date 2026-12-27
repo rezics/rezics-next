@@ -14679,6 +14679,7 @@
   "search_reader_facets_not_ready": "Einige Filteroptionen sind momentan nicht verfügbar. Deine ausgewählten Filter bleiben angewendet.",
   "search_reader_facets_unavailable": "Einige Filteroptionen konnten nicht geladen werden. Deine ausgewählten Filter bleiben angewendet.",
   "search_reader_rating_help_title": "Zur Sortierung nach Bewertung",
+  "search_reader_results_not_ready": "Die Suchergebnisse sind noch nicht bereit. Deine Suchanfrage und Filter bleiben erhalten.",
   "search_reader_results_unavailable": "Suchergebnisse sind momentan nicht verfügbar. Deine Suchanfrage und Filter bleiben erhalten.",
   "search_realm_author_invalid": "Wähle ein Realm und gib einen gültigen Kontonamen ein.",
   "search_realm_author_missing": "Dieser Realm ist nicht verfügbar.",
