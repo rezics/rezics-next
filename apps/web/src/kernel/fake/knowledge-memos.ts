@@ -77,7 +77,7 @@ function row(memo: Entry) {
 function receipt(item: Entry) {
   return { memoId: item.memoId, revisionId: item.revisions[0]!.revisionId, versionId: item.versionId };
 }
-type Scenario = 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
+type Scenario = 'daily' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'lost'
@@ -106,6 +106,20 @@ function setup(mode: Scenario) {
                 ? ['Library']
                 : [];
   });
+  if (mode === 'daily') {
+    // One local day through 23:58, including the extra hour in New York, and an older import.
+    items.forEach((memo, index) => {
+      const stamp = new Date(2026, 10, 1, 23, 58 - index * 69).toISOString();
+      memo.createdAt = stamp;
+      memo.revisions[0]!.savedAt = stamp;
+    });
+    const original = entry(
+      version(fromPlainText('Return to the map before the next reading group.'), [], '2026-11-01T18:00:00.000Z'),
+    );
+    original.originalCapturedAt = '2025-10-16T12:00:00.000Z';
+    original.tags = ['Reading group'];
+    items.push(original);
+  }
   if (mode === 'archive') {
     for (let i = 21; i < 137; i++) {
       const thought =
@@ -202,7 +216,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   if (!isRecord(input) || active !== visit) return invalid;
   if (request.url.endsWith(':search')) {
     const offset = Number(input.cursor ?? 0);
-    if (input.limit !== 20 || !Number.isSafeInteger(offset) || offset < 0) return invalid;
+    if ((input.limit !== 20 && input.limit !== 1) || !Number.isSafeInteger(offset) || offset < 0) return invalid;
     const fold = (value: string) => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
     const tag = typeof input.tag === 'string' ? fold(input.tag) : '';
     const q = typeof input.q === 'string' ? fold(input.q) : '';
@@ -217,7 +231,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     if (input.order === 'oldest') candidates.reverse();
     let at = offset;
     const items: ReturnType<typeof row>[] = [];
-    while (at < candidates.length && at - offset < 128 && items.length < 20) {
+    while (at < candidates.length && at - offset < 128 && items.length < input.limit) {
       const candidate = candidates[at++]!;
       if (!q || fold(documentText(candidate.revisions[0]!.body)).includes(q)) items.push(row(candidate));
     }
