@@ -54,6 +54,25 @@ Ask for one row plus native lookahead. Open the resulting day with a separate
 Only an empty, complete seek establishes the end. There is no background scan,
 month total or inferred absence from a partial page.
 
+### Find a month
+
+The [month grid](memo-month.tsx) uses the same authority as the seven-day strip.
+Changing the visible month leaves the selected day, its query and the editor
+alone. Skipping to a month with notes seeks beyond the entire displayed month
+and selects the nearest capture. Choosing a date resets the day page.
+Keep the grid mounted when reviewing a week.
+
+Use the [count projection](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo)
+once per displayed month, including today and excluding future dates. UTC
+labels preserve the weekday of a skipped date. Omit that day's empty interval.
+Keep counts independent of search, excerpts and pagination. Display 20+ for
+the capped value. Discard responses for a prior month, revision or owner.
+Compare the selected date with the first unfiltered day page. A partial
+or filtered page can also disprove a smaller count. Retire the conflicting
+snapshot and offer to refresh both reads. Neither a failed read nor a
+filtered page establishes an empty month.
+See [the calendar comparison](../../../../docs/research/product-visits/datemap.md).
+
 ### Review a week
 
 The [weekly review](memo-week-review.tsx) adds read and create to the Journal
@@ -88,7 +107,7 @@ the published material. They do not establish live app behavior or timing.
   Its [activity calendar](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/ActivityCalendar/MonthCalendar.tsx)
   uses short weekday captions and full spoken dates.
   [MIT licence](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/LICENSE).
-  We keep day choice close to entries and use seven touch targets. Reading
+  We keep day choice close to entries and offer a compact seven-day strip. Reading
   every memo to show a month would make opening one day depend on unrelated
   writing. Private coordinates stay out of URLs. Memos can also
   [derive a capture time](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/MemoEditor/edit/utils/deriveDefaultCreateTime.ts)
