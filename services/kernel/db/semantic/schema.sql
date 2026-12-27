@@ -1437,6 +1437,50 @@ END $$;
 
 
 --
+-- Name: capture_collection_change(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_collection_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  old_route integer;
+  new_route integer;
+  old_key uuid;
+  new_key uuid;
+  local_key boolean := TG_ARGV[0] IN ('base','statement');
+  statements_only boolean := TG_ARGV[0] IN ('statement','source','composite');
+BEGIN
+  IF TG_ARGV[0]='reset' THEN
+    RAISE EXCEPTION 'Collection change floors cannot be removed' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP<>'INSERT' THEN
+    IF TG_ARGV[0]='composite' THEN old_route := OLD.extension_route;
+    ELSE old_route := OLD.route; END IF;
+    IF local_key THEN old_key := OLD.subject_id; END IF;
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+    IF TG_ARGV[0]='composite' THEN new_route := NEW.extension_route;
+    ELSE new_route := NEW.route; END IF;
+    IF local_key THEN new_key := NEW.subject_id; END IF;
+  END IF;
+  -- Lock a moved pair in key order. A same-key change needs one allocation.
+  IF old_route IS NOT NULL AND (new_route IS NULL OR old_route<new_route OR
+      (old_route=new_route AND old_key<new_key)) THEN
+    PERFORM semantic.record_collection_change(old_route,old_key,statements_only);
+  END IF;
+  IF new_route IS NOT NULL THEN
+    PERFORM semantic.record_collection_change(new_route,new_key,statements_only);
+    IF old_route>new_route OR (old_route=new_route AND old_key>new_key) THEN
+      PERFORM semantic.record_collection_change(old_route,old_key,statements_only);
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: capture_context_directory_entry(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -3416,6 +3460,76 @@ BEGIN
   PERFORM semantic.assert_record_purge_source_unheld(r,'contribution',id,NULL);
   PERFORM set_config('semantic.canonical_book_birth','',true);
   RETURN true;
+END;
+$$;
+
+
+--
+-- Name: collection_change_barrier(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.collection_change_barrier() RETURNS bigint
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  barrier bigint;
+BEGIN
+  IF pg_current_xact_id_if_assigned() IS NOT NULL THEN
+    RAISE EXCEPTION 'Collection barrier requires a separate statement' USING ERRCODE='25001';
+  END IF;
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('semantic.collection-change/v1',0)) THEN
+    RETURN NULL;
+  END IF;
+  barrier := semantic.collection_change_stamp();
+  -- Only the exclusive holder issues this floor. Even a lost reply is safe.
+  PERFORM setval('semantic.collection_change_issued',barrier,true);
+  RETURN barrier;
+END;
+$$;
+
+
+--
+-- Name: collection_change_lineage(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.collection_change_lineage() RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT encode(sha256(convert_to(
+    core.subject_retention_store_v1()||'/'||f.restore_generation::text||'/'||p.generation::text||
+    '/'||d.generation::text||'/'||pg_relation_filenode(c.seqrelid)::text||
+    '/'||pg_relation_filenode(i.seqrelid)::text,'UTF8')),'hex')
+  FROM core.partition_coverage p
+  CROSS JOIN dbos.workflow_writer_fence_domain f
+  CROSS JOIN semantic.collection_change_domain d
+  CROSS JOIN pg_catalog.pg_sequence c
+  CROSS JOIN pg_catalog.pg_sequence i
+  WHERE p.singleton AND p.ready AND f.singleton AND d.partition_no=0 AND NOT pg_is_in_recovery()
+    AND c.seqrelid='semantic.collection_change_clock'::regclass
+    AND i.seqrelid='semantic.collection_change_issued'::regclass
+    AND NOT c.seqcycle AND NOT i.seqcycle AND c.seqcache=1 AND i.seqcache=1
+    AND c.seqincrement=1 AND i.seqincrement=1
+$$;
+
+
+--
+-- Name: collection_change_stamp(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.collection_change_stamp() RETURNS bigint
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  allocated bigint;
+BEGIN
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('semantic.collection-change/v1',0));
+  allocated := nextval('semantic.collection_change_clock');
+  -- A writer can have an older MVCC snapshot than the last successful barrier.
+  -- Guard against a rewound allocator with the non-MVCC issued floor.
+  IF EXISTS (SELECT FROM semantic.collection_change_issued WHERE is_called AND last_value>=allocated) THEN
+    RAISE EXCEPTION 'Collection change allocator is behind its barrier' USING ERRCODE='55000';
+  END IF;
+  RETURN allocated;
 END;
 $$;
 
@@ -7684,6 +7798,35 @@ END $$;
 
 
 --
+-- Name: record_collection_change(integer, uuid, boolean); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.record_collection_change(r integer, k uuid, statements_only boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  change_stamp bigint := semantic.collection_change_stamp();
+  common_stamp bigint := CASE WHEN NOT statements_only THEN change_stamp END;
+BEGIN
+  IF k IS NOT NULL AND get_byte(uuid_send(k),6)>>4 IN (7,8) AND get_byte(uuid_send(k),8)>>6=2 THEN
+    INSERT INTO semantic.collection_change AS c (route,subject_id,stamp,base_stamp)
+    SELECT r,k,change_stamp,common_stamp FROM semantic.subject s
+    WHERE (s.route,s.subject_id)=(r,k)
+    ON CONFLICT (route,subject_id) DO UPDATE
+    SET stamp=greatest(c.stamp,EXCLUDED.stamp),
+        base_stamp=greatest(c.base_stamp,EXCLUDED.base_stamp);
+    IF FOUND THEN RETURN; END IF;
+  END IF;
+  INSERT INTO semantic.collection_change_reset AS f (route,stamp,base_stamp)
+  VALUES (r,change_stamp,common_stamp)
+  ON CONFLICT (route) DO UPDATE
+  SET stamp=greatest(f.stamp,EXCLUDED.stamp),
+      base_stamp=greatest(f.base_stamp,EXCLUDED.base_stamp);
+END;
+$$;
+
+
+--
 -- Name: record_discovery_book_tag_change(uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -8704,6 +8847,25 @@ BEGIN
   RETURN NEW;
 END;
 $_$;
+
+
+--
+-- Name: rotate_collection_changes(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.rotate_collection_changes() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE semantic.collection_change_domain
+     SET generation=gen_random_uuid(),truncated_at=semantic.collection_change_stamp()
+   WHERE partition_no=0;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Collection change domain is missing' USING ERRCODE='55000';
+  END IF;
+  RETURN NULL;
+END;
+$$;
 
 
 --
@@ -10720,6 +10882,71 @@ CREATE TABLE semantic.catalogue_withdrawal (
     CONSTRAINT catalogue_withdrawal_check CHECK (((epoch > 0) AND (source_position > 0) AND (visible_position > source_position))),
     CONSTRAINT catalogue_withdrawal_home_check CHECK (((home >= 0) AND (home <= 4095))),
     CONSTRAINT catalogue_withdrawal_through_position_check CHECK ((through_position > 0))
+);
+
+
+--
+-- Name: collection_change; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.collection_change (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    stamp bigint NOT NULL,
+    base_stamp bigint,
+    CONSTRAINT collection_change_base_stamp_check CHECK (((base_stamp > 0) AND (base_stamp <= stamp))),
+    CONSTRAINT collection_change_stamp_check CHECK ((stamp > 0))
+);
+
+
+--
+-- Name: collection_change_clock; Type: SEQUENCE; Schema: semantic; Owner: -
+--
+
+CREATE SEQUENCE semantic.collection_change_clock
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: collection_change_domain; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.collection_change_domain (
+    partition_no integer NOT NULL,
+    generation uuid DEFAULT gen_random_uuid() NOT NULL,
+    truncated_at bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT collection_change_domain_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT collection_change_domain_truncated_at_check CHECK ((truncated_at >= 0))
+);
+
+
+--
+-- Name: collection_change_issued; Type: SEQUENCE; Schema: semantic; Owner: -
+--
+
+CREATE SEQUENCE semantic.collection_change_issued
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: collection_change_reset; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.collection_change_reset (
+    route integer NOT NULL,
+    stamp bigint NOT NULL,
+    base_stamp bigint,
+    CONSTRAINT collection_change_reset_base_stamp_check CHECK (((base_stamp > 0) AND (base_stamp <= stamp))),
+    CONSTRAINT collection_change_reset_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT collection_change_reset_stamp_check CHECK ((stamp > 0))
 );
 
 
@@ -15900,6 +16127,30 @@ ALTER TABLE ONLY semantic.catalogue_withdrawal
 
 
 --
+-- Name: collection_change_domain collection_change_domain_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.collection_change_domain
+    ADD CONSTRAINT collection_change_domain_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: collection_change collection_change_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.collection_change
+    ADD CONSTRAINT collection_change_pkey PRIMARY KEY (route, subject_id);
+
+
+--
+-- Name: collection_change_reset collection_change_reset_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.collection_change_reset
+    ADD CONSTRAINT collection_change_reset_pkey PRIMARY KEY (route);
+
+
+--
 -- Name: context_directory_entry context_directory_entry_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -18363,6 +18614,34 @@ CREATE INDEX catalogue_late_reference ON semantic.catalogue_target USING btree (
 
 
 --
+-- Name: collection_change_all; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX collection_change_all ON semantic.collection_change USING btree (stamp) INCLUDE (route, subject_id);
+
+
+--
+-- Name: collection_change_base; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX collection_change_base ON semantic.collection_change USING btree (base_stamp) INCLUDE (route, subject_id) WHERE (base_stamp IS NOT NULL);
+
+
+--
+-- Name: collection_change_reset_all; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX collection_change_reset_all ON semantic.collection_change_reset USING btree (stamp);
+
+
+--
+-- Name: collection_change_reset_base; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX collection_change_reset_base ON semantic.collection_change_reset USING btree (base_stamp) WHERE (base_stamp IS NOT NULL);
+
+
+--
 -- Name: context_active; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -20277,6 +20556,402 @@ CREATE TRIGGER catalogue_target_reset BEFORE TRUNCATE ON semantic.catalogue_targ
 --
 
 CREATE CONSTRAINT TRIGGER confirm_initial_holder AFTER INSERT ON semantic.ordinary_link_delivery DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.receiver_position IS NULL)) EXECUTE FUNCTION semantic.confirm_initial_holder();
+
+
+--
+-- Name: acceptance_current collection_change_acceptance_current; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_acceptance_current AFTER INSERT OR DELETE OR UPDATE ON semantic.acceptance_current FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.acceptance_current ENABLE ALWAYS TRIGGER collection_change_acceptance_current;
+
+
+--
+-- Name: acceptance_current collection_change_acceptance_current_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_acceptance_current_truncate AFTER TRUNCATE ON semantic.acceptance_current FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.acceptance_current ENABLE ALWAYS TRIGGER collection_change_acceptance_current_truncate;
+
+
+--
+-- Name: adoption collection_change_adoption; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_adoption AFTER INSERT OR DELETE OR UPDATE ON semantic.adoption FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.adoption ENABLE ALWAYS TRIGGER collection_change_adoption;
+
+
+--
+-- Name: adoption collection_change_adoption_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_adoption_truncate AFTER TRUNCATE ON semantic.adoption FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.adoption ENABLE ALWAYS TRIGGER collection_change_adoption_truncate;
+
+
+--
+-- Name: candidate collection_change_candidate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_candidate AFTER INSERT OR DELETE OR UPDATE ON semantic.candidate FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.candidate ENABLE ALWAYS TRIGGER collection_change_candidate;
+
+
+--
+-- Name: candidate collection_change_candidate_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_candidate_truncate AFTER TRUNCATE ON semantic.candidate FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.candidate ENABLE ALWAYS TRIGGER collection_change_candidate_truncate;
+
+
+--
+-- Name: collection_change collection_change_collection_change; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_collection_change AFTER DELETE ON semantic.collection_change FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('loss');
+
+ALTER TABLE semantic.collection_change ENABLE ALWAYS TRIGGER collection_change_collection_change;
+
+
+--
+-- Name: collection_change_reset collection_change_collection_change_reset; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_collection_change_reset AFTER DELETE ON semantic.collection_change_reset FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('reset');
+
+ALTER TABLE semantic.collection_change_reset ENABLE ALWAYS TRIGGER collection_change_collection_change_reset;
+
+
+--
+-- Name: collection_change_reset collection_change_collection_change_reset_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_collection_change_reset_truncate AFTER TRUNCATE ON semantic.collection_change_reset FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.collection_change_reset ENABLE ALWAYS TRIGGER collection_change_collection_change_reset_truncate;
+
+
+--
+-- Name: collection_change collection_change_collection_change_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_collection_change_truncate AFTER TRUNCATE ON semantic.collection_change FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.collection_change ENABLE ALWAYS TRIGGER collection_change_collection_change_truncate;
+
+
+--
+-- Name: context collection_change_context; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context AFTER INSERT OR DELETE OR UPDATE ON semantic.context FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+
+ALTER TABLE semantic.context ENABLE ALWAYS TRIGGER collection_change_context;
+
+
+--
+-- Name: context_extension collection_change_context_extension; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context_extension AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+
+ALTER TABLE semantic.context_extension ENABLE ALWAYS TRIGGER collection_change_context_extension;
+
+
+--
+-- Name: context_extension_activation collection_change_context_extension_activation; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context_extension_activation AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension_activation FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+
+ALTER TABLE semantic.context_extension_activation ENABLE ALWAYS TRIGGER collection_change_context_extension_activation;
+
+
+--
+-- Name: context_extension_activation collection_change_context_extension_activation_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context_extension_activation_truncate AFTER TRUNCATE ON semantic.context_extension_activation FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.context_extension_activation ENABLE ALWAYS TRIGGER collection_change_context_extension_activation_truncate;
+
+
+--
+-- Name: context_extension collection_change_context_extension_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context_extension_truncate AFTER TRUNCATE ON semantic.context_extension FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.context_extension ENABLE ALWAYS TRIGGER collection_change_context_extension_truncate;
+
+
+--
+-- Name: context collection_change_context_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_context_truncate AFTER TRUNCATE ON semantic.context FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.context ENABLE ALWAYS TRIGGER collection_change_context_truncate;
+
+
+--
+-- Name: definition_activation collection_change_definition_activation; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_definition_activation AFTER INSERT OR DELETE OR UPDATE ON semantic.definition_activation FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('wide');
+
+ALTER TABLE semantic.definition_activation ENABLE ALWAYS TRIGGER collection_change_definition_activation;
+
+
+--
+-- Name: definition_activation collection_change_definition_activation_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_definition_activation_truncate AFTER TRUNCATE ON semantic.definition_activation FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.definition_activation ENABLE ALWAYS TRIGGER collection_change_definition_activation_truncate;
+
+
+--
+-- Name: definition_release collection_change_definition_release; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_definition_release AFTER INSERT OR DELETE OR UPDATE ON semantic.definition_release FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('wide');
+
+ALTER TABLE semantic.definition_release ENABLE ALWAYS TRIGGER collection_change_definition_release;
+
+
+--
+-- Name: definition_release collection_change_definition_release_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_definition_release_truncate AFTER TRUNCATE ON semantic.definition_release FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.definition_release ENABLE ALWAYS TRIGGER collection_change_definition_release_truncate;
+
+
+--
+-- Name: fact collection_change_fact; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_fact AFTER INSERT OR DELETE OR UPDATE ON semantic.fact FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.fact ENABLE ALWAYS TRIGGER collection_change_fact;
+
+
+--
+-- Name: fact collection_change_fact_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_fact_truncate AFTER TRUNCATE ON semantic.fact FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.fact ENABLE ALWAYS TRIGGER collection_change_fact_truncate;
+
+
+--
+-- Name: hidden_candidate collection_change_hidden_candidate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_hidden_candidate AFTER INSERT OR DELETE OR UPDATE ON semantic.hidden_candidate FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.hidden_candidate ENABLE ALWAYS TRIGGER collection_change_hidden_candidate;
+
+
+--
+-- Name: hidden_candidate collection_change_hidden_candidate_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_hidden_candidate_truncate AFTER TRUNCATE ON semantic.hidden_candidate FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.hidden_candidate ENABLE ALWAYS TRIGGER collection_change_hidden_candidate_truncate;
+
+
+--
+-- Name: record_lifecycle collection_change_record_lifecycle; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_record_lifecycle AFTER INSERT OR DELETE OR UPDATE ON semantic.record_lifecycle FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.record_lifecycle ENABLE ALWAYS TRIGGER collection_change_record_lifecycle;
+
+
+--
+-- Name: record_lifecycle collection_change_record_lifecycle_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_record_lifecycle_truncate AFTER TRUNCATE ON semantic.record_lifecycle FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.record_lifecycle ENABLE ALWAYS TRIGGER collection_change_record_lifecycle_truncate;
+
+
+--
+-- Name: redirect collection_change_redirect; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_redirect AFTER INSERT OR DELETE OR UPDATE ON semantic.redirect FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER collection_change_redirect;
+
+
+--
+-- Name: redirect collection_change_redirect_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_redirect_truncate AFTER TRUNCATE ON semantic.redirect FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER collection_change_redirect_truncate;
+
+
+--
+-- Name: release_composite collection_change_release_composite; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_release_composite AFTER INSERT OR DELETE OR UPDATE ON semantic.release_composite FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('composite');
+
+ALTER TABLE semantic.release_composite ENABLE ALWAYS TRIGGER collection_change_release_composite;
+
+
+--
+-- Name: release_composite collection_change_release_composite_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_release_composite_truncate AFTER TRUNCATE ON semantic.release_composite FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.release_composite ENABLE ALWAYS TRIGGER collection_change_release_composite_truncate;
+
+
+--
+-- Name: retraction collection_change_retraction; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_retraction AFTER INSERT OR DELETE OR UPDATE ON semantic.retraction FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.retraction ENABLE ALWAYS TRIGGER collection_change_retraction;
+
+
+--
+-- Name: retraction collection_change_retraction_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_retraction_truncate AFTER TRUNCATE ON semantic.retraction FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.retraction ENABLE ALWAYS TRIGGER collection_change_retraction_truncate;
+
+
+--
+-- Name: revision collection_change_revision; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_revision AFTER INSERT OR DELETE OR UPDATE ON semantic.revision FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.revision ENABLE ALWAYS TRIGGER collection_change_revision;
+
+
+--
+-- Name: revision collection_change_revision_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_revision_truncate AFTER TRUNCATE ON semantic.revision FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.revision ENABLE ALWAYS TRIGGER collection_change_revision_truncate;
+
+
+--
+-- Name: search_selected collection_change_search_selected; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_search_selected AFTER INSERT OR DELETE OR UPDATE ON semantic.search_selected FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.search_selected ENABLE ALWAYS TRIGGER collection_change_search_selected;
+
+
+--
+-- Name: search_selected collection_change_search_selected_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_search_selected_truncate AFTER TRUNCATE ON semantic.search_selected FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.search_selected ENABLE ALWAYS TRIGGER collection_change_search_selected_truncate;
+
+
+--
+-- Name: search_selection_state collection_change_search_selection_state; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_search_selection_state AFTER INSERT OR DELETE OR UPDATE ON semantic.search_selection_state FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.search_selection_state ENABLE ALWAYS TRIGGER collection_change_search_selection_state;
+
+
+--
+-- Name: search_selection_state collection_change_search_selection_state_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_search_selection_state_truncate AFTER TRUNCATE ON semantic.search_selection_state FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.search_selection_state ENABLE ALWAYS TRIGGER collection_change_search_selection_state_truncate;
+
+
+--
+-- Name: statement_disclosure collection_change_statement_disclosure; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_statement_disclosure AFTER INSERT OR DELETE OR UPDATE ON semantic.statement_disclosure FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+
+ALTER TABLE semantic.statement_disclosure ENABLE ALWAYS TRIGGER collection_change_statement_disclosure;
+
+
+--
+-- Name: statement_disclosure collection_change_statement_disclosure_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_statement_disclosure_truncate AFTER TRUNCATE ON semantic.statement_disclosure FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.statement_disclosure ENABLE ALWAYS TRIGGER collection_change_statement_disclosure_truncate;
+
+
+--
+-- Name: subject collection_change_subject; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_subject AFTER INSERT OR DELETE OR UPDATE ON semantic.subject FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER collection_change_subject;
+
+
+--
+-- Name: subject collection_change_subject_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_subject_truncate AFTER TRUNCATE ON semantic.subject FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.subject ENABLE ALWAYS TRIGGER collection_change_subject_truncate;
+
+
+--
+-- Name: term_head collection_change_term_head; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_term_head AFTER INSERT OR DELETE OR UPDATE ON semantic.term_head FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+
+ALTER TABLE semantic.term_head ENABLE ALWAYS TRIGGER collection_change_term_head;
+
+
+--
+-- Name: term_head collection_change_term_head_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER collection_change_term_head_truncate AFTER TRUNCATE ON semantic.term_head FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE semantic.term_head ENABLE ALWAYS TRIGGER collection_change_term_head_truncate;
 
 
 --
@@ -23467,6 +24142,14 @@ ALTER TABLE ONLY semantic.catalogue_withdrawal
 
 ALTER TABLE ONLY semantic.catalogue_withdrawal
     ADD CONSTRAINT catalogue_withdrawal_target_hash_fkey FOREIGN KEY (target_hash) REFERENCES semantic.catalogue_target(fingerprint);
+
+
+--
+-- Name: collection_change collection_change_route_subject_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.collection_change
+    ADD CONSTRAINT collection_change_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --

@@ -7341,6 +7341,24 @@ ALTER TABLE access.erasure_late_item ENABLE ALWAYS TRIGGER book_rank_erasure_lat
 
 
 --
+-- Name: erasure collection_change_erasure; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER collection_change_erasure AFTER INSERT OR DELETE OR UPDATE OF route, account_id ON access.erasure FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('wide');
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER collection_change_erasure;
+
+
+--
+-- Name: erasure collection_change_erasure_truncate; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER collection_change_erasure_truncate AFTER TRUNCATE ON access.erasure FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER collection_change_erasure_truncate;
+
+
+--
 -- Name: committed_continuation_completion committed_continuation_completion_immutable; Type: TRIGGER; Schema: access; Owner: -
 --
 

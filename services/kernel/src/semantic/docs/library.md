@@ -4,6 +4,48 @@
 
 The caller retains its own viewer and deadline. Semantic supplies evidence and work declarations.
 
+## Ordered Collection changes
+
+[Collection validation](../collection-changes.ts) runs on one primary with complete current partition coverage.
+Compare the same store, topology, restore, installation and allocator identities throughout the turn. A missing
+control is unavailable. A different identity retires the old observation. Keep [scoped identity](identity-readers.md),
+Collection generation, reader authority, deadlines and the selected rating population independently current.
+
+Each [mutation hook](../../../db/semantic/migrations/20261227061500_collection_changes.sql) takes a shared
+transaction fence before allocating a unique stamp. Rating uses the same function. Each key change costs a
+sequence allocation, an issued-floor check and one indexed upsert. A local holder also costs a Subject point
+and the foreign key check on insertion. A key move visits both endpoints in key order. Count every underlying
+row and triggered write, including cascading loss. No writer enumerates readers or writes another owner's result.
+Rollback leaves only allocation gaps. Index one row per changed live Subject with separate latest stamps for
+base inputs and all inputs. Preserve the greatest stamp even if a writer with a lower allocation arrives last.
+
+Use the base seek for names and Types. Include statements for scalar, relation and text predicates. Public
+text includes [statement names](../../search/document-names.ts). Check changed keys against both the original
+and terminal reference indexes including excluded supports. An incoming relation or other foreign target needs
+its full dependency check or conservative invalidation on external changes. Historical non-Global composed
+definitions also require current Context owner and temporal authority. Mutation stamps cannot prove elapsed
+grant boundaries. Read display-only values afresh.
+
+A hard deletion releases the key and raises a route-local loss floor. Imported fences and composed releases
+invalidate statement-dependent results. An erasure can hide a personal agent and its uses as an item or qualifier.
+It raises the general floor without recording account details. Base release changes also invalidate both seeks.
+Truncation rotates installation identity. Keep both sequences logged, noncycling and at CACHE 1. Never reset
+allocator or issued state in place. Restore must rotate the native restore generation. A clock behind the last
+issued barrier refuses a write. The issued floor cannot serve as a read watermark.
+
+The [opening statement](../collection-barrier.sql) tries the exclusive fence in autocommit. It releases before
+the first candidate snapshot. Busy gives no new watermark. A previous safe watermark can still be validated.
+[Seek](../collection-changes.sql) strictly after it in a fresh snapshot, including at close. Never cap the seek
+at the new barrier. A later overwrite can move the only remaining change past that barrier. Validate both streams
+together before advancing, at most through the barrier and only under the same episode CAS. A full window proves
+no exhaustion. Keep the settled Collection frontier while draining verified disjoint prefixes. Withhold results
+until the complete suffix is checked. Overlapping writers can delay the barrier and sustained distinct changes
+faster than validation can delay exhaustion. Neither condition licenses an unproved page.
+
+One visit reserves one statement, twelve control points and sixteen control rows, plus up to 101 indexed rows
+including the sentinel on a seek. Reserve one possible missing control plus two empty range probes on a seek,
+the statement bytes, 512 transport bytes and 80 bytes per key. These controls charge no result candidates.
+
 ## Library whole-source title inputs
 
 Use one 101-entry native acceptance to cover Content/current-Access binding and multi-chunk receiving; keep Semantic v2 unchanged and gate production wiring on the confirmed Content and root composition boundaries.
