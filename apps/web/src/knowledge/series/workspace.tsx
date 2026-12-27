@@ -12,7 +12,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { sameKnowledgeRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
-import { usePublicSelectionDeparture } from '../public-selection';
+import { selectionFallbackFocus, usePublicSelectionDeparture } from '../public-selection';
 import { publicPasteOrigin } from '../reference-paste';
 import { publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
@@ -48,6 +48,7 @@ export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
     <AuthoringDepartureBoundary
       key={getLocale() + generation}
       sessionBound={false}
+      fallbackFocus={selectionFallbackFocus}
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.start, search.notes])}
       navigationMessages={{
         title: m.knowledge_series_leave(),

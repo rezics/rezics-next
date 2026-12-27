@@ -18,7 +18,7 @@ import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { ReferenceTrail } from './reference-trail';
 import { knowledgePublicDisclosure, type KnowledgeReadRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
-import { usePublicSelectionDeparture } from '../public-selection';
+import { selectionFallbackFocus, usePublicSelectionDeparture } from '../public-selection';
 import {
   checkSource,
   checkVersions,
@@ -72,6 +72,7 @@ export function ResearchWorkspace({ evidence }: Entry) {
   if (departed) return null;
   return (
     <AuthoringDepartureBoundary
+      fallbackFocus={selectionFallbackFocus}
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.evidence])}
       navigationMessages={{
         title: m.research_leave_title(),

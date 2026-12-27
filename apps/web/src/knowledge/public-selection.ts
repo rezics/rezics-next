@@ -4,6 +4,11 @@ import { sameKnowledgeRequest, type KnowledgeReadRequest } from './public-read';
 
 type Reading = { request: KnowledgeReadRequest; expected?: string };
 
+/** A product menu closes before the reader can choose Stay. Its trigger remains available. */
+export function selectionFallbackFocus() {
+  return document.querySelector<HTMLButtonElement>('[data-product-switcher]');
+}
+
 function sameOrder(current: readonly Reading[], saved: readonly Reading[]) {
   return (
     current.length === saved.length &&
