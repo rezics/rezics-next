@@ -77,7 +77,7 @@ import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
 import { useRetryWait } from '../../kernel/use-retry-wait';
-import { discoverySearchHref, searchFormFields } from '../search-params';
+import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-address';
 
@@ -393,11 +393,14 @@ export function HeaderSearchView({
   const retained = headerSearchFields(fields, scope, action);
   const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   // Enter can submit the retained order directly, including before the filter editor mounts.
+  const scoped = retained.some(([key]) => key === 'filter')
+    ? searchUrlIntake({}, new URLSearchParams(retained).toString())
+    : undefined;
   const blockedOrder =
     !!target &&
     isGeneralSearchPath(target.pathname) &&
-    (editorOpen || retained.some(([key]) => key === 'sort')) &&
-    retained.some(([key, filter]) => key === 'filter' && collectionBlocksApply({ filter }));
+    scoped?.kind === 'ready' &&
+    collectionBlocksApply(scoped.request);
   const operatorExpression =
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   const suggestionsOpen = expanded && showSuggestions;
@@ -912,7 +915,11 @@ export function HeaderSearchView({
                         )}
                       </div>
                       {!editorOpen && blockedOrder && (
-                        <p id={`${id}-collection-order`} role="status" className="px-4 py-2 text-sm text-muted-foreground">
+                        <p
+                          id={`${id}-collection-order`}
+                          role="status"
+                          className="px-4 py-2 text-sm text-muted-foreground"
+                        >
                           {m.search_collection_apply_blocked({}, messageOptions)}
                         </p>
                       )}

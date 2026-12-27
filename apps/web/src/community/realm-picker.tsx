@@ -37,7 +37,7 @@ export function realmPickerQuery(input: string, origin: string): HomeRealmReques
   return kind !== 'id' && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(value) ? { address: value.toLowerCase() } : null;
 }
 
-const nativeRealms: RealmPickerSource = {
+export const nativeRealms: RealmPickerSource = {
   async page(viewer, cursor, signal) {
     const data = cursor ? { cursor } : {};
     if (viewer !== null) {

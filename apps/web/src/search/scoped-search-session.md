@@ -43,7 +43,8 @@ A fresh signed-out visit can still ask Kernel about that exact Collection.
 ## Rating order
 
 An absent or blank population means Global. A malformed nonempty value needs correction.
-The [population control](rating-population.md) can describe native outcomes. The installed
-[Web application](search-application.ts) has no complete-order Content adapter for a selected
-Realm with Rating order. Keep the selection and return unavailable. Do not issue a Global
-rating request or rank a loaded preview locally.
+[Web](search-application.ts) sends [standard Realm rating order](rating-population.md) to the
+Subject catalogue with the exact population and any Collection scope. A change in authority
+or request invalidates the previous observation. Keep the sign-in return for a credential
+challenge, clear protected results on denial and offer explicit restart on changed evidence.
+Never change to Global or reuse an earlier window in place of denied results.

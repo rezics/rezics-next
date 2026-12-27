@@ -513,6 +513,7 @@ export async function loadEditableCollectionPage(
         : null;
     const filterFields = {
       provenance,
+      ...(anonymousPublicMembers && !provenance.logicalBuiltin ? { publicMemberWindow: true as const } : {}),
       ...(viewer &&
       viewer === collection.curatorAccountId &&
       'builtin' in nativeCollection &&

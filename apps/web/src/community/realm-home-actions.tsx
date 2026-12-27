@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
+import { useAdvancedSearch } from '../search/advanced-admission';
 import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
 import { websiteSignInHref } from '../session/return-target';
@@ -47,7 +48,8 @@ export function RealmHomeActions({
 }) {
   const templateMode = useTemplateMode();
   const reference = useContext(RealmHomeReference);
-  const showAtlases =
+  const searchAdmitted = useAdvancedSearch();
+  const memberHome =
     session === 'signed-in' &&
     atlasHome?.viewer.state === 'member' &&
     (atlasHome.viewer.membership === 'member' || atlasHome.actions.manage === 'admitted');
@@ -177,7 +179,15 @@ export function RealmHomeActions({
             {m.tpl_gallery_title()}
           </Link>
         ) : null}
-        {showAtlases && (
+        {memberHome && searchAdmitted && (
+          <a
+            href={`/${locale}/search?${new URLSearchParams({ sort: 'rating', ratingPopulation: targetId })}`}
+            className={directoryLinkClass}
+          >
+            {m.search_realm_top_rated()}
+          </a>
+        )}
+        {memberHome && (
           <a href={atlasListHref({ scope: 'realm', realmId: targetId })} className={directoryLinkClass}>
             {m.atlas_gallery_title()}
           </a>
