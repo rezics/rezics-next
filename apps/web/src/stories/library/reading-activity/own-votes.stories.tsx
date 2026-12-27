@@ -1,4 +1,5 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { copyFixture } from './review-copy';
 import { QUESTION } from '../../../ratings/question-ids';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
@@ -28,6 +29,8 @@ type Mode =
   | 'personal-uncertain'
   | 'release'
   | 'translation'
+  | 'copy'
+  | 'copy-changed'
   | 'separate'
   | 'indistinguishable'
   | 'rich'
@@ -148,6 +151,10 @@ function release(target: string, question: string): OwnVoteEntry {
 }
 
 function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
+  if (mode === 'copy' || mode === 'copy-changed') {
+    const source = fixture('translation');
+    return { ...source, votes: cursor ? source.votes.slice(2) : source.votes.slice(0, 2), next: cursor ? null : editionCursor };
+  }
   if (mode === 'translation') {
     const serial = release(targetA, questionA);
     const paperback = release(targetB, questionA);
@@ -336,6 +343,7 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
 function StoryScreen() {
   const { mode, locale } = useContext(FixtureContext);
   const [page, setPage] = useState(() => fixture(mode));
+  const copy = useMemo(() => copyFixture(fixture('translation'), locale, mode === 'copy-changed'), [locale, mode]);
   const [cursor, setCursor] = useState(mode === 'previous' ? 'sealed-current-cursor' : null);
   const [failed, setFailed] = useState(mode === 'dependency' || mode === 'return-failed');
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -408,11 +416,11 @@ function StoryScreen() {
         page={mode === 'denied' || failed || mode === 'return-refreshing' ? null : page}
         cursor={cursor}
         hasPrevious={cursor !== null}
-        {...(mode === 'separate' && {
+        {...((mode === 'separate' || mode === 'copy' || mode === 'copy-changed') && {
           onNavigate: ({ cursor: next }: { cursor: string | null }) => {
             const response = fixture(mode, next);
             // A new admitted observation of the first window after a rename.
-            if (next === null) response.votes[0]!.realmTitle = 'Harbour reviewers';
+            if (mode === 'separate' && next === null) response.votes[0]!.realmTitle = 'Harbour reviewers';
             setCursor(next);
             setPage(response);
           },
@@ -434,6 +442,7 @@ function StoryScreen() {
         }}
         onUpdatePage={(update) => setPage(update)}
         headingRef={headingRef}
+        {...((mode === 'copy' || mode === 'copy-changed') && { readCopy: copy })}
         execute={execute}
         review={review}
       />
@@ -505,6 +514,8 @@ export const RecoverOriginalAfterMerge: StoryType = {
   },
 };
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
+export const ExportSelected: StoryType = { render: () => <Story mode="copy" /> };
+export const ExportChanged: StoryType = { render: () => <Story mode="copy-changed" /> };
 export const ReconsiderTranslation: StoryType = { render: () => <Story mode="translation" /> };
 export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
 export const ChooseExactEditionAndRealm: StoryType = {
