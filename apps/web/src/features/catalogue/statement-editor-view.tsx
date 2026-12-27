@@ -94,7 +94,7 @@ import {
   type StatementFeedback,
 } from './statement-validation-presentation';
 import { statementDraftChanged } from './statement-editor-navigation';
-import { duplicateReferenceGroups } from './reference-reuse';
+import { citesUrl, duplicateReferenceGroups, localStatementAdditions, referenceGroupLimit } from './reference-reuse';
 
 type StatementRemovalKind = 'qualifier' | 'reference' | 'part';
 const statementHolderKeys = new WeakMap<object, number>();
@@ -905,6 +905,7 @@ function AddPart({
 
 /** Shared native scalar, qualifier and citation controls for single and multi-field proposals. */
 export function StatementFields({
+  replyUrl,
   readReports,
   draft,
   current,
@@ -928,6 +929,7 @@ export function StatementFields({
   referencePartLabel,
   unitLabel,
 }: {
+  replyUrl?: string | undefined;
   readReports?: EditorTransport['readReports'];
   feedback?: StatementFeedback | undefined;
   draft: StatementInput;
@@ -1042,7 +1044,8 @@ export function StatementFields({
   function identity(value: object, added = false) {
     let entry = identities.get(value);
     if (!entry) {
-      entry = { key: sequence.current++, added: added || localDraft };
+      if (added) localStatementAdditions.add(value);
+      entry = { key: sequence.current++, added: localDraft || localStatementAdditions.has(value) };
       identities.set(value, entry);
       statementHolderKeys.set(value, entry.key);
     }
@@ -1103,6 +1106,7 @@ export function StatementFields({
   function revision<T extends object>(previous: T, next: T): T {
     const entry = identity(previous);
     identities.set(next, entry);
+    if (localStatementAdditions.has(previous)) localStatementAdditions.add(next);
     statementHolderKeys.set(next, entry.key);
     return next;
   }
@@ -1243,12 +1247,13 @@ export function StatementFields({
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
   function citeUrl(event: MouseEvent<HTMLButtonElement>, content: string) {
-    if (!lifetime.active() || !allowUrl || draft.references.length >= 16) return;
+    if (!lifetime.active() || !allowUrl || draft.references.length >= referenceGroupLimit) return;
     const part: SnakInput = { property: { id: 'schema:url' }, value: { type: 'value', content } };
     identity(part, true);
     const reference = addition({ parts: [part] }, event, true);
     change({ ...draft, references: [...draft.references, reference] });
   }
+  const citedReply = !!replyUrl && citesUrl(draft, replyUrl);
   const comparison = !!current.source && draft.property.id === 'rezics:galleryImage' && !!artworkSubject;
   const fieldGuide = (
     <>
@@ -1458,6 +1463,17 @@ export function StatementFields({
             {bookCount ? m.correction_count_source({}, o) : m.correction_citation_hint({}, o)}
           </p>
         )}
+        {allowUrl && replyUrl && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control h-auto max-w-full whitespace-normal"
+            disabled={citedReply || draft.references.length >= referenceGroupLimit}
+            onClick={(event) => citeUrl(event, replyUrl)}
+          >
+            {citedReply ? m.reply_evidence_cited({}, o) : m.reply_evidence_cite({}, o)}
+          </Button>
+        )}
         {draft.references.map((reference, index) => (
           <fieldset
             key={identity(reference).key}
@@ -1592,7 +1608,7 @@ export function StatementFields({
               className={actionClassName}
               type="button"
               variant="outline"
-              disabled={draft.references.length >= 16}
+              disabled={draft.references.length >= referenceGroupLimit}
               onClick={(event) => citeUrl(event, '')}
             >
               {m.correction_cite_url({}, o)}
@@ -1603,7 +1619,7 @@ export function StatementFields({
             className={actionClassName}
             type="button"
             variant="outline"
-            disabled={draft.references.length >= 16}
+            disabled={draft.references.length >= referenceGroupLimit}
             onClick={(event) => change({ ...draft, references: [...draft.references, addition({ parts: [] }, event)] })}
           >
             {m.correction_add_reference({}, o)}

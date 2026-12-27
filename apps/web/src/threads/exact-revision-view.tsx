@@ -14,6 +14,7 @@ import { standardBookReviewRating } from '@rezics/composition';
 import { ReviewScore } from '../features/pages/book-rating-stars';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ReplyCorrection } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
 import type { RenderReadingTools } from './reading-body';
@@ -243,6 +244,13 @@ export function ExactRevisionView({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4">
               {historyLink}
+              {!comparison && page.linkedReply && isReadingCurrent && (
+                <ReplyCorrection
+                  key={exactRevisionHref(identity, locale)}
+                  reply={identity}
+                  current={isReadingCurrent}
+                />
+              )}
               {historyReturn ? (
                 threadReturn
               ) : returnHref && !comparison ? (

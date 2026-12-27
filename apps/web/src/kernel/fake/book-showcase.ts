@@ -1,3 +1,4 @@
+import { editionDiscussion, editionDiscussionRow, hasEditionDiscussion } from './book-reply-evidence';
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -257,7 +258,7 @@ export const bookStorySubject = (state: BookScenario) =>
   state === 'sparse' ? bookSparse : state === 'long' ? bookLong : state === 'short' ? bookShort : book;
 
 // The recorded reviews, discussions and collections describe the Atlas and its long-title variant.
-const emptyCommunity = (id: string) => id !== book.id && id !== bookLong.id;
+const emptyCommunity = (id: string) => id !== book.id && id !== bookLong.id && !hasEditionDiscussion(id);
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 type BookCursor = { scope: string; node: string; offset: number };
@@ -403,6 +404,7 @@ function bookReviewEntry(
 }
 
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
+  if (hasEditionDiscussion(id)) return kind === 'discussion' ? [editionDiscussionRow()] : [];
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
   const privateExample = selected.scenario === 'following-reviews' && id === book.id && kind === 'review';
   const examples = privateExample
@@ -1530,7 +1532,7 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!id || !isBookShowcase(id)) return;
       const member = request.headers.has('authorization');
-      if (id === discussionEdition.id)
+      if (id === discussionEdition.id && !hasEditionDiscussion(id))
         return communityFeedRecording(
           request,
           { id, label: discussionEdition.labels.en! },
@@ -1659,7 +1661,9 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
-      if (!bookDiscussionIds.includes(match?.[1] ?? '') && !editionDiscussionIds.includes(match?.[1] ?? '')) return;
+      const id = match?.[1];
+      if (!id || (!bookDiscussionIds.includes(id) && !editionDiscussionIds.includes(id) && id !== editionDiscussion.id))
+        return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
   },

@@ -40,6 +40,7 @@ import type { ReactionKind } from '@rezics/ui/reactions';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingFrame } from './post-reading-frame';
+import { ReplySubjects } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { rememberTranslation } from './post-languages';
 import { ThreadPostReadingBody } from './post-reading-body';
@@ -1089,6 +1090,7 @@ export function ThreadReadingPost({
   boardIntent,
   onQuoteReply,
   onReply,
+  linkedReply,
   acceptedAnswerAction,
   acceptedAnswerFeedback,
   readerTools,
@@ -1140,6 +1142,7 @@ export function ThreadReadingPost({
   boardIntent?: string | undefined;
   onQuoteReply?: ReplyQuoteReceiver | undefined;
   onReply: () => void;
+  linkedReply?: { originSubject: string | undefined } | undefined;
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
   readerTools?: ReactNode;
@@ -1715,6 +1718,21 @@ export function ThreadReadingPost({
               : undefined
           }
           guestSave={guestSaveHref && target.kind === 'post' ? { href: guestSaveHref, source: postSource } : undefined}
+          correction={
+            linkedReply &&
+            !editing &&
+            target.kind === 'post' &&
+            post.visibility === 'published' &&
+            post.revisionId &&
+            post.subjectIds?.length ? (
+              <ReplySubjects
+                originSubject={linkedReply.originSubject}
+                key={lifetime.id}
+                reply={{ postId: post.id, revisionId: post.revisionId }}
+                current={() => current()}
+              />
+            ) : null
+          }
           search={historyOrigin.search}
           triggerRef={menuButton}
           extraEntries={openingActions && [openingActions.refreshEntry, openingActions.erasureEntry]}
