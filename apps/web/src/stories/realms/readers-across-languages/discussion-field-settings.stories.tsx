@@ -74,6 +74,56 @@ export const AddLocalFallback: Story = {
 export const Capacity: Story = { render: render('full') };
 export const Conflict: Story = { render: render('conflict') };
 
+export const RepairAfterWithdrawal: Story = {
+  render: render('withdrawn'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const body = within(context.canvasElement.ownerDocument.body);
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    await click(m.rfm_edit_named({ name: 'Section' }));
+    await userEvent.type(view.getByLabelText(m.rfm_name()), 's');
+    await click(m.rfm_add_option());
+    await userEvent.click(view.getByRole('combobox', { name: m.rfm_kind() }));
+    await userEvent.click(await body.findByRole('option', { name: m.rfm_target() }));
+    await userEvent.type(await view.findByLabelText(m.rfm_target()), 'The');
+    await userEvent.click((await body.findAllByRole('option'))[0]!);
+    await click(m.rfm_done());
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await click(m.rfm_confirm());
+    await expect(await view.findByText(m.rfm_recovered())).toHaveFocus();
+    await expect(view.getByRole('button', { name: m.rfm_edit_named({ name: 'Sections' }) })).toBeVisible();
+    await expect(view.getByText(m.rfm_reselect_help())).toBeVisible();
+    await expect(view.getByText(m.rfm_hidden_help())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.rfm_review() })).toBeDisabled();
+  },
+};
+
+export const UnconfirmedAfterInterruption: Story = {
+  tags: ['!dev', 'interaction'],
+  render: render('unconfirmed'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    await click(m.rfm_edit_named({ name: 'Section' }));
+    await userEvent.type(view.getByLabelText(m.rfm_name()), 's');
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await click(m.rfm_confirm());
+    await click(m.realm_appearance_retry());
+    await expect(await view.findByText(m.rfm_unconfirmed())).toBeVisible();
+    await expect(view.queryByText('Sections')).toBeNull();
+    await expect(view.queryByRole('button', { name: m.rfm_confirm() })).toBeNull();
+    await click(m.rfm_reload());
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: m.realm_appearance_discard() }));
+    await expect(await view.findByRole('button', { name: m.rfm_edit_named({ name: 'Sections' }) })).toBeVisible();
+    await expect(view.getByText(m.rfm_hidden_help())).toBeVisible();
+  },
+};
+
 export const UnavailableSubject: Story = {
   render: render('missing'),
   play: async (context) => {

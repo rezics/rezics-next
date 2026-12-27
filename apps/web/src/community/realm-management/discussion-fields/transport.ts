@@ -18,10 +18,12 @@ export type Policy = Pick<DiscussionClassificationsPage, 'fields' | 'subjects' |
   typeLabels?: Record<string, string>;
 };
 export type ReadResult = { kind: 'ready'; policy: Policy } | { kind: 'denied' | 'unavailable' };
-export type WriteResult = { kind: 'saved'; revision: number } | { kind: 'denied' | 'conflict' | 'invalid' | 'unknown' };
+export type WriteResult =
+  | { kind: 'saved'; revision: number }
+  | { kind: 'denied' | 'concealed' | 'conflict' | 'invalid' | 'unknown' };
 
 function denied(status: number) {
-  return status === 401 || status === 403 || status === 404;
+  return status === 401 || status === 403;
 }
 
 export async function loadPolicy(client: KernelClient, realmId: string, signal: AbortSignal): Promise<ReadResult> {
@@ -30,7 +32,7 @@ export async function loadPolicy(client: KernelClient, realmId: string, signal: 
       query: { fieldsOnly: 'yes' },
       fetch: { cache: 'no-store', signal },
     });
-    if (denied(status)) return { kind: 'denied' };
+    if (denied(status) || status === 404) return { kind: 'denied' };
     if (status !== 200 || error || !data || data.realmId !== realmId) return { kind: 'unavailable' };
     if (data.canManage !== true) return { kind: 'denied' };
     if (
@@ -70,6 +72,8 @@ export async function savePolicy(client: KernelClient, input: Command): Promise<
     const { status, error, data } = await client.realms({ realmId }).discussionFields.put(body, {
       headers: { 'idempotency-key': JSON.stringify(key) },
     });
+    // A field write also checks its Subjects. Only a fresh policy read can confirm management.
+    if (status === 404) return { kind: 'concealed' };
     if (denied(status)) return { kind: 'denied' };
     if (status === 409) return { kind: 'conflict' };
     if (status === 400 || status === 422) return { kind: 'invalid' };

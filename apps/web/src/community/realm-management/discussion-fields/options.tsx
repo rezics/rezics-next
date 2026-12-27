@@ -29,12 +29,13 @@ import {
   type Subject,
 } from './policy';
 
-export function optionNames(subjects: Subject[]) {
+export function optionNames(subjects: Subject[], before: Field[]) {
   const peers = entityPickerPeers(subjects);
+  const saved = new Set(before.flatMap((field) => field.options.map((value) => value.id)));
   return (option: Option) => {
     if (option.label !== undefined) return option.label;
     const subject = subjects.find((item) => item.id === option.subjectId);
-    if (!subject) return m.rfm_hidden();
+    if (!subject) return saved.has(option.id) ? m.rfm_hidden() : m.rfm_unverified();
     const alike = peers.get(subject.id);
     const distinction = alike ? shortenIdentifier(subject.id, alike) : entityPickerDistinction(subject)?.preview?.text;
     return [subject.title, subject.typeLabel, subject.year, distinction].filter(Boolean).join(' · ');
@@ -279,6 +280,7 @@ type OptionProps = {
   field: Field;
   fields: Field[];
   value: Option;
+  names: Names;
   subjects: Subject[];
   coverSrc: CommunityVisitApplication['coverSrc'];
   onChange: (value: Option, subject?: Subject) => void;
@@ -291,6 +293,7 @@ export function OptionEditor({
   field,
   fields,
   value,
+  names,
   subjects,
   coverSrc,
   onChange,
@@ -298,9 +301,8 @@ export function OptionEditor({
   apply,
 }: OptionProps) {
   const subjectId = useId();
-  const names = optionNames(subjects);
   const approval = field.source === 'approval';
-  const existing = field.options.some((item) => item.id === value.id);
+  const existing = field.options.find((item) => item.id === value.id);
   const selected = subjects.filter((subject) => subject.id === value.subjectId);
   const { label, subjectId: target, parentId, restrictedWith } = value;
   const local = label !== undefined;
@@ -361,7 +363,7 @@ export function OptionEditor({
       )}
       {local ? (
         <PolicyInput label={m.rfm_local()} text={name} onChange={(label) => onChange({ ...value, label })} />
-      ) : existing ? (
+      ) : existing && !unavailable(existing) ? (
         <p className="font-medium">
           <bdi>{names(value)}</bdi>
         </p>
