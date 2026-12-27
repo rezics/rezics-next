@@ -107,7 +107,8 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
 
   function move(target: Position) {
     if (busy || !origin.current(0)) return false;
-    if (position.cursor === target.cursor) void query.refetch();
+    if (position.cursor === target.cursor)
+      void query.refetch({ cancelRefetch: data.recovery?.status !== 'collection-preparing' });
     else setPosition(target);
   }
 
@@ -145,7 +146,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
   const paging = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || busy || !current) return;
+    if (!list || busy || !current || data.recovery?.status === 'collection-preparing') return;
     if (resume && returns.get(router) === resume) {
       returns.delete(router);
       restoreHistoryReturnFocus(
@@ -195,6 +196,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
         type={state.type}
         locale={locale}
         selectedFacets={state.facets}
+        recoveryOwnerKey={JSON.stringify([owner, position.cursor])}
         retryState={params}
         personal={personal}
         saveAccess="host"

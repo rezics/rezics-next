@@ -18,7 +18,22 @@ Unavailable authority, data or moved homes fail closed.
 ## Search order and evidence
 
 [Search](../../search/realm-rating-native.md) composes `createRealmRatingNativeSource` with Rating's
-`createRealmRankOrderSource`. Rating supplies selected-question observations, the complete scored opening
+`createRealmRankOrderSource`. For standard catalogue order use its [catalogue reader](../realm-rank-local.ts).
+Its [single snapshot inventory](../realm-rank-local-homes.sql) requires the active, co-located
+`core.partition_coverage` singleton even on an empty catalogue. The generation proves placement.
+The complete union of occupied Semantic and retained publication homes independently binds position,
+epoch, publication and canonical coverage revision. For an active prior require settled name coverage
+on every occupied home, reject pending published scores and prove retained-only prefixes empty
+independently of the continuation. Missing placement at admission selects the routed reader.
+Loss within a local seek refuses it. Either mode or placement changing invalidates the continuation.
+
+A local window takes fresh selection evidence, then one bounded repeatable-read snapshot for the
+inventory, ordered reads and routed exact proofs. After releasing that connection, take a fresh
+selection and inventory before returning any keys. This includes empty results. Both local indexes
+read one relation apiece. Access, predicate and final disclosure stay with Search. See
+[work and write costs](../cost-realm-order.md#co-located-standard-catalogue).
+
+On the routed path Rating supplies selected-question observations, the complete scored opening
 (`readScoredCanonicalHeads`), single-home refills (`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
 (`readCanonicalPartition` and `readUnscoredCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
 observations and bounded name/ID seeks independently of background ID-key inventory. Missing or stale
@@ -31,7 +46,7 @@ the unscored phase uses that same name/ID order. The compatibility `page` retain
 The native observation binds the selected population, question measurement identity, revision, publication digest
 and explicit provenance (Global or the owning Realm), current Realm authority/revision, prior eligibility and
 publication generation, the population home's epoch/position and the canonical population observation.
-Rating reobserves all this evidence before and after a complete opening, single-home refill, partition
+Routed reads reobserve all this evidence before and after a complete opening, single-home refill, partition
 inventory or single-home figure proof, including empty requests. Within the opening, each seek checks current Realm and
 question authority and prior state on both sides of its own bounded transaction. That transaction validates
 local ownership, position, generation and coverage. Rating releases the pages together only after comparing
@@ -57,8 +72,10 @@ Native reads restart on any population-home position change.
 
 Eligible selected questions use the released integer vote range (0–20 inclusive); custom means and
 scores use that question's stored units, while the standard question retains its 0–10 display units.
-The producer uses `readVisibleRatingQuestion` before and after traversal: one exact question-home read followed
-by its native provenance authority (Realm readability for Realm questions, `definitions:read` otherwise).
+For standard selection, [one question point](../realm-rank-standard-question.sql) binds the routed home
+epoch and position, definition, caption and lifecycle. A change elsewhere in that home can restart the read.
+Other selections and the scored-only compatibility page use `readVisibleRatingQuestion`. Each path releases
+metadata before checking Realm readability for Realm questions or `definitions:read` otherwise.
 It returns `ratingQuestionView` as `question`, including Realm provenance and meaning when present.
 Standard and Global-authored questions may select a private Realm population under their existing
 `definitions:read` authority; Realm-authored questions must match that Realm, and every caption, provenance or
@@ -71,13 +88,19 @@ ranking rather than reinterpreting those votes or borrowing another scale's prio
 
 ## Exact Subject sets
 
-For a finite, separately authorized set, call `observeFigureScope` before enumeration with the selected Realm
-and standard question. Pass that scope and up to 256 distinct routed Subject IDs to
-[`proveFigureBatch`](../realm-rank-figures.ts). Both sides of the batch check live selection authority, even
-when the set is empty. The [keyed read](../realm-rank-figures.sql) observes only the requested homes together.
-It returns a proof per input ID in input order. Search must compare the opaque `basis` on recheck of the
-complete set, bind the same Subject names and security revisions, and enforce current disclosure itself.
-A different query order or join order preserves the basis. Keep the rows and their evidence private.
+For one private finite-set operation use [`withFigureScope`](../realm-rank-figures.ts) with the selected
+Realm, standard question, verified reader and original deadline. Selection runs before the callback can
+enumerate the separately authorized set. The callback receives an opaque common selection `basis` and
+a request-local `read`. Await exactly two sequential reads of the complete set of up to 256 distinct
+routed Subject IDs, including two empty reads for an empty set. Stage projection privately between them.
+The [keyed read](../realm-rank-figures.sql) returns proofs in input order. Both per-set digests must agree
+even if caller or query order differs. Search still checks Subject names, security revisions and disclosure.
+
+Only trusted native read code may run inside this callback. Retain no private rows, errors or reader
+outside the operation. Closing selection rechecks authority and evidence after the callback, including
+on failure. Only the resolved operation can supply a response or input to a later commit. A new turn,
+retry or resumed request must admit its own reader. The standalone `observeFigureScope` and
+`proveFigureBatch` remain available for separate reads with fresh selection on both sides of each proof.
 
 Single-home and batch proofs check the stored score and canonical name against the exact figure and Subject.
 Count, mean, prior epoch and generation, revision, publication instant and question identity must agree

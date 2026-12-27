@@ -16,7 +16,7 @@ import {
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
+import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 
@@ -29,6 +29,7 @@ import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
 import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
 import readRankPrior from './realm-rank-prior.sql';
+import readStandardQuestion from './realm-rank-standard-question.sql';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import figureStatement from './realm-rank-figures.sql';
 import {
@@ -38,6 +39,7 @@ import {
   type FigureRow,
   type RealmRankFigureSource,
 } from './realm-rank-figures.ts';
+import { createRankCatalogue, type RealmRankCatalogue } from './realm-rank-local.ts';
 import { createRankObservations } from './realm-rank-observation.ts';
 import type {
   RealmRankScoredOpening,
@@ -48,11 +50,13 @@ import {
   ratingQuestionIdentity,
   ratingQuestionView,
   readVisibleRatingQuestion,
+  requireGlobalQuestionRead,
   realmRankQuestionEligible,
   type QuestionMetadata,
   type RatingQuestionView,
 } from './question-directory.ts';
 
+export type { RealmRankFigureScope } from './realm-rank-figures.ts';
 export type {
   RealmRankScoredCanonicalKey,
   RealmRankScoredOpening,
@@ -60,6 +64,7 @@ export type {
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 
+export type { CatalogueObservation } from './realm-rank-local.ts';
 export type RealmRankRequest = Readonly<{
   realmId: string;
   questionId: string;
@@ -132,6 +137,7 @@ export type RealmRankFigureProof = Readonly<{
   updating: boolean;
 }>;
 export interface RealmRankOrderSource extends RealmRankFigureSource {
+  catalogue: RealmRankCatalogue;
   observe(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -242,7 +248,7 @@ type Position = {
 
 /** Publication metadata is separate from measurement identity: a caption or provenance
  * change must restart a page without assigning a new meaning to published scores. */
-function questionPublication(question: QuestionMetadata): string {
+function questionPublication(question: QuestionMetadata, home?: { epoch: number; position: string }): string {
   return createHash('sha256')
     .update(
       JSON.stringify([
@@ -255,6 +261,7 @@ function questionPublication(question: QuestionMetadata): string {
         question.labelRevision,
         question.lifecycleState,
         question.lifecycleRevision,
+        ...(home ? [home.epoch, home.position] : []),
       ]),
     )
     .digest('hex');
@@ -557,6 +564,54 @@ type PriorObservation = {
   updating: boolean;
 };
 
+/** Standard metadata and its routed home share a single point. Release it before Global authority. */
+async function standardRankQuestion(deps: Dependencies, actor: Actor, deadline: number) {
+  const partition = partitionOf(routeOf(STANDARD_QUESTION_ID)!);
+  const observed = await withBoundedReadConnection(
+    deps.pool,
+    deadline,
+    async (client) => {
+      const row = await nativeSourceQuery(client, readStandardQuestion, {
+        question_id: STANDARD_QUESTION_ID,
+        partition_no: partition,
+      });
+      if (!row) throw new CommandUnavailableError('deadline', partition);
+      if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
+      if (row.id !== STANDARD_QUESTION_ID || row.realmId !== null) throw new ProblemError('not_found');
+      const { revision, label, grain, minimumUnits, maximumUnits, stepUnits } = row;
+      if (
+        revision == null ||
+        label == null ||
+        grain == null ||
+        minimumUnits == null ||
+        maximumUnits == null ||
+        stepUnits == null
+      )
+        throw new ProblemError('index_not_ready');
+      const question: QuestionMetadata = {
+        id: row.id,
+        ownerId: row.ownerId,
+        realmId: row.realmId,
+        meaning: row.meaning,
+        revision,
+        label,
+        grain,
+        minimumUnits,
+        maximumUnits,
+        stepUnits,
+        presentationLabel: row.presentationLabel,
+        labelRevision: row.labelRevision,
+        lifecycleState: row.lifecycleState,
+        lifecycleRevision: row.lifecycleRevision,
+      };
+      return { question, epoch: row.homeEpoch, position: row.homePosition };
+    },
+    readOptions,
+  );
+  await requireGlobalQuestionRead(deps, actor, deadline);
+  return observed;
+}
+
 async function readPriorObservation(
   pool: Pool,
   realmId: string,
@@ -598,6 +653,7 @@ function authorityDigest(actor: Actor): string {
  * Search owns admitted predicate composition and disclosure. The compatibility page remains scored-only.
  */
 export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSource {
+  deps = { ...deps };
   const canonicalNames = createSubjectCanonicalNames(deps.pool);
   const {
     observe: capture,
@@ -611,7 +667,11 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
         throw new ProblemError('invalid_request');
       const realm = await readRealm(deps, actor, input.realmId, { deadline });
       if (!realm) throw new ProblemError('not_found');
-      const question = await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
+      const standard =
+        input.questionId === STANDARD_QUESTION_ID ? await standardRankQuestion(deps, actor, deadline) : undefined;
+      const question = standard
+        ? standard.question
+        : await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
       if (!question || (question.realmId !== null && question.realmId !== input.realmId))
         throw new ProblemError('not_found');
       if (question.lifecycleState === 'retired') throw new RealmRankQuestionUnavailableError('retired');
@@ -632,7 +692,7 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
         throw new ProblemError('index_not_ready');
       return {
         populationId: input.realmId,
-        questionPublication: questionPublication(question),
+        questionPublication: questionPublication(question, standard),
         questionProvenance: question.realmId ?? GLOBAL_CONTEXT.id,
         populationHome: prior.home,
         question: ratingQuestionView(question),
@@ -734,6 +794,13 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
   const readFigures = async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
     (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows;
   const source: RealmRankOrderSource = {
+    catalogue: createRankCatalogue({
+      selection,
+      routed: capture,
+      figures: readFigures,
+      connection: (deadline, read) => withBoundedReadConnection(deps.pool, deadline, read, readOptions),
+      snapshot: (deadline, read) => withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions),
+    }),
     ...createFigureSource({
       selection,
       read: (keys, deadline) =>

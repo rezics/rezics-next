@@ -20001,6 +20001,13 @@ CREATE INDEX statement_disclosure_outbound ON semantic.statement_disclosure USIN
 
 
 --
+-- Name: subject_canonical_local_seek; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX subject_canonical_local_seek ON semantic.subject USING btree (((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
+
+
+--
 -- Name: subject_canonical_name_seek; Type: INDEX; Schema: semantic; Owner: -
 --
 

@@ -961,6 +961,8 @@ CREATE INDEX question_realm_directory_idx ON rating.question (realm_id, id);
 
 CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generation (question_id, population_id, partition_no);
 
+CREATE INDEX realm_rank_local_scored_idx ON rating.realm_rank (question_id, population_id, question_identity, prior_generation, prior_epoch, ((- score)), ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
+
 CREATE INDEX realm_rank_run_end_idx ON rating.realm_rank (partition_no, question_id, population_id, question_identity, prior_generation, prior_epoch, ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id) WHERE (NOT run_continues);
 
 CREATE INDEX realm_rank_score_idx ON rating.realm_rank (partition_no, question_id, population_id, question_identity, prior_generation, score DESC, subject_id DESC);
