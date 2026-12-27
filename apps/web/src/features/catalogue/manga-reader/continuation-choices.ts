@@ -9,13 +9,13 @@ import type { ScreenType } from '../screen-current-visit';
 import type { MangaReaderRow } from './model';
 
 export type Book = { id: string; label: string; caption: string };
-export type Screen = Book & { type: ScreenType };
+export type Screen = Book & { type: ScreenType; title?: string | undefined };
 export type Picked = {
   book: Book;
   row: ChapterPlacement;
   caption: string;
   href: string;
-  origin?: { caption: string; href: string };
+  origin?: { caption: string; href: string; comparison: string };
 };
 export type Scope = {
   release: string;
@@ -30,7 +30,7 @@ export const maxCatchUp = 12;
 
 export function screenWorks(subject: Subject, related: Related, { locale, spoiler }: Scope) {
   const works = new Map<string, string>();
-  const types = new Map<string, ScreenType>();
+  const types = new Map<string, { type: ScreenType; title: string }>();
   for (const statement of bestRank(subject.statements[counterpart] ?? [])) {
     const target = statement.value.type === 'value' && statement.value.content;
     if (
@@ -46,10 +46,10 @@ export function screenWorks(subject: Subject, related: Related, { locale, spoile
     const label = pageText(work.labels, locale).text;
     if (!label) continue;
     const id = work.redirect ?? target;
-    types.set(id, work.type as ScreenType);
+    types.set(id, { type: work.type as ScreenType, title: label });
     works.set(id, work.type === 'schema:Episode' ? m.screen_episode_reader_episode({}, { locale }) : label);
   }
-  return namedChoices(works).map((work): Screen => ({ ...work, type: types.get(work.id)! }));
+  return namedChoices(works).map((work): Screen => ({ ...work, ...types.get(work.id)! }));
 }
 
 export function positionLabel(row: ChapterPlacement, locale: Locale) {

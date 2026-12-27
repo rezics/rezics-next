@@ -66,9 +66,8 @@ export const readAdaptation = createServerFn({ method: 'POST', strict: false })
     };
     const query = { context: data.context, language: data.locale };
     const current = await endpoint.get({ query, ...options });
-    const subject = current.data?.subject;
+    const subject = current.status === 200 ? current.data?.subject : undefined;
     if (
-      current.status !== 200 ||
       !subject ||
       subject.id !== data.id ||
       subject.context !== data.context ||
@@ -168,14 +167,8 @@ export const readPublicationLanguages = createServerFn({ method: 'POST' })
       headers: session.authorization ? { authorization: session.authorization } : {},
       fetch: { signal, cache: 'no-store', redirect: 'manual' },
     });
-    const subject = result.data?.subject;
-    if (
-      result.status !== 200 ||
-      !subject ||
-      subject.id !== data.id ||
-      subject.context !== data.context ||
-      subject.release !== data.release
-    )
+    const subject = result.status === 200 ? result.data?.subject : undefined;
+    if (!subject || subject.id !== data.id || subject.context !== data.context || subject.release !== data.release)
       return null;
     return [
       ...new Set(

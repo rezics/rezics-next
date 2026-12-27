@@ -4,14 +4,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import type { ChapterPlacement } from '../../../books/reader/catalogue-chapters';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { readCatalogueChapterWindow } from '../../../books/reader/subject-contents-read';
 import { m } from '../../../paraglide/messages.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { readAdaptation, type AdaptationRow } from './adaptation-read';
 import { ChapterPicker } from './chapter-picker';
-import { namedChoices, positionLabel, type Screen } from './continuation-choices';
+import { namedChoices, positionLabel, type Screen, type Picked } from './continuation-choices';
 
 type Picker = Omit<ComponentProps<typeof ChapterPicker>, 'book' | 'anchor'>;
 type Item = { statement: string };
@@ -33,8 +32,8 @@ function Selection<T extends Item>({
   empty: string;
   options: object;
   load: (cursor: string | null, signal: AbortSignal) => Promise<Window<T> | null>;
-  identify: (item: T, items: T[]) => string;
-  render: (item: T, caption: string, items: T[]) => ReactNode;
+  identify: (item: T) => string;
+  render: (item: T, caption: string) => ReactNode;
   reveal?: (item: T) => string | undefined;
   buttons?: boolean;
 }) {
@@ -54,7 +53,7 @@ function Selection<T extends Item>({
   });
   const page = query.isError ? undefined : query.data;
   const rows = page?.items ?? [];
-  const entries = rows.map((row) => ({ row, label: identify(row, rows) }));
+  const entries = rows.map((row) => ({ row, label: identify(row) }));
   const peers = identityPeers(
     entries,
     (item) => item.row.statement,
@@ -103,7 +102,7 @@ function Selection<T extends Item>({
               {choices.map((choice) => (
                 <Button
                   type="button"
-                  className="ui-control"
+                  className="ui-control max-w-full whitespace-normal wrap-anywhere"
                   key={choice.value}
                   variant={value === choice.value ? 'default' : 'outline'}
                   aria-pressed={value === choice.value}
@@ -136,29 +135,35 @@ function Selection<T extends Item>({
           </Button>
         )}
       </div>
-      {selected && <div key={selected.value}>{render(selected.row, selected.caption, rows)}</div>}
+      {selected && <div key={selected.value}>{render(selected.row, selected.caption)}</div>}
     </div>
   );
 }
 
-function Editions({ id, picker, origin }: { id: string; picker: Picker; origin: { caption: string; href: string } }) {
+function Editions({ id, picker, origin }: { id: string; picker: Picker; origin: NonNullable<Picked['origin']> }) {
   const { locale, context, spoiler } = picker.scope;
   const o = { locale };
   const options = { id, locale, context, spoiler, viewer: picker.viewer, inverse: true };
-  const holder = (row: ChapterPlacement, items: ChapterPlacement[]) =>
-    namedChoices(new Map(items.map((item) => [item.id, item.label]))).find((book) => book.id === row.id)!;
+  const load = async (cursor: string | null, signal: AbortSignal) => {
+    const page = await readCatalogueChapterWindow({ data: { ...options, cursor }, signal });
+    if (!page) return null;
+    const books = namedChoices(new Map(page.items.map((row) => [row.id, row.label])));
+    return {
+      next: page.next,
+      items: page.items.map((row) => ({ ...row, book: books.find((book) => book.id === row.id)! })),
+    };
+  };
   return (
-    <Selection<ChapterPlacement>
+    <Selection
       picker={picker}
       options={options}
       label={m.manga_map_edition({}, o)}
       empty={m.book_catalogue_missing({}, o)}
-      load={(cursor, signal) => readCatalogueChapterWindow({ data: { ...options, cursor }, signal })}
-      identify={(row, items) => holder(row, items).caption + ' · ' + positionLabel(row, locale)}
-      render={(row, _, items) => {
-        const book = holder(row, items);
+      load={load}
+      identify={(row) => row.book.caption + ' · ' + positionLabel(row, locale)}
+      render={(row) => {
         const seek = { position: printedChapterPosition(row.position) ?? '~', subject: id, statement: row.statement };
-        return <ChapterPicker book={book} {...picker} anchor={{ seek, origin }} />;
+        return <ChapterPicker book={row.book} {...picker} anchor={{ seek, origin }} />;
       }}
     />
   );
@@ -240,7 +245,7 @@ export function EpisodeComparison({ screen, picker }: { screen: Screen; picker: 
             <Editions
               id={row.id}
               picker={picker}
-              origin={{ caption: screen.caption + ' · ' + m.manga_map_from({ chapter: caption }, o), href }}
+              origin={{ caption: screen.caption, comparison: m.manga_map_from({ chapter: caption }, o), href }}
             />
           </div>
         );

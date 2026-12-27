@@ -86,11 +86,16 @@ export function ChapterPicker({
       first?.id !== anchor.seek.subject ||
       (printedChapterPosition(first?.position) ?? '~') !== anchor.seek.position);
   const rows = missing ? [] : (page?.items ?? []);
-  const publication = language.data ? { ...book, caption: book.caption + ' · ' + language.data } : book;
+  const languages = language.isError ? m.book_reader_language_unknown({}, o) : language.data;
+  const publication = languages ? { ...book, caption: book.caption + ' · ' + languages } : book;
   const choices = chapterChoices(rows, publication, scope, direct ? [...earlier, direct] : earlier);
   const selected = choices.find((pick): pick is Picked => !!pick.href && pick.row.statement === statement);
   const chosen =
-    selected && (language.data || !anchor) ? (anchor ? { ...selected, origin: anchor.origin } : selected) : undefined;
+    selected && languages && (!anchor || !language.isError)
+      ? anchor
+        ? { ...selected, origin: anchor.origin }
+        : selected
+      : undefined;
   const limited = earlier.length >= maxCatchUp;
   const active = !!position || !!cursor;
   return (
@@ -98,7 +103,9 @@ export function ChapterPicker({
       <div className="flex flex-wrap items-center gap-2">
         {language.isError ? (
           <>
-            <span role="status">{m.subject_section_failed({}, o)}</span>
+            <span role="status">
+              {m.subject_book_language({}, o)} · {m.subject_section_failed({}, o)}
+            </span>
             <Button type="button" variant="outline" onClick={() => void language.refetch()}>
               {m.subject_section_retry({}, o)}
             </Button>
@@ -108,15 +115,15 @@ export function ChapterPicker({
             {m.subject_book_language({}, o)} · {language.data ?? m.subject_relation_loading({}, o)}
           </span>
         )}
-        {anchor && !missing && (
+        {anchor && page && !missing && (
           <Button
             type="button"
             variant="outline"
             onClick={() => {
-              const earlier = !before && !cursor;
-              setBefore(earlier);
+              const showEarlier = !before && !cursor;
+              setBefore(showEarlier);
               setCursor(null);
-              select(earlier ? '' : anchor.seek.statement!);
+              select(showEarlier ? '' : anchor.seek.statement!);
             }}
           >
             {before || cursor ? m.manga_map_back({}, o) : m.book_catalogue_earlier({}, o)}
@@ -171,11 +178,9 @@ export function ChapterPicker({
             <p role="status">
               {page.next
                 ? m.manga_reader_window_empty_more({}, o)
-                : cursor
+                : cursor || before
                   ? m.manga_reader_window_empty({}, o)
-                  : before
-                    ? m.manga_reader_window_empty({}, o)
-                    : m.book_catalogue_empty({}, o)}
+                  : m.book_catalogue_empty({}, o)}
             </p>
           )}
           {!!rows.length && (

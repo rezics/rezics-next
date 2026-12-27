@@ -87,16 +87,23 @@ function Planner({
   if (scope.realm) params.set('realm', scope.realm);
   const screenHref = work && subjectViewHref(work, locale, 'overview', params.toString());
   const picks = direct ? [...earlier, direct] : earlier;
+  const firstOrigin = picks[0]?.origin;
+  const sharedOrigin =
+    firstOrigin && picks.every((item) => item.origin?.href === firstOrigin.href) ? firstOrigin : undefined;
+  const comparison = (origin: NonNullable<Picked['origin']>) =>
+    sharedOrigin ? origin.comparison : origin.caption + ' · ' + origin.comparison;
   const name = ({ book, caption }: Picked) => book.caption + ' · ' + caption;
   const line = (item: Picked) =>
     [
       name(item),
       new URL(item.href, browserPublicOrigin()).href,
-      ...(item.origin ? [item.origin.caption, new URL(item.origin.href, browserPublicOrigin()).href] : []),
+      ...(item.origin ? [comparison(item.origin)] : []),
+      ...(item.origin && !sharedOrigin ? [new URL(item.origin.href, browserPublicOrigin()).href] : []),
     ].join('\n');
   const text = direct
     ? [
         m.manga_after_plan({}, o),
+        ...(sharedOrigin ? [sharedOrigin.caption, new URL(sharedOrigin.href, browserPublicOrigin()).href] : []),
         ...(!picks.some((item) => item.origin) && screenHref && work
           ? [work.caption, new URL(screenHref, browserPublicOrigin()).href]
           : []),
@@ -117,12 +124,14 @@ function Planner({
           href={item.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="ui-touch-target flex min-w-0 flex-1 items-center gap-2 text-primary underline underline-offset-4"
+          className="ui-touch-target flex min-w-0 flex-1 items-center gap-2 py-1 text-primary"
         >
           <bdi>
-            {label}
-            {titles && item.row.label && <span lang={item.row.lang}> · {item.row.label}</span>}
-            {item.origin && <span className="block text-xs text-muted-foreground">{item.origin.caption}</span>}
+            <span className="underline underline-offset-4">
+              {label}
+              {titles && item.row.label && <span lang={item.row.lang}> · {item.row.label}</span>}
+            </span>
+            {item.origin && <span className="mt-1 block text-xs text-muted-foreground">{comparison(item.origin)}</span>}
           </bdi>
           <ArrowUpRight className="size-4 shrink-0" aria-hidden />
           <span className="sr-only">{m.books_catalogue_new_tab({}, o)}</span>
@@ -210,6 +219,7 @@ function Planner({
   );
   return (
     <div className="min-w-0 space-y-3">
+      {!work && <p>{works.length ? m.manga_map_intro({}, o) : m.manga_after_unknown({}, o)}</p>}
       <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         {works.length > 0 && (
           <div className="flex min-w-0 items-end gap-2">
@@ -221,7 +231,10 @@ function Planner({
                 onValueChange={setScreen}
                 items={[
                   { value: '', label: m.access_choose({}, o) },
-                  ...works.map(({ id, caption }) => ({ value: id, label: caption })),
+                  ...works.map(({ id, caption, title, type }) => ({
+                    value: id,
+                    label: titles && type === 'schema:Episode' && title ? caption + ' · ' + title : caption,
+                  })),
                 ]}
               />
             </div>
@@ -241,7 +254,7 @@ function Planner({
         )}
         <label className="ui-touch-target inline-flex items-center gap-2 self-end">
           <Checkbox checked={titles} onCheckedChange={setTitles} />
-          {m.manga_map_titles({}, o)}
+          {works.length ? m.manga_map_titles({}, o) : m.manga_after_titles({}, o)}
         </label>
       </div>
       {work ? (
@@ -258,6 +271,7 @@ function Planner({
       {!!picks.length && (
         <section className="space-y-2 border-t pt-3">
           <h3 className="text-base font-semibold">{m.manga_after_plan({}, o)}</h3>
+          {sharedOrigin && <p className="text-muted-foreground">{sharedOrigin.caption}</p>}
           <div aria-live="polite" className="space-y-2">
             {direct && (
               <div>
@@ -301,7 +315,6 @@ function ContinuationVisit({ subject, label, related, rows, scope, link: Link }:
   const books = holdersFor(subject, label, rows);
   return (
     <div className="max-w-3xl space-y-3 py-2 text-sm wrap-anywhere">
-      <p>{works.length ? m.manga_map_intro({}, o) : m.manga_after_unknown({}, o)}</p>
       {ready ? (
         <Planner
           key={JSON.stringify([viewer, generation, scope])}
