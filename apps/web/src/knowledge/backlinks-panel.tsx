@@ -227,7 +227,7 @@ export function KnowledgeBacklinksPanel({
       setView({
         ...result,
         navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
-        query: result.page.items.length > 1 && keep ? keep.query : '',
+        query: keep?.query ?? '',
         relationship:
           keep && sourceChoices(result.page.items, locale).some((choice) => choice.value === keep.relationship)
             ? keep.relationship
@@ -284,19 +284,24 @@ export function KnowledgeBacklinksPanel({
   const hasFilter = choices.length > 1;
   const role = referenceRoles.find((role) => role === relationship);
   const needle = query.trim().toLocaleLowerCase(locale);
+  const showTitleFilter = (page?.items.length ?? 0) > 1 || !!query;
+  const duplicates = identityPeers(
+    page?.items ?? [],
+    (item) => item.documentId,
+    (item) => [item.title],
+  );
   const rows =
     page?.items.map((item) => {
       const references = role ? item.references.filter((ref) => ref.role === role) : item.references;
       const visible =
-        (!needle || item.title.toLocaleLowerCase(locale).includes(needle) || item.documentId.includes(needle)) &&
+        (!needle ||
+          item.title.toLocaleLowerCase(locale).includes(needle) ||
+          item.documentId.includes(needle) ||
+          (needle.includes('…') &&
+            shortenIdentifier(item.documentId, duplicates.get(item.documentId)).includes(needle))) &&
         (relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0));
       return { item, references, visible };
     }) ?? [];
-  const duplicates = identityPeers(
-    rows,
-    ({ item }) => item.documentId,
-    ({ item }) => [item.title],
-  );
   // Keep the source and occurrence together. Reference IDs are only unique within their source.
   const matches = rows.filter((row) => row.visible);
   const occurrences = matches.flatMap(({ item, references }) => references.map((reference) => ({ item, reference })));
@@ -513,9 +518,9 @@ export function KnowledgeBacklinksPanel({
                 {page.items.length ? (
                   <>
                     <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
-                    {(rows.length > 1 || hasFilter || first) && (
+                    {(showTitleFilter || hasFilter || first) && (
                       <div className="flex min-w-0 flex-wrap items-end gap-2">
-                        {rows.length > 1 && (
+                        {showTitleFilter && (
                           <Field className="min-w-0 sm:w-auto sm:min-w-52 sm:flex-1">
                             <FieldLabel htmlFor={`${relationshipId}-query`}>
                               {m.knowledge_backlinks_titles({}, options)}
@@ -587,7 +592,7 @@ export function KnowledgeBacklinksPanel({
                         )}
                       </div>
                     )}
-                    {rows.length > 1 && (
+                    {showTitleFilter && (
                       <p role="status" className="text-sm text-muted-foreground">
                         {m.knowledge_backlinks_count({ sources: matches.length, links: occurrences.length }, options)}
                       </p>
@@ -725,7 +730,7 @@ export function KnowledgeBacklinksPanel({
                         );
                       })}
                     </ul>
-                    {(rows.length > 1 || hasFilter) && !first && back}
+                    {matches.length > 0 && (showTitleFilter || hasFilter) && !first && back}
                   </>
                 ) : (
                   <p role="status">

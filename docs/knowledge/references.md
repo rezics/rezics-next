@@ -141,18 +141,26 @@ or current visit retires list results. The source editor checks its own permissi
 ### Check and repair a passage
 
 While writing in Notes, open **Saved revisions**, open the history and choose **Backlinks** beside the
-version that changed. **Find backlinks** reads up to 20 sources per page. The relationship filter applies
-to that page. Two references from the same source can have different roles and anchors. A copy alone
-has no citation to change.
+version that changed. **Find backlinks** reads up to 20 sources per page. Narrow that page by source
+title or document ID and relationship. Counts cover the matching sources and individual references
+on this page. A copy alone has no citation to change. Continue to the next page even if the filter
+found nothing here. Each new page starts unfiltered.
 
 **View context** checks the current source head, occurrence and exact destination before showing the
 attached source passage. A whole-document attachment or missing preview never borrows text from a neighbour.
-Closing returns to the occurrence. **Return to your document** resumes the mounted writing field.
-The editor, its unsaved body, the inspection and its search stay in this visit. No private text travels
+**Next reference** and **Previous reference** follow the matching occurrences on this page, including
+repeated uses in one source. A short ID distinguishes [same-name sources](../research/product-visits/notepath.md).
+Closing returns to the last inspected occurrence. **Return to draft** resumes the mounted writing field.
+The editor, its unsaved body, the inspection and filters stay in this visit. No private text travels
 in the URL or persistent browser storage.
 
-An owner with revision access can **Choose from the latest saved version** of this note. Compare the
-old passage with the saved text. A surviving block can have different words. A missing block requires
+**Check saved version** reads the cited target in its private notebook. **Check public version** checks
+the same document, revision, source digest and optional block through public disclosure. Each check
+replaces the previous preview. Only the requested representation can supply the target text.
+Neither check determines whether the referring source is public or selects a replacement.
+
+An owner with revision access can open **Repair this reference**, then **Choose from the latest saved
+version**. Compare the old passage with the saved text. A surviving block can have different words. A missing block requires
 a fresh choice. Search covers the readable paragraph, heading and code excerpts of that saved revision,
 including later pages. **Use another link** retains the separate public and private checks. A whole-document
 replacement needs an explicit review. Repairing a reference from the open document itself uses the
@@ -164,7 +172,9 @@ selection. Retry an unknown outcome with the original command. Returning after a
 backlink page and retains the filter when still offered. Look under the replacement revision for a moved
 citation. Saving a source never saves the open draft or selects a publication.
 
-The list loads metadata only. A context read loads one private source. Choosing from this note reads a
+The list loads metadata only. Filtering and stepping use at most 20 × 64 occurrence records.
+Each step reads one private source and each explicit target check reads one version, retaining
+only the selected text and identifying information. Choosing from this note reads a
 pinned passage when present, then the saved head. Each step releases the previous body after extracting
 the needed text. One pass over the bounded head supplies choices, six mounted at once. A search examines
 that version’s text, never the notebook. Review keeps the selected excerpts. Saving rereads one target

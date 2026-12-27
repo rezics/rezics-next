@@ -17,6 +17,9 @@ export function citedPassage(result: ReferenceInspection, target: Target, readin
   if (
     result.state !== 'ready' ||
     result.mediaSelection?.representation !== reading ||
+    result.mediaSelection.documentId !== target.documentId ||
+    result.mediaSelection.revisionId !== target.revisionId ||
+    result.mediaSelection.sourceSha256 !== target.sha256 ||
     result.documentId !== target.documentId ||
     result.revisionId !== target.revisionId ||
     result.sha256 !== target.sha256
@@ -57,8 +60,9 @@ export function BacklinkPassage({
             type="button"
             className={knowledgeControl}
             variant="outline"
-            disabled={busy}
+            aria-disabled={busy}
             onClick={() => {
+              if (busy) return;
               setResult({ reading });
               check(reading, (response) => setResult({ reading, passage: citedPassage(response, target, reading) }));
             }}

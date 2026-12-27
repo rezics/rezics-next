@@ -246,6 +246,7 @@ export function ReferenceRepairVisit({
   const [manual, setManual] = useState(false);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const active = useRef(false);
   const running = useRef(false);
   const resume = useRef(false);
@@ -667,8 +668,22 @@ export function ReferenceRepairVisit({
     }
   }
 
+  async function checkPassage(
+    target: Target,
+    notebookId: string | null,
+    receive: (result: ReferenceInspection) => void,
+  ) {
+    if (!current() || checking || running.current) return;
+    // This is a read. Closing or returning to the draft must remain possible while it is pending.
+    setChecking(true);
+    const result = await inspect(target, notebookId);
+    if (!current() || retired(result.state)) return;
+    setChecking(false);
+    receive(result);
+  }
+
   function step(offset: number) {
-    if (!backlink || !current() || running.current || !open || view.state !== 'context') return;
+    if (!backlink || !current() || checking || running.current || !open || view.state !== 'context') return;
     stepped.current = true;
     setView({ state: 'loading' });
     backlink.move(backlink.position + offset);
@@ -697,7 +712,7 @@ export function ReferenceRepairVisit({
             type="button"
             variant="outline"
             className={knowledgeControl}
-            disabled={busy || backlink.position === 0}
+            disabled={busy || checking || backlink.position === 0}
             onClick={() => step(-1)}
           >
             {m.knowledge_backlinks_before({}, options)}
@@ -709,7 +724,7 @@ export function ReferenceRepairVisit({
             type="button"
             variant="outline"
             className={knowledgeControl}
-            disabled={busy || backlink.position + 1 === backlink.total}
+            disabled={busy || checking || backlink.position + 1 === backlink.total}
             onClick={() => step(1)}
           >
             {m.knowledge_backlinks_after({}, options)}
@@ -758,9 +773,9 @@ export function ReferenceRepairVisit({
             tabIndex={-1}
             ref={view.state === 'context' && !view.failed ? feedback : null}
           >
-            <bdi>{source.title}</bdi>
+            <bdi>{source.title}</bdi>{' '}
             {backlink?.sourceDetail && (
-              <bdi dir="ltr" className="ms-2 font-mono text-xs font-normal text-muted-foreground">
+              <bdi dir="ltr" className="font-mono text-xs font-normal text-muted-foreground">
                 {backlink.sourceDetail}
               </bdi>
             )}
@@ -779,10 +794,10 @@ export function ReferenceRepairVisit({
             <span className="sr-only">{copy.role} </span>
             {copy.roles[source.reference.role]}{' '}
             {backlink?.occurrenceDetail && (
-              <bdi dir="ltr" className="me-1 font-mono text-xs">
+              <bdi dir="ltr" className="font-mono text-xs">
                 {backlink.occurrenceDetail}
               </bdi>
-            )}
+            )}{' '}
             {source.label && <bdi className="whitespace-pre-wrap text-foreground">{source.label}</bdi>}
           </p>
           {view.state === 'context' && backlink && before?.kind === 'revision' && (
@@ -796,12 +811,9 @@ export function ReferenceRepairVisit({
                 <BacklinkPassage
                   target={before}
                   locale={locale}
-                  busy={busy}
+                  busy={checking || busy}
                   check={(reading, receive) =>
-                    void during(async () => {
-                      const result = await inspect(before, reading === 'authoring' ? backlink.notebookId : null);
-                      if (current() && !retired(result.state)) receive(result);
-                    })
+                    void checkPassage(before, reading === 'authoring' ? backlink.notebookId : null, receive)
                   }
                 />
               )}
@@ -830,31 +842,35 @@ export function ReferenceRepairVisit({
         </section>
       )}
       {view.state === 'context' && backlink?.canRepair && (
-        <div className="flex flex-wrap gap-2">
+        <>
           {view.failed && (
             <p role="alert" ref={feedback} tabIndex={-1} className="w-full text-sm">
               {m.knowledge_reference_repair_target_unavailable({}, options)}
             </p>
           )}
-          <Button
-            type="button"
-            className={knowledgeControl}
-            disabled={busy}
-            variant="outline"
-            onClick={() => void during(() => chooseSaved(view.source))}
-          >
-            {m.knowledge_backlinks_choose({}, options)}
-          </Button>
-          <Button
-            type="button"
-            className={knowledgeControl}
-            variant="outline"
-            disabled={busy}
-            onClick={() => setView({ state: 'editing', source: view.source })}
-          >
-            {m.knowledge_backlinks_other({}, options)}
-          </Button>
-        </div>
+          <KnowledgeDetails label={m.knowledge_reference_repair_action({}, options)} locked={busy}>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className={knowledgeControl}
+                disabled={checking || busy}
+                variant="outline"
+                onClick={() => void during(() => chooseSaved(view.source))}
+              >
+                {busy ? m.knowledge_private_readback({}, options) : m.knowledge_backlinks_choose({}, options)}
+              </Button>
+              <Button
+                type="button"
+                className={knowledgeControl}
+                variant="outline"
+                disabled={checking || busy}
+                onClick={() => setView({ state: 'editing', source: view.source })}
+              >
+                {m.knowledge_backlinks_other({}, options)}
+              </Button>
+            </div>
+          </KnowledgeDetails>
+        </>
       )}
       {view.state === 'choosing' && backlink && before?.kind === 'revision' && (
         <section className="min-w-0 space-y-3">
