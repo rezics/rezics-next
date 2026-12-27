@@ -87,10 +87,18 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     await phone.getByText('Visit 11', { exact: true }).waitFor();
   };
   let moves = 0;
+  const calls: Response[] = [];
+  const observe = (response: Response) => {
+    if (new URL(response.url()).pathname.startsWith('/_serverFn/')) {
+      calls.push(response);
+      if (calls.length > 4) calls.shift();
+    }
+  };
   const watch = (request: import('playwright').Request) => {
     if (request.method() === 'PUT' && new URL(request.url()).pathname === path) moves++;
   };
   phone.on('request', watch);
+  phone.on('response', observe);
   try {
     await phone.getByRole('link', { name: 'Contents', exact: true }).click();
     await phone.getByRole('tab', { name: 'My visits', exact: true }).click();
@@ -130,6 +138,16 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     proof('A native account bookmark reopened an unreached ending without changing the story');
   } catch (cause) {
     // Distinguish a missed block from an account read failure without logging text, names or URLs.
+    const web = await Promise.all(
+      calls.map(async (response) => {
+        const body = await response.text().catch(() => '');
+        const category =
+          /ValiError|Invalid type|Invalid format|validation|forbidden|rate_limited|Server function not found|ReferenceError|TypeError|unavailable|ready/i.exec(
+            body,
+          );
+        return [response.request().method(), response.status(), category?.[0] ?? 'other'];
+      }),
+    );
     const mounted = (await stack.sampleKernelRequests())
       .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/libraryPassageBookmarks'))
       .slice(-5)
@@ -140,6 +158,7 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
       }));
     const panel = await bookmarks.evaluateAll((rows) =>
       rows.map((element) => ({
+        online: navigator.onLine,
         open: element.hasAttribute('open'),
         busy: element.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
         form: !!element.querySelector('form'),
@@ -148,8 +167,9 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
         first: !!element.querySelector('[data-slot="bookmark-passage"]')?.textContent?.startsWith('At dawn'),
       })),
     );
-    throw new Error('Gamebook passage ' + JSON.stringify({ mounted, panel, moves }), { cause });
+    throw new Error('Gamebook passage ' + JSON.stringify({ web, mounted, panel, moves }), { cause });
   } finally {
+    phone.off('response', observe);
     phone.off('request', watch);
   }
 }
