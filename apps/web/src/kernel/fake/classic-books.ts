@@ -15,6 +15,7 @@ import { literaryReaderType } from '../../features/catalogue/literary-reader/mod
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
+import { searchExampleDiscussions } from './discussion-selection';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
 import { afterwordManuscript, releaseStoryChapter } from './hosted-book-release-story';
@@ -794,6 +795,22 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: /^\/v1\/subjects\/([^/]+)\/community-search$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isClassicBookSubject(id)) return;
+      const threads = communityThreads
+        .filter((thread) => thread.subjectIds.includes(id))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+      return searchExampleDiscussions(request, threads, (thread, { kind }) => {
+        const content = 'question' in thread && thread.question ? 'question' : thread.kind;
+        if (kind !== 'all' && kind !== content) return;
+        return thread.id === featuredReview.id ? selectedVisit.replies : [];
+      });
+    },
+  },
   ownReviewRoute((id) => (isClassicBookSubject(id) ? openingThreads : undefined)),
   ...bookFollowRoutes(isClassicBookSubject, () => selectedVisit.follows),
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({

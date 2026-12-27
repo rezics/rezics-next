@@ -97,10 +97,38 @@ test('Subject community combines direct and configured Realm openings once and p
     const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
     expect(questions.entries.map((entry: { thread: { id: string } }) => entry.thread.id)).toEqual([question.thread.id]);
 
+    // A discussion supplied by the community can match without an opening link. Questions still need one.
+    const phrase = 'missing chapter in this printing';
+    const { post } = await world.checked('POST', `/v1/threads/${inherited.thread.id}/posts`, {
+      licence: 'MIT',
+      body: fromPlainText(phrase),
+    });
+    const search = (kind: 'all' | 'question') =>
+      world.checked('POST', `${feed}-search`, { selection: { kind }, phrase }, 200);
+    const expectedReply = {
+      threadId: inherited.thread.id,
+      postId: post.id,
+      revisionId: post.revisionId,
+      kind: 'reply',
+    };
+    expect((await search('all')).matches).toMatchObject([expectedReply]);
+    expect((await search('question')).matches).toEqual([]);
+    const board = (query: string) =>
+      world.checked(
+        'POST',
+        `/v1/publication-places/${realmId}/discussion-search`,
+        { selection: { query }, phrase },
+        200,
+      );
+    expect((await board('General Realm')).matches).toMatchObject([expectedReply]);
+    expect((await board('Direct')).matches).toEqual([]);
+
     await world.checked('PUT', config, { revision, sourceRealmIds: [], officialRealmId: realmId }, 200);
     await world.checked('GET', `${feed}?limit=2&cursor=${cursor}`, undefined, 400);
     const direct = await world.checked('GET', feed, undefined, 200);
     expect(direct.entries.map((entry: { thread: { id: string } }) => entry.thread.id)).toEqual(expected.slice(1));
+    expect((await search('all')).matches).toEqual([]);
+    expect((await board('General Realm')).matches).toMatchObject([expectedReply]);
   } finally {
     await world.close();
   }

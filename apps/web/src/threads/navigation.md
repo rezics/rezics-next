@@ -216,31 +216,30 @@ and saved positions untouched.
 
 ### Search replies across discussions
 
-Global, Realm, Subject and Questions lists offer a separate search for replies. Choose up to four
-discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
-Quotations have no reply stream. Opening the picker and selecting rows make no requests.
-On a Subject discussion or Questions page, place the picker before the rows and pagination.
-Its label names the current page so readers can choose a discussion before advancing.
+Open **Search replies** on a Global or Realm discussion list, a Realm classification
+selection, a Subject's Discussion page or its Questions page. Search applies to the
+selection across all windows. A sparse first page still offers the search. The Subject
+feed can include reviews from the same reading. Quotations have no replies. Choosing a
+Realm in which to ask a question leaves the Subject-wide search intact.
 
-When a Global or Realm opening search has no rows, the reader can choose discussions to search for
-the same words in replies. This action removes the opening query and starts at the first window with
-the same order, questions-only choice and answer status. The original opening search stays in its own
-history entry. Pass the phrase in memory only to the new window of the same reader. Open the picker
-with no selections and wait for an explicit submission. Closing it drops the phrase. See
-[Find an answer in replies](../stories/community/discussions/global-discussions.stories.tsx).
+A submitted title or opening phrase narrows the eligible discussions. Searching replies
+adds a separate condition on those discussions. When an opening search misses, **Search
+replies instead** removes just the opening phrase, starts at the beginning and offers
+the same text privately. Check the filters and submit. The [Global example](../stories/community/discussions/global-discussions.stories.tsx)
+keeps the accepted-answer filter. History retains the original opening query.
 
-Submit once to read one page in each selected discussion concurrently. Each page uses the same private
-read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and
-restart controls. Number each discussion's reply windows independently and offer the same bounded
-selector for previously read pages. Results stay in list order. For one discussion show its match count
-once. For multiple discussions the summary counts matches only on successfully read pages currently
-displayed. A sparse page can continue. An unavailable page can be retried independently.
-The reader can open the current reply or its matched revision in a new tab. A discussion carries the
-originating list address. Subject results return to the specific question or the matching row’s reply link.
+The [publication and Subject sources](../../../../services/kernel/src/content/discussion-search-sources.ts)
+use publication order for traversal, even when returning to a changing ranking. The
+[Realm selection](../../../../services/kernel/src/content/managed-search.md) uses its
+own ordered source. Each step can stop inside a long conversation. Follow **Next page**
+after a short or empty window. A result offers the current Post and the exact matching
+revision. Open either in another tab. A Subject link returns to the originating window,
+using its specific row when present. A Thread beyond that window returns to the feed.
 
-Editing the search or changing the selection cancels outstanding requests and releases all results and
-positions. A refusal can signal a changed session, so it withdraws every group. A new list window,
-changed reader, departure or closed picker cannot inherit a previous search.
+The reply phrase, excerpts and search positions live in the current visit. Closing,
+editing the query or changing the reader drops them and cancels pending reads. Opening
+the result repeats current access checks. Saving or sharing the discussion list carries
+only its own selection.
 
 ## Subject references and community boards
 

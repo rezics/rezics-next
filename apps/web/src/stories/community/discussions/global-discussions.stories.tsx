@@ -210,7 +210,7 @@ function matchedAnswer() {
   };
 }
 
-// Give the recorded answer its own tab so the reader can return to the still-open picker.
+// Keep the submitted search and position in the original tab.
 function answerTab(destination: URL) {
   const href = destination.pathname + destination.search + destination.hash;
   const { context, version } = matchedAnswer();
@@ -239,18 +239,12 @@ export const FindAnswerInReplies: Story = {
     await userEvent.type(opening, replyPhrase + '{Enter}');
     await canvas.findByText(m.board_discussion_search_open_empty());
     await userEvent.click(await canvas.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
-    const picker = within(await canvas.findByRole('search', { name: m.discussion_reply_search_title() }));
+    const picker = within(await canvas.findByRole('search', { name: m.thread_search_replies() }));
     await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue(replyPhrase);
     const submit = picker.getByRole('button', { name: m.search_submit() });
-    const choices = picker.getAllByRole('checkbox');
-    await expect(choices).toHaveLength(2);
-    for (const choice of choices) await expect(choice).not.toBeChecked();
-    const selected = picker.getByRole('checkbox', { name: /Which translation keeps the repeated line/ });
-    selected.focus();
-    await userEvent.keyboard(' ');
-    await waitFor(() => expect(selected).toBeChecked());
     await userEvent.click(submit);
-    const matches = await canvas.findByRole('list', { name: /Which translation keeps the repeated line/ });
+    const matches = await canvas.findByRole('list', { name: m.thread_search_replies() });
+    await expect(within(matches).getByText(/Which translation keeps the repeated line/)).toBeVisible();
     await expect(within(matches).getByText(/restores the pause/)).toBeVisible();
     const [context, version] = within(matches).getAllByRole('link');
     await expect(context).toHaveAttribute('href', matchedAnswer().context);

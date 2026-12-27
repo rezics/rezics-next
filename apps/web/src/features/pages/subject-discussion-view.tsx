@@ -625,7 +625,11 @@ export function SubjectDiscussionView({
           {feed.state === 'ready' && rowActions && (
             <SelectionSearch
               key={rowActions.origin.key}
-              subjectReturn={returnHref}
+              subjectReturn={({ threadId }) => {
+                const row = feed.items.find((item) => item.kind !== 'quotation' && item.thread.id === threadId);
+                if (!row) return returnHref;
+                return row.kind === 'question' ? discussionReturn(row) : repliesReturn(visitHref, threadId);
+              }}
               read={(request) =>
                 searchSubject({
                   ...request,

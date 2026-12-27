@@ -10,6 +10,7 @@ import {
   type SubjectBoard,
 } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
+import { searchExampleDiscussions } from './discussion-selection';
 import type { KernelRecording } from '../fake';
 import { bookFollowRoutes } from './book-follows';
 import { storyAccountId } from './identities';
@@ -927,6 +928,23 @@ const profiles = authors.slice(1).map((author, index) => ({
 }));
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/discussion-search`,
+    story: ({ request }) =>
+      searchExampleDiscussions(request, [conversationDiscussion, ...questionThreads], (thread, selection) => {
+        if (thread.id === conversationDiscussion.id)
+          return selection.questionsOnly || selection.questionStatus ? undefined : conversationDiscussionReplies;
+        const replies = publicQuestionReplies(thread);
+        const status = publicAcceptedAnswer(thread.id)
+          ? 'answered'
+          : replies.length
+            ? 'unaccepted'
+            : 'no-public-replies';
+        if (selection.questionStatus && selection.questionStatus !== status) return;
+        return replies;
+      }),
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',

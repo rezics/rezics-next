@@ -492,7 +492,7 @@ export const Discussion: Story = {
       expect.stringMatching(/\/questions$/),
     );
     const discussions = within(feed);
-    const picker = await discussions.findByText(m.discussion_reply_search_page());
+    const picker = await discussions.findByText(m.thread_search_replies());
     const next = discussions.getByRole('link', { name: m.subject_community_more() });
     const first = feed.querySelector('ol > li')!;
     await expect(picker.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -506,6 +506,35 @@ export const Discussion: Story = {
     await expect(
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
+  },
+};
+
+export const FindReviewReply: Story = {
+  name: 'Discussion · find a later reply on a review',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const feed = within(
+      await within(context.canvasElement).findByRole('region', { name: m.subject_discussion_feed() }),
+    );
+    await userEvent.click(await feed.findByText(m.thread_search_replies()));
+    const form = within(await feed.findByRole('search', { name: m.thread_search_replies() }));
+    const field = form.getByRole('searchbox', { name: m.gapreplysearch_field() });
+    await userEvent.type(field, 'crabapple poem{Enter}');
+    const list = () => feed.queryByRole('list', { name: m.thread_search_replies() });
+    // This reply is in the third search window, after two empty windows.
+    await userEvent.click(await feed.findByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(await feed.findByRole('button', { name: m.threads_next_page() }));
+    const match = within(await feed.findByRole('list', { name: m.thread_search_replies() }));
+    await expect(match.getByText(/crabapple poem/)).toBeVisible();
+    const [location, revision] = match.getAllByRole('link');
+    const href = new URL(location!.getAttribute('href')!, document.baseURI);
+    await expect(href.searchParams.get('subjectReturn')).toMatch(/\/discussion#subject-(?:community-feed|replies-)/);
+    await expect(href.href).not.toContain('crabapple');
+    await expect(revision).toHaveAttribute('href', expect.stringContaining('/revisions/'));
+    await userEvent.clear(field);
+    await expect(list()).toBeNull();
   },
 };
 
