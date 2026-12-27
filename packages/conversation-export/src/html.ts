@@ -87,19 +87,72 @@ function render(node: DocumentNode, id: string): string {
   }
 }
 
-const style = [
-  'body{margin:2rem auto 5rem;max-width:48rem;padding:0 1.5rem;font:17px/1.6 system-ui,sans-serif;color:#19252d;overflow-wrap:anywhere}',
-  'h1,h2,h3,h4,h5,h6{line-height:1.25;break-after:avoid}h2{margin-bottom:.25rem;font-size:1.15rem}',
-  'article{border-top:1px solid #cdd7dc;margin-top:2rem;padding-top:.5rem}article:target{border-color:#00856d}',
-  'a{color:#005e83}small,aside,footer{font-size:.875rem;color:#455760}p{white-space:pre-wrap}',
-  'pre,blockquote{margin:1rem 0;padding:1rem;background:#f3f6f7}blockquote{border-left:3px solid #7ea0ad}',
-  'pre{white-space:pre-wrap}code{font: .92em/1.5 ui-monospace,monospace;background:#f3f6f7}',
-  'pre[data-language]::before{content:attr(data-language);display:block;color:#455760;margin-bottom:.5rem}',
-  'table{width:100%;border-collapse:collapse}th,td{padding:.4rem .6rem;border:1px solid #a8bcc6;text-align:start}',
-  'th{background:#f3f6f7}td p,th p{margin:0}tr{break-inside:avoid}',
-  '@media screen{.spoiler:not(:hover,:focus){color:transparent;background:#455760}}',
-  '@media print{body{max-width:none;margin:0;padding:0;color:#111}a{color:inherit}article{margin-top:1rem}}',
-].join('\n');
+// Mirror the UI and Prose defaults with installed fonts only. The file must work offline.
+const style = `
+body {
+  margin: 2rem auto 5rem;
+  max-width: 65ch;
+  padding: 0 1rem;
+  font: 1.0625rem/1.75 "Manrope Variable", Manrope, ui-sans-serif, system-ui, sans-serif;
+  color: #0a0a0a;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+body:where(:lang(zh), :lang(ja), :lang(ko)) { max-width: 36em; line-height: 1.9 }
+h1, h2, h3, h4, h5, h6 { font-size: 1.2em; font-weight: 600; line-height: 1.5; break-after: avoid }
+h1 { margin: 0 0 .25rem; font-size: 1.5rem }
+h2 { margin: 0 0 .25rem; font-size: 1rem }
+article { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e5e5e5; scroll-margin-top: 1rem }
+article:target { border-color: currentColor }
+a { color: #171717; text-underline-offset: .15em }
+small, aside, footer, pre[data-language]::before { font-size: .875rem; line-height: 1.6; color: #696969 }
+small { display: block }
+p { margin: .75em 0; white-space: pre-wrap }
+ol, ul { padding-inline-start: 1.5em }
+li > p { margin: .25em 0 }
+blockquote { margin: 1em 0; padding-inline-start: 1em; border-inline-start: 3px solid #e5e5e5; color: #696969 }
+hr { border: none; border-top: 1px solid #e5e5e5 }
+pre, code {
+  font-family: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #f5f5f5;
+}
+code { font-size: .85em; border-radius: .375rem; padding: .12em .3em }
+pre { margin: 1em 0; padding: 1em; border-radius: .625rem; white-space: pre-wrap; line-height: 1.5 }
+pre code { padding: 0; background: none }
+pre[data-language]::before { content: attr(data-language); display: block; margin-bottom: .5rem }
+table { margin: 1em 0; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { padding: .4rem .5rem; border: 1px solid #e5e5e5; text-align: start; vertical-align: top }
+th { background: #f5f5f5; font-weight: 600 }
+td p, th p { margin: 0 }
+tr { break-inside: avoid }
+@media screen {
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+  table { display: block; overflow-x: auto }
+  tbody { display: table; box-sizing: border-box; width: 100% }
+  th, td { box-sizing: border-box; min-width: 4.25rem }
+  .spoiler { cursor: pointer; border-radius: .25rem }
+  .spoiler:not(:hover, :focus-within), .spoiler:not(:hover, :focus-within) * {
+    color: transparent;
+    background: #696969;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  html { color-scheme: dark }
+  body { color: #fafafa; background: #0a0a0a }
+  a { color: #e5e5e5 }
+  article, blockquote, hr, th, td { border-color: #ffffff1a }
+  small, aside, footer, blockquote, pre[data-language]::before { color: #a1a1a1 }
+  pre, code, th { background: #262626 }
+}
+@media print {
+  body { max-width: none; margin: 0; padding: 0; color: #111 }
+  :focus { outline: none }
+  small { break-after: avoid }
+  table { break-inside: avoid }
+  a { color: inherit }
+  article { margin-top: 1rem }
+}
+`;
 
 export function html(view: Presentation) {
   const { title, language, info, description } = view;

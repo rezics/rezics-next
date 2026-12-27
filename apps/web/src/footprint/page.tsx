@@ -1,6 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { LauncherImport } from './launcher-import';
+import { AppliedFilters, roleLabel } from './filters';
 import { LockKeyhole, Plus } from 'lucide-react';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -17,6 +20,7 @@ import {
   footprintAddress,
   footprintDays,
   subjectRoles,
+  updatedFilters,
   type FootprintAddress,
   type SubjectRole,
 } from './model';
@@ -35,18 +39,6 @@ type Correction = { id: string; previousRevision: number; focus: boolean };
 // Restarting the timeline replaces its route. Carry only the locator into that exact session and entry.
 const restarts = new WeakMap<object, { key: string; correction?: Correction; heading?: string }>();
 type Selection = Partial<Record<SubjectRole, ProgressPickerSubject>>;
-const label = (role: SubjectRole) => {
-  switch (role) {
-    case 'targetId':
-      return m.footprint_target();
-    case 'deviceId':
-      return m.footprint_device();
-    case 'softwareId':
-      return m.footprint_software();
-    case 'platformId':
-      return m.footprint_platform();
-  }
-};
 
 function selected(values: Partial<Record<SubjectRole, string | undefined>>, titles: Record<string, string>): Selection {
   const result: Selection = {};
@@ -72,7 +64,7 @@ function RolePickers({
       {subjectRoles.map((role) => (
         <FootprintSubjectPicker
           key={role}
-          label={label(role)}
+          label={roleLabel(role)}
           disabled={disabled}
           value={value[role] ? [value[role]] : []}
           onValueChange={(next) => {
@@ -88,8 +80,10 @@ function RolePickers({
   );
 }
 
-function utc(value: FormDataEntryValue | null): string | undefined {
+function utc(value: FormDataEntryValue | null, original?: string): string | undefined {
   if (typeof value !== 'string' || !value) return undefined;
+  // A repeated local clock hour can identify two instants. Keep unchanged endpoints exact.
+  if (original && new Date(value + 'Z').toISOString() === local(original) + 'Z') return original;
   return new Date(value).toISOString();
 }
 
@@ -115,6 +109,7 @@ function timestamp(instant: string) {
 
 function RecordForm({
   current,
+  peers,
   initial,
   progressSessionId,
   busy,
@@ -122,6 +117,7 @@ function RecordForm({
   onClose,
 }: {
   current: Entry | null;
+  peers?: readonly string[] | undefined;
   initial: Selection;
   progressSessionId?: string;
   busy: boolean;
@@ -132,13 +128,18 @@ function RecordForm({
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  const context = useId();
+  const roles = useRef<HTMLDetailsElement>(null);
   const [selection, setSelection] = useState(initial);
   const [kind, setKind] = useState(current?.startedAt || !current ? 'interval' : current.day ? 'day' : 'duration');
   const [invalid, setInvalid] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const targetId = selection.targetId?.id;
-    if (!targetId) return setInvalid(true);
+    if (!targetId) {
+      if (roles.current) roles.current.open = true;
+      return setInvalid(true);
+    }
     const values = new FormData(event.currentTarget);
     const ownerSession = current ? current.progressSessionId : progressSessionId;
     const body: EntryInput = { targetId, ...(ownerSession ? { progressSessionId: ownerSession } : {}) };
@@ -148,8 +149,8 @@ function RecordForm({
     }
     try {
       if (kind === 'interval') {
-        const startedAt = utc(values.get('startedAt'));
-        const endedAt = utc(values.get('endedAt'));
+        const startedAt = utc(values.get('startedAt'), current?.startedAt);
+        const endedAt = utc(values.get('endedAt'), current?.endedAt);
         if (!startedAt || !endedAt || startedAt >= endedAt) return setInvalid(true);
         body.startedAt = startedAt;
         body.endedAt = endedAt;
@@ -170,10 +171,36 @@ function RecordForm({
   }
   return (
     <form onSubmit={submit} className="min-w-0 space-y-4 border-b border-border pb-5">
-      <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">
-        {current ? m.footprint_edit() : m.footprint_add()}
-      </h2>
-      <RolePickers value={selection} change={setSelection} disabled={busy} />
+      <div className="space-y-1">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          aria-describedby={current ? context : undefined}
+          className="scroll-mt-24 text-xl font-semibold"
+        >
+          {current ? m.footprint_edit() : m.footprint_add()}
+        </h2>
+        {current && (
+          <div id={context} className="text-sm">
+            <p className="flex flex-wrap items-center gap-x-2 font-medium">
+              {initial.targetId?.title} · {measurement(current)}
+              {peers && <ResourceIdentifier value={current.id} peers={peers} />}
+            </p>
+            <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+              <OccurrenceTime entry={current} includeDay />
+              {subjectRoles.slice(1).map(
+                (role) =>
+                  initial[role] && (
+                    <span key={role}>
+                      {roleLabel(role)} · {initial[role].title}
+                    </span>
+                  ),
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      {!current && <RolePickers value={selection} change={setSelection} disabled={busy} />}
       <ChoiceField
         label={m.footprint_time_type()}
         value={kind}
@@ -236,6 +263,26 @@ function RecordForm({
           />
         </label>
       </div>
+      {current && (
+        <details ref={roles} className="space-y-3">
+          <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium">
+            {m.footprint_change_subjects()}
+          </NativeDisclosureSummary>
+          <RolePickers value={selection} change={setSelection} disabled={busy} />
+        </details>
+      )}
+      {current && subjectRoles.some((role) => initial[role]?.id !== selection[role]?.id) && (
+        <div className="flex flex-wrap gap-x-3 text-sm">
+          {subjectRoles.map(
+            (role) =>
+              selection[role] && (
+                <span key={role}>
+                  {roleLabel(role)} · {selection[role].title}
+                </span>
+              ),
+          )}
+        </div>
+      )}
       {invalid && <p role="alert">{m.footprint_invalid()}</p>}
       <div className="flex gap-2">
         <Button className="ui-control" type="submit" disabled={busy}>
@@ -461,14 +508,37 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
   );
 }
 
-function OccurrenceTime({ entry }: { entry: Entry }) {
-  if (!entry.startedAt || !entry.endedAt) return null;
+function measurement(entry: Entry) {
+  return entry.measurement === 'process_elapsed' ? m.footprint_process() : m.footprint_reported();
+}
+
+function RecordedTime({ entry }: { entry: Entry }) {
+  const recorded = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
+  return (
+    <time dateTime={entry.recordedAt}>
+      {m.footprint_recorded_at({ time: recorded.format(new Date(entry.recordedAt)) + ' UTC' })}
+    </time>
+  );
+}
+
+function OccurrenceTime({ entry, includeDay = false }: { entry: Entry; includeDay?: boolean }) {
+  if (!entry.startedAt || !entry.endedAt) {
+    if (!includeDay) return null;
+    return (
+      <>
+        <span>{entry.day ?? m.footprint_undated()}</span>
+        <RecordedTime entry={entry} />
+      </>
+    );
+  }
+  const start = new Date(entry.startedAt);
+  const end = new Date(entry.endedAt);
   const format = new Intl.DateTimeFormat(getLocale(), {
-    timeStyle: 'short',
+    timeStyle: start.getUTCSeconds() || end.getUTCSeconds() ? 'medium' : 'short',
     timeZone: 'UTC',
-    ...(entry.startedAt.slice(0, 10) !== entry.endedAt.slice(0, 10) ? { dateStyle: 'medium' } : {}),
+    ...(includeDay || entry.startedAt.slice(0, 10) !== entry.endedAt.slice(0, 10) ? { dateStyle: 'medium' } : {}),
   });
-  return <span>{format.formatRange(new Date(entry.startedAt), new Date(entry.endedAt))} UTC</span>;
+  return <span className="text-balance">{format.formatRange(start, end)} UTC</span>;
 }
 
 export function FootprintPage({
@@ -483,6 +553,22 @@ export function FootprintPage({
   reload: () => Promise<void>;
 }) {
   const { titles } = data.page;
+  const peers = identityPeers(
+    data.page.entries,
+    (entry) => entry.id,
+    (entry) => [
+      ...subjectRoles.map((role) => {
+        const id = entry[role];
+        return id && (titles[id] || m.footprint_unknown_subject());
+      }),
+      entry.day,
+      entry.startedAt?.slice(0, 19),
+      entry.endedAt?.slice(0, 19),
+      entry.measurement,
+      entry.durationSeconds,
+      (!entry.startedAt || !entry.targetId) && entry.recordedAt.slice(0, 19),
+    ],
+  );
   const router = useRouter();
   const client = useQueryClient();
   const session = sessionStateSnapshot(client);
@@ -503,6 +589,9 @@ export function FootprintPage({
   const correctedRow = useRef<HTMLLIElement>(null);
   const correctedEdit = useRef<HTMLButtonElement>(null);
   const messageId = useId();
+  const [invalidDates, setInvalidDates] = useState(false);
+  const beforeInput = useRef<HTMLInputElement>(null);
+  const dateError = useId();
   const [filters, setFilters] = useState(() => selected(address, titles));
   const [editing, setEditor] = useState<Entry | 'new' | null>(address.add && data.csrfToken ? 'new' : null);
   const editor =
@@ -543,7 +632,6 @@ export function FootprintPage({
   const filtered =
     address.progressSessionId || address.fromDay || address.beforeDay || subjectRoles.some((role) => address[role]);
   const dates = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
-  const recorded = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
   function closeEditor() {
     setEditor(null);
     if (address.add) void navigate({ ...address, add: undefined });
@@ -658,18 +746,21 @@ export function FootprintPage({
     const form = new FormData(event.currentTarget);
     const fromDay = form.get('fromDay');
     const beforeDay = form.get('beforeDay');
-    void navigate({
-      ...address,
-      cursor: undefined,
-      providerCursor: undefined,
-      add: undefined,
-      targetId: filters.targetId?.id,
-      deviceId: filters.deviceId?.id,
-      softwareId: filters.softwareId?.id,
-      platformId: filters.platformId?.id,
-      fromDay: typeof fromDay === 'string' && fromDay ? fromDay : undefined,
-      beforeDay: typeof beforeDay === 'string' && beforeDay ? beforeDay : undefined,
-    });
+    if (typeof fromDay === 'string' && typeof beforeDay === 'string' && beforeDay && fromDay >= beforeDay) {
+      setInvalidDates(true);
+      beforeInput.current?.focus();
+      return;
+    }
+    void navigate(
+      updatedFilters(address, {
+        targetId: filters.targetId?.id,
+        deviceId: filters.deviceId?.id,
+        softwareId: filters.softwareId?.id,
+        platformId: filters.platformId?.id,
+        fromDay: typeof fromDay === 'string' && fromDay ? fromDay : undefined,
+        beforeDay: typeof beforeDay === 'string' && beforeDay ? beforeDay : undefined,
+      }),
+    );
   }
 
   return (
@@ -703,6 +794,7 @@ export function FootprintPage({
         <RecordForm
           key={editor === 'new' ? 'new' : editor.id}
           current={editor === 'new' ? null : editor}
+          peers={editor === 'new' ? undefined : peers.get(editor.id)}
           initial={selected(editor === 'new' ? address : editor, titles)}
           busy={busy}
           {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
@@ -742,25 +834,8 @@ export function FootprintPage({
       )}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
         {filtered && (
-          <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            {subjectRoles.map((role) => {
-              const id = address[role];
-              return (
-                id && (
-                  <span key={role}>
-                    {label(role)} · {titles[id] || m.footprint_unknown_subject()}
-                  </span>
-                )
-              );
-            })}
-            {address.targetId && (
-              <a
-                className="ui-control inline-flex items-center underline underline-offset-4"
-                href="#footprint-providers"
-              >
-                {m.footprint_provider_totals()}
-              </a>
-            )}
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 text-sm">
+            <AppliedFilters address={address} titles={titles} disabled={browsingDisabled} navigate={navigate} />
             {address.progressSessionId &&
               (data.page.entries.some((entry) => entry.progressSessionId === address.progressSessionId) ? (
                 <Link
@@ -773,16 +848,6 @@ export function FootprintPage({
               ) : (
                 <span>{m.library_progress_heading()}</span>
               ))}
-            {address.fromDay && (
-              <span>
-                {m.footprint_from()} · {address.fromDay}
-              </span>
-            )}
-            {address.beforeDay && (
-              <span>
-                {m.footprint_before()} · {address.beforeDay}
-              </span>
-            )}
             <Button
               variant="link"
               className="ui-control px-0"
@@ -799,16 +864,29 @@ export function FootprintPage({
           </NativeDisclosureSummary>
           <form className="space-y-4" onSubmit={search}>
             <RolePickers value={filters} change={setFilters} disabled={browsingDisabled} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2" onChange={() => setInvalidDates(false)}>
               <label className="grid gap-1">
                 {m.footprint_from()}
                 <Input type="date" name="fromDay" defaultValue={address.fromDay} disabled={browsingDisabled} />
               </label>
               <label className="grid gap-1">
                 {m.footprint_before()}
-                <Input type="date" name="beforeDay" defaultValue={address.beforeDay} disabled={browsingDisabled} />
+                <Input
+                  type="date"
+                  name="beforeDay"
+                  ref={beforeInput}
+                  aria-invalid={invalidDates}
+                  aria-describedby={invalidDates ? dateError : undefined}
+                  defaultValue={address.beforeDay}
+                  disabled={browsingDisabled}
+                />
               </label>
             </div>
+            {invalidDates && (
+              <p id={dateError} role="alert" className="text-sm text-destructive">
+                {m.footprint_date_order()}
+              </p>
+            )}
             <Button className="ui-control" type="submit" variant="outline" disabled={browsingDisabled}>
               {m.footprint_filter()}
             </Button>
@@ -849,6 +927,14 @@ export function FootprintPage({
             </details>{' '}
           </section>
         )}
+        {address.targetId && (
+          <a
+            className="ui-control text-sm inline-flex items-center underline underline-offset-4"
+            href="#footprint-providers"
+          >
+            {m.footprint_provider_totals()}
+          </a>
+        )}
       </div>
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
         <h2
@@ -872,7 +958,7 @@ export function FootprintPage({
         )}
         {data.page.entries.length === 0 && (
           <p role="status" className="py-4 text-sm text-muted-foreground">
-            {m.footprint_empty()}
+            {filtered ? m.footprint_no_matches() : m.footprint_empty()}
           </p>
         )}
         {footprintDays(data.page.entries).map(({ day, entries }) => (
@@ -896,7 +982,7 @@ export function FootprintPage({
                   }
                 >
                   <div className="contents sm:row-span-2 sm:block sm:min-w-0 sm:space-y-1">
-                    <h4 className="font-semibold">
+                    <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold">
                       {entry.targetId ? (
                         <Link
                           to="/subjects/$id"
@@ -908,16 +994,15 @@ export function FootprintPage({
                       ) : (
                         <strong className="text-muted-foreground">{m.footprint_unknown_subject()}</strong>
                       )}
+                      {peers.has(entry.id) && <ResourceIdentifier value={entry.id} peers={peers.get(entry.id)} />}
                     </h4>
                     <p className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <OccurrenceTime entry={entry} />
-                      {entry.measurement === 'process_elapsed' ? m.footprint_process() : m.footprint_reported()}
+                      {measurement(entry)}
                     </p>
                     {(!entry.startedAt || !entry.targetId) && (
                       <p className="col-span-full text-sm text-muted-foreground">
-                        <time dateTime={entry.recordedAt}>
-                          {m.footprint_recorded_at({ time: recorded.format(new Date(entry.recordedAt)) + ' UTC' })}
-                        </time>
+                        <RecordedTime entry={entry} />
                       </p>
                     )}
                     <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-sm empty:hidden">
@@ -939,16 +1024,10 @@ export function FootprintPage({
                               key={role}
                               to="/my/footprints"
                               disabled={browsingDisabled}
-                              search={{
-                                ...address,
-                                [role]: id,
-                                cursor: undefined,
-                                providerCursor: undefined,
-                                add: undefined,
-                              }}
-                              className="underline underline-offset-4"
+                              search={updatedFilters(address, { [role]: id })}
+                              className="ui-touch-target inline-flex items-center underline underline-offset-4"
                             >
-                              {label(role)} · {titles[id] || m.footprint_unknown_subject()}
+                              {roleLabel(role)} · {titles[id] || m.footprint_unknown_subject()}
                             </Link>
                           )
                         );

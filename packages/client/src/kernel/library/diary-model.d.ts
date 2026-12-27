@@ -1,4 +1,4 @@
 export type DiaryOccurrence = { id: string; subjectId: string; versionSubjectId: string | null; state: 'active' | 'completed' | 'abandoned'; revision: number; recordedStartedAt: string; recordedCompletedAt: string | null; reportedDates: ({ availability: 'available'; } & Pick<import('@rezics/progress').ProgressSessionJournal, 'revision' | 'startDate' | 'finishDate'>) | { availability: 'unavailable'; }; assessment?: import('@rezics/progress').ProgressSessionJournalAssessment; subject: DiarySubject | null; versionSubject: DiarySubject | null; };
 export type DiaryPage = { occurrences: DiaryOccurrence[]; order: 'recorded_started_desc_id_desc'; currentness?: { state: 'snapshot'; revision: string; }; next: string | null; continuation: string | null; expiresAt: string | null; };
 export type DiaryQuery = { limit?: number; cursor?: string; startAt?: string; year?: number; month?: number | 'unallocated'; };
-export type DiarySubject = { id: string; label: string | null; language: string | null; };
+export type DiarySubject = { id: string; label: string | null; language: string | null; film?: true; };

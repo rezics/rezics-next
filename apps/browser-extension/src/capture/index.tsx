@@ -36,6 +36,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
   const [preferred, prefer] = useState(initialAction);
   const [tabId, target] = useState<number>();
   const [current, open] = useState(initialClip);
+  const [highlight, jump] = useState<number>();
   const [fromQueue, setFromQueue] = useState(false);
   const [fromReview, setFromReview] = useState(false);
   const [returnId, setReturnId] = useState(initialClip?.id);
@@ -84,7 +85,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
       {current && request && (
         <div className="notice stack mb-4" role="status">
           <p>Close this clip to continue with the new menu request.</p>
-          <Button variant="outline" size="sm" onClick={onHandled}>
+          <Button className="ui-control-sm" variant="outline" size="sm" onClick={onHandled}>
             Dismiss request
           </Button>
         </div>
@@ -95,6 +96,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
             <nav className="row justify-between" aria-label="Clipper tools">
               {(['new', 'saved', 'subjects'] as const).map((id) => (
                 <Button
+                  className="ui-control-sm"
                   key={id}
                   size="sm"
                   variant="ghost"
@@ -122,6 +124,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                       Site template
                     </h1>
                     <Button
+                      className="ui-control-sm"
                       variant="ghost"
                       size="sm"
                       disabled={busy}
@@ -197,7 +200,8 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           active={view === 'saved'}
           editing={!!current}
           returnId={returnId}
-          open={(item, later) => {
+          open={(item, later, start) => {
+            jump(start);
             setFromQueue(later);
             open(item);
           }}
@@ -214,6 +218,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           key={current.id}
           initial={current}
           fromReview={fromReview}
+          highlight={highlight}
           fromQueue={fromQueue}
           libraryOnly={libraryOnly}
           openSaved={open}
@@ -222,6 +227,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
             open(undefined);
             setFromReview(false);
             setFromQueue(false);
+            jump(undefined);
             if (saved) {
               setReturnId(deleted || (fromQueue && !saved.reading) ? undefined : saved.id);
               show('saved');

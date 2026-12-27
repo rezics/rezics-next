@@ -4,9 +4,10 @@
 
 ## Catalogue presentation
 
-Keep the executed query and its applied constraints visible. On a standalone public Book or
-Edition search, use the header for the title when it still shows the submitted text. Keep an
-accessible page heading and show it visibly if the header holds a different draft. Put the
+Keep the executed query and its applied constraints visible. For public Book and Edition
+searches and [catalogue title searches](#change-the-type-of-a-title-search), let the header
+show the title on the standalone page. Keep an accessible page heading. Show it visibly
+if the header holds a different draft. Put the
 [filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
 including on an empty page. On phones, multiple length filters can place each quantity name
 above its exact bounds to fit side by side. Keep separate removal links and let long ranges wrap.
@@ -22,7 +23,7 @@ Expanding it reveals the order and rating controls, help and Apply. Keep this gr
 a selected Realm population so readiness and recovery stay visible.
 
 [Search options](search-context/coverage.tsx) holds criteria, refresh and index status. Keep any
-catch-up warning visible outside it. On the compact Book and Edition toolbar, group **Edit search**,
+catch-up warning visible outside it. On the compact catalogue toolbar, group **Edit search**,
 [Search link](reuse.md#query-sharing), admitted save actions and [page analysis](#page-analysis)
 in Search options. Elsewhere place Search link beside the order and an admitted
 [Feed action](reuse.md#correct-and-save-a-search) with the filters. Explain who can
@@ -41,6 +42,43 @@ opens the jump control on narrow layouts. Use the inline field on wide layouts. 
 retains filters and sort. The caller supplies detail and return destinations with the current
 page and source anchor. Editorial examples use their own ordered fixtures. Opaque cursors use
 [the visit controller](#result-traversal-and-native-windows).
+
+## Change the type of a title search
+
+A [title match](../../../../docs/search/conditions.md#book-title-results) can group a printing
+under its work. Even when the first hit is right, the reader may need a particular translation.
+On a populated standalone [public catalogue](criteria.md#choose-the-native-request)
+title search, offer [Change type](book-catalogue-navigation.tsx) beside the removable filters.
+Keep the type choices behind one disclosure so the applied alternatives remain recognizable.
+Explain what each destination finds. Escape returns to the opener without changing the search.
+
+Use [the admitted Type selection](search-request.ts) and current Definitions. Make a fresh
+search for one type or the full catalogue. Replace the single Type predicate, retaining submitted
+text, syntax and ordered display languages. Never intersect a new selector with the alternatives
+or carry over a cursor. Removing one chip still removes only that alternative. Omit shortcuts
+during filter edits, on failure, or with other criteria or scopes. Keep empty-result recovery
+separate. No preview reads, facet counts or ranking changes are needed. At most three links
+are built regardless of the number of results or registered types.
+
+In [Winter](../stories/discover/search/book-results.stories.tsx), switch from page two to
+Edition. Compare the two 2017 printings on the next page. Show a repeated Edition's complete
+short title-language description immediately after its date so readers can distinguish the
+printings before repeated credits. Longer descriptions keep their preview. Open the paperback
+and return to the same link. Going back through the type change restores the earlier mixed page.
+
+### Why a separate Edition search?
+
+[Open Library's Search API](https://openlibrary.org/dev/docs/api/search) describes selecting
+an edition for a matching work. Its [query implementation](https://github.com/internetarchive/openlibrary/blob/dc49fddb78a3cb25138922790ddd6a5dd2b5741c/openlibrary/plugins/worksearch/schemes/works.py#L414-L480)
+projects applicable filters onto editions and boosts language, access and artwork.
+[WorldCat Discovery](https://help.oclc.org/Discovery_and_Reference/WorldCat_Discovery/Search_in_WorldCat_Discovery/020Filter_search_results)
+offers separate choices for retaining filters and grouping editions or variant records.
+
+For REZICS the useful distinction is the reader's choice of record. An edition can match
+independently and the results page has no evidence for a preferred printing or the number
+of grouped records. Keep each admitted destination. Avoid choosing a representative by
+language or cover, grouping namesakes in the browser or moving a work's restrictions onto
+an edition. A new Type search can also find printings beyond this window.
 
 ## Distinguish same-name results
 

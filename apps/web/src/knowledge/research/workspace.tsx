@@ -13,13 +13,13 @@ import { websiteSignInHref } from '../../session/return-target';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { usePrivateNoteEntry } from '../note-entry';
 import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-page';
-import { KnowledgeCitation } from '../page';
 import { publicPasteOrigin } from '../reference-paste';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { knowledgePublicDisclosure } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
 import {
   checkSource,
+  checkVersions,
   duplicate,
   exactSource,
   publicSource,
@@ -27,7 +27,9 @@ import {
   researchHref,
   sharedSources,
   type Source,
+  type VersionCheck,
 } from './evidence';
+import { CitationList, reviewedCitations } from './citation-list';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
 
@@ -81,17 +83,21 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
   const [claim, setClaim] = useState('');
   const [conclusion, setConclusion] = useState('');
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState<VersionCheck[] | null>(null);
 
+  const [selection, setSelection] = useState<string[] | null>(null);
   const visit = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const target = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (!target.current) return;
-    const node = panel.current?.querySelector<HTMLElement>(target.current);
-    target.current = null;
+  function focus(selector: string) {
+    const node = panel.current?.querySelector<HTMLElement>(selector);
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
+  }
+  useLayoutEffect(() => {
+    if (!target.current) return;
+    focus(target.current);
+    target.current = null;
   });
 
   const writing = [
@@ -105,15 +111,19 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const full = sources.length >= sharedSourceLimit;
   const partial = sources.some((row) => !!row.failure);
   const checked = !busy && !!sources.length && sources.every((row) => !!row.document);
-  const share = checked
+  const returnLink = checked
     ? researchHref(
         locale,
         sources.map((source) => source.request),
       )
     : null;
+  const citations = review ? reviewedCitations(sources) : [];
+  const selected = citations.filter((row) => selection === null || selection.includes(row.path));
   const canContinue =
     checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
   const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
+  for (const version of review ?? [])
+    if (version.state === 'different') revisionPeers.push(version.request.revisionId!);
 
   useLayoutEffect(() => {
     const id = ++visit.current;
@@ -132,7 +142,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
 
   function change(next: Source[]) {
     setSources(next);
-    setReview(false);
+    setReview(null);
     setNotice('');
   }
 
@@ -144,7 +154,15 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       reviewing || index === i ? { request, comment, ...(finding ? { finding } : {}) } : rows[i]!,
     );
     change(pending);
-    const next = await Promise.all(pending.map((row, i) => (reviewing || index === i ? checkSource(row) : row)));
+    const versions = reviewing ? await checkVersions(rows) : null;
+    if (visit.current !== id) return;
+    const next = await Promise.all(
+      pending.map((row, i) => {
+        const version = versions?.[i];
+        if (version?.state === 'current') return { ...row, document: version.document };
+        return reviewing || index === i ? checkSource(row) : row;
+      }),
+    );
     if (visit.current !== id) return;
     // A refusal can also change the disclosure of a citing source we already display.
     // Re-admit only affected parents once, without following any new references.
@@ -206,9 +224,11 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       return;
     }
     if (changed !== -1) setNotice(m.research_changed());
-    if (reviewing && failed === -1 && changed === -1) {
-      setReview(true);
-      setRemoved(null);
+    if (reviewing && changed === -1 && next.some((row) => row.document)) {
+      // A refusal never silently converts a requested set into a smaller public one.
+      if (failed !== -1) setSelection([]);
+      setReview(versions);
+      if (failed === -1) setRemoved(null);
       target.current = '[data-review]';
     } else {
       target.current = '[data-source="' + ((index ?? (failed !== -1 ? failed : changed)) + 1) + '"]';
@@ -272,7 +292,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     });
   }
 
-  const signIn = websiteSignInHref(share ?? '/' + locale + '/knowledge/research');
+  const signIn = websiteSignInHref(returnLink ?? '/' + locale + '/knowledge/research');
   return (
     <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
       <header className="space-y-2">
@@ -318,16 +338,21 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             <h2 data-review tabIndex={-1} className="text-xl font-semibold">
               {m.research_checked()}
             </h2>
-            <Button
-              className={knowledgeControl}
-              variant="outline"
-              onClick={() => {
-                setReview(false);
-                target.current = '[data-source="1"]';
-              }}
-            >
-              {m.research_edit()}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className={knowledgeControl}
+                variant="outline"
+                onClick={() => {
+                  setReview(null);
+                  target.current = '[data-source="1"]';
+                }}
+              >
+                {m.research_edit()}
+              </Button>
+              <Button className={knowledgeControl} variant="outline" onClick={() => void check(sources)}>
+                {m.knowledge_restore_review_again()}
+              </Button>
+            </div>
           </div>
           {writable && claim && (
             <p dir="auto" className="text-lg font-medium">
@@ -345,7 +370,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 {sources.length} / {sharedSourceLimit}
               </span>
             </h2>
-            {removed && !full && (
+            {removed && !full && !review && (
               <Button variant="ghost" className={knowledgeControl} data-undo disabled={busy} onClick={undo}>
                 {m.research_undo()}
               </Button>
@@ -363,14 +388,15 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             {sources.map((source, i) => (
               <ResearchSource
                 key={JSON.stringify([i, source.request.documentId, source.request.revisionId])}
-                source={source}
                 number={i + 1}
                 revisionPeers={revisionPeers}
-                review={review}
+                sources={sources}
+                onJump={(number) => focus('[data-source="' + number + '"]')}
+                version={review?.[i]}
                 writable={writable}
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
-                onAdd={!full && !review ? add : undefined}
+                onAdd={!full ? add : undefined}
                 onSelect={(block) => select(i, block)}
                 onComment={(comment) => update(i, { ...source, comment })}
                 onAssess={(finding) => update(i, { ...source, finding })}
@@ -381,6 +407,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       )}
       {!review && !full && <SourceLookup onAdd={add} busy={busy} />}
       {notice && <p role="alert">{notice}</p>}
+      {review && citations.length > 0 && <CitationList rows={citations} selected={selected} onSelect={setSelection} />}
       {writable && !!sources.length && (
         <section className="space-y-2 border-t border-border pt-5">
           {review && <h2 className="font-semibold">{m.research_private()}</h2>}
@@ -400,7 +427,9 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
               />
             </label>
           )}
-          {(!review || !canContinue) && <p className="text-sm text-muted-foreground">{m.research_explain()}</p>}
+          {(!review || (!canContinue && !partial)) && (
+            <p className="text-sm text-muted-foreground">{m.research_explain()}</p>
+          )}
           {canContinue && review && (
             <Button type="button" className={knowledgeControl} onClick={continueWriting}>
               {m.research_continue()}
@@ -412,12 +441,6 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
         <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => void check(sources)}>
           {m.research_review()}
         </Button>
-      )}
-      {review && checked && (
-        <section className="space-y-3 border-t border-border pt-5">
-          <p className="text-sm text-muted-foreground">{share ? m.research_share() : m.research_too_long()}</p>
-          {share && <KnowledgeCitation href={share} selection />}
-        </section>
       )}
       {session.state === 'signed-out' && (
         <p className="text-sm text-muted-foreground">

@@ -23,13 +23,25 @@ type Story = StoryObj<typeof meta>;
 export const Catalogue: Story = {
   args: { visit: 'catalogue' },
   async play({ canvas }) {
-    const reading = await canvas.findByRole('link', { name: 'Reading time' });
+    const reading = await canvas.findByRole('link', { name: 'Reading time · rezics.com · 1.1.0' });
     await expect(reading.closest('li')).toHaveTextContent('1.0.0 · Enabled');
-    await expect(reading.closest('li')).toHaveTextContent('Update to 1.1.0 available');
+    await expect(reading.closest('li')).toHaveTextContent('Update available');
   },
 };
 export const Release: Story = { name: 'Review a bundled release', args: { visit: 'release' } };
 export const Installed: Story = { name: 'Installed with an update', args: { visit: 'installed' } };
+export const SameName: Story = {
+  name: 'Find a disabled installation and compare releases',
+  args: { visit: 'compare' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find Reading time by journals.example. Compare archive.example 1.9.0 with 1.10.0, select books.example and check which site would lose access. Cancel or replace while disabled.',
+      },
+    },
+  },
+};
 export const Upgrade: Story = { name: 'Compare versions and permissions', args: { visit: 'upgrade' } };
 
 export const Denied: Story = {

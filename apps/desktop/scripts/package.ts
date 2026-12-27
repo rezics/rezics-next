@@ -62,6 +62,7 @@ await build({
       '.temp/app/offline-reader/**/*',
       '.temp/app/shell.html',
       '.temp/app/shell.css',
+      '.temp/app/manrope.woff2',
       '.temp/app/shell.js',
       ...(development ? ['.temp/app/origins.json'] : []),
     ],

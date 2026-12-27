@@ -127,6 +127,48 @@ actionable resume link. The browser receives availability and title, never the c
 document bytes. The external-response boundary rejects a mismatched occurrence, source kind, ID, revision or digest
 before offering a saved chapter.
 
+### Reread without moving a saved passage
+
+In [Continue](../../library/activity/README.md#show-the-saved-publication), a saved passage has two destinations.
+**Continue reading** allows the ordinary verified restore. **Read from chapter start** keeps the same exact
+publication, occurrence, body and language and adds `start=chapter`. This public preference is valid only with
+a pinned chapter. It suppresses automatic restoration for that visit, including a retried observation.
+The chapter still checks admission and reads the live checkpoint. The reader can use **Continue reading**
+to reveal it. A chapter-only save needs one link. A withheld chapter has neither action.
+
+[Updates](../../library/activity/README.md#compare-an-updated-release) opens a revised chapter or its successor
+at the chapter start too. A save may have moved while the reader was choosing. Never substitute that position
+for a requested opening. Generated turns, Resume, Contents and copied canonical links omit the preference.
+The preference supplies no saved block, session identity or access.
+
+While reading from the start, ask before replacing a saved passage with a different one. Capture the proposed
+address before opening the dialog. For two passages in the same chapter, use the existing visible block reader
+to show up to 72 UTF-16 units of each, excluding concealed text. Only the current admitted chapter may supply
+an excerpt. Keep these previews in the pending review only. Cancel restores the trigger and leaves the original
+save available. Confirmation uses the revision and position under review. Device reconciliation stays separate.
+
+**Why keep two destinations?** KOReader's
+[location history](https://github.com/koreader/koreader/blob/e39e2b93b1ea8440422db4faacd3e312d2b89ff3/frontend/apps/reader/modules/readerlink.lua#L792-L815)
+keeps a return position across a jump. Its
+[sync decision](https://github.com/koreader/koreader/blob/e39e2b93b1ea8440422db4faacd3e312d2b89ff3/plugins/kosync.koplugin/main.lua#L882-L943)
+uses time when available to identify the newer position, with a percentage fallback. A newer place can be
+earlier in the book. REZICS keeps the admitted checkpoint available during a reread and asks which place to
+keep. A percentage cannot identify a passage across editions. The existing return visit and one checkpoint
+per work suffice without storing another navigation history.
+
+Mihon's [release schedule](https://github.com/mihonapp/mihon/blob/2c2122124d5d33981833919a424ca022a1afdfce/domain/src/main/java/tachiyomi/domain/manga/interactor/ReleaseSchedule.kt#L27-L60)
+uses release history and breaks to decide when to check again. Here only the disclosed successor and the
+earlier release's confirmed end establish an appended chapter. Keep that comparison on demand. Neither a
+predicted release nor the date of a save establishes an unread chapter.
+
+[The reread example](../../stories/library/continue/library-continue.stories.tsx) pairs a passage in chapter 2
+with an active session for a different edition. Previously opening the only link restored the passage and
+the chapter offered only creation. The second link adds no request to the list or chapter visit. Comparing
+the two excerpts requires at most two block lookups in the current article on an explicit save. Following
+**Find active sessions for this work** opens the [existing paged index](../../library/activity/progress/progress-index-windows.md)
+filtered by Subject and active state. List and create permissions are independent. Never assume a matching work
+is the same reading. Only **Start a new reading session** submits the page tracking command.
+
 ### Recover a save or clear
 
 Save and clear use native CAS revisions, idempotency keys and the installed POST BFF's session/CSRF checks. Each

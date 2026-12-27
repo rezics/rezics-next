@@ -39,7 +39,8 @@ import {
 import { NamesReturnAnchor } from './work-names/navigation';
 import { summaryReadingReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
-import { bibliographyIndex, SubjectBibliography } from './subject-bibliography';
+import { ReferenceFinder } from './reference-finder';
+import { bibliographyIndex } from './subject-bibliography';
 import { SubjectSourcesCoverage } from './subject-sources-coverage';
 import { SubjectNotes } from './subject-notes';
 import { SubjectResourceLinks } from './subject-resource-links';
@@ -53,7 +54,9 @@ function watchFragment(update: () => void) {
   };
 }
 
-type SourceOrigin = { mode: 'sources'; number: number; triggerId: string } | { mode: 'coverage'; triggerId: string };
+type SourceOrigin =
+  | { mode: 'sources'; number: number; triggerId: string; citationIndex: number | undefined }
+  | { mode: 'coverage'; triggerId: string };
 type SourceMode = 'facts' | SourceOrigin['mode'];
 
 type SourceObservationMount = {
@@ -430,14 +433,15 @@ export function SubjectSourcesPage({
           <h2 id={`${headingId}-references`} className="text-xl font-semibold">
             {m.sources_references({}, o)}
           </h2>
-          <SubjectBibliography
+          <ReferenceFinder
             key={indexScope}
+            visit={page.selectedSynopsis ? undefined : visit}
             index={bibliography}
             related={page.related}
-            locale={locale}
+            locale={o.locale}
             link={ContextLink}
-            onInspect={({ fieldIndex, factIndex }, number, triggerId) =>
-              showFact(fieldIndex, factIndex, { mode: 'sources', number, triggerId })
+            onInspect={({ fieldIndex, factIndex, citationIndex }, number, triggerId) =>
+              showFact(fieldIndex, factIndex, { mode: 'sources', number, triggerId, citationIndex })
             }
           />
         </section>
@@ -601,6 +605,11 @@ export function SubjectSourcesPage({
                         className="min-w-0 text-sm leading-relaxed @3xl/reader:col-start-2 @3xl/reader:row-start-1 @3xl/reader:row-end-4"
                       >
                         <FactCitations
+                          selected={
+                            current?.from?.mode === 'sources' && current.from.factId === factId(index, factIndex)
+                              ? current.from.citationIndex
+                              : undefined
+                          }
                           fact={fact}
                           related={page.related}
                           locale={locale}

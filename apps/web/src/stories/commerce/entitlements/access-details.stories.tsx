@@ -82,6 +82,8 @@ export const InspectAccessReference: Story = {
   async play({ canvasElement }) {
     const panel = await accessDetails(canvasElement);
     await expect(panel.getByText(/\(refund\)/)).toBeVisible();
+    await expect(panel.getByText(fixedEditionTerms.benefit.version.revisionId)).toBeVisible();
+    await expect(panel.getByText(fixedEditionTerms.benefit.version.sha256)).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };

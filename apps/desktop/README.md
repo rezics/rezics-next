@@ -8,17 +8,28 @@ persistent Chromium profile for these sessions.
 ## Open a workspace
 
 The [Workspace menu](../../docs/products/applications/desktop.md#open-a-workspace) opens
-**All Products** in the focused window. Keep the native destinations in
-[`workspace-menu.ts`](src/workspace-menu.ts) aligned with Web’s
-[`productPaths`](../web/src/product-entry-config.ts). This one table supplies current window,
+**All Products** in the focused window. The [native menu](src/workspace-menu.ts),
+Web and the local `rezics_destinations` tool share [the same paths](../../packages/operations/src/entries.ts).
+The menu supplies current window,
 new window and startup choices. Only a supported language from the configured Website
 carries over. Independent windows share the guarded Web session and can outlive their
 source. Web owns sign-in and return.
 
-On cold launch, a Windows shortcut or an explicit shared link takes priority over **Workspace → At Startup**.
+On cold launch, a workspace argument or an explicit shared link takes priority over **Workspace → At Startup**.
 The optional choice stores only a key from the workspace table and an optional locale in the
 site profile. It takes priority over reading recovery and leaves that checkpoint available.
 An invalid choice opens Home once. Reactivating the app never reapplies the startup preference.
+
+## Launch arguments
+
+Pass the selected `desktop[].args` to the installed executable on any platform, for example
+`rezics-desktop -- workspace=compare`. A supported locale can follow the key as in
+`rezics-desktop.exe -- workspace=compare.zh-Hant`. Development Electron needs its absolute app
+path before the separator. [Launch parsing](src/workspace-menu.ts) accepts the
+fixed key and optional supported locale. Desktop reconstructs the start on its configured
+Website. A second destination, private path, query or unknown key fails selection. A
+rejected launch leaves a running visit alone and ordinary cold startup still applies.
+The paste form and protocol handler keep their reading-only allowlist.
 
 ## Windows workspace shortcuts
 
@@ -26,14 +37,6 @@ An invalid choice opens Home once. Reactivating the app never reapplies the star
 writes a local `.lnk` in a folder the user selects. The choices follow the native menu,
 including All Products. A shortcut can start the directory once without making it a startup
 preference. Delete or rename the file in Windows. Recreate it if you move the executable.
-
-The installed target takes one positional argument, for example
-`rezics-desktop.exe -- workspace=compare.zh-Hant`. Development Electron also needs its app
-path before the separator. [Windows launch parsing](src/workspace-menu.ts) accepts the
-fixed key and optional supported locale. Desktop reconstructs the start on its configured
-Website. A second destination, private path, query or unknown key fails selection. A
-rejected launch leaves a running visit alone and ordinary cold startup still applies.
-The paste form and protocol handler keep their reading-only allowlist.
 
 For an open start, focus preserves even an unfinished comparison. A document under
 `/knowledge`, a different language or a query can mean a different task. Keep that
@@ -166,6 +169,10 @@ The regular package pins `https://rezics.com` and `https://auth.rezics.com`. On 
 native hosts, it builds a Linux AppImage, macOS DMG, or Windows NSIS installer with scheme metadata.
 The target desktop environment controls its installed protocol association. Desktop requires a
 working Chromium sandbox on each host.
+
+The [local shell](src/shell.html) shares [offline presentation](../../packages/ui/README.md#pages-outside-the-app)
+with Android. The package includes its own stylesheet, mark and Manrope face. Keep Open next to the address
+in a wide window. A validation message goes below the address so it cannot move the submit button during correction.
 
 Both windows and the installers use [the REZICS mark](../../packages/ui/brand/rezics.svg).
 The build renders the window icon under `.temp/app`. Packaging adds Linux launcher sizes or the

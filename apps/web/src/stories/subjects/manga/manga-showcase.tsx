@@ -1,10 +1,5 @@
 import { useCallback } from 'react';
-import {
-  mangaSubjects,
-  mangaSubjectIds,
-  prepareNarrativeShowcase,
-  type ArcInterruption,
-} from '../../../kernel/fake/a-narrative-showcase';
+import { mangaSubjects, mangaSubjectIds, prepareNarrativeShowcase } from '../../../kernel/fake/a-narrative-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
@@ -34,7 +29,7 @@ export function MangaShowcase({
   entry?: keyof typeof mangaSubjects;
   view?: 'overview' | 'contents';
   member?: boolean;
-  interruption?: ArcInterruption;
+  interruption?: Parameters<typeof prepareNarrativeShowcase>[0];
 }) {
   const subject = mangaSubjects[entry];
   const locale = getLocale();

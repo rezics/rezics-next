@@ -28,6 +28,10 @@ function preparePublisher() {
   };
 }
 
+function previewName(locale = getLocale()) {
+  return m.save_to_rezics_title({}, { locale }) + ' ' + m.save_to_rezics_preview();
+}
+
 function visitorTab(url: URL) {
   const [, locale, resource, id] = url.pathname.split('/');
   if (
@@ -63,7 +67,7 @@ export const ChooseByTitle: Story = {
     await userEvent.type(search, 'Atlas');
     const edition = await page.findByRole('option', { name: /English translation/i });
     await userEvent.click(within(edition).getByText(/English translation/i));
-    await expect(await canvas.findByRole('link', { name: m.save_to_rezics_preview() })).toHaveAttribute(
+    await expect(await canvas.findByRole('link', { name: previewName() })).toHaveAttribute(
       'href',
       `/${getLocale()}/subjects/${bookEditions[2]!.id}?slot=save`,
     );
@@ -71,6 +75,14 @@ export const ChooseByTitle: Story = {
     const address = await canvas.findByRole('textbox', { name: m.save_to_rezics_input() });
     await expect(address).toHaveFocus();
     await expect(address).toHaveValue('');
+    await expect(canvas.queryByRole('textbox', { name: 'URL' })).not.toBeInTheDocument();
+    const first = bookEditions[0]!.id;
+    await userEvent.type(address, first + '{Enter}');
+    const path = `/${getLocale()}/subjects/${first}?slot=save`;
+    await expect(await canvas.findByRole('textbox', { name: 'URL' })).toHaveValue(
+      pageHeadContext('/save').origin + path,
+    );
+    await expect(canvas.getByRole('link', { name: previewName() })).toHaveAttribute('href', path);
   },
 };
 
@@ -95,10 +107,7 @@ export const PastedAddress: Story = {
     const path = `/${getLocale()}/subjects/${bookEditions[2]!.id}`;
     await userEvent.paste(pageHeadContext('/save').origin + path);
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('link', { name: m.save_to_rezics_preview() })).toHaveAttribute(
-      'href',
-      path + '?slot=save',
-    );
+    await expect(await canvas.findByRole('link', { name: previewName() })).toHaveAttribute('href', path + '?slot=save');
   },
 };
 
@@ -115,7 +124,7 @@ export const Publisher: Story = {
     const replacement = await canvas.findByRole('textbox', { name: m.save_to_rezics_input() });
     await userEvent.clear(replacement);
     await userEvent.type(replacement, mergedEditionId + '{Enter}');
-    await expect(await canvas.findByRole('link', { name: m.save_to_rezics_preview() })).toHaveAttribute(
+    await expect(await canvas.findByRole('link', { name: previewName() })).toHaveAttribute(
       'href',
       `/${getLocale()}/subjects/${bookEditions[2]!.id}?slot=save`,
     );

@@ -210,10 +210,10 @@ function Manager({
   return (
     <div className="vault-shell">
       {!browserClient && isTauri() && active !== 'settings' && <UpdatePrompt target={vaultUpdates} />}
-      <header className="border-b px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="border-b px-4 py-3 max-[370px]:px-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 max-[370px]:gap-1">
           <Brand compact />
-          <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1 max-[370px]:gap-0.5 sm:gap-2">
             {!!state.unsent && (
               <Button variant="outline" onClick={() => setCreate('recover')}>
                 {text.recoverUnsent}
@@ -370,7 +370,7 @@ function Manager({
               className={
                 active === 'totp' || active === 'logins'
                   ? 'mt-3 hidden items-center gap-2 border-t pt-4 lg:flex'
-                  : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
+                  : 'contents lg:mt-3 lg:flex lg:items-center lg:gap-2 lg:border-t lg:pt-4'
               }
             >
               <ChoiceField

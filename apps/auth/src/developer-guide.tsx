@@ -1,4 +1,4 @@
-import { CodeXml, Download, FileJson } from 'lucide-react';
+import { CodeXml, Download, FileJson, LinkIcon } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
@@ -6,6 +6,8 @@ import { connectClaimMessages } from './connect-claim-messages';
 import { developerMessages } from './developer-messages';
 import { useInterfaceLocale } from './locale-observation';
 import { websiteOrigin } from './recovery-navigation';
+
+const guideLink = authFocusClass + ' ui-control inline-flex w-fit items-center rounded-sm underline underline-offset-4';
 
 const endpoints = [
   ['GET', '/connect/authorize'],
@@ -33,6 +35,20 @@ export function DeveloperGuide() {
         <CodeXml aria-hidden="true" size={20} />
         {t.guide}
       </h2>
+      {origin ? (
+        <div className="grid gap-1 border-b pb-4">
+          <a
+            href={`${origin}/${locale}/save`}
+            referrerPolicy="no-referrer"
+            aria-describedby="save-link-guide"
+            className={guideLink + ' gap-2 font-semibold'}
+          >
+            <LinkIcon aria-hidden="true" className="size-4 shrink-0" />
+            {t.saveLink}
+          </a>
+          <p id="save-link-guide">{t.saveLinkGuide}</p>
+        </div>
+      ) : null}
       {reader ? (
         <NativeDisclosure label={t.tryLogin}>
           <div className="grid min-w-0 gap-3 py-2">
@@ -119,7 +135,7 @@ export function DeveloperGuide() {
           <p>{t.readingRule}</p>
           <p>{t.readingChoice}</p>
           <p>{t.userInfo}</p>
-          <a href="/sharing" className={'w-fit underline underline-offset-4 ' + authFocusClass}>
+          <a href="/sharing" className={guideLink}>
             {connectClaimMessages(locale).sharing}
           </a>
         </div>
@@ -147,15 +163,6 @@ export function DeveloperGuide() {
           </a>
           <p>{t.openStatus}</p>
         </section>
-      ) : null}
-      {origin ? (
-        <a
-          href={`${origin}/${locale}/save`}
-          referrerPolicy="no-referrer"
-          className={'w-fit underline underline-offset-4 ' + authFocusClass}
-        >
-          {t.saveLink}
-        </a>
       ) : null}
     </aside>
   );

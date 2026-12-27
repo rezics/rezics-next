@@ -258,6 +258,40 @@ export const SimilarPurchases: Story = {
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/entitlements" />,
 };
 
+// Isolate two revisions of one edition with identical visible ID prefixes and suffixes.
+export const FixedRevisions: Story = {
+  name: 'Distinguish fixed revisions of one edition',
+  render: () => {
+    const entitlements = [activeEntitlement, revokedEntitlement].map((record, index) => ({
+      ...record,
+      id: `019a2100-0000-7000-8000-00000000001${index}`,
+      orderId: `019a2100-0000-7000-8000-00000000002${index}`,
+      contentEdition: {
+        ...fixedEditionTerms,
+        benefit: {
+          ...fixedEditionTerms.benefit,
+          version: {
+            revisionId: `019a2100-0000-7000-800${index}-000000000003`,
+            sha256: (index === 0 ? 'a' : 'b').repeat(64),
+          },
+        },
+      },
+    }));
+    return (
+      <main className="min-h-screen min-w-0 bg-background p-4 sm:p-8">
+        <EntitlementsPage page={{ kind: 'ready', data: { entitlements, next: null } }} locale={getLocale()} />
+      </main>
+    );
+  },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    for (const revision of ['019a…0…000003', '019a…1…000003']) {
+      const reference = canvas.getByText(revision);
+      await expect(within(reference.closest('li')!).getByRole('link').getAttribute('aria-label')).toContain(revision);
+    }
+  },
+};
+
 export const OlderIssues: Story = {
   name: 'Find a purchase in a monthly series',
   render: () => (

@@ -31,7 +31,7 @@ both `repeated` and `delta`. Never infer a missing sample size, count these clai
 independent samples or pool them into a weighted score.
 
 With explicit authorization for the destination and visibility, use `benchmark_publish` with
-a fresh UUID `key`. Set `change.kind` to `report`. Supply the benchmark `subjectId`, `visibility`,
+`publishConfirmed: true` and a fresh UUID `key`. Set `change.kind` to `report`. Supply the benchmark `subjectId`, `visibility`,
 `method`, `metric`, `unit` and one to eight `results`. Each result needs a distinct `releaseId`,
 a numeric `score` and, when disclosed, a positive `samples` count. Use the publication's original
 unit. Include `lowerIsBetter` and `conditions` when known. Cite the original table using `citation`,
@@ -39,7 +39,7 @@ an HTTPS `source` or both. Omitting both declares the contributor's own result.
 
 Keep different methods or conditions in separate reports. No task, answer, provider or permission
 to run a model is involved. After an uncertain response reuse the same key and identical change.
-Read the returned ID with `view: "reports"` to confirm the result. Use the website for withdrawal.
+Read the returned ID with `view: "reports"` to confirm the result.
 
 ## Work with task-based versions
 
@@ -54,10 +54,17 @@ Read the returned ID with `view: "reports"` to confirm the result. Use the websi
    content-only run action. External predictions must be a JSON array of five probabilities,
    ordered from one to five stars, with a sum of one.
 4. With explicit authorization for the precise contribution, use `benchmark_publish` with a fresh
-   UUID `key` and a reviewed `change`. Publish the task set, submit one answer, or submit a pair
+   UUID `key`, `publishConfirmed: true` and a reviewed `change`. For task publication also confirm
+   the right to use the inputs with `change.permissionConfirmed`. Publish the task set, submit one answer, or submit a pair
    for human evaluation. Supply a stable HTTPS citation for externally reported observations.
    A link alone does not establish verification. After an uncertain response keep the same key
    and identical change. Read the returned version ID to verify the contribution.
 
 Only a person should cast a reader rating or preference. A publishing grant does not authorize
-provider spending. Use the website for cost-bearing runs, voting and withdrawal.
+provider spending. Keep cost-bearing runs and voting outside these tools.
+
+For an explicitly authorized withdrawal, the owner can use the website or a trusted client of
+`benchmark.change`. Inspect the installed contract. Use `withdrawReport` for a report,
+`retract` for one entry in a version or `withdraw` for the entire version, including its runs
+and responses. Confirm the exact IDs and consequences first. `benchmark_publish` cannot perform
+these actions. A withdrawal cannot recall data already sent to a provider.

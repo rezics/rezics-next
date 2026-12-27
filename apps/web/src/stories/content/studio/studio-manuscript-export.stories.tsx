@@ -77,7 +77,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A private original Book with 21 chapters. Open The Last Ferry and export the draft. The first chapter has a newer save and a French version. Choose chapters 1–1 and fr for the translated copy. Chapter 2 has no French version.',
+          'A private original Book with 21 chapters. Resume the draft, return to Chapter drafts and export The Last Ferry. Compare the two night watches. Chapter 13 is unfinished. Exclude it and check the transition from 12 to 14 in the file. The first chapter has a newer save and a French version. Choose chapters 1–1 and fr for the translated copy. Chapter 2 has no French version.',
       },
     },
   },
@@ -88,6 +88,13 @@ type Story = StoryObj<typeof meta>;
 export const PrivateBook: Story = {
   name: 'From Studio to a private copy',
   render: () => <PageStory path="/studio" {...manuscriptPreview} prepareFixture={start} />,
+};
+
+const openingOnly = prepareManuscript('saved');
+
+export const OpeningOnly: Story = {
+  name: 'Opening with no placed chapters',
+  render: () => <PageStory path={bookPath} {...manuscriptPreview} prepareFixture={openingOnly} />,
 };
 
 export const Interrupted: Story = {

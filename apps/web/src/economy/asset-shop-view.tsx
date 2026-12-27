@@ -17,7 +17,7 @@ import {
 } from './asset-shop';
 import { assetAmount } from './amount';
 import { ShopOffers } from './asset-shop-offers';
-import { ShopReceipt } from './asset-shop-orders';
+import { MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
 import { ShopSubscriptions } from './asset-shop-subscriptions';
 import { EconomyLink, EconomyNotice, EconomySection } from './frame';
@@ -164,7 +164,9 @@ export function AssetShop({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [orders, setOrders] = useState<string[]>([]);
+  const [purchaseQuery, setPurchaseQuery] = useState('');
   const [opening, setOpening] = useState<string>();
+  const purchasesTab = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
@@ -198,6 +200,8 @@ export function AssetShop({
   }, [view, refetch]);
   function navigate(next: View, cursor: string | null = null) {
     setOpening(undefined);
+    if (next === 'purchases' && view === 'purchases') purchasesTab.current?.focus();
+    else setPurchaseQuery('');
     setView(next);
     setBefore(cursor);
     setQuote(null);
@@ -315,6 +319,8 @@ export function AssetShop({
   const page = !isError && data?.kind === 'page' ? data.page : null;
   const history = view === 'sales' || view === 'purchases';
   const receiptIds = page?.orders.map((order) => order.orderId) ?? [];
+  const visibleOrders =
+    page && view === 'purchases' ? matchingPurchases(page.orders, purchaseQuery, receiptIds) : (page?.orders ?? []);
   return (
     <EconomySection id="wallet-shop" title={m.economy_shop_title()}>
       <div className="flex flex-wrap gap-2">
@@ -333,6 +339,7 @@ export function AssetShop({
               className="ui-control-sm"
               size="sm"
               key={key}
+              ref={key === 'purchases' ? purchasesTab : null}
               aria-pressed={key === view}
               variant={key === view ? 'default' : 'outline'}
               disabled={busy}
@@ -412,9 +419,12 @@ export function AssetShop({
             <div inert={busy} className="space-y-3">
               {history ? (
                 <>
-                  {page.orders.length ? (
+                  {!selling && (page.orders.length > 1 || purchaseQuery || before || page.next) && (
+                    <PurchaseFilter value={purchaseQuery} change={setPurchaseQuery} />
+                  )}
+                  {visibleOrders.length ? (
                     <ul className="divide-y">
-                      {page.orders.map((order) => (
+                      {visibleOrders.map((order) => (
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
@@ -431,7 +441,9 @@ export function AssetShop({
                       ))}
                     </ul>
                   ) : (
-                    <p>{m.economy_no_orders()}</p>
+                    <p role="status">
+                      {!selling && purchaseQuery.trim() ? m.economy_shop_no_match() : m.economy_no_orders()}
+                    </p>
                   )}
                   <div className="flex flex-wrap gap-2">
                     {before && (
@@ -455,6 +467,9 @@ export function AssetShop({
                 <ShopOffers
                   key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
                   page={page}
+                  orderHistory={(offer) => (
+                    <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                  )}
                   shopSubject={selling ? undefined : shopSubject}
                   locale={locale}
                   seller={selling}

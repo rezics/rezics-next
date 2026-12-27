@@ -10,6 +10,7 @@ import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } fr
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
+import { MemoWeekReview } from './memo-week-review';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -418,7 +419,7 @@ export function MemoWorkspace({
     <>
       <header
         ref={workspaceHeader}
-        className="flex scroll-mt-20 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2"
+        className="flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:scroll-mt-20"
       >
         <ProductHeading product="notes" />
         <div className="ms-auto flex flex-wrap items-center gap-x-2">
@@ -824,6 +825,26 @@ export function MemoWorkspace({
           >
             <MemoRows
               initial={place[list]}
+              reviewWeek={
+                operations.can('read') && operations.can('create')
+                  ? (date) => (
+                      <MemoWeekReview
+                        date={date}
+                        locale={locale}
+                        operations={operations}
+                        busy={blocked || dirty}
+                        editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
+                        onDraft={(value) => {
+                          if (pending.current || dirty || locked.current || blocked || !operations.current())
+                            return false;
+                          reset(value);
+                          focusEditor();
+                          return true;
+                        }}
+                      />
+                    )
+                  : undefined
+              }
               writeToday={operations.can('create') && !blocked ? (head ? startMemo : focusEditor) : undefined}
               remember={(position) => {
                 place[list] = position;

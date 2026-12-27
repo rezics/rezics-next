@@ -1,19 +1,23 @@
+import { desktopPaths } from '../../../packages/operations/src/entries.ts';
 import { isSubjectLocale, isTrustedNavigation, launchLinkFromArguments, type LaunchRoute } from './protocol';
 
-const directory = { key: 'products', label: 'All &Products', path: '/products' } as const;
+function destination<Key extends keyof typeof desktopPaths>(key: Key, label: string) {
+  return { key, label, path: desktopPaths[key] } as const;
+}
 
-// Match Web's productPaths in chooser order. Desktop keys and Windows access keys
-// belong to the native menu and stay stable when a product gets a new name.
+const directory = destination('products', 'All &Products');
+
+// Native order and access keys belong to this menu.
 export const workspaces = [
-  { key: 'knowledge', label: 'Notes (&Knowledge)', path: '/knowledge' },
-  { key: 'studio', label: '&Studio', path: '/studio' },
-  { key: 'conversations', label: 'Dialogue (&Conversations)', path: '/studio/conversations' },
-  { key: 'research', label: 'R&esearch', path: '/knowledge/research' },
-  { key: 'compare', label: 'Co&mpare', path: '/catalogue/compare' },
-  { key: 'cite', label: 'C&ite', path: '/cite' },
-  { key: 'lists', label: '&Lists', path: '/collections' },
-  { key: 'rank', label: 'Rank (&Boards)', path: '/rank' },
-  { key: 'worlds', label: '&Worlds', path: '/atlases' },
+  destination('knowledge', 'Notes (&Knowledge)'),
+  destination('studio', '&Studio'),
+  destination('conversations', 'Dialogue (&Conversations)'),
+  destination('research', 'R&esearch'),
+  destination('compare', 'Co&mpare'),
+  destination('cite', 'C&ite'),
+  destination('lists', '&Lists'),
+  destination('rank', 'Rank (&Boards)'),
+  destination('worlds', '&Worlds'),
 ] as const;
 
 export type WorkspaceKey = (typeof workspaces)[number]['key'];
@@ -47,16 +51,16 @@ export function workspaceName(workspace: Destination) {
 }
 
 // Windows forwards Chromium switches even on an ordinary second launch.
-export function ordinaryWindowsLaunch(args: readonly string[], appPath?: string) {
+export function ordinaryLaunch(args: readonly string[], appPath?: string) {
   return args.slice(1).every((arg) => (arg.startsWith('--') && arg !== '--') || arg === appPath);
 }
 
-// A shortcut has one positional argument after -- and never carries a Web address.
-export function windowsLaunch(args: readonly string[], webOrigin: string, appPath?: string): DesktopLaunch | undefined {
+// A workspace launch has one positional argument after -- and never carries a Web address.
+export function desktopLaunch(args: readonly string[], webOrigin: string, appPath?: string): DesktopLaunch | undefined {
   if (!args.some((arg) => arg.startsWith('workspace='))) return launchLinkFromArguments(args, webOrigin);
   const separator = args.indexOf('--');
   if (separator < 1 || separator !== args.length - 2) return;
-  if (!ordinaryWindowsLaunch(args.slice(0, separator), appPath)) return;
+  if (!ordinaryLaunch(args.slice(0, separator), appPath)) return;
   const match = /^workspace=([a-z]+)(?:\.([a-zA-Z-]+))?$/u.exec(args[separator + 1]!);
   if (!match) return;
   const [, key, locale] = match;

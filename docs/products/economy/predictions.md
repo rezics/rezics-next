@@ -15,7 +15,10 @@ stakes. Check your own position before retrying an interrupted submission.
 
 After the challenge period, missing or conflicting evidence can void the result.
 The decision can appear before settlement. Open the decision date to copy its
-reference or expand the digest for a source observation to compare it in full.
+reference. **Source observations** shows each recorded outcome and time in the
+market time zone. If the source, time and outcome repeat, a short observation ID
+distinguishes the entries. Expand the digest to inspect the full ID and digest.
+Closing it keeps you at that observation.
 
 Under **Your position**, compare the stake returned and any payout with the original terms.
 With [Wallet](wallet.md) access, follow the allocation, settlement or payout link to

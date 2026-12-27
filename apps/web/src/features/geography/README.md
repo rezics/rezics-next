@@ -44,6 +44,9 @@ exact administrative area. The hosted Android WebView uses its system location p
 Electron uses the same map-center and text queries under its current location policy.
 
 Location source links use the current place record whose geometry version matches the selected placement.
+The [place importer](../../../../../services/importer/src/on-demand/wikidata-place.ts) pins the item revision.
+Link to that revision and keep a separate boundary citation with its dataset record. A missing match means
+there is no source to show for this version. A failed read offers retry. An access denial retires the visit.
 Candidate review has its own management grant. It reads an exact proposal receipt and displays the source,
 recorded names/address, offered points and parent claims. Adoption pins the expected current version and keeps
 the same idempotency key and selections for an explicit retry when the result is unavailable.
@@ -53,10 +56,29 @@ basemap, and hosted desktop/mobile shell verification require separate installed
 
 ## Finding a place and returning
 
-The [December 12 reference review](../../../../../ref/web/reference-structure.md#outside-references) found
-GitHub Discussions kept the selected category beside its results and Reddit separated review from public activity.
-Geography keeps a selected pin and its evidence together. The map and current page share a desktop row. On a
-phone the map leaves room for the list, and keyboard users can skip straight to results. A pin focuses its row.
+The [OpenStreetMap browsing guide](https://wiki.openstreetmap.org/wiki/Browsing#Browsing_node/way/relation)
+distinguishes object links from history and individual versions. Its
+[search controller](https://github.com/openstreetmap/openstreetmap-website/blob/bec6dd7e8ff0e0be13e4ee7cda5f220289602c08/app/assets/javascripts/index_modules/search.js)
+routes a marker through its result link and pans to the first result from the first provider. The
+[feature query](https://github.com/openstreetmap/openstreetmap-website/blob/bec6dd7e8ff0e0be13e4ee7cda5f220289602c08/app/assets/javascripts/index_modules/query.js)
+requests nearby and enclosing objects separately and links each by type and ID.
+
+In Geography, keep one selection for a marker and its row. A first match is a poor default for namesakes.
+Frame the page and let the reader choose. Show the selected address and sources before the list of recorded
+areas. Use the admitted relation summaries to distinguish equal names and keep each reference with its action.
+Keep the chosen abbreviation in the area heading while resolving the name again.
+These are catalogue relationships. Inferring them from overlapping polygons would change the claim.
+
+**Open subject map** binds the Subject and selected location version, retaining any Zone. Nearby opens the
+Subject alone to keep its selection local. The first selection beyond page one can disappear when a shared
+map omits its cursor. On later pages with a selection,
+**Copy location link** uses that same Subject map address. Back keeps the original filters, camera and
+continuation. Neither operation replays earlier pages. On return, a moved place may be listed again, but the
+new version needs an explicit selection. The page and selected detail use the existing reads, with no lookup
+per namesake. Compare only the current result page and the selected Subject's preview of up to 20 relations.
+
+The map and current page share a desktop row. On a phone the map leaves room for the list. Keyboard users
+can skip straight to results. A pin focuses its row.
 On return, focus and reveal the exact selected placement once the current page admits it. Leave focus alone
 when the reader has already interacted or the selected version no longer appears.
 Draw point names from that same page as soon as the style is ready, independently of tile and font downloads.

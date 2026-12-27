@@ -1,6 +1,7 @@
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { writeIcon } from '@rezics/brand-tools';
+import { readMark, writeIcon } from '@rezics/brand-tools';
+import { nativePageStyles, readPageFont } from '@rezics/brand-tools/native-page';
 import { windowIcon } from '../src/identity';
 
 const desktopRoot = resolve(import.meta.dirname, '..');
@@ -23,8 +24,18 @@ await Promise.all([
   bundle('shell.ts', 'shell.js', 'browser', 'esm'),
   buildOfflineReader(),
   writeIcon('rezics', resolve(output, windowIcon), 512),
-  copyFile(resolve(desktopRoot, 'src/shell.html'), resolve(output, 'shell.html')),
-  copyFile(resolve(desktopRoot, 'src/shell.css'), resolve(output, 'shell.css')),
+  Bun.write(
+    resolve(output, 'shell.html'),
+    (await readFile(resolve(desktopRoot, 'src/shell.html'), 'utf8')).replace(
+      '{{REZICS_MARK}}',
+      readMark('rezics').toString(),
+    ),
+  ),
+  Bun.write(
+    resolve(output, 'shell.css'),
+    nativePageStyles('file') + (await readFile(resolve(desktopRoot, 'src/shell.css'), 'utf8')),
+  ),
+  Bun.write(resolve(output, 'manrope.woff2'), readPageFont()),
   ...(origins ? [Bun.write(resolve(output, 'origins.json'), JSON.stringify(origins))] : []),
 ]);
 

@@ -34,6 +34,23 @@ under **More**, choose **Ask about this tab** and check the displayed address be
 Check that a draft survives switching between a dialog and a bottom sheet. Review the shared header
 in Web with and without a compact Zone header when changing its slots.
 
+## Compact workspace controls
+
+When two tabs share a title, the address can be the only way to choose one. Below 34rem,
+put **Last active** or **Sleeping** under the address. Keeping the desktop status column
+at 320 CSS pixels can leave just 109 pixels for both title and address. Keep the pin and
+menu separate so choosing a tab never requires opening its menu.
+
+[Base UI Button](https://base-ui.com/react/components/button#usage-guidelines) supplies command
+semantics and keyboard interaction. [shadcn Button](https://ui.shadcn.com/docs/components/base/button)
+offers compact text and icon sizes. Pair those sizes with the [shared target classes](../../packages/ui/README.md#control-sizes)
+through search, selection, paging and review. This keeps the desktop density and reserves space
+for each touch action without extending it over a neighbor.
+
+At the first and last page of the tab picker, disabling the button that just moved the page
+can send keyboard focus to the document. Follow [Local Editor](../local-editor/src/passage-navigation.tsx)
+and keep the disabled button focusable. Repeating Enter should leave both the range and selection intact.
+
 ## Saving a research layout
 
 [Save open tabs for later](../../docs/products/applications/browser.md#save-open-tabs-for-later)

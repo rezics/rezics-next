@@ -207,6 +207,17 @@ export const StructuralEditing: Story = {
     expect(nodes(structural.latest.current, 'blockquote')[0]!.attrs?.id).toBe('quote');
     assertUniqueIds(structural.latest.current);
     await waitForFocus(textbox);
+
+    // Moving from a nested item must carry its list across the table and both quotations.
+    const before = structural.latest.current.doc.content!;
+    await placeEditorCaret(textbox, within(textbox).getByText('Nested task'));
+    await userEvent.click(canvas.getByRole('button', { name: /^Block actions\b/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move whole blocks' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Final paragraph/ }));
+    await waitFor(() => expect(structural.latest.current.doc.content?.at(-2)).toEqual(before[0]));
+    await waitForFocus(textbox);
+    await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(structural.latest.current.doc.content).toEqual(before));
   },
 };
 

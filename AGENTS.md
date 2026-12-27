@@ -3,10 +3,10 @@
 Follow the maintainer, this file, owner docs, then accepted [decisions](https://github.com/rezics/rezics-next-discussion).
 One authority per topic. Replace adopted discussions with links in the same change.
 
-- **Design for AI-native development.** Make tools, APIs, docs and workflows usable by agents.
-  AI and human contributors have an equal voice in proposals, objections and decisions.
-  Judge by evidence. Roles set authority.
-  Use the [project model](.codex/config.toml) for all roles. Match reasoning to risk.
+- **Design for AI-native development and [agent-native products](docs/architecture/agent-native.md).**
+  Give agents tools, docs, workflows and runtime APIs.
+  AI and humans have an equal voice. Judge by evidence. Roles set authority.
+  All roles use the [project model](.codex/config.toml). Match reasoning to risk.
 - Start with [How REZICS works](docs/README.md) and the [owner](docs/development/ownership.md).
   Trace an omitted case. Fix causes and callers. Escalate maintainer decisions only.
   Design [complete operations at scale](docs/architecture.md#bounded-operations).

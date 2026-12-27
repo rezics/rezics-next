@@ -6,7 +6,8 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { AuthButton as Button } from './button';
+import { AuthButton as Button, authLinkClass } from './button';
+import { AuthActions, AuthHelp } from './auth-task-view';
 import { AuthPage } from './frame';
 import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
@@ -38,6 +39,15 @@ import {
   type AutomatedAttempt,
   type AutomatedCreationPage,
 } from './automated-account-create';
+
+function CreationExits() {
+  return (
+    <AuthHelp aria-label={m.auth_route_failure_safe_navigation()}>
+      <a href="/security">{m.auth_security_heading()}</a>
+      <a href="/">{m.auth_home_heading()}</a>
+    </AuthHelp>
+  );
+}
 
 function notice(kind: string): string {
   if (kind === 'step-up') return m.auth_automated_step_up();
@@ -562,10 +572,7 @@ export function AutomatedAccountCreatePage({
             focusRequest={historyFocusRequest}
             onDismiss={dismissHistory}
           />
-          <div className="flex flex-wrap gap-4 underline underline-offset-4">
-            <a href="/security">{m.auth_security_heading()}</a>
-            <a href="/">{m.auth_home_heading()}</a>
-          </div>
+          <CreationExits />
         </div>
       ) : (
         <div className="mt-6 space-y-5" aria-busy={busy}>
@@ -588,22 +595,25 @@ export function AutomatedAccountCreatePage({
           {!ready ? (
             <div className="space-y-3">
               {!status ? <p role="status">{m.auth_inventory_loading()}</p> : null}
-              {status === 'signed-out' ? <a href="/login">{m.auth_security_sign_in()}</a> : null}
               {status ? (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setRetired(false);
-                    setReload((value) => value + 1);
-                  }}
-                >
-                  {m.auth_account_delete_retry()}
-                </Button>
+                <AuthActions>
+                  {status === 'signed-out' ? (
+                    <a className={authLinkClass('outline')} href="/login">
+                      {m.auth_security_sign_in()}
+                    </a>
+                  ) : null}
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setRetired(false);
+                      setReload((value) => value + 1);
+                    }}
+                  >
+                    {m.auth_account_delete_retry()}
+                  </Button>
+                </AuthActions>
               ) : null}
-              <div className="flex flex-wrap gap-4 underline underline-offset-4">
-                <a href="/security">{m.auth_security_heading()}</a>
-                <a href="/">{m.auth_home_heading()}</a>
-              </div>
+              <CreationExits />
             </div>
           ) : created ? (
             <div role="status" className="space-y-3">
@@ -628,10 +638,7 @@ export function AutomatedAccountCreatePage({
               {selection && (
                 <PublisherKeys subjectId={created} operatorId={selection.operatorId} accountId={selection.accountId} />
               )}
-              <div className="flex flex-wrap gap-4 underline underline-offset-4">
-                <a href="/security">{m.auth_security_heading()}</a>
-                <a href="/">{m.auth_home_heading()}</a>
-              </div>
+              <CreationExits />
             </div>
           ) : !selection ? (
             <form noValidate onSubmit={(event) => void review(event)} className="space-y-4">

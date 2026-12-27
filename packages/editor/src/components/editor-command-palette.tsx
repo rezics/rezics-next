@@ -12,7 +12,7 @@ import {
 } from '@rezics/ui/shadcn/command';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { useLayoutEffect, useRef } from 'react';
-import { observeCommandActiveDescendants } from './editor-command-aria.ts';
+import { focusCommandSearch, observeCommandActiveDescendants } from './editor-command-aria.ts';
 
 const shortcutKeyLabels: Record<string, string> = {
   Ctrl: 'Ctrl',
@@ -59,6 +59,7 @@ export function EditorCommandPalette({
   finalFocus: () => HTMLElement | false;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const deferred = useRef<EditorProductCommand | null>(null);
   useLayoutEffect(() => (root.current ? observeCommandActiveDescendants(root.current) : undefined), [open]);
   return (
@@ -72,14 +73,14 @@ export function EditorCommandPalette({
       closeLabel={labels.close}
       finalFocus={() => (deferred.current ? false : finalFocus())}
       onOpenChangeComplete={(next) => {
-        if (next) return;
+        if (next) return focusCommandSearch(input.current);
         const command = deferred.current;
         deferred.current = null;
         if (command && isCurrent()) command.run();
       }}
     >
       <Command ref={root} className="min-w-0" label={labels.commandSearch}>
-        <CommandInput aria-label={labels.commandSearch} placeholder={labels.commandSearch} />
+        <CommandInput ref={input} aria-label={labels.commandSearch} placeholder={labels.commandSearch} />
         <CommandList className="min-w-0">
           <CommandEmpty asChild className="min-w-0 break-words px-3">
             <div role="option" aria-disabled="true">

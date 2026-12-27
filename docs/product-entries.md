@@ -111,64 +111,89 @@ a preview and a working direct URL cannot change these conditions.
 
 ## Portfolio decisions
 
-The nine workspaces above and these three shared capabilities account for twelve of the
-forty directions. The remaining twenty-eight have a home or a specific reason to wait.
+Keep forty reasons to visit, each with one owner. A writer can use a public notebook,
+a scheduled reading list and an author feed for the same book. Reordering the notebook
+must leave the list and every reader's saved place alone.
 
-### Extend the existing product
+Start at [Products](../apps/web/src/routes/products.tsx) for the nine workspaces, or
+jump to **Reading**, **Community** or **Topic guides**. The directory links to existing
+destinations. It never reads a visitor's shelves, drafts or subscription choices to
+assemble that menu. [How to evaluate a visit](research/index/product-visits.md) covers
+the other clients and shared products.
 
-| Direction | Owner | Decisive observation |
+Each row is a product decision. The linked owner sets the exact behavior, prerequisites
+and availability. A working example gives no estimate of catalogue coverage, demand or
+release readiness.
+
+### Keep and reuse personal knowledge
+
+| Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| Memo | Fast capture inside [Knowledge](knowledge-workspaces.md) | Save without filing, find an older thought beyond the first search window and turn selected writing into a private note |
-| Clip | The [Connect extension](products/applications/connect.md) | Reopen an ordered set of passages, review the exact text for transfer and leave personal annotations out unless deliberately selected |
-| Books | A themed [Zone](zones.md) and core Subjects | A guest can return from an edition to the exact list. A games editor and a character encyclopedia can reuse the same page structure |
+| [Topic notes](research/reading-and-writing/references.md) | Check which saved arguments cite an earlier draft. Read one source and return to the current edit | A link leaves the page in its original notebook |
+| [Quick capture](products/personal/knowledge.md) | Save an untitled memo. Before importing an older notebook, check an apparent match against its full text | Downloading a guest draft and saving to an account have different lifetimes |
+| [Journal](../apps/web/src/knowledge/writing.md) | Jump to a day with entries. Choose memos from the seven days ending there and edit a private weekly note | Only saving the new entry gives it a date. Editing the original preserves its day |
+| [Web clipping](products/applications/connect.md) | Check the selected words and address, then save the passage to the extension | A citation alone contains no reading copy |
+| [Highlight review](../apps/web/src/library/continue/study.md) | Compare two account bookmarks from different editions and open either passage in its own chapter | A missing or changed source needs review before credit |
+| [Read later](../apps/browser-extension/README.md#read-later) | Resume a saved article, mark two passages and take selected highlights away with or without personal notes | The queue and position live in the browser profile. A transferred copy has its own lifetime |
+| [Research](../apps/web/src/knowledge/public-reading.md) | Write separate interpretations of two passages and choose which public sources to share | A matching block ID can contain different words. A private interpretation stays out of a shared link |
+| [Conversation archive](conversations.md) | Identify a prompt and compare sibling replies across windows, then return to one exact turn | Sharing uses a reviewed publication. Authoring branches stay in the draft |
+| [Study cards](../apps/web/src/library/continue/study.md) | Recall, reveal and grade a due question. Replace an unavailable source or undo a mistaken grade | Scheduling belongs to this reader in this browser. Removing a card leaves its bookmark |
+| [Team knowledge](knowledge/access.md) | Review a contributor's direct role and Realm roles before removing a grant | Removing a direct grant cannot end group access, transfer ownership or recall exported copies |
 
-Keep [Desktop](products/applications/desktop.md) shortcuts, offline
-[Browser](products/applications/browser.md) notes and [Local Editor](products/applications/local-editor.md)
-files in their respective clients. A companion can start the same job through a native menu
-or offline file. The user chooses when to transfer material to the website.
+### Find, read and discuss a work
 
-### Keep the action where the person already is
-
-| Direction | Existing home | When to reconsider |
+| Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| Journal | Dates in Notes | People repeatedly plan and review a week independently of individual notes |
-| Highlight review | A saved passage and its source | Scheduled review drives repeat use across unrelated works |
-| Personal shelves | [Library](products/personal/library.md) | Managing individual physical copies and loans becomes a separate routine |
-| Continue reading | Reader, progress and updates | Readers need a queue that spans independent providers |
-| Questions | The relevant entry and discussion | Moderators maintain a reusable answer collection across works |
-| Corrections | [Wiki](products/knowledge/wiki.md) and source evidence | Contributors need a cross-topic review queue with its own staffing |
-| Interactive books | Studio and [Reader](products/applications/reader.md) | Authors and players return for independent playtesting or discovery |
-| Author pages | Existing profile and published work | Maintainers need several curated pages, in which case try a Zone |
-| Forums | [Realm](products/community/realms.md) membership and discussion | A community needs an editorial front page, which a Zone can supply |
-| Updates | [Feeds](products/personal/feeds.md) and follows | People maintain subscriptions across external providers as a separate task |
+| [Books](book-discovery.md) | Choose a printing from a mixed Zone list and follow the edition to its published chapters. Return to the same occurrence | Each record still opens on its Subject. The theme grants no source access |
+| [Edition comparison](products/knowledge/analytics.md) | Require a particular translator and binding, swap editions and reopen the pair with the same criteria | Absence of a public value leaves the question open |
+| [Citations](products/knowledge/cite.md) | Check an edition against the book in hand. Complete a missing byline once for two page citations and take the bibliography away | A local credit or locator stays with this project. It adds no fact to a Subject |
+| [Personal shelves](library/loans.md) | Find two copies of one printing, return one and reopen its receipt | The other copy keeps its own due date |
+| [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | Resume the stored passage or reread the chapter from the start. Inspect an updated chapter before following it | A fresh start keeps the previous checkpoint available |
+| [Reading guides](products/personal/collections.md) | Follow the second occurrence of a work, open it, then return after the curator moves it | The occurrence owns its note. A reader's copy can diverge |
+| [Ranking](products/community/boards.md) | Compare a selected entry against peers, inspect its proposed neighbours and apply one undoable move | Moving a copy preserves the original order |
+| [Reading clubs](library/collections.md) | Set a stopping point and date on a list entry, then let readers reveal its prompt when ready | Concealment is a reading aid. The note has the list's audience. No shared attendance record is implied |
+| [Questions](research/communities/accepted-answers.md) | Find the discussion in its publication place, identify the proposed answer and follow its evidence | The place determines who may accept an answer. Selection alone cannot change a fact |
+| [Corrections](products/knowledge/wiki.md) | Open the precise claim and review the source for a proposed change to that edition | A reviewer still decides whether the evidence supports the change |
 
-### Prepare evidence before expanding
+### Write, publish and follow
 
-| Direction | Smallest useful example | What must be true first |
+| Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| Read later | Reopen the exact saved passage on a second device | Retention, permissions and source changes are understandable |
-| Study cards | Review a card and correct its source | A real schedule, editing and progress justify another daily habit |
-| Reading clubs | A chapter-by-chapter group discussion | Organizers reuse a schedule and can manage spoilers and membership |
-| Public notebooks | A writer selects a small series of analyses | Withdrawal, ordering and private ancestry remain clear across selections |
-| Guide sites | One club authors and maintains a guide in a Zone | Another club can reuse its structure, verify guest visibility and withdraw it. Defer a separate Sites brand |
-| Databases and boards | Two views of the same private records | Stable row identity, typed fields, edits and permissions work in both |
-| Anime and manga | Where to continue after a season | An editor can maintain two reading routes through reordered or missing material |
-| Film journals | A log tied to the cut actually watched | Contributors can distinguish versions and the owner controls the log |
-| Soundtrack lookup | One scene and the exact recording | A second editor can verify the cut, time and credit |
-| Music collections | Track, recording, release and owned copy | Matching these units survives reissues |
-| Games | Follow one release across platforms | Compatible edition and platform data are maintained |
-| Software alternatives | Compare options for one job | A named editor can reproduce the feature and version comparison |
-| Visual novels | Identify a language patch and its edition | Platform, translation, compatibility and spoiler boundaries are clear |
-| Papers | Trace a conclusion through a paper and a correction | Version and citation coverage support a reproducible trail |
+| [Long-form writing](../apps/web/src/studio/manuscript-contract.md) | Find a phrase in a later saved chapter, then prepare a private reading copy that skips a chapter in between | Saved text and unsaved changes have distinct lifetimes. Publication needs its own review |
+| [Branching stories](../apps/web/src/narrata/README.md) | Try a different answer, compare paths and restore one ending | A trial leaves both the manuscript and reader progress alone |
+| [Worlds](../apps/web/src/atlas/reader.md) | Follow one place across drawings at a chosen time, select an event and go back | A shared location can have several pins. Only events disclosed for that visit belong in its history |
+| [Public notebooks](knowledge/public-notebooks.md) | Share two to four publications in order. Open the second as a guest and cite the correction alone | The link holds the order. It cannot publish a private parent, follow later edits or undo a withdrawal |
+| [Guide sites](zones/configuration.md#check-a-whole-guide) | Check guest access across saved Zone pages before sending one heading to a reader | Checking one page cannot establish the visibility of the rest. The site owns its audience |
+| [Author letters](feeds.md#author-updates) | Preview a writer by handle, subscribe to original discussion openings and mark one as the last read | A private in-app subscription creates no email list, sending job, follow or alert |
+| [Author pages](../apps/web/src/accounts/public-profile/README.md) | Find earlier published work by a specific account, open a matching comment and return to the results | A work credit cannot establish who wrote a post |
+| [Tables and boards](knowledge/research-table.md) | Add an evidence field, group the board by it and save that view. Reopen the file and inspect the same row in the table | A local file holds 200 records, four custom fields and eight named views. It has no account sync or team editing |
+| [Forums](research/communities/forum-replacement.md) | Find a thread by place and classification, read the replies and return to the relevant list | A Realm governs membership and discussion. A guide page can introduce the group |
+| [Feeds](products/personal/feeds.md) | Keep a search, compare channels and revisit the saved opening for one writer without disturbing another | A reading marker makes no claim about unseen posts or messages |
 
-### Hold the separate offer
+### Follow the evidence across media
 
-| Direction | Why wait | Evidence that would change the decision |
+| Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| Team wiki replacement | Page editing covers only part of the work | A group can delegate, remove access, audit changes, transfer ownership and leave with its records |
-| Newsletters | A publication link solves distribution for the first experiment | Writers repeatedly need subscriber consent, scheduling, delivery and unsubscribe handling |
-| Public model reports | Archive value and comparable evaluation are separate questions | The [benchmark owners](benchmarks.md) admit comparable methods, targets and evidence for public use |
-| Recipe sites | A catalogue entry alone cannot support reliable substitutions | A maintainer can explain ingredients, measures, provenance and regional variants |
+| [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | Choose catch-up chapters in reading order and the exact volume and chapter to continue with | A reader's plan supplies no evidence of which episodes cover a chapter. Titles stay hidden until requested |
+| [Film journal](library/consumption-diary.md) | Compare completed viewings of the same film, check which cut each used and correct a date | A same-name remake is a different work. A page cannot establish a lifetime viewing count |
+| [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | Follow a scene and time to a recording, then return to that cue | A title without a recording credit leaves the performance unresolved |
+| [Record collections](research/index/recordings-and-copies.md) | Locate the intended track even if another has the same title, then check copies of that release | A recording can recur on one release. Ownership refers to a particular copy |
+| [Games](catalogue/games.md) | Keep the platform selected, inspect the release and review its packages | The release's languages and the contents of a separate pack answer different questions |
+| [Software alternatives](../apps/web/src/features/catalogue/README.md) | Compare two candidate releases on licence, version and distribution requirements. Follow one value to its evidence | Release facts belong to the selected version. A match cannot establish that an unrecorded feature works |
+| [Model reports](research/index/model-reports.md) | Open a score for an exact release and inspect disagreements in method, metric, unit, direction and conditions | A reported observation cannot establish a comparable result on its own. Public access follows the benchmark owner |
+| [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Look for a separate language pack, check the required release and return to the chosen title | A patch listing certifies neither compatibility nor translation quality |
+| [Paper trails](products/personal/knowledge.md) | Follow a cited passage to the revision actually used. Review another version and choose the replacement passage deliberately | A new version alone cannot establish a correction or retraction. External paper discovery needs independent coverage |
+| [Recipes](catalogue/recipes.md#cook-a-different-number-of-servings) | Change the serving count, check the original measures and tick ingredients while cooking | The checklist belongs to the visit. Scaling a recorded quantity makes no substitution or safety judgment |
+
+### Choose a client
+
+Use [Desktop](products/applications/desktop.md) shortcuts for a recurring workspace,
+[Browser](products/applications/browser.md) for a saved research layout and
+[Local Editor](products/applications/local-editor.md) for a Markdown file on disk.
+[Mobile](products/applications/mobile.md) can retry the chosen chapter when a hosted
+page fails. [Launcher](products/applications/launcher.md) identifies one installation
+and [Overlay](products/applications/overlay.md) helps someone return to the game.
+Each host owns the state needed for that return.
 
 ## Roll out addresses separately
 

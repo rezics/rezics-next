@@ -43,6 +43,20 @@ copy and choose **Save**. It gets today's date and its own history. The original
 keeps its tags, pin and Subject links. Editing the original directly keeps it
 on its old day. Browsing days alone never creates a memo.
 
+## Write a weekly note
+
+Choose the last day in **Journal**, then **Review week**. This includes that
+day and the six days before it. Search or move to another page to find up to
+ten memos. Open **Selected memos and dates** to check them or remove one.
+
+**Preview draft** shows the plain text with the oldest entry first. If a
+memo changed, review its latest version or remove it. **Edit selection**
+takes you back to the same choices. Closing the review clears them.
+
+Finish any open draft before choosing **Open in editor**. Write your
+reflection and **Save** it as a new private memo. The originals stay in
+place. Their tags, pins and links stay with them.
+
 ## Find a thought again
 
 Choose **Pin** for work in progress, or open **Tags** and press Enter after
@@ -140,9 +154,15 @@ another unshared notebook. Anyone granted access later can read the saved note.
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
 note. Add up to four public documents or passages. For example, check an edition’s
-translator credit against a later correction. Choose **Recheck and review** to verify
-each publication again. The link includes only the selected public references.
-Readers check availability again when they open it.
+translator credit against a later correction. Choose **Check versions and review**.
+If another version is current, compare the text at the same passage. **Add current passage**
+keeps both versions. If the passage has disappeared, choose **Add whole version** and find
+the relevant passage yourself. Follow a title to read the exact selection in context.
+
+For a paper with a separate correction or retraction notice, add the notice as another
+source. An unavailable paper alone cannot tell you why it disappeared. The comparison
+link includes only the selected public references. Readers check availability again
+when they open it.
 
 To keep your interpretation, sign in, state your claim and mark each source
 **Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the

@@ -33,6 +33,14 @@ function owner(path: string) {
 export const Resource: Story = { render: () => owner('/my/paths?family=plugin&targetId=aurora.components') };
 export const Namespaces: Story = { render: () => owner('/my/paths') };
 export const Names: Story = { render: () => owner('/my/paths?namespaceId=' + studioNamespace) };
+// Synthetic names with the same destination, both through Root and through a local alias.
+export const DestinationNames: Story = {
+  render: () => owner('/my/paths?namespaceId=' + studioNamespace + '&family=plugin&targetId=aurora.components'),
+};
+export const PluginAlias: Story = { render: () => owner('/npm/aurora/ui-legacy') };
+export const NamespaceAlias: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/aurora" prepareFixture={prepare} />,
+};
 export const PublicNamespace: Story = {
   render: () => <PageStory visitor="Signed Out" path="/npm" prepareFixture={prepare} />,
 };

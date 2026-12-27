@@ -26,10 +26,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Reading: Story = {
-  name: 'Saved chapter and independent progress',
-  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
-  render: () => (
+function readingPage(work?: { id: string; label: string }) {
+  return (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
@@ -37,14 +35,53 @@ export const Reading: Story = {
       path="/library/continue"
       prepareFixture={() => {
         const closeChapter = prepareReadingShelf(false, 'short');
-        const closeSession = prepareIndependentSession('measures');
+        const closeSession = prepareIndependentSession('measures', work);
         return () => {
           closeChapter();
           closeSession();
         };
       }}
     />
-  ),
+  );
+}
+
+export const Reading: Story = {
+  name: 'Saved chapter and independent progress',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => readingPage(),
+};
+
+export const Reread: Story = {
+  ...Reading,
+  name: 'Reread a chapter while tracking another edition',
+  render: () => readingPage(catalogueStressVolumeSubject(novelCatalogueStress, 1)),
+};
+
+export const KeepSavedPassage: Story = {
+  ...Reread,
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · cancel a reread replacement and recover the saved passage',
+  play: async ({ canvas, canvasElement }) => {
+    const restart = await canvas.findByRole('link', {
+      name: m.library_hosted_chapter_start() + ' The Meridian Register, Volume 01',
+    });
+    restart.focus();
+    await userEvent.keyboard('{Enter}');
+    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
+    await waitFor(() => expect(save).toBeEnabled());
+    save.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(canvasElement.ownerDocument.body);
+    const review = await dialog.findByRole('dialog', { name: m.book_reader_checkpoint_replace_title() });
+    await expect(within(review).getByText(/^A narrow line for the winter tide/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(save).toHaveFocus());
+    const resume = canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() });
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    const passage = await canvas.findByText(/^A narrow line for the winter tide/, { selector: '[data-block-id]' });
+    await waitFor(() => expect(passage).toHaveFocus());
+  },
 };
 
 export const ResumeAfterTurn: Story = {

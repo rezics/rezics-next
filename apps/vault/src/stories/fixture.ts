@@ -23,6 +23,7 @@ export type Scenario =
   | 'codes'
   | 'folderCycle'
   | 'repeatedLabels'
+  | 'repeatedItems'
   | 'largeLibrary'
   | 'codeConflict'
   | 'manyCodes'
@@ -154,6 +155,33 @@ function studio(scenario: Scenario): View {
     revision(9, mailPassword, { ...password, secret: 'fictional-new-password' }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
+  if (scenario === 'repeatedItems') {
+    const login: Content = {
+      kind: 'login',
+      title: 'Client portal',
+      username: 'studio@example.invalid',
+      url: 'https://portal.example.invalid',
+    };
+    const imported = id(31).replace('-15ce-', '-15cf-');
+    edits.push(
+      revision(31, id(31), login),
+      revision(32, imported, login),
+      revision(33, id(33), login),
+      revision(34, id(34), { ...login, url: 'https://archive.example.invalid' }),
+      revision(35, id(35), {
+        kind: 'organization',
+        title: 'North Quay Studio',
+        organization: { type: 'folder', vault },
+      }),
+      ...[id(31), imported, id(33)].map((target, i) =>
+        revision(36 + i, id(36 + i), {
+          kind: 'organization',
+          title: 'Folder location',
+          organization: { type: 'location', vault, target, folder: i === 2 ? id(88) : id(35) },
+        }),
+      ),
+    );
+  }
   if (scenario === 'similar' || scenario === 'changingShare') {
     edits.push(
       revision(12, id(18), {

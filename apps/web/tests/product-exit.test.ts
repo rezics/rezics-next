@@ -55,8 +55,10 @@ test('the Worker and router reconstruct public pins without workspace fields', a
     document,
     atlas,
     chapter,
+    chapter + '&start=chapter',
     '/fr/cite?source=' + id,
     '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&view=different',
+    '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&needs=language-translator.' + digest,
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '1|' + document }),
     subject + '/sources?provider=vndb&digest=' + digest,
   ]) {
@@ -149,6 +151,9 @@ test('malformed exact selectors never turn into latest or partially selected res
   for (const invalid of [
     document + '&revisionId=' + id,
     chapter + '&release=' + id,
+    chapter + '&start=chapter&start=chapter',
+    '/fr/books/' + id + '/read?view=chapter&start=chapter',
+    '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&needs=language-language',
     chapter.slice(0, -1),
     '/fr/knowledge/new?' + new URLSearchParams({ subjectId: id, chapter, citation: document }),
     '/fr/knowledge/new?' + new URLSearchParams({ chapter: chapter + '#private' }),

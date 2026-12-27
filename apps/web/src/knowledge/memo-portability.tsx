@@ -162,24 +162,31 @@ export function MemoPortability({ operations, locale, head, disabled, onImported
             )}
             {view === 'import' && canImport && (
               <>
-                {(canPick || (head && canExport)) && (
-                  <Button
-                    ref={back}
-                    type="button"
-                    variant="ghost"
-                    className={knowledgeControl}
-                    onClick={() => leave('start')}
-                  >
-                    <ArrowLeft aria-hidden />
-                    {label}
-                  </Button>
-                )}
                 {blocked && (
                   <p role="alert" className="text-destructive">
                     {m.notes_transfer_busy()}
                   </p>
                 )}
-                <MemoImport operations={operations} locale={locale} onImported={onImported} onBusyChange={protect} />
+                <MemoImport
+                  operations={operations}
+                  locale={locale}
+                  onImported={onImported}
+                  onBusyChange={protect}
+                  back={
+                    (canPick || (head && canExport)) && (
+                      <Button
+                        ref={back}
+                        type="button"
+                        variant="ghost"
+                        className={knowledgeControl}
+                        onClick={() => leave('start')}
+                      >
+                        <ArrowLeft aria-hidden />
+                        {label}
+                      </Button>
+                    )
+                  }
+                />
               </>
             )}
             {((view === 'batch' && canPick) || (view === 'single' && head && canExport)) && (

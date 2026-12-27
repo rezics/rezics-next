@@ -1,38 +1,36 @@
-.clipper {
+.connect-app .clipper {
   min-width: 0;
-}
-.clipper fieldset {
-  min-inline-size: 0;
-}
-.clipper details {
-  border-top: 1px solid var(--line);
-}
-.clipper summary {
-  padding: 10px 0;
-  cursor: pointer;
-  font-weight: 650;
-  color: var(--ink);
-}
-.clipper details[open] {
-  padding-bottom: 8px;
-}
-.clipper mark {
-  background: var(--wash);
-  color: var(--primary);
-}
-.clipper textarea {
-  max-height: 40vh;
-  overflow: auto;
+
+  fieldset {
+    min-inline-size: 0;
+  }
+  details {
+    border-top: 1px solid var(--border);
+  }
+  summary {
+    padding: 10px 0;
+    cursor: pointer;
+  }
+  details[open] {
+    padding-bottom: 8px;
+  }
+  mark {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  textarea {
+    max-height: 40vh;
+    overflow: auto;
+  }
 }
 .clipper .clip-subtle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 }
 .clipper .clip-passage {
-  background: var(--wash);
+  background: var(--muted);
   border-inline-start: 3px solid var(--primary);
   padding: 12px 16px;
-  border-radius: 0 12px 12px 0;
   max-height: 42vh;
   overflow: auto;
   line-height: 1.7;
@@ -43,7 +41,7 @@
   align-items: center;
   gap: 12px;
   padding-block: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .clipper .clip-choice a,
 .clipper a.clip-open {
@@ -51,7 +49,7 @@
 }
 .clipper .clip-choice-details {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 }
 .clipper .clip-choice a:hover strong {
@@ -60,19 +58,14 @@
 .clipper .clip-status {
   margin-block-start: -8px;
   padding-block: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--background);
   z-index: 1;
 }
-.clipper .clip-status p {
-  padding-block: 8px;
-}
-.clipper a svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
+.clipper .clip-status > :is(.notice, [role='alert'], [role='status']) {
+  margin-block-start: 8px;
 }
 
 .clipper .listing .clip-action {
@@ -84,11 +77,7 @@
   color: var(--primary);
 }
 .clipper .clip-action[data-preferred='true'] {
-  background: var(--wash);
-}
-.clipper .clip-action small,
-.clipper .clip-summary small {
-  font-weight: 500;
+  background: var(--accent);
 }
 .clipper .clip-excerpt {
   display: block;
@@ -108,10 +97,11 @@
 .clipper .clip-source {
   display: grid;
   gap: 4px;
-  font-size: 13px;
 }
 .clipper .clip-source svg {
   display: inline;
+  width: 1em;
+  height: 1em;
 }
 .clipper .clip-find {
   padding-top: 8px;
@@ -124,7 +114,7 @@
   flex-basis: 100%;
 }
 .clipper .clip-sections > details:last-of-type {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .clipper .clip-sections > small {
   padding-block-end: 10px;
@@ -142,20 +132,19 @@
   gap: 8px;
 }
 .clipper .clip-destinations a {
-  font-size: 13px;
-  white-space: normal;
-  height: auto;
-  min-height: 36px;
-  padding: 6px 8px;
+  padding-inline: 8px;
   text-align: center;
 }
 
+.clipper .clip-expand svg {
+  width: 1rem;
+  height: 1rem;
+}
 .clipper .clip-expand {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  font-size: 13px;
   text-decoration: none;
 }
 .clipper .clip-shelf,
@@ -175,30 +164,26 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  font-size: 13px;
 }
 .clipper .clip-sets-rail[data-open='false'] {
   display: none;
 }
 .clipper .clip-sets {
   padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--paper);
+  background: var(--muted);
 }
 .clipper .clip-sets p {
   padding-block: 8px;
-  font-size: 13px;
 }
 .clipper .clip-page {
-  font-size: 13px;
   color: var(--muted-foreground);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .clipper .clip-row {
   align-items: flex-start;
 }
 .clipper .clip-row[data-selected='true'] {
-  background: var(--wash);
+  background: var(--accent);
 }
 .clipper .clip-row label.check,
 .clipper .clip-page label.check {
@@ -215,20 +200,19 @@
 .clipper .clip-notes {
   display: grid;
   gap: 4px;
-  font-size: 13px;
 }
 .clipper .clip-options small {
   margin-inline-start: 24px;
 }
 .clipper .clip-output textarea {
   min-height: 10rem;
-  font: 13px/1.55 monospace;
+  font: 0.875rem/1.55 var(--font-code);
 }
 .clipper .clip-notes {
   justify-items: start;
   gap: 8px;
   padding-block-start: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .clipper .clip-review :is(button, input, li, a, textarea) {
   scroll-margin-block-start: 100px;
@@ -237,20 +221,16 @@
   scroll-margin-block-start: 100px;
 }
 .clipper .clip-order > li {
-  border-block-start: 1px solid var(--line);
+  border-block-start: 1px solid var(--border);
   padding-block: 10px 16px;
 }
 .clipper .clip-order > li > .row {
   color: var(--primary);
-  font-size: 13px;
   margin-bottom: 4px;
 }
 .clipper .clip-order > li:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-}
-.clipper .clip-order a {
-  font-size: 13px;
 }
 .clipper .clip-order :is(.clip-passage, .clip-options, .notice) {
   margin-block: 8px;
@@ -297,12 +277,11 @@
   overflow: hidden;
 }
 .clipper .clip-remove {
+  border-top: 1px solid var(--border);
+  padding-block: 16px;
   display: grid;
   justify-items: start;
   gap: 6px;
-}
-.clipper .clip-views {
-  gap: 3px;
 }
 .clipper .clip-import {
   margin-inline-start: auto;
@@ -315,22 +294,18 @@
   max-height: 15vh;
   overflow: auto;
 }
-.clipper .clip-remove {
-  border-top: 1px solid var(--line);
-  padding-block: 16px;
-}
-.clipper .clip-reader {
+.clipper .clip-highlight-editor {
   max-width: 66ch;
   margin-inline: auto;
 }
-.clipper .clip-copy {
+.clipper .clip-words {
+  margin-top: 10px;
   white-space: pre-wrap;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.8;
 }
 .clipper .clip-copy small {
-  margin-bottom: 10px;
-  font-weight: 650;
+  font-weight: 500;
 }
 .clipper .clip-copy:focus-visible {
   outline: 2px solid var(--primary);
@@ -342,5 +317,114 @@
   }
   .clipper .clip-views button {
     padding-inline: 8px;
+  }
+}
+
+.clipper .clip-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.clipper .clip-inline {
+  display: inline;
+  text-align: inherit;
+  white-space: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: text;
+}
+.connect-app .clipper .clip-inline:not([aria-current]) mark {
+  background: var(--muted);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-underline-offset: 3px;
+}
+.clipper .clip-inline:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.clipper .clip-marks {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 14px;
+  scroll-margin-top: 80px;
+  min-width: 0;
+}
+.clipper .clip-marks h2 {
+  margin-block-end: 6px;
+}
+.clipper .clip-marks .entry {
+  padding: 8px;
+}
+.clipper .clip-marks .entry[aria-current] {
+  background: var(--accent);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.clipper .clip-line-note {
+  display: block;
+  border-inline-start: 2px solid var(--muted-foreground);
+  padding-inline-start: 8px;
+  margin-block: 6px;
+  font-weight: 400;
+}
+.clipper .clip-mark-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-block-start: 4px;
+}
+.clipper .clip-copy-option {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+}
+.clipper .clip-copy-option span,
+.clipper .clip-highlight-editor blockquote {
+  white-space: pre-wrap;
+}
+@container connect (min-width: 720px) {
+  .clipper .clip-desk {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 28px;
+  }
+  .clipper .clip-marks {
+    border-block-start: 0;
+    padding-block-start: 0;
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: 18px;
+    position: sticky;
+    top: 70px;
+    max-height: calc(100dvh - 100px);
+    overflow: auto;
+    align-self: start;
+  }
+}
+@container connect (width < 480px) {
+  .clipper .clip-reader .clip-status button {
+    padding-inline: 6px;
+  }
+  .clipper .clip-reader .clip-status .clip-marker-icon {
+    display: none;
+  }
+  .clipper .clip-import span {
+    display: none;
+  }
+  .clipper .clip-import {
+    width: 44px;
+    padding: 0;
+  }
+}
+
+@container connect (width < 360px) {
+  .clipper .clip-library:has(.clip-import) .clip-expand span {
+    display: none;
+  }
+  .clipper .clip-library:has(.clip-import) .clip-expand {
+    width: 44px;
+    justify-content: center;
+  }
+  .clipper .clip-reader .clip-status .row {
+    gap: 2px;
   }
 }

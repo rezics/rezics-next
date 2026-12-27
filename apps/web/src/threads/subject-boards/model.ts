@@ -10,7 +10,7 @@ import {
   type SubjectPreview,
 } from '@rezics/document';
 import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
-import { atlasBlock } from '../../atlas/embed-model';
+import { atlasBlock } from '../../atlas/atlas-block';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
 import { classifySubjectInput } from '../../subject/pasted-reference';

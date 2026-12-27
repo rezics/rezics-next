@@ -333,7 +333,7 @@ function Shortcut({
               <Button
                 size="sm"
                 variant="secondary"
-                className="tool-open"
+                className="ui-control-sm"
                 aria-label={label + ' ' + tool.name}
                 aria-describedby={id + '-path'}
                 disabled={blocked}
@@ -346,6 +346,7 @@ function Shortcut({
               <Button
                 variant="outline"
                 size="sm"
+                className="ui-control-sm"
                 aria-label={'Locate ' + tool.name}
                 aria-describedby={id + '-path'}
                 disabled={blocked}
@@ -363,6 +364,7 @@ function Shortcut({
               <Button
                 variant="ghost"
                 size="icon-sm"
+                className="ui-touch-target"
                 title="Tool options"
                 aria-label={'More options for ' + tool.name}
                 aria-describedby={id + '-path'}
@@ -432,6 +434,7 @@ export function CreativeTools({
           <WorkflowInspector />
           <Button
             size="icon-sm"
+            className="ui-touch-target"
             variant="ghost"
             title="Refresh tools"
             disabled={tools.pending}

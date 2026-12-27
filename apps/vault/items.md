@@ -54,9 +54,20 @@ With two or more results, choose **Title** to switch between **A to Z** and **Z 
 The list returns to the first page and keeps folders ahead of items. Saved filters keep
 the matching criteria only.
 
-Open any readable item and choose **Organize** to mark it as a favorite, assign a personal
-folder or apply several tags. This works with read-only shares and offline. **Folders** and
-**Tags** open your personal lists first. To change a label for the team, choose **Shared**.
+For similar names, compare the account, website host and folder paths. **My folder**
+and **Shared folder** can have the same name. If the rows still look alike, compare the
+short **Item** references beside their titles. Check that reference again in the item
+details or the organization dialog. On a phone, **Back to items** returns to the same row
+while it remains in the results.
+
+Choose the tag icon (**Organize for me**) in **All items** to file an item without opening
+its contents. For conflicting versions, open the item to review them first. You can also
+choose **Organize** in the details. Mark a favorite, assign a personal folder or apply
+several tags. This works with read-only shares and offline. If you move an item out of a
+folder you searched for, clear the search to see it again.
+
+**Folders** and **Tags** open your personal lists first. To change a label for the team,
+choose **Shared**.
 Choose **Organize for everyone** on an item to change its shared folder or tags. Only
 vault-wide editors can publish these changes. A label never grants access.
 If two tags or folder paths have the same name, compare the short IDs in the list and

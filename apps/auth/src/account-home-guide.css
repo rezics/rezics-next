@@ -73,6 +73,10 @@
 }
 
 .auth-home-guide-group > a {
+  /* Stretch through both gutters so the arrows line up with the disclosure below. */
+  width: auto;
+  max-width: none;
+  scroll-margin-block: 0.5rem;
   padding-block: 0.5rem;
   margin-inline: -0.625rem;
 }

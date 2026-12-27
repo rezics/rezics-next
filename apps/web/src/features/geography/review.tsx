@@ -14,6 +14,7 @@ import { requestLanguages } from '../../kernel/languages';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { externalGeoHref } from './model';
+import { PointEvidence } from './point-evidence';
 import {
   geoReviewId,
   proposalTarget,
@@ -411,7 +412,7 @@ function CandidateReview({
                     <RadioGroupItem id={'point-' + index} value={point.claimId} />
                     <FieldLabel htmlFor={'point-' + index} className="min-w-0 py-1">
                       <span className="min-w-0 space-y-1">
-                        <PointEvidence point={point} />
+                        <PointEvidence coordinates={point.coordinates} accuracyMeters={point.accuracyMeters} />
                         {snapshot.points.some(
                           (other) =>
                             other !== point &&
@@ -540,21 +541,6 @@ function CandidateReview({
   );
 }
 
-function PointEvidence({ point }: { point: GeoReviewCandidate['snapshot']['points'][number] }) {
-  return (
-    <>
-      <code dir="ltr" className="block tabular-nums">
-        {point.coordinates.join(', ')}
-      </code>
-      <span className="block text-sm font-normal">
-        {point.accuracyMeters === null
-          ? m.rw_geography_accuracy_unknown()
-          : m.geography_review_accuracy({ meters: String(point.accuracyMeters) })}
-      </span>
-    </>
-  );
-}
-
 function parentName(candidate: GeoReviewCandidate, claimId: string) {
   const parent = candidate.snapshot.parents.find((item) => item.claimId === claimId);
   return parent ? m.geography_review_parent({ externalId: parent.externalId }) : m.geography_review_parents();
@@ -624,7 +610,7 @@ function DecisionSummary({
           <dt>{m.geography_review_geometry()}</dt>
           <dd>
             {point ? (
-              <PointEvidence point={point} />
+              <PointEvidence coordinates={point.coordinates} accuracyMeters={point.accuracyMeters} />
             ) : geometry ? (
               m.geography_review_boundary()
             ) : (

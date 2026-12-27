@@ -70,6 +70,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       const importRequest = join(root, 'local-game.json');
       await writeFile(importRequest, JSON.stringify({ name: 'Game fixture', executable: game }));
       const instance = await cli('import-local-game', importRequest);
+      await cli('import-local-game', importRequest, /Another installation/);
       const snapshots = join(dataDir, 'instances', instance.id, 'snapshots');
       const saves = join(root, 'saves');
       await mkdir(saves);

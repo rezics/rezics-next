@@ -22,6 +22,7 @@ import {
   type LauncherReleaseActivation,
   type LauncherReleaseActivationResult,
   type InstalledOverlayExtension,
+  type LocalInstanceInput,
   type MinecraftInPlaceUpgradeBlocker,
   type MinecraftPreparation,
   type MinecraftSettings,
@@ -89,7 +90,7 @@ import {
   reviewProtectedGame,
   type ProtectedGameReview,
 } from './protected-game/review.ts';
-import { createLibraryImport } from './library-import.ts';
+import { createLibraryImport, libraryExecutableKey } from './library-import.ts';
 import { createBuiltinPlugins, prepareGameSession } from './plugins/builtin-plugins.ts';
 import { createMinecraftPreparation, type MinecraftPreparationJob } from './plugins/minecraft-preparation.ts';
 import { visualNovelSettingsRevision } from './plugins/visual-novel-plugin.ts';
@@ -155,6 +156,8 @@ export type Launcher = LauncherApi & {
   ): Promise<Snapshot>;
   portableMinecraftMods(id: string, signal: AbortSignal): ReturnType<typeof portableMinecraftMods>;
   libraryImport: ReturnType<typeof createLibraryImport>;
+  importLocalGame(input: Omit<LocalInstanceInput, 'kind'>): Promise<Instance>;
+  checkLocalGameExecutable(executable: string, signal: AbortSignal): Promise<void>;
   minecraftFolders: MinecraftFolders;
   minecraftContent: MinecraftContent;
   minecraftModels: MinecraftModels;
@@ -1295,16 +1298,22 @@ export function createLauncher(options: LauncherOptions): Launcher {
     setFootprintRecording: footprints.enable,
     exportFootprints: footprints.export,
     importInstance: (input) => instances.local(input),
+    importLocalGame: (input) => instances.importLocalGame(input),
+    checkLocalGameExecutable: (executable, signal) => instances.checkLocalGameExecutable(executable, signal),
     readLocalGameSettings: localGames.settings,
     updateLocalGameSettings: (id, patch, revision) =>
       locks.run(instanceLock(id), async () => {
         closed(id);
         const { current, next, pathsChanged } = await localGames.edit(id, patch, revision);
         await profiles.requireRecovered(current);
-        if (current.modProfile && pathsChanged)
+        if (!pathsChanged) return instances.write(next);
+        if (current.modProfile)
           throw new Error('Choose Original game in Mod profiles before moving the game or its saves.');
-        const persist = () => instances.write(next);
-        return pathsChanged ? withSaveFolders(savesFor(current), current, true, persist) : persist();
+        return withSaveFolders(savesFor(current), current, true, () =>
+          libraryExecutableKey(current.executable) === libraryExecutableKey(next.executable)
+            ? instances.write(next)
+            : instances.registerLocalGame(next),
+        );
       }),
     inspectVisualNovel: visualNovels.inspect,
     discoverVisualNovels: (directory, signal) => instances.discoverVisualNovels(directory, signal),

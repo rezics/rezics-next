@@ -6,10 +6,11 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ArrowDown, ArrowUp, FileDown, Trash2 } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { formatBibliography, formatCsl, type BibliographySources } from './format';
+import { authorNames, needsAuthors, formatBibliography, formatCsl, type BibliographySources } from './format';
+import { OrderActions } from './order-actions';
 import { CitationPreview } from './preview';
 import { maxCitations, type Row } from './project';
 
@@ -93,6 +94,12 @@ export function Bibliography({
                       .join(' · ')}
                   </p>
                 )}
+                {row.authors && (
+                  <p className="line-clamp-2 text-sm">
+                    <span className="font-medium">{m.cite_author_label({}, o)}</span> ·{' '}
+                    <bdi>{authorNames(row.authors)}</bdi>
+                  </p>
+                )}
                 {location && (
                   <p className="text-sm">
                     <bdi>{location}</bdi>
@@ -129,32 +136,15 @@ export function Bibliography({
                     </Button>
                   )}
                   <span className="me-auto" />
-                  {(
-                    [
-                      [m.condition_languages_up({}, o), ArrowUp, index === 0, () => move(index, index - 1)],
-                      [
-                        m.condition_languages_down({}, o),
-                        ArrowDown,
-                        index === rows.length - 1,
-                        () => move(index, index + 1),
-                      ],
-                      [m.condition_languages_remove_action({}, o), Trash2, false, () => remove(index)],
-                    ] as const
-                  ).map(([action, Icon, disabled, run]) => (
-                    <Button
-                      key={action}
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="ui-touch-target"
-                      title={action}
-                      aria-label={`${action} ${index + 1}`}
-                      disabled={locked || disabled}
-                      onClick={run}
-                    >
-                      <Icon aria-hidden />
-                    </Button>
-                  ))}
+                  <OrderActions
+                    locale={locale}
+                    index={index}
+                    length={rows.length}
+                    locked={locked}
+                    label={String(index + 1)}
+                    move={move}
+                    remove={remove}
+                  />
                 </div>
               </div>
             </li>
@@ -169,6 +159,8 @@ export function Output({
   rows,
   locale,
   origin,
+  start,
+  correct,
   numbered,
   toggle,
   download,
@@ -177,13 +169,15 @@ export function Output({
   rows: Row[];
   locale: Locale;
   origin: string;
+  start: 'text' | 'csl';
+  correct: (index: number) => void;
   numbered: boolean;
   toggle: () => void;
   download: (text: string, format: 'text' | 'csl') => void;
   close: () => void;
 }) {
   const o = { locale };
-  const [format, setFormat] = useState('text');
+  const [format, setFormat] = useState<string>(start);
   const visited = useVisitedTabs(format);
   const checked = formatBibliography(rows, locale, origin, numbered);
   return (
@@ -191,7 +185,7 @@ export function Output({
       {checked ? (
         <Tabs value={format} onValueChange={(value) => setFormat(String(value))} className="min-w-0 gap-3">
           <TabsList
-            className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&>button]:min-h-8"
+            className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&>button]:min-h-8 [&>button]:pointer-coarse:min-h-11"
             aria-label={m.asset_search_format({}, o)}
           >
             <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
@@ -211,6 +205,7 @@ export function Output({
           </TabsContent>
           <TabsContent value="csl" keepMounted={visited.includes('csl')} className="min-w-0">
             <CslPreview
+              correct={correct}
               sources={checked.sources}
               locale={locale}
               origin={origin}
@@ -334,11 +329,13 @@ function InlinePreview({
 }
 
 function CslPreview({
+  correct,
   sources,
   locale,
   origin,
   download,
 }: {
+  correct: (index: number) => void;
   sources: BibliographySources;
   locale: Locale;
   origin: string;
@@ -349,7 +346,15 @@ function CslPreview({
   if (result.oversized !== undefined)
     return <p role="alert">{m.cite_csl_oversized({ position: result.oversized }, o)}</p>;
   const { text } = result;
-  const review = sources.filter(({ source }) => source.csl?.type === 'webpage' || source.missing.length);
+  const review = sources.flatMap(({ source, positions, authors }) => {
+    const missing = source.missing.filter((field) => !authors || field.name !== 'author').map((field) => field.label);
+    return source.csl?.type === 'webpage' || missing.length || (needsAuthors(source) && !authors)
+      ? [{ source, positions, missing, authors }]
+      : [];
+  });
+  const supplied = sources.flatMap(({ source, positions, authors }) =>
+    authors ? [{ source, positions, authors }] : [],
+  );
   const citations = sources.reduce((sum, entry) => sum + entry.positions.length, 0);
   return (
     <div className="grid min-w-0 gap-3">
@@ -358,19 +363,61 @@ function CslPreview({
         <p>{m.cite_csl_hint({}, o)}</p>
         <p className="text-muted-foreground">{m.cite_csl_locations({}, o)}</p>
       </div>
+      {supplied.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <h3 className="font-medium">{m.cite_author_label({}, o)}</h3>
+          {supplied.map(({ source, positions, authors }) => (
+            <div key={source.id} className="flex flex-wrap items-center justify-between gap-x-2">
+              <div className="min-w-0 flex-1">
+                <span className="text-muted-foreground">
+                  {positions.map((n) => '#' + n).join(', ')} ·{' '}
+                  <bdi>{source.isbn ? 'ISBN ' + source.isbn : source.title}</bdi>
+                </span>
+                <p>
+                  <bdi>{authorNames(authors)}</bdi>
+                </p>
+              </div>
+              <Button
+                type="button"
+                className="ui-control-sm"
+                size="sm"
+                variant="link"
+                onClick={() => correct(positions[0]! - 1)}
+              >
+                {m.library_collection_edit({}, o)}
+                <span className="sr-only"> · #{positions[0]}</span>
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
       {review.length > 0 && (
         <NativeDisclosure label={m.cite_csl_review({ count: review.length }, o)}>
           <ul className="divide-y">
-            {review.map(({ source, positions }) => (
+            {review.map(({ source, positions, missing, authors }) => (
               <li className="py-2" key={source.id}>
                 <bdi className="font-medium">
                   {positions.map((n) => '#' + n).join(', ')} · {source.title}
                 </bdi>
                 <p className="text-muted-foreground">
+                  {source.isbn && <span className="block">ISBN {source.isbn}</span>}
                   {source.csl?.type === 'webpage'
                     ? m.cite_csl_webpage({}, o)
-                    : m.cite_csl_omitted({ fields: new Intl.ListFormat(locale).format(source.missing) }, o)}
+                    : missing.length > 0 &&
+                      m.cite_csl_omitted({ fields: new Intl.ListFormat(locale).format(missing) }, o)}
                 </p>
+                {needsAuthors(source) && !authors && (
+                  <Button
+                    type="button"
+                    className="ui-control-sm mt-1"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => correct(positions[0]! - 1)}
+                  >
+                    {m.cite_author_add({}, o)}
+                    <span className="sr-only"> · #{positions[0]}</span>
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

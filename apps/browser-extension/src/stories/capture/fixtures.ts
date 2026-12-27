@@ -216,3 +216,24 @@ export const readLater: SavedClip[] = [
   })),
   saved[2]!,
 ];
+
+const refrain = 'Two knocks, then silence.';
+const fieldNotes = [refrain, ...soundWalk, refrain, 'We unplugged the cable and listened again.', refrain].join('\n\n');
+const last = fieldNotes.lastIndexOf(refrain);
+
+export const highlighted: SavedClip[] = [
+  {
+    ...readLater[0]!,
+    url: 'https://sound.example/field-notes/breakwater?take=2#/walk',
+    markdown: fieldNotes,
+    reading: { added: '2026-07-02T10:00:00.000Z', part: 0 },
+    highlights: [
+      { start: 0, end: refrain.length, note: 'Morning recording' },
+      { start: last, end: last + refrain.length, note: 'Evening recording without the cable' },
+    ],
+  },
+  ...readLater.slice(1).map((item) => ({
+    ...item,
+    highlights: item.quote ? [{ start: 0, end: item.quote.exact.length, note: '' }] : undefined,
+  })),
+];

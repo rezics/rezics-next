@@ -1,13 +1,48 @@
-:root {
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/geist-mono';
+
+:root[data-theme] {
+  --sl-font: var(--font-interface);
+  --sl-font-mono: var(--font-code);
   --sl-line-height: 1.65;
+  --sl-color-white: var(--foreground);
+  --sl-color-black: var(--background);
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--destination);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--background);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--border);
 }
 
-:root[data-theme='dark'] {
-  --sl-color-accent-high: oklch(0.79 0.11 252);
+.sidebar a[aria-current='page'] {
+  color: var(--foreground);
+  background: var(--muted);
+  border-radius: 0.625rem;
 }
 
-:root[data-theme='light'] {
-  --sl-color-accent: oklch(0.465 0.16 258);
+@media (pointer: coarse) {
+  :root[data-theme] {
+    --sl-menu-button-size: 2.75rem;
+  }
+  .sidebar :is(summary, a) {
+    min-block-size: 2.75rem;
+    align-content: center;
+  }
+}
+
+.sidebar .sl-menu-button {
+  align-items: center;
+  justify-content: center;
+  background-color: var(--muted);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.sidebar :is(a, summary, button):focus-visible {
+  outline: 2px solid var(--destination);
+  outline-offset: 2px;
 }
 
 .site-title {
@@ -59,7 +94,7 @@
   content: '';
 }
 .home li:has(strong a:is(:hover, :focus-visible)) {
-  background: var(--sl-color-bg-nav);
+  background: var(--muted);
 }
 .home li strong a:is(:hover, :focus-visible) {
   text-decoration: underline;

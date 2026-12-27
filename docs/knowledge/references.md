@@ -128,13 +128,47 @@ or recursive expansion. Three Reference stories illustrate this behavior; native
 From private document history, the author can choose an exact saved revision and find its current backlinks in
 one owned source notebook. The current notebook is the default. The author can choose another notebook from
 their authorized notebook list. Results identify currently readable saved source documents that cite or copy the
-selected revision and show the matching source revision. A result opens the source document's current editor.
+selected revision and show the matching source revision. The title opens the source’s current editor. **View context** reads one saved occurrence in place.
+See the [writer’s comparison](../research/product-visits/linkdesk.md) for the difference between following
+a page name and checking which claims still depend on an older passage.
 
 The page follows the native continuation even when its current window has no visible matches. An empty final
 continuation ends the search without discounting earlier matches. Previous rereads an earlier page using a bounded
 history of cursors. It retains no prior results. At the limit the author can start over. Retry preserves
 the exact request and a stale continuation requires a restart. Changing the selected revision, source notebook,
 or current visit retires list results. The source editor checks its own permissions when opened.
+
+### Check and repair a passage
+
+While writing in Notes, open **Saved revisions**, open the history and choose **Backlinks** beside the
+version that changed. **Find backlinks** reads up to 20 sources per page. The relationship filter applies
+to that page. Two references from the same source can have different roles and anchors. A copy alone
+has no citation to change.
+
+**View context** checks the current source head, occurrence and exact destination before showing the
+attached source passage. A whole-document attachment or missing preview never borrows text from a neighbour.
+Closing returns to the occurrence. **Return to your document** resumes the mounted writing field.
+The editor, its unsaved body, the inspection and its search stay in this visit. No private text travels
+in the URL or persistent browser storage.
+
+An owner with revision access can **Choose from the latest saved version** of this note. Compare the
+old passage with the saved text. A surviving block can have different words. A missing block requires
+a fresh choice. Search covers the readable paragraph, heading and code excerpts of that saved revision,
+including later pages. **Use another link** retains the separate public and private checks. A whole-document
+replacement needs an explicit review. Repairing a reference from the open document itself uses the
+separate repair route in source details to avoid advancing the editor’s own save basis underneath a draft.
+
+**Save source revision** rechecks the selected exact target and the source head. It changes one locator,
+preserving the source body, role, attachment and other references. A changed source requires a fresh
+selection. Retry an unknown outcome with the original command. Returning after a save refreshes the same
+backlink page and retains the filter when still offered. Look under the replacement revision for a moved
+citation. Saving a source never saves the open draft or selects a publication.
+
+The list loads metadata only. A context read loads one private source. Choosing from this note reads a
+pinned passage when present, then the saved head. Each step releases the previous body after extracting
+the needed text. One pass over the bounded head supplies choices, six mounted at once. A search examines
+that version’s text, never the notebook. Review keeps the selected excerpts. Saving rereads one target
+then one source and can retain one exact retry payload. There is no recursive inspection.
 
 ## Copy and portable export
 

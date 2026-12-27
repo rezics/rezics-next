@@ -4,8 +4,10 @@ import { boardTemplate, citeTemplate } from '../threads/template-application';
 import type { TemplateDetail, TemplateSource } from '@rezics/document/template-library';
 import { prepareTemplate } from '@rezics/document/templates';
 import type { EditorExtensionTools } from '@rezics/editor';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, FilePlus2, Plus, Save } from 'lucide-react';
@@ -99,7 +101,8 @@ function useReplacementFocus<T extends HTMLElement>(ref: RefObject<T | null>, ac
     const document = target.ownerDocument;
     const prompt = document.activeElement?.closest('[role="alertdialog"]');
     const focus = () => {
-      if (document.activeElement === document.body) target.focus();
+      if (document.activeElement === document.body || document.activeElement === target.closest('[role="dialog"]'))
+        target.focus();
     };
     if (!prompt) {
       focus();
@@ -117,32 +120,66 @@ function useReplacementFocus<T extends HTMLElement>(ref: RefObject<T | null>, ac
 
 type Insertion = { tools: EditorExtensionTools; close: () => void; initial?: Inputs | undefined };
 
+type AnswerReference = { revision: number; text: string };
+type RevisionChoice = {
+  choose: (revision: number) => void;
+  keep: ((revision: number) => void) | undefined;
+};
+
+/** Only writer-supplied values survive a refused read. No field keys, prompts, defaults or Subject lookups. */
+function answerText(answers: Inputs | undefined) {
+  return Object.values(answers ?? {})
+    .map((answer) => (Array.isArray(answer) ? answer.join('\n') : answer))
+    .filter((value): value is string => typeof value === 'string' && !!value.trim())
+    .join('\n\n');
+}
+
+function Reference({ reference }: { reference: AnswerReference }) {
+  const label = m.tpl_post_reference({ revision: reference.revision });
+  return (
+    <details open className="min-w-0 text-sm">
+      <NativeDisclosureSummary className="cursor-pointer font-medium">{label}</NativeDisclosureSummary>
+      <p className="my-1 text-muted-foreground">{m.tpl_post_reference_help()}</p>
+      <Textarea
+        className="max-h-[18dvh] min-h-0 rounded-none border-0 border-s-2 border-muted-foreground/50 bg-transparent py-1 dark:bg-transparent"
+        aria-label={label}
+        value={reference.text}
+        readOnly
+        onFocus={(event) => event.currentTarget.select()}
+      />
+    </details>
+  );
+}
+
 function FillVersion({
   detail,
   tools,
   close,
   initial,
   choose,
+  keep,
+  reference,
   previous,
   onInputs,
   transferred,
   search,
   saving,
-}: Insertion & {
-  detail: TemplateDetail;
-  choose: (revision: number | undefined) => void;
-  onInputs: (next: Inputs) => void;
-  transferred: boolean;
-  search: () => void;
-  saving: RefObject<boolean>;
-  previous: number;
-}) {
+}: Insertion &
+  RevisionChoice & {
+    detail: TemplateDetail;
+    reference: AnswerReference | undefined;
+    onInputs: (next: Inputs) => void;
+    transferred: boolean;
+    search: () => void;
+    saving: RefObject<boolean>;
+    previous: number;
+  }) {
   const visit = useTemplateVisit();
   const command = useTemplateWrite();
   const visible = detail.visibility === 'public' && detail.published === detail.revision;
-  const [cite, setCite] = useState(visible);
+  const [cite, setCite] = useState(visible && !reference);
   const inputs = initial ?? {};
-  const [confirming, confirm] = useState(transferred);
+  const [confirming, confirm] = useState(transferred && !!initial);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     saving.current = command.busy;
@@ -229,6 +266,7 @@ function FillVersion({
           </Button>
         ) : null}
       </div>
+      {reference && <Reference reference={reference} />}
       {detail.retired ? (
         <p role="status">{m.tpl_gallery_retired()}</p>
       ) : (
@@ -273,7 +311,10 @@ function FillVersion({
                 </div>
               )}
               {stale ? (
-                <CheckVersion detail={detail} choose={choose} retry={apply} canRetry={!!preview} />
+                <>
+                  <p role="alert">{m.tpl_post_not_inserted()}</p>
+                  <CheckVersion source={detail} choose={choose} keep={keep} retry={apply} canRetry={!!preview} />
+                </>
               ) : (
                 command.notice
               )}
@@ -294,22 +335,22 @@ function FillVersion({
 
 /** A refused use must not throw away the writer's answers just to check what changed. */
 function CheckVersion({
-  detail,
+  source,
   choose,
+  keep,
   retry,
-  canRetry,
-}: {
-  detail: TemplateDetail;
-  choose: (revision: number) => void;
+  canRetry = true,
+}: RevisionChoice & {
+  source: TemplateSource;
   retry: () => void;
-  canRetry: boolean;
+  canRetry?: boolean;
 }) {
   const visit = useTemplateVisit();
   const [checking, check] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const query = useQuery({
-    queryKey: [...templateReads, visit.key, 'compare', detail.id],
-    queryFn: ({ signal }) => readTemplate({ id: detail.id }, signal),
+    queryKey: [...templateReads, visit.key, 'compare', source.id],
+    queryFn: ({ signal }) => readTemplate({ id: source.id }, signal),
     enabled: checking,
     retry: false,
     gcTime: 0,
@@ -323,8 +364,7 @@ function CheckVersion({
     if (node.contains(document.activeElement)) node.scrollIntoView({ block: 'nearest' });
   }, [checking, next, query.error]);
   return (
-    <div ref={panel} tabIndex={-1} className="grid min-w-0 gap-2 scroll-my-6 text-sm wrap-anywhere">
-      <p role="alert">{m.tpl_post_not_inserted()}</p>
+    <div ref={panel} tabIndex={-1} className="grid min-w-0 gap-2 scroll-my-6 text-sm wrap-anywhere outline-offset-4">
       {!checking ? (
         <Button type="button" className={actionClass} onClick={() => check(true)}>
           {m.tpl_post_latest()}
@@ -333,20 +373,23 @@ function CheckVersion({
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
       ) : !next ? (
         <p role="status">{m.candidate_loading()}</p>
-      ) : next.id !== detail.id ||
+      ) : next.id !== source.id ||
         next.retired ||
         !visit.capabilities.kinds.includes(next.kind) ||
         (!next.editable && next.published !== next.revision) ? (
         <p role="alert">{m.tpl_gallery_missing()}</p>
-      ) : next.revision === detail.revision ? (
+      ) : next.revision === source.revision ? (
         <Button type="button" className={actionClass} disabled={!canRetry} onClick={retry}>
           {m.subject_view_retry()}
         </Button>
       ) : (
         <>
-          <p className="font-semibold">
-            <span lang={next.language}>{next.title}</span> · {m.tpl_gallery_revision({ revision: next.revision })}
-          </p>
+          <div>
+            <p className="font-semibold" lang={next.language}>
+              {next.title}
+            </p>
+            <TemplateInfo card={next} compact />
+          </div>
           {next.definition.fields.length ? (
             <ul className="max-h-32 list-disc overflow-auto ps-5" lang={next.language}>
               {next.definition.fields.map((field) => (
@@ -354,9 +397,21 @@ function CheckVersion({
               ))}
             </ul>
           ) : null}
-          <Button type="button" className={actionClass} onClick={() => choose(next.revision)}>
-            {m.tpl_post_fresh({ revision: next.revision })}
-          </Button>
+          <div className="grid gap-2 sm:flex sm:flex-wrap">
+            {keep && (
+              <Button type="button" className={actionClass} onClick={() => keep(next.revision)}>
+                {m.tpl_post_keep({ revision: next.revision })}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant={keep ? 'outline' : 'default'}
+              className={actionClass}
+              onClick={() => choose(next.revision)}
+            >
+              {m.tpl_post_fresh({ revision: next.revision })}
+            </Button>
+          </div>
         </>
       )}
     </div>
@@ -369,12 +424,13 @@ function Selected({
   ...insert
 }: Insertion & { source: TemplateSource; search: () => void; dismissRef: Props['dismissRef'] }) {
   const visit = useTemplateVisit();
-  const [revision, select] = useState<number | undefined>(source.revision);
+  const [revision, select] = useState(source.revision);
+  const [reference, setReference] = useState<AnswerReference>();
   const [answers, fill] = useState(initial);
   const saving = useRef(false);
   const deferredAction = useRef<(() => void) | null>(null);
   const departure = useAuthoringDeparture(
-    () => saving.current || Object.keys(answers ?? {}).length > 0,
+    () => saving.current || !!reference || Object.keys(answers ?? {}).length > 0,
     () => saving.current,
     source.id + '-' + revision,
     () => deferredAction.current?.(),
@@ -389,15 +445,28 @@ function Selected({
   }
   useImperativeHandle(insert.dismissRef, () => () => leave(insert.close));
 
-  function choose(next?: number) {
+  function choose(next: number) {
     leave(() => {
+      setReference(undefined);
       fill(undefined);
       select(next);
     });
   }
+  // Keep one set for reference. A failed replacement read can be retried without losing it.
+  const hasAnswers = Object.values(answers ?? {}).some((value) =>
+    Array.isArray(value) ? value.length > 0 : typeof value === 'string' && !!value.trim(),
+  );
+  function keepAnswers(next: number) {
+    if (saving.current || !visit.current()) return;
+    setReference(reference ?? { revision, text: answerText(answers) });
+    fill(undefined);
+    select(next);
+  }
+  const canKeep = reference ? !hasAnswers : hasAnswers;
+  const keep = canKeep ? keepAnswers : undefined;
   const query = useQuery({
     queryKey: [...templateReads, visit.key, 'insert', source.id, revision],
-    queryFn: ({ signal }) => readTemplate({ id: source.id, ...(revision ? { revision } : {}) }, signal),
+    queryFn: ({ signal }) => readTemplate({ id: source.id, revision }, signal),
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
@@ -415,17 +484,19 @@ function Selected({
           {m.tpl_gallery_search()}
         </Button>
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
-        {revision ? (
-          <Button type="button" variant="outline" className={actionClass} onClick={() => choose()}>
-            {m.tpl_post_latest()}
-          </Button>
-        ) : null}
+        {reference && <Reference reference={reference} />}
+        {hasAnswers && <Reference reference={{ revision, text: answerText(answers) }} />}
+        <CheckVersion
+          source={{ id: source.id, revision }}
+          choose={choose}
+          keep={keep}
+          retry={() => void query.refetch()}
+        />
       </>
     );
   const detail = query.data;
   if (!detail) return <p role="status">{m.candidate_loading()}</p>;
-  if (detail.id !== source.id || (revision && detail.revision !== revision))
-    return <p role="alert">{m.tpl_gallery_invalid()}</p>;
+  if (detail.id !== source.id || detail.revision !== revision) return <p role="alert">{m.tpl_gallery_invalid()}</p>;
   return (
     <FillVersion
       key={detail.revision}
@@ -442,6 +513,8 @@ function Selected({
       onInputs={fill}
       transferred={!!initial}
       choose={choose}
+      keep={keep}
+      reference={reference}
     />
   );
 }

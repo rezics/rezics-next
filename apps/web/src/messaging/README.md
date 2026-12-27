@@ -103,5 +103,32 @@ Within one mounted visit, switching conversations keeps unsent replies and retry
 and membership. Restore them only after history admission. An interrupted send needs a deliberate retry.
 Leaving Messages, losing authority or replacing membership retires the corresponding local text. Enter inserts
 a line break. Control or Command with Enter submits outside text composition, and Send returns focus to the field.
-Check the routed Phone Return and Switch Readers stories at 390 and 1440 pixels, including a failed send and
+Check the routed Draft Return and Switch Readers stories at 390 and 1440 pixels, including a failed send and
 cancelling departure. Check Read Only and No Membership for missing actions.
+
+### Finding unfinished replies
+
+Unfinished narrows the same loaded rows to writable conversations with a nonblank reply or a send awaiting
+confirmation. Show both states if the writer started another reply. Keep the latest admitted preview and activity
+time tied to the conversation. The directory receives only status flags for the exact active membership.
+It never receives the local text, attempt ID or a retry action. Keep the filter available while selected even
+when the last result disappears, so returning focus and clearing the filter still work.
+
+A reply in the first conversation beyond the loaded page becomes discoverable through Load more. Preserve the
+native cursor and order. Each directory pass remains linear in loaded conversations, with one visit-local map
+lookup per status check. Refresh on status changes. Typing more text into an existing draft only checks the
+current field for non-whitespace. Recompute delivery state when the pending array changes. No history reads,
+storage writes or background directory walks are needed to find replies.
+
+#### Reference decisions
+
+- [Zulip's guide](https://zulip.com/help/view-and-edit-your-message-drafts) offers entry from the sidebar
+  and the composer. The [Web implementation](https://github.com/zulip/zulip/blob/c34b9078a0acf58b65bf3f3dd500ac9004468251/web/src/drafts.ts)
+  counts drafts and filters by recipient and compose context. A directory entry helps a writer who has
+  forgotten the destination. Here each conversation already holds one draft, so a second draft list and bulk
+  deletion would duplicate the selection and introduce another way to lose text.
+- [Element Web's rich text composer](https://github.com/element-hq/element-web/blob/483f34012c0506e551b944bea85fb8b6656fe015/apps/web/src/components/views/rooms/MessageComposer.tsx#L170-L214)
+  keys stored editor state by room and, for threads, the related event. Its [room list design](https://github.com/element-hq/element-web/issues/33727)
+  describes default sections that appear when populated. Apply that conditional visibility to a filter
+  alongside Unread. Preserve REZICS membership checks and visit lifetime. Room identity alone cannot distinguish
+  a group rejoin, and browser storage would outlive the private visit.

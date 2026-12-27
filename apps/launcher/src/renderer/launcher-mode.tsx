@@ -136,11 +136,11 @@ export function LauncherMode({
           <h1 id="welcome-title">REZICS Launcher</h1>
           <p>Play and manage your games on this device. You can switch modes later.</p>
           <div className="welcome-choices">
-            <Button size="lg" disabled={unavailable} onClick={connect}>
+            <Button className="ui-control-lg" size="lg" disabled={unavailable} onClick={connect}>
               Sign in to REZICS
               {development ? <ArrowRight aria-hidden="true" /> : <ExternalLink aria-hidden="true" />}
             </Button>
-            <Button size="lg" variant="outline" onClick={() => select('offline')}>
+            <Button className="ui-control-lg" size="lg" variant="outline" onClick={() => select('offline')}>
               <CloudOff aria-hidden="true" /> Offline mode
             </Button>
           </div>
@@ -190,13 +190,13 @@ export function LauncherMode({
       )}
       {temporary && <p role="alert">Could not save this choice for next time.</p>}
       {device && (mode !== 'offline' || unavailable) && (
-        <Button size="sm" variant="outline" onClick={() => setDialog(true)}>
+        <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => setDialog(true)}>
           {mode === 'device' ? 'Manage device' : 'Device access'}
         </Button>
       )}
       {mode === 'offline' ? (
         <>
-          <Button size="sm" variant="outline" disabled={unavailable} onClick={connect}>
+          <Button className="ui-control-sm" size="sm" variant="outline" disabled={unavailable} onClick={connect}>
             Sign in to REZICS
             {!development && <ExternalLink aria-hidden="true" />}
           </Button>
@@ -205,11 +205,11 @@ export function LauncherMode({
         </>
       ) : (
         <>
-          <Button size="sm" variant="outline" onClick={() => select('offline')}>
+          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => select('offline')}>
             {mode === 'mock' ? 'Sign out' : 'Use offline mode'}
           </Button>
           {mode === 'mock' && (
-            <Button size="sm" variant="ghost" onClick={() => select('offline', true)}>
+            <Button className="ui-control-sm" size="sm" variant="ghost" onClick={() => select('offline', true)}>
               Expire session
             </Button>
           )}

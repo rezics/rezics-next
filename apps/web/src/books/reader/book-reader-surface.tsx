@@ -1088,10 +1088,14 @@ function BookReaderView({
             {renderProgress ? (
               <NativeDisclosure
                 className={cn(
-                  'mx-auto w-full max-w-3xl border-t [&:has(>div:empty)]:hidden',
+                  'mx-auto w-full max-w-3xl scroll-mb-[calc(2.75rem+env(safe-area-inset-bottom))] border-t [&:has(>div:empty)]:hidden',
                   edge?.forward && neighbour && 'sr-only focus-within:not-sr-only',
                 )}
                 onKeyDown={dismissReadingDisclosure}
+                onToggle={(event) => {
+                  const panel = event.currentTarget;
+                  if (panel.open && isPageCurrent()) panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                }}
                 label={m.book_reader_library_progress({}, options)}
               >
                 <ProgressRegion

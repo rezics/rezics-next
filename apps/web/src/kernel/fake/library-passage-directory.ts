@@ -23,6 +23,13 @@ const lines = [
 const cursor = 'passage-page-two';
 const books = ['Low Water', 'The Ferry', 'Midnight', 'The Jetty', 'A Key to the Station', 'A Key to the Station'];
 const names = ['The clock', 'Departure', 'The night train', 'Lamp in the window', 'The key', 'The key'];
+const excerpts = [
+  'He slipped the key into his sleeve before answering.',
+  'When the boat was out of sight, she returned to the clock. Its hands had not moved in all that time.',
+  'The train came in with water pouring out of every open door. Only the woman with the timetable seemed to notice.',
+  'Seven windows were dark. In the eighth a man was trying to light a match.',
+  'I made her a second key and left it under the bottom step. There was no name on the ring.',
+];
 const groups = books.map((book, i) => {
   const base = 980_100 + i * 10;
   const catalogueId = id(base);
@@ -31,7 +38,7 @@ const groups = books.map((book, i) => {
   const revisionId = id(base + 3);
   const entry = { catalogueId, publicationRevisionId, rows: [{ id: id(base + 4), name: names[i]! }] };
   const title = i === 4 ? 'The locksmith' : i === 5 ? 'The last boat' : book;
-  const text = i === 5 ? lines : [book, title, 'He slipped the key into his sleeve before answering.'];
+  const text = i === 5 ? lines : [book, title, excerpts[i]!];
   const snapshot: DocumentSnapshot = {
     version: documentVersion,
     profile: 'text',
@@ -75,6 +82,7 @@ type Scenario = {
   savedRelease: string;
   withdrawn?: boolean;
   removed?: boolean;
+  empty?: boolean;
   failure?: boolean;
   denied?: boolean;
   reads: number;
@@ -140,6 +148,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!active) return;
       if (!admitted(request)) return { status: 403, code: 'denied' };
+      if (active.empty) return { status: 200, items: [], nextCursor: null };
       const continuation = new URL(request.url).searchParams.get('cursor');
       if (continuation && continuation !== cursor) return { status: 400, code: 'invalid_cursor' };
       if (active.failure) return { status: 503, code: 'unavailable' };
@@ -169,7 +178,7 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         state: 'ready',
-        rows: active?.removed && group === groups[5] ? [] : [{ ...group.entry.rows[0], address }],
+        rows: active?.empty || (active?.removed && group === groups[5]) ? [] : [{ ...group.entry.rows[0], address }],
       };
     },
   },

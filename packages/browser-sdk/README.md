@@ -71,3 +71,15 @@ A version change or uninstall clears that storage. Never put credentials there.
 Page controls are convenience helpers inside a shared DOM. Sites can move or remove them.
 Menu callbacks originate on the page and cannot approve manager requests. The SDK supplies no
 credentials, direct account writes, Vault access, privileged HTTP client or main-world bridge.
+
+## Panel controls
+
+The checked-in shadcn/ui [Button](../ui/src/shadcn/button.tsx) distinguishes direct actions from
+outlined controls. Its [menu items](../ui/src/shadcn/dropdown-menu.tsx) highlight the focused row.
+In the [panel](src/panel.ts), a filled button runs a command. The outlined disclosure opens a list
+of commands. The chevron shows whether the list is open. A focused command implies no stored choice,
+so a native select would misrepresent it.
+
+Keep [REZICS control sizes and neutral colors](../ui/src/styles.css) inside the shadow root with
+system fonts. The panel cannot depend on the surrounding page to provide the app stylesheet.
+On short screens the corner menu scrolls so the first and last commands remain reachable.

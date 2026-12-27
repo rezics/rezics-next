@@ -742,6 +742,34 @@ export class Instances {
     };
   }
 
+  private async requireAvailableExecutable(executable: string, signal?: AbortSignal) {
+    const key = libraryExecutableKey(executable);
+    for (const root of [this.root, this.archive]) {
+      const records = await this.recordsAt(root, signal);
+      signal?.throwIfAborted();
+      if (!records.some((game) => game.kind !== 'minecraft' && libraryExecutableKey(game.executable) === key)) continue;
+      if (root === this.archive) throw new Error('This installation is archived. Restore it from Archived instances.');
+      throw new Error('Another installation uses this program. Open that copy in Library or choose a different file.');
+    }
+  }
+
+  checkLocalGameExecutable(executable: string, signal: AbortSignal) {
+    return this.localChanges.run('installations', () => this.requireAvailableExecutable(executable, signal), signal);
+  }
+
+  // A preview cannot reserve a program. New imports and moves must check again under the same lock.
+  registerLocalGame(record: LocalInstance) {
+    return this.localChanges.run('installations', async () => {
+      await this.requireAvailableExecutable(record.executable);
+      return this.write(record);
+    });
+  }
+
+  async importLocalGame(input: Omit<LocalInstanceInput, 'kind'>) {
+    return this.registerLocalGame(await this.localRecord({ ...input, kind: 'local' }));
+  }
+
+  // SDK callers can deliberately register multiple instances for one executable.
   async local(input: LocalInstanceInput) {
     const record = await this.localRecord(input);
     const { kind, executable, workingDirectory } = record;

@@ -373,7 +373,7 @@ one layout. Use the linked cases to plan checks on a saved Zone. They establish 
   selection. A [guide](../packages/composition/src/book-editorial.ts) allows four chapters and
   three classics separately. An incomplete chapter pair stays editable until completed or cleared.
 - The [canvas](../apps/web/src/features/pages/book-canvas.tsx) and picker share eligible lists.
-  Use a type shortcut or enter a type in each row. [List tabs](packages/composition/reads.md#list-tabs-and-work-filters)
+  Use a type shortcut or enter a type in each row. [List tabs](../packages/composition/reads.md#list-tabs-and-work-filters)
   also accept lists of other types. A feed requires a standalone Work-only
   list without location filters. Renaming preserves the binding. Moving it into tabs disqualifies
   it. Replace a lost reference explicitly. Choose a default child. The initial list tabs use

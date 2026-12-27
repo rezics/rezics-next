@@ -250,6 +250,35 @@ export function WalletView({
                 label={m.economy_statement_operation()}
               />
             );
+            const details = (
+              <dl className="min-w-0 space-y-1 py-1 text-sm text-foreground">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <dt className="text-muted-foreground">{m.statements_recorded()}</dt>
+                  <dd className="tabular-nums">
+                    <EconomyTime time={entry.recordedAt} locale={locale} timeZone="UTC" timeStyle="medium" />
+                  </dd>
+                </div>
+                {(!cue || selected) && (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-muted-foreground">{m.economy_statement_operation()}</dt>
+                    <dd className="min-w-0">{reference}</dd>
+                  </div>
+                )}
+                {entry.transactionId && (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-muted-foreground">{m.economy_statement_transaction()}</dt>
+                    <dd className="min-w-0">
+                      <ResourceIdentifier
+                        full
+                        value={entry.transactionId}
+                        label={m.economy_statement_transaction()}
+                        locale={locale}
+                      />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            );
             const delta = (value: string) => <bdi className="font-semibold tabular-nums">{signed(value)}</bdi>;
             return (
               <li
@@ -274,33 +303,33 @@ export function WalletView({
                     )}
                   </dl>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                  {selected || entry.transactionId || cue ? (
-                    <>
-                      {time}
-                      {(selected || cue) && reference}
-                      {!selected && entry.transactionId && (
-                        <EconomyLink
-                          href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
-                          preview={cue}
-                        >
-                          {m.economy_wallet_view_receipt()}
-                          {cue && <span className="sr-only"> · {cue.text}</span>}
-                        </EconomyLink>
-                      )}
-                    </>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground md:pointer-fine:[&_a]:min-h-8">
+                  {selected ? (
+                    time
                   ) : (
-                    <details>
-                      <NativeDisclosureSummary>
+                    <details className="peer min-w-0 open:w-full">
+                      <NativeDisclosureSummary className="ui-control-sm">
                         {time}
-                        <span className="sr-only"> · {m.economy_statement_operation()}</span>
+                        <span className="sr-only"> · {m.economy_transaction_references()}</span>
                       </NativeDisclosureSummary>
-                      <div className="flex flex-wrap items-baseline gap-x-2 pt-1">
-                        <span>{m.economy_statement_operation()}</span>
-                        {reference}
-                      </div>
-                      {explain && <p className="pt-1">{explain()}</p>}
+                      {details}
+                      {!cue && !entry.transactionId && explain && <p className="pt-1">{explain()}</p>}
                     </details>
+                  )}
+                  {!selected && cue && (
+                    <div className="flex flex-wrap items-baseline gap-x-2 peer-open:w-full peer-open:[&>span:first-child]:inline">
+                      <span className="hidden">{m.economy_statement_operation()}</span>
+                      {reference}
+                    </div>
+                  )}
+                  {!selected && entry.transactionId && (
+                    <EconomyLink
+                      href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
+                      preview={cue}
+                    >
+                      {m.economy_wallet_view_receipt()}
+                      {cue && <span className="sr-only"> · {cue.text}</span>}
+                    </EconomyLink>
                   )}
                   {related && (
                     <EconomyLink href={walletStatementEntryHref(locale, balance.asset.id, related, after)}>
@@ -309,6 +338,7 @@ export function WalletView({
                     </EconomyLink>
                   )}
                 </div>
+                {selected && details}
                 {(selected || entry.transactionId || cue) && explain && (
                   <p className="text-sm text-muted-foreground">{explain()}</p>
                 )}
