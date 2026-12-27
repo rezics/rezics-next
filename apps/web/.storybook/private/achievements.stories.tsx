@@ -13,7 +13,8 @@ import {
 
 import { m } from '../../src/paraglide/messages.js';
 import { PageStory } from '../../src/stories/page';
-import { prepareLargeAchievements } from '../../src/kernel/fake/achievement-pages';
+import { prepareStoryServerRequests } from '../react-start';
+import { prepareLargeAchievements, prepareSameDayAwards } from '../../src/kernel/fake/achievement-pages';
 
 const earnedAt = '2026-11-29T04:00:00.000Z';
 const sampleAccount = '019b37c0-182e-7000-8000-000000000001';
@@ -299,6 +300,22 @@ export const OperatorPhone: Story = {
     await userEvent.click(record);
     await expect(await canvas.findByRole('status')).toHaveTextContent('Correction recorded.');
   },
+};
+
+function prepareAwardHistory() {
+  const requests = prepareStoryServerRequests();
+  const awards = prepareSameDayAwards();
+  return () => {
+    awards();
+    requests();
+  };
+}
+
+export const SameDayAwards: Story = {
+  parameters: { admitted: ['achievements'] },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/achievements" prepareFixture={prepareAwardHistory} />
+  ),
 };
 
 export const MemberLarge: Story = {

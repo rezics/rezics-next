@@ -2,6 +2,8 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../../media/cover-src';
 import { searchSubjectChoices } from '../../subject/choice-search';
+import { identityPeers, identifierPreview } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Progress } from '@rezics/ui/shadcn/progress';
@@ -40,14 +42,20 @@ async function searchContributions(text: string, signal: AbortSignal) {
 
 type Viewer = { observation: BrowserReader; csrfToken: string | null; current: () => boolean };
 
+type RealmPreview = ReturnType<typeof identifierPreview>;
+
 function ScopePanel({
   title,
+  summary,
+  preview,
   scope,
   viewer,
   historyOpen,
   onHistoryChange,
 }: {
   title: string;
+  summary?: string | undefined;
+  preview?: RealmPreview | undefined;
   scope: CheckInScope;
   viewer: Viewer;
   historyOpen: boolean;
@@ -55,6 +63,8 @@ function ScopePanel({
 }) {
   const queryClient = useQueryClient();
   const heading = useId();
+  const detailId = useId();
+  const context = summary || preview ? `${heading} ${detailId}` : heading;
   const scopeHeading = useRef<HTMLHeadingElement>(null);
   const claimInput = useRef<HTMLDivElement>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
@@ -164,23 +174,32 @@ function ScopePanel({
   );
   return (
     <section aria-labelledby={heading} aria-busy={read.isFetching || undefined} className="min-w-0 space-y-4">
-      <h2
-        id={heading}
-        ref={scopeHeading}
-        tabIndex={-1}
-        className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold wrap-anywhere"
-      >
-        {scope.kind === 'realm' && data ? (
-          <a
-            href={`/${getLocale()}/realms/${encodeURIComponent(scope.realmId)}`}
-            className="rounded-sm underline-offset-4 hover:underline focus-visible:underline"
-          >
-            {title}
-          </a>
-        ) : (
-          title
+      <div className="space-y-1">
+        <h2
+          aria-describedby={summary || preview ? detailId : undefined}
+          id={heading}
+          ref={scopeHeading}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold wrap-anywhere"
+        >
+          {scope.kind === 'realm' && data ? (
+            <a
+              href={`/${getLocale()}/realms/${encodeURIComponent(scope.realmId)}`}
+              className="rounded-sm underline-offset-4 hover:underline focus-visible:underline"
+            >
+              {title}
+            </a>
+          ) : (
+            title
+          )}
+        </h2>
+        {(summary || preview) && (
+          <p id={detailId} className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            {summary}
+            {preview && <ResourceIdentifier value={preview.value} preview={preview} label={title} />}
+          </p>
         )}
-      </h2>
+      </div>
 
       {readingScope ? (
         <div role="status" className="space-y-3">
@@ -200,6 +219,7 @@ function ScopePanel({
               <Button
                 type="button"
                 className="ui-control"
+                aria-describedby={context}
                 disabled={!canSubmit}
                 onClick={(event) => void run({ kind: 'check-in' }, event.detail === 0)}
               >
@@ -278,7 +298,12 @@ function ScopePanel({
                       disabled={busy}
                     />
                   </div>
-                  <Button type="submit" className="ui-control" disabled={!canSubmit || !subjectId}>
+                  <Button
+                    type="submit"
+                    className="ui-control"
+                    aria-describedby={context}
+                    disabled={!canSubmit || !subjectId}
+                  >
                     {m.checkin_claim()}
                   </Button>
                 </form>
@@ -287,8 +312,8 @@ function ScopePanel({
               )}
               <CheckInXpHistory
                 scope={scope}
-                title={title}
-                heading={heading}
+                title={preview ? `${title} · ${preview.text}` : title}
+                heading={context}
                 triggerRef={activityButton}
                 viewer={viewer}
                 open={historyOpen}
@@ -352,6 +377,8 @@ function CheckInScopes({
   const [realmFirst] = useState(!!preselectedRealmId);
   const [localRealm, select] = useState(preselectedRealmId ?? '');
   const selected = onSelectRealm ? (preselectedRealmId ?? '') : localRealm;
+  // Keep only the selected abbreviation when its comparison page leaves the picker.
+  const [retained, retain] = useState<RealmPreview>();
   const [historyScope, setHistoryScope] = useState<string | null>(null);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
@@ -397,6 +424,21 @@ function CheckInScopes({
   const realms = preselected ? [preselected, ...pageRealms] : pageRealms;
   const next = page?.next;
   const currentRealm = changingRealm ? undefined : realms.find((realm) => realm.id === selected);
+  const namesakes = identityPeers(
+    realms,
+    (realm) => realm.id,
+    (realm) => [realm.name],
+  );
+  const ties = identityPeers(
+    realms,
+    (realm) => realm.id,
+    (realm) => [realm.name, realm.summary],
+  );
+  function previewFor(id: string) {
+    const peers = ties.get(id);
+    if (peers) return identifierPreview(id, peers);
+    return id === selected && retained?.value === id ? retained : undefined;
+  }
   const resolving = changingRealm || (!!exactRealmId && !preselected && preselection.isFetching);
   const pageFailed = query.isError || query.data?.kind === 'unavailable';
   useLayoutEffect(() => {
@@ -411,6 +453,7 @@ function CheckInScopes({
   function selectRealm(realmId: string) {
     if (!viewer.current() || query.isPlaceholderData) return;
     if (!realmId && !page?.realms.length) pickerHeading.current?.focus();
+    retain(previewFor(realmId));
     if (onSelectRealm) onSelectRealm(realmId);
     else select(realmId);
     setHistoryScope((active) => (active === 'global' ? active : null));
@@ -426,6 +469,7 @@ function CheckInScopes({
   function showPage(next: string[]) {
     if (!viewer.current() || query.isPlaceholderData) return;
     anchorPicker();
+    retain(previewFor(selected));
     setCursors(next);
   }
   const globalPanel = (
@@ -484,6 +528,7 @@ function CheckInScopes({
               {m.checkin_realm_label()}
             </label>
             <ChoiceField
+              wrap
               disabled={query.isPlaceholderData}
               ref={picker}
               id={selectId}
@@ -492,7 +537,31 @@ function CheckInScopes({
               className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
               items={[
                 { value: '', label: resolving ? m.checkin_scope_loading() : m.checkin_realm_choose() },
-                ...realms.map(({ id, name }) => ({ value: id, label: name })),
+                ...realms.map(({ id, name, summary }) => {
+                  const preview = previewFor(id);
+                  const detail = namesakes.has(id) && summary;
+                  return {
+                    value: id,
+                    label:
+                      detail || preview ? (
+                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-start">
+                          <span>{name}</span>
+                          {detail && (
+                            <span className="order-last basis-full text-sm text-muted-foreground [[data-slot=select-value]_&]:sr-only">
+                              {detail}
+                            </span>
+                          )}
+                          {preview && (
+                            <bdi dir="ltr" className="font-mono text-xs">
+                              {preview.text}
+                            </bdi>
+                          )}
+                        </span>
+                      ) : (
+                        name
+                      ),
+                  };
+                }),
               ]}
             />
           </div>
@@ -577,6 +646,8 @@ function CheckInScopes({
         <ScopePanel
           key={currentRealm.id}
           title={currentRealm.name}
+          summary={currentRealm.summary}
+          preview={previewFor(currentRealm.id)}
           scope={{ kind: 'realm', realmId: currentRealm.id }}
           viewer={viewer}
           historyOpen={historyScope === currentRealm.id}
