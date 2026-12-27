@@ -74,6 +74,12 @@ export function DevicePassageBookmarks({
     };
   }, [isCurrent, viewer, reset]);
 
+  useLayoutEffect(() => {
+    // A bookmark removed in another tab can take the focused row with it.
+    if (feedback === 'position' && controls.current?.open && isCurrent() && document.activeElement === document.body)
+      controls.current.querySelector('summary')?.focus();
+  }, [feedback, isCurrent]);
+
   async function reveal(address: DevicePassageAddress) {
     const state = await revealPassage(position, address, controls.current);
     if (!isCurrent() || state === 'retired') return;
