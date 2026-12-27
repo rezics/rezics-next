@@ -14,7 +14,7 @@ Start on the series and follow the season to the episode. Check the title as wel
 the number. A special might sit outside the numbered sequence. Open a role in the cast
 to check the actor or voice credit. For a song, choose **Music used** under
 **Works and parts** on the episode or scene. Compare the time and version you watched
-with the credit and open **References**. Two cuts can use different takes at the same time.
+with the credit and open **Citations**. Two cuts can use different takes at the same time.
 
 ## Check the performance
 
