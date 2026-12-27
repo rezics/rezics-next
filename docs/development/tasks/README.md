@@ -13,6 +13,7 @@ behavior separately. Keep skipped checks out of the queue.
 | --- | --- | --- | --- |
 | P1 | [REZICS interface design renewal](interface-design.md) | Product and platform owners | Compare the same complete journey on desktop and phone with typical and difficult data. |
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
+| P1 | [Finish work across companion apps](companion-entries.md) | Browser, Desktop and Local Editor | Reopen an offline note, a chosen workspace or the intended changed passage without losing the original. |
 | P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A visitor can distinguish two editions, open one and return to the same filtered page. |
 
 ## Conditional work
