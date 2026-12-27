@@ -73,6 +73,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Directory: Story = {};
+export const RecentActivity: Story = {
+  parameters: { admitted: ['realm_discussion_directory'] },
+  render: render({ sort: 'active' }),
+};
+export const RecentActivityGuest: Story = {
+  parameters: { admitted: ['realm_discussion_directory'] },
+  render: render({ sort: 'active' }, 'current', null),
+};
+export const UnansweredQuestions: Story = {
+  render: render({ questionsOnly: 'yes', replyStatus: 'unaccepted', sort: 'active' }),
+};
+
 export const ReadOnlyManager: Story = {
   parameters: {
     admitted: ['realm_discussion_classification', 'realm.discussion_subjects', 'realm.discussion_classifications'],

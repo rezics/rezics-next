@@ -254,7 +254,9 @@ export function ThreadReadingHeader(
           realm={page.realm}
           global={publication?.kind === 'global'}
           returnHref={
-            origin && origin.split('?', 1)[0]?.endsWith('/discussions')
+            origin &&
+            (origin.split('?', 1)[0]?.endsWith('/discussions') ||
+              new URLSearchParams(origin.split('?')[1]).get('source') === 'managed')
               ? `${origin}#discussion-${page.thread.id}`
               : origin
           }

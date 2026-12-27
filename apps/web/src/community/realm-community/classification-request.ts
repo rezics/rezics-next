@@ -14,25 +14,40 @@ export const classificationSelection = {
   match: v.exactOptional(v.literal('any')),
   questionsOnly: yes,
   answerStatus: v.exactOptional(v.picklist(['accepted', 'no-accepted-answer'])),
-  sort: v.exactOptional(v.picklist(['newest', 'oldest'])),
+  replyStatus: v.exactOptional(v.picklist(['no-replies', 'unaccepted', 'answered'])),
+  sort: v.exactOptional(v.picklist(['newest', 'oldest', 'active'])),
   emptyFieldId: v.exactOptional(id),
   subjectId: v.exactOptional(id),
   cursor: v.exactOptional(cursor),
 };
 
 /** A directory or exact Thread request cannot silently discard a result predicate. */
-export function singleClassificationRead(value: { fieldsOnly?: 'yes'; threadId?: string }) {
+export function singleClassificationRead(value: {
+  fieldsOnly?: 'yes';
+  threadId?: string;
+  replyStatus?: string;
+  answerStatus?: string;
+}) {
+  if (value.replyStatus && value.answerStatus) return false;
   if (!value.fieldsOnly && !value.threadId) return true;
   return Object.keys(value).filter((key) => key in classificationSelection || key === 'threadId').length === 1;
 }
 
 export function matchesAcceptance(
-  page: { supportsAnswerStatus: boolean; discussions: readonly { hasAcceptedAnswer?: true }[] },
+  page: {
+    supportsAnswerStatus: boolean;
+    discussions: readonly { hasAcceptedAnswer?: true; acceptedAnswer?: unknown; activity: { replyStatus: string } }[];
+  },
   status: 'accepted' | 'no-accepted-answer' | undefined,
+  replyStatus?: string,
 ) {
   if (!page.supportsAnswerStatus && status) return false;
-  return page.discussions.every((row) =>
-    row.hasAcceptedAnswer ? page.supportsAnswerStatus && status !== 'no-accepted-answer' : status !== 'accepted',
+  return page.discussions.every(
+    (row) =>
+      (!replyStatus || row.activity.replyStatus === replyStatus) &&
+      !!row.hasAcceptedAnswer === (row.activity.replyStatus === 'answered') &&
+      !!row.acceptedAnswer === !!row.hasAcceptedAnswer &&
+      (row.hasAcceptedAnswer ? page.supportsAnswerStatus && status !== 'no-accepted-answer' : status !== 'accepted'),
   );
 }
 

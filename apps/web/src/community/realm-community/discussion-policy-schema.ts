@@ -11,6 +11,23 @@ export const discussionOpening = {
   ),
   question: v.boolean(),
   hasAcceptedAnswer: v.exactOptional(v.literal(true)),
+  acceptedAnswer: v.exactOptional(v.strictObject({ postId: id, revisionId: id })),
+  activity: v.pipe(
+    v.strictObject({
+      replyStatus: v.picklist(['no-replies', 'unaccepted', 'answered', 'unknown']),
+      latestReply: v.exactOptional(
+        v.strictObject({
+          postId: id,
+          at: v.pipe(
+            v.string(),
+            v.isoTimestamp(),
+            v.check((value) => Number.isFinite(Date.parse(value))),
+          ),
+        }),
+      ),
+    }),
+    v.check((row) => row.replyStatus === 'answered' || !!row.latestReply === (row.replyStatus === 'unaccepted')),
+  ),
 };
 // The Kernel counts Unicode code points after normalization. A supplementary character
 // uses two UTF-16 units in a browser, but still occupies one place in the policy.

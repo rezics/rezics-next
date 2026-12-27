@@ -145,6 +145,16 @@ test('a managed search keeps every selection on a Thread return and shares only 
   expect(sharedManagedHref(path, visit)).toBe(managedHref(path, selection));
   const params = new URL(href, 'https://rezics.invalid').searchParams;
   expect(managedAddress(params)).toEqual(visit);
+  const active = new URLSearchParams(params);
+  active.set('sort', 'active');
+  active.set('replyStatus', 'unaccepted');
+  expect(managedAddress(active)).toBeUndefined();
+  active.delete('answerStatus');
+  const selected = managedAddress(active)!;
+  expect(selected.replyStatus).toBe('unaccepted');
+  expect(selected.sort).toBe('active');
+  expect(admittedPublicationReturn(managedHref(path, selected))).toBe(managedHref(path, selected));
+  expect(sharedManagedHref(path, selected)).not.toContain('cursor=');
   for (const term of ['', '  ', '\u0085', '😀'.repeat(129)]) {
     params.set('query', term);
     expect(managedAddress(params)).toBeUndefined();

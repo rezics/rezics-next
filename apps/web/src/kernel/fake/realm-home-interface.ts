@@ -137,7 +137,7 @@ const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
 const { mira, jonas } = discussionAuthors;
-const interfaceRealmReplies = [
+export const interfaceRealmReplies = [
   { writer: mira, text: 'I liked the one that kept the fox’s lines short.' },
   { writer: jonas, text: 'The older edition felt more direct to me.' },
   { writer: mira, text: 'The notes changed how I read the opening.' },
@@ -314,6 +314,24 @@ export const interfaceRealmDiscussionThreads = [
     { question: true, publishedByDelegate: true },
   ),
 ];
+
+const earlier = interfaceRealmDiscussionThreads[4]!;
+export const lateComparisonReply = {
+  ...interfaceRealmReplies[0]!,
+  id: id(601),
+  revisionId: id(602),
+  threadId: earlier.id,
+  parentId: earlier.firstPost.id,
+  createdAt: '2026-11-04T15:32:00.000Z',
+  body: fromPlainText('I mark the passages that sound different, then read those pages side by side.', 'blocks'),
+};
+
+function visibleRealmReplies(threadId: string, request: Request) {
+  if (threadId === thread.id) return interfaceRealmReplies;
+  if (threadId === earlier.id && request.headers.has('authorization') && storyAccountId() === metadata.creator)
+    return [lateComparisonReply];
+  return [];
+}
 
 export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
   right.createdAt.localeCompare(left.createdAt),
@@ -738,12 +756,12 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
-    story: ({ match }) => {
+    story: ({ match, request }) => {
       const selected = interfaceRealmDiscussionThreads.find((row) => row.id === match?.[1]);
       if (!selected) return;
       const post = match?.[2];
       return selected.firstPost.id === post ||
-        (selected.id === thread.id && interfaceRealmReplies.some((reply) => reply.id === post))
+        visibleRealmReplies(selected.id, request).some((reply) => reply.id === post)
         ? { status: 200, cursor: null }
         : { status: 404, code: 'not_found' };
     },
@@ -971,14 +989,14 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? [...interfaceRealmReplies] : [];
+      const replies = visibleRealmReplies(selected.id, request);
       const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
         state: 'current',
         cohort: 'public',
-        count: comments.count,
-        lastActivityAt: comments.lastActivityAt,
+        count: { kind: 'exact', value: replies.length },
+        lastActivityAt: replies.at(-1)?.createdAt ?? comments.lastActivityAt,
       };
       if (retryActivity && selected.id === thread.id) {
         retryActivity = false;

@@ -1,3 +1,4 @@
+import { useDiscussionRowReturn } from './discussion-row-return';
 import { SortOption } from '@rezics/ui/sort-selector';
 import { DiscussionToolbar, DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -124,24 +125,8 @@ function RealmWindow({ realmId, search }: RealmList) {
     resultCurrent,
     page.state !== 'loading',
   );
-  // The return fragment can arrive before the Realm query has mounted its rows.
-  const restored = useRef<string | undefined>(undefined);
-  const hash = location.hash.replace(/^#/, '');
   const { root } = navigation;
-  useEffect(() => {
-    const list = root.current;
-    if (page.state !== 'ready' || !list || !hash.startsWith('discussion-')) return;
-    const key = JSON.stringify([entry, hash]);
-    if (restored.current === key) return;
-    restored.current = key;
-    // History restoration may already have focused another link in this window.
-    if (list.contains(list.ownerDocument.activeElement)) return;
-    const row = list.ownerDocument.getElementById(hash);
-    const target = row && list.contains(row) ? row.querySelector<HTMLAnchorElement>('a[data-content-item-link]') : null;
-    const destination = target ?? list.querySelector<HTMLElement>('[data-history-return-heading]');
-    (target ? row : destination)?.scrollIntoView?.({ block: 'start' });
-    destination?.focus({ preventScroll: true });
-  }, [entry, hash, page.state, root]);
+  useDiscussionRowReturn(root, page.state === 'ready');
   const heading = m.rw_discover_all();
   const home = `/${locale}/realms/${realmId}`;
   const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
