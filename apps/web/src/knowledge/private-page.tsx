@@ -1,4 +1,6 @@
 import { ActionBar } from '@rezics/ui/toolbar';
+import { ExtractPage } from './extract-page-panel';
+import { withPageReference, type PassageReader } from './extract-page';
 import { PasteConnectClips } from './connect-insert';
 import { ImportNotebookPage } from './notebook-page-import';
 import { ManualSuccession } from './manual-succession';
@@ -888,6 +890,8 @@ function PrivateKnowledgeEditor({
   const [reviewFocus] = useState(createAuthoringNavigationFocus);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
+  const passage = useRef<PassageReader | null>(null);
+  const [pagePending, setPagePending] = useState(false);
   const replaceBlock = useRef<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>(null);
   const recoveredBlock = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -914,7 +918,7 @@ function PrivateKnowledgeEditor({
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
   const [manualPending, setManualPending] = useState(false);
-  const transferPending = manualPending || transferState === 'command' || transferState === 'readback';
+  const transferPending = pagePending || manualPending || transferState === 'command' || transferState === 'readback';
   const transferLocked = transferState === 'busy' || transferPending;
   const [transferSelection, setTransferSelection] = useState<
     Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | 'lost' | null
@@ -2913,6 +2917,8 @@ function PrivateKnowledgeEditor({
     setVersionRestored(true);
     return true;
   }
+  const currentPassage = () => active.current && !editorPendingRef.current && !commandInFlight.current &&
+    !readBusyRef.current && !revisionIntentRef.current && draftRef.current === draft;
   const succession = (operations === nativeOperations || operations.manual || access.collaborationRole === 'editor') && (
     <ManualSuccession
       key={head.revisionId}
@@ -3075,6 +3081,36 @@ function PrivateKnowledgeEditor({
               <span className="text-sm text-muted-foreground">{m.knowledge_collaboration_read_only({}, options)}</span>
             ) : (
               <div className="flex min-w-0 flex-wrap gap-2">
+                {!access.collaborationRole && head.placement && head.sha256 &&
+                  access.createDocument === 'available' && access.revise === 'available' && (
+                  <ExtractPage key={head.revisionId} head={head} locale={locale}
+                    blocked={!!preview || formLocked || transferBlocked || !!acknowledgedDraft}
+                    current={currentPassage} pending={setPagePending} retire={retire}
+                    capture={() => passage.current?.(draft.body) ?? null}
+                    read={async (documentId) => {
+                      const address = {notebookId: head.notebookId, documentId};
+                      const read = await operations.read(address, {viewer: access.viewer, csrfToken: access.csrfToken});
+                      if (!active.current) return null;
+                      const result = admitVisitRead(read, access, address);
+                      if (result.state === 'ready') return result;
+                      if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
+                        retire(result.state);
+                      else if (result.state === 'not-found' && documentId === head.documentId) setReadState('not-found');
+                      return null;
+                    }}
+                    create={operations.createDocument}
+                    insert={(anchor, id, label) => {
+                      if (!currentPassage() || !sameDraft(draft, copyDraft(head))) return false;
+                      const next = withPageReference(head, anchor, id, label);
+                      if (!next) return false;
+                      recoveredBlock.current = anchor;
+                      setDraft({...draft,...next});
+                      setEditorGeneration(version => version + 1);
+                      setPreview(true);
+                      return true;
+                    }}
+                  />
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -3266,6 +3302,7 @@ function PrivateKnowledgeEditor({
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
+                passage={passage}
                 replaceBlock={replaceBlock}
                 key={editorGeneration}
                 ids={ids}
@@ -3465,6 +3502,7 @@ function DocumentDraftFields({
   referenceReturn,
   previewArticle,
   replaceBlock,
+  passage,
   preview,
   ids,
   locale,
@@ -3485,6 +3523,7 @@ function DocumentDraftFields({
   arrival?: { head: KnowledgePrivateHead; binding: string } | undefined;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
+  passage?: React.RefObject<PassageReader | null>;
   replaceBlock?: React.RefObject<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>;
   citation?: string | undefined;
   preview?: boolean;
@@ -3592,6 +3631,7 @@ function DocumentDraftFields({
           }}
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
+          {...(passage ? {passageRef: passage} : {})}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
           value={draft.body}
           {...(preview === undefined

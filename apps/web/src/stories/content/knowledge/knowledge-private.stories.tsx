@@ -1,3 +1,5 @@
+import { useParams } from '@tanstack/react-router';
+import { extractionVisit } from './extract-page-visit';
 import { normalizeDocument, withDocumentIds } from '@rezics/document';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
@@ -63,7 +65,7 @@ let uncertainReplay: Parameters<KnowledgePrivateOperations['revise']>[0] | undef
 let uncertainReplayMatches = false;
 let uncertainAttempt = 0;
 
-function riverJournal(): KnowledgePrivateHead {
+function riverJournal(withHidden = false): KnowledgePrivateHead {
   const heading = (level: number, text: string) => ({
     type: 'heading',
     attrs: { level },
@@ -110,6 +112,9 @@ function riverJournal(): KnowledgePrivateHead {
             ],
           },
           { type: 'blockquote', content: [paragraph('Take readings before the first boat passes.')] },
+          ...(withHidden ? [heading(2, 'Private schedule'), {
+            type:'paragraph', content:[{type:'text',text:'Reserved launch time',marks:[{type:'spoiler'}]}],
+          }] : []),
           heading(1, 'Survey stations'),
           ...Array.from({ length: 24 }, (_, i) => [
             heading(2, 'Station ' + (i + 1)),
@@ -122,6 +127,8 @@ function riverJournal(): KnowledgePrivateHead {
 }
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
+  if (scenario.startsWith('extract')) return extractionVisit(scenarioOperations('sections'), riverJournal(true), scenario,
+    {viewer,csrfToken:session.csrfToken,credential});
   let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
   let wrongDocument = false;
@@ -197,7 +204,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
   const operations = useMemo(() => scenarioOperations(scenario), [scenario]);
   const address = useMemo(
     () =>
-      ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
+      scenario.startsWith('extract') || ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
         ? { kind: 'resume' as const, notebookId, documentId: knowledgeDocumentId }
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
@@ -208,10 +215,13 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
   );
   const router = useMemo(() => {
     function Visit() {
-      return <KnowledgePrivateAccessEntry address={address} access={access} locale={locale} operations={operations} />;
+      const params = useParams({strict:false});
+      const current = scenario.startsWith('extract') && params.documentId
+        ? {kind:'resume' as const, notebookId, documentId:params.documentId} : address;
+      return <KnowledgePrivateAccessEntry address={current} access={access} locale={locale} operations={operations} />;
     }
     const root = createRootRoute({ component: Outlet });
-    if (scenario === 'sections') {
+    if (scenario === 'sections' || scenario.startsWith('extract')) {
       const document = createRoute({
         getParentRoute: () => root,
         path: '/knowledge/notebooks/$notebookId/documents/$documentId',
@@ -366,6 +376,11 @@ export const JournalSections: Story = {
   name: 'Arrange field journal sections (illustrative)',
   args: { scenario: 'sections' },
 };
+
+export const ExtractPage: Story = {args:{scenario:'extract'}};
+export const ExtractRetry: Story = {args:{scenario:'extract-retry'}};
+export const ExtractChanged: Story = {args:{scenario:'extract-changed'}};
+export const ExtractShared: Story = {args:{scenario:'extract-shared'}};
 
 export const ConflictRetainsDraft: Story = {
   name: 'Conflict retains draft for review (illustrative)',
