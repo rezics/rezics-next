@@ -8,20 +8,30 @@ import {
 } from '@rezics/document/atlas';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogTitle,
+  DialogTrigger,
+} from '@rezics/ui/shadcn/dialog';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowRight, ArrowUpRight, EyeOff, Link2, MapPin } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, EyeOff, Link2, MapPin, Share2 } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PreviewImages } from '../editor/preview-images';
+import { ShareLinkField } from '../media/share-link-field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { CopyDiscussionLink } from '../threads/copy-discussion-link';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { MapExplorer, MapFrame } from '../threads/subject-boards/map-reader';
 import type { MapView } from '../threads/subject-boards/map-reading';
 import { Preview } from '../threads/subject-boards/preview';
 import { PreviewScope, usePreviews } from '../threads/subject-boards/preview-scope';
-import { atlasHref, useAtlasSession } from './api';
+import { atlasHref, useAtlasDetail, useAtlasSession } from './api';
 import { useAtlasDisclosure } from './disclosure';
+import { matchesRelease, releaseQuery } from './embed-model';
+import { versionLabel } from './gallery-parts';
 import { useExploration } from './progress';
 import {
   ascend,
@@ -30,6 +40,8 @@ import {
   firstVisit,
   follow,
   passageClues,
+  sharedDate,
+  sharedPlace,
   sheetMap,
   viewReference,
   visitSheet,
@@ -71,7 +83,13 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const context = useMemo(() => ({ chapter, choices, revealed }), [chapter, choices, revealed]);
   const progress = useExploration(preview ? null : atlas.id);
   const { at, branch } = visit;
-  const index = useMemo(() => atlasIndex(definition, { at, branch }, context), [definition, at, branch, context]);
+  const [fullTimeline, showFullTimeline] = useState(false);
+  const openingDate = embedded || preview ? undefined : sharedDate(definition, view);
+  const through = fullTimeline ? undefined : openingDate;
+  const index = useMemo(
+    () => atlasIndex(definition, { at, branch }, context, through),
+    [definition, at, branch, context, through],
+  );
   const sheet = index.available.find((item) => item.key === visit.sheet);
   const gate = index.gates.get(visit.sheet);
   const active = sheet && !gate ? sheet : null;
@@ -118,6 +136,26 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const openSheet = (key: string, enteredVia?: string) =>
     navigate(follow(trail, { ...visitSheet(visit, key), enteredVia }));
   const openEvent = (event: AtlasEvent) => navigate(follow(trail, eventVisit(visit, event)));
+  const awayFromOpening =
+    fullTimeline ||
+    trail.length > 1 ||
+    revealed.size > 0 ||
+    visit.layers !== null ||
+    at !== openingDate ||
+    branch !== (view?.branch ?? definition.branches[0]) ||
+    visit.selection !== (view?.marker ?? null);
+  function restoreShared() {
+    // Reset the map viewport and timeline search even when the reader only adjusted the date in place.
+    moving.current = 'sheet';
+    setTrail([{ ...firstVisit(definition, view), step: visit.step + 1 }]);
+    setRevealed(new Set());
+    showFullTimeline(false);
+  }
+  function returnToStart() {
+    // An unavailable sheet must not take a dated visit past its opening date.
+    const start = through !== undefined && through < definition.initial ? { id: atlas.id, at: through } : undefined;
+    navigate(follow(trail, firstVisit(definition, start)));
+  }
   function changeMap(next: MapView) {
     replace({ ...visit, ...next, event: next.selection === visit.selection ? visit.event : undefined });
   }
@@ -188,6 +226,8 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                   key={visit.step}
                   {...navigation}
                   definition={definition}
+                  showFull={() => showFullTimeline(true)}
+                  restoreShared={openingDate !== undefined && awayFromOpening ? restoreShared : undefined}
                   setTime={(at, branch) => replace({ ...visit, at, branch, selection: null, event: undefined })}
                 />
                 {revealed.size ? (
@@ -206,13 +246,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                 {!sheet ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span role="status">{m.atlas_reader_outside()}</span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={action}
-                      onClick={() => navigate(follow(trail, firstVisit(definition)))}
-                    >
+                    <Button type="button" variant="outline" size="sm" className={action} onClick={returnToStart}>
                       {m.atlas_reader_start()}
                     </Button>
                   </div>
@@ -221,6 +255,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                 ) : source.data && active && drawing ? (
                   <Drawing
                     {...navigation}
+                    atlas={atlas}
                     sheet={active}
                     source={source.data}
                     event={event}
@@ -250,6 +285,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
 }
 
 type DrawingProps = Navigation & {
+  atlas: AtlasDetail;
   sheet: AtlasSheet;
   event: AtlasEvent | undefined;
   drawing: ReturnType<typeof sheetMap>;
@@ -262,6 +298,7 @@ type DrawingProps = Navigation & {
 };
 
 function Drawing({
+  atlas,
   sheet,
   visit,
   source,
@@ -283,7 +320,6 @@ function Drawing({
     const to = bindings.get(key)?.to;
     return to && index.available.find((item) => item.key === to);
   }
-  const href = progress ? atlasHref(address) : null;
   return (
     <PreviewImages.Provider value={(id) => (map.upload === id && source.image?.id === id ? source.image : null)}>
       {event?.marker && !closed && !missing ? <EventDetails event={event} linked={!!progress} /> : null}
@@ -385,23 +421,162 @@ function Drawing({
           <ArrowUpRight aria-hidden className="size-4 shrink-0" />
           <span className="sr-only">{m.revision_history_new_tab()}</span>
         </a>
-        {href ? (
-          <div className="flex flex-wrap items-center gap-1">
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={m.books_catalogue_new_tab()}
-              className="inline-flex min-h-9 items-center gap-1 font-medium hover:underline"
-            >
-              <Link2 className="size-4" aria-hidden />
-              {m.atlas_reader_link()}
-            </a>
-            <CopyDiscussionLink href={href} copyOnly />
-          </div>
+        {progress ? (
+          <PlaceLink key={JSON.stringify([atlas.version, address])} atlas={atlas} address={address} source={source} />
         ) : null}
       </div>
     </PreviewImages.Provider>
+  );
+}
+
+type PlaceProps = Pick<DrawingProps, 'atlas' | 'address' | 'source'>;
+
+function OpenPlace({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={m.books_catalogue_new_tab()}
+      className="ui-touch-target inline-flex items-center gap-1 font-medium hover:underline"
+    >
+      {m.atlas_reader_link()}
+      <ArrowUpRight className="size-4" aria-hidden />
+      <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+    </a>
+  );
+}
+
+function PlaceLink(props: PlaceProps) {
+  const { atlas, address } = props;
+  const [open, setOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  if (atlas.retired || atlas.published === null || atlas.visibility === 'private')
+    return <OpenPlace href={atlasHref(address)} />;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button type="button" variant="outline" size="sm" className={action} />}>
+        <Share2 aria-hidden />
+        {m.atlas_reader_share()}
+      </DialogTrigger>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] gap-4 overflow-auto overscroll-contain wrap-anywhere"
+        initialFocus={heading}
+        render={(popup, state) => (
+          <>
+            {/* MapFrame owns an outer dialog even when collapsed. Cover the reader's notes behind this preview. */}
+            {state.nested ? (
+              <DialogOverlay
+                forceRender
+                className="bg-muted supports-backdrop-filter:bg-background/80 supports-backdrop-filter:backdrop-blur-lg"
+              />
+            ) : null}
+            <div {...popup} />
+          </>
+        )}
+      >
+        <DialogTitle ref={heading} tabIndex={-1} className="pe-7 outline-none">
+          {m.atlas_reader_share()}
+        </DialogTitle>
+        {open ? <PlacePreview {...props} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PlacePreview({ atlas, address, source }: PlaceProps) {
+  // Editors can see unpublished drafts between releases. Ask for this exact revision as a reader.
+  const remote = useAtlasDetail(atlas.editable ? releaseQuery(address) : null);
+  const release = atlas.editable ? remote.data : atlas;
+  if (atlas.editable && (remote.status === 'loading' || remote.status === 'idle'))
+    return <p role="status">{m.candidate_loading()}</p>;
+  if (!release || !matchesRelease(address, release))
+    return (
+      <>
+        <DialogDescription role="status">
+          {remote.status === 'error' ? m.dependency_unavailable_message() : m.atlas_reader_share_unavailable()}
+        </DialogDescription>
+        <Button type="button" variant="outline" className="ui-control w-fit" onClick={remote.retry}>
+          {m.document_image_retry()}
+        </Button>
+      </>
+    );
+  const { sheet, marker } = sharedPlace(release.definition, address, source.map);
+  return (
+    <>
+      <div className="min-w-0 space-y-1">
+        <p className="text-muted-foreground">
+          {versionLabel(release.revision)} ·{' '}
+          {release.realmId ? m.atlas_gallery_members() : m.library_visibility_public()}
+        </p>
+        <p className="text-base font-semibold">
+          <bdi>{release.title}</bdi>
+        </p>
+        {sheet ? (
+          <p>
+            <bdi>{sheetName(sheet)}</bdi>
+          </p>
+        ) : null}
+        {marker ? (
+          <p className="flex items-center gap-1.5">
+            <MapPin aria-hidden className="size-4 shrink-0" />
+            <bdi>
+              {marker.label?.trim() || m.atlas_embed_marker_number({ number: source.map.markers.indexOf(marker) + 1 })}
+            </bdi>
+          </p>
+        ) : null}
+        <p className="tabular-nums">
+          <bdi>{release.definition.calendar}</bdi> {address.at}
+          {address.branch ? (
+            <>
+              {' '}
+              · <bdi>{address.branch}</bdi>
+            </>
+          ) : null}
+        </p>
+        {!sheet || (address.marker && !marker) ? <p>{m.atlas_reader_share_hidden()}</p> : null}
+      </div>
+      <DialogDescription>{m.atlas_reader_share_note()}</DialogDescription>
+      <PlaceActions href={atlasHref(address)} />
+    </>
+  );
+}
+
+function PlaceActions({ href }: { href: string }) {
+  const [copy, setCopy] = useState<'pending' | 'copied' | 'manual'>();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const url = new URL(href, window.location.origin).href;
+  async function copyLink(button: HTMLButtonElement) {
+    if (copy === 'pending') return;
+    setCopy('pending');
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy('copied');
+    } catch {
+      setCopy('manual');
+      if (document.activeElement === button) field.current?.focus();
+    }
+  }
+  return (
+    <div className="grid min-w-0 gap-2">
+      <ShareLinkField ref={field} value={url} aria-label={m.report_copy_recovery_link_label()} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          type="button"
+          className="ui-control"
+          aria-busy={copy === 'pending'}
+          aria-disabled={copy === 'pending'}
+          onClick={(event) => void copyLink(event.currentTarget)}
+        >
+          <Link2 aria-hidden />
+          {m.thread_content_copy_link()}
+        </Button>
+        <OpenPlace href={href} />
+      </div>
+      <p role="status" className="empty:sr-only">
+        {copy === 'manual' ? m.post_references_copy_unavailable() : copy === 'copied' ? m.report_copy_success() : null}
+      </p>
+    </div>
   );
 }
 

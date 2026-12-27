@@ -11,6 +11,8 @@ import {
   follow,
   mapView,
   passageClues,
+  sharedDate,
+  sharedPlace,
   sheetMap,
   viewReference,
   visitSheet,
@@ -184,6 +186,35 @@ test('a shared view pins the release and ordinary layers but never carries priva
   const recipient = firstVisit(atlas, parsed!);
   expect(mapView(recipient, map).layers.has('late')).toBe(false);
   expect(sheetMap(station, map, recipient, closed).prompt?.marker).toBe('vault');
+  expect(sharedPlace(atlas, ref, map).marker).toBeUndefined();
+});
+
+test('a dated place limits related events and reveal prompts until the reader chooses the full timeline', () => {
+  const now = { key: 'now', title: 'Arrival', sheet: 'station', marker: 'gate', at: 0 };
+  const memory = { ...now, key: 'memory', title: 'A memory', at: null };
+  const story = { ...atlas, events: [...atlas.events, now, memory] };
+  const place = { id, revision: 7, sheet: 'station', marker: 'gate' };
+  const ref = { ...place, at: 0 };
+  const visit = firstVisit(story, ref);
+  const through = sharedDate(story, ref);
+  expect(sharedPlace(story, ref, map).marker?.label).toBe('Gate');
+  const limited = atlasIndex(story, visit, closed, through);
+  expect(limited.events.map((event) => event.key)).toEqual(['lift', 'now']);
+  expect(limited.concealed).toEqual([]);
+  const full = atlasIndex(story, visit, closed);
+  expect(full.events.map((event) => event.key)).toEqual(['lift', 'now', 'last', 'memory']);
+  expect(full.concealed.map((event) => event.key)).toEqual(['friend']);
+  // Gallery and Library addresses do not select a calendar date.
+  expect(sharedDate(story, { id, revision: 7 })).toBeUndefined();
+  expect(sharedDate(story, place)).toBeUndefined();
+});
+
+test('a share preview rechecks ancestors and native layers even after the sender saw a label', () => {
+  const link = { id, revision: 7, sheet: 'platform', marker: 'lift', at: -5 };
+  const gated = { ...atlas, sheets: [{ ...station, chapter: 3 }, platform] };
+  expect(sharedPlace(gated, link, map).sheet).toBeUndefined();
+  const native = { ...atlas, sheets: [{ ...station, bindings: [] }] };
+  expect(sharedPlace(native, { ...link, sheet: 'station', marker: 'vault' }, map).marker).toBeUndefined();
 });
 
 test('two appearances count once and the same objective follows a reader across floors', () => {

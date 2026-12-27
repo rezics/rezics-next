@@ -22,6 +22,17 @@ Record notes and visited places for each playthrough. Return through **Library**
 browser copy that survives sign-out. Clear it before leaving a shared device. Optional sync
 requires separate access.
 
+## Share a place and time
+
+Open a release, choose a date and branch in **Timeline**, then select a place. Choose **Share this view**
+below the map to check the version, audience and starting point, then copy the link.
+Readers can choose **Show full timeline** to
+see later events and events without dates. **Return to shared view** brings them back to the
+place and time you chose. Your private notes, playthrough and spoiler choices stay with you.
+
+The link includes place identifiers. Use neutral names for secrets. The timeline controls what
+appears first. Anyone with access to the release can inspect its text.
+
 ## Connect two drawings
 
 1. Publish an [interactive map](../community/boards.md) in a Post and choose **Start an atlas
@@ -29,7 +40,6 @@ requires separate access.
 2. Set the station plan's parent to the city map. Link the station marker to the plan, add
    any dates and preview the route. Save a draft, then publish the chosen version.
 3. Insert **Atlas** in a Blocks editor to share a particular release or follow future releases.
-   A location link leaves out your notes, playthrough and spoiler choices.
 
 Readers need access to each source Post to see its drawing. Check the atlas's own titles,
 notes and events before publishing. Readers can see those even when a drawing is unavailable.
