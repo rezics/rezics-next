@@ -187,6 +187,7 @@ type TrialPath = {
   interrupted?: TrialRoute;
   attempted?: TrialStep;
   report?: PlaytestReport;
+  currentOutcome?: TrialStep;
 };
 
 export type TrialPlay = TrialPath & {

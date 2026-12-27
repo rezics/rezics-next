@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Play } from 'lucide-react';
-import { saveLimits, trialMove, type TrialStep } from '@rezics/narrata';
+import { saveLimits, type TrialStep } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -23,11 +23,12 @@ import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBinding, TrialBook, TrialPlay } from './narrata-trial-session';
 
-function outcome(step: TrialStep, locale: Locale, peers: string[]) {
-  return (
-    choiceCopy[locale][step.transition] +
-    (step.destinationId && step.transition !== 'continue' ? ' · ' + shortenIdentifier(step.destinationId, peers) : '')
-  );
+function outcome(step: TrialStep, locale: Locale, peers: string[], book: TrialBook | undefined) {
+  const label = choiceCopy[locale][step.transition];
+  const id = step.destinationId;
+  if (!id || step.transition === 'continue') return label;
+  const title = book?.rows.get(id)?.title;
+  return [label, title, shortenIdentifier(id, peers)].filter(Boolean).join(' · ');
 }
 
 function ReportSteps({
@@ -63,7 +64,7 @@ function ReportSteps({
                   <code className="text-xs">{shortenIdentifier(id, step.optionIds)}</code>
                 </span>
               ))}
-              <span className="text-muted-foreground">{outcome(step, locale, places)}</span>
+              <span className="text-muted-foreground">{outcome(step, locale, places, book)}</span>
             </div>
           </li>
         ))}
@@ -204,30 +205,25 @@ export function ReportView({ binding, play, run, replay, back }: Props) {
 }
 
 export function ReportResult({ play, report }: { play: TrialPlay; report: PlaytestReport }) {
-  const { book, frame, visits, problem } = play;
+  const { book, problem } = play;
   const { locale } = book.binding;
   const copy = reportCopy(locale);
   const trial = trialCopy(locale);
   const expected = problem && report.route.steps[problem.step];
-  const actual =
-    expected &&
-    problem?.reason === 'changed_outcome' &&
-    trialMove(frame.chapter, visits.at(-1)!, problem.step, expected.optionIds);
-  const places = [expected?.destinationId, actual && actual.ok ? actual.step.destinationId : undefined].filter(
-    (id): id is string => !!id,
-  );
+  const actual = play.currentOutcome;
+  const places = [expected?.destinationId, actual?.destinationId].filter((id): id is string => !!id);
   return (
     <div className="grid gap-1 border-s-2 ps-3 text-sm wrap-anywhere">
       {!problem && <strong>{report.route.stop ? copy.match : copy.reached}</strong>}
       {changedSource(report, book.binding) && <p className="text-muted-foreground">{copy.changed}</p>}
-      {expected && (
+      {expected && problem && (
         <p>
-          {trial.original} · {trial.step} {problem!.step + 1} · {outcome(expected, locale, places)}
+          {trial.original} · {trial.step} {problem.step + 1} · {outcome(expected, locale, places, book)}
         </p>
       )}
-      {actual && actual.ok && (
+      {actual && (
         <p>
-          {trial.currentPath} · {outcome(actual.step, locale, places)}
+          {trial.currentPath} · {outcome(actual, locale, places, book)}
         </p>
       )}
       {report.note && (

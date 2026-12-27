@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { DraftAudit } from './narrata-audit';
 import { AuditView } from './narrata-audit-view';
 import { DraftIssue } from './narrata-draft';
-import type { PlaytestReport } from './narrata-report';
+import { explainReport, type PlaytestReport } from './narrata-report';
 import { ReportView } from './narrata-report-view';
 import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
@@ -140,7 +140,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   function replay(route: TrialRoute, report?: PlaytestReport) {
     run(async (signal) => {
       const next = await rerunTrial(await fresh(signal), route, signal);
-      show(report ? { ...next, report } : next);
+      show(report ? await explainReport(next, report, signal) : next);
     });
   }
 
@@ -184,7 +184,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     if (next.kind === 'inspect') return inspect();
     if (next.kind === 'replay') {
       const prior = paused.current;
-      if (prior?.report && (prior.problem || saved[0]?.key === JSON.stringify(prior.report.route)))
+      if (
+        prior?.report &&
+        (prior.problem || !prior.steps.length || saved[0]?.key === JSON.stringify(prior.report.route))
+      )
         return replay(prior.report.route, prior.report);
       if (saved[0]) return replay(saved[0].route);
     }
@@ -248,7 +251,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   useEffect(() => {
     available({
       paused: !!paused.current,
-      recorded: !!saved.length || !!(paused.current?.report && paused.current.problem),
+      recorded:
+        !!saved.length || !!(paused.current?.report && (paused.current.problem || !paused.current.steps.length)),
     });
   }, [available, play, saved]);
   useEffect(() => {

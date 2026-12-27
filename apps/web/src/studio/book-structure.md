@@ -230,6 +230,26 @@ retains the remaining inputs for another attempt. Labels can change freely. **So
 shows the route and the failing step. A simulation starts at a decision with supplied values and
 stays outside recorded routes and coverage.
 
+**Save playtest report** reviews the actual trial, including a final attempted move to a
+missing destination. Working labels are visible only in Studio. [The private JSON file](narrata-report.ts)
+contains the Book, language, revision and placement references, an unsaved flag, selected IDs,
+expected transitions, the observed stop if reached and up to 500 characters of plain text.
+It grants no access. Keep the note free of private prose. The file excludes source, rules,
+other options, counters, return stacks, viewer identity and simulations.
+
+**Open playtest report** checks the file locally against the same Book and language. The
+[review](narrata-report-view.tsx) flags changed revisions, a different working placement and
+unsaved copies. Replay starts at the recorded opening with fresh private reads and empty
+state. No input can supply an alternate document or executable move. The first difference
+keeps the remaining inputs available for **Replay after edits**. A match covers choices and
+the stop. Lines and counter values can differ. See the [editor comparison](../../../../docs/research/product-visits/storyreport.md).
+
+A report over 160 KiB or 128 moves is refused whole. The ordinary in-editor replay remains
+available for longer paths. Download rechecks each distinct visited placement. Replay reads
+each reached program once per attempt, then reopens the last frame for the trial. A changed
+outcome can request up to two placement headers for the destination comparison. Repeated
+visits still take one interpreter move each. Both operations allow cancellation.
+
 Sampling tries recorded routes first within 512 steps. It then explores in deterministic breadth-first
 order, up to 24 routes, 32 steps per route and 192 moves in total. Manual replay uses the whole
 selected route. A repeated position with different values or a different return stack can lead

@@ -1,5 +1,6 @@
-import { choiceLimits, saveLimits, type TrialRoute } from '@rezics/narrata';
+import { choiceLimits, saveLimits, trialMove, type TrialRoute } from '@rezics/narrata';
 import * as v from 'valibot';
+import { DraftIssue } from './narrata-draft';
 import { hostedId } from './hosted-contract';
 import { storyAddress } from './narrata-source-address';
 import { recordedRoute, type TrialBinding, type TrialBook, type TrialPlay } from './narrata-trial-session';
@@ -46,14 +47,18 @@ function connected({ entry, steps, stop }: TrialRoute) {
     if (!choicePointId && transition !== 'return') return false;
     if (optionIds.length > 1 && transition !== 'continue') return false;
     if (transition === 'continue' && destinationId !== at) return false;
-    if (transition === 'end' ? destinationId : !destinationId && transition !== 'return') return false;
+    if (transition === 'end' && destinationId) return false;
+    if (!destinationId && transition !== 'end' && transition !== 'return') return false;
     at = destinationId;
   }
   if (!at) return stop?.kind === 'finished';
   return stop !== null || steps.length > 0;
 }
 
-export async function readReport(file: File, binding: TrialBinding) {
+export async function readReport(
+  file: File,
+  binding: TrialBinding,
+): Promise<PlaytestReport | 'limit' | 'invalid' | 'foreign'> {
   if (file.size > saveLimits.trialBytes) return 'limit';
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
@@ -109,4 +114,23 @@ export async function verifyReport(book: TrialBook, route: TrialRoute, signal: A
   const destination = route.steps.at(-1)?.destinationId;
   if (destination && route.stop) visited.add(destination);
   for (const id of visited) await book.verify(id, signal);
+}
+
+// A changed outcome still has a valid selection. Compare the two targets without entering either chapter.
+export async function explainReport(play: TrialPlay, report: PlaytestReport, signal: AbortSignal): Promise<TrialPlay> {
+  const { problem, book, frame, visits } = play;
+  if (problem?.reason !== 'changed_outcome') return { ...play, report };
+  const step = report.route.steps[problem.step]!;
+  const move = trialMove(frame.chapter, visits.at(-1)!, problem.step, step.optionIds);
+  if (!move.ok) return { ...play, report };
+  for (const id of [step.destinationId, move.step.destinationId]) {
+    if (!id || book.rows.has(id)) continue;
+    try {
+      await book.verify(id, signal);
+    } catch (error) {
+      // Optional names must never hide the mismatch. Loss of access still retires the trial.
+      if (!(error instanceof DraftIssue) || error.kind === 'retired') throw error;
+    }
+  }
+  return { ...play, report, previous: step.optionIds, currentOutcome: move.step };
 }
