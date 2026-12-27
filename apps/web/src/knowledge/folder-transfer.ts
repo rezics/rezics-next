@@ -49,7 +49,9 @@ export class FolderTransfer {
     readonly destination: FolderDestination,
     readonly steps: FolderStep[],
     private owner: Owner,
+    private destinations = new Map<string, KnowledgeDocumentReceipt>(),
   ) {
+    this.destinations = new Map(destinations);
     this.structureRevisionId = destination.structureRevisionId;
   }
   pause() {
@@ -82,12 +84,12 @@ export class FolderTransfer {
             credential: prepared.credential,
             idempotencyKey: crypto.randomUUID(),
             ...knowledgeAuthoringBlankDraft(step.title, null),
-            ...folderDraft(step, this.saved),
+            ...folderDraft(step, this.destinations),
             notebookId: this.destination.notebookId,
             subjectId: this.destination.subjectId,
             structureRevisionId: this.structureRevisionId,
             requireUnshared: true,
-            parentPlacementId: step.parent ? this.saved.get(step.parent)!.placementId : null,
+            parentPlacementId: step.parent ? this.destinations.get(step.parent)!.placementId : null,
           };
         }
         const result = await createKnowledgePrivateDocumentRequest({ data: this.intent, headers });
@@ -99,11 +101,12 @@ export class FolderTransfer {
         if (
           receipt.notebookId !== this.intent.notebookId ||
           receipt.structureRevisionId === this.structureRevisionId ||
-          [...this.saved.values()].some(
+          [...this.destinations.values()].some(
             (row) => row.documentId === receipt.documentId || row.placementId === receipt.placementId,
           )
         )
           return update('retry');
+        this.destinations.set(this.steps[this.saved.size]!.path, receipt);
         this.saved.set(this.steps[this.saved.size]!.path, receipt);
         this.structureRevisionId = receipt.structureRevisionId;
         this.intent = undefined;

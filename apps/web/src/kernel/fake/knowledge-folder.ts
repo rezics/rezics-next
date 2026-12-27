@@ -22,13 +22,14 @@ type Saved = {
 type Fixture = {
   saved: Saved[];
   structureRevisionId: string;
-  scenario: 'lost' | 'shared' | 'normal';
+  scenario: 'lost' | 'shared' | 'normal' | 'changes';
+  changed?: boolean;
 };
 // The private editor and its media selections require routed document and revision IDs.
 const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).padStart(12, '0');
 let active: Fixture | undefined;
 export function prepareFolderExample(scenario: Fixture['scenario']) {
-  const fixture = { saved: [], structureRevisionId: exampleId(0), scenario };
+  const fixture: Fixture = { saved: [], structureRevisionId: exampleId(0), scenario };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -63,7 +64,18 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const parentPlacementId = query.get('parentPlacementId');
       const offset = Number(query.get('cursor'));
-      const rows = active.saved.filter((row) => row.parentPlacementId === parentPlacementId);
+      // A second visit after a flat import encounters an edit, a move and a trashed page.
+      if (active.scenario === 'changes' && !active.changed && active.saved.length >= 4) {
+        active.changed = true;
+        const [first, edited, moved] = active.saved;
+        edited!.title += ' (revised)';
+        edited!.receipt = { ...edited!.receipt, revisionId: exampleId(1001) };
+        moved!.parentPlacementId = first!.receipt.placementId;
+        active.structureRevisionId = exampleId(1002);
+      }
+      const rows = active.saved.filter(
+        (row, i) => row.parentPlacementId === parentPlacementId && !(active?.changed && i === 3),
+      );
       return {
         status: 200,
         headers,
@@ -152,6 +164,8 @@ export const routes: FakeRoute[] = [
       if (!row) return { status: 404, code: 'not_found' };
       const { notebookId, documentId, revisionId, placementId } = row.receipt;
       const { structureRevisionId } = active;
+      const trashed = active.changed && row === active.saved[3];
+      if (trashed && !match?.[2]) return { status: 404, code: 'not_found' };
       if (match?.[2])
         return {
           status: 200,
@@ -160,8 +174,8 @@ export const routes: FakeRoute[] = [
           documentId,
           structureRevisionId,
           generation: '1',
-          state: 'active',
-          restoreUntil: null,
+          state: trashed ? 'trashed' : 'active',
+          restoreUntil: trashed ? '2030-01-01T00:00:00.000Z' : null,
           restoreProgress: null,
         };
       const bytes = new TextEncoder().encode(row.canonical);

@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Synthetic owner notebook. Choose a local example folder or ZIP. Include North/Index.md, South/Index.md and Start.md linking to both. In Lost reply the second creation succeeds but returns an error. Retry and open Start, then inspect a reference in this notebook.',
+          'Synthetic owner notebook. Choose a local example folder or ZIP. Include North/Index.md, South/Index.md and Start.md linking to both. In Lost reply the second creation succeeds but returns an error. Download the record before saving and after retry. Close, choose the folder again and check the earlier record. In Changed notebook save four root files, then review remaining files to see an edit, a move and a trashed page.',
       },
     },
   },
@@ -50,3 +50,4 @@ function example(scenario: Parameters<typeof prepareFolderExample>[0]): Story {
 export const LocalFolder = example('normal');
 export const LostReply = example('lost');
 export const AlreadyShared = example('shared');
+export const ChangedNotebook = example('changes');

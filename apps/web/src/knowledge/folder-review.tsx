@@ -7,19 +7,28 @@ import { portableWritingLimits } from '../threads/portable-writing';
 import { m } from '../paraglide/messages.js';
 import { knowledgeControl, KnowledgeDetails, knowledgeSummary, knowledgeActionLink } from './workspace';
 import type { FolderSource } from './folder-source';
-import type { FolderStep } from './folder-plan';
+import { linkKey } from './folder-record';
+import type { FolderRecovery } from './folder-recovery';
+import { displayPath, findingLabels } from './folder-return';
+import { missingLinks, type FolderStep } from './folder-plan';
 import type { FolderTransfer, ImportStatus } from './folder-transfer';
 
 export function FolderReview({
   source,
   selected,
   change,
+  recovery,
 }: {
   source: FolderSource;
+  recovery: FolderRecovery | undefined;
   selected: Set<string>;
   change: (next: Set<string>) => void;
 }) {
-  const all = source.notes.length === selected.size;
+  const free = source.notes.filter((note) => !recovery?.findings.has(note.path));
+  const all = free.every((note) => selected.has(note.path));
+  const labels = findingLabels();
+  const previous = new Set(recovery?.record.files);
+  const notes = source.notes.filter((note) => !recovery?.verified.has(note.path));
   const issues = {
     unsupported: m.knowledge_folder_unsupported(),
     empty: m.notes_import_empty(),
@@ -31,11 +40,11 @@ export function FolderReview({
     <>
       <div className="flex items-center justify-between gap-2">
         <bdi className="font-semibold">{source.name}</bdi>
-        {!!source.notes.length && (
+        {!!free.length && (
           <Button
             className={knowledgeControl}
             variant="ghost"
-            onClick={() => change(new Set(all ? [] : source.notes.map((item) => item.path)))}
+            onClick={() => change(new Set(all ? [] : [...selected, ...free.map((item) => item.path)]))}
           >
             {all ? m.notes_import_none() : m.knowledge_memo_insert_all()}
           </Button>
@@ -54,7 +63,33 @@ export function FolderReview({
         </KnowledgeDetails>
       )}
       <ul className="divide-y divide-border border-t border-border">
-        {source.notes.map(({ path, source, links }) => (
+        {recovery &&
+          source.notes.map((note) => {
+            if (!recovery.verified.has(note.path)) return null;
+            const targets = missingLinks(note, selected, recovery);
+            const key = linkKey(note.path);
+            return (
+              targets.length > 0 && (
+                <li key={key}>
+                  <label className="flex min-h-11 items-center gap-3">
+                    <Checkbox
+                      checked={selected.has(key)}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(selected);
+                        if (checked) next.add(key);
+                        else next.delete(key);
+                        change(next);
+                      }}
+                    />
+                    <span>
+                      {m.knowledge_folder_add_links()} · <bdi>{note.path}</bdi> → <bdi>{targets.join(', ')}</bdi>
+                    </span>
+                  </label>
+                </li>
+              )
+            );
+          })}
+        {notes.map(({ path, source, links }) => (
           <li key={path} className="py-1">
             <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-1 font-medium">
               <Checkbox
@@ -66,13 +101,24 @@ export function FolderReview({
                   change(next);
                 }}
               />
-              <bdi>{path}</bdi>
+              <span>
+                <bdi>{path}</bdi>
+                {recovery && (
+                  <span className="block text-muted-foreground">
+                    {recovery.findings.has(path)
+                      ? labels[recovery.findings.get(path)!] + ' · ' + m.knowledge_folder_copy()
+                      : previous.has(path)
+                        ? m.knowledge_folder_unsaved()
+                        : m.knowledge_folder_new()}
+                  </span>
+                )}
+              </span>
             </label>
             <div className="ms-8">
               {links.map(({ raw, target, ambiguous }, i) => (
                 <p key={i} className="py-0.5 text-sm">
                   <bdi>{raw}</bdi> →{' '}
-                  {target && selected.has(target) ? (
+                  {target && (selected.has(target) || recovery?.verified.has(target)) ? (
                     <bdi className="font-medium">{target}</bdi>
                   ) : (
                     <span className="text-muted-foreground">
@@ -127,10 +173,10 @@ export function PlannedPages({
                   to="/knowledge/notebooks/$notebookId/documents/$documentId"
                   params={{ notebookId: saved.notebookId, documentId: saved.documentId }}
                 >
-                  <bdi>{path}</bdi>
+                  <bdi>{displayPath(path)}</bdi>
                 </Link>
               ) : (
-                <bdi>{path}</bdi>
+                <bdi>{displayPath(path)}</bdi>
               )}
               {targets.map((target) => (
                 <p className="text-muted-foreground" key={target}>

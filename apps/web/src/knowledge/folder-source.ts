@@ -176,3 +176,14 @@ export async function readFolder(files: File[], zip: boolean, signal: AbortSigna
   }
   return { name: zip ? files[0]!.name : files[0]!.webkitRelativePath.split('/')[0]!, notes, skipped };
 }
+
+// An omitted namesake on return must not turn an old ambiguous link into a live one.
+export function returningFolder(source: FolderSource, earlier: string[]): FolderSource {
+  const resolve = resolver([
+    ...new Set([...earlier, ...source.notes.map((n) => n.path), ...source.skipped.map((n) => n.path)]),
+  ]);
+  return {
+    ...source,
+    notes: source.notes.map((note) => ({ ...note, links: linksIn(note.source, note.path, resolve) })),
+  };
+}
