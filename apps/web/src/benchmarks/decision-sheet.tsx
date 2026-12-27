@@ -5,9 +5,11 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
 import { useSubjectLabels } from '../subject/public-labels';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { originName } from './evidence-controls';
 import { readBenchmarks } from './api';
 import { capacity, evidenceStamp, useDecisionStore, type Requirement, type Sheet } from './decision-store';
 import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
@@ -56,7 +58,7 @@ function RequirementFacts({
   const changed = stamp !== item.stamp;
   const unresolved = shared && shared.some((entry) => !entry.repeated);
   const eligible = !changed && comparable && !unresolved;
-  const complete = pair.every((id) => reports.some((report) => report.results.some((item) => item.releaseId === id)));
+  const complete = rows.some((r) => r.a) && rows.some((r) => r.b);
   const operator = first.lowerIsBetter ? '≤' : '≥';
   const target = eligible ? item.target : null;
   return (
@@ -94,7 +96,7 @@ function RequirementFacts({
             type="number"
             step="any"
             autoComplete="off"
-            label={m.benchmark_sheet_target() + ' ' + operator + ' ' + first.unit}
+            label={m.benchmark_sheet_target() + ' (' + first.unit + ') ' + operator}
             value={item.target ?? ''}
             onChange={(event) =>
               change({ ...item, target: event.target.value === '' ? null : event.target.valueAsNumber })
@@ -112,7 +114,7 @@ function RequirementFacts({
               <Method report={report} identity={identity} />
             </div>
           )}
-          <div className="col-span-full grid min-w-0 gap-0.5 @2xl:col-span-1">
+          <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 @2xl:col-span-1 @2xl:content-start">
             <a
               className={link + ' justify-self-start underline'}
               href={href({ view: 'reports', id: report.id })}
@@ -122,7 +124,9 @@ function RequirementFacts({
             >
               <bdi>{report.publisher}</bdi>
             </a>
-            <Attribution report={report} publisherInHeading />
+            <NativeDisclosure label={originName(report.origin) + ' · ' + m.candidate_source()}>
+              <Attribution report={report} publisherInHeading />
+            </NativeDisclosure>
           </div>
           {[a, b].map((result, i) => {
             const side = i === 0 ? 'A' : 'B';
@@ -142,7 +146,9 @@ function RequirementFacts({
                   restore={(node) => restoreBenchmarkLink(router, accountId, returned, node)}
                 />
                 {target !== null && result && (
-                  <strong className="text-sm">{meets ? m.benchmark_sheet_met() : m.benchmark_sheet_missed()}</strong>
+                  <span className={meets ? 'text-sm font-semibold' : 'text-sm'}>
+                    {meets ? m.benchmark_sheet_met() : m.benchmark_sheet_missed()}
+                  </span>
                 )}
               </div>
             );
@@ -212,10 +218,24 @@ function SheetEditor({
         }
       }}
     >
-      <div className="grid min-w-0 grid-cols-2 gap-3">
+      <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 @2xl:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
+        <div className={row + ' col-span-full justify-between @2xl:col-span-1 @2xl:justify-start'}>
+          <span className="font-semibold">
+            {m.benchmark_sheet_rows()} · {rows.length}/{capacity}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={checks.some((check) => check.isFetching)}
+            onClick={() => checks.forEach((check) => void check.refetch())}
+          >
+            {m.managed_refresh()}
+          </Button>
+        </div>
         {pair.map((id, i) => (
           <div key={id} className="grid min-w-0 content-start">
-            <div className="font-semibold">
+            <div className="font-semibold @max-2xl:[&>span]:ms-0 @max-2xl:[&>span]:flex">
               {i === 0 ? 'A' : 'B'} · {identity.subject(id, true)}
             </div>
             <a className={link + ' justify-self-start underline'} href={href({ view: 'reports', releaseId: id })}>
@@ -224,27 +244,15 @@ function SheetEditor({
           </div>
         ))}
       </div>
-      <div className={row + ' justify-between'}>
-        <span className="font-semibold">
-          {m.benchmark_sheet_rows()} · {rows.length}/{capacity}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={checks.some((check) => check.isFetching)}
-          onClick={() => checks.forEach((check) => void check.refetch())}
-        >
-          {m.managed_refresh()}
-        </Button>
-      </div>
       <ol className="grid min-w-0 divide-y border-y">
         {rows.map((item, index) => {
           const check = checks[index]!;
           return (
             <li key={item.id} className="grid min-w-0 gap-2 py-3">
               <div className={row + ' justify-between'}>
-                <h2 className="text-sm font-semibold">{m.benchmark_sheet_row({ n: String(index + 1) })}</h2>
+                <h2 className="text-sm font-medium text-muted-foreground">
+                  {m.benchmark_sheet_row({ n: String(index + 1) })}
+                </h2>
                 {rows.length > 1 && (
                   <Button
                     type="button"
@@ -262,6 +270,9 @@ function SheetEditor({
               ) : check.isError ? (
                 <div className={row}>
                   <p role="alert">{m.benchmark_sheet_missing()}</p>
+                  {[item.id, item.against].map(
+                    (id) => id && <ResourceIdentifier key={id} value={id} label={m.benchmark_report()} />,
+                  )}
                   <Button
                     type="button"
                     variant="outline"
@@ -337,12 +348,12 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
           <Button onClick={load}>{m.knowledge_retry()}</Button>
         </div>
       )}
-      {state && !state.invalid && (
+      {sheet && sheet.rows.length < capacity && (
         <div className={row}>
           <a className={link + ' underline'} href={href({ view: 'reports' })}>
             {m.benchmark_reports()}
           </a>
-          {sheet && sheet.rows.length < capacity && <span className={help}>{m.benchmark_sheet_more()}</span>}
+          <span className={help}>{m.benchmark_sheet_more()}</span>
         </div>
       )}
       {(sheet || state?.invalid) && (
