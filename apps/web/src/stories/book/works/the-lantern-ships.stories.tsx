@@ -411,6 +411,18 @@ export const Repeated: Story = {
     const parent = within(page.getByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(parent.getByRole('link'));
     await waitFor(() => expect(placement(16)).toHaveFocus());
+
+    const field = page.getByRole('textbox', { name: m.book_catalogue_jump() });
+    await userEvent.clear(field);
+    await userEvent.type(field, '1601');
+    await userEvent.click(page.getByRole('button', { name: m.book_catalogue_jump() }));
+    await waitFor(() => expect(placement(1601)).toHaveFocus());
+    // The interlude has the same printed number and a distinct membership.
+    await expect(placement(1602)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.book_catalogue_start() }));
+    await waitFor(() => expect(placement(1)).toBeVisible());
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveFocus();
   },
 };
 

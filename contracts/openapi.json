@@ -336045,6 +336045,24 @@
                             },
                             "type": "object"
                           },
+                          "softwareRelease": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "definitions": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "definitions"
+                            ],
+                            "type": "object"
+                          },
                           "statement": {
                             "type": "string"
                           },
@@ -345597,6 +345615,25 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
             }
           },
           {

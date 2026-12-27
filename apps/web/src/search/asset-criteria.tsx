@@ -35,7 +35,9 @@ export function assetScope(state: SearchLoaderDeps) {
 export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetadata, refinement?: RefinementData) {
   const types = assetScope(state);
   const kinds = state.facets['rezics:assetKind'];
-  if (!types || !metadata || refinement?.initial?.status !== 'ready' || kinds?.length !== 1) return;
+  if (!types || !metadata || !refinement?.initial || kinds?.length !== 1) return;
+  const { status } = refinement.initial;
+  if (status !== 'ready' && status !== 'preparing' && status !== 'unavailable') return;
   const kind = kinds[0];
   if (kind !== 'model' && kind !== 'sprite') return;
   const supports = (key: string, unit?: string) =>
@@ -45,8 +47,8 @@ export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetad
         entry.property === key &&
         (unit ? entry.mode === 'range' && entry.units.includes(unit) : entry.mode === 'values'),
     );
-  if (!supports(assetFormat) || !supports(assetLicence)) return;
-  const keys = [assetFormat, assetLicence];
+  const choices = status === 'ready' && supports(assetFormat) && supports(assetLicence);
+  const keys = choices ? [assetFormat, assetLicence] : [];
   const range = state.ranges?.[triangles];
   const triangleRange =
     kind === 'model' &&
@@ -65,7 +67,8 @@ export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetad
   const packed = layout && layout.cellWidth === layout.cellHeight ? layout : undefined;
   const grid = sheet && (!!packed || !Object.keys(sheetUnits).some((key) => state.ranges?.[key]));
 
-  return { kind, keys, triangleRange, grid, packed };
+  if (!choices && !triangleRange && !grid) return;
+  return { kind, keys, choices, triangleRange, grid, packed };
 }
 
 function positiveInteger(value: string) {

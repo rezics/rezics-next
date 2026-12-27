@@ -51,17 +51,23 @@ test('frozen replay intent retains the original pair, exact route, body and idem
 
 test('retired questions admit only native clear; merged rows have no mutation intent', () => {
   const retired = row({ state: 'retired', reason: 'question_retired', clear: path, readback: path });
-  expect(
-    createOwnVoteIntent(viewer, retired, 'DELETE', undefined, '22222222-2222-4222-8222-222222222222'),
-  ).toMatchObject({
+  const clear = createOwnVoteIntent(viewer, retired, 'DELETE', undefined, '22222222-2222-4222-8222-222222222222');
+  expect(clear).toMatchObject({
     targetId,
     questionId,
     pair: `${questionId}\u0000${targetId}`,
     path,
     method: 'DELETE',
     body: null,
+    query: { expectedRevision: 3 },
     key: '22222222-2222-4222-8222-222222222222',
   });
+  if (clear.method !== 'DELETE') throw new Error('Expected a conditional clear');
+  expect(Object.isFrozen(clear.query)).toBe(true);
+  expect(parseOwnVoteIntent(clear)).toEqual(clear);
+  expect(parseOwnVoteIntent({ ...clear, query: undefined })).toBeNull();
+  for (const expectedRevision of [0, null, 1.5, 2_147_483_648, '3'])
+    expect(parseOwnVoteIntent({ ...clear, query: { expectedRevision } })).toBeNull();
   expect(() => createOwnVoteIntent(viewer, retired, 'PUT', 8)).toThrow();
   const merged = row({ state: 'unavailable', reason: 'merged_source' });
   expect(() => createOwnVoteIntent(viewer, merged, 'DELETE')).toThrow();

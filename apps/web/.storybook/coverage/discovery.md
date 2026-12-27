@@ -34,6 +34,8 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
 | Recover when the opening is withdrawn before copying. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareWithdrawn |
 | Review or withdraw a chapter release separately from the opening. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ChapterRelease |
+| Compare two same-title openings in place and keep both reading links. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpenings |
+| Withhold the preview if a listing disappears or the opening changes under the same title. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpeningChanged |
 | Open the author’s shared link to The Last Ferry, read A ticket for two and return to the same opening without a linked Subject. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Guest |
 | Reopen the same link after withdrawal. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Withdrawn |
 

@@ -59,8 +59,10 @@ frontier. An empty or short eligible page keeps `next` when raw continuation exi
 `reason: question_retired`; `unavailable` supplies `merged_source` or `identity_pending` without mutation URLs.
 All links target the exact existing `/v1/subjects/{id}/ratings/{questionId}/vote`. For a supported row, PUT integer
 units using one idempotency key, keep the returned `rezics-session-token`, and retry an uncertain response with
-that original method/path/body/key. GET readback uses that exact source. DELETE uses its own stable key; subsequent
-GET returns 404 and a fresh inventory omits the clear. Neither replay nor delayed aggregate work recreates a vote.
+that original method/path/body/key. GET readback uses that exact source. For DELETE, freeze the displayed
+`own.revision` as [the expectedRevision query](votes.md#http) with a new stable key, including
+on a retired question. Keep that query and key together on retry. A stale clear requires a new read and decision.
+A successful clear normally reads back as 404. A new answer can already occupy the same pair by then.
 Own units imply no public mean, private rank, provider figure or Realm contribution. Aggregate freshness remains
 the existing aggregate read's explicit `freshness` contract; the page does not claim aggregate completion.
 
@@ -96,7 +98,7 @@ Examples for Web's existing account reader and Subject assessment owners:
 { state: 'unavailable', reason: 'read_only' }
 { state: 'unavailable', reason: 'identity_pending' }
 // A retryable 503 keeps the original cursor. Reload that exact cursor after recovery.
-// Uncertain PUT/DELETE retains the original method/path/body/key and uses exact-source GET readback.
+// Uncertain PUT/DELETE retains the original method/path/query/body/key and uses exact-source GET readback.
 ```
 
 Verify [Web account inventory](../../../../../apps/web/src/stories/library/reading-activity/own-votes.stories.tsx)
