@@ -22,8 +22,20 @@ looking for a loan should see a route to Loans before the first read of their co
 There is no universal completion order here. Progress belongs to a reading session,
 publication or other actual task. A guest opening a direct link must see which actions
 need an account. The link itself cannot carry the sender's private selection.
-For an exported file, [choose the source and the intended action](../product-visits/openfile.md)
-before opening a picker. Compare a Goodreads list and a Letterboxd diary.
+
+In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
+A Goodreads import adds shelf statuses and leaves history and copies behind.
+A Letterboxd diary needs a viewing date.
+For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
+and choose **Import CSV**. In Notes you can start there directly. Repeating the
+import adds rows. **Open table file** replaces the table from a JSON backup.
+
+Try finding the same field observation in three places. A [memo tag](../product-visits/tagdesk.md)
+can identify the survey even if the label never appears in the text. In your
+[own notebook](../product-visits/pagebody.md), find the saved instruction and
+[move the checked task](../product-visits/blockwrite.md) with its steps.
+In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
+the reading order. Send the passage link to share the whole note without that order.
 
 | Existing product | Evidence to inspect | What could go wrong on the next visit? |
 | --- | --- | --- |
@@ -72,6 +84,16 @@ A [translation note](../product-visits/readingnotes.md) stays in the original
 browser. A reader can resume [an author’s letters](../product-visits/issuequeue.md)
 at the saved place while individual issues appear unread again.
 
+Inspect a gap in a serial on a second device. [Chapter marks](../product-visits/chapterqueue.md)
+stay with the browser. An [episode checklist](../product-visits/episodeplan.md)
+belongs to a particular viewing session. A count of three can mean 1, 3 and a special.
+Neither opening a chapter nor visiting an episode records completion.
+
+Before sending a file, check what the recipient can keep. An [EPUB proof](../product-visits/proofbook.md)
+can contain unpublished prose. A [profile draft](../product-visits/showdraft.md) includes
+both saved and proposed links. Withdrawing a publication or changing the profile
+cannot recall either file.
+
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
 | [Local Editor](../../products/applications/local-editor.md#replace-a-name-across-chapters) | [VS Code and Zettlr](../product-visits/replacepass.md) offer different ways to replace a match. [Disk comparison](../product-visits/markupmove.md) covers changes by another program. | Change Mira in the narration on two pages. Keep the quotation and the star. Can the writer undo the group and review an outside edit before saving? |
@@ -88,6 +110,20 @@ files for the same book due on Wednesday. Return the copy and move the reading t
 The loan receipt identifies the reminder to remove. A saved reading plan
 can identify the deadline to move. Neither can tell the reader what a
 second calendar did with Monday’s files.
+
+Check [the book’s ISBN](../product-visits/shelfscan.md) again. Which copy came back?
+If the curator [recreates the assignment](../product-visits/guideupdate.md) on Friday
+with the same question, should the student’s private note follow it? Neither the
+printing nor the prompt identifies the earlier record.
+
+## Revisit a comparison
+
+Compare two releases again after a change. [Track lists](../product-visits/trackorder.md)
+can show another occurrence of one recording beyond the first page. A
+[play plan](../product-visits/backlog.md) needs a fresh answer about access when the
+device changes. A [model comparison](../product-visits/modelbrief.md) can keep the
+same public scores while a new private requirement changes the decision. Can the
+next reader see which facts came from the source and which choices were personal?
 
 ## Follow one item through delivery
 
