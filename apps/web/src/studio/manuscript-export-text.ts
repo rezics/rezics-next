@@ -158,7 +158,23 @@ export function sectionName(row: ReviewRow, format: ManuscriptFormat) {
 
 /** Numbers are positions in this one verified outline. Repeated titles and pins stay independent.
  * For a subset, emit each ancestor once, only when its first included descendant is reached. */
-export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlySet<number>) {
+export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlySet<number>, order?: readonly number[]) {
+  // A custom sequence has no parent tree. Validate an exact permutation of the
+  // checked placements before flattening. The opening cannot move or repeat.
+  if (order) {
+    const opening = rows[0];
+    const checked = new Map<number, Exclude<ReviewRow, { part: string }>>();
+    for (const row of rows)
+      if ('number' in row && row.number && !excluded.has(row.number)) checked.set(row.number, row);
+    if (!opening || !('text' in opening) || opening.number !== 0 || checked.size !== order.length)
+      throw new ExportStopped('range');
+    const chapters = order.map((number) => {
+      const row = checked.get(number);
+      if (!row || !checked.delete(number)) throw new ExportStopped('range');
+      return 'issue' in row ? row : { ...row, depth: 0 };
+    });
+    rows = [opening, ...chapters];
+  }
   const selected: ExportRow[] = [];
   const parents: Extract<ExportRow, { part: string }>[] = [];
   let emitted = 0;
@@ -199,7 +215,7 @@ export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlyS
     words += row.words;
   }
   const ranges = runs.map(({ first, last }) => (first === last ? String(first) : first + '–' + last));
-  return { selected, blocked, chapters, words, older, ranges, subset: excluded.size > 0 };
+  return { selected, blocked, chapters, words, older, ranges, subset: !!order || excluded.size > 0 };
 }
 
 export const copyBytes = 32 * 1024 * 1024;

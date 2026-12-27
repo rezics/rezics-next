@@ -94,6 +94,7 @@ type Scenario =
   | 'export-epub'
   | 'export-long'
   | 'export-changed'
+  | 'export-return'
   | 'saved'
   | 'endings'
   | 'serial'
@@ -125,7 +126,11 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
   const exportBook =
-    scenario === 'export' || scenario === 'export-proof' || scenario === 'export-epub' || scenario === 'export-changed';
+    scenario === 'export' ||
+    scenario === 'export-proof' ||
+    scenario === 'export-epub' ||
+    scenario === 'export-changed' ||
+    scenario === 'export-return';
   let changeAfterReview = scenario === 'export-changed';
   let readingExport = false;
   const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
@@ -176,6 +181,12 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     return Response.json(target(view), { status: history.length ? 200 : 201 });
   }
 
+  // The same plain paragraphs keep their IDs when a writer reopens an export fixture.
+  function exportText(text: string) {
+    let paragraph = 0;
+    return fromPlainText(text, 'blocks', () => id(7000 + ++paragraph));
+  }
+
   if (scenario !== 'empty') {
     for (const [documentId, { title, text }] of [
       [
@@ -188,7 +199,12 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     ] as const) {
       await save(
         documentId,
-        { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
+        {
+          title,
+          body: exportBook ? exportText(text) : fromPlainText(text, 'blocks'),
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        },
         (scenario === 'published' || released || configuredOpening || review || correction || scenario === 'endings') &&
           documentId === catalogueId
           ? 'published'
@@ -325,10 +341,9 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
                   '[^lamps]: My father counted four in his log that winter.',
                 ].join('\n\n'),
               )
-            : fromPlainText(
+            : exportText(
                 (exportBook && crossings.get(index + 2)) ||
                   `Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`,
-                'blocks',
               ),
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
@@ -362,6 +377,21 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       licence: 'CC-BY-4.0',
       subjectIds: [],
     });
+    if (scenario === 'export-return') {
+      const salt = items[13]!;
+      if (salt.kind === 'chapter' && salt.availability === 'available') salt.title = 'The name in the glass';
+      const last = items[20]!;
+      if (last.kind === 'chapter' && last.availability === 'available') {
+        await save(id(319), {
+          title: last.title,
+          body: exportText('We kept the ticket. There would be one more crossing.'),
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        });
+        last.target = target(versions.get(id(319))![0]!);
+      }
+      headRevisionId = id(++sequence);
+    }
     const part = id(710);
     for (const item of items) {
       if (item.availability !== 'available' || item.kind !== 'chapter') continue;
@@ -383,6 +413,26 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       title: 'Interlude at the quay',
       target: null,
     });
+    if (scenario === 'export-return') {
+      const title = 'The night watch';
+      await save(id(730), {
+        title,
+        body: exportText('Interlude. A third watch began before the first bell.'),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+      for (const item of items) if (item.parentId === part && item.position >= 11) item.position++;
+      items.splice(11, 0, {
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: id(731),
+        selectedLanguage: 'en',
+        parentId: part,
+        position: 11,
+        title,
+        target: target(versions.get(id(730))![0]!),
+      });
+    }
     items.unshift({
       kind: 'part',
       availability: 'available',

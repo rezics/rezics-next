@@ -1,4 +1,3 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -8,6 +7,9 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
+import { SelectionOrder } from './manuscript-selection-order';
+import { selectionCopy } from './manuscript-selection-copy';
+import { SectionText, words } from './manuscript-section-text';
 import { languageName } from '../subject/language';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import type { EpubProof } from './manuscript-epub';
@@ -17,15 +19,7 @@ import { ManuscriptProof, fitsProof } from './manuscript-proof';
 import { proofCopy } from './manuscript-proof-copy';
 import { exportCopy } from './manuscript-export-copy';
 import type { ManuscriptExportJob, ManuscriptPreview, ManuscriptReview } from './manuscript-export-job';
-import {
-  copyScope,
-  ExportStopped,
-  sectionName,
-  selectManuscript,
-  type ManuscriptFormat,
-  type ExportSection,
-  type ReviewRow,
-} from './manuscript-export-text';
+import { copyScope, ExportStopped, sectionName, selectManuscript, type ReviewRow } from './manuscript-export-text';
 
 type Props = {
   review: ManuscriptReview;
@@ -34,49 +28,10 @@ type Props = {
   busy: boolean;
   onSettings: () => void;
   onReturn: () => void;
+  onSelection: (action: Blob | (() => void)) => void;
   onDeliver: (file: ManuscriptPreview, output?: (() => void) | EpubProof) => void;
   children: ReactNode;
 };
-
-function words(count: number, locale: Locale) {
-  const label =
-    new Intl.PluralRules(locale).select(count) === 'one' ? m.book_reader_words_one : m.book_reader_words_other;
-  return label({ count: new Intl.NumberFormat(locale).format(count) }, { locale });
-}
-
-function SectionText({ row, locale, format }: { row: ExportSection; locale: Locale; format: ManuscriptFormat }) {
-  const label = m.studio_revision_id({}, { locale });
-  return (
-    <NativeDisclosure
-      className="flex-1"
-      label={
-        <span className="min-w-0 flex-1">
-          <bdi>{sectionName(row, format)}</bdi>
-          <span className="block text-xs font-normal text-muted-foreground">
-            {words(row.words, locale)}
-            {row.language && ' · ' + (languageName(row.language, locale) ?? row.language)}
-            {row.older && ' · ' + manuscriptCopy[locale].pinned}
-          </span>
-        </span>
-      }
-    >
-      <p
-        dir="auto"
-        className="max-h-[32dvh] overflow-auto font-serif text-base leading-relaxed whitespace-pre-wrap"
-        tabIndex={0}
-      >
-        {row.text}
-      </p>
-      {row.older && <p className="mt-2">{m.studio_point_manuscript_newer({}, { locale })}</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        {!row.language && m.book_reader_language_unknown({}, { locale })}
-        <span>{row.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[locale].terms : row.licence}</span>
-        {label}
-        <ResourceIdentifier full label={label} value={row.revision} locale={locale} />
-      </div>
-    </NativeDisclosure>
-  );
-}
 
 const size = 6;
 
@@ -84,11 +39,23 @@ function lengthRank(row: ReviewRow) {
   return 'words' in row ? row.words : -1;
 }
 
-export function ManuscriptSelection({ review, job, locale, busy, onSettings, onReturn, onDeliver, children }: Props) {
+export function ManuscriptSelection({
+  review,
+  job,
+  locale,
+  busy,
+  onSettings,
+  onReturn,
+  onSelection,
+  onDeliver,
+  children,
+}: Props) {
   const { rows, title, outline, chapters } = review;
   const { format, options } = job;
   const copy = exportCopy[locale];
   const [excluded, setExcluded] = useState(new Set<number>());
+  const [order, setOrder] = useState<number[]>();
+  const [ordering, setOrdering] = useState(false);
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
   const [shortest, setShortest] = useState(false);
@@ -99,7 +66,7 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
   const [problem, setProblem] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const conflict = useRef<HTMLLIElement>(null);
-  const selection = useMemo(() => selectManuscript(rows, excluded), [rows, excluded]);
+  const selection = useMemo(() => selectManuscript(rows, excluded, order), [rows, excluded, order]);
   const { selected, blocked, older, ranges } = selection;
   const filtered = useMemo(() => {
     const needle = query.trim().normalize().toLocaleLowerCase(locale);
@@ -123,11 +90,11 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
   useLayoutEffect(() => {
     heading.current?.focus();
     heading.current?.scrollIntoView({ block: 'start' });
-  }, [file]);
+  }, [file, ordering]);
 
   function preview(kind: typeof output) {
     try {
-      const ready = job.preview(excluded);
+      const ready = job.preview(excluded, order);
       if (kind === 'paper' && !fitsProof(ready, selected)) {
         setProblem(proofCopy[locale].limit);
         return;
@@ -153,9 +120,48 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
   function toggle(number: number) {
     const next = new Set(excluded);
     if (!next.delete(number)) next.add(number);
+    if (order) setOrder(next.has(number) ? order.filter((n) => n !== number) : [...order, number]);
     setExcluded(next);
     setProblem(undefined);
   }
+
+  if (ordering)
+    return (
+      <SelectionOrder
+        locale={locale}
+        review={review}
+        format={format}
+        order={order}
+        excluded={excluded}
+        busy={busy}
+        onSelection={onSelection}
+        onReturn={() => {
+          onReturn();
+          setOrdering(false);
+        }}
+        onOrder={(next) => {
+          onReturn();
+          setProblem(undefined);
+          setOrder(next);
+        }}
+        onApply={(numbers, flat) => {
+          const keep = new Set(numbers);
+          setExcluded(
+            new Set(
+              rows.flatMap((row) => ('number' in row && row.number && !keep.has(row.number) ? [row.number] : [])),
+            ),
+          );
+          setOrder(flat ? numbers : undefined);
+          setProblem(undefined);
+          setPage(1);
+          setQuery('');
+          setShortest(false);
+          setOrdering(false);
+        }}
+      >
+        {children}
+      </SelectionOrder>
+    );
 
   const notices = file && (
     <div className="grid gap-1 text-sm text-muted-foreground">
@@ -184,7 +190,7 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
         </p>
         {!file && (
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {selection.subset && !blocked
+            {selection.subset && !blocked && count > 0
               ? ranges.slice(0, 5).join(', ') + (ranges.length > 5 ? '…' : '')
               : copyScope(options, format)}
             {options.language && ' · ' + (languageName(options.language, locale) ?? options.language)}
@@ -195,6 +201,7 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
             />
           </div>
         )}
+        {order && <p>{selectionCopy[locale].flat}</p>}
       </header>
       {file ? (
         <>
@@ -308,6 +315,11 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
                   {epubCopy[locale].proof}
                 </Button>
               )}
+              {chapters > 0 && (
+                <Button type="button" className="ui-control" variant="outline" onClick={() => setOrdering(true)}>
+                  {selectionCopy[locale].action}
+                </Button>
+              )}
               <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
                 {copy.settings}
               </Button>
@@ -372,6 +384,7 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
                     className="ui-control"
                     variant="ghost"
                     onClick={() => {
+                      setOrder(undefined);
                       setExcluded(
                         excluded.size
                           ? new Set<number>()

@@ -144,3 +144,18 @@ export const ChangedOutline: Story = {
   name: 'First two chapters trade places before delivery',
   render: () => <PageStory path={bookPath} {...manuscriptPreview} prepareFixture={changed} />,
 };
+
+const returnBook = prepareManuscript('export-return');
+
+export const ReturnSelection: Story = {
+  name: 'Reopen a selection after another night watch',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Save a selection of 12 and 14 in From Studio to a private copy. Here, choose chapters and open the selection against the full book. A new interlude takes position 12, the unfinished night watch moves to 14 and the windows chapter has a new name. The last chapter has revised text.',
+      },
+    },
+  },
+  render: () => <PageStory path={bookPath + '&chapter=drafts'} {...manuscriptPreview} prepareFixture={returnBook} />,
+};
