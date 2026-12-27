@@ -26,6 +26,7 @@ import {
   fullLabel,
   type ClassificationLabel,
 } from './classification-labels';
+import { ClassificationName } from './classification-name';
 import { useClassificationVisit } from './classification-visit';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
@@ -364,11 +365,28 @@ function Results({
                       className="gap-1.5 text-[13px]"
                     />
                     {row.question ? <ConversationKind kind="discussion" question /> : null}
-                    {values.map((value) => (
-                      <bdi key={value.id} className="wrap-anywhere">
-                        {value.field.name} · {value.value}
-                      </bdi>
-                    ))}
+                    {values.map((value) => {
+                      const next = selected.includes(value.id) ? undefined : chooseInField(query, value, labels);
+                      const content = (
+                        <ClassificationName
+                          label={value.field.name + ' · ' + value.value}
+                          approved={value.field.source === 'approval'}
+                        />
+                      );
+                      return next ? (
+                        <a
+                          key={value.id}
+                          href={managedHref(path, next)}
+                          data-history-return-key={'row-' + row.id + '-' + value.id}
+                          data-discovery-focus="results"
+                          className="ui-touch-target inline-flex items-center rounded-sm underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          {content}
+                        </a>
+                      ) : (
+                        <span key={value.id}>{content}</span>
+                      );
+                    })}
                   </>
                 }
               />
@@ -440,6 +458,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     admission,
     client,
     closed,
+    current,
     enabled,
     loaded,
     locale,
@@ -483,7 +502,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     origin: replySearch,
     loading: updating || !settled,
   });
-  const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
+  const navigation = useDiscoveryNavigation(owner, query ? resultCurrent : current, settled, 'classification');
   const trail = useSubjectTrail({
     client,
     router,
@@ -539,9 +558,16 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     );
   }
   const stale = admitted && (!query || result?.kind === 'stale');
+  const unavailable = enabled && (loaded.isError || result?.kind === 'unavailable');
   return (
-    <section aria-label={m.rcm_managed()} className="space-y-3 text-sm text-muted-foreground">
-      <h2 className="font-heading text-2xl font-semibold text-foreground">{m.rcm_managed()}</h2>
+    <section ref={navigation.root} aria-label={m.rcm_managed()} className="space-y-3 text-sm text-muted-foreground">
+      <h2
+        tabIndex={-1}
+        data-history-return-heading
+        className="scroll-my-28 font-heading text-2xl font-semibold text-foreground"
+      >
+        {m.rcm_managed()}
+      </h2>
       {session.state === 'signed-out' && admission === 'denied' ? (
         <a
           href={websiteSignInHref(query ? sharedManagedHref(path, query) : managedHref(path))}
@@ -551,26 +577,40 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
         </a>
       ) : admission === 'unknown' || (enabled && (loaded.isPending || loaded.isFetching)) ? (
         <p role="status">{m.realm_shelf_loading()}</p>
-      ) : stale ? (
-        <>
-          <p role="status">{m.realm_shelf_stale()}</p>
-          <a href={query?.cursor ? sharedManagedHref(path, query) : managedHref(path)} className={directoryPaging}>
-            {m.realm_shelf_restart()}
-          </a>
-        </>
       ) : (
         <>
-          <p role="status">{m.rcm_denied()}</p>
-          {enabled && (loaded.isError || result?.kind === 'unavailable') ? (
-            <Button variant="outline" onClick={reload}>
-              {m.realm_shelf_retry()}
-            </Button>
+          <p role="status">{stale ? m.realm_shelf_stale() : m.rcm_denied()}</p>
+          {(stale || unavailable) && result?.kind !== 'denied' ? (
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-2"
+              onClick={navigation.visit}
+              onAuxClick={navigation.guard}
+              onContextMenu={navigation.guard}
+            >
+              {stale ? (
+                <a
+                  href={query?.cursor ? sharedManagedHref(path, query) : managedHref(path)}
+                  className={directoryPaging}
+                >
+                  {m.realm_shelf_restart()}
+                </a>
+              ) : (
+                <Button className="ui-control-sm" size="sm" variant="outline" onClick={reload}>
+                  {m.realm_shelf_retry()}
+                </Button>
+              )}
+              <a
+                className={textLink}
+                href={classificationHref(path)}
+                data-history-return-key="linked"
+                data-discovery-focus="classification"
+              >
+                {m.realm_linked_subjects()}
+              </a>
+            </div>
           ) : null}
         </>
       )}
-      <a className={textLink} href={classificationHref(path)}>
-        {m.realm_linked_subjects()}
-      </a>
     </section>
   );
 }

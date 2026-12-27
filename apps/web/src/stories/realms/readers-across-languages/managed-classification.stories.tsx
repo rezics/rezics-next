@@ -144,6 +144,20 @@ export const SearchWithinSection: Story = {
     await expect(origin.searchParams.get('filters')).toBe(comparingEditions);
     await expect(origin.searchParams.get('subject')).toBe(linkedModel.id);
     await expect(origin.searchParams.get('cursor')).toBe('past_hidden_rows');
+    const row = within(result.closest('li')!);
+    await expect(
+      row.getByText(
+        (_, element) =>
+          element?.firstElementChild?.tagName === 'BDI' &&
+          element.textContent?.includes(m.rcm_approved_link()) === true,
+      ),
+    ).toBeVisible();
+    const refine = row.getByRole('link', { name: /Status · Featured/ });
+    const selection = new URL(refine.getAttribute('href')!, destination).searchParams;
+    await expect(selection.get('filters')).toBe(comparingEditions + ',' + featured);
+    await expect(selection.get('query')).toBe('side by side');
+    await expect(selection.get('subject')).toBe(linkedModel.id);
+    await expect(selection.has('cursor')).toBe(false);
   },
 };
 

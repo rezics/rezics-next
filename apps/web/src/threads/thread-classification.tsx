@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ListTree } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { classificationLabels, fullLabel } from '../community/realm-community/classification-labels';
+import { ClassificationName } from '../community/realm-community/classification-name';
 import { useClassificationVisit } from '../community/realm-community/classification-visit';
 import { DiscussionChoicePicker, validDiscussionChoices } from '../community/realm-community/discussion-choice-picker';
 import { managedHref } from '../community/realm-community/managed-address';
@@ -65,6 +66,7 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
             href={managedHref('/' + visit.locale + '/realms/' + realmId, { filters: item.choiceId })}
             current={visit.resultCurrent}
             label={item.fieldName + ' › ' + item.name}
+            approved={item.source === 'approval'}
           />
         ))}
       </div>
@@ -90,7 +92,17 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
   );
 }
 
-function ClassificationLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
+function ClassificationLink({
+  href,
+  current,
+  label,
+  approved,
+}: {
+  href: string;
+  current: () => boolean;
+  label: string;
+  approved: boolean;
+}) {
   const router = useRouter();
   return (
     <a
@@ -109,7 +121,7 @@ function ClassificationLink({ href, current, label }: { href: string; current: (
         if (!current()) event.preventDefault();
       }}
     >
-      <bdi>{label}</bdi>
+      <ClassificationName label={label} approved={approved} />
     </a>
   );
 }
@@ -282,7 +294,15 @@ function ClassificationEditor({
             const label = labels.get(key);
             if (!label) return null;
             const href = managedHref(path, { filters: key });
-            return <ClassificationLink key={key} href={href} current={current} label={fullLabel(label)} />;
+            return (
+              <ClassificationLink
+                key={key}
+                href={href}
+                current={current}
+                label={fullLabel(label)}
+                approved={label.field.source === 'approval'}
+              />
+            );
           })}
           {canEdit && !edit ? (
             <Button

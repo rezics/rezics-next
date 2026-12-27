@@ -12794,6 +12794,7 @@
   "rcm_filter_detail": "분류를 조합하거나 특정 대상에 관한 토론을 찾아보세요.",
   "rcm_unaccepted": "공개된 채택 답변 없음",
   "rcm_filter_limit": "32개를 선택했습니다. 다른 항목을 추가하려면 먼저 하나를 해제하세요.",
+  "rcm_approved_link": "관리자가 첫 게시물의 연결을 승인함",
   "realm_address_missing": "링크를 보낸 사람이 믿을 만하다면 개인적으로 연락해 링크를 확인하세요. 이름이 같은 공간이 여러 개일 수 있습니다.",
   "realm_appearance_add_on_save": "저장하면 추가됩니다",
   "realm_appearance_banner": "배너",

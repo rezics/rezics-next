@@ -152,17 +152,22 @@ Subject filter. `filters` contains option IDs. `match=any` switches their inters
 union. `descendants=yes` includes child choices. `subject` carries one original opening
 Subject and `emptyFieldId` identifies a fully disclosed field. Both remain required across
 a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
+A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
+in a visible title or opening. The reply picker needs a separate selection and submission.
 See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).
 
 The [list](realm-community/managed-discussions.tsx) shows the current filters above the
 results, with a field directory beside them on wide screens and below them on narrow screens.
-Choosing a directory option replaces the selection in its own field, including a request
-for no value there. It keeps the opening Subject and other conditions. Use the dialog to
+Choosing a directory option or following an unselected label in a result replaces its
+own field, including a request for no value there. It keeps the opening Subject, text and
+other conditions. Only an approval carries a manager's confirmation of the opening link. Use the dialog to
 combine multiple options in one field. A dialog change stays local until applied. Changing criteria or
 order starts on the first page. Keep the private cursor only on an admitted return to the
 same scope. A shared address or sign-in destination carries the selection without a position.
 An invalid address cannot broaden to all discussions. When coverage is incomplete, offer a
-new observation. A sparse window can have another page.
+new observation. A sparse window can have another page. A failed read can still offer
+an admitted visitor the other directory. Only carry a linked Subject back to the linked
+directory when the managed read disclosed its type. Hide that switch on a denied visit.
 
 On a Thread, public labels require the same opening revision. They link back to a single
 filter without granting editorial access. The private view can additionally offer
