@@ -11,7 +11,7 @@ import { comparisonLimit, type ManuscriptChange } from './manuscript-changes.ts'
 
 type Result = ManuscriptChange[] | 'unavailable' | 'limited' | 'timeout' | 'failed';
 
-function useChanges({ edits, conflict: { externalSource: external } }: FileComparison) {
+function useChanges(edits: string, external: string | null, saved?: string) {
   const [result, setResult] = useState<Result>();
   useEffect(() => {
     if (external === null) return setResult('unavailable');
@@ -29,7 +29,11 @@ function useChanges({ edits, conflict: { externalSource: external } }: FileCompa
       worker = new Worker(new URL('./comparison.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<ManuscriptChange[] | null>) => finish(data ?? 'limited');
       worker.onerror = worker.onmessageerror = () => finish('failed');
-      worker.postMessage({ edits, external });
+      worker.postMessage({
+        edits,
+        external,
+        saved: saved !== undefined && saved.length <= comparisonLimit ? saved : undefined,
+      });
     } catch {
       finish('failed');
     }
@@ -37,7 +41,7 @@ function useChanges({ edits, conflict: { externalSource: external } }: FileCompa
       clearTimeout(timer);
       worker?.terminate();
     };
-  }, [edits, external]);
+  }, [edits, external, saved]);
   return result;
 }
 
@@ -75,12 +79,15 @@ export function ComparisonDialog({
 }) {
   const {
     edits,
-    conflict: { externalSource: external, recoveryName },
+    saved,
+    conflict: { externalSource, recoveryName },
   } = comparison;
   const cancel = useRef<HTMLButtonElement>(null);
   const jumping = useRef(false);
-  const label = recoveryName ? 'Recovery copy' : 'File on disk';
-  const result = useChanges(comparison);
+  const missing = externalSource === null && !recoveryName;
+  const external = missing ? saved : externalSource;
+  const label = recoveryName ? 'Recovery copy' : missing ? 'Last saved' : 'File on disk';
+  const result = useChanges(edits, external, missing || recoveryName ? undefined : saved);
   const [position, setPosition] = useState(0);
   const [whole, setWhole] = useState(false);
   const [choices, setChoices] = useState(() => new Map<number, Choice>());
@@ -90,11 +97,12 @@ export function ComparisonDialog({
   const pending = useRef<AbortController | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   const review = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const changes = Array.isArray(result) ? result : [];
   const change = changes[position];
   const selected = !draft && !whole && change;
   const decision = draft?.decisions[position];
-  const interactive = change && !recoveryName;
+  const interactive = change && !recoveryName && !missing;
   const complete = choices.size === changes.length;
   const choice = choices.get(position);
   const blocked = issue === 'invalid' || issue === 'stale';
@@ -125,9 +133,25 @@ export function ComparisonDialog({
     setIssue(result);
   }
 
+  const separate = new Map<number, Choice>();
+  changes.forEach(({ changed }, index) => {
+    if (changed && changed !== 'both' && !choices.has(index)) separate.set(index, changed);
+  });
+
+  function chooseSeparate() {
+    const next = new Map([...choices, ...separate]);
+    setChoices(next);
+    const remaining = changes.findIndex((_, index) => !next.has(index));
+    if (remaining >= 0) {
+      setPosition(remaining);
+      keep.current?.focus();
+    } else review.current?.focus();
+  }
+
   function option(value: Choice, label: string) {
     return (
       <Button
+        ref={value === 'mine' ? keep : undefined}
         className="ui-control-sm min-w-26"
         size="sm"
         variant={choice === value ? 'secondary' : 'outline'}
@@ -141,11 +165,13 @@ export function ComparisonDialog({
   }
   const description = !change
     ? ''
-    : !change.edits.count
-      ? 'Insertion'
-      : !change.external.count
-        ? 'Deletion'
-        : 'Replacement';
+    : change.changed
+      ? { mine: 'Changed in draft', disk: 'Changed on disk', both: 'Both changed' }[change.changed]
+      : !change.edits.count
+        ? 'Insertion'
+        : !change.external.count
+          ? 'Deletion'
+          : 'Replacement';
 
   function move(by: number) {
     setPosition((current) => Math.max(0, Math.min(changes.length - 1, current + by)));
@@ -177,7 +203,7 @@ export function ComparisonDialog({
       }}
     >
       <DialogContent
-        className="flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 overflow-y-auto p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
+        className="comparison-dialog flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 overflow-y-auto p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
         showCloseButton={false}
         initialFocus={cancel}
         finalFocus={() => !jumping.current}
@@ -278,6 +304,16 @@ export function ComparisonDialog({
                 </div>
               )}
             </div>
+            {missing && (
+              <p role="status" className="text-muted-foreground">
+                Can’t read the file on disk. Compare with the last saved text, then save your draft under a new name.
+              </p>
+            )}
+            {interactive && selected && !selected.saved && (
+              <p role="status" className="text-muted-foreground">
+                Can’t align these changes with the last save. Choose each passage manually.
+              </p>
+            )}
             {recoveryName && (
               <p className="min-h-12 overflow-auto text-muted-foreground">
                 Recovery copy beside your manuscript at <code>{recoveryName}</code>. The selected file may already
@@ -317,13 +353,42 @@ export function ComparisonDialog({
               </div>
             )}
             {selected && interactive && (
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <p role="status" className="text-xs text-muted-foreground">
-                  {choices.size} of {changes.length} chosen
-                  {choice === 'both' ? ' · Your edits first' : !choice && ' · Choose a version'}
-                </p>
-                {selected.edits.count > 0 && selected.external.count > 0 && option('both', 'Keep both')}
-              </div>
+              <>
+                {selected.changed === 'both' && selected.saved && (
+                  <details key={position} className="text-sm">
+                    <summary className="ui-touch-target min-h-8 cursor-pointer content-center font-semibold focus-visible:outline-ring">
+                      Last saved · {location(selected.saved, saved.length)}
+                    </summary>
+                    <pre
+                      tabIndex={0}
+                      aria-label="Last saved"
+                      className="max-h-24 overflow-auto rounded-lg bg-muted/50 p-2 wrap-anywhere whitespace-pre-wrap focus-visible:outline-ring"
+                    >
+                      {selected.saved.count
+                        ? saved.slice(selected.saved.from, selected.saved.to).replace(/\r(?!\n)/g, '\n')
+                        : 'No text here'}
+                    </pre>
+                  </details>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <p role="status" className="text-xs text-muted-foreground">
+                    {choices.size} of {changes.length} chosen
+                    {choice === 'both' && ' · Your edits first'}
+                  </p>
+                  {separate.size > 0 && changes.length > 1 && (
+                    <Button
+                      className="ui-control-sm"
+                      variant="secondary"
+                      size="sm"
+                      title="Choose the changed side for each unanswered passage that changed on one side only"
+                      onClick={chooseSeparate}
+                    >
+                      Keep {separate.size} separate {separate.size === 1 ? 'edit' : 'edits'}
+                    </Button>
+                  )}
+                  {selected.edits.count > 0 && selected.external.count > 0 && option('both', 'Keep both')}
+                </div>
+              </>
             )}
             <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
               {selected && (

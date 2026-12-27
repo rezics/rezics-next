@@ -122,7 +122,7 @@
 
 @media (width < 34rem) {
   .comparison {
-    @apply min-h-80 grid-cols-1 grid-rows-2;
+    @apply min-h-72 grid-cols-1 grid-rows-2;
   }
 }
 
@@ -164,9 +164,24 @@
 }
 
 @media (height < 28rem) {
+  .comparison-dialog,
   .find-dialog,
   .proof-dialog {
     @apply gap-1 rounded-2xl p-2;
+  }
+
+  .comparison-dialog details pre {
+    @apply max-h-14;
+  }
+
+  @media (width >= 34rem) {
+    .comparison-dialog .comparison:not([data-result]) {
+      @apply min-h-28;
+    }
+  }
+
+  .comparison-dialog [data-slot='dialog-footer'] {
+    @apply pt-1;
   }
 
   .proof-dialog h3 {

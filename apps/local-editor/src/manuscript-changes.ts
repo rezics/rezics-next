@@ -7,7 +7,12 @@ export type Passage = {
   contextTo: number;
 };
 
-export type ManuscriptChange = { edits: Passage; external: Passage };
+export type ManuscriptChange = {
+  edits: Passage;
+  external: Passage;
+  saved?: Passage;
+  changed?: 'mine' | 'disk' | 'both';
+};
 
 export const comparisonLimit = 2_000_000;
 const maxLines = 80_000;
@@ -102,6 +107,80 @@ export function manuscriptChanges(edits: string, external: string): ManuscriptCh
     const external = passage(right.offsets, b, endB);
     if (edits.to - edits.from > maxPassage || external.to - external.from > maxPassage) return null;
     changes.push({ edits, external });
+  }
+  return changes;
+}
+
+// Anchor unchanged edges before tracing the middle. Otherwise changing the
+// first of two identical lines can match the second to the wrong occurrence.
+function sinceSaved(saved: number[], current: number[]) {
+  let start = 0;
+  let end = 0;
+  const limit = Math.min(saved.length, current.length);
+  while (start < limit && saved[start] === current[start]) start++;
+  while (end < limit - start && saved.at(-1 - end) === current.at(-1 - end)) end++;
+  return editsBetween(saved.slice(start, saved.length - end), current.slice(start, current.length - end))?.map(
+    ({ a, endA, b, endB }) => ({ from: start + a, to: start + endA, delta: endB - b - (endA - a) }),
+  );
+}
+
+/** Compare in coordinates of the last successful Open or Save. A null
+ * result leaves the ordinary two-way comparison available without advice. */
+export function changesSinceSave(saved: string, edits: string, external: string): ManuscriptChange[] | null {
+  if (edits === external) return [];
+  if (Math.max(saved.length, edits.length, external.length) > comparisonLimit) return null;
+  const ids = new Map<string, number>();
+  const base = lines(saved, ids);
+  const left = lines(edits, ids);
+  const right = lines(external, ids);
+  if (!base || !left || !right) return null;
+  const mine = sinceSaved(base.keys, left.keys);
+  const disk = sinceSaved(base.keys, right.keys);
+  if (!mine || !disk) return null;
+  const ranges = [
+    ...mine.map((range) => ({ ...range, mine: true })),
+    ...disk.map((range) => ({ ...range, mine: false })),
+  ].sort((a, b) => a.from - b.from || a.to - b.to);
+
+  const changes: ManuscriptChange[] = [];
+  let leftShift = 0;
+  let rightShift = 0;
+  let index = 0;
+  while (index < ranges.length) {
+    const { from } = ranges[index]!;
+    const leftStart = from + leftShift;
+    const rightStart = from + rightShift;
+    let to = from;
+    let changedLeft = false;
+    let changedRight = false;
+    // Adjacent replacements can stand alone. Keep an insertion touching
+    // another edit with that edit, including competing inserts at EOF.
+    do {
+      const range = ranges[index++]!;
+      if (range.mine) {
+        changedLeft = true;
+        leftShift += range.delta;
+      } else {
+        changedRight = true;
+        rightShift += range.delta;
+      }
+      to = Math.max(to, range.to);
+      const next = ranges[index];
+      if (!next || next.from > to) break;
+      if (next.from === to && next.to !== to && range.from !== to) break;
+    } while (index < ranges.length);
+    const a = passage(left.offsets, leftStart, to + leftShift);
+    const b = passage(right.offsets, rightStart, to + rightShift);
+    const original = passage(base.offsets, from, to);
+    if ([a, b, original].some((part) => part.to - part.from > maxPassage)) return null;
+    if (edits.slice(a.from, a.to) === external.slice(b.from, b.to)) continue;
+    if (changes.length === maxDistance) return null;
+    changes.push({
+      edits: a,
+      external: b,
+      saved: original,
+      changed: changedLeft && changedRight ? 'both' : changedLeft ? 'mine' : 'disk',
+    });
   }
   return changes;
 }
