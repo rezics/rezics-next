@@ -241,6 +241,7 @@ export async function retainedPublicFilterProjectionDependenciesCurrent(
     meaning: Pick<PublicFilterProjectionMeaning, 'digest'>;
   }>,
   context: Readonly<{ deadline: number }>,
+  onAdvancedHead?: (partition: number, epoch: number, position: bigint) => void,
 ): Promise<boolean> {
   const { page, meaning } = structuredClone(request);
   const deadline = context.deadline;
@@ -271,13 +272,12 @@ export async function retainedPublicFilterProjectionDependenciesCurrent(
       for (const { partition, epoch, position } of page.requiredHeads) {
         requireAccessDeadline(deadline);
         const current = await nativeSourceQuery(client, readCurrentRetainedHead, { partition_no: partition });
-        if (
-          !current ||
-          current.write_state !== 'active' ||
-          current.epoch !== epoch ||
-          BigInt(current.position) !== position
-        )
+        if (!current || current.write_state !== 'active' || current.epoch !== epoch) return false;
+        const observed = BigInt(current.position);
+        if (observed !== position) {
+          if (observed > position) onAdvancedHead?.(partition, epoch, position);
           return false;
+        }
       }
       return true;
     }

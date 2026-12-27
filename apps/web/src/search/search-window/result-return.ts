@@ -11,6 +11,8 @@ const resultLink = [
 type Location = AnyRouter['state']['location'];
 type ResultReturn = {
   origin: Location;
+  opened?: Location;
+  volume?: { href: string; entry?: Location };
   owner: string;
   cursor: string | null;
   identity: string;
@@ -73,6 +75,25 @@ export function retireSearchResultReturn(router: AnyRouter) {
   pending.stop();
 }
 
+/** Only the opened Series can extend this visit, through an activated membership link. */
+export function captureSeriesVolume(router: AnyRouter, link: HTMLAnchorElement) {
+  const pending = returns.get(router);
+  if (!pending?.opened || pending.returning || !sameEntry(pending.opened, router.state.location)) return;
+  pending.volume = { href: link.href };
+}
+
+/** A copied Work URL has no paired browser entry. Keep its explicit return link intact. */
+export function canReturnToSeries(router: AnyRouter, href: string) {
+  const entry = returns.get(router)?.volume?.entry;
+  return (
+    !!entry &&
+    sameEntry(entry, router.state.location) &&
+    entry.state.__TSR_key === router.history.location.state.__TSR_key &&
+    new URLSearchParams(entry.searchStr).get('via') === href &&
+    router.history.canGoBack()
+  );
+}
+
 export function captureSearchResultReturn(
   router: AnyRouter,
   owner: string,
@@ -95,8 +116,8 @@ export function captureSearchResultReturn(
   const focusMoved = (event: FocusEvent) => {
     if (!restingFocus(document, event.target)) retire();
   };
-  let opened: Location | undefined;
-  const stopNavigation = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
+  const stopNavigation = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+    const { opened, volume } = pending;
     if (sameEntry(origin, toLocation)) {
       if (opened && !pending.returning) {
         pending.returning = true;
@@ -108,9 +129,31 @@ export function captureSearchResultReturn(
       }
       return;
     }
-    if (!pending.returning && !opened && new URL(toLocation.publicHref, document.location.origin).href === destination)
-      opened = toLocation;
-    else if (!opened || pending.returning || !sameEntry(opened, toLocation)) retire();
+    if (pending.returning) return retire();
+    if (opened && sameEntry(opened, toLocation)) {
+      delete pending.volume;
+      return;
+    }
+    if (volume?.entry && sameEntry(volume.entry, toLocation)) return;
+    const href = new URL(toLocation.publicHref, document.location.origin).href;
+    if (!opened && href === destination) {
+      pending.opened = toLocation;
+      return;
+    }
+    if (
+      opened &&
+      volume &&
+      !volume.entry &&
+      fromLocation &&
+      sameEntry(opened, fromLocation) &&
+      href === volume.href &&
+      toLocation.state.__TSR_key &&
+      toLocation.state.__TSR_index === opened.state.__TSR_index + 1
+    ) {
+      volume.entry = toLocation;
+      return;
+    }
+    retire();
   });
   const pending: ResultReturn = {
     origin,

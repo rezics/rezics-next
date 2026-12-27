@@ -59,6 +59,17 @@ export type CustodyExecution = Readonly<{
     metadataKind?: 'collection' | 'review' | 'realm' | 'template';
   }>[];
 }>;
+export type AssetCloseStage =
+  | 'before'
+  | 'barrier'
+  | 'meter'
+  | 'inventory'
+  | 'transfer'
+  | 'delete'
+  | 'settlement'
+  | 'closed'
+  | 'source';
+export type AssetClose = Readonly<{ released(cost: CustodyCost): void; stage?: (stage: AssetCloseStage) => void }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */
 export type CustodyUse = Readonly<{ observation: string; token: string }>;
 export type CustodyRankedPitGrant =
@@ -397,6 +408,7 @@ export interface PublicFilterCustody {
     release?: CustodyUse,
     retireBookSource?: true,
     committedFence?: true,
+    assetClose?: AssetClose,
   ): Promise<
     | Readonly<{ status: 'closed'; consumerWork: string | null; sourceRetired?: true; cost: CustodyCost }>
     | CustodyFailure

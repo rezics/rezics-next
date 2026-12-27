@@ -40,6 +40,12 @@ identity, recovery and term selection in the [verification core](verification-co
 search operation. Use the supplied `SettingsAmbient` clock, identity and timer
 for recovery. A suggestion retry belongs to this Settings visit.
 
+Use a subject name only when the returned ID matches the request. Without a readable name,
+show the short ID from the application beside its catalogue link. Refreshing the application
+checks the private decision. An approved applicant can
+[check the current public identity](../account-verification/README.md) in a separate visit.
+Approval alone does not establish a current public link.
+
 ### Cost: session preparation
 
 - Touches: one current website session credential read through `prepareSession`, including headers and body, under the existing ten-second managed deadline and the caller's cancellation.

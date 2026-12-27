@@ -120,8 +120,9 @@ function visibleFocusTarget(target: HTMLElement | null) {
   return true;
 }
 
-function subjectLabel(title: string | null | undefined, subjectId: string | undefined) {
-  return title?.trim() && title !== subjectId ? title : m.settings_verification_generic_subject();
+function subjectName(title: string | null | undefined, subjectId: string | undefined) {
+  const name = title?.trim();
+  return name && name !== subjectId ? name : null;
 }
 
 function boundedDiagnosticId(value: string | null | undefined) {
@@ -192,24 +193,29 @@ function VerificationState({
   }, [accountId, ambient.timer, subjectId, locale, suppliedTitle, titleKey]);
   const subjectTitle = suppliedTitle ?? (hydrated?.key === titleKey ? hydrated.title : null);
   if (!verification) return null;
-  if (verification.state === 'pending')
-    return (
-      <p>{m.settings_verification_pending({ subject: subjectLabel(subjectTitle, verification.catalogueSubjectId) })}</p>
-    );
-  if (verification.state === 'approving')
-    return (
-      <p>
-        {m.settings_verification_approving({ subject: subjectLabel(subjectTitle, verification.catalogueSubjectId) })}
-      </p>
-    );
-  const label = subjectLabel(subjectTitle, verification.catalogueSubjectId);
+  const name = subjectName(subjectTitle, verification.catalogueSubjectId);
+  const label = name ?? m.settings_verification_generic_subject();
+  if (verification.state === 'pending') return <p>{m.settings_verification_pending({ subject: label })}</p>;
+  if (verification.state === 'approving') return <p>{m.settings_verification_approving({ subject: label })}</p>;
   const subject = (
-    <a
-      className="text-primary underline underline-offset-4"
-      href={subjectHref({ id: verification.catalogueSubjectId, label }, locale).href}
-    >
-      {label}
-    </a>
+    <>
+      <a
+        className="text-primary underline underline-offset-4"
+        href={
+          subjectHref({ id: verification.catalogueSubjectId, label: name ?? verification.catalogueSubjectId }, locale)
+            .href
+        }
+      >
+        {name ?? m.av_requested_subject()}
+      </a>
+      {!name && (
+        <ResourceIdentifier
+          className="ms-2"
+          value={verification.catalogueSubjectId}
+          label={m.settings_verification_subject()}
+        />
+      )}
+    </>
   );
   if (verification.state === 'approved')
     return (
@@ -373,9 +379,10 @@ function ViewerVerification({ accountId, csrfToken }: { accountId: string; csrfT
           to="/accounts/$accountId/verification"
           params={{ accountId }}
           preload={false}
-          className="ui-control inline-flex items-center gap-1 font-medium text-primary"
+          className="ui-control inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4"
         >
-          {m.av_public_identity()} <ChevronRight aria-hidden="true" className="size-4" />
+          {m.settings_verification_check_public_identity()}{' '}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
         </Link>
       }
     />
@@ -416,7 +423,7 @@ export function VerificationCard({
   const nextFocusIntent = useRef(0);
   const currentOutcome = useRef<HTMLDivElement>(null);
   // Capture the genuine label in the action handler, before a send clears current status or the draft changes.
-  const [action, setAction] = useState<{ kind: 'request' | 'withdraw'; subject: string } | null>(null);
+  const [action, setAction] = useState<{ kind: 'request' | 'withdraw'; subject: string | null } | null>(null);
   const [acknowledged, setAcknowledged] = useState<Omit<VerificationInput, 'idempotencyKey'> | null>(null);
   const verificationCapability = useVerification();
   const isCurrent = useSettingsReadCurrent(csrfToken, true);
@@ -611,13 +618,13 @@ export function VerificationCard({
       focusField(fieldId(invalid[0]!));
       return;
     }
-    setAction({ kind: 'request', subject: subjectLabel(selected?.title, selected?.id) });
+    setAction({ kind: 'request', subject: subjectName(selected?.title, selected?.id) });
     await recover('request', () => controller.submit(draft));
   }
 
   async function withdraw() {
     if (!isCurrent() || !csrfToken || confirmation === null || confirmation !== observation || !canWithdraw) return;
-    setAction({ kind: 'withdraw', subject: subjectLabel(subjectTitle, verification?.catalogueSubjectId) });
+    setAction({ kind: 'withdraw', subject: subjectName(subjectTitle, verification?.catalogueSubjectId) });
     await recover('withdraw', () => controller.withdraw(true));
     if (isCurrent()) setConfirmation(null);
   }

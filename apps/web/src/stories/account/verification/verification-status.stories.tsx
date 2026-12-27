@@ -1,9 +1,10 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { chooseSelectOptionByName } from '../../support/select-option';
-import { accountId, selectVerificationStory, viewport } from './fixtures';
+import { accountId, selectVerificationStory, subjectId, viewport } from './fixtures';
 
 const meta = {
   title: 'Account/Verification/Verification Status',
@@ -62,7 +63,15 @@ export const VerifiedRevocationJourney: Story = {
     await view.findByText(m.av_reversal_accepted());
   },
 };
-export const Rejected: Story = { beforeEach: () => selectVerificationStory('rejected') };
+export const Rejected: Story = {
+  beforeEach: () => selectVerificationStory('rejected'),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const target = await view.findByRole('link', { name: m.av_requested_subject() });
+    await expect(target.getAttribute('href')).toContain(`/subjects/${subjectId}/`);
+    await expect(view.getByText(shortenIdentifier(subjectId))).toBeVisible();
+  },
+};
 export const Empty: Story = { beforeEach: () => selectVerificationStory('empty') };
 export const Denied: Story = { beforeEach: () => selectVerificationStory('denied') };
 export const Preparing: Story = { tags: ['!dev'], beforeEach: () => selectVerificationStory('preparing') };

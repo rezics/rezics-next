@@ -108,6 +108,7 @@ export function localizedEditorWorkbench(): EditorWorkbenchLabels {
     sourceInput: m.editor_workbench_source_input(),
     sourceInvalid: m.editor_workbench_source_invalid(),
     sourceScripts: m.editor_workbench_source_scripts(),
+    sourceScriptsRequired: m.editor_workbench_source_scripts_required(),
     sourceStale: m.editor_workbench_source_stale(),
     sourceUnavailable: m.editor_workbench_source_unavailable(),
     editorSettings: m.editor_workbench_editor_settings(),

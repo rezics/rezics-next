@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AssetCloseStage } from './public-filter-custody-contract.ts';
 import type { BookShelfFacet } from './book-keyword-pruning.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
@@ -135,7 +136,9 @@ export type PublicFilterCoveragePage = Readonly<{
   mayCloseObservationOnFailure?(): boolean;
   /** Release this finished page's reference while closing its exhausted observation.
    * A lazy page exposes the operation only after opening its native page. */
-  closeExhausted?: (() => Promise<void>) | undefined;
+  closeExhausted?: ((observe?: (stage: AssetCloseStage) => void) => Promise<void>) | undefined;
+  /** True only for the page's own freshly attached asset PIT after successful FINAL. */
+  ownsAssetPit?(queried: PublicFilterQueriedObservation): boolean;
   /** Translate native refusal without treating an unknown serving error as authority. */
   failure(error: unknown): PublicFilterConsumerUnavailable;
 }>;

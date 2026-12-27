@@ -117,10 +117,16 @@ or filter availability.
 [Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
 for a single model or sprite kind. If value options are still preparing or temporarily unavailable,
 keep triangle limits or a square grid editable when every selected type supports the released
-fields and units. Leave the option failure and retry in the shared picker. Share the Filters
-draft, option recovery and submission.
-Keep the original code when a value has no label. The [artist stories](../stories/discover/search/creative-assets.stories.tsx)
-check the submitted request and the return to the selected result.
+fields and units. In ready public Global results, offer the exact format and licence codes
+shown on this page when the same types support them and the released filter admits them.
+Label their source and leave the manual retry in place. These suggestions describe the visible
+page only. They never supply a native facet page, cursor, selected name or permission.
+
+Use one Filters draft. When options recover, retain each selected operand once, even if the
+returned window omits it. A released string choice without a localized label shows its value
+before selection as well as after. Item identities still require an admitted name.
+The [artist stories](../stories/discover/search/creative-assets.stories.tsx) follow recovery,
+submission and removal.
 
 Only an explicit square tile size, column count and row count on a tight grid can produce
 the four exact quantity ranges. Show the calculated whole sheet before Apply. Group removal
