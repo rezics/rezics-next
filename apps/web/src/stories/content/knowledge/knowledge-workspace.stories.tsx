@@ -20,10 +20,8 @@ import {
   type KnowledgePrivatePageAccess,
 } from '../../../knowledge/private-page';
 import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
-import {
-  KnowledgeNotebookCollaborationPanel,
-  type KnowledgeNotebookCollaborationOperations,
-} from '../../../knowledge/notebook-collaboration-panel';
+import { KnowledgeNotebookCollaborationPanel } from '../../../knowledge/notebook-collaboration-panel';
+import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { KnowledgeDocumentCaller, type KnowledgeDocumentVisit } from '../../../knowledge/route';
@@ -450,7 +448,7 @@ function exampleSources(scenario: Scenario) {
   return { operations, navigation, publicSelections };
 }
 
-function WorkspaceExample({ scenario }: { scenario: Scenario }) {
+function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario; teamAccess?: boolean }) {
   const locale = getLocale();
   const [client] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -460,30 +458,7 @@ function WorkspaceExample({ scenario }: { scenario: Scenario }) {
   const router = useMemo(() => {
     const sources = exampleSources(scenario);
     const shared = scenario === 'shared';
-    const collaborators: KnowledgeNotebookCollaborationOperations = {
-      current: () => true,
-      subscribeRetirement: () => () => {},
-      read: async () => ({
-        state: 'ready',
-        credential,
-        page: {
-          next: null,
-          collaborators: [
-            {
-              accountId: '0192f3a0-6c1e-7b2a-9d4e-000000000098',
-              role: 'reader',
-              identity: {
-                accountId: '0192f3a0-6c1e-7b2a-9d4e-000000000098',
-                handle: 'marin',
-                displayName: 'Marin Chen',
-              },
-            },
-          ],
-        },
-      }),
-      lookup: async () => ({ state: 'missing' }),
-      change: async () => ({ state: 'unavailable' }),
-    };
+    const collaborators = notebookAccessExample(credential, teamAccess);
     function Notebook() {
       const returning = useKnowledgeNavigationReturn();
       return (
@@ -606,7 +581,7 @@ function WorkspaceExample({ scenario }: { scenario: Scenario }) {
       routeTree: root.addChildren([owned, notebook, editor, reader]),
       history: createMemoryHistory({ initialEntries: [initial] }),
     });
-  }, [client, scenario, locale]);
+  }, [client, scenario, locale, teamAccess]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -620,7 +595,7 @@ const meta = {
   id: 'pages-knowledge-workspace',
   component: WorkspaceExample,
   args: { scenario: 'writing' },
-  argTypes: { scenario: { control: false } },
+  argTypes: { scenario: { control: false }, teamAccess: { control: false } },
   globals: { visitor: 'Signed In' },
   parameters: {
     layout: 'fullscreen',
@@ -871,5 +846,17 @@ export const PublicationReturn: Story = {
     await expect(
       await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' }),
     ).toHaveValue(documentTitle);
+  },
+};
+
+export const TeamAccess: Story = {
+  args: { scenario: 'notebook', teamAccess: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The first page has direct and Realm roles. More reaches a Realm-only page. Its removal loses the first reply. Retry the same change to recover, then inspect the remaining access. Changes are local to this example.',
+      },
+    },
   },
 };
