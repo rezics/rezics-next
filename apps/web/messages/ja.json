@@ -12697,6 +12697,7 @@
   "music_pressing_slots": "曲の出典を確認できます。ディスクの表記は曲目欄の記載です。",
   "music_trackorder_choose": "別の版を確認して比較対象に選んでください。",
   "music_trackorder_collision": "同名の別録音 ID",
+  "music_trackorder_empty": "曲目が表示されない版があるため、未収録の録音は確認できません。",
   "music_trackorder_gap": "比較できない項目があります。",
   "music_trackorder_limit": "比較の上限に達しました。続きは版を開いてください。",
   "music_trackorder_loaded": "表示中の曲 · {count}",

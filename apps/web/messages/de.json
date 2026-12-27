@@ -12697,6 +12697,7 @@
   "music_pressing_slots": "Öffne einen Titel, um seine Quellen zu prüfen. Angaben zur Disc beziehen sich nur auf den Eintrag.",
   "music_trackorder_choose": "Eine weitere Ausgabe prüfen und zum Vergleich auswählen.",
   "music_trackorder_collision": "Gleicher Titel, andere Aufnahme-IDs",
+  "music_trackorder_empty": "Für mindestens eine Ausgabe sind keine Titel sichtbar. Fehlende Aufnahmen lassen sich nicht bestätigen.",
   "music_trackorder_gap": "Einige Einträge konnten nicht verglichen werden.",
   "music_trackorder_limit": "Vergleichsgrenze erreicht. Zum Weiterlesen die Ausgabe öffnen.",
   "music_trackorder_loaded": "Sichtbare Titel · {count}",

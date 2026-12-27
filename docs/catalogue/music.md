@@ -131,7 +131,9 @@ recording sets its group, with new groups from the second list at the end.
 **Differences only** keeps repeats and uncertain entries for review.
 
 Match only exact recording IDs. The supplied name (`wdt:P1932`) takes priority
-over the recording label. A title collision warns about different IDs. A link
+over the recording label. If each list has one otherwise unmatched recording
+with the same title and a single appearance, compare them side by side with
+the different IDs marked. An unnumbered entry keeps its page label. A link
 to a composition leaves the recording open. Follow each occurrence to check
 the statement, citation and available correction on its own edition.
 [Worked example and alternatives](../research/product-visits/trackorder.md)
@@ -149,8 +151,8 @@ Previously the twenty-first track replaced the first page. The
 requests one [edition window](#music-edition-cost) per side initially and one
 on explicit continuation or retry. Keep up to 50 windows of compact occurrence
 data per edition (1,000 entries, 4 MiB serialized, plus bounded cursors).
-At the limit the result stays partial and the full edition reader remains
-available. Never retain prior response bodies. Recheck the selected album
+At the limit the result stays partial. The edition link opens its first
+uncompared window. Never retain prior response bodies. Recheck the selected album
 statement, Context, revision and definitions on every page. Retire a changed
 check, duplicate occurrence or cursor cycle. Grouping and title checks use
 maps over the loaded entries, linear in their number and text size per render.
