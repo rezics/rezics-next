@@ -140,6 +140,7 @@ import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
 import { preparedCataloguePlan } from './prepared-catalogue.ts';
 import { terminalKeywordOperand } from '../semantic/index.ts';
 import { ownSubjectRequest } from './service-request.ts';
+import { readRealmPage } from './realm-rating-page.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
 import { readCollectionSearch } from './collection-search.ts';
 import { executeScopedSuggestions } from './scoped-suggestion.ts';
@@ -1017,7 +1018,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       readContext?: PublicSearchReadContext,
       capturedBook?: () => void,
       completeBooks?: CompleteBookReads,
-    ) {
+    ): Promise<PublicSearchPage> {
       const deadline = readContext?.deadline ?? deadlineFor(10_000);
       request = ownSubjectRequest(request);
       const clusterRead = readContext?.geoClusters;
@@ -1178,47 +1179,50 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             invalid('/cursor', 'invalid_format');
           }
         }
-        const ordered = await readRealmRatingOrder({
-          ratings: realmRatings,
-          source,
-          cursors,
-          binding,
-          limit,
-          now,
-          ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
-          query: {
-            principal,
-            populationId: request.population.realm,
-            release: current ?? undefined,
-            meaningDigest: kinds?.digest,
-            text,
-            filter: admitted === undefined ? undefined : catalogueFilter(admitted),
-            deadline,
-            ...(readContext?.realmAuthority ? { authority: readContext.realmAuthority } : {}),
-          },
-        });
-        const results = ordered.subjects.map((subject) =>
-          projectHit(subject, {
-            ...hitOptions,
-            matchEvidence: text ? { state: 'unavailable' } : { state: 'absent' },
-          }),
-        );
-        if (hitOptions.properties) {
-          const facts = await sourceRequest(() =>
-            projectFacts(source, ordered.subjects, hitOptions.properties!, hitOptions.languages),
+        const query = {
+          principal,
+          populationId: request.population.realm,
+          release: current ?? undefined,
+          meaningDigest: kinds?.digest,
+          text,
+          filter: admitted === undefined ? undefined : catalogueFilter(admitted),
+          deadline,
+          ...(readContext?.realmAuthority ? { authority: readContext.realmAuthority } : {}),
+        };
+        return readRealmPage(service, readContext, query, realmRatings, async (ratings) => {
+          const ordered = await readRealmRatingOrder({
+            ratings,
+            source,
+            cursors,
+            binding,
+            limit,
+            now,
+            ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+            query,
+          });
+          const results = ordered.subjects.map((subject) =>
+            projectHit(subject, {
+              ...hitOptions,
+              matchEvidence: text ? { state: 'unavailable' } : { state: 'absent' },
+            }),
           );
-          results.forEach((hit, index) => (hit.facts = facts[index]!));
-        }
-        const response = resultAssembler.assemble(executedRequest, {
-          subjects: await sourceRequest(() => publicHitFigures(pool, results)),
-          next: ordered.next,
-          as_of: ordered.as_of,
-          freshness: { state: 'unavailable' },
-        }).page;
-        await requestStep(async () => readContext?.complete(response));
-        await requestStep(() => ordered.finalize());
-        await assertCurrentRelease();
-        return response;
+          if (hitOptions.properties) {
+            const facts = await sourceRequest(() =>
+              projectFacts(source, ordered.subjects, hitOptions.properties!, hitOptions.languages),
+            );
+            results.forEach((hit, index) => (hit.facts = facts[index]!));
+          }
+          const response = resultAssembler.assemble(executedRequest, {
+            subjects: await sourceRequest(() => publicHitFigures(pool, results)),
+            next: ordered.next,
+            as_of: ordered.as_of,
+            freshness: { state: 'unavailable' },
+          }).page;
+          await requestStep(async () => readContext?.complete(response));
+          await requestStep(() => ordered.finalize());
+          await assertCurrentRelease();
+          return response;
+        });
       }
       const realmScopedRequest = admitted !== undefined && containsRealmPredicate(admitted);
       if (clusterRead && realmScopedRequest) unsupported('/filter');

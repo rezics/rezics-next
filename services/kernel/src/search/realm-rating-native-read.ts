@@ -4,6 +4,7 @@ import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type {
   CatalogueObservation,
+  LocalRankPage,
   RealmRankOrderObservation,
   RealmRankOrderSource,
   RealmRankScoredCanonicalKey,
@@ -148,7 +149,7 @@ function localHit(
 export function createRealmRatingScoredReader(input: {
   native: Pick<RealmRankOrderSource, 'readScoredCanonicalHeads' | 'readScoredCanonicalPartition'> &
     Partial<Pick<RealmRankOrderSource, 'catalogue'>>;
-  observed: CatalogueObservation;
+  observed: CatalogueObservation | LocalRankPage;
   query: RealmRatingQuery;
   context: RealmRatingContext;
   after: RealmRankScoredCanonicalKey | null;
@@ -157,19 +158,21 @@ export function createRealmRatingScoredReader(input: {
   reserve: (rows: number) => void;
 }): (size: number) => Promise<RealmRatingHit[]> {
   const { native, observed, query, context } = input;
-  if (observed.placement) {
+  if ('read' in observed || observed.placement) {
     const catalogue = native.catalogue;
     if (!catalogue) throw notReady();
     let after = input.after && { id: input.after.subjectId, name: input.after.name, score: input.after.score };
     const index = subjectIndexName(input.prefix, context.searchGeneration);
     return async (size) => {
       if (!Number.isInteger(size) || size < 1 || size > input.size) throw notReady();
-      const { points } = await catalogue.read(
-        query.authority!.actor,
-        { phase: 'scored', after, limit: size },
-        observed,
-        { deadline: query.deadline, reserve: input.reserve },
-      );
+      const request = { phase: 'scored', after, limit: size } as const;
+      const { points } =
+        'read' in observed
+          ? await observed.read(request, input.reserve)
+          : await catalogue.read(query.authority!.actor, request, observed, {
+              deadline: query.deadline,
+              reserve: input.reserve,
+            });
       const last = points.at(-1);
       if (last) after = { id: last.subjectId, name: last.name, score: String(last.figure!.score) };
       return points.map((point) => localHit(point, context, index, 'scored'));
@@ -345,7 +348,7 @@ function canonicalHit(
 
 type CanonicalReader = {
   native: RealmRankOrderSource;
-  observed: CatalogueObservation;
+  observed: CatalogueObservation | LocalRankPage;
   query: RealmRatingQuery;
   context: RealmRatingContext;
   prefix: string;
@@ -371,17 +374,19 @@ async function canonicalWindow(input: CanonicalReader, request: RealmCanonicalRe
   const after = realmRatingNameAfter(request);
   const limit = Math.min(BATCH_SIZE, request.size);
   const index = subjectIndexName(input.prefix, context.searchGeneration);
-  if (observed.placement) {
+  if ('read' in observed || observed.placement) {
     // A sparse name probe can inspect up to B already scored rows. Keep the
     // whole requested survivor allowance available before attempting it.
     const size = request.size;
     const probe = !request.exhaustionOnly && input.budget.window(2 * size) === 2 * size;
-    const raw = await native.catalogue.read(
-      query.authority!.actor,
-      { phase: 'unscored', after, limit: size, probe },
-      observed,
-      { deadline: query.deadline, reserve: input.budget.reserve },
-    );
+    const window = { phase: 'unscored', after, limit: size, probe } as const;
+    const raw =
+      'read' in observed
+        ? await observed.read(window, input.budget.reserve)
+        : await native.catalogue.read(query.authority!.actor, window, observed, {
+            deadline: query.deadline,
+            reserve: input.budget.reserve,
+          });
     input.budget.consume(raw.skipped);
     return { hits: raw.points.map((p) => localHit(p, context, index, 'unscored')), exhausted: raw.exhausted };
   }
@@ -467,7 +472,9 @@ export async function readRealmRatingCanonical(
   let contiguous = true;
   if (request.exhaustionOnly) {
     if (request.size !== 1 || !input.context.priorActive) throw notReady();
-    if (!budget.canProbe(input.observed.canonicalPopulation.homes.length)) return { hits, tail: 'blocked' };
+    const population = input.observed.canonicalPopulation;
+    if (!budget.canProbe('count' in population ? population.count : population.homes.length))
+      return { hits, tail: 'blocked' };
   }
   while (hits.length < request.size) {
     const raw = await canonicalWindow(input, { ...frontier, size: budget.window(request.size - hits.length) });
@@ -498,7 +505,7 @@ export async function discloseRealmRatingWindow(input: {
   prefix: string;
   query: RealmRatingQuery;
   context: RealmRatingContext;
-  observed: CatalogueObservation;
+  observed: CatalogueObservation | LocalRankPage;
   hits: RealmRatingHit[];
 }): Promise<RealmRatingHit[]> {
   const { pool, query, context, observed, hits } = input;
@@ -523,13 +530,22 @@ export async function discloseRealmRatingWindow(input: {
   let accepted = new Set(candidates);
   if (input.source) {
     const nativeSource = input.source;
-    const homes = new Map(observed.canonicalPopulation.homes.map((home) => [home.partition, home]));
+    const positions = new Map<number, string>();
+    if ('read' in observed) {
+      for (const hit of hits) {
+        const position = hit.position.toString();
+        if (positions.has(hit.partition) && positions.get(hit.partition) !== position) throw restart();
+        positions.set(hit.partition, position);
+      }
+    } else {
+      for (const home of observed.canonicalPopulation.homes) positions.set(home.partition, home.position);
+    }
     const source: SubjectSource = {
       ...nativeSource,
       async read(partition, ids) {
         const snapshot = await nativeSource.read(partition, ids);
         validateRequestSourceSnapshot(snapshot, partition, ids);
-        if (snapshot.position.toString() !== homes.get(partition)?.position) throw restart();
+        if (snapshot.position.toString() !== positions.get(partition)) throw restart();
         return snapshot;
       },
       count: nativeSource.count.bind(nativeSource),

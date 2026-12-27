@@ -81,7 +81,12 @@ export async function readRankTail(
   return { ...home, ...validateWalk(rows, partition, after, limit, !!publication) };
 }
 
-function rankPrefix(p: ReturnType<typeof pg>, expected: RealmRankOrderObservation) {
+type Prefix = Pick<
+  RealmRankOrderObservation,
+  'question' | 'populationId' | 'questionIdentity' | 'priorGeneration' | 'priorEpoch'
+>;
+
+function rankPrefix(p: ReturnType<typeof pg>, expected: Prefix) {
   const q = pg`${expected.question.id}::uuid`;
   const realm = pg`${expected.populationId}::uuid`;
   const identity = pg`${expected.questionIdentity}::text`;
@@ -92,12 +97,7 @@ function rankPrefix(p: ReturnType<typeof pg>, expected: RealmRankOrderObservatio
   return { key, prefix, identity, generation, epoch };
 }
 
-function rankWalk(
-  p: ReturnType<typeof pg>,
-  expected: RealmRankOrderObservation,
-  after: Request['after'],
-  limit: number,
-) {
+function rankWalk(p: ReturnType<typeof pg>, expected: Prefix, after: Request['after'], limit: number) {
   const { key, prefix, identity, generation, epoch } = rankPrefix(p, expected);
   // Seek once per unscored candidate or maximal scored run. A separate first arm
   // keeps the continuation a strict index range even under a generic prepared plan.
@@ -148,7 +148,7 @@ function rankWalk(
  * Each correlated walk still interprets a jump in its own logical home. */
 export async function readRankTailBatch(
   client: PoolClient,
-  expected: RealmRankOrderObservation,
+  expected: Prefix,
   partitions: readonly number[],
   publications: ReadonlySet<number>,
   after: Request['after'],

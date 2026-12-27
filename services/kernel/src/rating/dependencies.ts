@@ -53,6 +53,7 @@ export interface RatingDependencies {
   readonly readPublicViews: typeof Resources.readPublicViews;
   readonly readPublicIdentities: typeof Accounts.readPublicIdentities;
   readonly readRealm: typeof Realms.readRealm;
+  readonly readRealmSettingsHead: typeof Realms.readRealmSettingsHead;
   readonly readRelease: typeof Definitions.readRelease;
   readonly readSubjectSummaryObservation: typeof Summaries.readSubjectSummaryObservation;
   readonly readableSubjects: typeof SubjectAnchors.readableSubjects;
@@ -105,6 +106,7 @@ export let readAccountDiscoveryBindings: RatingDependencies['readAccountDiscover
 export let readPublicViews: RatingDependencies['readPublicViews'];
 export let readPublicIdentities: RatingDependencies['readPublicIdentities'];
 export let readRealm: RatingDependencies['readRealm'];
+export let readRealmSettingsHead: RatingDependencies['readRealmSettingsHead'];
 export let readRelease: RatingDependencies['readRelease'];
 export let readSubjectSummaryObservation: RatingDependencies['readSubjectSummaryObservation'];
 export let readableSubjects: RatingDependencies['readableSubjects'];
@@ -149,6 +151,7 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     readPublicViews,
     readPublicIdentities,
     readRealm,
+    readRealmSettingsHead,
     readRelease,
     readSubjectSummaryObservation,
     readableSubjects,

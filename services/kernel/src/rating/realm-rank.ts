@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   readRealm,
+  readRealmSettingsHead,
   snapshotReadActor,
   accessCheck,
   type Access,
@@ -39,7 +40,12 @@ import {
   type FigureRow,
   type RealmRankFigureSource,
 } from './realm-rank-figures.ts';
-import { createRankCatalogue, type RealmRankCatalogue } from './realm-rank-local.ts';
+import {
+  createRankCatalogue,
+  withLocalRankPage,
+  type LocalRankPage,
+  type RealmRankCatalogue,
+} from './realm-rank-local.ts';
 import { createRankObservations, type SelectionEvidence } from './realm-rank-observation.ts';
 import type {
   RealmRankScoredOpening,
@@ -65,7 +71,7 @@ export type {
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 
-export type { CatalogueObservation } from './realm-rank-local.ts';
+export type { CatalogueObservation, LocalRankPage } from './realm-rank-local.ts';
 export type RealmRankRequest = Readonly<{
   realmId: string;
   questionId: string;
@@ -617,37 +623,25 @@ async function standardRankQuestion(deps: Dependencies, actor: Actor, deadline: 
   return observed;
 }
 
-async function readPriorObservation(
-  pool: Pool,
-  realmId: string,
-  questionId: string,
-  deadline: number,
-): Promise<PriorObservation> {
+async function priorAt(client: PoolClient, realmId: string, questionId: string): Promise<PriorObservation> {
   const route = routeOf(realmId)!;
   const partition = partitionOf(route);
-  return withBoundedReadConnection(
-    pool,
-    deadline,
-    async (client) => {
-      const row = await nativeSourceQuery(client, readRankPrior, {
-        partition_no: partition,
-        route,
-        question_id: questionId,
-        population_id: realmId,
-      });
-      if (!row || row.writeState === 'moved') throw new ProblemError('partition_unavailable');
-      return {
-        present: row.epoch != null,
-        epoch: row.epoch ?? 0,
-        generation: row.generation ?? '0',
-        active: row.active,
-        identity: row.identity,
-        updating: row.updating,
-        home: { partition, epoch: row.homeEpoch, position: row.position },
-      };
-    },
-    readOptions,
-  );
+  const row = await nativeSourceQuery(client, readRankPrior, {
+    partition_no: partition,
+    route,
+    question_id: questionId,
+    population_id: realmId,
+  });
+  if (!row || row.writeState === 'moved') throw new ProblemError('partition_unavailable');
+  return {
+    present: row.epoch != null,
+    epoch: row.epoch ?? 0,
+    generation: row.generation ?? '0',
+    active: row.active,
+    identity: row.identity,
+    updating: row.updating,
+    home: { partition, epoch: row.homeEpoch, position: row.position },
+  };
 }
 
 function authorityDigest(actor: Actor): string {
@@ -655,27 +649,22 @@ function authorityDigest(actor: Actor): string {
   return createHash('sha256').update(JSON.stringify(authority)).digest('hex');
 }
 
-async function rankSelection(
-  deps: Dependencies,
+type RankSelection = { realmId: string; questionId: string };
+
+async function selectedEvidence(
   actor: Actor,
-  input: Pick<RealmRankRequest, 'realmId' | 'questionId'>,
-  deadline: number,
+  input: RankSelection,
+  realm: NonNullable<Awaited<ReturnType<typeof readRealm>>>,
+  standard: Awaited<ReturnType<typeof standardAt>> | undefined,
+  question: QuestionMetadata | null,
+  readPrior: () => Promise<PriorObservation>,
 ) {
-  if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
-    throw new ProblemError('invalid_request');
-  const realm = await readRealm(deps, actor, input.realmId, { deadline });
-  if (!realm) throw new ProblemError('not_found');
-  const standard =
-    input.questionId === STANDARD_QUESTION_ID ? await standardRankQuestion(deps, actor, deadline) : undefined;
-  const question = standard
-    ? standard.question
-    : await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
   if (!question || (question.realmId !== null && question.realmId !== input.realmId))
     throw new ProblemError('not_found');
   if (question.lifecycleState === 'retired') throw new RealmRankQuestionUnavailableError('retired');
   if (!realmRankQuestionEligible(question)) throw new ProblemError('invalid_request');
   const questionIdentity = ratingQuestionIdentity(question);
-  const prior = await readPriorObservation(deps.pool, input.realmId, input.questionId, deadline);
+  const prior = await readPrior();
   // A pending population cannot prove eligibility, including for an empty scored set.
   if (prior.updating) throw new ProblemError('index_not_ready');
   const priorActive = prior.active && prior.identity === questionIdentity;
@@ -707,11 +696,78 @@ async function rankSelection(
   return { live, standard, prior };
 }
 
+async function rankSelection(deps: Dependencies, actor: Actor, input: RankSelection, deadline: number) {
+  if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
+    throw new ProblemError('invalid_request');
+  const realm = await readRealm(deps, actor, input.realmId, { deadline });
+  if (!realm) throw new ProblemError('not_found');
+  const standard =
+    input.questionId === STANDARD_QUESTION_ID ? await standardRankQuestion(deps, actor, deadline) : undefined;
+  const question = standard
+    ? standard.question
+    : await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
+  return selectedEvidence(actor, input, realm, standard, question, () =>
+    withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      (client) => priorAt(client, input.realmId, input.questionId),
+      readOptions,
+    ),
+  );
+}
+
+function catalogueIO(deps: Dependencies) {
+  return {
+    async selection(actor: Actor, input: RankSelection, deadline: number) {
+      return (await rankSelection(deps, actor, input, deadline)).live;
+    },
+    connection<T>(deadline: number, read: (client: PoolClient) => Promise<T>) {
+      return withBoundedReadConnection(deps.pool, deadline, read, readOptions);
+    },
+    snapshot<T>(deadline: number, read: (client: PoolClient) => Promise<T>) {
+      return withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions);
+    },
+    figures: async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
+      (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows,
+  };
+}
+
+/** Installed Search is the sole consumer. Each private window proves the same
+ * selection on its own snapshot, between two live authority decisions. */
+export function withRealmRankPage<T>(
+  deps: Dependencies,
+  actor: Actor,
+  realmId: string,
+  deadline: number,
+  work: (page: LocalRankPage) => Promise<T>,
+) {
+  const clock = ratingCapabilities(deps).clock;
+  return withLocalRankPage(
+    {
+      ...catalogueIO(deps),
+      async current(client, authority, input) {
+        const realm = await readRealmSettingsHead(client, input.realmId, clock().toISOString());
+        if (!realm) throw new ProblemError('not_found');
+        const standard = await standardAt(client);
+        const { live } = await selectedEvidence(authority, input, realm, standard, standard.question, () =>
+          priorAt(client, input.realmId, input.questionId),
+        );
+        return live;
+      },
+    },
+    actor,
+    realmId,
+    deadline,
+    work,
+  );
+}
+
 /** Native observations, canonical score/name/ID and name/ID candidates, and exact figure primitives.
  * Search owns admitted predicate composition and disclosure. The compatibility page remains scored-only.
  */
 export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSource {
   deps = { ...deps };
+  const io = catalogueIO(deps);
   const canonicalNames = createSubjectCanonicalNames(deps.pool);
   const {
     observe: capture,
@@ -720,9 +776,7 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     readScoredCanonicalHeads,
     readScoredCanonicalPartition,
   } = createRankObservations({
-    async selection(actor, input, deadline) {
-      return (await rankSelection(deps, actor, input, deadline)).live;
-    },
+    selection: io.selection,
     async inventories(input, deadline) {
       const publication = await withBoundedReadConnection(
         deps.pool,
@@ -807,16 +861,9 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     await reobserve(actor, input, expected, deadline);
     return result;
   };
-  const readFigures = async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
-    (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows;
+  const readFigures = io.figures;
   const source: RealmRankOrderSource = {
-    catalogue: createRankCatalogue({
-      selection,
-      routed: capture,
-      figures: readFigures,
-      connection: (deadline, read) => withBoundedReadConnection(deps.pool, deadline, read, readOptions),
-      snapshot: (deadline, read) => withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions),
-    }),
+    catalogue: createRankCatalogue({ ...io, routed: capture }),
     ...createFigureSource({
       selection,
       async scopeSelection(actor, input, deadline) {

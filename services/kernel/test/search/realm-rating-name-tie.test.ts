@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import type { RealmRankOrderObservation, RealmRankOrderSource } from '../../src/rating/realm-rank.ts';
 import { createRankTailSource, readRankTail } from '../../src/rating/realm-rank-tail.ts';
-import { createRankCatalogue } from '../../src/rating/realm-rank-local.ts';
+import { createRankCatalogue, withLocalRankPage, type LocalRankPage } from '../../src/rating/realm-rank-local.ts';
 import { createRankObservations } from '../../src/rating/realm-rank-observation.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { decodeRatingCursor } from '../../src/search/rating-cursor.ts';
@@ -729,4 +729,76 @@ test('one local snapshot orders zero across homes and jumps A to C only inside i
     fail = failure;
     await expect(readTail()).rejects.toMatchObject({ code });
   }
+});
+
+test('a private local page drains an abandoned window and withholds its cursor on closing denial', async () => {
+  const {
+    canonicalPopulation: _canonical,
+    scoredHomes: _scored,
+    publicationGeneration: _publication,
+    ...selection
+  } = rankObservation([], []);
+  const mask = Buffer.alloc(512);
+  const client = {
+    async query(sql: string) {
+      if (!sql.includes('core.partition_coverage')) return { rows: [] };
+      return {
+        rows: [
+          {
+            placement: 'one',
+            valid: true,
+            available: true,
+            size: 0,
+            generation: 'f'.repeat(64),
+            occupied: mask,
+            published: mask,
+          },
+        ],
+      };
+    },
+  } as unknown as PoolClient;
+  const input = { phase: 'scored', after: null, limit: 1 } as const;
+  const reserve = () => {};
+  let selections = 0;
+  let drained = false;
+  let escaped!: LocalRankPage;
+  let window!: ReturnType<LocalRankPage['read']>;
+  const result = withLocalRankPage(
+    {
+      async selection(actor) {
+        expect(actor).toBe(member);
+        if (++selections === 2) {
+          expect(drained).toBe(true);
+          throw new ProblemError('not_found');
+        }
+        return selection;
+      },
+      async current() {
+        return selection;
+      },
+      async connection(_, read) {
+        return read(client);
+      },
+      async snapshot(_, read) {
+        const value = await read(client);
+        drained = true;
+        return value;
+      },
+      async figures() {
+        throw Error('an empty seek has no proof IDs');
+      },
+    },
+    member,
+    populationId,
+    Date.now() + 60000,
+    async (page) => {
+      escaped = page;
+      window = page.read(input, reserve);
+      return { next: 'private' };
+    },
+  );
+  await expect(result).rejects.toMatchObject({ code: 'not_found' });
+  await expect(window).rejects.toMatchObject({ code: 'index_not_ready' });
+  await expect(escaped.read(input, reserve)).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(selections).toBe(2);
 });
