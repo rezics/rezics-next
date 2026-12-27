@@ -1,10 +1,12 @@
 /** Concrete Collection Source operations for scoped Search. Bound at composition, never at module load. */
 
 import type { Pool } from 'pg';
+import type { WorkClient } from '../../work/client.ts';
 import type { Bound } from '@rezics/bounds';
 import type { Access } from '../../request/access.ts';
 import { currentOperationalResources } from '../../command/operational.ts';
-import { readCompleteCollection } from '../direct-collection.ts';
+import { readCollectionPopulation, readCompleteCollection } from '../direct-collection.ts';
+import { openOrderedCollection } from '../ordered-collection.ts';
 import { createCollectionSource } from '../collection-source.ts';
 import { NativeCollectionWork } from '../collection-native-work.ts';
 import { nativeCollectionOrdinalPageBound } from '../collection-source-native.ts';
@@ -18,6 +20,9 @@ import type {
   CollectionSource,
   CollectionSourceLimits,
   CompleteCollectionPopulation,
+  CollectionPopulation,
+  OrderedCollectionRequest,
+  OrderedCollectionTurn,
   ReadCompleteCollection,
   CollectionSourceRawKey,
   WorkAllowance,
@@ -49,6 +54,7 @@ export type ScopedCollectionSourceWorkGroup = Awaited<ReturnType<typeof readColl
 
 export type ScopedSearchLibraryOperations = Readonly<{
   source: Readonly<{
+    readPopulation: (input: ScopedCollectionSourceDeps & ReadCompleteCollection) => Promise<CollectionPopulation>;
     readComplete: (input: ScopedCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: ScopedCollectionSourceDeps) => CollectionSource;
     readWorkState: (
@@ -67,6 +73,9 @@ export type ScopedSearchLibraryOperations = Readonly<{
     limits: CollectionSourceLimits;
   }>;
   members: Readonly<{
+    ordered: (
+      input: ScopedCollectionSourceDeps & OrderedCollectionRequest & { workClient: WorkClient },
+    ) => Promise<OrderedCollectionTurn>;
     createWork: (allowance: WorkAllowance, deadline: number) => NativeCollectionWork;
     readWorkDefinition: (
       work: MembersPreparationWorkContext,
@@ -88,6 +97,7 @@ export function createScopedSearchLibraryOperations(): ScopedSearchLibraryOperat
   const receiving = CANONICAL_SOURCE_RECEIVING_COST();
   return Object.freeze({
     source: Object.freeze({
+      readPopulation: readCollectionPopulation,
       readComplete: readCompleteCollection,
       open(deps: ScopedCollectionSourceDeps): CollectionSource {
         return createCollectionSource(deps) as CollectionSource;
@@ -101,6 +111,7 @@ export function createScopedSearchLibraryOperations(): ScopedSearchLibraryOperat
       }),
     }),
     members: Object.freeze({
+      ordered: openOrderedCollection,
       createWork: (allowance: WorkAllowance, deadline: number) => new NativeCollectionWork(allowance, deadline),
       async readWorkDefinition(
         work: MembersPreparationWorkContext,

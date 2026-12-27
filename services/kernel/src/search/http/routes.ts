@@ -153,6 +153,7 @@ export function searchRoutes<App>(
     discoveryKinds,
     access,
     gateAccess,
+    collectionWorkClient,
     clock = systemClock,
     tokens,
   }: {
@@ -163,6 +164,7 @@ export function searchRoutes<App>(
     discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
+    collectionWorkClient?: () => Promise<import('../../work/client.ts').WorkClient>;
     clock?: KernelClock;
     tokens?: KeyRing;
   },
@@ -1003,6 +1005,11 @@ export function searchRoutes<App>(
             const scopeOptions = scopeAccess
               ? { access: scopeAccess, actor, deadline: job.deadline, routeKey }
               : undefined;
+            async function authorizeCollection() {
+              await admitSearchGroup(actor, job, 'search');
+              if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+              await admitCatalogue(permit);
+            }
             const completed = await executeCatalogueSearch({
               search,
               body: nativeBody,
@@ -1021,6 +1028,9 @@ export function searchRoutes<App>(
                 : {}),
               context: {
                 emptyRecovery: !collection && body.geo === undefined,
+                ...(collection && actor.kind === 'account' && collectionWorkClient
+                  ? { collectionPreparation: { workClient: collectionWorkClient, authorize: authorizeCollection } }
+                  : {}),
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -1032,9 +1042,7 @@ export function searchRoutes<App>(
               },
             });
             if (collection) {
-              await admitSearchGroup(actor, job, 'search');
-              if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
-              await admitCatalogue(permit);
+              await authorizeCollection();
               return completed;
             }
             const emptyRecovery =

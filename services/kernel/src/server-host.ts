@@ -364,7 +364,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     // Observe startup rejection immediately; the webhook and stop still receive it.
     void workClient.catch(() => {});
     const client = workClient;
-    await client;
+    const kernelWorkClient = await client;
     const geoSpatial = config.geo === undefined ? undefined : createGeoProjection(config.geo);
     const geographicSearch = geoSpatial && composeGeoSearch({ pool, projection: geoSpatial, clock: defaults.clock });
     const creditSearch = searchConfig === undefined ? undefined : createKernelCreditSearchSource(pool, config.routeKey);
@@ -448,6 +448,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           .view(pool)
       : undefined;
     const dependencies: KernelDependencies = {
+      workClient: kernelWorkClient,
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),

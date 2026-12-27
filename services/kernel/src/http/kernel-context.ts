@@ -58,6 +58,10 @@ import { createApp } from './app.ts';
 import { actionCatalogue, bindKernelActionCatalogue } from './request.ts';
 import { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
 import { realmAwareContentAccess } from '../resource/content-access.ts';
+import { createWorkClient, type WorkClient } from '../work/client.ts';
+import { bindExecutionContract } from '../command/execution-contract.ts';
+import { workExecutionPort } from '../work/selected-runtime.ts';
+import { historyExecutionPort } from '../history/application/index.ts';
 import type { KernelDependencies } from './kernel.ts';
 
 /** Bind the native capabilities before constructing a public or private HTTP app.
@@ -84,6 +88,16 @@ export function prepareKernel(dependencies: KernelDependencies) {
     ),
   );
   initializeEventTypes();
+  const bindKernelExecution = (client: WorkClient) =>
+    bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
+  let opened: Promise<WorkClient> | undefined;
+  const workClient = (): Promise<WorkClient> => {
+    if (dependencies.workClient) return Promise.resolve(bindKernelExecution(dependencies.workClient));
+    const url = dependencies.pool.options.connectionString;
+    if (!url) return Promise.reject(new Error('Work client requires the pool connection string'));
+    opened ??= createWorkClient(url, dependencies.pool).then(bindKernelExecution);
+    return opened;
+  };
   const sourceClock = dependencies.clock ?? systemClock;
   const clock = () => {
     const instant = sourceClock();
@@ -167,6 +181,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
   function search(app: unknown = application()): ReturnType<typeof searchRoutes> {
     const searched: ReturnType<typeof searchRoutes> = searchRoutes(app, {
       ...dependencies,
+      collectionWorkClient: workClient,
       tokens,
       clock,
       gateAccess: () => resolveAccess({ actions: actionCatalogue(searched), realmRoleReader }),
@@ -240,6 +255,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
   return {
     clock,
     sourceClock,
+    workClient,
     tokens,
     contentRuntime,
     communityAmbient,

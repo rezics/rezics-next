@@ -115,9 +115,7 @@ import {
 import { profileRoutes } from '../presentation/http/profiles.ts';
 import type { Access, AccessConfig, AccessRealmRoleReader, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { createWorkClient, type WorkClient } from '../work/client.ts';
-import { bindExecutionContract } from '../command/execution-contract.ts';
-import { workExecutionPort } from '../work/selected-runtime.ts';
+import type { WorkClient } from '../work/client.ts';
 import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import type { searchRoutes } from '../search/http/routes.ts';
@@ -154,7 +152,6 @@ import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
-import { historyExecutionPort } from '../history/application/index.ts';
 import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { prepareKernel } from './kernel-context.ts';
 export { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
@@ -268,6 +265,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const {
     clock,
     sourceClock,
+    workClient,
     tokens,
     contentRuntime,
     communityAmbient,
@@ -278,16 +276,6 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const declared = contentHttpDeclaration();
   const operationCatalogue = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...declared.operations]);
   const communityDeclaration = createCommunityDeclaration(communityAmbient);
-  const bindKernelExecution = (client: WorkClient) =>
-    bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
-  let opened: Promise<WorkClient> | undefined;
-  const workClient = (): Promise<WorkClient> => {
-    if (dependencies.workClient) return Promise.resolve(bindKernelExecution(dependencies.workClient));
-    const url = dependencies.pool.options.connectionString;
-    if (!url) return Promise.reject(new Error('Work client requires the pool connection string'));
-    opened ??= createWorkClient(url, dependencies.pool).then(bindKernelExecution);
-    return opened;
-  };
   const app = host.subjects(prepareJsonBodies);
   let publication: SubjectPagePublication | undefined;
   let subjectPageFeed: SubjectPageFeed;

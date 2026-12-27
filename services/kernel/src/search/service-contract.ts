@@ -9,6 +9,7 @@ import type {
 } from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
 import type { Pool } from 'pg';
+import type { WorkClient } from '../work/client.ts';
 import type { KernelClock } from '../clock.ts';
 import type { RealmSubjectSource } from '../content/realm-subject-source.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -125,6 +126,11 @@ export type PublicSearchReadContext = Readonly<{
   /** Aggregate only the complete, authorized native catalogue selection. */
   geoClusters?: Readonly<{ request: GeoScopedClusterRequest; complete(page: GeoClusterPage): void }>;
   realmAuthority?: RealmRatingQuery['authority'];
+  /** Request-only execution and current route checks for an authenticated owner's derived work. */
+  collectionPreparation?: Readonly<{
+    workClient(): Promise<WorkClient>;
+    authorize(): Promise<void>;
+  }>;
   /** Internal saved Collection read: retain its admitted meaning and bind continuation to its native identity. */
   savedCollection?: Readonly<{
     id: string;

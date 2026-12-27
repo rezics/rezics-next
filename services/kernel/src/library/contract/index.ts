@@ -14,6 +14,7 @@ export type {
   LibrarySemanticSummaryObservation,
 } from './semantic-observation.ts';
 export type * from './native-public-output.ts';
+export type * from './ordered-collection.ts';
 export type {
   MembersPreparationApplicationAdapters,
   MembersPreparationReservationCapability,

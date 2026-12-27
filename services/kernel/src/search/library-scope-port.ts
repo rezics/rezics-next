@@ -1,11 +1,15 @@
 /** Search-owned vocabulary for the installed Library-backed scoped Source capability. */
 
 import type { Pool } from 'pg';
+import type { WorkClient } from '../work/client.ts';
 import type {
   CollectionAliasProgress,
   CollectionSource,
   CollectionSourceLimits,
   CompleteCollectionPopulation,
+  CollectionPopulation,
+  OrderedCollectionRequest,
+  OrderedCollectionTurn,
   ReadCompleteCollection,
   CollectionSourceObservation,
   CollectionSourceRawKey,
@@ -64,6 +68,7 @@ export type SearchScopeWorkDefinition = Readonly<{
 /** The complete Library capability used by one scoped Search application. */
 export type SearchLibraryScopePort = Readonly<{
   source: Readonly<{
+    readPopulation?: (input: SearchCollectionSourceDeps & ReadCompleteCollection) => Promise<CollectionPopulation>;
     readComplete: (input: SearchCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: SearchCollectionSourceDeps) => CollectionSource;
     readWorkState: (
@@ -88,6 +93,9 @@ export type SearchLibraryScopePort = Readonly<{
     limits: CollectionSourceLimits;
   }>;
   members: Readonly<{
+    ordered?: (
+      input: SearchCollectionSourceDeps & OrderedCollectionRequest & { workClient: WorkClient },
+    ) => Promise<OrderedCollectionTurn>;
     createWork: (allowance: WorkAllowance, deadline: number) => NativeCollectionWork;
     readWorkDefinition: (
       work: MembersPreparationWorkContext,
