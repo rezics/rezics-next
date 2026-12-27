@@ -40,12 +40,36 @@ evidence for each credit. Check any missing details yourself.
 its new details and save to accept them. If it is unavailable, retry, replace
 or remove it. You can keep the location in a saved project while you investigate.
 
-Choose plain text or turn on **Number the entries**. Review your locations before
-sharing. Copy the bibliography, select the preview for manual copying or download
-a `.txt` file. The entry links open the current catalogue. The text preserves
-the revision you saw. Cite does not apply a journal’s citation style.
+### Copy a list with locations
 
-To resume, use **Save project** and keep the downloaded `.json` file private.
+Choose **Plain text** and optionally turn on **Number the entries**. Review your
+locations before sharing. Copy the bibliography, select the preview for manual
+copying or download `bibliography.txt`. The links open current catalogue entries.
+The text records the revisions you saw.
+
+### Take sources to a citation manager
+
+1. Choose **CSL-JSON**. Check the source count. Two page references to one edition
+   and a timestamp in a recording give you three citations and two sources.
+2. Expand **Incomplete records** if shown. Check the listed fields against your
+   copy. A translator stays a translator even when the author is unknown.
+   For entries outside Books, editions and music recordings, Cite exports the
+   catalogue webpage itself.
+3. Choose **Download .csl.json** and import `bibliography.csl.json` as CSL-JSON
+   in your citation manager. **Copy CSL-JSON** gives you the same data for a tool
+   that accepts clipboard imports. If copying fails, select the preview manually.
+4. Check the imported names, roles and dates. Choose a citation style in your
+   manager. Some tools and styles omit details such as performer credits.
+
+The file lists each record once, in order of first citation. Different editions
+and performances keep their own IDs, even when their titles match. A book’s
+total page count describes that edition. Your page, chapter or timestamp belongs
+to the passage you cited. Keep the text or project to enter those locations when
+you cite the source in your document.
+
+### Resume in Cite
+
+Use **Save project** and keep `citations.rezics.json` private.
 On an empty Cite page, choose **Open project**. The browser reads the file locally
 and requests each current public record by ID. The file retains your order,
 numbering choice, locations and observed revisions. Entries awaiting review stay

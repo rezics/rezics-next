@@ -169,14 +169,17 @@ export function CiteWorkspace({
       if (!signal.aborted) setTask(undefined);
     }
   }
-  function download(text?: string) {
+  function download(text: string, format: 'text' | 'csl' | 'project') {
+    const filename = { text: 'bibliography.txt', csl: 'bibliography.csl.json', project: 'citations.rezics.json' }[
+      format
+    ];
     try {
       setNotice('');
       downloadLocalBlob(
-        new Blob([text ?? projectFile(rows, numbered)], {
-          type: text ? 'text/plain;charset=utf-8' : 'application/json',
+        new Blob([text], {
+          type: format === 'text' ? 'text/plain;charset=utf-8' : 'application/json',
         }),
-        text ? 'bibliography.txt' : 'citations.rezics.json',
+        filename,
       );
     } catch {
       setNotice(m.literary_reader_citation_download_failed({}, o));
@@ -317,7 +320,7 @@ export function CiteWorkspace({
               move={move}
               again={(index) => void inspect(rows[index]!.id, null, '')}
               undo={removed ? () => void recheck('undo') : undefined}
-              save={() => download()}
+              save={() => download(projectFile(rows, numbered), 'project')}
               preview={() => void recheck('preview')}
             />
             {canFind && !active && rows.length > 2 && (
