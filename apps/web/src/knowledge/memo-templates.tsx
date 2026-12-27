@@ -166,7 +166,9 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
         hidden={!!template}
         className="scroll-mt-24 space-y-2 focus:outline-none"
       >
-        <p className="text-muted-foreground">{m.notes_form_scope()}</p>
+        {(canRead || !notice) && (
+          <p className="text-muted-foreground">{canRead ? m.notes_form_scope() : m.notes_form_file_error()}</p>
+        )}
         <div className="flex flex-wrap gap-1">
           {canRead && head && (
             <Button className={knowledgeControl} disabled={busy} onClick={() => void choose(head)}>

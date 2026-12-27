@@ -37,8 +37,10 @@ the page or changing accounts. Unsaved writing stays in the open editor.
 
 ## Revisit a day
 
-Open **Journal** beside the memo list. Start with today, tap a nearby day or
-enter a date and choose **Open day**. **Earlier entries** and **Later entries**
+Open **Journal** beside the memo list or go to `/knowledge?view=journal`.
+Sign in if asked. You start on today’s date in your device’s time zone.
+Tap a nearby day or enter a date and choose **Open day**.
+**Earlier entries** and **Later entries**
 skip days without memos. Imported entries use the original date if you kept it.
 **Search this day** looks only within the selected local day. Choosing a new day
 clears that search. **Exit journal** brings back your previous filters and page.
@@ -58,8 +60,9 @@ on its old day. Browsing days alone never creates a memo.
 
 ## Repeat a field report
 
-Finish your current draft, then open **Templates** in signed-in Notes. Choose
-a saved memo with lines like `Weather: sunny`. Use **Filters** or the next
+Finish your current draft, then open **Templates** in Notes. You can also
+start at `/knowledge?view=templates` and sign in if asked. Choose a saved
+memo with lines like `Weather: sunny`. Use **Filters** or the next
 page for older reports. You can also open a memo first and choose **Use open
 memo**. To find that exact source next time, copy its ID during review and
 use **Find by memo ID**.

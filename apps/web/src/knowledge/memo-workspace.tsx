@@ -130,16 +130,20 @@ export function MemoWorkspace({
   notebooks: ReactNode;
   canDevelop: boolean;
 }) {
-  const [previous] = useState(() => (capture ? undefined : returning.previous()));
-  const [choosing, setChoosing] = useState(start === 'templates' && !previous);
-  const visitPlace = useRef<MemoPlace | null>(null);
-  if (!visitPlace.current)
-    visitPlace.current = previous ?? {
-      active: start === 'journal' ? journalDay(firstMemos(), day(new Date().toISOString())) : firstMemos(),
-      trashed: firstMemos(),
-      list: 'active',
+  const visitPlace = useRef<{ place: MemoPlace; restored: boolean } | null>(null);
+  if (!visitPlace.current) {
+    const previous = capture ? undefined : returning.previous();
+    visitPlace.current = {
+      restored: !!previous,
+      place: previous ?? {
+        active: start === 'journal' ? journalDay(firstMemos(), day(new Date().toISOString())) : firstMemos(),
+        trashed: firstMemos(),
+        list: 'active',
+      },
     };
-  const place = visitPlace.current;
+  }
+  const { place, restored } = visitPlace.current;
+  const [choosing, setChoosing] = useState(start === 'templates' && !restored);
   const [resume, setResume] = useState(place.memoId);
   const [organization, setOrganization] = useState(() => organize());
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -202,11 +206,11 @@ export function MemoWorkspace({
     };
   }, [capture, returning, place, choosing]);
   useLayoutEffect(() => {
-    if (start !== 'journal' || previous) return;
+    if (start !== 'journal' || restored) return;
     const heading = timelineRef.current?.querySelector('h2');
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'nearest' });
-  }, [start, previous]);
+  }, [start, restored]);
   const { requestNavigation } = useAuthoringDeparture(
     () => pending.current || dirty || unresolved,
     unresolved,
