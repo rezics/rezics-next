@@ -184,9 +184,12 @@ test('incomplete edition counts, concealed community reads and a restricted temp
     expect(restricted.querySelector(`[data-slot="${slot}"]`)).toBeNull();
   }
   const facts = restricted.querySelector('[data-slot="overview-fact-links"]')!;
+  const overview = subjectViewHref(book, 'en', 'overview');
   expect([...facts.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
     subjectViewHref(book, 'en', 'details'),
+    `${overview}/changes?${new URLSearchParams({ via: overview })}`,
   ]);
+  expect(restricted.querySelector('[data-slot="reading-overview-tools"] a[href*="/changes"]')).toBeNull();
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
   expect([...links].map((link) => link.getAttribute('href'))).toEqual(['/en/library?type=schema%3ABook']);
 });
