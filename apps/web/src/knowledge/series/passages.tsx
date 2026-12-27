@@ -1,9 +1,9 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Link2, Search } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { CopyLink } from '../../media/copy-link';
 import { reviewNotebookPassage } from './publications';
 import type { Source } from '../research/evidence';
@@ -92,7 +92,7 @@ function PassageList({ choices, selected, jump }: { choices: Passages; selected:
               <button
                 type="button"
                 aria-current={index === selected ? 'location' : undefined}
-                className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-sm px-2 py-2 text-start text-sm leading-relaxed hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-current:bg-accent"
+                className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-sm px-2 py-2 text-start text-sm leading-relaxed hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=location]:bg-accent"
                 onClick={() => jump(item.id)}
               >
                 <span className="min-w-6 text-end text-muted-foreground tabular-nums">{index + 1}.</span>
@@ -279,14 +279,16 @@ function ReviewOrder({
   return (
     <>
       <p className="text-sm leading-relaxed" role="status">
-        {m.knowledge_series_scope({ current: index + 1, count: order.length })}
+        {result.href
+          ? m.knowledge_series_scope({ current: index + 1, count: order.length })
+          : m.knowledge_series_position({ current: index + 1, count: order.length })}
       </p>
       <ol className="space-y-1 text-sm">
         {result.rows.map(({ summary, request, failure }, position) => (
           <li
             key={request.documentId}
             aria-current={position === index ? 'location' : undefined}
-            className="flex items-baseline gap-2 rounded-md px-2 py-1.5 aria-current:bg-accent aria-current:font-semibold"
+            className="flex items-baseline gap-2 rounded-md px-2 py-1.5 aria-[current=location]:bg-accent aria-[current=location]:font-semibold"
           >
             <span className="shrink-0 tabular-nums">{position + 1}.</span>
             {summary ? (

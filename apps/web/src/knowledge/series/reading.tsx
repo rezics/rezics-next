@@ -78,6 +78,14 @@ export function SeriesReading({
     setAttempt((value) => value + 1);
   }, []);
 
+  const retireReading = useCallback(
+    (source: Source) => {
+      if (source.document) retry();
+      else setRead(source);
+    },
+    [retry],
+  );
+
   // A passage jump changes the controls. Keep the admitted body and its focused DOM node mounted.
   const body = useMemo(
     () =>
@@ -191,10 +199,7 @@ export function SeriesReading({
             locale={request.locale}
             order={order}
             index={index}
-            onRetire={(source) => {
-              if (source.document) retry();
-              else setRead(source);
-            }}
+            onRetire={retireReading}
             selected={selected ?? -1}
             block={block}
             collect={() => (panel.current ? blockCitationOptions(panel.current, note) : [])}
