@@ -51,10 +51,18 @@ save your selection under a new name or reopen the latest set.
 
 ## Move saved clips
 
-Before leaving a browser, open **Web clipper → Saved → Backups → Review
-library**. Inspect the clips and ordered sets. The backup includes every
-saved clip, even outside your search. Resolve missing set members first.
-Confirm inclusion of private notes and choose **Download backup**.
+Start in **Web clipper → Saved** and choose what to take.
+
+- **One research set.** Open **Sets** in the panel or **Research sets** in
+  the tab. Choose a saved set and **Back up set**. Save any changes to
+  its order first. Open each numbered clip to check its address, text,
+  annotations and marked words. Markdown choices have no effect here.
+  Other clips and sets stay behind, even those sharing the same address.
+- **Whole library.** Choose **Backups → Review library** to include every
+  saved clip and set, even outside your search.
+
+Resolve missing entries in the sets you are taking. Confirm inclusion of
+private notes and choose **Download backup**.
 
 **Keep this file private.** Anyone with the JSON can read full addresses,
 surrounding words, saved text, annotations, highlights, tags and linked
@@ -64,9 +72,11 @@ another device** in its reader instead. Open that file in **Read later**.
 
 In the new browser, choose **Backups → Choose backup**. Use only your own
 file. Check **Conflicts** for different copies from the same address and
-new names for incoming sets. Confirm **Restore on device**, then return to
-**Clip library**. Use **Read later** to resume or **Highlights** to find
-a particular note. No site visit or upload is needed.
+new names for incoming sets. Confirm **Restore on device**. For a single
+set, choose **Open set** to inspect the restored order. If you have an
+unsaved selection, return to **Clip library** and finish it first.
+Use **Read later** to resume or **Highlights** to find a particular note.
+No site visit or upload is needed.
 
 The file and resulting library must each fit within 5,000 clips, 1,000
 sets and 16 MiB. If access or space runs out, restore browser storage
@@ -77,7 +87,7 @@ two versions. Delete downloaded copies separately.
 ## Use clips in Notes
 
 For a single clip, choose **Copy for Notes, share or download**. For a set,
-use the Markdown preview in **Review**. On narrow screens **Preview** jumps
+use the Markdown preview in **Review**. On narrow screens **Markdown** jumps
 to the copy.
 
 - Check each citation and passage. A URL containing a query or fragment starts
