@@ -7713,6 +7713,7 @@
   "library_backlog_long": "时间不足",
   "library_backlog_fits": "符合计划",
   "library_backlog_time_unknown": "时间未确认",
+  "library_backlog_left": "剩余 {count} 分钟",
   "library_backlog_recent": "最近的游玩记录",
   "library_backlog_details": "查看发行版",
   "library_backlog_all": "全部游玩记录",

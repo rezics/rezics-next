@@ -7713,6 +7713,7 @@
   "library_backlog_long": "Falta tiempo",
   "library_backlog_fits": "Encaja en tu plan",
   "library_backlog_time_unknown": "Tiempo sin confirmar",
+  "library_backlog_left": "Quedan {count} min",
   "library_backlog_recent": "Sesiones recientes",
   "library_backlog_details": "Consultar versión",
   "library_backlog_all": "Registro completo",

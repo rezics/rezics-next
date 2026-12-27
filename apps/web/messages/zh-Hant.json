@@ -7713,6 +7713,7 @@
   "library_backlog_long": "時間不足",
   "library_backlog_fits": "符合計畫",
   "library_backlog_time_unknown": "時間未確認",
+  "library_backlog_left": "剩餘 {count} 分鐘",
   "library_backlog_recent": "最近的遊玩記錄",
   "library_backlog_details": "查看發行版",
   "library_backlog_all": "全部遊玩記錄",

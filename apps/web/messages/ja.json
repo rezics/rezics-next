@@ -7713,6 +7713,7 @@
   "library_backlog_long": "時間が足りません",
   "library_backlog_fits": "予定どおり遊べます",
   "library_backlog_time_unknown": "時間が未確認です",
+  "library_backlog_left": "残り{count}分",
   "library_backlog_recent": "最近のセッション",
   "library_backlog_details": "リリースを確認",
   "library_backlog_all": "プレイ記録をすべて見る",
