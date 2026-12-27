@@ -57,25 +57,38 @@ Formatting, spoilers, media and footnotes are outside the text comparison.
 
 Open a shared [notebook](../../apps/web/src/routes/knowledge/series.tsx) at
 `/knowledge/series`. Select a row to read that publication in place. **Next note**
-and **Previous note** follow the curator's order. **Contents** rechecks the set
-and returns focus to the entry just read. Browser Back follows the guest's
-visit. A fragment such as `#note-2` selects only an existing position within
-the validated set. A missing or out-of-range position opens the contents.
+and **Previous note** follow the curator's order. Returning this way during
+the same reading restores the passage you left. **Contents** clears those
+temporary positions, rechecks the set and returns focus to the entry just read.
+Browser Back follows the guest's visit. A fragment such as `#note-2` selects
+only an existing position within the validated set. A missing or out-of-range
+position opens the contents.
 
 Use **Find a passage** to jump within the displayed note. Search all visible
 passages or narrow the list to headings. Repeated labels show their positions
 and nearby text when available. Selecting a row closes the list and focuses
 the passage in context. Bookmark the page to keep that place in the notebook.
-The address includes the whole order. **Passage** and its number open a preview
-and **Copy passage link** for this note alone. The recipient can read the whole
-published note. If the standalone reader opens at the title, choose **Go to cited
-block**. See [the two gauge readings](../research/product-visits/sitenav.md).
+The page address includes the whole order. Open **Passage** and its number
+to check the excerpt, then choose who needs the order.
+
+- **Copy passage link** sends this note alone. The recipient can read the whole
+  published note. If the standalone reader opens at the title, choose **Go to
+  cited block**. See [the two gauge readings](../research/product-visits/sitenav.md).
+- **Include notebook order** checks each publication again. Review the numbered
+  titles and revision codes. **Copy link with notebook** gives anyone with the
+  link the complete selection and opens the chosen passage. **This note only**
+  cancels the wider choice. Closing the preview resets it too. See
+  [continuing the assignment](../research/product-visits/seriesreader.md).
+- If another note cannot be read, retry with **Read again** or share just the
+  readable note. If the selected note itself fails, its preview closes and the
+  reader can retry that position or move on. A check cannot guarantee later
+  availability. Opening a saved link always checks the selected publication.
 
 A passage [fragment](../../apps/web/src/knowledge/series/address.ts) binds a
 position, publication, revision and length-checked block ID. A malformed fragment
-or a different publication at that position opens Contents. If the selected
-block is missing from the visible text, the reader can choose another passage
-in the admitted note. No text match or nearby block replaces it. The notebook
+or a different publication at that position opens Contents with a notice. If the
+selected block is missing from the visible text, the reader can choose another
+passage in the admitted note. No text match or nearby block replaces it. The notebook
 query still contains only whole citations. A standalone citation carries no
 return order, and opening it cannot discover a notebook.
 
@@ -150,6 +163,15 @@ Only visible, citable headings, paragraphs and code blocks participate. Search
 checks the complete list per edit, up to 128 input characters. Eight rows render
 per page. Jumping within the same note adds no document reads. The fragment is
 bounded at 1,120 characters. No search term or excerpt enters it.
+
+To prepare a passage link with the order, pass the validated public requests,
+zero-based index, displayed publication, visible block ID and a visit lifetime
+check to [reviewNotebookPassage](../../apps/web/src/knowledge/series/publications.ts).
+It checks two to four addresses sequentially, the displayed publication last.
+It keeps one temporary body at a time alongside the open note and retains only
+summaries for review. A changed disclosure closes review and reloads that note
+once. Copying requires the reader's choice after review. Moving between notes
+keeps at most four block IDs in memory. No other position travels in the link.
 
 Replacing the second note previously required removing it, adding another
 and moving it back into place. The [pair check](../../apps/web/src/knowledge/series/publications.ts)
