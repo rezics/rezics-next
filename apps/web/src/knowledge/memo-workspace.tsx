@@ -213,6 +213,10 @@ export function MemoWorkspace({
     (checking && !!progress.review.receipt) || (progress.state === 'conflict' && progress.acknowledged);
   const dirty = textDirty || (!organizationSaved && (tagsChanged || pinChanged));
   const blocked = unresolved || checking || progress.state === 'conflict' || progress.state === 'missing';
+  // A failed lookup left the editor empty. A failed read after a write still owns its receipt.
+  const emptyLookup =
+    !head && !dirty && (progress.state === 'missing' || (progress.state === 'failed' && !progress.review.receipt));
+  const switchBlocked = changing || (blocked && !emptyLookup);
   const writable = operations.can(head ? 'revise' : 'create');
   const canSave = writable && valid && tag !== null && dirty && !changing && !blocked;
   const showing = !!head || operations.can('create');
@@ -352,7 +356,7 @@ export function MemoWorkspace({
   }
 
   function switchDraft() {
-    if (pending.current || locked.current || blocked || !operations.current()) return;
+    if (pending.current || locked.current || switchBlocked || !operations.current()) return;
     let next: PausedMemo | undefined;
     if (dirty && writable) {
       next = {
@@ -366,9 +370,8 @@ export function MemoWorkspace({
       };
     } else if (dirty || !paused) return;
     setPaused(next);
-    reset();
+    reset(paused?.body);
     if (!paused) return;
-    replaceBody(paused.body);
     const original = paused.head;
     base.current = original?.body ?? fromPlainText('');
     position.current = paused.position;
@@ -669,7 +672,7 @@ export function MemoWorkspace({
             <PausedDraft
               edit={!!paused.head}
               swap={dirty}
-              disabled={changing || blocked}
+              disabled={switchBlocked}
               resume={switchDraft}
               discard={() => requestDiscard()}
             />
@@ -812,7 +815,7 @@ export function MemoWorkspace({
               />
               {!readOnly ? (
                 <MemoOrganizationEditor
-                  key={`tags-${editor}`}
+                  key={`tags-${editor}-${head?.versionId ?? 'new'}`}
                   pause={
                     !paused &&
                     dirty &&
