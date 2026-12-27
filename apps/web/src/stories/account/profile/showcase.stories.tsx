@@ -17,13 +17,13 @@ const list = collectionStoryPaths.readerPublicMany;
 const thread = recording.thread.id;
 const home = { label: 'My journal', url: 'https://reader.example.org/' };
 const choices = [
-  { label: 'Start with my reading list', url: 'https://rezics.com/en/collections/' + list },
-  { label: 'Read my essay', url: 'https://rezics.com/en/threads/' + thread },
+  { label: 'Start with these books', url: 'https://rezics.com/en/collections/' + list },
+  { label: 'Read the discussion', url: 'https://rezics.com/en/threads/' + thread },
   home,
 ];
 
 function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty') {
-  let links = mode === 'empty' ? [] : mode === 'edit' ? [home] : choices;
+  let links = mode === 'empty' ? [] : mode === 'edit' ? [{ label: 'Website', url: 'https://example.test' }] : choices;
   const editing = mode === 'edit';
   let failed = false;
   const original = globalThis.fetch;
@@ -48,6 +48,9 @@ function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty'
         });
         return Response.json({ ...page, account: 'story-viewer', handle: 'reader' });
       }
+    }
+    if (request.method === 'GET' && (pathname === '/v1/threads/' + thread || pathname === '/v1/collections/' + list)) {
+      if (request.headers.has('authorization')) return new Response(null, { status: 403 });
     }
     if (request.method === 'GET' && pathname === '/v1/threads/' + thread) {
       if (mode === 'withdrawn') return Response.json({ code: 'not_found' }, { status: 404 });

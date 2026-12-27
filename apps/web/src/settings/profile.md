@@ -48,6 +48,16 @@ or addresses match. The numbered row announces its new position. Preview the loc
 The managed account review reads the same ordered draft. Removing a link changes its listing only.
 A signed-out visitor preview still reads the published account.
 
+For a [showcase](../accounts/public-profile/README.md#share-a-reading-list-and-a-piece-of-work),
+paste the address of a public collection or the whole thread. Confirm the guest title and identifier.
+Keep the editor’s label independent of the native title. Leave off reply selections, filters and
+fragments. External HTTPS addresses remain the curator’s responsibility. Removing the underlying
+work cannot erase a label or URL published on this profile.
+
+Both save paths check newly supplied native pairs anonymously under the existing command deadline
+before dispatch. At most five direct reads share one collection exposure lookup. Already saved pairs
+can move or be removed after withdrawal. Changes to other fields require no destination lookup.
+
 The second link is the first case where placement matters. Retyping two fields risks mismatching them.
 A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
 patch carries the ordered pairs through advice, acknowledgement and readback.

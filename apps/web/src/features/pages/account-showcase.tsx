@@ -1,6 +1,10 @@
+import { useEffect, useRef } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { ArrowUpRight, BookOpen, MessagesSquare } from 'lucide-react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useOperation } from '../../kernel/exposure';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { kindName, targetPath, useProfileShowcase } from '../../settings/ports/profile-editor-view';
 import type { AccountProfile } from './account-profile-reading';
@@ -23,7 +27,14 @@ export function PublicShowcase({
   links: AccountProfile['links'];
   locale: string;
 }) {
-  const { rows, retry } = useProfileShowcase(accountId, links, useOperation('collection.get'));
+  const { rows, retry } = useProfileShowcase(accountId, links, useOperationAdmission('collection.get'));
+  const router = useRouter({ warn: false });
+  const region = useRef<HTMLElement>(null);
+  const ready = !rows.some((row) => row && row !== 'invalid' && !row.result);
+  useEffect(() => {
+    if (router && ready && region.current)
+      restoreHistoryReturnFocus(router, 'profile-activity', region.current, accountId);
+  }, [router, ready, accountId]);
   const failed = rows.some((row) => row && row !== 'invalid' && row.result?.state === 'failed');
   const visible = links.slice(0, 5).flatMap((link, index) => {
     const row = rows[index];
@@ -37,7 +48,7 @@ export function PublicShowcase({
   });
   if (!visible.length && !failed) return null;
   return (
-    <nav data-slot="agent-links" className="max-w-prose min-w-0" aria-label={m.agent_links()}>
+    <nav ref={region} data-slot="agent-links" className="max-w-prose min-w-0" aria-label={m.agent_links()}>
       <ol className="divide-y divide-border">
         {visible.map(({ link, href, Icon, title, row }, index) => {
           const same = visible.some(
@@ -48,6 +59,18 @@ export function PublicShowcase({
             <li key={index + ':' + href} className="min-w-0">
               <a
                 href={href}
+                data-history-return-key={row ? JSON.stringify([href, link.label, index]) : undefined}
+                onClick={(event) => {
+                  if (
+                    !row ||
+                    !router ||
+                    event.currentTarget.closest('[role="dialog"]') ||
+                    !rememberHistoryReturnFocus(router, 'profile-activity', event, accountId)
+                  )
+                    return;
+                  event.preventDefault();
+                  void router.navigate({ href });
+                }}
                 rel="nofollow noopener noreferrer ugc"
                 className="group flex min-h-11 items-center gap-3 rounded-sm py-2 text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -58,7 +81,16 @@ export function PublicShowcase({
                     {row && kindName(row.target) + ' · '}
                     <bdi>{title}</bdi>
                   </span>
-                  {same && <bdi className="block text-xs text-muted-foreground">{row ? row.target.id : link.url}</bdi>}
+                  {same && (
+                    <bdi className="block text-xs text-muted-foreground">
+                      {row
+                        ? shortenIdentifier(
+                            row.target.id,
+                            visible.flatMap((item) => (item.row ? [item.row.target.id] : [])),
+                          )
+                        : link.url}
+                    </bdi>
+                  )}
                 </span>
               </a>
             </li>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { pageHeadContext } from '../shell/head-context';
+import type { SettingsOperationAdmission } from './ports/shell';
 import type { ProfileLink } from './profile-model';
 import { readProfileShowcase } from './profile-showcase-read';
 import { showcaseTarget, targetPath, type ShowcaseResult, type ShowcaseTarget } from './profile-showcase';
@@ -14,18 +16,21 @@ type Reading = { key: string; results: ShowcaseResult[] };
 type Row = { target: ShowcaseTarget; result: ShowcaseResult | undefined } | 'invalid' | undefined;
 
 /** Check identifiers only. Editing a label or moving a row cannot associate it with a neighbour's response. */
-export function useProfileShowcase(accountId: string, links: ProfileLink[], collections: boolean) {
+export function useProfileShowcase(accountId: string, links: ProfileLink[], collections: SettingsOperationAdmission) {
   const origin = links.length ? pageHeadContext('/').origin : '';
   const targets = links.slice(0, 5).map((link) => showcaseTarget(link.url, origin));
   const unique = new Map<string, ShowcaseTarget>();
   for (const target of targets) {
-    if (!target || target === 'invalid' || (target.kind === 'collections' && !collections)) continue;
+    if (!target || target === 'invalid' || (target.kind === 'collections' && collections !== 'available')) continue;
     unique.set(targetPath(target), target);
   }
   const paths = [...unique.keys()].sort();
   const [attempt, retry] = useState(0);
   const [reading, setReading] = useState<Reading>();
-  const selections = JSON.stringify(paths.map((path) => unique.get(path)));
+  const pending =
+    collections === 'unknown' &&
+    targets.some((target) => target && target !== 'invalid' && target.kind === 'collections');
+  const selections = JSON.stringify(pending ? [] : paths.map((path) => unique.get(path)));
   const key = JSON.stringify([accountId, selections, attempt]);
   useEffect(() => {
     setReading(undefined);
@@ -60,7 +65,8 @@ export function useProfileShowcase(accountId: string, links: ProfileLink[], coll
   const rows = targets.map((target): Row => {
     if (!target || target === 'invalid') return target;
     const index = paths.indexOf(targetPath(target));
-    if (index < 0) return { target, result: { state: 'hidden' } };
+    if (pending) return { target, result: undefined };
+    if (index < 0) return { target, result: { state: collections === 'unavailable' ? 'failed' : 'hidden' } };
     return { target, result: reading?.key === key ? reading.results[index] : undefined };
   });
   return { rows, retry: () => retry((value) => value + 1) };
@@ -79,10 +85,12 @@ export function LinkCheck({ row, retry }: { row: Row; retry: () => void }) {
       ) : !row.result ? (
         m.author_erasure_checking()
       ) : row.result.state === 'public' ? (
-        <span>
-          {kindName(row.target)} · <bdi>{row.result.title}</bdi> ·{' '}
-          <bdi className="select-all text-muted-foreground">{row.target.id}</bdi>
-        </span>
+        <>
+          <span>
+            {kindName(row.target)} · <bdi>{row.result.title}</bdi>
+          </span>
+          <ResourceIdentifier value={row.target.id} label={row.result.title} />
+        </>
       ) : row.result.state === 'hidden' ? (
         m.profile_showcase_hidden()
       ) : (

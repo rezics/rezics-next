@@ -24,7 +24,7 @@ import {
 } from './profile-write';
 import { useProfileEditor } from './profile-write-query';
 import { ProfileAvatar, useProfileAvatarUpload } from './profile-avatar';
-import { useSettingsOperation } from './adapters/shell';
+import { useSettingsOperationAdmission } from './adapters/shell';
 import { newProfileLinks } from './profile-showcase';
 import { availableLink, useProfileShowcase } from './profile-showcase-view';
 import { ProfileLinks } from './profile-links';
@@ -291,7 +291,7 @@ export function ProfileCard({
   const showcase = useProfileShowcase(
     profile?.accountId ?? '',
     profile?.links ?? [],
-    useSettingsOperation('collection.get'),
+    useSettingsOperationAdmission('collection.get'),
   );
   const added = newProfileLinks(profilePatch.links ?? [], state.known?.links ?? []);
   const blocked = profile?.links.some((link, index) => added.includes(link) && !availableLink(showcase.rows[index]));
