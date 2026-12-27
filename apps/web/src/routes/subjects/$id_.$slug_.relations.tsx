@@ -242,7 +242,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
     const [overview, links] = await awaitSubjectRoute(signal, () =>
       Promise.all([
         context.queryClient.fetchQuery(subjectPageQuery(params.id, getLocale(), 'overview')),
-        context.queryClient.ensureQueryData(subjectLinksQuery(params.id, getLocale(), deps.property, cursor)),
+        // Restart can revisit a previously empty window or the same failed first page.
+        context.queryClient.fetchQuery({
+          ...subjectLinksQuery(params.id, getLocale(), deps.property, cursor),
+          staleTime: 0,
+        }),
       ]),
     );
     signal.throwIfAborted();

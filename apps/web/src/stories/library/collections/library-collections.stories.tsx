@@ -1,3 +1,4 @@
+import { currentList } from '../current-list';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
 import { sessionQuery } from '../../../session/query';
 import {
@@ -930,6 +931,41 @@ export const CollectionsAndPinsUnavailable: Story = {
       1,
     );
     await expect(main.getByRole('button', { name: m.library_collections_retry() })).toBeVisible();
+  },
+};
+
+const collections = currentList('mine-collections-current-viewer');
+function prepareLists() {
+  setCollectionStoryMode('many');
+  setLibraryNavigationStoryState({ collectionCount: 3 });
+  return () => setLibraryNavigationStoryState({});
+}
+
+export const ListRefused: Story = {
+  name: 'Member cannot read their collections',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library/collections"
+      onReady={collections.onReady}
+      prepareFixture={prepareLists}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const main = await canvas.findByRole('main');
+    const view = within(main);
+    const first = await view.findByRole('heading', { level: 2, name: collectionsRecording.collections[0]!.title });
+    setLibraryNavigationStoryState({ collectionCount: 3, collectionsDenied: true });
+    await collections.reread();
+    await expect(await view.findByText(m.library_collections_denied())).toBeVisible();
+    await expect(first).not.toBeInTheDocument();
+    await expect(main.querySelector('[data-collection-row], [data-collection-preview]')).toBeNull();
+    await expect(view.queryByRole('button', { name: m.library_collections_retry() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.library_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
   },
 };
 

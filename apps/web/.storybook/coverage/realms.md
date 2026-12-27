@@ -24,6 +24,11 @@ Without confirmation, a readable group stays on its ID and omits the address. In
 follow a group identified only by ID to see that case. A conflicting address needs a separate fixture.
 Both entry paths share the [home and reading choices](#realm-by-address).
 
+Compare ForwardedLink and UnknownId. The same reader gets the same missing page. Check the account
+in Settings and use Back to return to the exact link. ReopenForwardedLink also visits the directory
+without selecting the public namesake. Only a controlled change in readership followed by Try again
+opens the original Night Readers at `r/tide-east`.
+
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/realms/$id.tsx | reach the public discussions through a verified address | anonymous | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#Guest |
@@ -32,7 +37,10 @@ Both entry paths share the [home and reading choices](#realm-by-address).
 | apps/web/src/routes/realms/$id.tsx | read threads with both posting and joining denied | signed-in nonmember | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#ReadOnly |
 | apps/web/src/routes/realms/$id.tsx | find the option to start a thread when joining is denied | signed-in nonmember | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#ParticipationWithoutJoin |
 | apps/web/src/routes/realms/$id.tsx | stay on the ID when a reported address resolves elsewhere | anonymous or signed in | missing |
-| apps/web/src/routes/realms/$id.tsx | recover from an unreadable ID without a named address hint | anonymous or signed in | missing |
+| apps/web/src/routes/realms/$id.tsx | sign in with the original path and query, excluding the fragment | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SignInFromLink |
+| apps/web/src/routes/realms/$id.tsx | check the account privately without a Realm preview | signed in | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#ForwardedLink |
+| apps/web/src/routes/realms/$id.tsx | see the same help for a missing UUID | signed in | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#UnknownId |
+| apps/web/src/routes/realms/$id.tsx | return from Settings and reopen the same link after admission | same signed-in reader | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#ReopenForwardedLink |
 
 ## Realm by address
 

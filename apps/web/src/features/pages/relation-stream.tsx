@@ -48,7 +48,7 @@ import {
   startRelationProgress,
   type RelationProgress,
 } from './relation-stream-progress';
-import { StreamHeading, type StreamHeadingLevel } from './view-heading';
+import { StreamHeading, useStreamHeadingLevel, type StreamHeadingLevel } from './view-heading';
 import { CreditList, CreditOrder, orderedCredits } from './credit-directory';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
@@ -384,6 +384,7 @@ function StreamState({
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
   const anchor = usePanelAnchor(node);
+  const inheritedHeadingLevel = useStreamHeadingLevel(node);
   const evidenceHref = useContext(RelationEvidenceLink);
   const relationHistory = useContext(RelationHistorySlot);
   type State = {
@@ -939,6 +940,7 @@ function StreamState({
         />
       ) : items.length ? (
         <CoverList
+          headingLevel={view === 'relations' && (headingLevel ?? inheritedHeadingLevel) === 1 ? 2 : 3}
           openExactEditions={
             view === 'editions' &&
             visiblePage?.ok === true &&

@@ -8,18 +8,19 @@ export type DisplayDefinitionCachePorts = {
   fetch(request: Request): Promise<Response>;
   cache(): Cache | undefined;
   now(): number;
+  retainImmutableWrite?(write: Promise<void>): void | Promise<void>;
 };
 
 export type DisplayDefinitionCache = {
-  read<T>(url: string, ttl: number | undefined, parse: (value: unknown) => T): Promise<T>;
+  read<T>(url: string, ttl: number | undefined, parse: (value: unknown) => T, revalidate?: boolean): Promise<T>;
   readRelease<T>(origin: string, digest: string, load: () => Promise<T>): Promise<T>;
-  refresh(url: string): Promise<void>;
 };
 
 /** Creates an anonymous display cache whose network, cache storage, and clock are supplied by its adapter. */
 export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts): DisplayDefinitionCache {
   const definitions = new Map<string, { storedAt: number; value: unknown }>();
-  const requests = new Map<string, Promise<unknown>>();
+  const requests = new Map<string, { result: Promise<unknown>; revalidate: boolean }>();
+  let retainedWrites = 0;
   const releases = new Map<string, Promise<unknown>>();
 
   function remember<T>(map: Map<string, T>, key: string, value: T, limit: number): void {
@@ -43,11 +44,18 @@ export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts)
     }
   }
 
-  async function fetchAndValidate<T>(url: string, ttl: number | undefined, parse: (value: unknown) => T): Promise<T> {
+  async function fetchAndValidate<T>(
+    url: string,
+    ttl: number | undefined,
+    parse: (value: unknown) => T,
+    revalidate: boolean,
+  ): Promise<T> {
     const request = new Request(url, { method: 'GET' });
     const cache = ports.cache();
 
-    if (cache) {
+    if (cache && revalidate) {
+      await deleteCached(cache, request);
+    } else if (cache) {
       let cached: Response | undefined;
       try {
         cached = (await cache.match(request)) ?? undefined;
@@ -80,14 +88,26 @@ export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts)
     const storedAt = ports.now();
     remember(definitions, url, { storedAt, value }, MAX_DEFINITION_ENTRIES);
 
-    if (cache) {
+    if (cache && (ttl !== undefined || retainedWrites < MAX_DEFINITION_REQUESTS)) {
       const headers = new Headers({
         'content-type': 'application/json',
         'cache-control': ttl === undefined ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
         [storedAtHeader]: String(storedAt),
       });
       try {
-        await cache.put(request, new Response(JSON.stringify(raw), { headers }));
+        const write = cache.put(request, new Response(JSON.stringify(raw), { headers }));
+        if (ttl === undefined && ports.retainImmutableWrite) {
+          // The release URL is content-addressed. A mutable pointer must finish its write before refresh.
+          retainedWrites++;
+          const settled = write.catch(() => undefined).finally(() => retainedWrites--);
+          try {
+            await ports.retainImmutableWrite(settled);
+          } catch {
+            await settled;
+          }
+        } else {
+          await write;
+        }
       } catch {
         // Keep the validated bounded in-memory value when Cache API writes are unavailable.
       }
@@ -96,7 +116,20 @@ export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts)
     return value;
   }
 
-  async function read<T>(url: string, ttl: number | undefined, parse: (value: unknown) => T): Promise<T> {
+  async function read<T>(
+    url: string,
+    ttl: number | undefined,
+    parse: (value: unknown) => T,
+    revalidate = false,
+  ): Promise<T> {
+    const pending = requests.get(url);
+    if (pending) {
+      if (!revalidate || pending.revalidate) return pending.result as Promise<T>;
+      // A read started before a rejection may still publish the rejected pointer.
+      await pending.result.catch(() => undefined);
+      return read(url, ttl, parse, true);
+    }
+    if (revalidate) definitions.delete(url);
     const remembered = definitions.get(url);
     if (remembered) {
       if (ttl === undefined || ports.now() - remembered.storedAt < ttl) {
@@ -106,32 +139,18 @@ export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts)
       definitions.delete(url);
     }
 
-    const pending = requests.get(url);
-    if (pending) return pending as Promise<T>;
-
     if (requests.size >= MAX_DEFINITION_REQUESTS) {
-      await Promise.race(
-        [...requests.values()].map((request) =>
-          request.then(
-            () => undefined,
-            () => undefined,
-          ),
-        ),
-      );
-      return read(url, ttl, parse);
+      await Promise.race([...requests.values()].map(({ result }) => result.catch(() => undefined)));
+      return read(url, ttl, parse, revalidate);
     }
 
-    const request = fetchAndValidate(url, ttl, parse);
-    requests.set(url, request);
-    void request.then(
-      () => {
-        if (requests.get(url) === request) requests.delete(url);
-      },
-      () => {
-        if (requests.get(url) === request) requests.delete(url);
-      },
-    );
-    return request;
+    const result = fetchAndValidate(url, ttl, parse, revalidate);
+    requests.set(url, { result, revalidate });
+    try {
+      return await result;
+    } finally {
+      requests.delete(url);
+    }
   }
 
   function readRelease<T>(origin: string, digest: string, load: () => Promise<T>): Promise<T> {
@@ -153,11 +172,5 @@ export function createDisplayDefinitionCache(ports: DisplayDefinitionCachePorts)
     return request;
   }
 
-  async function refresh(url: string): Promise<void> {
-    definitions.delete(url);
-    const cache = ports.cache();
-    if (cache) await cache.delete(new Request(url, { method: 'GET' }));
-  }
-
-  return { read, readRelease, refresh };
+  return { read, readRelease };
 }

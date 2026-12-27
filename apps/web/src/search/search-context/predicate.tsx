@@ -92,6 +92,7 @@ export type PredicatePresentation = {
   discoveryType: (id: string) => ReactNode;
   value: (property: string, id: string) => ReactNode;
   conceptScheme: (id: string) => ReactNode;
+  clauseLabels?: ReadonlyMap<DiscoveryFilterDocument, string>;
 };
 
 function ownerDescription(owner: OwnerLeaf['owner'], locale: string): ReactNode {
@@ -172,6 +173,8 @@ export function PredicateDescription({
       </ul>
     );
   };
+  const label = presentation.clauseLabels?.get(value);
+  if (label) return <bdi>{label}</bdi>;
   if ('and' in value)
     return (
       <>

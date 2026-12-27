@@ -31,6 +31,9 @@ authorization or browser behavior.
 
 ## Library Collections
 
+[My collections](../../src/library/mine-collections-page.tsx) offers Library when the shelf is admitted.
+Without shelf access the destination is Search subjects. The member in ListRefused has shelf access.
+
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/library/collections.tsx | Browse personal reading lists | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections |
@@ -40,7 +43,7 @@ authorization or browser behavior.
 | apps/web/src/routes/library/collections.tsx | List read failed with an alert | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error |
 | apps/web/src/routes/library/collections.tsx | Retry the list while the pins remain available | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#HealthyPinsCollectionsRecovery |
 | apps/web/src/routes/library/collections.tsx | Sign-in link retains the layout and cursor in the page region | signed out | apps/web/src/stories/library/collections/library-collections.stories.tsx#SignedOutNextStep |
-| apps/web/src/routes/library/collections.tsx | Collection list denied, with Explore as the way out | member | missing |
+| apps/web/src/routes/library/collections.tsx | Lose access to a visible Collection list and find the link back to Library | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#ListRefused |
 | apps/web/src/routes/library/collections.tsx | No pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNoPins |
 | apps/web/src/routes/library/collections.tsx | Three pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsThreePins |
 | apps/web/src/routes/library/collections.tsx | Nine pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNinePins |
@@ -59,7 +62,7 @@ authorization or browser behavior.
 | apps/web/src/routes/library/copies.tsx | No copies yet | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#None |
 | apps/web/src/routes/library/copies.tsx | Twelve copies with individual notes | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#LongContent |
 | apps/web/src/routes/library/copies.tsx | Edit refused on a single copy while the list remains readable | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#DeniedDetail |
-| apps/web/src/routes/library/copies.tsx | Inventory read denied for the whole list | member | missing |
+| apps/web/src/routes/library/copies.tsx | Lose access to the entire inventory, including previously visible notes and actions | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#InventoryRefused |
 | apps/web/src/routes/library/copies.tsx | Inventory read fails with 503 | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#Unavailable |
 | apps/web/src/routes/library/copies.tsx | Inventory read fails with 500 | member | apps/web/src/stories/library/copies/library-copies.stories.tsx#Error |
 
@@ -76,16 +79,15 @@ desktop and phone interaction acceptance remain pending.
 ## Following
 
 The [browser route](../../src/routes/library/following.tsx) leaves the first read to the [list](../../src/library/mine-following-page.tsx).
-apps/web/src/stories/library/following/library-following.stories.tsx#Unavailable and
-apps/web/src/stories/library/following/library-following.stories.tsx#Error supply 503 and 500 responses but wait
-for a page error heading. The current list handles query failures inline. SameCursorRetry starts with a successful read.
+Unavailable (503) and Error (500) keep the retry control in the list. FirstListRecovery retries the initial
+unfiltered read. SameCursorRetry starts with a successful read.
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/library/following.tsx | Browse different target types | member | apps/web/src/stories/library/following/library-following.stories.tsx#SignedIn |
 | apps/web/src/routes/library/following.tsx | Nothing followed yet | member | apps/web/src/stories/library/following/library-following.stories.tsx#Empty |
 | apps/web/src/routes/library/following.tsx | Twenty items | member | apps/web/src/stories/library/following/library-following.stories.tsx#LongContent |
-| apps/web/src/routes/library/following.tsx | Recover inline when the first list request fails | member | missing |
+| apps/web/src/routes/library/following.tsx | Recover inline when the first list request fails | member | apps/web/src/stories/library/following/library-following.stories.tsx#FirstListRecovery |
 | apps/web/src/routes/library/following.tsx | Retry the same Collection filter and cursor after an interruption | member | apps/web/src/stories/library/following/library-following.stories.tsx#SameCursorRetry |
 | apps/web/src/routes/library/following.tsx | Only the selected target’s inspection is denied | member | apps/web/src/stories/library/following/library-following.stories.tsx#InspectionDenied |
 | apps/web/src/routes/library/following.tsx | Reopen a changed target after losing and regaining list access | member | apps/web/src/stories/library/following/library-following.stories.tsx#ReturnReadmission |
@@ -139,7 +141,7 @@ Shortcut patterns supply the links directly in a guest preview. Use the Library 
 | apps/web/src/routes/library/index.tsx | Sorted shelf read denied in the shelf region | member | apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx#ChronologicalDenied |
 | apps/web/src/routes/library/index.tsx | Sorted shelf unavailable in the shelf region | member | apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx#ChronologicalUnavailable |
 | apps/web/src/routes/library/index.tsx | Selection, titles and actions disappear on sign-out in the shelf region | member signing out | apps/web/src/stories/library/entries/library-patterns.stories.tsx#ViewerRetired |
-| apps/web/src/routes/library/index.tsx | After selecting on the routed shelf, a refused read retires the selection | member | missing |
+| apps/web/src/routes/library/index.tsx | After selecting on the routed shelf, a refused read retires the selection | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#SelectionRefused |
 | apps/web/src/routes/library/index.tsx | Open the exact progress session and return focus to the shelf | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#OwnerProgressRoundTrip |
 | apps/web/src/routes/library/index.tsx | Use the shelf with progress withheld | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#OwnerProgressWithheld |
 | apps/web/src/routes/library/index.tsx | Switch between table, grid and list | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#EntryPresentations |
@@ -192,7 +194,7 @@ The shelf shows a summary. These examples supply the Continue region with positi
 | apps/web/src/routes/library/progress.$id.tsx | Retry the same change after the reply is lost | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#NativeFailureRecovery |
 | apps/web/src/routes/library/progress.$id.tsx | Session request fails with 503 | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#Unavailable |
 | apps/web/src/routes/library/progress.$id.tsx | Session request fails with 500 | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#Error |
-| apps/web/src/routes/library/progress.$id.tsx | Access to the private session is lost after opening it | member | missing |
+| apps/web/src/routes/library/progress.$id.tsx | Lose access to a private session on editor refresh and find the link back to progress | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#SessionAccessLost |
 
 ## Progress overview
 
@@ -213,7 +215,7 @@ in other states.
 | apps/web/src/routes/library/progress.index.tsx | Filter all sessions to Active, continue to Kokoro and return from detail | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#OwnerDiscovery |
 | apps/web/src/routes/library/progress.index.tsx | No matches for the selected filters in the list region | member | apps/web/src/stories/library/progress/library-progress-discovery.stories.tsx#NoMatches |
 | apps/web/src/routes/library/progress.index.tsx | Clear an empty Completed filter and return to all sessions | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#EmptyStateFilter |
-| apps/web/src/routes/library/progress.index.tsx | No sessions at all on the unfiltered owner list | member | missing |
+| apps/web/src/routes/library/progress.index.tsx | No sessions at all on the unfiltered owner list | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#NoSessions |
 | apps/web/src/routes/library/progress.index.tsx | Open Kokoro from a single-work list and return to its recorded position | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#SignedIn |
 | apps/web/src/routes/library/progress.index.tsx | Selected work has no sessions | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#Empty |
 | apps/web/src/routes/library/progress.index.tsx | Return from an empty later page with the subject still selected | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#FilteredLaterPageEmpty |
@@ -240,10 +242,12 @@ single-work request. Use it only for row density. It cannot establish that filte
 | apps/web/src/routes/library/operations/$id_.undo.tsx | Identify restorable receipts and retry an uncertain attempt in the Undo region | owner with restore access | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#ReviewAndRetry |
 | apps/web/src/routes/library/operations/$id_.undo.tsx | Review an uncertain attempt after restore permission is lost | supplied read-only view | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#RetiredWriteAdmission |
 | apps/web/src/routes/library/operations/$id_.undo.tsx | A status change has no eligible removal to undo | supplied owner view | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#WrongOperationAction |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | Follow Undo from a report, restore its eligible removal and return to the same operation | owner with restore access | missing |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | Follow Undo from a report, restore its eligible removal and return to the same operation | owner with restore access | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#RestoreFromReport |
 
-The region examples reuse an operation ID with different targets and receipts. Only a receipt for an eligible
-personal removal can restore it. A Collection placement or a status change does not supply that receipt.
+Open [EligibleRemoval](../../src/stories/library/entries/library-bulk-operation-recovery.stories.tsx) to try
+the routed visit. Only the applied personal removal has a deletion receipt. Restoring it preserves the
+original operation history. A Collection placement or a status change cannot supply that receipt.
+The separate region examples reuse an operation ID with different targets and receipts.
 
 ## Log detail
 
