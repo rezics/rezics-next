@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Plus } from 'lucide-react';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
@@ -65,12 +65,18 @@ export function ProfileLinks({
   return (
     <div className="min-w-0 space-y-3">
       <p className="max-w-prose text-sm text-muted-foreground">{m.profile_showcase_help()}</p>
-      {drafts && (
-        <div className="flex flex-wrap items-center gap-3">
-          {drafts}
-          <span className="text-sm tabular-nums text-muted-foreground">{links.length}/5</span>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {drafts}
+        <a
+          href={'/' + getLocale() + '/knowledge/series'}
+          target="_blank"
+          rel="noreferrer"
+          className="ui-control inline-flex items-center gap-1 text-sm underline underline-offset-4"
+        >
+          {m.knowledge_series_start()} <ExternalLink aria-hidden className="size-4" />
+        </a>
+        <span className="text-sm tabular-nums text-muted-foreground">{links.length}/5</span>
+      </div>
       {links.map((link, index) => {
         const key = identity.keys[index]!;
         const heading = `${ids}-link-row-${key}`;
@@ -182,7 +188,21 @@ export function ProfileLinks({
                 </Button>
               </div>
             </FormFields>
-            {showcase && <LinkCheck row={showcase.rows[index]} retry={showcase.retry} />}
+            {showcase && (
+              <LinkCheck
+                row={showcase.rows[index]}
+                retry={showcase.retry}
+                edit={
+                  disabled
+                    ? undefined
+                    : (path) => {
+                        const url = new URL(link.url).origin + path;
+                        labels.current.get(key)?.focus({ preventScroll: true });
+                        onChange(links.map((item, i) => (i === index ? { ...item, url } : item)));
+                      }
+                }
+              />
+            )}
           </FieldSet>
         );
       })}

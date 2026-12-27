@@ -296,11 +296,12 @@ export async function matchesKnowledgeBodyDigest(canonicalBytes: string, sha256:
 export async function readKnowledgePublicDocument(
   client: KernelClient,
   request: KnowledgeReadRequest,
+  signal?: AbortSignal,
 ): Promise<KnowledgeReadState> {
   try {
     const result = await client.knowledge.documents({ id: request.documentId }).get({
       query: request.revisionId === null ? {} : { revisionId: request.revisionId },
-      fetch: publicReadFetch,
+      fetch: { ...publicReadFetch, credentials: 'omit', ...(signal ? { signal } : {}) },
     });
     const admitted = admitKnowledgePublicResponse(result.status, result.data, request);
     if (admitted.state !== 'ready') return admitted;

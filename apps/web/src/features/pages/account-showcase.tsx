@@ -27,7 +27,7 @@ export function PublicShowcase({
   links: AccountProfile['links'];
   locale: string;
 }) {
-  const { rows, retry } = useProfileShowcase(accountId, links, useOperationAdmission('collection.get'));
+  const { rows, retry } = useProfileShowcase(accountId, links, useOperationAdmission('collection.get'), 'visitor');
   const router = useRouter({ warn: false });
   const region = useRef<HTMLElement>(null);
   const ready = !rows.some((row) => row && row !== 'invalid' && !row.result);
@@ -42,8 +42,12 @@ export function PublicShowcase({
     const host = externalHost(link.url);
     if (!host) return [];
     const title = row?.result?.state === 'public' ? row.result.title : host;
-    const href = row ? '/' + encodeURIComponent(locale) + targetPath(row.target) : link.url;
-    const Icon = !row ? ArrowUpRight : row.target.kind === 'collections' ? BookOpen : MessagesSquare;
+    const href = !row
+      ? link.url
+      : row.target.kind === 'series'
+        ? row.target.id
+        : '/' + encodeURIComponent(locale) + targetPath(row.target);
+    const Icon = !row ? ArrowUpRight : row.target.kind === 'threads' ? MessagesSquare : BookOpen;
     return [{ link, href, Icon, title, row }];
   });
   if (!visible.length && !failed) return null;

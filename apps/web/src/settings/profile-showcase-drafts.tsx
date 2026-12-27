@@ -7,6 +7,7 @@ import { useSettingsShell } from './adapters/shell';
 import type { ProfileLink, ProfileValues } from './profile-model';
 import { sameLinks } from './profile-showcase';
 import { linkFile, readLinkFile, type LinkFile } from './profile-showcase-file';
+import { ProfileAddress } from './profile-series';
 import { LinkList } from './profile-showcase-review';
 import type { ProfileEditor } from './profile-write';
 
@@ -176,17 +177,15 @@ function DraftChoices({
       {!savedOrder && !choice && <LinkList title={m.profile_showdraft_saved()} links={saved.links} />}
       <div ref={destination} tabIndex={-1} className="min-w-0 space-y-3 focus:outline-none">
         {choice && selected !== undefined && (
-          <p role="status" className="border-s-2 ps-3 wrap-anywhere">
+          <div role="status" className="border-s-2 ps-3 wrap-anywhere">
             <span className="block font-medium">
               {m.settings_profile_link_named_row({ number: selected + 1, label: choice.label })}
             </span>
-            <bdi dir="ltr" className="block text-muted-foreground">
-              {choice.url}
-            </bdi>
+            <ProfileAddress url={choice.url} />
             {working.length === 5
               ? m.settings_profile_links_limit()
               : m.profile_showdraft_place({ number: selected + 1 })}
-          </p>
+          </div>
         )}
         <LinkList
           title={savedOrder ? m.profile_showdraft_saved() : m.settings_profile_preview_draft()}

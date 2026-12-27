@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
+import { reviewedSeries } from '../knowledge/series/address';
+import { checkProfileSeries } from './profile-series-read';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
 import { operationIsAdmitted, readAdmittedResult } from '../kernel/exposure';
@@ -9,6 +11,7 @@ import {
   newProfileLinks,
   showcaseId,
   showcaseTarget,
+  targetPath,
   type ShowcaseResult,
   type ShowcaseTarget,
 } from './profile-showcase';
@@ -16,10 +19,17 @@ import type { ProfileLink } from './profile-model';
 
 /** Independent of the profile editor's credentials, even on managed writes. */
 async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): Promise<ShowcaseResult[]> {
+  const distinct = [...new Map(targets.map((target) => [targetPath(target), target])).values()];
   const client = kernelClient();
+  const series = checkProfileSeries(
+    client,
+    distinct.flatMap(({ kind, id }) => (kind === 'series' ? [id] : [])),
+    caller,
+  );
   const exposure = targets.some((target) => target.kind === 'collections') ? readAdmittedResult() : null;
-  return Promise.all(
-    targets.map(async ({ kind, id }): Promise<ShowcaseResult> => {
+  const results = await Promise.all(
+    distinct.map(async ({ kind, id }): Promise<ShowcaseResult> => {
+      if (kind === 'series') return (await series).get(id) ?? { state: 'failed' };
       try {
         return await readWithin<ShowcaseResult>(
           async (signal) => {
@@ -58,14 +68,25 @@ async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): 
       }
     }),
   );
+  return targets.map((target) => results[distinct.findIndex((item) => targetPath(item) === targetPath(target))]!);
 }
 
 const targets = v.pipe(
   v.array(
-    v.strictObject({
-      kind: v.picklist(['collections', 'threads']),
-      id: v.pipe(v.string(), v.regex(showcaseId)),
-    }),
+    v.variant('kind', [
+      v.strictObject({
+        kind: v.picklist(['collections', 'threads']),
+        id: v.pipe(v.string(), v.regex(showcaseId)),
+      }),
+      v.strictObject({
+        kind: v.literal('series'),
+        id: v.pipe(
+          v.string(),
+          v.maxLength(2048),
+          v.check((id) => !!reviewedSeries(id)),
+        ),
+      }),
+    ]),
   ),
   v.maxLength(5),
 );
@@ -84,6 +105,7 @@ export async function admitProfileLinks(
   signal?: AbortSignal,
 ) {
   if (!links) return true;
+  if (links.length > 5) return false;
   const added = newProfileLinks(links, current);
   if (!added.length) return true;
   const origin = pageHeadContext('/').origin;
