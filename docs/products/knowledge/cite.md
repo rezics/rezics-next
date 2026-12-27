@@ -24,11 +24,32 @@ have at least one visible reference. For example, 1 / 2 under Artist means only 
 of two artist statements has a reference. Open [Sources](sources.md) to see the
 evidence for each credit. Check any missing details yourself.
 
+## Check a library RIS export
+
+Choose **RIS** or **Reference Manager (RIS)** when downloading records from
+your catalogue or bibliography manager. Save the UTF-8 `.ris` file and
+[choose the printing](#choose-the-printing-and-passage). If a download
+stopped before the last record ended, export the selection again.
+
+Cite checks whole books, electronic books and edited books.
+**SN** shows a number from the file. Multiple spellings of one ISBN
+can agree. If the numbers disagree, search separately with the ISBN on your
+copy. A chapter can carry its parent book’s number. Keep chapter citations
+in your manager.
+
+Check names against the title page. Editors and other contributors stay in
+the file preview. The meaning of A2, A3 and A4 varies by exporter. For an
+edited book, enter any missing authors yourself only after verifying their role.
+
 ## Bring books back from Zotero
 
-1. Select the items in Zotero, choose **Export Items** and select **CSL JSON**.
-   In Cite, choose **Import CSL-JSON** and **Choose a local file**. You can add
-   to a list with space left. Choose up to 500 items and 1 MiB per file.
+Select the items in Zotero, choose **Export Items** and select **CSL JSON**.
+Keep the Zotero library for attachments and links to your manuscript.
+
+## Choose the printing and passage
+
+1. In Cite, choose **Import CSL-JSON or RIS** and **Choose a local file**.
+   You can add to a list with space left. Choose up to 500 items and 1 MiB per file.
 2. Find your book by its position in the file. For more than eight items, use
    the page controls or filter across the file by title, name or ISBN. A chapter,
    a missing title, or an entry without a single valid ISBN needs separate
@@ -48,7 +69,7 @@ evidence for each credit. Check any missing details yourself.
 
 The file stays on this device. Cite ignores file links, notes and citation keys.
 Leaving import clears the file selection. The project keeps only your added
-citations. Keep the Zotero library for attachments and links to your manuscript.
+citations.
 
 ## Build and revise your list
 
