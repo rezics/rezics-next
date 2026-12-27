@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
+import { trustedAuthUrl } from '../../settings/account-safety-links';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { recordPageReadCacheControl } from '../../security/page-cache';
@@ -43,13 +44,15 @@ export const readPlatformExposure = createServerFn({ method: 'GET' })
 export const readPlatformExposureBound = createServerFn({ method: 'GET' })
   .validator(parseExposureQuery)
   .handler(async ({ data }): Promise<ExposureReaderEnvelope> => {
-    return readExposureBound(data, {
+    const bound = await readExposureBound(data, {
       prepare: prepareViewerRequest,
       credential: viewerCredential,
       subject: (request) => sessionSubject(request) ?? null,
       configured: configured(),
       read: (authorization, query) => loadExposure(kernelClient(), authorization, query),
     });
+    const issuer = trustedAuthUrl((env as Partial<SessionEnv>).AUTH_ISSUER);
+    return issuer ? { ...bound, adminHref: new URL('/admin', issuer.origin).href } : bound;
   });
 export const changePlatformExposure = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {

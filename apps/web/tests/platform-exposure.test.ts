@@ -46,7 +46,7 @@ function fixture(
   const current = {
     viewer: { accountId: 'viewer', clientId: 'exposure-management' },
     actions: { open: offered.includes('open'), close: offered.includes('close') },
-    exposureGroups: [{ group: 'collections', open: false, at: '2026-10-31T00:00:00.123456Z' }],
+    exposureGroups: [{ group: 'collections', open: false, grantOnly: false, at: '2026-10-31T00:00:00.123456Z' }],
     next: null,
   };
   const client = createKernelClient('https://kernel.example.test', {
@@ -194,7 +194,7 @@ test('read failures are unavailable and the real closed page offers no mutation 
       },
     }),
   );
-  expect(markup).toContain('Public status: unknown');
+  expect(markup).toContain(m.exposure_unknown());
   expect(markup).toContain(m.exposure_partial_inventory());
   expect(markup).not.toContain('/access/');
   expect(markup).not.toContain(m.exposure_grants_link());
@@ -220,8 +220,8 @@ test('native management links to the ordinary fixed Global grant journey without
     }),
   );
   expect(markup).toContain('/access/00000000-0000-8000-8000-000000000000');
-  expect(markup).toContain('Review tester grants');
-  expect(markup).toContain(m.exposure_grants_help());
+  expect(markup).toContain(m.exposure_grants_link());
+  expect(markup).toContain(m.exposure_closed_help());
   expect(markup).not.toContain('exposure-management');
   expect(markup).not.toContain(
     'aria-label="' + m.exposure_action_group({ action: m.exposure_open(), group: m.library_nav_collections() }) + '"',

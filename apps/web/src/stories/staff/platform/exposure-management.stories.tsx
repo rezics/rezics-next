@@ -19,7 +19,7 @@ const managementOnly: Extract<Page, { status: 'ready' }> = {
     status: 'available',
     viewer: { accountId: 'story-account', clientId: 'story-client' },
     actions: { open: false, close: false },
-    exposureGroups: [{ group: 'collections', open: false, at: checked }],
+    exposureGroups: [{ group: 'collections', open: false, grantOnly: false, at: checked }],
     next: null,
   },
 };
@@ -28,7 +28,7 @@ const readOnly: Page = {
   current: {
     ...managementOnly.current,
     exposureGroups: ['catalogue_contribution_review_and_publication_notifications', 'collections', 'search'].map(
-      (group) => ({ group, open: group !== 'collections', at: checked }),
+      (group) => ({ group, open: group !== 'collections', grantOnly: false, at: checked }),
     ),
   },
 };
@@ -51,11 +51,24 @@ const catalogue = [
   'profile_search',
   'purchases',
   'reading_progress',
+  'realm_book_labels',
+  'realm_discussion_classification',
+  'realm_discussion_directory',
   'search',
   'search_advanced',
   'selling',
   'subject_identity',
 ];
+const direct = new Set([
+  'application_data',
+  'content_favorites',
+  'messaging',
+  'payment_methods',
+  'private_files',
+  'profile_search',
+  'realm_book_labels',
+  'realm_discussion_classification',
+]);
 function cataloguePage(cursor?: string): Page {
   const start = cursor ? 20 : 0;
   return {
@@ -65,6 +78,7 @@ function cataloguePage(cursor?: string): Page {
       exposureGroups: catalogue.slice(start, start + 20).map((group) => ({
         group,
         open: ['collections', 'reading_progress', 'search'].includes(group),
+        grantOnly: direct.has(group),
         at: cursor ? '2026-10-31T00:02:00.456789Z' : checked,
       })),
       next: cursor ? null : 'more',

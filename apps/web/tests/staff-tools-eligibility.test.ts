@@ -7,7 +7,7 @@ const globalContext = { type: 'semantic.context', id: PAGE_GLOBAL_CONTEXT };
 const readOnlyExposure = {
   viewer: { accountId: 'private-governor', clientId: 'private-client' },
   actions: { open: false, close: false },
-  exposureGroups: [{ group: 'private_gate', open: true, at: '2026-11-20T14:00:00Z' }],
+  exposureGroups: [{ group: 'private_gate', open: true, grantOnly: false, at: '2026-11-20T14:00:00Z' }],
   next: 'private_exposure_cursor',
 };
 
