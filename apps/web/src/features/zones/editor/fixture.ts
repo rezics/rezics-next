@@ -50,6 +50,11 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
     optionsAvailable: true,
   };
   const receipts = new Map<string, { signature: string; value: ZoneConfigurationResponse['zone'] }>();
+  function moveToTrash() {
+    const now = Date.now();
+    resource.zone.deletedAt = new Date(now).toISOString();
+    resource.zone.restoreUntil = new Date(now + 30 * 86_400_000).toISOString();
+  }
   function advance() {
     resource.zone.revision = (BigInt(resource.zone.revision) + 1n).toString();
   }
@@ -145,8 +150,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
             : problem(422, 'idempotency_conflict');
         if (request.headers.get('if-match') !== `"${resource.zone.revision}"`)
           return problem(412, 'precondition_failed');
-        resource.zone.deletedAt = '2026-11-06T00:00:00.000Z';
-        resource.zone.restoreUntil = '2026-12-06T00:00:00.000Z';
+        moveToTrash();
         advance();
         receipts.set(key, { signature, value: structuredClone(resource.zone) });
         return response({ zone: resource.zone });
@@ -214,7 +218,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
     return release;
   };
   const transport: Transport = {
-    load: () => loadConfiguration(client, id, authorization, readRelease),
+    load: (advanced) => loadConfiguration(client, id, authorization, readRelease, advanced),
     mutate: (input) => mutate(client, authorization, input),
     lifecycle: async (input) => {
       if (mode.mutationStatus)
@@ -239,8 +243,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
       if (input.revision !== resource.zone.revision)
         return { kind: 'failure', status: 412, code: 'precondition_failed' };
       if (input.operation === 'delete') {
-        resource.zone.deletedAt = '2026-11-06T00:00:00.000Z';
-        resource.zone.restoreUntil = '2026-12-06T00:00:00.000Z';
+        moveToTrash();
       } else {
         resource.zone.deletedAt = null;
         resource.zone.restoreUntil = null;

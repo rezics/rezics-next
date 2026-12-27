@@ -114,8 +114,8 @@ mock.module('../src/features/zones/editor/server', () => ({
       ...saved.zone,
       id: data.id,
       revision,
-      deletedAt: deleted ? '2026-11-06T00:00:00.000Z' : null,
-      restoreUntil: deleted ? '2026-12-06T00:00:00.000Z' : null,
+      deletedAt: deleted ? new Date().toISOString() : null,
+      restoreUntil: deleted ? new Date(Date.now() + 30 * 86_400_000).toISOString() : null,
     };
     resource = { ...resource, resource: { kind: 'ready', value: { ...saved, zone } } };
     return {
@@ -356,6 +356,9 @@ test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the c
     expect(lifecycleCalls[0]!.csrf).toBe(csrf);
     expect(button(host, m.zone_lifecycle_restore()).disabled).toBe(false);
     expect(host.textContent).toContain(m.zone_editor_saved_head({ revision: '2' }));
+    expect(host.querySelector('article a[target="_blank"]')).toBeNull();
+    expect(host.querySelector('#zone-visibility')).toBeNull();
+    expect(host.textContent).toContain(m.zone_guide_trash());
     await settle(() => button(host, m.zone_lifecycle_restore()).click());
     await until(
       () =>

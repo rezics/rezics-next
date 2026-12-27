@@ -232,7 +232,7 @@ export const UnsavedPathReturn = {
     expect(area.getByRole('heading', { name: m.rwzonehandoff_review() })).toHaveFocus();
     expect(area.getByText(m.rwzonehandoff_unsaved())).toBeVisible();
     expect(area.queryByRole('link')).toBeNull();
-    expect(area.queryByRole('button', { name: m.zone_editor_copy() })).toBeNull();
+    expect(area.queryByRole('button', { name: m.zone_guide_copy_public() })).toBeNull();
     expect(area.getByRole('button', { name: m.zone_editor_preview() })).toBeDisabled();
     await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));
     expect(path).toHaveFocus();

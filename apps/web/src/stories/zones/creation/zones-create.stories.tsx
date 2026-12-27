@@ -266,14 +266,14 @@ export const Saving: Story = {
   },
 };
 
-function StartSite({ id }: { id: string }) {
+function StartSite({ id, path = '/my/zones/new' }: { id: string; path?: string }) {
   const locale = getLocale();
   const [native] = useState(() => zonesFixture('empty', id));
   const [fixture, setFixture] = useState<RoutedZoneFixture>();
   if (fixture) return <RoutedSettings fixture={fixture} />;
   return (
     <ZoneOwnerStory
-      path="/my/zones/new"
+      path={path}
       scenario="empty"
       native={native}
       onNavigate={(href) => {
@@ -298,12 +298,57 @@ function StartSite({ id }: { id: string }) {
 
 export const FirstSite: Story = {
   name: 'Write and share a first page',
-  render: () => <StartSite id={fixtureZoneId} />,
+  render: () => <StartSite id={fixtureZoneId} path="/my/zones" />,
+};
+
+const guidePages = [
+  { route: '', id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', title: 'Welcome', text: 'Our club meets on Saturdays.' },
+  {
+    route: 'guide',
+    id: '9ba29021-f190-4f7f-8e75-1d03ff47234e',
+    title: 'Your first walk',
+    text: 'Meet outside the station at ten.',
+  },
+].map(({ route, id, title, text }) => ({
+  route,
+  id,
+  document: {
+    root: { props: {} },
+    content: [
+      { type: 'Heading', props: { id: 'title', level: 1, text: title } },
+      { type: 'Text', props: { id: 'body', text } },
+    ],
+  },
+}));
+
+const guideLabels = { en: 'Saturday walking club' };
+const guideFixture: RoutedZoneFixture = {
+  id: fixtureZoneId,
+  guestUnavailable: 'guide',
+  created: {
+    zone: {
+      id: fixtureZoneId,
+      labels: guideLabels,
+      primaryLanguage: 'en',
+      revision: '3',
+      visibility: 'public',
+      navigation: guidePages.map(({ route }) => ({ route })),
+      appearance: {},
+    },
+    configuration: { primaryLanguage: 'en', labels: guideLabels, pages: guidePages, scope: [] },
+    mounts: [],
+  },
+};
+
+export const GuestCannotOpen: Story = {
+  name: 'A guide a guest could not open',
+  render: () => <RoutedSettings fixture={guideFixture} />,
   play: async ({ canvasElement }) => {
-    const choice = starterChoices.find(({ id }) => id === 'simple')!;
-    await userEvent.click(
-      await within(canvasElement).findByRole('button', { name: pickText(choice.labels, getLocale()).text }),
-    );
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('combobox', { name: m.zone_editor_page() }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+    await userEvent.click(view.getByRole('button', { name: m.zone_guide_check() }));
+    await view.findByText(m.zone_editor_guest_missing(), { exact: false });
   },
 };
 

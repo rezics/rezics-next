@@ -118,8 +118,10 @@ function AdmittedZoneEditor({
   const [session] = useState(() => {
     const reader = capture.observation;
     const transport = {
-      load: () =>
-        readConfiguration({ data: { id, locale, expectedReader: reader.reader, admission: reader.admission } }),
+      load: (advanced = false) =>
+        readConfiguration({
+          data: { id, locale, advanced, expectedReader: reader.reader, admission: reader.admission },
+        }),
       mutate: (data: Mutation) =>
         writeConfiguration({
           data: { ...data, locale, expectedReader: reader.reader, admission: reader.admission },

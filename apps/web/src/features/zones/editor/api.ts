@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isSimpleSite } from './simple-page';
 import { requestLanguages } from '../../../kernel/languages';
 import { isPlatformClosedError } from '../../../kernel/platform-closed';
 import { conditionMetadata } from '../../../search/condition-editor-model';
@@ -126,13 +127,22 @@ export async function loadConfiguration(
   id: string,
   authorization: string,
   readRelease: () => Promise<Release>,
+  advanced = false,
 ): Promise<Loaded> {
-  const [resource, actions, filters, mounts] = await Promise.all([
+  const [resource, actions] = await Promise.all([
     configuration(client, id, authorization),
     permissions(client, id, authorization),
-    scopes(readRelease),
-    collections(client, authorization),
   ]);
+  if (resource.kind !== 'ready')
+    return { resource, permissions: actions, options: { scopes: resource, collections: resource } };
+  if (resource.value.zone.deletedAt || (!advanced && isSimpleSite(resource.value))) {
+    return {
+      resource,
+      permissions: actions,
+      options: { scopes: { kind: 'deferred' }, collections: { kind: 'deferred' } },
+    };
+  }
+  const [filters, mounts] = await Promise.all([scopes(readRelease), collections(client, authorization)]);
   return { resource, permissions: actions, options: { scopes: filters, collections: mounts } };
 }
 export async function mutate(client: KernelClient, authorization: string, input: Mutation): Promise<Result<ZoneOwned>> {

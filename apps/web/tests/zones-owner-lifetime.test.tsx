@@ -7,6 +7,7 @@ import type {
   LifecycleReading,
   Loaded,
   Mutation,
+  Options,
   Preview,
   Result,
   Transport,
@@ -73,7 +74,7 @@ let heldEditorWrite: ReturnType<typeof deferred<Result<ZoneOwned>>> | undefined;
 let nextEditorLifecycle: 'unavailable' | undefined;
 let heldEditorLifecycle: ReturnType<typeof deferred<Result<LifecycleReading>>> | undefined;
 let delayedPreview: ReturnType<typeof deferred<Preview>> | undefined;
-let delayedChoices: ReturnType<typeof deferred<Loaded['options']['collections']>> | undefined;
+let delayedChoices: ReturnType<typeof deferred<Options['collections']>> | undefined;
 const editorReads: ReadData[] = [];
 const editorWrites: { data: WriteData; csrf: string | undefined }[] = [];
 const editorLifecycles: { data: LifecycleData; csrf: string | undefined }[] = [];
@@ -681,7 +682,7 @@ test('ZoneEditorSession ignores delayed results after error, removal, replacemen
         const loading = deferred<Loaded>();
         const writing = deferred<Result<ZoneOwned>>();
         const previewing = deferred<Preview>();
-        const choosing = deferred<Loaded['options']['collections']>();
+        const choosing = deferred<Options['collections']>();
         let readCalls = 0;
         const transport: Transport = {
           load: () => {
@@ -1404,7 +1405,7 @@ for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as con
       const writing = deferred<Result<ZoneOwned>>();
       const reading = deferred<Loaded>();
       const previewing = deferred<Preview>();
-      const choosing = deferred<Loaded['options']['collections']>();
+      const choosing = deferred<Options['collections']>();
       try {
         if (phase === 'write' || phase === 'retry-read') {
           await settle(() => setName(visit.host, 'Private retired write'));
@@ -1788,7 +1789,7 @@ for (const transition of ['route', 'search', 'locale', 'unmount'] as const) {
         const writing = deferred<Result<ZoneOwned>>();
         const reading = deferred<Loaded>();
         const previewing = deferred<Preview>();
-        const choosing = deferred<Loaded['options']['collections']>();
+        const choosing = deferred<Options['collections']>();
         try {
           let observation: OwnerReadObservation;
           if (phase === 'create') {

@@ -378,12 +378,12 @@ test('correction preserves a conflict and cannot focus a removed page or a repla
   });
 });
 
-test('lifecycle conflict keeps the independent draft against the newly read head', async () => {
+test('trash refuses edits and a conflicting restore can reload the current site', async () => {
   const fixture = zoneEditorFixture();
   const initial = structuredClone(fixture.initial);
   if (initial.resource.kind === 'ready') {
-    initial.resource.value.zone.deletedAt = '2026-11-06T00:00:00.000Z';
-    initial.resource.value.zone.restoreUntil = '2026-12-06T00:00:00.000Z';
+    initial.resource.value.zone.deletedAt = new Date().toISOString();
+    initial.resource.value.zone.restoreUntil = new Date(Date.now() + 30 * 86_400_000).toISOString();
   }
   const transport: Transport = {
     ...fixture.transport,
@@ -393,13 +393,14 @@ test('lifecycle conflict keeps the independent draft against the newly read head
   const draft = structuredClone(session.snapshot().draft!);
   draft.configuration.labels.en = 'Independent draft';
   session.edit(draft);
-  const retained = session.snapshot().draft;
+  expect(session.dirty()).toBe(false);
   fixture.externalChange();
   await session.changeLifecycle('restore');
-  expect(session.snapshot().draft).toBe(retained);
-  expect(session.dirty()).toBe(true);
   expect(session.snapshot().conflict?.resource.kind).toBe('ready');
-  expect(session.snapshot().saved?.configuration.labels.en).not.toBe('Independent draft');
+  expect(session.snapshot().saved?.zone.deletedAt).toBeTruthy();
+  session.resolve('reload');
+  expect(session.snapshot().saved?.zone.deletedAt).toBeNull();
+  expect(session.snapshot().draft?.configuration.labels.en).toBe('Changed elsewhere');
 });
 
 test('removing a page before mounted correction focus never selects another page at its former index', async () => {
