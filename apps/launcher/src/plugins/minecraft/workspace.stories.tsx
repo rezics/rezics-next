@@ -1,5 +1,6 @@
 import {
   bundledSurfaces,
+  surfaceSource,
   minecraftDownloadSummary,
   type InstalledPackage,
   type MinecraftDownloadSource,
@@ -10,6 +11,8 @@ import {
 import type { DesktopApi } from '../../shared/desktop';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { marketplaceExamples } from '../../shared/marketplace';
+import { surfaceKey } from '../../renderer/surface-choice';
 import { libraryFor } from '../../renderer/stories/library';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
@@ -225,18 +228,20 @@ function localFiles(returning = false): Partial<DesktopApi> {
   };
 }
 
+function modLibrary(prepared: boolean) {
+  const library = libraryFor('returning');
+  library.instances = library.instances.map((game) =>
+    game.id === 'game-cabin'
+      ? { ...game, minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10', prepared } }
+      : game,
+  );
+  return library;
+}
+
 export const LocalRequirements: Story = {
   beforeEach: withDesktop('returning', () => ({
     ...localFiles(),
-    readGameLibrary: async () => {
-      const library = libraryFor('returning');
-      library.instances = library.instances.map((game) =>
-        game.id === 'game-cabin'
-          ? { ...game, minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10', prepared: true } }
-          : game,
-      );
-      return library;
-    },
+    readGameLibrary: async () => modLibrary(true),
   })),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
@@ -452,6 +457,53 @@ export const OfflineModRepair: Story = {
     const { canvas, userEvent } = context;
     await userEvent.click(canvas.getByRole('button', { name: 'Open mods' }));
     await expect(await canvas.findByText('Map bridge')).toBeVisible();
+  },
+};
+
+export const FirstModFolder: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const manifest = marketplaceExamples.find(({ id }) => id === 'example.minecraft-workspace')!;
+    const surface = manifest.contributes.surfaces!.find(({ slot }) => slot === 'mods')!;
+    const owner = {
+      manifest,
+      source: { kind: 'file' as const, sha256: 'ac71'.repeat(16) },
+      revision: 'installed',
+      settings: {},
+      enabled: true,
+    };
+    const source = surfaceSource(owner, surface, false);
+    const recovery = failureFixture(true);
+    return {
+      ...recovery,
+      listWorkbenchExtensions: async () => ({ extensions: [owner], favorites: [], safeMode: false, issues: [] }),
+      readGameLibrary: async () => modLibrary(false),
+      readMinecraftModFolder: async (id) =>
+        id === 'game-cabin' ? { exists: false, files: [], duplicates: [] } : recovery.readMinecraftModFolder!(id),
+      workbenchContext: async () => ({
+        libraries: [],
+        games: [],
+        commands: [],
+        views: [],
+        loaders: [],
+        surfaces: [...bundledSurfaces, { ...surface, id: source.id, extension: manifest.id }],
+        surfaceSources: [source],
+      }),
+    };
+  }),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Cabin build has no mods folder yet. Open Manage mods and switch to the installed River valley instance to inspect its damaged managed JAR. The field kit selection belongs to Cabin build.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    window.localStorage.setItem(surfaceKey('game-cabin', 'mods'), 'example.minecraft-workspace/files');
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^Cabin build/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
+    await expect(await canvas.findByText(/This instance has no mods folder/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Open mods folder' })).toBeDisabled();
   },
 };
 

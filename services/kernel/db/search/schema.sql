@@ -5596,10 +5596,11 @@ CREATE TABLE search.public_filter_prepared (
     verified_output integer DEFAULT 0 NOT NULL,
     CONSTRAINT public_filter_prepared_check CHECK (((output_count >= 0) AND (output_count <= raw_count))),
     CONSTRAINT public_filter_prepared_check1 CHECK (((verified_output >= 0) AND (verified_output <= verified_raw))),
+    CONSTRAINT public_filter_prepared_facet_shape CHECK (((segment_state <> 'facet'::text) OR ((raw_count = 0) AND (output_count = 0) AND (NOT raw_exhausted) AND (source_cursor IS NULL) AND (population_job IS NULL) AND (NOT population_verified) AND (verified_raw = 0) AND (verified_output = 0)))),
     CONSTRAINT public_filter_prepared_generation_check CHECK (((generation > (0)::numeric) AND (scale(generation) = 0))),
     CONSTRAINT public_filter_prepared_raw_count_check CHECK (((raw_count >= 0) AND ((population_job IS NOT NULL) OR (raw_count <= 1000)))),
     CONSTRAINT public_filter_prepared_rows_check CHECK ((octet_length(rows) <= 1048576)),
-    CONSTRAINT public_filter_prepared_segment_state_check CHECK ((segment_state = ANY (ARRAY['legacy'::text, 'building'::text, 'complete'::text, 'erasing'::text]))),
+    CONSTRAINT public_filter_prepared_segment_state_check CHECK ((segment_state = ANY (ARRAY['legacy'::text, 'building'::text, 'complete'::text, 'erasing'::text, 'facet'::text]))),
     CONSTRAINT public_filter_prepared_source_cursor_check CHECK ((octet_length(source_cursor) <= 4096)),
     CONSTRAINT public_filter_prepared_state_check CHECK ((state = ANY (ARRAY['active'::text, 'erasing'::text]))),
     CONSTRAINT public_filter_prepared_verified_raw_check CHECK ((verified_raw >= 0))

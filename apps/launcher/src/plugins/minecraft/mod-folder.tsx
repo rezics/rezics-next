@@ -25,6 +25,8 @@ export function MinecraftModFolderPanel({
   open,
   setEnabled,
   visibleFiles,
+  openMods,
+  hasManaged,
 }: {
   target: string;
   folder: MinecraftModFolder | null | undefined;
@@ -35,11 +37,16 @@ export function MinecraftModFolderPanel({
   open: () => Promise<void>;
   setEnabled: (name: string, enabled: boolean, revision: string, undo?: true) => Promise<ManualChange>;
   visibleFiles?: MinecraftModFolderFile[] | undefined;
+  openMods?: (() => void) | undefined;
+  hasManaged?: boolean | undefined;
 }) {
   const action = useAction();
   const rescanButton = useRef<HTMLButtonElement>(null);
   const [last, setLast] = useState<{ change: ManualChange; undone: boolean }>();
-  const files = visibleFiles ?? folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
+  const scan = !pending && !error ? folder : undefined;
+  const local = scan?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
+  const files = visibleFiles ?? local;
+  const managed = (scan?.files.length ?? 0) - local.length;
   const byName = new Map(folder?.files.map((file) => [file.name, file]));
 
   const busy = running || pending || action.pending || !!error;
@@ -80,10 +87,39 @@ export function MinecraftModFolderPanel({
 
   return (
     <section className="stack" aria-labelledby="mod-folder-heading">
-      <header className="section-heading">
+      <header className="grid min-w-0 gap-2">
         <h2 id="mod-folder-heading">Mods folder</h2>
+        {pending && <Pending>Checking mod files…</Pending>}
+        <Failure error={error} />
+        {scan && (
+          <div className="muted" role="status">
+            {!scan.exists ? (
+              <p>This instance has no mods folder.{!hasManaged && ' Installing a mod creates it.'}</p>
+            ) : !scan.files.length ? (
+              <p>No .jar or .jar.disabled files at the top of this folder.</p>
+            ) : (
+              <p>
+                Top-level JARs, including disabled files · {managed} managed by Launcher · {local.length} pack or manual
+              </p>
+            )}
+            {hasManaged && !managed && <p>Check Installed mods for missing files and repair options.</p>}
+            {visibleFiles && files.length < local.length && (
+              <p>Clear filters in Installed mods to see all pack and manual files.</p>
+            )}
+          </div>
+        )}
+        {openMods && (
+          <p className="muted">
+            Switch instances, import a JAR or repair managed mods without changing your saved view.
+          </p>
+        )}
         <div className="actions">
-          <Button variant="outline" disabled={!folder?.exists || action.pending} onClick={() => void action.run(open)}>
+          {openMods && (
+            <Button variant="outline" onClick={openMods}>
+              Manage mods
+            </Button>
+          )}
+          <Button variant="outline" disabled={!scan?.exists || action.pending} onClick={() => void action.run(open)}>
             <FolderOpen aria-hidden="true" data-icon="inline-start" /> Open mods folder
           </Button>
           <Button
@@ -98,8 +134,6 @@ export function MinecraftModFolderPanel({
           </Button>
         </div>
       </header>
-      {pending && <Pending>Checking mod files…</Pending>}
-      <Failure error={error} retry={rescan} />
       <Failure error={action.error} />
       {changed && (
         <div className="actions">
@@ -150,7 +184,6 @@ export function MinecraftModFolderPanel({
           </AlertDescription>
         </Alert>
       )}
-      {!pending && !error && folder?.files.length === 0 && <p className="muted">No mod JARs found.</p>}
       {!error && files.length > 0 && visibleFiles && (
         <section className="grid min-w-0 gap-2">
           <h3 className="font-semibold">Pack and manual files ({files.length})</h3>

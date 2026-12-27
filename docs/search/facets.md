@@ -142,8 +142,9 @@ Charge contributor and target checks, names, authorization, lookahead, retries, 
 rejections and currentness. A direct plan needs a bound on actual SQL and engine work.
 Otherwise admit finite preparation or reject before enumeration. The
 [retained reader derivation](../../services/kernel/src/search/cost-retained-facets.md)
-identifies a remaining proof obligation. A per-seek page size cannot bound repeated refills
-across many rejected rows. Measure total seeks as well as values returned.
+describes the single value seek per property. A rejected value withholds the sibling page and
+invalidates its generation. Measure native currentness, retained preparation and total work as well
+as the values returned.
 
 ### Initial universal kind counts and metadata
 
