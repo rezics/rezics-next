@@ -1,4 +1,7 @@
 import { useId, useRef, useState } from 'react';
+import { pickText } from '@rezics/composition';
+import { RecipeCookMode } from './recipe-cook-mode';
+import { recipeMethod, type ReadMethod } from './recipe-guide';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -30,14 +33,17 @@ export function RecipeCookingList({
   read,
   locale,
   showOriginal,
+  readMethod,
 }: {
   read: Extract<RecipeRead, { ok: true }>;
   locale: string;
   showOriginal: (id: string) => void;
+  readMethod?: ReadMethod | undefined;
 }) {
   const o = { locale: locale as never };
   const help = useId();
   const [open, setOpen] = useState(false);
+  const [position, move] = useState<string>();
   const [target, setTarget] = useState<string>();
   const [checked, setChecked] = useState(() => new Set<string>());
   const [versions, setVersions] = useState(emptyVersions);
@@ -56,6 +62,100 @@ export function RecipeCookingList({
   const input = { recipe, list, locale, versions, servings };
   const blocked =
     invalid || sides.some((side) => Object.values(versions[side].amounts).some((amount) => !validAmount(amount)));
+  const method = read.fields.includes('schema:recipeInstructions') ? recipeMethod(recipe.subject, locale) : undefined;
+  const ingredients = (guided: boolean) => {
+    const prefix = guided ? help + '-guide' : help;
+    return (
+      <ul className="divide-y divide-border border-y border-border">
+        {rows.map((entry) => {
+          const { row, scalable } = entry;
+          const personal = !comparing && active && versions[active];
+          const changed = !invalid && base && servings && (servings !== base || (personal && personal.amounts[row.id]));
+          const Wrapper = comparing ? 'div' : 'label';
+          const done = !comparing && checked.has(row.id);
+          const details = row.qualifiers.filter(({ property }) =>
+            ['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(property.id),
+          );
+          const quantities = row.qualifiers.filter(({ property }) => property.id === 'wdt:P1114');
+          return (
+            <li
+              key={row.id}
+              className={
+                comparing
+                  ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]'
+                  : 'flex min-w-0 items-start gap-x-3 py-1'
+              }
+            >
+              <Wrapper
+                className={comparing ? 'min-w-0' : 'flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-2'}
+              >
+                {!comparing && (
+                  <Checkbox
+                    className="mt-1 size-5"
+                    checked={done}
+                    onCheckedChange={(next) => {
+                      const updated = new Set(checked);
+                      if (next) updated.add(row.id);
+                      else updated.delete(row.id);
+                      setChecked(updated);
+                    }}
+                  />
+                )}
+                <span className={comparing ? 'grid gap-1' : 'grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2'}>
+                  <span className="min-w-0">
+                    <span id={prefix + row.id} className={done ? 'line-through' : 'font-medium'}>
+                      <CandidateValue snak={row} related={recipe.related} locale={locale} link={IngredientName} />
+                    </span>
+                    {details.map((part, index) => (
+                      <span className="block text-sm text-muted-foreground" key={index}>
+                        <CandidateValue snak={part} related={recipe.related} locale={locale} />
+                      </span>
+                    ))}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
+                    {quantities.map((part, index) => (
+                      <span key={index} className={changed && scalable ? 'text-sm text-muted-foreground' : ''}>
+                        <CandidateValue snak={part} related={recipe.related} locale={locale} />
+                      </span>
+                    ))}
+                    {changed && scalable && (
+                      <strong className="font-semibold">
+                        →{' '}
+                        <bdi>
+                          {personal
+                            ? adjustedAmount(entry, personal, servings, base)
+                            : portionText(scalable.value, scalable.unit, servings, base)}
+                        </bdi>
+                      </strong>
+                    )}
+                    {changed && !scalable && (
+                      <span className="text-sm text-muted-foreground">{m.recipe_cook_original({}, o)}</span>
+                    )}
+                  </span>
+                </span>
+              </Wrapper>
+              {comparing && <RecipeVersionAmounts entry={entry} label={prefix + row.id} input={input} edit={edit} />}
+              {!guided && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className={
+                    comparing
+                      ? 'ui-control col-end-[-1] row-start-1 max-w-26 whitespace-normal px-0 wrap-anywhere'
+                      : 'ui-control max-w-1/3 whitespace-normal px-0 wrap-anywhere'
+                  }
+                  aria-describedby={prefix + row.id}
+                  onClick={() => showOriginal(row.id)}
+                >
+                  {m.recipe_cook_source({}, o)}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
   function edit(side: Side, update: Partial<Versions[Side]>) {
     setVersions((current) => ({ ...current, [side]: { ...current[side], ...update } }));
     if (update.amounts && active === side) setChecked(new Set());
@@ -139,9 +239,10 @@ export function RecipeCookingList({
                 type="button"
                 variant="ghost"
                 className="ui-control max-sm:px-1"
-                disabled={!checked.size && servings === base && !active}
+                disabled={!checked.size && servings === base && !active && !position}
                 onClick={() => {
                   setChecked(new Set());
+                  move(undefined);
                   setTarget(undefined);
                   setActive(undefined);
                 }}
@@ -150,6 +251,37 @@ export function RecipeCookingList({
               </Button>
             )}
           </div>
+          {!comparing && method && (
+            <RecipeCookMode
+              method={method}
+              read={readMethod}
+              position={position}
+              move={move}
+              invalid={invalid}
+              title={pickText(recipe.subject.labels, locale).text}
+            >
+              <h3 className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                {m.recipe_ingredients_heading({}, o)}
+                {servings && (
+                  <span className="tabular-nums">
+                    {m.recipe_cook_servings({}, o)} {servings}
+                  </span>
+                )}
+              </h3>
+              {active && (
+                <div className="border-s-2 ps-3 text-sm">
+                  <p className="font-medium">
+                    {m.recipe_adapt_name({ side: active }, o)} <bdi>{versions[active].name}</bdi>
+                  </p>
+                  <p className="whitespace-pre-wrap" dir="auto">
+                    {versions[active].notes}
+                  </p>
+                </div>
+              )}
+              {partial && <p className="text-sm font-medium">{m.recipe_cook_partial({}, o)}</p>}
+              {ingredients(true)}
+            </RecipeCookMode>
+          )}
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {invalid ? (
               <span role="alert" className="text-destructive">
@@ -182,95 +314,7 @@ export function RecipeCookingList({
               </div>
             )
           )}
-          <ul className="divide-y divide-border border-y border-border">
-            {rows.map((entry) => {
-              const { row, scalable } = entry;
-              const personal = !comparing && active && versions[active];
-              const changed =
-                !invalid && base && servings && (servings !== base || (personal && personal.amounts[row.id]));
-              const Wrapper = comparing ? 'div' : 'label';
-              const done = !comparing && checked.has(row.id);
-              const details = row.qualifiers.filter(({ property }) =>
-                ['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(property.id),
-              );
-              const quantities = row.qualifiers.filter(({ property }) => property.id === 'wdt:P1114');
-              return (
-                <li
-                  key={row.id}
-                  className={
-                    comparing
-                      ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]'
-                      : 'flex min-w-0 items-start gap-x-3 py-1'
-                  }
-                >
-                  <Wrapper
-                    className={
-                      comparing ? 'min-w-0' : 'flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-2'
-                    }
-                  >
-                    {!comparing && (
-                      <Checkbox
-                        className="mt-1 size-5"
-                        checked={done}
-                        onCheckedChange={(next) => {
-                          const updated = new Set(checked);
-                          if (next) updated.add(row.id);
-                          else updated.delete(row.id);
-                          setChecked(updated);
-                        }}
-                      />
-                    )}
-                    <span className={comparing ? 'grid gap-1' : 'grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2'}>
-                      <span className="min-w-0">
-                        <span id={help + row.id} className={done ? 'line-through' : 'font-medium'}>
-                          <CandidateValue snak={row} related={recipe.related} locale={locale} link={IngredientName} />
-                        </span>
-                        {details.map((part, index) => (
-                          <span className="block text-sm text-muted-foreground" key={index}>
-                            <CandidateValue snak={part} related={recipe.related} locale={locale} />
-                          </span>
-                        ))}
-                      </span>
-                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
-                        {quantities.map((part, index) => (
-                          <span key={index} className={changed && scalable ? 'text-sm text-muted-foreground' : ''}>
-                            <CandidateValue snak={part} related={recipe.related} locale={locale} />
-                          </span>
-                        ))}
-                        {changed && scalable && (
-                          <strong className="font-semibold">
-                            →{' '}
-                            <bdi>
-                              {personal
-                                ? adjustedAmount(entry, personal, servings, base)
-                                : portionText(scalable.value, scalable.unit, servings, base)}
-                            </bdi>
-                          </strong>
-                        )}
-                        {changed && !scalable && (
-                          <span className="text-sm text-muted-foreground">{m.recipe_cook_original({}, o)}</span>
-                        )}
-                      </span>
-                    </span>
-                  </Wrapper>
-                  {comparing && <RecipeVersionAmounts entry={entry} label={help + row.id} input={input} edit={edit} />}
-                  <Button
-                    type="button"
-                    variant="link"
-                    className={
-                      comparing
-                        ? 'ui-control col-end-[-1] row-start-1 max-w-26 whitespace-normal px-0 wrap-anywhere'
-                        : 'ui-control max-w-1/3 whitespace-normal px-0 wrap-anywhere'
-                    }
-                    aria-describedby={help + row.id}
-                    onClick={() => showOriginal(row.id)}
-                  >
-                    {m.recipe_cook_source({}, o)}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+          {ingredients(false)}
           {comparing && (
             <>
               <RecipeVersionNotes input={input} edit={edit} cook={cook} invalid={blocked} />

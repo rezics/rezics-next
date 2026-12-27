@@ -1136,6 +1136,7 @@ function RecipeEditorLive({
                   {m.recipe_review_current({}, o)}
                 </ContentItemHeading>
                 <RecipeCookingList
+                  readMethod={transport.readMethod}
                   key={JSON.stringify([id, context, locale, lifetime.generation, readEpoch, query.dataUpdatedAt])}
                   read={read}
                   locale={locale}
