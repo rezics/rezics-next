@@ -190,6 +190,10 @@ outer and selected-leaf refusals, never to that admission error.
 
 ## Return focus to the right occurrence
 
+When keyboard removal moves focus from a filter to Results, keep the start of Results clear of
+the header and phone navigation as rows and labels load. Stop adjusting the view when the
+reader interacts, focus leaves Results or navigation resumes.
+
 [Activated navigation](search-window/focus.ts) can hand focus once to the surviving navigation
 or recovery action, otherwise to the named results region. Leave room for controls when focusing
 results. [Keyboard Retry](search-retry-focus.ts) follows the committed request, locale, browser
