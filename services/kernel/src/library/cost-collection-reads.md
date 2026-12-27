@@ -175,17 +175,30 @@ when empty. Each nonempty [guest disclosure](direct-collection-visitor.ts) still
 statement with both database timestamps.
 
 A ready curated [title order](direct-collection-title.ts) pays three points at open and close for the header,
-shared publication and absence of outstanding repairs.
+shared publication and absence of outstanding repairs. Pin the format, installation, publication epoch, build,
+revision and lineage across reads and closure. A live engine consumer also supplies the required installation.
 Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
 six points including the publication and dirty guard. At most 100 further steps each seek the next
 support, then on exhaustion the next title and its first support, and verify the live member. Each probe
 pays its own index descent. For f further steps the range reserves 32 + 16f rows and the statement
-plus 8 KiB + 4f KiB. The inclusive lookahead counts toward the requested width. An exclusive
+plus 8 KiB + 4f KiB. Each 4 KiB slot covers a key of up to 1,537 bytes and its 32-byte input proof
+even with hexadecimal bytea transport, the support fields and framing. Only denied supports can use
+the withheld marker. The inclusive lookahead counts toward the requested width. An exclusive
 resume charges one extra anchor candidate and witness. Both use the same reader and proof prices above.
 With one readable support per title and no residual, 100 plus one costs 304 candidate keys across both
 ranges, pair observations and reproofs, including the checked anchor. Duplicates and denials can take
-the entire source across resumable steps. An incomplete group never proves exhaustion. These logical
-charges exclude Search work and do not establish native plan or service budget fit.
+the entire source across resumable steps. An incomplete group never proves exhaustion.
+
+For a saved ready window, [hydrate](direct-collection-title-hydrate.sql) replaces the final membership
+query after private projection. For each nonempty packet of n ≤ 100 distinct locators, one statement
+checks the pinned publication and reads the exact title, canonical reference and live member. Reserve
+3 + 3n points and possible empty seeks, 16 + 12n rows, n witnesses and statement bytes plus 2 KiB + 4n KiB
+including the three input UUID arrays. A miss pays the full packet and invalidates the page. Successful
+points require the same current pair disclosure as the ordinary proof. Count n candidates once in that
+disclosure. Nothing escapes a denied packet. A saved page with 100 results and one extra costs 101
+Library candidates, 309 lookup points and two lookup statements plus both disclosure packets and
+the usual closing guards. Search pays for 101 locator slots separately. These logical charges do
+not establish native plan or service budget fit.
 
 For [sealed output](direct-collection-output.ts), the two selected checks use zero-width reads.
 Both pay actual accepted bytes and native authority. The intervening [immutable range](direct-collection-output-range.sql)
