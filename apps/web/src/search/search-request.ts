@@ -2,6 +2,7 @@ import { parseText } from '../../../../packages/search-text/src/index.ts';
 import { usesQueryTextOperators } from './query-text-operators';
 import { parseFilter } from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { LIBRARY_PAGE_LIMIT } from '../library/reads';
 import { problemCode } from './refinement/request';
 import { searchFilterWithScope } from './advanced-scope';
 import type { DiscoveryRequest } from './discovery';
@@ -109,7 +110,7 @@ export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: 
   } satisfies SubjectSearchRequest;
 }
 
-function searchPredicates(params: SearchLoaderDeps, languages: string[]) {
+function searchPredicates(params: SearchLoaderDeps, languages: string[], catalogue = false) {
   const clauses: unknown[] = [];
   if (params.condition) clauses.push(params.condition);
   const filter = searchFilterWithScope(params.filter, params.resourceScope);
@@ -120,7 +121,8 @@ function searchPredicates(params: SearchLoaderDeps, languages: string[]) {
       clauses.push(property === 'type' ? { type: { in: values } } : { statement: { property, in: values } });
   for (const [property, range] of Object.entries(params.ranges ?? {})) clauses.push({ statement: { property, range } });
   const kindCountLeaf = params.kinds?.length ? clauses.length : undefined;
-  if (params.kinds?.length) clauses.push({ kind: { in: params.kinds } });
+  // Project only the exact result selector. Never rewrite authored leaves inside another predicate.
+  if (params.kinds?.length) clauses.push(catalogue ? { type: { in: params.kinds } } : { kind: { in: params.kinds } });
   return {
     descriptions: true,
     languages: params.languages ?? languages,
@@ -156,37 +158,14 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function sameStrings(value: unknown, expected: readonly string[]): boolean {
-  return (
-    Array.isArray(value) && value.length === expected.length && value.every((entry, index) => entry === expected[index])
-  );
-}
-
-/** Native Search evaluates the shared kind selection through its released Subject type predicate. */
-function nativeKindFilter(value: unknown, selected: readonly string[]): unknown {
-  if (Array.isArray(value)) return value.map((entry) => nativeKindFilter(entry, selected));
-  if (!isRecord(value)) return value;
-  if (
-    Object.keys(value).length === 1 &&
-    isRecord(value.kind) &&
-    Object.keys(value.kind).length === 1 &&
-    sameStrings(value.kind.in, selected)
-  )
-    return { type: { in: [...selected] } };
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, nativeKindFilter(entry, selected)]));
-}
-
-/** Build the native Search request used by a Realm catalogue, without Discovery-only fields. */
+/** Build the native Search request for scoped or ranked Subjects, without Discovery-only fields. */
 export function realmSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest {
-  const { kindCountLeaf: _kindCountLeaf, ...request } = searchPredicates(params, languages);
+  const { kindCountLeaf: _kindCountLeaf, ...request } = searchPredicates(params, languages, true);
   return {
     ...request,
-    limit: 20,
+    // Collection results use the same full window as the original list. Render every returned Subject.
+    limit: params.resourceScope?.kind === 'collection' ? LIBRARY_PAGE_LIMIT : 20,
+    ...(params.sort === 'rating' && params.ratingPopulation ? { population: { realm: params.ratingPopulation } } : {}),
     ...(params.geo ? { geo: params.geo } : {}),
-    ...(params.kinds?.length && request.filter ? { filter: nativeKindFilter(request.filter, params.kinds) } : {}),
   };
 }

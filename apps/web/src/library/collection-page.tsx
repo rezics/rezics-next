@@ -2210,6 +2210,7 @@ function CollectionPageLifetime({
 
         {!editing ? (
           <CollectionReadingToolbar
+            searchId={readPageReady ? page.id : undefined}
             value={layout}
             toolbarRef={toolbar}
             href={(next) => readingAddress(next, readingCursor)}

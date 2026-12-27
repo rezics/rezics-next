@@ -36,6 +36,7 @@ import {
   type SearchOutcome,
   type SearchRecoveryState,
 } from './search-recovery';
+import { collectionBlocksApply, collectionOrRealmRating, mixedKinds } from './search-scope-restart';
 import { hasResultSearchIntent } from './search-intent';
 import {
   RESOURCE_LANGUAGE_PROPERTY,
@@ -227,12 +228,14 @@ async function readSearch(
       : undefined;
   // Preview uses the same producer and predicate, with no facet batch, continuation or recovery expansion.
   if (data.panel === 'preview') {
-    const recovery = realmOrderRecovery(queryState);
+    const recovery = unsupportedOrder(queryState);
     if (recovery) return { ...searchUnavailablePage(queryState), recovery };
     if (!hasSearch || queryState.cursor) return searchUnavailablePage(queryState);
     const request =
       bookRequest ??
-      (data.resourceScope?.kind === 'realm' || data.geo ? realmSearchRequest(queryState, languages) : body);
+      (data.resourceScope || collectionOrRealmRating(queryState) || data.geo
+        ? realmSearchRequest(queryState, languages)
+        : body);
     if (!request) return searchUnavailablePage(queryState);
     const outcome = await readSearchOutcome(request, sendSearch, signal);
     const page = { ...searchUnavailablePage(queryState), recovery: outcome.recovery };
@@ -294,12 +297,15 @@ async function readSearch(
   return assemblePage(assembly, await definitions, earlyOutcome);
 }
 
-/** Web cannot combine Collection membership with Realm order. No result read or access decision was made. */
-function realmOrderRecovery(state: SearchLoaderDeps): SearchRecoveryState | undefined {
-  if (state.sort !== 'rating' || !state.ratingPopulation) return;
-  return state.resourceScope?.kind === 'collection'
-    ? { status: 'collection-order-unsupported', collectionId: state.resourceScope.id }
-    : { status: 'unavailable' };
+/** A Realm discussion scope can only use name order. A rating population never selects that scope. */
+function unsupportedOrder(state: SearchLoaderDeps): SearchRecoveryState | undefined {
+  if (state.resourceScope?.kind === 'collection' && collectionBlocksApply(state))
+    return { status: 'collection-order-unsupported', collectionId: state.resourceScope.id };
+  if (
+    state.sort === 'rating' &&
+    (state.resourceScope?.kind === 'realm' || state.geo || (state.ratingPopulation && mixedKinds(state)))
+  )
+    return { status: 'invalid', problem: { code: 'unsupported_query' } };
 }
 
 async function assemblePage(
@@ -333,7 +339,8 @@ async function assemblePage(
 ): Promise<SearchPageData> {
   const { signal, reader } = context;
   const type = data.type;
-  const realmCatalogue = queryState.resourceScope?.kind === 'realm';
+  const resourceCatalogue = !!queryState.resourceScope;
+  const nativeCatalogue = resourceCatalogue || collectionOrRealmRating(queryState) || !!data.geo;
   const requiresCurrentReader = searchRequiresCurrentReader(queryState);
   const knownType = release && allowedType(release, type) ? type : undefined;
   const selectedSemanticKinds =
@@ -383,7 +390,7 @@ async function assemblePage(
   const facetPreview = facetQuery
     ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
     : undefined;
-  const orderRecovery = realmOrderRecovery(queryState);
+  const orderRecovery = unsupportedOrder(queryState);
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
     ? (async () => {
@@ -394,11 +401,11 @@ async function assemblePage(
         }
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
         const preview = facetPreview ? { facetPreview } : {};
-        if (realmCatalogue || data.geo) {
+        if (nativeCatalogue) {
           const request = {
             ...realmSearchRequest(queryState, adapters.requestLanguages(data.locale)),
             ...(properties.length ? { properties } : {}),
-            ...preview,
+            ...(collectionOrRealmRating(queryState) ? {} : preview),
           };
           return readSearchOutcome(request, sendSearch, signal);
         }
@@ -419,7 +426,9 @@ async function assemblePage(
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : (bookCatalogue || realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
+      : ((bookCatalogue || nativeCatalogue) && outcome?.recovery.status === 'ready') ||
+          (queryState.resourceScope?.kind === 'collection' &&
+            (outcome?.recovery.status === 'collection-order-unsupported' || outcome?.recovery.status === 'invalid'))
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
   const requestedFacets = applicableRefinementProperties(orderedFacets, applicability)
@@ -440,7 +449,7 @@ async function assemblePage(
     outcome.bookDisclosureChecked === true;
   if (
     facetQuery &&
-    (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) &&
+    (discovery?.status === 'ready' || (resourceCatalogue && result !== undefined)) &&
     requestedFacets.length
   ) {
     // Match the preview after applicability and truncation. Keep a sole Type request for admission.
@@ -483,12 +492,18 @@ async function assemblePage(
     }
     if (facetResult && facetResult.status !== 'ready') failedRequest = options;
   }
-  const recovery = !outcome
+  const recovery: SearchRecoveryState | undefined = !outcome
     ? undefined
-    : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
-      ? outcome.recovery
-      : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
-        outcome.recovery);
+    : data.resourceScope?.kind === 'collection' &&
+        outcome.recovery.status === 'invalid' &&
+        outcome.recovery.problem?.code === 'unsupported_query' &&
+        !outcome.recovery.textError &&
+        !outcome.recovery.problem.errors?.some(({ pointer }) => pointer.startsWith('/text'))
+      ? { status: 'collection-order-unsupported', collectionId: data.resourceScope.id }
+      : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
+        ? outcome.recovery
+        : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
+          outcome.recovery);
   const problem = recovery && 'problem' in recovery ? recovery.problem : undefined;
   const typeChoices = discovery?.status === 'ready' ? discovery.page.kinds.values : [];
   const hitTypes: Record<string, Record<string, string>> = {};
@@ -541,7 +556,6 @@ async function assemblePage(
     staleCursorRestarted: false,
     sort: data.sort ?? 'relevance',
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
-    ...(orderRecovery?.status === 'unavailable' ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
   };
   return searchPageForRecovery(
     applySearchFacetState(data.panel === 'editor' ? panelPage(page, 0) : page, facetResult, data.locale),

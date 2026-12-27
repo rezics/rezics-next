@@ -251,7 +251,6 @@ function BatchRows({
   rows.unshift(
     <li
       key="reaction-retry"
-      role="presentation"
       data-slot="home-reaction-retry"
       className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground"
     >

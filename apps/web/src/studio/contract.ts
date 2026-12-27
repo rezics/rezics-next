@@ -164,6 +164,8 @@ export type ArticleReviewSnapshot = Readonly<{
   mediaIds: readonly string[];
   body: DocumentSnapshot;
 }>;
+/** Display context from the same withdrawal review. Never sent with the publication command. */
+export type WithdrawalOpening = Readonly<{ publishedTitle: string | null; draftTitle: string }>;
 export type PublicationReview = Readonly<{
   /** Opaque native review binding; never interpreted as a grant by the view. */
   reviewId: string;
@@ -172,7 +174,7 @@ export type PublicationReview = Readonly<{
   articleSnapshot?: ArticleReviewSnapshot;
   target: PublicationTarget;
   /** Explicit author withdrawal of this admitted current release; never inferred from an empty selection. */
-  withdrawal?: Readonly<{ publicationId: string; revision: string }>;
+  withdrawal?: Readonly<{ publicationId: string; revision: string; opening?: WithdrawalOpening }>;
   /** The admitted release observed while preparing a hosted Book review. */
   currentRelease?: PublicationRecord | null;
   expectedPublicationRevision: string | null;

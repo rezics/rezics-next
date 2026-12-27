@@ -193,6 +193,7 @@ export function ConditionEditor({
   embedded = false,
   requestIdentity,
   showApply = true,
+  submitCondition = true,
   framed = true,
   showHeading = true,
   draftState,
@@ -217,6 +218,7 @@ export function ConditionEditor({
   embedded?: boolean;
   requestIdentity?: string | undefined;
   showApply?: boolean;
+  submitCondition?: boolean;
   framed?: boolean;
   showHeading?: boolean;
   draftState?: { current: ConditionEditorDraftState | undefined };
@@ -503,7 +505,9 @@ export function ConditionEditor({
           {m.search_resource_finish({}, options)}
         </p>
       )}
-      {value && <input type="hidden" name="condition" value={JSON.stringify(value)} disabled={editingResource} />}
+      {submitCondition && value && (
+        <input type="hidden" name="condition" value={JSON.stringify(value)} disabled={editingResource} />
+      )}
       {!embedded && showApply && (
         <Button
           type="submit"

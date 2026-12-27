@@ -48,6 +48,8 @@ export type DynamicMembersPage = {
   viewerFacts?: CollectionViewerFacts;
 };
 export type DynamicCollectionPage = CollectionPresentationData & {
+  /** Only a published member source can enter a whole-Collection search. */
+  publicMemberWindow?: true;
   id: string;
   title: string;
   builtinKind?: DynamicBuiltinKind | undefined;

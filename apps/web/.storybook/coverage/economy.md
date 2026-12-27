@@ -78,7 +78,9 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 | apps/web/src/routes/offers/$id.tsx | First read unavailable | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#Unavailable |
 | apps/web/src/routes/offers/$id.tsx | Retry still unavailable | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#StillUnavailable |
 | apps/web/src/routes/offers/$id.tsx | Retry restores a usable offer | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#SuccessfulRetry |
-| apps/web/src/routes/offers/$id.tsx | Price basis or benefit unknown, purchase disabled | Buyer | missing |
+| apps/web/src/routes/offers/$id.tsx | Price unit unknown, purchase disabled | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#UnknownPriceUnit |
+| apps/web/src/routes/offers/$id.tsx | Tax basis unknown, purchase disabled | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#UnknownTaxBasis |
+| apps/web/src/routes/offers/$id.tsx | Benefit unknown, purchase disabled | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#UnknownBenefit |
 | apps/web/src/routes/offers/$id.tsx | Terms changed, review required | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#TermsChanged |
 | apps/web/src/routes/offers/$id.tsx | Offer withdrawn between review and checkout | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#WithdrawnAfterReview |
 | apps/web/src/routes/offers/$id.tsx | Checkout interrupted, retry offered | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#KernelUnavailable |
@@ -86,9 +88,14 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 | apps/web/src/routes/offers/$id.tsx | Retry the original purchase after a newer quote arrives | Same buyer | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#RetrySamePurchase |
 | apps/web/src/routes/offers/$id.tsx | Previous buyer’s retry disappears | Another signed-in account | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#ChangedBuyer |
 | apps/web/src/routes/offers/$id.tsx | Already owned, open access or order | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AlreadyOwned |
-| apps/web/src/routes/offers/$id.tsx | Already owned, no private links disclosed | Buyer without access to either record | missing |
+| apps/web/src/routes/offers/$id.tsx | Already owned, no private links disclosed | Buyer without access to either record | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#OwnedWithoutLinks |
 | apps/web/src/routes/offers/$id.tsx | Acquisition pending, open existing order | Buyer with order access | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AcquisitionPending |
 | apps/web/src/routes/offers/$id.tsx | Acquisition pending, no order link | Buyer without order access | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#PendingWithoutOrderRead |
+
+Each incomplete offer withholds one of the [required terms](../../src/checkout/benefit.ts). The buyer can
+inspect the remaining terms. Buy stays disabled. In `OwnedWithoutLinks`, the simulated
+[ownership response](../../src/checkout/offer-recovery.ts) discloses neither private record ID.
+The buyer sees the prior purchase confirmed without an option to buy again.
 
 The [offer read](../../../../services/kernel/src/commerce/routes.ts) conceals withdrawn offers with the same
 404 as a missing offer. If the seller withdraws it after review, [checkout](../../src/checkout/offer-recovery.ts)
@@ -126,8 +133,19 @@ To start from a list, use apps/web/src/stories/commerce/orders/order-history.sto
 | apps/web/src/routes/orders/$id.tsx | Paid, access needs another read before use | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#MappedFixedEdition |
 | apps/web/src/routes/orders/$id.tsx | Paid, current grant allows opening the edition | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#MappedCurrentUse |
 | apps/web/src/routes/orders/$id.tsx | Paid, revoked grant hides the reader | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#MappedRefundedPage |
-| apps/web/src/routes/orders/$id.tsx | Status checks stop and offer a refresh | Buyer | missing |
-| apps/web/src/routes/orders/$id.tsx | Payment confirmed during polling, refresh access before reading | Buyer | missing |
+| apps/web/src/routes/orders/$id.tsx | Status checks stop and offer a refresh | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#ChecksStopped |
+| apps/web/src/routes/orders/$id.tsx | Payment confirmed during polling, refresh access before reading | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#PaymentConfirmed |
+
+Both examples start with a pending receipt at the same success return address. The
+[simulated reads](../../src/stories/commerce/orders/receipt-reads.ts) shorten the polling interval.
+[The receipt](../../src/checkout/order-page.tsx) stops after 15 pending status replies and offers **Refresh**.
+In `PaymentConfirmed`, the first reply confirms payment. The reader link stays hidden until a fresh
+[order and access read](../../src/checkout/order.server.ts) returns active access for the same edition.
+
+Refresh normally reloads the document. In browsers with the Navigation API, the interaction clicks
+Refresh and cancels the iframe reload. Storybook reruns the current route loader in place. Without
+that API it runs the loader directly. The example ends at the reader link. Content checks access
+again when someone follows it.
 
 These signed-in buyer patterns exercise the receipt after loading. They isolate payment and access
 states from failures to open the order itself.

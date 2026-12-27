@@ -77,7 +77,7 @@ import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
 import { useRetryWait } from '../../kernel/use-retry-wait';
-import { discoverySearchHref, searchFormFields } from '../search-params';
+import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-address';
 
@@ -393,11 +393,14 @@ export function HeaderSearchView({
   const retained = headerSearchFields(fields, scope, action);
   const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   // Enter can submit the retained order directly, including before the filter editor mounts.
+  const scoped = retained.some(([key]) => key === 'filter')
+    ? searchUrlIntake({}, new URLSearchParams(retained).toString())
+    : undefined;
   const blockedOrder =
     !!target &&
     isGeneralSearchPath(target.pathname) &&
-    (editorOpen || retained.some(([key]) => key === 'sort')) &&
-    retained.some(([key, filter]) => key === 'filter' && collectionBlocksApply({ filter }));
+    scoped?.kind === 'ready' &&
+    collectionBlocksApply(scoped.request);
   const operatorExpression =
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   const suggestionsOpen = expanded && showSuggestions;
@@ -532,48 +535,57 @@ export function HeaderSearchView({
           {m.header_search_keyboard_help({}, messageOptions)}
         </span>
       )}
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={onOpen}
-        aria-label={triggerLabel}
-        aria-expanded={expanded}
-        aria-controls={`${id}-form`}
-        aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-        aria-describedby={keyboardShortcut && !list && !inlineField ? `${id}-keyboard-help` : undefined}
-        title={keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+      <div
         className={cn(
-          'header-search-trigger ui-touch-target',
+          'header-search-entry',
           iconTrigger
-            ? buttonVariants({ variant: 'ghost', size: 'icon' })
-            : cn(
-                buttonVariants({ variant: 'outline' }),
-                '@container/search-trigger w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
-              ),
-          'transition-none',
+            ? 'contents'
+            : '@container/search-trigger grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center lg:hidden',
           (expanded || nativeEntry || inlineField) && 'hidden',
         )}
       >
-        <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        {!iconTrigger &&
-          (scope && query ? (
-            <span className="flex min-w-0 flex-1 items-center">
-              <bdi className="max-w-[70%] truncate font-medium text-foreground">{scope.name}</bdi>
-              <span className="shrink-0 whitespace-pre"> · </span>
-              <bdi className="min-w-0 truncate">{query}</bdi>
-            </span>
-          ) : (
-            <span className="truncate">{triggerLabel}</span>
-          ))}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={onOpen}
+          aria-label={iconTrigger ? triggerLabel : undefined}
+          aria-expanded={expanded}
+          aria-controls={`${id}-form`}
+          aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
+          aria-describedby={keyboardShortcut && !list && !inlineField ? `${id}-keyboard-help` : undefined}
+          title={keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+          className={cn(
+            'header-search-trigger ui-touch-target',
+            iconTrigger
+              ? buttonVariants({ variant: 'ghost', size: 'icon' })
+              : cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'col-span-full row-start-1 grid w-full min-w-0 grid-cols-subgrid text-start text-muted-foreground',
+                ),
+            'transition-none',
+          )}
+        >
+          <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          {!iconTrigger &&
+            (scope && query ? (
+              <span className="flex min-w-0 flex-1 items-center">
+                <bdi className="max-w-[70%] shrink-0 truncate font-medium text-foreground">{scope.name}</bdi>
+                <span className="shrink-0 whitespace-pre"> · </span>
+                <bdi className="min-w-0 truncate">{query}</bdi>
+              </span>
+            ) : (
+              <span className="truncate">{triggerLabel}</span>
+            ))}
+        </button>
         {!iconTrigger && keyboardShortcut && (
           <Kbd
             aria-hidden="true"
-            className="ms-auto hidden shrink-0 text-foreground @min-[22rem]/search-trigger:inline-flex"
+            className="col-start-3 row-start-1 me-3 hidden text-foreground @min-[22rem]/search-trigger:inline-flex"
           >
             {shortcutLabel}
           </Kbd>
         )}
-      </button>
+      </div>
       <div
         className={
           editorOpen ? 'fixed inset-0 z-50 flex h-dvh justify-center bg-black/25 lg:items-start lg:p-5' : 'contents'
@@ -912,7 +924,11 @@ export function HeaderSearchView({
                         )}
                       </div>
                       {!editorOpen && blockedOrder && (
-                        <p id={`${id}-collection-order`} role="status" className="px-4 py-2 text-sm text-muted-foreground">
+                        <p
+                          id={`${id}-collection-order`}
+                          role="status"
+                          className="px-4 py-2 text-sm text-muted-foreground"
+                        >
                           {m.search_collection_apply_blocked({}, messageOptions)}
                         </p>
                       )}
@@ -1134,7 +1150,7 @@ export function HeaderSearchView({
         </div>
       </div>
       <noscript>
-        <style>{'.header-search-trigger{display:none}.header-search-surface{display:block}'}</style>
+        <style>{'.header-search-entry{display:none}.header-search-surface{display:block}'}</style>
       </noscript>
     </div>
   );

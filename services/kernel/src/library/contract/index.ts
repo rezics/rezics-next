@@ -47,6 +47,8 @@ export type {
   CollectionSourceRawKey,
   CollectionSourceStamp,
   CollectionSubjectMembership,
+  CompleteCollectionPopulation,
+  ReadCompleteCollection,
   ContainsCollectionSubject,
   NativeAccountSourceIdentity,
   NativeCollectionOrdinalPageBound,

@@ -73,7 +73,7 @@ export type StudioState = Readonly<{
   busy: string | null;
   operation: StudioOperation | null;
   result: StudioFeedback | null;
-  issue: StudioFailure | null;
+  issue: (StudioFailure & { withdrawalChanged?: true }) | null;
   message: string;
   failedDocumentCursor: string | null;
   deviceNativeBlocked: boolean;
@@ -372,7 +372,13 @@ export class StudioController {
       if (!result.ok) {
         const selected = this.state.selected;
         this.patch({
-          issue: result.error,
+          issue:
+            result.error.kind === 'stale' &&
+            (operation === 'withdraw-review' || operation === 'withdraw') &&
+            this.input.profile.kind === 'book' &&
+            this.input.profile.manuscript === 'published'
+              ? { ...result.error, withdrawalChanged: true }
+              : result.error,
           ...(operation === 'save' && result.error.kind === 'stale' && selected && this.port.readCurrentDraft
             ? { selected: { ...selected, conflicted: true } }
             : {}),

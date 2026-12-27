@@ -76,6 +76,7 @@ export type SearchResultsRegionProps = {
   windowNavigation?: SearchWindowNavigation | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
+  ratingViewer?: string | null | undefined;
   subjectRestricted?: boolean;
   standalone?: boolean;
   criteriaToolbar?:
@@ -118,6 +119,7 @@ export function SearchResultsRegion({
   windowNavigation,
   hrefForState,
   formAction,
+  ratingViewer,
   subjectRestricted = false,
   standalone = false,
   criteriaToolbar,
@@ -240,7 +242,7 @@ export function SearchResultsRegion({
   const sort = data?.sort ?? 'relevance';
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
   const analyzeInOptions = Boolean(criteriaToolbar && coverage);
-  const sortLabel = searchSortLabel(sort, options);
+  const sortLabel = searchSortLabel(sort, options, retryState);
   return (
     <>
       {fixedSearch ? (
@@ -285,12 +287,15 @@ export function SearchResultsRegion({
               }
             >
               <SearchSort
+                key={JSON.stringify([ratingViewer, data?.recovery?.status])}
                 sort={sort}
                 locale={locale}
                 query={query}
                 type={type}
                 facets={selectedFacets}
                 state={retryState}
+                viewer={ratingViewer}
+                confirmed={data?.recovery?.status === 'ready'}
                 ratingPopulations={data?.ratingPopulations}
                 ratingPopulation={retryState?.ratingPopulation}
                 ratingReadiness={unavailableOrder ? undefined : data?.ratingReadiness}

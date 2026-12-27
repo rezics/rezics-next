@@ -64,7 +64,8 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | apps/web/src/routes/search_.characters.tsx | Reopen the Genji criteria after a platform refusal | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed |
 | apps/web/src/routes/search_.characters.tsx | Start in People mode with Mira and a Japanese-first language order | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#People |
 | apps/web/src/routes/search_.releases.tsx | Open the Japanese criteria editor for the February–March 2024 search | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#JapaneseReleaseCriteria |
-| apps/web/src/routes/search_.releases.tsx | Expand Harbour Lights, distinguish the Windows reissue by date, open its Subject and return to the same query | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleases, apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleaseReturn |
+| apps/web/src/routes/search_.releases.tsx | Find Harbour Lights and its collapsed group of related releases | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleases |
+| apps/web/src/routes/search_.releases.tsx | Expand Harbour Lights, distinguish the Windows reissue by date, open its Subject and return to the same query | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleaseReturn |
 
 The People example supplies an address. The Japanese example opens the editor with two standalone
 releases. The grouped example uses one public game and three matching releases in the mounted
@@ -74,8 +75,11 @@ collapsed. This example covers the preview only, without child pagination or a l
 ## Presentation editor
 
 The private `/curate/presentation` route redirects guests to sign-in. Read access, publish advice and activation
-advice are separate decisions. The examples below mount the editor or its controls. The initial guarded
-route read remains a separate gap.
+advice are separate decisions. The opening examples enter through the signed-in route. A reader with
+access can receive a successful response with no active profile. A concealed refusal returns 404 and
+offers no reload. When a temporary failure leaves the loader without an admitted reader, the mounted
+editor checks the current reader again. The visible wait occurs during this check.
+Start at apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#TemporaryFailure to try Reload.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
@@ -86,19 +90,22 @@ route read remains a separate gap.
 | apps/web/src/routes/curate/presentation.tsx | Retain edits on failed reload | curator | apps/web/src/stories/catalogue/presentation/presentation-view-editor.stories.tsx#ReloadUnavailable |
 | apps/web/src/routes/curate/presentation.tsx | Keep edits after a profile conflict | curator | apps/web/src/stories/catalogue/presentation/presentation-view-editor.stories.tsx#StaleProfile |
 | apps/web/src/routes/curate/presentation.tsx | Retry activation after publication | curator | apps/web/src/stories/catalogue/presentation/curation-publication.stories.tsx#PartialActivation |
-| apps/web/src/routes/curate/presentation.tsx | Enter through the private loader with no active profile | member with read access | missing |
-| apps/web/src/routes/curate/presentation.tsx | Wait for the initial private read, then retry a temporary failure as the same reader | member with read access | missing |
-| apps/web/src/routes/curate/presentation.tsx | Refuse the initial private read | member without read access | missing |
+| apps/web/src/routes/curate/presentation.tsx | Enter through the private loader with no active profile | member with read access | apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#MissingProfile |
+| apps/web/src/routes/curate/presentation.tsx | Wait for the initial private read, then retry a temporary failure as the same reader | member with read access | apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#RetryOpening |
+| apps/web/src/routes/curate/presentation.tsx | Refuse the initial private read | member without read access | apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#ReadRefused |
 
 ## Home
 
 A ready feed with no rows, a feed still preparing and an unavailable catalogue section lead to different choices.
+Start at apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuest for the built-in Book catalogue.
+In apps/web/src/stories/feeds/home/home-feed.stories.tsx#GuestFirstFailure the interruption lasts through
+the automatic first-page retry. The catalogue remains available while the reader retries Discover.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/index.tsx | Browse a credited Work without Following | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut |
 | apps/web/src/routes/index.tsx | Resume personal reading or choose a recommendation | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn |
-| apps/web/src/routes/index.tsx | Use the Book catalogue from a ready empty feed and return | anonymous | missing |
+| apps/web/src/routes/index.tsx | Use the Book catalogue from a ready empty feed and return | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuestReturn |
 | apps/web/src/routes/index.tsx | Reach the end with ready sources and no items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Empty |
 | apps/web/src/routes/index.tsx | Read a long Work title | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#LongTitle |
 | apps/web/src/routes/index.tsx | Read long Home cards | member | apps/web/src/stories/feeds/items/content-cards.stories.tsx#LongKeyboard |
@@ -106,7 +113,7 @@ A ready feed with no rows, a feed still preparing and an unavailable catalogue s
 | apps/web/src/routes/index.tsx | Use Books when other catalogue sections fail | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#MixedCatalogue |
 | apps/web/src/routes/index.tsx | Distinguish sources still preparing | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Preparing |
 | apps/web/src/routes/index.tsx | Recognize unavailable sources | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Unavailable |
-| apps/web/src/routes/index.tsx | Retry a failed first feed request | anonymous | missing |
+| apps/web/src/routes/index.tsx | Retry a failed first feed request | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#GuestFirstRetry |
 | apps/web/src/routes/index.tsx | Respond to request failures and timeouts in the feed region | member | apps/web/src/stories/feeds/home/feed-recovery.stories.tsx#RecoveryJourney |
 | apps/web/src/routes/index.tsx | Retry a failed continuation while keeping prior items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#ContinuousInteraction |
 
@@ -134,22 +141,29 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Retry after index preparation in the Search region | anonymous | apps/web/src/stories/discover/search/search-recovery.stories.tsx#IndexNotReady |
 | apps/web/src/routes/search.tsx | Find retry after a result read fails | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedUnavailable |
 | apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
-| apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
+| apps/web/src/routes/search.tsx | Compare Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
-| apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
-| apps/web/src/routes/search.tsx | Edit order and population without applying an unsupported Collection filter or losing the current window | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionOrderDraft |
-| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
-| apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
+| apps/web/src/routes/search.tsx | Open the original Collection when a result kind is incompatible and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
+| apps/web/src/routes/search.tsx | Keep an unsupported combination editable without losing the current window | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionOrderDraft |
+| apps/web/src/routes/search.tsx | Read the complete filtered Collection in standard Realm order with Global card figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRealmRating |
+| apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRetryAndReturn |
+| apps/web/src/routes/search.tsx | Search from a Collection, choose the rating Realm and follow an injected continuation | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionFromReading |
+| apps/web/src/routes/search.tsx | Keep an exclusion while adding a Collection and deliberately switching back to Global | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionFromEditor |
+| apps/web/src/routes/search.tsx | Open standard Realm order without a discussion or Collection filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmTopRated |
+| apps/web/src/routes/search.tsx | Resume a saved Collection search and edit the same ranked criteria | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SavedCollectionOrder |
+| apps/web/src/routes/search.tsx | Open the 21st and 42nd matches and return to the same rows | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionFullPage |
+| apps/web/src/routes/search.tsx | Restart an injected continuation after changed evidence with the exact quantity, scope and population | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionChanged |
+| apps/web/src/routes/search.tsx | Offer the original Collection on native refusal without retrying or changing the population | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionPlanRefused |
 
-**Collection retry is a presentation example only.** The Web route keeps the Collection and Top rated
-selection. Production Discovery still needs [Collection membership](../../../../docs/library/owner-search.md)
-and [rating order for this query](../../../../services/kernel/src/search/discovery-request.ts).
-The examples below use constructed responses for one member searching for Nao Mizuno in
-*Stories for a slower afternoon*. They provide no recovery path for Realm ordering.
-
-- Start at apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionSearchInterrupted.
-- Follow the second book and return to its row in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRetryAndReturn.
-- Inspect a refusal with no result rows in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionAccessDenied.
+The [scoped sessions](../../src/stories/discover/search/search-scoped-session.stories.tsx)
+use the routed Web reader and simulated Subject responses. In *Stories for a slower afternoon*,
+Nao Mizuno’s *The Atlas of Quiet Harbours* leads globally. *Islands Written in Blue* leads
+in *Readers Across Languages*. Card figures remain Global. The complete two-book order
+and the 42 matches both fit on one page. The 100-slot request covers at most 99 source
+placements and cannot produce a second page. Only the protocol stories marked above
+and under reader loss inject a short page with a continuation to exercise the Web controls.
+These examples show neither native capacity nor release qualification. [The native contract](../../../../docs/search/sources.md#search-within-one-collection)
+owns complete selection, order, access and refusal. Custom questions are outside Search.
 
 ### Books and returning to results
 
@@ -209,8 +223,13 @@ The Search session challenge in apps/web/src/stories/discover/search/search-reco
 and the editor admission change in apps/web/src/stories/catalogue/presentation/presentation-draft-preview.stories.tsx#AdmissionReplacementPreservesDraft
 cover related transitions. Neither fixture revokes a suspended account’s credential.
 
+Home and Curate show the point when the mounted session becomes signed out. There is no suspended
+visitor in PageStory. The examples cover what remains visible after access loss. The original credential’s
+401 challenge and the cause of revocation belong to the account contract above.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/index.tsx | Retire personal feed content on suspension | member losing access | missing |
-| apps/web/src/routes/search.tsx | Retire private search results on suspension | member losing access | missing |
-| apps/web/src/routes/curate/presentation.tsx | Close the private editor on suspension | curator losing access | missing |
+| apps/web/src/routes/index.tsx | Retire personal feed content on suspension | member losing access | apps/web/src/stories/feeds/home/home-feed.stories.tsx#PersonalFeedRetired |
+| apps/web/src/routes/search.tsx | Retire private results on credential loss during an injected continuation and keep the exact sign-in return | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionCredentialRevoked |
+| apps/web/src/routes/search.tsx | Retire ranked results on denial during an injected continuation and retain the entered criteria | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionReaderLoss |
+| apps/web/src/routes/curate/presentation.tsx | Close the private editor on suspension | curator losing access | apps/web/src/stories/catalogue/presentation/curation-opening.stories.tsx#SessionEnded |

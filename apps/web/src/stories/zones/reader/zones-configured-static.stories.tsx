@@ -8,8 +8,10 @@ import {
   configuredStaticZoneHomeFake as siteHome,
   configuredStaticZonePrivateFake as privateZone,
 } from '../../../zones/static-fakes';
+import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
+import { zoneReadVisit } from './zone-read-visit';
 
 const unavailableZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e05';
 const sourceClosedZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e1e';
@@ -206,4 +208,62 @@ export const SourceReadUnavailable: Story = {
   },
   play: unavailableReadReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} />,
+};
+
+const guide = zoneReadVisit(siteGuide.zone.id, true);
+
+export const GuideUnavailable: Story = {
+  name: 'A temporary interruption on the saved guide',
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} prepareFixture={guide.prepare} />
+  ),
+  play: unavailableReadReady,
+};
+
+export const RetryGuide: Story = {
+  ...GuideUnavailable,
+  name: 'Retry the guide without going back to the home page',
+  tags: ['!dev', 'interaction'],
+  async play(context) {
+    await unavailableReadReady(context);
+    const { canvas } = context;
+    const retry = canvas.getByRole('button', { name: m.status_retry() });
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 3000 });
+    await userEvent.click(retry);
+    await canvas.findByRole('heading', { level: 1, name: localizedText(siteGuide, 'tideglass-guide-title') });
+    await expect(canvas.getByText(localizedText(siteGuide, 'tideglass-guide-copy'))).toBeVisible();
+    await expect(guide.reads).toEqual([
+      { target: { route: 'guide' }, signedIn: false, status: 503 },
+      { target: { route: 'guide' }, signedIn: false, status: 200 },
+    ]);
+  },
+};
+
+function closedSubject(view?: 'details'): Story {
+  const visit = zoneReadVisit(sourceClosedZone);
+  const path = `/zones/${sourceClosedZone}/subjects/${subject.id}${view ? '/' + view : ''}`;
+  return {
+    parameters: SourceReadClosed.parameters,
+    render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={visit.prepare} />,
+    async play(context) {
+      await privateMissingReady(context);
+      const main = context.canvas.getByRole('main');
+      await expect(main).not.toHaveTextContent(subject.labels.en);
+      await expect(main.querySelector(`a[href*="/zones/"], a[href*="/subjects/"]`)).toBeNull();
+      await expect(visit.reads).toEqual([
+        { target: { subject: subject.id, ...(view ? { view } : {}) }, signedIn: false, status: 403 },
+      ]);
+      await expect(visit.globalReads).toHaveLength(0);
+    },
+  };
+}
+
+export const ClosedSubjectOverview: Story = {
+  ...closedSubject(),
+  name: 'Direct Subject link after the Zone source closes',
+};
+
+export const ClosedSubjectDetails: Story = {
+  ...closedSubject('details'),
+  name: 'Direct details link after the Zone source closes',
 };
