@@ -157,10 +157,25 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
     setProblem(undefined);
   }
 
+  const notices = file && (
+    <div className="grid gap-1 text-sm text-muted-foreground">
+      <p>{copy.format}</p>
+      {selected.some((row) => 'media' in row && row.media) && <p>{copy.media}</p>}
+      {older.length > 0 && (
+        <p className="text-foreground">
+          {m.studio_point_manuscript_newer({}, { locale })}{' '}
+          {(older.length === 1 ? m.book_reader_chapter : m.book_contents_chapters)({}, { locale })}&nbsp;
+          {older.slice(0, 5).join(', ')}
+          {older.length > 5 && '…'}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <>
       <header className="grid gap-1">
-        <h3 ref={heading} tabIndex={-1} className="work-title text-xl outline-none">
+        <h3 ref={heading} tabIndex={-1} className="work-title scroll-mt-36 text-xl outline-none">
           <bdi>{title}</bdi>
         </h3>
         <p role="status" className="tabular-nums">
@@ -183,24 +198,14 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
       </header>
       {file ? (
         <>
-          <div className="grid gap-1 text-sm text-muted-foreground">
-            <p>{copy.format}</p>
-            {selected.some((row) => 'media' in row && row.media) && <p>{copy.media}</p>}
-            {older.length > 0 && (
-              <p className="text-foreground">
-                {m.studio_point_manuscript_newer({}, { locale })}{' '}
-                {(older.length === 1 ? m.book_reader_chapter : m.book_contents_chapters)({}, { locale })}&nbsp;
-                {older.slice(0, 5).join(', ')}
-                {older.length > 5 && '…'}
-              </p>
-            )}
-          </div>
+          {output !== 'epub' && notices}
           {output === 'epub' ? (
             <ManuscriptEpubProof
               locale={locale}
               format={format}
               byline={options.byline}
               rows={selected}
+              notices={notices}
               title={epubTitle}
               onTitle={(value) => {
                 setEpubTitle(value);

@@ -16,6 +16,7 @@ type Props = {
   format: ManuscriptFormat;
   byline: string;
   rows: ExportRow[];
+  notices: ReactNode;
   title: string;
   onTitle: (value: string) => void;
   busy: boolean;
@@ -31,6 +32,7 @@ export function ManuscriptEpubProof({
   format,
   byline,
   rows,
+  notices,
   title,
   onTitle,
   busy,
@@ -51,6 +53,8 @@ export function ManuscriptEpubProof({
           <Input
             autoComplete="off"
             dir="auto"
+            required
+            aria-invalid={!title.trim()}
             maxLength={512}
             value={title}
             disabled={busy}
@@ -58,6 +62,7 @@ export function ManuscriptEpubProof({
           />
         </label>
         {byline && <bdi>{byline}</bdi>}
+        {notices}
         <p>{copy.scope}</p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -91,13 +96,13 @@ export function ManuscriptEpubProof({
         />
         <ol className="divide-y border-y">
           {entries.slice(start, start + pageSize).map((entry, index) => (
-            <li key={start + index} style={{ paddingInlineStart: entry.depth * 6 }}>
+            <li key={start + index} style={{ paddingInlineStart: Math.min(entry.depth * 12, 84) }}>
               {entry.kind === 'part' ? (
                 <p className="py-2 text-sm text-muted-foreground">
                   <bdi>{entry.title}</bdi>
                 </p>
               ) : (
-                <NativeDisclosure label={<bdi>{entry.title}</bdi>}>
+                <NativeDisclosure label={<bdi className="min-w-0 flex-1">{entry.title}</bdi>}>
                   <p
                     dir="auto"
                     lang={entry.language}

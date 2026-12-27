@@ -114,7 +114,7 @@ Only placed chapters are included. The export never saves an editor buffer, chan
    and start again. Word estimates include the opening and selected text, including note and media
    markers. They exclude the file header, section titles and source notes.
 4. Uncheck individual occurrences or clear the chapters and select at least one. Search and sort do
-   not affect inclusion. **Preview file** shows the checked chapters in reading order, with the opening,
+   not affect inclusion. **Preview .txt** shows the checked chapters in reading order, with the opening,
    original numbers and enclosing parts. **Change selection** keeps the review. **File settings**
    restarts preparation and clears chapter choices.
 5. Choose **Download .txt** and check the browser’s downloads. The UTF-8 file ends with the outline revision
@@ -125,6 +125,24 @@ A withheld chapter, discussion source, missing language or unsupported chapter b
 until explicitly excluded or corrected. An unavailable part, invalid range or unusable opening stops
 preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
 a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
+
+### Read an EPUB proof
+
+Select at least one chapter and choose **EPUB proof**. Give this copy a title. The title goes
+in the ebook metadata and a shortened, filename-safe form goes in the download name. The
+optional byline appears before the opening text. Expand entries in **Table of contents** to
+read the words in order. **Change selection** preserves the title and checks during this review.
+
+**Download EPUB** requests an offline reading copy. Open it in an EPUB 3 reader and check the
+numbered chapters before sending it privately. Empty parts disappear. The copy uses the same
+plain words and media markers as the text export. Check for private notes typed into the prose.
+Each section keeps its licence in the package metadata. The file gets a new random identifier.
+It carries no Studio version notes, source snapshots, account details or review discussions.
+A recipient can keep the file even if the author changes the Book.
+
+[Reader downloads](../books/reader/reading.md#epub-delivery) need a release offer.
+[Import](works.md#book-manuscript-import) proposes new draft chapters. This local proof
+does neither. [Comparing ebook compilation](../../../../docs/research/product-visits/proofbook.md)
 
 ### Print a paper proof
 
@@ -163,6 +181,14 @@ Each chapter’s projected words are counted once. Changing inclusion walks the 
 Shortest-first sorts the matching rows without changing the source order. File creation walks the selected
 text once per preview and the preview mounts up to 6,000 UTF-16 units at a time. The same Blob goes
 to download after the owner check.
+
+An [EPUB proof](manuscript-epub.ts) starts with a reviewed text file of at most 4 MiB.
+A single [worker](manuscript-epub.worker.ts) builds paragraphs and nested contents from
+the selected text, with at most 50,000 lines across sections. The
+[packager](../../../../packages/document/src/epub-publication.ts) limits the uncompressed
+archive to 4 MiB including markup and ZIP overhead. Both time and space scale with selected
+text and entries. Closing cancels the worker. A timeout after 30 seconds or a failed final
+owner check delivers nothing. Choose fewer chapters or use the text export for larger books.
 
 Paper uses the same immutable review and checked positions. It shows one section at a time and
 mounts the full print document only on an authorized print request. The browser must lay out

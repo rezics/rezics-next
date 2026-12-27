@@ -17,8 +17,8 @@ function compile({ title, entries }: EpubProof) {
       continue;
     }
     // Bound paragraph allocation even for a short manuscript made entirely of line breaks.
-    lines++;
-    for (const char of entry.text) if ((char === '\n' || char === '\r') && ++lines > 50000) throw new Error();
+    if (++lines > 50_000) throw new Error();
+    for (const char of entry.text) if ((char === '\n' || char === '\r') && ++lines > 50_000) throw new Error();
     if (language === 'und') language = entry.language;
     rights.push(entry.title + ' · ' + entry.licence);
     parent.push({
