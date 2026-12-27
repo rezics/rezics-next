@@ -51,7 +51,7 @@ export type ArchiveRequest =
 export type ArchiveResult =
   | { kind: 'list'; page: ArchivePage; warnings: string[] }
   | { kind: 'comparison'; answers: [ArchiveAnswer, ArchiveAnswer] }
-  | { kind: 'item'; item: Imported; position: number; warnings: string[]; turns?: number[] }
+  | { kind: 'item'; item: Imported; position: number; warnings: string[]; review?: { index: number; turns: number[] } }
   | { kind: 'preview'; conversation: Conversation }
   | { kind: 'transcript'; text: string; numbers: string }
   | { kind: 'failed' };
@@ -153,7 +153,13 @@ async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
       };
     }
     case 'review':
-      return { kind: 'item', item: items[request.index]!, position: request.index, turns: request.turns, warnings };
+      return {
+        kind: 'item',
+        item: items[request.index]!,
+        position: 0,
+        review: { index: request.index, turns: request.turns },
+        warnings,
+      };
     case 'transcript':
       return { kind: 'transcript', ...transcriptFile(request.conversation, request.selection, request.labels) };
     case 'preview': {

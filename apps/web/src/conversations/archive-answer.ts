@@ -23,10 +23,15 @@ function concealed(node: DocumentNode): boolean {
 export function withoutConcealed(source: Conversation, messageIds: string[]): Conversation {
   const selected = new Set(messageIds);
   let changed = false;
+  let linesLeft = 20000;
   const messages = source.messages.map((message) => {
     if (!selected.has(message.id) || !concealed(message.body.doc)) return message;
     changed = true;
-    return { ...message, body: fromPlainText(documentTextWithoutSpoilers(message.body)) };
+    const text = documentTextWithoutSpoilers(message.body);
+    // Bound paragraph expansion as in the transcript reader, even for a code block.
+    linesLeft -= text.split('\n', linesLeft + 2).length - 1;
+    if (linesLeft < 0) throw new RangeError('Too many lines for a plain text copy.');
+    return { ...message, body: fromPlainText(text) };
   });
   return changed ? { ...source, messages, edited: true } : source;
 }
@@ -58,7 +63,9 @@ export function archiveAnswer({ conversation, currentId, media, warnings }: Impo
     warnings,
     path,
     date: message.createdAt,
-    generation: message.generation,
+    agent: speakers.get(message.participantId)!.kind === 'agent',
+    model: message.generation?.sourceModelName,
+    provenance: message.generation?.provenance,
     current: currentId ? branchIds(messages, currentId).includes(message.id) : undefined,
     prompt: prompt === undefined ? undefined : describe(messages[prompt]!, prompt),
     reply: message.replyTo ? positions.get(message.replyTo) : undefined,

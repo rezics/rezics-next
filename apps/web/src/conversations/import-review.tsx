@@ -102,7 +102,7 @@ type Props = {
   entry: ArchiveRow | undefined;
   matched: boolean;
   control: PickControl | undefined;
-  review: { index: number; turns: number[] } | undefined;
+  review: { index: number; turns: number[]; side: 'A' | 'B' } | undefined;
   warnings: string[];
   back: () => void;
   action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
@@ -160,7 +160,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
 
   function download(copy: Conversation) {
     try {
-      downloadConversation(copy);
+      downloadConversation(copy, 'json', review?.side);
       failExport(false);
     } catch {
       failExport(true);
@@ -212,7 +212,16 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
         </div>
       ) : preview ? (
         <FormSection
-          title={m.conversation_local_preview()}
+          title={
+            review
+              ? m.conversation_local_preview() +
+                ' · #' +
+                (review.index + 1) +
+                ' · conversation-' +
+                review.side +
+                '.json'
+              : m.conversation_local_preview()
+          }
           description={visitor ? m.conversation_visitor_leave() : m.conversation_import_handoff()}
         >
           <div className={row}>
