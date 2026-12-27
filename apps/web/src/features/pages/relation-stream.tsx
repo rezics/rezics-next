@@ -20,6 +20,14 @@ import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
 import { creditVisit } from '../catalogue/credit-inspection/model';
 import {
+  episodeMembershipProperty,
+  episodeType,
+  matchesScreenMembership,
+  screenMembershipPosition,
+  seasonType,
+  wholeScreenNumber,
+} from '../catalogue/screen-episode-membership';
+import {
   holderItems,
   pageRepresentation,
   statementItems,
@@ -207,9 +215,44 @@ function failure(status: number | undefined, locale: string, retrySeconds?: numb
 
 export function relationStreamItems(section: Section, value: OverviewValue, limit = Number.POSITIVE_INFINITY) {
   if (!section.ok) return;
-  return section.read.kind === 'links'
-    ? holderItems(section.body, limit, value.locale, value.reader.spoilerLevel)
-    : statementItems(section, section.read.kind === 'relations' ? section.read.property : undefined, limit, value);
+  if (section.read.kind !== 'links')
+    return statementItems(section, section.read.kind === 'relations' ? section.read.property : undefined, limit, value);
+
+  const found = holderItems(section.body, limit, value.locale, value.reader.spoilerLevel);
+  if (
+    !found ||
+    value.readingView !== 'contents' ||
+    value.subjectType !== seasonType ||
+    !value.subject ||
+    section.read.id !== value.subject ||
+    section.read.property !== episodeMembershipProperty
+  )
+    return found;
+
+  const membership = value.relationDirections?.find(
+    (entry) => entry.direction === 'inverse' && entry.property === episodeMembershipProperty,
+  );
+  if (
+    membership?.state !== 'admitted' ||
+    membership.release !== value.releaseDigest ||
+    !membership.qualifiers.some((part) => part.id === 'schema:position' && part.datatype === 'string')
+  )
+    return found;
+
+  const options = { locale: value.locale as never };
+  for (const item of found.items) {
+    if (item.gated || item.summary?.type !== episodeType || !item.statement || !item.credit) continue;
+    const { statement } = item.credit;
+    if (!matchesScreenMembership(statement, item.statement, value.subject)) continue;
+    const position = screenMembershipPosition(statement);
+    if (position)
+      item.notes.push(
+        wholeScreenNumber.test(position)
+          ? m.screen_episode_reader_numbered({ kind: m.screen_episode_reader_episode({}, options), position }, options)
+          : position,
+      );
+  }
+  return found;
 }
 
 function windowItems(section: Section | undefined, value: OverviewValue): Item[] | undefined {

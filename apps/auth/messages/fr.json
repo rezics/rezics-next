@@ -605,6 +605,7 @@
   "auth_opening_unavailable": "Les informations du compte sont indisponibles. L’ouverture est désactivée.",
   "auth_opening_unknown": "Impossible de confirmer le changement. Vérifiez d’abord quel compte est actif. Pour réessayer, reconnectez-vous et confirmez le changement.",
   "auth_opening_unknown_scopes": "Cette page ne peut pas expliquer ce que permettent ces codes d’autorisation.",
+  "auth_organization_compare_account": "Comparer avec le compte connecté dans Sécurité (nouvel onglet)",
   "auth_organization_conflict": "L’organisation n’a pas pu être créée. Cet identifiant est peut-être déjà utilisé.",
   "auth_organization_create": "Créer une organisation",
   "auth_organization_created": "L’organisation @{handle} a été créée.",

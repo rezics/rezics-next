@@ -128,7 +128,7 @@ type CatalogueResource = ReturnType<KernelClient['hostedCatalogues']>;
 type OccurrenceResource = ReturnType<CatalogueResource['occurrences']>;
 export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['get']>>['data']>;
 export type HostedEstimates = NonNullable<HostedRevision['estimates']>;
-type CatalogueRevision = HostedRevision & { hasPublicOpening?: true };
+type CatalogueRevision = HostedRevision & { hasPublicOpening?: true; openingRevision?: string };
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
 export type HostedResolution = NonNullable<Awaited<ReturnType<OccurrenceResource['get']>>['data']>;
@@ -291,6 +291,7 @@ export function createHostedCatalogueApi(
           if (!result.success) return null;
           const revision = result.output;
           // Only the current publication's title read can advertise an original opening.
+          const opening = response?.headers.get('rezics-manuscript-opening');
           if (
             query.kind === 'publication' &&
             query.includeTitle === '1' &&
@@ -298,9 +299,9 @@ export function createHostedCatalogueApi(
             revision.catalogueId === id &&
             revision.kind === 'publication' &&
             revision.sourceRevisionId !== null &&
-            v.is(hostedId, response?.headers.get('rezics-manuscript-opening'))
+            v.is(hostedId, opening)
           )
-            return { ...revision, hasPublicOpening: true };
+            return { ...revision, hasPublicOpening: true, ...(estimates && { openingRevision: opening }) };
           return revision;
         },
       ),

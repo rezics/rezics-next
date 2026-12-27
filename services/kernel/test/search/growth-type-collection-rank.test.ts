@@ -12,7 +12,12 @@ import {
   scopeOrderedNameKey,
   type ScopeCollectionsSortTuple,
 } from '../../src/search/scope-ordered.ts';
-import { readTypeCollectionRank, type TypeCollectionRankCut } from '../../src/search/type-collection-rank.ts';
+import {
+  readBookPreview,
+  readTypeCollectionRank,
+  type TypeCollectionRankContinuation,
+  type TypeCollectionRankCut,
+} from '../../src/search/type-collection-rank.ts';
 import afterSql from '../../src/search/type-collection-rank-after.sql';
 import cutSql from '../../src/search/type-collection-rank-cut.sql';
 import firstSql from '../../src/search/type-collection-rank-first.sql';
@@ -176,6 +181,54 @@ test('an exact type seek and the Movie/TV merge bound first and deep raw work ac
     await f.close();
   }
 }, 180_000);
+
+test('a daily Book preview wraps once, keeps the lookahead and refuses a replaced publication', async () => {
+  const f = await fixture();
+  const book = 'schema:Book';
+  const read = (continuation?: TypeCollectionRankContinuation) =>
+    readBookPreview(
+      f.pool,
+      {
+        physicalTarget: f.target,
+        incarnation: f.incarnation,
+        types: [book],
+        limit,
+        deadline: Date.now() + 15_000,
+        ...(continuation && { continuation }),
+      },
+      0,
+    );
+  try {
+    expect(await read()).toEqual({ state: 'unavailable' });
+    await f.header(book);
+    await f.header(movie);
+    await f.insert(movie, 1, 0, 5);
+    const count = 23;
+    await f.insert(book, 0, 0, count);
+    const ids: string[] = [];
+    const slots: number[] = [];
+    let position: TypeCollectionRankContinuation | undefined;
+    for (let remaining = count; remaining > 0; remaining -= limit) {
+      const page = await read(position);
+      if (page.state !== 'ready') throw new Error('Expected the current Book preview');
+      expect(page.examined).toBe(Math.min(remaining, limit + 1));
+      expect(page.exhausted).toBe(remaining <= limit);
+      ids.push(...page.hits.map((hit) => hit.id));
+      slots.push(...page.hits.map((hit) => hit.sort[0]));
+      position = { cut: page.cut, after: page.hits.at(-1)!.sort };
+    }
+    // Day zero opens at slot zero. Signed negative slots are visited last.
+    expect(slots[0]).toBeGreaterThanOrEqual(0);
+    expect(slots.at(-1)).toBeLessThan(0);
+    expect(slots).toEqual([...slots].sort((a, b) => (a >>> 0) - (b >>> 0)));
+    expect(ids.sort()).toEqual(Array.from({ length: count }, (_, i) => tuple(i, 0)[2]));
+    expect(await read(position)).toMatchObject({ state: 'ready', hits: [], exhausted: true });
+    await f.insert(book, 0, count, count + 1);
+    expect(await read(position)).toEqual({ state: 'changed' });
+  } finally {
+    await f.close();
+  }
+});
 
 test('rank pagination observes one publication cut and rejects stale, absent, withdrawn or replaced streams', async () => {
   const f = await fixture();
