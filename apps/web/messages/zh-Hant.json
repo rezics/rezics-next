@@ -6516,7 +6516,7 @@
   "knowledge_collaboration_review": "檢查筆記本權限",
   "knowledge_collaboration_review_invite": "檢查邀請內容",
   "knowledge_collaboration_revoke": "移除直接授權",
-  "knowledge_collaboration_role": "筆記本角色",
+  "knowledge_collaboration_role": "筆記本中直接授予的角色",
   "knowledge_collaboration_saved": "已更新筆記本權限。",
   "knowledge_collaboration_saving": "正在更新筆記本權限…",
   "knowledge_collaboration_unavailable": "目前無法讀取協作者名單。請再試一次。",

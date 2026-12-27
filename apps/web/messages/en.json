@@ -6516,7 +6516,7 @@
   "knowledge_collaboration_review": "Review notebook access",
   "knowledge_collaboration_review_invite": "Review invitation",
   "knowledge_collaboration_revoke": "Remove direct access",
-  "knowledge_collaboration_role": "Notebook role",
+  "knowledge_collaboration_role": "Direct notebook role",
   "knowledge_collaboration_saved": "Notebook access updated.",
   "knowledge_collaboration_saving": "Updating notebook access…",
   "knowledge_collaboration_unavailable": "The collaborator list is unavailable. Try again.",
