@@ -1,93 +1,53 @@
 import { isDeepStrictEqual } from 'node:util';
-import { validateDiscoveryFilter, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
+import type { DiscoveryFilterDocument, FilterRelease } from '@rezics/filter';
+import { assetEnrollment, assetKind, assetTypes, grid, modelCodes, triangles } from './asset-enrollment.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 
-const types = ['rezics:CreativeAsset', 'rezics:AssetVersion'];
-const kind = 'rezics:assetKind';
-const triangles = 'rezics:triangleCount';
-const pixel = 'https://rezics.com/vocab/pixel';
-const grid = new Map([
-  ['rezics:spriteColumns', '1'],
-  ['rezics:spriteRows', '1'],
-  ['rezics:pixelWidth', pixel],
-  ['rezics:pixelHeight', pixel],
-]);
-
 export function hasAssetTypes(kinds: readonly string[]) {
-  return types.every((type) => kinds.includes(type));
+  return assetTypes.every((type) => kinds.includes(type));
 }
 
-function minimum(property: string, unit: string, gte: string): DiscoveryFilterDocument {
-  return { statement: { property, range: { type: 'quantity', unit, gte } } };
+export function assetPopulationPlan(registry: DiscoveryRegistry, release: FilterRelease) {
+  const kinds = registry.entries.filter((entry) => entry.owner === 'semantic').map((entry) => entry.kind);
+  return hasAssetTypes(kinds) ? assetEnrollment(release) : undefined;
 }
 
-/** One stable compiler closure. Its results are never returned to a visitor. */
-export function assetPopulationPlan(
-  registry: DiscoveryRegistry,
-  release: FilterRelease,
-): DiscoveryConsumerCaptureInput | undefined {
-  const kinds = new Set(registry.entries.filter((entry) => entry.owner === 'semantic').map((entry) => entry.kind));
-  const properties = [kind, triangles, ...grid.keys()];
-  if (!types.every((type) => kinds.has(type) && properties.every((id) => release.types[type]?.facets?.includes(id))))
-    return;
-  const filterDocument: DiscoveryFilterDocument = {
-    and: [
-      { type: { in: types } },
-      {
-        or: [
-          { and: [{ statement: { property: kind, in: ['model'] } }, minimum(triangles, '1', '0')] },
-          {
-            and: [
-              { statement: { property: kind, in: ['sprite'] } },
-              ...Array.from(grid, ([property, unit]) => minimum(property, unit, '1')),
-            ],
-          },
-        ],
-      },
-    ],
-  };
-  if (validateDiscoveryFilter(filterDocument, release, kinds).length) return;
-  return {
-    representation: 'discovery-v1',
-    comparator: 'mixed-public-v1',
-    filterDocument,
-    text: undefined,
-    sort: 'name',
-    size: 3,
-    pageSize: 1,
-  };
-}
-
-/** Only the two ordinary numeric refinements can request this registration. Keep the admitted AST intact. */
-function numericAssetFilter(filter: DiscoveryFilterDocument | undefined) {
+/** Only recognize the admitted flat conjunction. All values stay on the reader's own predicate. */
+function assetRefinement(filter: DiscoveryFilterDocument | undefined) {
   if (!filter || !('and' in filter)) return false;
-  const leaves = filter.and;
-  const selected = leaves.find((node) => 'type' in node)?.type.in;
-  if (!selected || selected.length !== types.length || !hasAssetTypes(selected)) return false;
-  const values = new Set<string>();
-  let assetKind: string | undefined;
-  for (const leaf of leaves) {
+  const selected = filter.and.find((node) => 'type' in node)?.type.in;
+  if (!selected || selected.length !== assetTypes.length || !hasAssetTypes(selected)) return false;
+  const seen = new Set<string>();
+  let kind: string | undefined;
+  for (const leaf of filter.and) {
     if ('type' in leaf) continue;
     if (!('statement' in leaf)) return false;
     const s = leaf.statement;
-    if (Object.keys(s).length !== 2) return false;
+    if (Object.keys(s).length !== 2 || seen.has(s.property)) return false;
+    seen.add(s.property);
     if ('in' in s) {
-      if (s.property !== kind || s.in.length !== 1) return false;
-      assetKind = s.in[0];
+      if (s.in.length !== 1) return false;
+      if (s.property === assetKind) kind = s.in[0];
+      else if (!modelCodes.includes(s.property)) return false;
     } else {
       if (s.range.type !== 'quantity') return false;
       if (s.property === triangles) {
         if (s.range.unit !== '1' || s.range.lte === undefined || s.range.gte !== undefined) return false;
       } else if (grid.get(s.property) !== s.range.unit || s.range.gte === undefined || s.range.gte !== s.range.lte)
         return false;
-      values.add(s.property);
     }
   }
-  if (leaves.length !== values.size + 2) return false;
-  return assetKind === 'model'
-    ? values.size === 1 && values.has(triangles)
-    : assetKind === 'sprite' && values.size === grid.size && !values.has(triangles);
+  if (filter.and.length !== seen.size + 1) return false;
+  if (kind === 'model' && seen.has(triangles)) {
+    if (seen.size === 2 || (seen.size === 4 && modelCodes.every((property) => seen.has(property)))) return seen;
+  } else if (
+    kind === 'sprite' &&
+    seen.size === grid.size + 1 &&
+    [...grid.keys()].every((property) => seen.has(property))
+  )
+    return seen;
+  return false;
 }
 
 export function assetCoveragePlan(
@@ -106,11 +66,13 @@ export function assetCoveragePlan(
     capture.size !== Math.min(200, 2 * capture.pageSize + 1) ||
     capture.after !== undefined ||
     capture.feedIntroductions !== undefined ||
-    (!enrollment && !numericAssetFilter(capture.filterDocument))
+    capture.populationCoverage !== undefined
   )
     return;
+  const required = enrollment ? [] : assetRefinement(capture.filterDocument);
+  if (!required) return;
   const plan = assetPopulationPlan(registry, release);
-  if (!plan) return;
+  if (!plan || ![...required].every((id) => plan.overflowProperties?.includes(id))) return;
   const canonical = compileDiscoveryCapture(plan, registry, release);
   if (enrollment && !isDeepStrictEqual(capture, canonical)) return;
   return canonical;

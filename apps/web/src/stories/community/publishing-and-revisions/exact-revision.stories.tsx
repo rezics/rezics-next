@@ -30,7 +30,9 @@ export const SelectedRevision: Story = {
     await pattern.SelectedRevision.play?.(context);
     const canvas = await openRevisionDetails(context.canvasElement);
     await expect(canvas.getByText(shortenIdentifier(selected.revisionId), { exact: true })).toBeVisible();
-    await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await expect(
+      canvas.getByText(m.discussion_provenance_details_subject_unavailable(), { selector: 'li' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
     const number = new Intl.NumberFormat(getLocale());
     const vote = selected.voteCitation!;
@@ -83,7 +85,9 @@ export const LongSourceReferences: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
     const details = await openRevisionDetails(canvasElement);
-    await expect(details.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await expect(
+      details.getByText(m.discussion_provenance_details_subject_unavailable(), { selector: 'li' }),
+    ).toBeVisible();
     await userEvent.click(details.getByText(m.discussion_provenance_details_heading()));
     await expect(details.getByText(shortenIdentifier(longSubjectId))).toBeVisible();
     await expect(details.getByText((text) => text.includes(shortenIdentifier(longQuestionId)))).toBeVisible();

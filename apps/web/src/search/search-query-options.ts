@@ -55,6 +55,8 @@ function readSearch({
 
 type SearchQueryKey = ReturnType<typeof searchApplication.queryKey>;
 
+type SearchPresentation = Pick<SearchRequestParams, 'standalone' | 'deferBookFacets' | 'bookFamilyRecovery' | 'panel'>;
+
 export function searchQueryOptions(
   locale: string,
   params: SearchLoaderDeps,
@@ -63,7 +65,7 @@ export function searchQueryOptions(
     | SearchQueryKey
     | readonly [...SearchQueryKey, 'page', string, boolean]
     | readonly [...SearchQueryKey, 'editor' | 'preview'] = searchApplication.queryKey(locale, params, reader),
-  presentation: Pick<SearchRequestParams, 'deferBookFacets' | 'bookFamilyRecovery' | 'panel'> = {},
+  presentation: SearchPresentation = {},
 ) {
   const scoped = searchRequiresCurrentReader(params);
   return queryOptions({
@@ -86,7 +88,7 @@ export async function readSearchResults(
   reader: string | undefined,
   client: QueryClient,
   querySignal: AbortSignal,
-  presentation: Pick<SearchRequestParams, 'deferBookFacets' | 'bookFamilyRecovery' | 'panel'> = {},
+  presentation: SearchPresentation = {},
 ) {
   const scoped = searchRequiresCurrentReader(params);
   const retired = new AbortController();

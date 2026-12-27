@@ -1273,6 +1273,12 @@ const mixedReconciliation = readFileSync(
   'utf8',
 );
 const assetCoverage = readFileSync(new URL('./public-filter-asset-coverage.sql-fragment', import.meta.url), 'utf8');
+// A full asset original has 8 properties and 10 common mixed keys. A self pin checks pending
+// once. The visitor checks both pins, the mixed parent inside the shared proof and the chosen
+// parent again at INSERT. Reserve all four vectors, including on misses and independent claims.
+const assetPendingKeys = 18;
+const assetProbeInputs = 32 + assetPendingKeys;
+const assetAttachmentInputs = 2 * 32 + 4 * assetPendingKeys;
 const assetAttachment = bindSqlOperands(assetCoverage, ['$1', '$2', '$3', '$12', '$13']);
 const mixedPendingOriginal = readFileSync(
   new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
@@ -4770,8 +4776,8 @@ export function createNativePublicFilterSourceBinding(
         if (assetEnrollment) {
           // A worker can only renew its own original. It never attaches a visitor's registration.
           if (request.assetRegistration !== registration.registration.id) throw new BindingError('binding_mismatch');
-          if (inputLimit - cost.inputKeys < 48) throw new BindingError('owner_unavailable');
-          const current = await db.query(`/* semantic.native-keyed:24:48 */\n${assetCoverage}`, [
+          if (inputLimit - cost.inputKeys < assetProbeInputs) throw new BindingError('owner_unavailable');
+          const current = await db.query(`/* semantic.native-keyed:24:${assetProbeInputs} */\n${assetCoverage}`, [
             consumer.physicalTarget,
             consumer.incarnation,
             resolved.definition.readDefinition,
@@ -4880,8 +4886,7 @@ export function createNativePublicFilterSourceBinding(
                 workParts,
               )
             : undefined;
-          // Reserve two keyed proofs, including the full 16-key pending set and the independent claim.
-          if (assets && inputLimit - cost.inputKeys < 96) throw new BindingError('owner_unavailable');
+          if (assets && inputLimit - cost.inputKeys < assetAttachmentInputs) throw new BindingError('owner_unavailable');
           const ordinaryOpening =
             snapshot === 'pit' &&
             !discoveryBook &&
@@ -4897,7 +4902,7 @@ export function createNativePublicFilterSourceBinding(
           // The two extra points are the local database identity and restore generation.
           const lineage = ordinaryOpening ? `,(${originalOpeningSql}) AS original_opening` : '';
           const footprint = assets
-            ? '48:96:2'
+            ? `48:${assetAttachmentInputs}:2`
             : independent
               ? ordinaryOpening
                 ? '23:32:2'
@@ -4915,7 +4920,7 @@ export function createNativePublicFilterSourceBinding(
                 : independent
                   ? mixed
                     ? assets
-                      ? 'semantic_attach_asset_request_pit_v1'
+                      ? 'semantic_attach_asset_request_pit_v2'
                       : ordinaryOpening
                         ? 'semantic_attach_mixed_opening_v1'
                         : 'semantic_attach_mixed_request_pit_v1'

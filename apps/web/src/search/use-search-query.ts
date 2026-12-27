@@ -85,7 +85,7 @@ export function useSearchQuery(
   const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(params, routeOwner, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
   const options = searchQueryOptions(locale, params, reader, queryKey, {
-    ...(routeOwner?.standalone && { deferBookFacets: true }),
+    ...(routeOwner?.standalone && { standalone: true, deferBookFacets: true }),
     ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
   });
   // Open the result page with a fresh read, including when Back restores its earlier address.
