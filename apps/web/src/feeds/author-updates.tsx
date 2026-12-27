@@ -62,19 +62,20 @@ function StopUpdates({ author, remove }: { author: string; remove: () => Promise
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" disabled={busy}>
+          <Button variant="outline" className="ui-control" disabled={busy}>
             {m.feeds_author_updates_stop()}
           </Button>
         }
       />
-      <DialogContent>
-        <DialogTitle className="wrap-anywhere">{m.feeds_author_updates_confirm({ author })}</DialogTitle>
+      <DialogContent showCloseButton={false}>
+        <DialogTitle className="leading-snug wrap-anywhere">{m.feeds_author_updates_confirm({ author })}</DialogTitle>
         <DialogDescription>{m.feeds_author_updates_effect()}</DialogDescription>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" className="ui-control" onClick={() => setOpen(false)}>
             {m.action_cancel()}
           </Button>
           <Button
+            className="ui-control"
             disabled={busy}
             onClick={async () => {
               if (await remove()) setOpen(false);
