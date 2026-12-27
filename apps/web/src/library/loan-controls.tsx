@@ -2,7 +2,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { CalendarDayField, calendarDayDate, calendarDayText, displayDay } from './calendar-day-field';
+import { shiftLoanDay } from './loan-days';
+import { loansFilterCopy } from './loans-filter-copy';
+import { ExtensionPlan } from './loan-plan';
+import { CalendarDayField, displayDay } from './calendar-day-field';
 import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchForCopy, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -24,10 +27,7 @@ import { loanVoidCopy } from './loans-void-copy';
 // The picker includes its minimum. Only an undated loan may use the start day itself.
 function firstExtensionDay(loan: Loan) {
   if (!loan.dueOn) return loan.startedOn;
-  const day = calendarDayDate(loan.dueOn);
-  if (!day || loan.dueOn === '9999-12-31') return;
-  day.setDate(day.getDate() + 1);
-  return calendarDayText(day);
+  return shiftLoanDay(loan.dueOn, 1);
 }
 
 /** Mounted only for one selected copy/loan, never once per supplied row. */
@@ -46,6 +46,8 @@ export function LoanControls({
   onSaved,
   onInvalidHolding,
   exactRefresh,
+  cutoff,
+  restart,
   editorScopeId,
 }: {
   inspectedCopy?: CopyItem;
@@ -61,6 +63,8 @@ export function LoanControls({
   savedReceipt?: LoanSaved | undefined;
   onSaved?: (item: LoanItem, result: LoanSaved) => void;
   onCreated?: ((open: true) => void) | undefined;
+  cutoff?: string | undefined;
+  restart?: boolean;
   exactRefresh?: { label: string; receiptHelp: string };
   editorScopeId?: string | undefined;
 }) {
@@ -225,7 +229,7 @@ export function LoanControls({
           disabled={disabled}
           onClick={(event) => !disabled && machine.current() && onRefresh(event.currentTarget)}
         >
-          {exactRefresh?.label ?? m.library_loans_refresh()}
+          {restart ? loansFilterCopy(getLocale()).restart : (exactRefresh?.label ?? m.library_loans_refresh())}
         </Button>
       </div>
     );
@@ -301,7 +305,7 @@ export function LoanControls({
                 onRefresh(event.currentTarget, 'holding')
               }
             >
-              {exactRefresh?.label ?? m.library_loans_refresh()}
+              {restart ? loansFilterCopy(getLocale()).restart : (exactRefresh?.label ?? m.library_loans_refresh())}
             </Button>
           ) : null}
         </div>
@@ -464,6 +468,7 @@ export function LoanControls({
                   id={`${id}-due`}
                   label={m.library_loans_optional_due()}
                   value={dueOn}
+                  focusOn={today ?? undefined}
                   min={startedOn}
                   disabled={!canEdit}
                   onChange={(value) => machine.current() && setDueOn(value)}
@@ -477,6 +482,7 @@ export function LoanControls({
               id={`${id}-day`}
               label={operation === 'extend' ? m.library_loans_due_new() : m.library_loans_returned()}
               value={day}
+              focusOn={today ?? undefined}
               min={operation === 'extend' ? extensionMin : loan.startedOn}
               max={operation === 'return' ? (today ?? undefined) : undefined}
               required
@@ -484,6 +490,18 @@ export function LoanControls({
               onChange={(value) => machine.current() && setDay(value)}
             />
           ) : null}
+          {operation === 'extend' && loan && today && extensionMin && (
+            <ExtensionPlan
+              locale={getLocale()}
+              today={today}
+              saved={loan.dueOn ?? loan.startedOn}
+              min={extensionMin}
+              cutoff={cutoff}
+              day={day}
+              disabled={!canEdit}
+              onChange={(value) => machine.current() && setDay(value)}
+            />
+          )}
           {state.phase === 'pending' ? <p role="status">{m.library_loans_pending()}</p> : null}
           {state.phase === 'uncertain' ? (
             <div role="alert" className="space-y-2">

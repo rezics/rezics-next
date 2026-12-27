@@ -13,7 +13,7 @@ export type LoanWriteResult = LoanSaved | LoanWriteFailure;
 export type LoansPageData = LoansFilters & {
   signedIn: boolean;
   requestedCursor: string | null;
-  inventoryState?: 'forbidden' | 'unavailable';
+  inventoryState?: 'forbidden' | 'unavailable' | 'expired';
   boundary: LoanPage['boundary'] | null;
   items: LoanPage['items'];
   next: string | null;
@@ -152,12 +152,22 @@ export async function loadLoansPage(
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (result.status === 401 || result.status === 403)
       return { signedIn: true, ...provenance, inventoryState: 'forbidden', boundary: null, items: [], next: null };
+    if (
+      cursor &&
+      isRecord(body) &&
+      ((result.status === 400 && body.code === 'invalid_cursor') ||
+        (result.status === 409 && body.code === 'stale_cursor'))
+    )
+      return { signedIn: true, ...provenance, inventoryState: 'expired', boundary: null, items: [], next: null };
     if (result.status === 400 || result.status === 409)
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (result.error || !result.data)
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (
       result.data.filter !== filter ||
+      result.data.boundary?.calendar !== 'gregorian' ||
+      result.data.boundary.zone !== 'UTC' ||
+      !loanCalendarDay(result.data.boundary.today) ||
       (selected && result.data.nextCursor !== null) ||
       result.data.items.some(({ loan, copy }) => {
         if (loan.viewer?.state !== 'owner' || copy?.id !== loan.copyId) return true;
