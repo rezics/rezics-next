@@ -32,7 +32,7 @@ import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { pathManagerHref } from '../../../paths/address';
-import { zonePageTitle } from '../../../zones/zone-title';
+import { zoneHeadline, zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
@@ -497,6 +497,7 @@ export function ZoneConfigurationEditor({
     else
       session.edit({ ...draft, mounts: checked ? [...draft.mounts, id] : draft.mounts.filter((item) => item !== id) });
   }
+  const savedTitle = simple && savedPage ? zoneHeadline(savedPage.document, locale)?.text : undefined;
   const guest = savedPage && href ? state.guestChecks.get(savedPage.id) : undefined;
   const unavailable = state.preview?.kind === 'failure' && [401, 403, 404].includes(state.preview.status);
   const canLink = !!href && !unavailable && !state.conflict && state.preview?.kind !== 'changed';
@@ -1632,7 +1633,13 @@ export function ZoneConfigurationEditor({
                     onCheck={() => {
                       if (!currentDraft()) return;
                       if (state.checkingGuide) session.stopGuideCheck();
-                      else void session.checkGuide();
+                      else {
+                        void session.checkGuide();
+                        requestAnimationFrame(() => {
+                          if (currentDraft())
+                            editor.current?.querySelector('#zone-preview-heading')?.scrollIntoView({ block: 'start' });
+                        });
+                      }
                     }}
                     onSelect={(index) => {
                       if (!currentDraft()) return;
@@ -1653,7 +1660,9 @@ export function ZoneConfigurationEditor({
                         title={m.zone_editor_open()}
                         aria-describedby="zone-reader-note zone-reader-new-tab"
                       >
-                        <bdi lang={route ? undefined : name?.lang}>{zonePageTitle(saved.zone, route, locale)}</bdi>
+                        <bdi lang={route ? undefined : name?.lang}>
+                          {zonePageTitle(saved.zone, route, locale, savedTitle)}
+                        </bdi>
                         <ExternalLink aria-hidden className="ms-2 size-4 shrink-0" />
                       </a>
                     </h3>
@@ -1700,7 +1709,7 @@ export function ZoneConfigurationEditor({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     className={actionButtonClass}
-                    variant={state.preview?.kind === 'ready' ? 'outline' : 'default'}
+                    variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
                     disabled={disabled || dirty || !href}
                     onClick={(event) => {
                       if (!current()) return;
