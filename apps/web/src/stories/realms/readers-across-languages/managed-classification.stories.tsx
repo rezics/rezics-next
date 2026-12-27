@@ -68,6 +68,7 @@ export const Directory: Story = {};
 const publicDirectory = { admitted: ['realm_discussion_directory'] };
 const combined = { filters: comparingEditions + ',' + featured, subjectId: linkedModel.id };
 export const Guest: Story = { parameters: publicDirectory, render: render(combined, 'current', null) };
+export const MissingStarter: Story = { parameters: publicDirectory, render: render(combined, 'missing-starter', null) };
 export const GuestClosed: Story = { parameters: { admitted: [] }, render: render(combined, 'current', null) };
 export const PublicForMember: Story = {
   parameters: publicDirectory,

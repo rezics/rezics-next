@@ -331,7 +331,15 @@ async function readClassificationWindow(
         revision: assignment.classification_revision,
         openingRevisionId: opening.revisionId,
       };
-    } else discussions.push(item);
+    } else {
+      discussions.push({
+        ...item,
+        authorId: opening.authorId,
+        ...(opening.publishedByDelegate ? { publishedByDelegate: true } : {}),
+        publishedAt: assignment.first_publication_at,
+        question: assignment.question,
+      });
+    }
   }
   if (query.threadId && !thread && !discussions.length) throw new ContentNotFoundError();
   await labels.verify();
@@ -451,7 +459,15 @@ export async function readPublicDiscussionClassifications(
         : [];
     }),
     subjects: subjects.filter((subject) => retained.has(subject.id)),
-    discussions: discussions.map(({ id, title, choices }) => ({ id, title, choices })),
+    discussions: discussions.map(({ id, title, choices, authorId, publishedByDelegate, publishedAt, question }) => ({
+      id,
+      title,
+      choices,
+      authorId,
+      ...(publishedByDelegate ? { publishedByDelegate } : {}),
+      publishedAt,
+      question,
+    })),
     nextCursor,
   };
 }

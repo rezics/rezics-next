@@ -76,6 +76,8 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       classification: { policyRevision: 1, choices: [general.id, child.id] },
     });
     const { thread: original } = await w.checked('GET', privateDirectory + '?threadId=' + thread.id, undefined, 200);
+    expect(original).not.toHaveProperty('authorId');
+    expect(original).not.toHaveProperty('publishedAt');
     const choices = [general.id, child.id, approved];
     await w.checked(
       'PUT',
@@ -104,7 +106,18 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       'subjects',
       'supportsAnswerStatus',
     ]);
-    expect(page.discussions).toEqual([{ id: thread.id, title: 'Translation question', choices }]);
+    const listing = {
+      id: thread.id,
+      title: 'Translation question',
+      choices,
+      question: false,
+      authorId: w.owner.accountId,
+      publishedAt: thread.publishedAt,
+    };
+    expect(page.discussions).toEqual([listing]);
+    expect((await w.checked('GET', privateDirectory, undefined, 200)).discussions).toEqual([
+      { ...listing, boardId: original.boardId },
+    ]);
     expect(JSON.stringify(page)).not.toMatch(
       /managerOnly|restrictedWith|boardId|canManage|canClassify|approvable|policyRevision/,
     );
@@ -161,7 +174,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       },
     ]);
     expect(redacted.subjects).toEqual([]);
-    expect(redacted.discussions).toEqual([{ id: thread.id, title: 'Translation question', choices: [general.id] }]);
+    expect(redacted.discussions).toEqual([{ ...listing, choices: [general.id] }]);
     expect((await guest(labels)).labels).toEqual([
       { choiceId: general.id, fieldName: 'Section', source: 'assignment', name: 'Questions' },
     ]);

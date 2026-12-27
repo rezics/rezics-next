@@ -1,6 +1,18 @@
 import * as v from 'valibot';
 
 export const id = v.pipe(v.string(), v.uuid());
+export const discussionOpening = {
+  authorId: id,
+  publishedByDelegate: v.exactOptional(v.literal(true)),
+  publishedAt: v.nullable(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.check((value) => Number.isFinite(Date.parse(value))),
+    ),
+  ),
+  question: v.boolean(),
+};
 const name = v.pipe(v.string(), v.minLength(1), v.maxLength(80));
 export const revision = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2147483647));
 const option = v.strictObject({

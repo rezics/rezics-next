@@ -89,7 +89,7 @@ export function Byline({
   author: BylineAuthor | undefined;
   /** Other admitted authors in this window, for distinguishing duplicate display names. */
   peers?: PageAuthors;
-  createdAt: string;
+  createdAt: string | null;
   revisedAt?: string | null | undefined;
   publishedByDelegate?: boolean | undefined;
   now: string;
@@ -110,7 +110,8 @@ export function Byline({
   const deleted = author?.state === 'deleted';
   const person = showAuthor ? bylineIdentity(author, peers) : undefined;
   const profile = person?.handle ? accountHref(locale, person.handle) : null;
-  const edited = showTime && revisedAt && Date.parse(revisedAt) > Date.parse(createdAt) ? revisedAt : undefined;
+  const edited =
+    showTime && createdAt && revisedAt && Date.parse(revisedAt) > Date.parse(createdAt) ? revisedAt : undefined;
   const portrait = (size: 'default' | 'sm' | 'lg') => <BylinePortrait author={author} size={size} />;
 
   return (
@@ -200,6 +201,7 @@ export function Byline({
           <span>{m.home_card_automated({}, options)}</span>
         )}
         {showTime &&
+          createdAt &&
           (historical ? (
             <time className="text-xs" dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
               {timeText(createdAt, now, locale)}

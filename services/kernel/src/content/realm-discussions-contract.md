@@ -92,10 +92,18 @@ Responses carry `private, no-store`.
   grant-only browsing or an account change requires restarting from the selected filters.
 
 The [reader](classification-reader.ts) checks the public Realm and the actual reader's
-authority, Board, published opening and Subject visibility. It returns public labels only.
+authority, Board, published opening and Subject visibility. It returns only visible labels.
 The read-only contracts omit Board IDs, repair slots, restriction rules, manager decisions
 and watch state. `realm_thread_tags` still gates the private directory, management operations
 and classification watches. Authoring retains its separate `discussionForm` checks.
+
+Both classification lists take the starter Account and any delegate attribution from the
+disclosed opening. The [same source read](classification-source.sql) supplies the Thread's
+question flag and first publication time. An old draft can be published today. Leave a
+missing time blank. Neither list measures reply counts or recent activity. Web requests
+[public identities](../../../../apps/web/src/community/realm-community/discussion-starters.ts)
+once for up to twelve distinct starters with the same visitor credentials. A missing profile
+leaves the discussion readable. Direct classification and label reads skip this lookup.
 
 For a managed page, at most eight fields and 64 options require at most 65 distinct Subject
 observations including an explicit Subject filter. A guest reuses one observation. A signed-in

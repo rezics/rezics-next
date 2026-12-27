@@ -15,6 +15,7 @@ import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
+import { discussionStarters } from './discussion-starters';
 import { linkedTypeLabels } from './linked-subject-type-labels';
 import {
   directoryRequest,
@@ -74,13 +75,20 @@ export const readPublicDiscussionClassifications = createServerFn({ method: 'GET
   .validator((input: unknown) => v.parse(directoryRequest, input))
   .handler(async ({ data }) => {
     const { realmId, subject, locale, ...query } = data;
-    return publicRead<Ready<PublicDiscussionClassificationsPage>>({ subject, locale }, async (client, fetch) => {
-      const result = await client.realms({ realmId }).publicDiscussionClassifications.get({ query, fetch });
-      if (result.status !== 200 || result.error)
-        return failed(result, !!(query.filters || query.emptyFieldId || query.answerStatus));
-      if (!matchesPublicDirectory(result.data, realmId, query)) return { kind: 'unavailable' };
-      return { kind: 'ready', page: result.data };
-    });
+    const signal = getRequest().signal;
+    const result = await publicRead<Ready<PublicDiscussionClassificationsPage> & { client: KernelClient }>(
+      { subject, locale },
+      async (client, fetch) => {
+        const result = await client.realms({ realmId }).publicDiscussionClassifications.get({ query, fetch });
+        if (result.status !== 200 || result.error)
+          return failed(result, !!(query.filters || query.emptyFieldId || query.answerStatus));
+        if (!matchesPublicDirectory(result.data, realmId, query)) return { kind: 'unavailable' };
+        return { kind: 'ready', page: result.data, client };
+      },
+    );
+    if (result.kind !== 'ready') return result;
+    const starters = await discussionStarters(result.client, result.page.discussions, signal);
+    return { kind: 'ready' as const, page: result.page, ...starters };
   });
 
 export const readPublicDiscussionSubjects = createServerFn({ method: 'GET' })
