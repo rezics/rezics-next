@@ -672,6 +672,8 @@ function NewThreadEditor({
                         ? (title, focusTitle) => (
                             <RelatedDiscussions
                               placeId={placeId}
+                              returnTo={origin.returnTo}
+                              visibility={board.visibility}
                               title={title}
                               subjectIds={discussionTargets}
                               focusTitle={focusTitle}

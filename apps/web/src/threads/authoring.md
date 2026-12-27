@@ -43,12 +43,22 @@ Explain beside the choice that the writer must press Save private draft to reque
 Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
 Polls and account draft saving remain mutually exclusive.
 
-An author can check for related discussions before publishing an ordinary discussion or question. This
-explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
-openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
-readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
-draft in place. The author can also open this place's full discussion search with no draft terms, even if
-the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
+Before sending, [search for an earlier answer](new-thread-related.tsx). Edit the phrase suggested
+from the title or enter a shorter phrase. Only submitting the search sends that phrase in a private
+request. It never sends the body or changes the opening. From a Realm selection such as **Bugs**
+and a linked model, the search covers openings and replies across that selection. It starts from
+the beginning and keeps the original filters and order. A linked Subject directory uses its explicit
+Subject. A standard Board visit keeps its discussion filters. Starting on a Subject page searches
+the chosen publication place. A result there can belong to another Subject.
+
+Continue through sparse windows. A failed or incomplete read cannot establish that the question
+is new. Open a result in a new tab to inspect the exact Post with the original list return. The
+editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
+Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
+
+An unfiltered public Board also offers a local comparison of the title and selected Subjects. This
+separate check sends only the place ID and compares up to twenty active public openings and five pins
+on the device. Up to four suggestions can appear. The sample cannot rule out duplicates.
 
 A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
 appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)

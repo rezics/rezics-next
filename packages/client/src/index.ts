@@ -89,6 +89,8 @@ export {
   type FavoriteStates,
 } from './content-favorites.ts';
 type PublicDiscussionDirectory = Routes['realms'][':realmId'];
+export type ManagedDiscussionSearchInput = PublicDiscussionDirectory['discussionSearch']['post']['body'];
+export type SelectionSearchPage = PublicDiscussionDirectory['discussionSearch']['post']['response'][200];
 export type PublicDiscussionClassificationsQuery =
   PublicDiscussionDirectory['publicDiscussionClassifications']['get']['query'];
 export type PublicDiscussionClassificationsPage =

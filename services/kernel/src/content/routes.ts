@@ -44,6 +44,8 @@ import {
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
 import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
+import { searchManagedDiscussions } from './managed-search.ts';
+import { ManagedDiscussionSearch, SelectionSearchResponse } from './selection-search-schema.ts';
 import { classifyDiscussion, setDiscussionFields } from './classification-commands.ts';
 import {
   readDiscussionClassifications,
@@ -597,6 +599,16 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
     // before schema validation, authorization, receipts or command effects.
     if (oversized.delete(request)) throw new ProblemError('content_too_large');
   };
+  const selectionSearch = {
+    params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+    body: strictContentSchema(ManagedDiscussionSearch),
+    response: {
+      ...directoryFailures(),
+      200: strictContentSchema(SelectionSearchResponse),
+      400: problemSchema('invalid_request', 'invalid_cursor'),
+      413: problemSchema('content_too_large'),
+    },
+  };
   // This is an internal route+ID point lookup, never disclosure or authorization.
   // The read/command port checks the full current chain before returning any bytes.
   async function containingThread(postId: string, context: ReadContext): Promise<string> {
@@ -751,6 +763,56 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         return contentOperation(() =>
           admission.run('normal', job, () =>
             readPublicDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .post(
+      '/v1/realms/:realmId/publicDiscussionSearch',
+      {
+        ...selectionSearch,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_search',
+          'x-read-only': true,
+          description: 'Search readable replies in the selected public directory. Continue even after an empty window.',
+        },
+      },
+      async ({ params: { realmId }, body, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            searchManagedDiscussions(dependencies, realmId, { actor, deadline: job.deadline }, body, true),
+          ),
+        );
+      },
+    )
+    .post(
+      '/v1/realms/:realmId/discussionSearch',
+      {
+        ...selectionSearch,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        detail: {
+          operationId: 'realm.discussion_search',
+          description: 'Search readable replies in the selected Realm. Include titles and openings for discovery.',
+          'x-read-only': true,
+          'x-exposure': 'gate:realm_discussion_classification',
+          'x-action': READ_CLASSIFICATIONS_ACTION,
+          'x-required-actions': [READ_CLASSIFICATIONS_ACTION, 'realm:read'],
+          'x-private-response': true,
+          'x-authority-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, body, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            searchManagedDiscussions(dependencies, realmId, { actor, deadline: job.deadline }, body, false),
           ),
         );
       },

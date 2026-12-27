@@ -323,7 +323,7 @@ test('private Realm controls require the exact operation, its full scope set and
   await grant(account, `gate:${discussion}`);
   const oneGrant = await markers(
     ['realm:read', readDiscussion, readBooks],
-    ['realm.discussion_subjects', 'realm.discussion_classifications'],
+    ['realm.discussion_subjects', 'realm.discussion_classifications', 'realm.discussion_search'],
   );
   expect(oneGrant).toContain(discussion);
   expect(oneGrant).not.toContain(books);

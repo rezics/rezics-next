@@ -1,5 +1,5 @@
 import type { ReadingPageResponse } from '@rezics/client';
-import { checkDocument, documentTextOutsideSpoilers } from '@rezics/document';
+import { checkDocument, documentTextOutsideSpoilers, visibleTextExcerpt } from '@rezics/document';
 import { isPublicationScopeId } from './publication-scope';
 
 type ReplyMatch = { postId: string; revisionId: string; excerpt: string };
@@ -11,22 +11,7 @@ export function validReplyCursor(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 4096 && /^[!-~]+$/u.test(value);
 }
 
-export function normalizeReplyText(text: string) {
-  return text.normalize('NFKC').replace(/\s+/gu, ' ').trim();
-}
-
-function excerpt(run: string, query: string) {
-  const visible = normalizeReplyText(run);
-  const folded = visible.toLowerCase();
-  const start = folded.indexOf(query);
-  if (start < 0) return;
-  // Keep the visible case unless lowercasing expanded a character and moved the match.
-  const source = folded.length === visible.length ? visible : folded;
-  const left = Math.max(0, start - 28);
-  const right = Math.min(source.length, start + query.length + 28);
-  const text = source.slice(left, right).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '');
-  return (left ? '…' : '') + text + (right < source.length ? '…' : '');
-}
+export { normalizeReplyText } from '@rezics/document';
 
 function readable(visibility: string) {
   return visibility === 'published' || visibility === 'protected';
@@ -76,7 +61,7 @@ export function projectReplySearch(
     if (post.boardId !== thread.boardId || !isPublicationScopeId(post.revisionId) || !checkDocument(post.body))
       return { state: 'unavailable' };
     for (const run of documentTextOutsideSpoilers(post.body)) {
-      const text = excerpt(run, input.query);
+      const text = visibleTextExcerpt(run, input.query);
       if (!text) continue;
       matches.push({ postId: post.id, revisionId: post.revisionId, excerpt: text });
       break;
