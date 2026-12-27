@@ -27,7 +27,7 @@ or run a competitor’s application.
   illustrates the diagnostic problem when a group, individual checks and an active filter
   all affect output. One discussion cannot establish how often this happens.
   Here the range sets the input. Search and sorting change only the view. Checked
-  occurrences determine membership and the outline determines order.
+  occurrences determine membership and the outline supplies the default order.
 - [novelWriter’s build guide](https://novelwriter.io/docs/user_interface/manuscript.html)
   describes saved builds, preview navigation, counts taken after formatting and an item
   tree with explicit overrides. I inspected
@@ -67,8 +67,8 @@ An editor wants the same two language editions regenerated with stable paginatio
 illustrations and back matter. This writer must inspect both selections again, check
 the opening’s language separately and supply media outside the text file. A saved
 build with explicit per-document rules and a layout preview is the stronger choice.
-Demand for recurring editions would justify revisiting saved selections
-bound to occurrence and revision, with a review of every change before reuse.
+For another private pass, a [saved selection](outlineproof.md) can now suggest
+the same occurrences, subject to review of the current pins and order.
 
 For a private print run, [compare the physical pages](pageproof.md) using the same selection.
 

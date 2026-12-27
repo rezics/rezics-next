@@ -128,9 +128,9 @@ Only placed chapters are included. The export never saves an editor buffer, chan
    and start again. Word estimates include the opening and selected text, including note and media
    markers. They exclude the file header, section titles and source notes.
 4. Uncheck individual occurrences or clear the chapters and select at least one. Search and sort do
-   not affect inclusion. **Preview .txt** shows the checked chapters in reading order, with the opening,
-   original numbers and enclosing parts. **Change selection** keeps the review. **File settings**
-   restarts preparation and clears chapter choices.
+   not affect inclusion. **Preview .txt** defaults to reading order with the opening, original
+   numbers and enclosing parts. [Selection & order](#reuse-a-selection) can give just this copy a different order.
+   **Change selection** keeps the review. **File settings** restarts preparation and clears chapter choices.
 5. Choose **Download .txt** and check the browser’s downloads. The UTF-8 file ends with the outline revision
    and a source note for each section. Spoilers are visible. Formatting, link destinations, Subject references
    and media files are omitted. Mentions become `@` and media positions are marked. Keep the file private.
@@ -139,6 +139,37 @@ A withheld chapter, discussion source, missing language or unsupported chapter b
 until explicitly excluded or corrected. An unavailable part, invalid range or unusable opening stops
 preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
 a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
+
+### Reuse a selection
+
+In **Selection & order**, read the checked chapters in output order. The opening always comes first.
+**Save selection** requests a private JSON file. Rename it locally to distinguish an editor’s copy
+from a publisher’s. It contains the Book and outline identifiers, opening version and digest, and
+only the selected placements in sequence, with their numbers, headings, languages, document and
+version identifiers and digests. Keep it separate from the manuscript you send. It contains no
+prose, byline, account details or credentials.
+
+After closing, choose a fresh scope and language that cover the chapters **where they are now**.
+For example, read the whole Book if a new interlude pushed the last chapter outside the old range.
+Choose **Selection & order → Open selection**. The [comparison](manuscript-selection-file.ts)
+uses the current Book and reviewed placements. It never fetches file identifiers. Check the current
+words against your intentions even if nothing looks changed. Anyone can edit a file.
+
+- A matching occurrence must still use the same document and language. An old number or title
+  cannot select a replacement. New chapters stay out. Missing or blocked rows cannot be checked.
+- Inspect old numbers and headings beside the current ones. A changed version or digest starts
+  unchecked. Read the new text and check it explicitly to include it. Review a changed opening too.
+  **Use selection** replaces your checks with just the indicated matches. **Cancel** keeps your choices.
+- **Move to…** takes an output position across all pages. Moving a chapter, or restoring a sequence
+  that differs from the current outline order, drops part headings and keeps the chapter numbers.
+  Additional checks append. **Use outline order** restores the current hierarchy. Selecting or clearing
+  all starts over. **Change selection** returns to the three previews. Check the final words and order.
+
+The [file comparison](../../../../docs/research/product-visits/outlineproof.md) accepts a single UTF-8
+JSON file up to 4 MiB and 8,192 unique chapters. It rejects duplicate positions or occurrences.
+Indexing the prepared scope and comparing a file take linear work and memory in rows and file size.
+The list shows six chapters per page. Each move walks at most the selected sequence. Saving and
+applying verify the current Book and both heads again. These actions never edit the Book.
 
 ### Read an EPUB proof
 
@@ -209,7 +240,7 @@ mounts the full print document only on an authorized print request. The browser 
 all pages together. A proof stops above 512 selected rows including opening and parts, 2 MiB of
 compiled text or 24,000 line break characters including the source notes. A small file of short
 lines can still produce many pages. Narrow the range or use the text file. No separate manuscript
-read, stored selection, publishing grant or print service is involved.
+read, server selection, publishing grant or print service is involved.
 
 [Mounted examples](../stories/content/studio/studio-manuscript-export.stories.tsx) cover a private Book,
 a missing pin, interruption, 521 chapters, a multi-page proof and an order change before delivery.
