@@ -66,6 +66,10 @@ export default function ShelfWalk({
     const active = () => !controller.signal.aborted && isCurrent('copy.list');
     const data = { location: visit.location, kind: 'physical', status: 'owned', cursor: visit.cursor };
     const address = copiesAddress(data, locale);
+    if (address.issue) {
+      setState('failed');
+      return;
+    }
     void readCopiesCurrent({ data, signal: controller.signal })
       .then((value) => {
         if (!active()) return;
@@ -171,6 +175,7 @@ export default function ShelfWalk({
               <p role="alert">
                 {state === 'forbidden' ? m.library_copy_inventory_forbidden() : m.library_scan_unavailable()}
               </p>
+              {sheet && <p className="text-sm">{m.library_walk_discard()}</p>}
               {state === 'failed' && (
                 <Button className="ui-control" onClick={() => read(visit, visit.review, true)}>
                   {m.subject_view_retry()}
@@ -192,7 +197,7 @@ export default function ShelfWalk({
                 else marks.set(id, mark);
                 setSheet({ ...sheet, marks });
               }}
-              reviewPage={() => read(visit, !visit.review, true)}
+              reviewPage={() => read(sheet.restarted ? { location: visit.location } : visit, !visit.review, true)}
               advance={() => sheet.next && read({ location: visit.location, cursor: sheet.next })}
               reset={reset}
             />
