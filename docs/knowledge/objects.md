@@ -220,3 +220,37 @@ Definitions owns reusable vocabulary and schema validation. Content owns authore
 Library Collections continue to organize their contracted subjects and occurrences; a notebook is not a disguised
 Collection with new membership semantics. Zones may present published documents through their existing composition
 contracts after that source is admitted. They do not become the content or permission owner.
+
+## Copy a saved passage to a child page
+
+In an owned notebook, save the draft first. Select text in ordinary top-level paragraphs
+or headings, or put the caret inside the desired section. **Copy to new page** reviews
+the selected range or the innermost heading through its subheadings, ending before the
+next heading of equal or higher rank. Check the block numbers, contents, title and
+parent. Whole sections can include lists, tasks, quotes, rules and code. A spoiler,
+link, special presentation, table, footnote, mention or embed in scope stops the copy.
+Choose a smaller passage. [Why the survey and schedule stay separate](../research/product-visits/extractpage.md)
+
+The [private editor](../../apps/web/src/knowledge/private-page.tsx) requires current personal
+read, create and revise admission. Review and submission each read the same source revision
+and digest afresh. The [copy](../../apps/web/src/knowledge/extract-page.ts) gets new block
+IDs, the reviewed language and licence and the notebook Subject alone. No references,
+other pages, grants or publication travel. The create command checks parent, structure
+and [unshared audience](access.md#first-save-in-an-unshared-notebook) under the notebook
+lock. A concurrent edit after the last read cannot change the reviewed bytes. The source
+head is not locked by creation. A missing reply keeps one exact request in visit memory.
+A changed source stops reuse. Check the notebook before starting over.
+
+Open the new document by its receipt or separately add an **About** reference to the
+original draft. The [review](../../apps/web/src/knowledge/extract-page-panel.tsx) checks
+both pages again. The reference uses the first source block, the title as visible label
+and the new document ID as live target. Saving still requires the ordinary expected head.
+The new page survives dismissal or a rejected source save. In the original preview, follow
+the marker to **Read in this notebook**. A matching private inspection offers **Open
+current note**. The public link is a different reading and requires publication.
+
+The second identical heading or a heading past the first outline window defeats title
+lookup. Compute the interval across one bounded revision (2 MiB) in linear time.
+Validate and render only the requested copy. Each read addresses one document. Each
+create checks one placement path and adds one revision. Reference review adds two exact
+reads and checks at most 64 source references. No sibling, descendant or title scan.
