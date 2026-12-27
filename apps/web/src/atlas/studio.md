@@ -91,6 +91,33 @@ to reuse its command key. After a conflict, open the current version separately 
 save the edits as a new atlas. Unsaved changes live only in this visit. Switching accounts
 clears the editor. [Publication contract](../../../../services/kernel/src/atlas/README.md)
 
+## Check a scene before publication
+
+**Preview** opens the working definition in the reader. The drawings use the editor’s own
+access. **Simulate no access to this Post** omits this Post’s drawings across sheets for the
+rest of this preview, including on Back. Clear the checkbox to resume ordinary reads. Other
+Posts keep their own checks. A real failed read retains its retry action. This rehearsal
+cannot predict account, attachment or Subject permissions.
+
+Open **Author review** to see which titles the current timeline lists and the first rule
+keeping each other event out. It follows the reader’s date, branch, limit and manual reveals.
+At a selected marker, the initial filter joins only the [same place](reader.md#follow-one-place).
+Clear the filter to search all draft events, including notes, and page through the results.
+An entry can be on the timeline even when its map, layer or marker is unavailable.
+The release includes authored text and keys regardless of these display choices.
+
+**Preview from here** starts another dated scene with reveals cleared. The original edit
+stays selected behind the dialog. **Back to editing** resumes it. **Edit** on a review row
+instead selects that exact event and focuses its title. No review action publishes, shares,
+records a visit or changes the draft. [Comparison and limits](../../../../docs/research/product-visits/worlddesk.md)
+
+The first failure was an event reachable through a second Post after the author assumed that
+withholding the plan hid its timeline entry. The ordinary reader still reads only the active
+drawing. Simulation skips that read. Review reuses the timeline decision and location identity
+across the [bounded definition](../../../../docs/atlas.md#location-and-time). Filtering visits at
+most 256 events and checks at most 200 bindings per event. Sorting costs O(n log n) for n
+matching events. Only eight rows render together. No background map or audience lookup is needed.
+
 ## Acceptance
 
 Author two linked floors from separate Post revisions on a phone and with a keyboard. Preview
@@ -106,3 +133,8 @@ In **Edit**, find the last ferry under **Sheets and events**, change its title, 
 save and continue, then change the title again and save for review. Compare with version 3,
 publish the selection, share the scene, then withdraw.
 In **Missing map and conflict**, try replacing the drawing or saving the edits as a new atlas.
+
+In **Transfer preview**, hide access to the station Post. Find the transfer in Timeline.
+In Author review, preview the earlier signal on the city map. Check the tram namesake stays
+out of this place’s history. Edit the hidden call, rename it and preview again. Check the
+unchanged transfer at the same time. Dismiss and confirm the call is still selected.

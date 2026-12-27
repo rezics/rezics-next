@@ -65,6 +65,18 @@ appears first. Anyone with access to the release can inspect its text.
    Either choice leaves publication unchanged. Save before closing the tab. Find your
    latest saved work under **My atlases**, or return to **Realm atlases** for Realm work.
 
+## Check what a reader can find
+
+In **Preview**, choose **Simulate no access to this Post**. The map disappears.
+Open **Timeline** to see which event titles still appear. Other maps use your own
+access. Clear the checkbox to try the map again.
+
+Open **Author review** to see events left out of the timeline and why. At a marker,
+the list includes other maps where you linked the same place. Clear **Only events at
+this place** to search the whole draft. **Preview from here** tries another starting
+point. **Back to editing** takes you to your original edit. Choose **Edit** beside
+an event to correct that one instead.
+
 ## Review and publish
 
 Open **Publication and versions** on the saved atlas. Expand a change to compare the selected
