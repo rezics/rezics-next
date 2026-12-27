@@ -106,18 +106,76 @@ then move the discussion while preserving the Thread, replies and watch history.
 authorized changes can alter the classification. A filtered watch must distinguish a new
 publication from an edit or move. It must respect subsequent loss of eligibility.
 
+## Find a reply in a reading club
+
+1. Give two editions the same title. On the first edition, link five discussions in one
+   Realm. Put the sole matching phrase in a nested reply beyond the first reply page of
+   the fifth discussion. Include an older saved draft published after the other openings.
+2. Start at the edition, the Realm list, a filtered list and the composer. Follow the
+   [reply search](../../../apps/web/src/threads/navigation.md#search-replies-across-discussions)
+   through empty windows. Find the same Post and its exact version. Use a current title
+   as a separate example. Renaming a Thread must never promise a historical title.
+3. Return to the original row, filters and order without changing a draft or losing its
+   selected choices. Check newest and oldest by publication. A direct link to one edition
+   is no reason for the other to match. A designated community can qualify separately.
+4. Add a visible reply to an older question. For the reader who can see it, check recent
+   activity, open the first unread contribution and resume reading. Merely visiting the
+   list cannot acknowledge it. For a reader denied that reply, compare the earlier order,
+   unread indication, preview, reply status and search. Hide a parent and check the
+   surviving readable replies again.
+5. Repeat in a protected club as a permitted reader. Remove the grant while a page is
+   open. The next operation, an old cursor, a saved link and an Inbox return must all
+   respect the change. A manager visiting the public route cannot see the private directory.
+
 ## Check a selected answer
 
-In the configured Realm, accept a reply on an ordinary discussion and on a question.
-Compare unfiltered rows and [both answer filters](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
-through public and private reads. Require `hasAcceptedAnswer: true` only while the exact
-selected revision is public and readable by the visitor. Edit the reply, deny one reader
-access to it, then restrict the selected revision while leaving the newer text public.
-The marker and filter must agree for each reader. **Questions only** stays independent.
+Use one book in two Realms. Leave the first without fields and enable answers for questions.
+Enable answers for all discussions in the second. Leave Global off. Withhold an answer
+from one reader and follow [the same filters](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
+through public and private reads.
 
-Omit the marker elsewhere and when proof is absent. A discussion with many suggestions
-and one without replies can both lack the marker. Check that neither case triggers a
-reply scan, a reply count or a claim of silence.
+| Change | Expected observation |
+| --- | --- |
+| Publish a question and an ordinary discussion in each place | Only eligible discussions offer acceptance. Questions only narrows a list independently. Readers can look for unanswered openings even where acceptance is off. |
+| Add a reply to one previously silent discussion | A reader who can see it can distinguish suggestions without an answer from no visible replies. A paused proof of absence requires continuation. |
+| Select an answer in each Realm, then edit one reply | Each marker leads to the exact version selected in that Realm. A newer revision cannot silently replace it. |
+| Restrict the selected version while keeping the latest public | The marker, filter and current Inbox destination agree for that reader. A lack of proof never establishes silence. |
+| Clear one selection or narrow eligibility | The other Realm keeps its answer. A stale command cannot replace a later selection. |
+| Start a [Wiki proposal](../../products/knowledge/wiki.md#follow-up-on-a-helpful-reply) from a public answer | Follow the cited version, check independent evidence, then change the answer. The proposal remains pending with its original reference. A private reply cannot become a public citation through this path. |
+
+## Resolve two reports without merging them
+
+Start with two reports about the same model release. Delegate **Classify discussions**
+to a participant. Give one report a reserved choice and a manager approval. The delegate
+can change an ordinary section while preserving both. Test a restricted combination by
+changing its other field. Reject an attempt to change it, including after role loss or
+an uncertain response. Verify that the delegate cannot change the field definition.
+
+A manager marks one report as a [duplicate](../../../services/kernel/src/content/discussion-links.md).
+Retry the command and follow the link in both directions. Keep the original Post addresses,
+reply histories, citations, subscriptions and votes. Reject cycles and chained originals.
+Remove the link, recreate it and try the first removal again. Only the original occurrence
+can be removed by that command. Repeat with a related pair and verify symmetry.
+
+Accept a workaround on the first report. Designate one optional direct field with local,
+manager-only choices as status. Mark the report fixed and withdraw its duplicate link.
+Undo each decision independently. A separate reply lock stays in effect. Compare two
+watchers with different [notification preferences](../../products/community/notifications.md).
+Replacing or clearing a decision retires the previous alert. Removing and restoring the
+status designation cannot revive a pending notice.
+
+## Reopen a private selection
+
+Save questions linking an edition with no visible replies. Include another view for
+questions with a reply but no accepted answer. Subscribe to one and keep the other for
+manual return. Confirm a new match only under its exact filters, then test two overlapping
+subscriptions and a publication watch. One opening can qualify once. A later reply can
+disqualify the first filter. Reopening the view evaluates the current selection.
+
+Change the saved definition. Require a fresh subscription. Opening the original shared
+filter as another reader exposes neither a subscription nor the private name. Repeat
+after losing Realm access. The private owner can still stop delivery. No read, save or
+subscription silently creates a Follow or rewrites an account preference.
 
 ## Finish a sparse read
 
