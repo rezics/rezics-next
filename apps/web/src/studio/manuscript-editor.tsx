@@ -1150,7 +1150,7 @@ function Editor({
                   />
                 </p>
               ) : null}
-              {activeDocument && !opening && !previewing && snapshot === 'ready' ? (
+              {activeDocument && !opening && snapshot === 'ready' ? (
                 <ChapterReturn key={saved.documentId} visit={visit} state={state} locale={locale} />
               ) : null}
               {currentDocument && !placementDirty && visit.canCopyVersion() ? (

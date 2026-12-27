@@ -43,6 +43,7 @@ export function ChapterReturn({ state, visit, locale }: Props) {
           </p>
           <Button
             ref={undo}
+            aria-label={m.editor_undo({}, { locale }) + ' · ' + copy.entry}
             className="ui-control"
             variant="outline"
             type="button"
@@ -256,21 +257,42 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
 }
 
 function Difference({ edit, locale }: { edit: ParagraphEdit; locale: Locale }) {
-  const { offset, suffix } = changeRange(edit.before, edit.after);
+  const range = changeRange(edit.before, edit.after);
+  const words = new Intl.Segmenter(locale, { granularity: 'word' });
+  function passage(text: string) {
+    if (range.offset + range.suffix === text.length)
+      return (
+        <p dir="auto" className="text-base leading-6 whitespace-pre-wrap">
+          {text}
+        </p>
+      );
+    const parts = words.segment(text);
+    const start = parts.containing(range.offset);
+    const end = parts.containing(text.length - range.suffix - 1);
+    const left = start?.isWordLike ? start.index : range.offset;
+    const right = end?.isWordLike ? end.index + end.segment.length : text.length - range.suffix;
+    return (
+      <p dir="auto" className="text-base leading-6 whitespace-pre-wrap">
+        {text.slice(0, left)}
+        <mark className="bg-muted font-bold text-foreground underline decoration-2 underline-offset-4">
+          {text.slice(left, right)}
+        </mark>
+        {text.slice(right)}
+      </p>
+    );
+  }
   return (
-    <div aria-live="polite" className="studio-comparison max-h-[40dvh] overflow-auto border-y py-3" tabIndex={0}>
+    <div
+      aria-live="polite"
+      className="grid max-h-[42dvh] gap-3 overflow-auto border-y py-3 sm:grid-cols-2 sm:gap-6"
+      tabIndex={0}
+    >
       {[edit.before, edit.after].map((text, index) => (
         <div key={index} className="min-w-0 space-y-1">
           <h3 className="font-medium text-muted-foreground">
             {index ? returnCopy[locale].returned : m.studio_revision_current({}, { locale })} [{edit.index + 1}]
           </h3>
-          <p dir="auto" className="text-base leading-relaxed whitespace-pre-wrap">
-            {text.slice(0, offset)}
-            <mark className="bg-muted font-bold text-foreground underline decoration-2 underline-offset-4">
-              {text.slice(offset, text.length - suffix)}
-            </mark>
-            {text.slice(text.length - suffix)}
-          </p>
+          {passage(text)}
         </div>
       ))}
     </div>
