@@ -235,7 +235,7 @@ describe('replay after the author erases the thread', () => {
     const operationId = operation.name.slice('operations/'.length);
     const source = await requestedEvent(partitionOf(routeOf(threadId)!), operationId);
     const tx = await fixture.pool.connect();
-    let workflowId: string;
+    let workflowId: string | null;
     try {
       await tx.query('BEGIN');
       await readPartition(tx, partitionOf(routeOf(threadId)!));

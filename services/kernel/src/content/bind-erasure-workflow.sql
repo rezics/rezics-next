@@ -15,10 +15,16 @@ SET native_workflow_id = input.native_workflow_id,
     source_event_index = input.source_event_index
 FROM input
 WHERE stored.route = input.route AND stored.operation_id = input.operation_id
-  AND stored.thread_id = input.thread_id AND stored.author_account_id = input.author_account_id
+  AND stored.thread_id = input.thread_id
+  -- The exact indexed event can still acknowledge a closed delivery after
+  -- party minimization. A missing author can never authorize a new enqueue.
+  AND (stored.author_account_id = input.author_account_id OR
+    (stored.author_account_id IS NULL AND stored.terminal_proof IS NOT NULL))
+  AND (stored.terminal_proof IS NULL OR
+    content.operation_terminal(stored.native_workflow_id,stored.terminal_proof,false))
   AND (stored.native_workflow_id IS NULL OR
     ROW(stored.native_workflow_id, stored.source_epoch, stored.source_partition,
         stored.source_position, stored.source_event_index) =
     ROW(input.native_workflow_id, input.source_epoch, input.source_partition,
         input.source_position, input.source_event_index))
-RETURNING stored.native_workflow_id;
+RETURNING stored.native_workflow_id, stored.terminal_proof IS NOT NULL AS retired;

@@ -134,6 +134,7 @@ test('operation identity is routed and records no duplicate native job state', a
       ...operation,
       actor_authn_epoch: '7',
       native_workflow_id: null,
+      terminal_proof: null,
       source_epoch: null,
       source_partition: null,
       source_position: null,
@@ -155,6 +156,7 @@ test('operation identity is routed and records no duplicate native job state', a
       [
         ...Object.keys(operation),
         'native_workflow_id',
+        'terminal_proof',
         'source_epoch',
         'source_partition',
         'source_position',
@@ -272,6 +274,11 @@ test('operation identity is routed and records no duplicate native job state', a
       source_position: '123',
       source_event_index: 2,
     });
+    await rejected(
+      client,
+      "UPDATE content.operation SET terminal_proof='{}'::jsonb WHERE route=$1 AND operation_id=$2",
+      [route, operation.operation_id],
+    );
     await rejected(client, bind, [
       route,
       operation.operation_id,

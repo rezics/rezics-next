@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import readOperation from './account-erasure-operation.sql';
 import projectAppeal from './project-appeal.sql';
 import { partyPartition, partyRoute } from './party-locator.ts';
 import { noteAccountErasureFound, recordAccountErasureStatementExpiry } from './account-erasure-progress.ts';
@@ -144,21 +145,9 @@ export async function eraseAccountModerationItem(
       );
       return row?.kept ? 'kept' : 'done';
     }
-    const {
-      rows: [operation],
-    } = await client.query<{ native_workflow_id: string | null }>(
-      'SELECT native_workflow_id FROM content.operation WHERE route=$1 AND operation_id=$2 FOR UPDATE',
-      [key.owner_route, key.owner_id],
-    );
+    const operation = await readOperation.run(client, { route: key.owner_route, operation_id: key.owner_id });
     if (!operation) return 'done';
-    if (!operation.native_workflow_id) return 'pending';
-    const {
-      rows: [workflow],
-    } = await client.query<{ status: string }>('SELECT status FROM dbos.workflow_status WHERE workflow_uuid=$1', [
-      operation.native_workflow_id,
-    ]);
-    if (!workflow || !['SUCCESS', 'ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'].includes(workflow.status))
-      return 'pending';
+    if (!operation.terminal) return 'pending';
     await client.query(
       `UPDATE content.operation SET
        initiator_account_id=CASE WHEN initiator_account_id=$3 THEN NULL ELSE initiator_account_id END,

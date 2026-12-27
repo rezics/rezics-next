@@ -9,7 +9,13 @@ import {
   WORKFLOW_RETENTION_WORKFLOW,
 } from '../contract/bounds.ts';
 import { WORK_APPLICATION } from '../contract/vocabulary.ts';
-import type { WorkApplicationPorts, WorkPool, WorkQueueOptions, WorkSdkClient } from '../contract/index.ts';
+import type {
+  RetentionSelectorPort,
+  WorkApplicationPorts,
+  WorkPool,
+  WorkQueueOptions,
+  WorkSdkClient,
+} from '../contract/index.ts';
 import {
   assertRetentionDays,
   clampRetentionBatch,
@@ -18,14 +24,11 @@ import {
   retentionSelectionBinds,
 } from '../core/index.ts';
 
-type Selector = (
-  input: Readonly<{
-    applicationName: string;
-    statuses: readonly ['SUCCESS', 'ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'];
-    completedBefore: number;
-    limit: number;
-  }>,
-) => Promise<readonly string[]>;
+// Matches the complete native workflow ID constrained by Content's operation_check4.
+// The owner still proves the source and current terminal state under locks.
+const authorErasure = /^fx:(?:[0-9]+:){4}content_author_erase_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+type Selector = ReturnType<RetentionSelectorPort['create']>;
 
 type Deleter = (ids: readonly string[], descendants: false) => Promise<void>;
 
@@ -38,7 +41,16 @@ export function createRetention(ports: Pick<WorkApplicationPorts, 'sdkRuntime' |
     deleter: Deleter = (ids, descendants) => ports.sdkRuntime.deleteWorkflows(ids, descendants),
   ): Promise<number> {
     assertRetentionDays(retentionDays);
-    const ids = clampRetentionBatch(await select(retentionSelectionBinds(now, retentionDays, applicationName)));
+    const selection = retentionSelectionBinds(now, retentionDays, applicationName);
+    const selected = clampRetentionBatch(await select(selection));
+    const operations = selected.filter((id) => authorErasure.test(id));
+    let ids = selected;
+    if (operations.length) {
+      if (!select.preserveOperations) throw new TypeError('Retention requires operation terminal evidence');
+      const ready = new Set(await select.preserveOperations(operations, applicationName, selection.completedBefore));
+      const guarded = new Set(operations);
+      ids = selected.filter((id) => !guarded.has(id) || ready.has(id));
+    }
     if (ids.length > 0) await deleter(ids, false);
     return ids.length;
   }

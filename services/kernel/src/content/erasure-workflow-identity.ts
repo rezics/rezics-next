@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { Value } from 'typebox/value';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import bind from './bind-erasure-workflow.sql';
@@ -7,7 +8,8 @@ import { OPERATION_EVENTS } from './operation-events.ts';
 import { contentWorkSource, contentWorkWorkflowId } from './work-contract.ts';
 
 /**
- * Internal trusted projection primitive; returns the deterministic native workflow ID.
+ * Returns the deterministic native workflow ID to enqueue, or null when a
+ * terminal receipt already covers this exact requested event.
  * The caller owns this transaction client (Pick<PoolClient, 'query'>, the existing
  * command/storage client shape) and has independently anchored its partition.
  * It must possess the validated actual requested-event Envelope, not caller JSON
@@ -26,7 +28,7 @@ export async function bindAuthorErasureWorkflow(
   operationId: string,
   envelope: Envelope,
   eventIndex: number,
-): Promise<string> {
+): Promise<string | null> {
   const route = routeOf(operationId);
   if (
     route === null ||
@@ -69,8 +71,8 @@ export async function bindAuthorErasureWorkflow(
   // freshness query, preserving exactly one statement even on a fresh connection.
   const { rows } = await client.query<(typeof bind)['~reylo']['element']>(
     bind.sql,
-    bind.params.map((name) => parameters[name as keyof typeof parameters]),
+    nativeQueryValues(bind, parameters),
   );
   if (rows.length !== 1) throw new Error('Operation is missing, has a different scope or is already bound elsewhere');
-  return workflowId;
+  return rows[0]!.retired ? null : workflowId;
 }

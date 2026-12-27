@@ -694,6 +694,7 @@ test('content initiation, enqueue and committed page completion all consume orig
   const workflowId = await withConnection(db.pool, (tx) =>
     bindAuthorErasureWorkflow(tx, operationId, envelope!, eventIndex),
   );
+  if (!workflowId) throw new Error('Fresh operation already retired');
   const enqueueInput = { ...input, operationId, actor };
   await workflows.enqueue(enqueueInput, context());
   await workflows.enqueue(enqueueInput, context());

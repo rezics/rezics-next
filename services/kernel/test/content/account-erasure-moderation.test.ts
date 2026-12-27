@@ -17,6 +17,8 @@ import type { Effect } from '../../src/events/effects.ts';
 import { projectBatch, readBatch, type Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
+import { runWorkflowRetentionBatch } from '../../src/work/retention.ts';
+import { createWorkflowRetentionSelector } from '../../src/work/retention-selector.ts';
 import { cookies, nativeFixture, password } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { createPersonas, type Persona } from '../support/personas.ts';
@@ -241,15 +243,67 @@ async function operation(
   )!;
   const index = source.events.findIndex((event) => (event.data as { operationId?: string }).operationId === id);
   const connection = await db.pool.connect();
-  let workflow: string;
+  let workflow: string | null;
   try {
     workflow = await bindAuthorErasureWorkflow(connection, id, source, index);
   } finally {
     connection.release();
   }
-  await work.enqueue({ workflowName: 'content.authorErasure', workflowID: workflow!, queueName: 'governance' }, {});
-  if (terminal) await work.cancelWorkflow(workflow!);
-  return { id, workflow: workflow! };
+  if (!workflow) throw new Error('Fresh operation already retired');
+  await work.enqueue({ workflowName: 'content.authorErase', workflowID: workflow, queueName: 'governance' }, {});
+  if (terminal) await work.cancelWorkflow(workflow);
+  return { id, workflow, source, index };
+}
+
+// Interrupt between writer retirement and execution deletion. Retry must use
+// the same closure. A stale selector must not retire the neighbouring live ID.
+async function retainOperation(terminal: Awaited<ReturnType<typeof operation>>, pending: string) {
+  const now = new Date();
+  await db.admin.query(
+    `UPDATE dbos.workflow_status SET completed_at=$2::bigint,created_at=$2::bigint-1
+     WHERE workflow_uuid=$1 AND status='CANCELLED'`,
+    [terminal.workflow, now.getTime() - 31 * DAY],
+  );
+  const native = createWorkflowRetentionSelector(db.pool);
+  const select = Object.assign(async () => [terminal.workflow, pending], {
+    preserveOperations: native.preserveOperations!,
+  });
+  const read = async () =>
+    (
+      await db.admin.query(
+        `SELECT terminal_proof, content.operation_terminal(native_workflow_id,
+       jsonb_set(terminal_proof,'{domain}',to_jsonb($3::uuid)),false) AS foreign_domain
+     FROM content.operation WHERE route=$1 AND operation_id=$2`,
+        [routeOf(terminal.id), terminal.id, randomUUID()],
+      )
+    ).rows[0];
+  await expect(
+    runWorkflowRetentionBatch(
+      30,
+      {
+        async deleteWorkflows(ids) {
+          expect(ids).toEqual([terminal.workflow]);
+          throw new Error('Deletion interrupted');
+        },
+      },
+      now,
+      select,
+    ),
+  ).rejects.toThrow('Deletion interrupted');
+  const stored = await read();
+  expect(stored).toMatchObject({ terminal_proof: { status: 'CANCELLED' }, foreign_domain: false });
+  expect((await work.getWorkflow(terminal.workflow))?.status).toBe('CANCELLED');
+  await expect(
+    db.admin.query(
+      `UPDATE content.operation SET terminal_proof=jsonb_set(terminal_proof,'{status}','"SUCCESS"')
+     WHERE route=$1 AND operation_id=$2`,
+      [routeOf(terminal.id), terminal.id],
+    ),
+  ).rejects.toThrow('original terminal writer proof');
+  expect(await runWorkflowRetentionBatch(30, work, now, select)).toBe(1);
+  expect(await work.getWorkflow(terminal.workflow)).toBeUndefined();
+  expect(await read()).toEqual(stored);
+  expect(await bindAuthorErasureWorkflow(db.pool, terminal.id, terminal.source, terminal.index)).toBeNull();
 }
 
 async function operatedTerminal(operator: Persona, target: { id: string; firstPost: { id: string } }, author: Persona) {
@@ -335,6 +389,7 @@ test('account erasure removes the account from its moderation decisions and term
   await grant(moderator, people.delegated.accountId, ['account:read']);
   const requestedOperation = await operation(people.delegated, recent.target, people.orgOwner);
   const originalOperatorOperation = await operatedTerminal(moderator, recent.target, people.orgOwner);
+  await retainOperation(authorOperation, pending.workflow);
   const erasedAt = await remove(moderator);
   const firstPage = await eraseAccountModerationPage({ pool: db.pool }, moderator.accountId, { erasedAt, after: null });
   const due = new Date(new Date(recent.decision.decided_at).getTime() + 183 * DAY);
@@ -414,6 +469,12 @@ test('account erasure removes the account from its moderation decisions and term
       )
     ).rows[0],
   ).toEqual({ author_account_id: null, initiator_account_id: people.operator.accountId });
+  // A late delivery still needs this exact source after the author's ID is gone.
+  const { id, source, index } = authorOperation;
+  await expect(
+    bindAuthorErasureWorkflow(db.pool, id, { ...source, position: source.position + 1n }, index),
+  ).rejects.toThrow();
+  expect(await bindAuthorErasureWorkflow(db.pool, id, source, index)).toBeNull();
   expect(await locators()).toEqual([]);
   await project();
   expect(await locators()).toEqual([]);

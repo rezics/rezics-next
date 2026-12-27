@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import {
+  WORKFLOW_RETENTION_OPERATION_GROUP_SIZE,
   WORKFLOW_RETENTION_PAYLOAD_FAMILIES,
   WORKFLOW_RETENTION_SELECTOR_INDEX,
   WORKFLOW_RETENTION_SELECT_TAG,
@@ -20,6 +21,7 @@ import type { WorkflowRetentionSelector } from './retention.ts';
 import countOwnedFences from './retention-fence-count.sql';
 import countOwnedPayload from './retention-payload-count.sql';
 import selectTerminal from './retention-select.sql';
+import preserve from './retention-operation.sql';
 
 export { WORKFLOW_RETENTION_SELECTOR_INDEX, WORKFLOW_RETENTION_SELECT_TAG, WORKFLOW_RETENTION_WRITER_FENCE_TABLE };
 export { WORKFLOW_RETENTION_PAYLOAD_FAMILIES };
@@ -32,7 +34,7 @@ export type WorkflowRetentionOwnedSnapshot = Readonly<{
 
 /** Indexed terminal selection against the installed dbos.workflow_status table. */
 export function createWorkflowRetentionSelector(pool: Pick<Pool, 'query'>): WorkflowRetentionSelector {
-  return async (input) => {
+  const select: WorkflowRetentionSelector = async (input) => {
     const rows = await selectTerminal.run(pool, {
       application_name: input.applicationName,
       completed_before: input.completedBefore,
@@ -40,6 +42,22 @@ export function createWorkflowRetentionSelector(pool: Pick<Pool, 'query'>): Work
     });
     return rows.map((row) => row.workflow_uuid);
   };
+  // Ordinary selection is read-only. Only a deletion attempt closes writers,
+  // in fixed groups that can be replayed independently of the SDK delete.
+  select.preserveOperations = async (ids, applicationName, completedBefore) => {
+    const ready: string[] = [];
+    const groupSize = WORKFLOW_RETENTION_OPERATION_GROUP_SIZE;
+    for (let start = 0; start < ids.length; start += groupSize) {
+      const rows = await preserve.run(pool, {
+        ids: ids.slice(start, start + groupSize),
+        application_name: applicationName,
+        completed_before: completedBefore,
+      });
+      for (const row of rows) if (row.id) ready.push(row.id);
+    }
+    return ready;
+  };
+  return select;
 }
 
 export function retentionSelectorBinds(input: WorkflowRetentionSelection): {

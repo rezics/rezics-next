@@ -1,6 +1,7 @@
 import { DBOS, type WorkflowStatusString } from '@dbos-inc/dbos-sdk';
 import { ConfigError } from '../commerce/config.ts';
 import { WORK_APPLICATION } from './client.ts';
+import type { RetentionSelectorPort } from './contract/index.ts';
 import type { WorkModule } from './registry.ts';
 import {
   DEFAULT_WORKFLOW_RETENTION_DAYS,
@@ -15,14 +16,7 @@ import {
   WORKFLOW_RETENTION_START_STEP,
   WORKFLOW_RETENTION_WORKFLOW,
 } from './contract/bounds.ts';
-import {
-  assertRetentionDays,
-  clampRetentionBatch,
-  freezeWorkflowRetentionStart,
-  parseWorkflowRetentionDays,
-  retentionSelectionBinds,
-  type WorkflowRetentionSelection,
-} from './core/index.ts';
+import { freezeWorkflowRetentionStart, parseWorkflowRetentionDays } from './core/index.ts';
 import { ensureNativeWorkApplication } from './adapters/index.ts';
 
 export {
@@ -109,7 +103,7 @@ export const TERMINAL_WORKFLOW_STATUSES = TERMINAL satisfies readonly WorkflowSt
 type Environment = Readonly<Record<string, string | undefined>>;
 export type WorkflowRetentionConfig = Readonly<{ retentionDays: number }>;
 export type WorkflowRetentionSdk = Pick<typeof DBOS, 'deleteWorkflows'>;
-export type WorkflowRetentionSelector = (input: WorkflowRetentionSelection) => Promise<readonly string[]>;
+export type WorkflowRetentionSelector = ReturnType<RetentionSelectorPort['create']>;
 type RetentionBatchStep = (batch: () => Promise<number>) => Promise<number>;
 
 export function readWorkflowRetentionConfig(env: Environment): WorkflowRetentionConfig {
@@ -128,11 +122,14 @@ export async function runWorkflowRetentionBatch(
   select?: WorkflowRetentionSelector,
   applicationName = WORK_APPLICATION,
 ): Promise<number> {
-  assertRetentionDays(retentionDays);
   if (!select) throw new TypeError('Workflow retention requires the indexed selector');
-  const ids = clampRetentionBatch(await select(retentionSelectionBinds(now, retentionDays, applicationName)));
-  if (ids.length > 0) await sdk.deleteWorkflows([...ids], false);
-  return ids.length;
+  return ensureNativeWorkApplication().runRetentionBatch(
+    retentionDays,
+    now,
+    select,
+    applicationName,
+    (ids, descendants) => sdk.deleteWorkflows([...ids], descendants),
+  );
 }
 
 export async function runWorkflowRetentionSweep(

@@ -59,7 +59,19 @@ statement schedules its purge the same way using the earliest remaining expiry. 
 workflow's place while keeping the work durable. Repeated handoffs retain the first scheduled time for the
 same workflow ID. Each purge checks the owner clock again before clearing statements.
 
-The retention inventory is:
+For a bound author erasure, the [party check](account-erasure-operation.sql) and the operation guard both
+require the exact native terminal status or the original [Work retention receipt](../work/docs/retention.md#author-erasure-before-deletion).
+The receipt records only the terminal status, SDK restore domain, permanent closure UUID and closing time on
+the original operation. Status retains the distinction between success, error, cancellation and exhausted
+recovery. A terminal decision permits party minimization. It makes no claim about successful post removal.
+The exact source relay can acknowledge that delivery again without enqueueing a retired ID. Public reads
+still require current Access and the SDK result. This receipt cannot recover expired progress, output or errors.
+
+An unbound operation or a missing execution without a receipt stays pending. The same applies to an unmatched
+closure or restore domain. A previously lost outcome cannot be inferred from writer retirement alone.
+The account participant still checks its committed erasure obligation and active owner partition on every pass.
+
+The retention inventory follows.
 
 | Store | Erasure disposition | Retained data and purpose | Trigger |
 | --- | --- | --- | --- |
@@ -70,7 +82,7 @@ The retention inventory is:
 | `content.report` | Clear reporter identity, evidence text and the rule reference. Keep the report and its decision. | No account attribution, evidence text or rule reference is retained. | Reporter-locator page. |
 | `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
 | `content.account_erasure_statement` | Delete the expiry key after the statement purge. | Only the decision id, owner route and exact expiry are held to schedule that purge; the row is deleted at expiry. | Retained statement disposition, including late fenced effects. |
-| `content.operation` | Clear every party field naming the account after its workflow is terminal. | No account party attribution remains. | Party-locator page. |
+| `content.operation` | Clear every party field naming the account after its workflow is terminal. | The bound identity and any terminal receipt survive without the erased party. | Party-locator page. |
 | `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
 
 One content acknowledgement covers authored items, uploads, reactions, reports and moderation records. `none` means
