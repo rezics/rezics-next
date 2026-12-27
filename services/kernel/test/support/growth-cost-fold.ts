@@ -55,6 +55,7 @@ export type CostFoldedCapture = Readonly<{
   readonly responseBytes: readonly number[];
   readonly statementErrors: readonly (string | null)[];
   readonly statementErrorMessages: readonly (string | null)[];
+  readonly checkoutAttempts?: number;
   readonly statementBackends?: readonly (number | undefined)[];
   readonly foregroundOccurrences: readonly FoldedOccurrenceSummary[];
   readonly backgroundStatements: readonly string[];
@@ -94,6 +95,7 @@ export type FoldedCaptureInput = Readonly<{
   readonly backgroundStatements: readonly FoldedStatementInput[];
   readonly backgroundControls?: Readonly<{ statements: number; requestBytes: number; responseBytes: number }>;
   readonly includeBackends: boolean;
+  readonly checkoutAttempts?: number;
 }>;
 
 type MutableRelationCost = {
@@ -357,6 +359,7 @@ export class GrowthCostFolder {
       statementErrors: input.statements.map(({ errorCode }) => errorCode),
       statementErrorMessages: input.statements.map(({ errorMessage }) => errorMessage),
       ...(input.includeBackends ? { statementBackends: input.statements.map(({ backend }) => backend) } : {}),
+      ...(input.checkoutAttempts === undefined ? {} : { checkoutAttempts: input.checkoutAttempts }),
       foregroundOccurrences: foregroundSummaries,
       backgroundStatements,
       backgroundRequestBytes: input.backgroundStatements.map(({ requestBytes }) => requestBytes),
