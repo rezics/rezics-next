@@ -46,18 +46,37 @@ export function formatBibliography(rows: readonly Row[], locale: Locale, origin:
   if (!rows.length) return;
   const entries: string[] = [];
   let shortened = false;
-  const unique = new Map<string, { source: Source; positions: number[] }>();
+  const unique = new Map<string, { source: Source; positions: number[]; number: number }>();
+  const markers: { source: Source; location: string; text: string }[] = [];
+  const references: string[] = [];
+  let referencesShortened = false;
   for (const [index, { id, revision, source, review, location }] of rows.entries()) {
     if (!source || review || source.id !== id || source.revision !== revision) return;
     const entry = formatCitation(source, location, locale, origin);
     if (!entry) return;
     shortened ||= entry.shortened;
     entries.push((numbered ? index + 1 + '. ' : '') + entry.text);
-    const existing = unique.get(id);
-    if (existing) existing.positions.push(index + 1);
-    else unique.set(id, { source, positions: [index + 1] });
+    // Number the complete checked list before choosing the passages for a particular sentence.
+    let item = unique.get(id);
+    if (!item) {
+      const reference = formatCitation(source, '', locale, origin);
+      if (!reference) return;
+      item = { source, positions: [], number: unique.size + 1 };
+      unique.set(id, item);
+      referencesShortened ||= reference.shortened;
+      const evidence = new URL(source.sourcesHref, origin).href;
+      references.push(`[${item.number}] ${reference.text}\n${m.subject_sources({}, { locale })} · ${evidence}`);
+    }
+    item.positions.push(index + 1);
+    const pinpoint = line(location);
+    markers.push({ source, location: pinpoint, text: pinpoint ? `[${item.number}, ${pinpoint}]` : `[${item.number}]` });
   }
-  return { text: entries.join('\n\n'), shortened, sources: [...unique.values()] };
+  return {
+    text: entries.join('\n\n'),
+    shortened,
+    sources: [...unique.values()],
+    inline: { markers, text: references.join('\n\n'), shortened: referencesShortened },
+  };
 }
 
 export type BibliographySources = NonNullable<ReturnType<typeof formatBibliography>>['sources'];

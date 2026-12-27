@@ -31,7 +31,8 @@ evidence for each credit. Check any missing details yourself.
 2. Choose **Add citation** or press Enter in the location field. Choose **Cite again**
    to add another location in the same source. A list holds up to 12 citations.
 3. Choose **Edit** to correct the location, or **Change source** to replace an
-   edition. Check whether the location still applies and save. The arrows move
+   edition. Edit or clear the old location, or choose **Use the same location**
+   after checking the new copy. Save your changes. The arrows move
    a citation by one position. You can undo the last removal.
 
 ## Export or return later
@@ -46,6 +47,25 @@ Choose **Plain text** and optionally turn on **Number the entries**. Review your
 locations before sharing. Copy the bibliography, select the preview for manual
 copying or download `bibliography.txt`. The links open current catalogue entries.
 The text records the revisions you saw.
+
+### Cite passages in a document
+
+1. Choose **In text**. Select the passages for one sentence. Check the edition
+   before copying, especially when two books have the same title.
+2. Choose **Copy citation** and paste it into your sentence. For example, pages
+   10 and 45 of the same edition give `[1, p. 10] [1, p. 45]`. A recording might
+   give `[2, 01:43]`. **Clear selection** starts another sentence.
+3. Open **Matching bibliography**. Copy or download the list for the end of your
+   document. It includes every source once, even if you selected only one passage.
+   Follow **Sources** in the text to check the current evidence for an entry.
+
+Numbers follow each source’s first appearance in your list. A second edition
+gets its own number. **Number the entries** in **Plain text** numbers individual
+citations instead. Keep each citation with its matching list.
+
+After editing or reordering, check and export again. Replace pasted text in your
+document, since the numbers may have changed. The project keeps your locations.
+The selection for a sentence lasts only for the current preview.
 
 ### Take sources to a citation manager
 
