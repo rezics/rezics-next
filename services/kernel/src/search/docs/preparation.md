@@ -129,13 +129,22 @@ interval and shares the existing bounded maintenance turn. Pending foreign Accou
 a claim advances the Account revision and can invalidate a baseline. An empty queue, elapsed
 budget or the end of population restores ordinary scheduling. Later claims require full receiver proof.
 
-On the active allocation with both asset types, maintenance also enrolls one independent
-[numeric asset population](../asset-population.ts) under the same turn and retry limits.
-It needs all six released facets and the serving owner capabilities. Its consumer generation
-isolates this work from Home, Books and type-only lists. Name-ordered model triangle ceilings
-and exact four-field sprite grids without text can [look up](../../semantic/public-filter-asset-coverage.sql-fragment)
-the fixed registration and their own registration. Only a settled original with the full
-mixed coverage proof can lend its change history. Each reader opens its own PIT with the
+On the active allocation with both semantic asset types, maintenance enrolls one
+[asset population](../asset-enrollment.ts) under the existing turn and retry limits.
+Model triangle ceilings and exact four-field sprite grids need their own released
+measurements on both types. When both string facets exist, the worker also covers
+`schema:encodingFormat` and `rezics:licenseName` as dependencies. It stores no code
+values and keeps the same numeric candidate predicate. The full registration has
+18 coverage keys. [Enrollment](../../semantic/public-filter-coverage-baseline.md#preparation-cost)
+reserves 70 inputs per home before the eight-input group probe. A change to either
+code can now delay even a numeric reader until the original is current again.
+
+Only fresh name-ordered openings without text can [request](../asset-population.ts)
+this generation. A model ceiling may include one exact format and one exact declared
+licence together. All conditions must hold on the same public Subject. The v2 generation
+keeps earlier numeric registrations separate. The [two pinned lookups](../../semantic/public-filter-asset-coverage.sql-fragment)
+check the worker and the reader's own registration. Only a settled original with full
+mixed coverage can lend its change history. Each reader opens its own PIT with the
 original predicate and disclosure checks. Without a usable proof the ordinary preparation
 and retry path remains available. The worker has no role in activation or facet preparation.
 

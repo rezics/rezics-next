@@ -352,6 +352,19 @@ export const ContinuedResults: Story = {
   },
 };
 
+async function lastTypePage(canvasElement: HTMLElement) {
+  const form = await openStoryFilters(canvasElement);
+  const region = await within(form).findByRole('region', { name: m.search_result_kinds() });
+  const directory = within(region);
+  await userEvent.click(directory.getByText(m.search_choose_kinds()));
+  await userEvent.click(directory.getByRole('button', { name: m.discovery_more_kinds() }));
+  const atlas = await directory.findByRole('checkbox', { name: /Atlas/ });
+  await expect(atlas).toBeEnabled();
+  await expect(directory.getByText(m.result_kind_window_end())).toBeVisible();
+  const restart = directory.getByRole('button', { name: m.result_kind_window_restart() });
+  return { form, directory, atlas, restart };
+}
+
 export const MoreKindMetadata: Story = {
   render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20facts" />,
   play: async (context) => {
@@ -375,12 +388,51 @@ export const MoreKindMetadata: Story = {
     await userEvent.click(other);
 
     // The directory continuation stays with the staged multi-selection in Filters.
-    const page = within(await openStoryFilters(context.canvasElement));
-    const directory = within(await page.findByRole('region', { name: m.search_result_kinds() }));
-    await userEvent.click(directory.getByText(m.search_choose_kinds()));
-    await userEvent.click(directory.getByRole('button', { name: m.discovery_more_kinds() }));
-    await expect(await page.findByRole('checkbox', { name: /Atlas/ })).toBeEnabled();
+    await lastTypePage(context.canvasElement);
     await expect(context.canvasElement.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(5);
+  },
+};
+
+// Mira facts supplies fixed hits. The cursor identifies the active Web visit.
+export const RestartTypeChoices: Story = {
+  tags: ['!dev'],
+  render: () => (
+    <SearchVisit visitor="Signed Out" path="/search?q=Mira%20facts&language=en&cursor=opaque-hits-page%2B%2F%3D" />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const { router } = searchVisit(canvasElement);
+    const { publicHref, state } = router.state.location;
+    const address = new URL(publicHref, 'https://rezics.invalid').searchParams;
+    await expect(address.get('cursor')).toBe('opaque-hits-page+/=');
+    await expect(address.get('q')).toBe('Mira facts');
+    await expect(address.get('language')).toBe('en');
+    const result = await within(canvasElement).findByText('An atlas of nearby stars.');
+    const { form, directory, atlas, restart } = await lastTypePage(canvasElement);
+    const summary = directory.getByText(m.search_choose_kinds());
+    await userEvent.click(summary);
+    await expect(restart).not.toBeVisible();
+    await expect(directory.getByText(m.result_kind_window_end())).not.toBeVisible();
+    await userEvent.click(summary);
+    await userEvent.click(form.querySelector<HTMLInputElement>('input[value="schema:Book"]')!);
+    await userEvent.click(atlas);
+    const choices = () => new FormData(form).getAll('kinds').sort();
+    await expect(choices()).toEqual(['catalogue:Atlas', 'schema:Book']);
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      result.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    restart.focus();
+    const top = result.getBoundingClientRect().top;
+    await userEvent.keyboard('{Enter}');
+    await expect(directory.getByRole('button', { name: m.discovery_more_kinds() })).toHaveFocus();
+    await expect(directory.getByText('Atlas')).toBeVisible();
+    await expect(atlas).not.toBeInTheDocument();
+    await expect(choices()).toEqual(['catalogue:Atlas', 'schema:Book']);
+    await expect(router.state.location.publicHref).toBe(publicHref);
+    await expect(router.state.location.state.__TSR_key).toBe(state.__TSR_key);
+    await expect(result).toBeInTheDocument();
+    await expect(Math.abs(result.getBoundingClientRect().top - top)).toBeLessThan(1);
   },
 };
 

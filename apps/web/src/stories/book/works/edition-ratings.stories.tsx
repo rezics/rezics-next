@@ -1,0 +1,100 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ratingCounts } from '../../../features/pages/rating-counts';
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { m } from '../../../paraglide/messages.js';
+import { bookReady, BookStory, visit as openView } from '../../support/book-showcase-story';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { editionFigures } from '../../support/edition-ratings';
+import { editions, realmName } from '../../support/release-ratings';
+import { chooseSelectOptionByName } from '../../support/select-option';
+
+const meta = {
+  title: 'Book/Works/Edition Ratings',
+  id: 'pages-library-edition-ratings',
+  parameters: { layout: 'fullscreen' },
+  render: () => <BookStory />,
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function compare(canvasElement: HTMLElement) {
+  await bookReady({ canvasElement });
+  await openView({ canvasElement }, 'editions');
+  await within(canvasElement).findByRole('link', { name: bookEditions[3]!.labels.en! });
+  // The first catalogue window can remount as the reader's preferences arrive.
+  await waitFor(async () => {
+    const current = canvasElement.querySelector<HTMLDetailsElement>('[data-slot="literary-edition-comparison"]')!;
+    if (!current.open) await userEvent.click(current.querySelector('summary')!);
+    const options = within(current);
+    for (const edition of [bookEditions[2]!, bookEditions[3]!]) {
+      const choice = options.getByRole('checkbox', { name: edition.labels.en! });
+      if (choice.getAttribute('aria-checked') !== 'true') await userEvent.click(choice);
+    }
+    expect(options.getByRole('button', { name: m.literary_reader_editions() })).toBeEnabled();
+    expect(current).toBeInTheDocument();
+  });
+  await userEvent.click(within(canvasElement).getByRole('button', { name: m.literary_reader_editions() }));
+  const ratings = await waitFor(() => {
+    const node = canvasElement.querySelector<HTMLElement>('[data-slot="edition-ratings"]');
+    expect(node?.querySelector('summary')).toBeVisible();
+    return node!;
+  });
+  await userEvent.click(ratings.querySelector('summary')!);
+  const panel = within(ratings);
+  await chooseSelectOptionByName(await panel.findByRole('combobox', { name: m.review_rating_source() }), realmName);
+  await userEvent.click(await panel.findByRole('button', { name: m.threads_next_page() }));
+  const question = await panel.findByRole('combobox', { name: m.home_question_label() });
+  await chooseSelectOptionByName(question, /wording/);
+  const column = (index: number) =>
+    within(ratings.querySelector<HTMLElement>('[data-edition="' + editions.targets[index] + '"]')!);
+  await waitFor(() => expect(column(0).getByText('0')).toBeVisible());
+  ratings.scrollIntoView({ block: 'start' });
+  return { panel, question, column };
+}
+
+export const Translation: Story = {
+  beforeEach: () => editionFigures().prepare(),
+  play: async ({ canvasElement }) => {
+    const { column } = await compare(canvasElement);
+    await expect(await column(1).findByText(new Intl.NumberFormat(getLocale()).format(3.2))).toBeVisible();
+  },
+};
+
+let visit: ReturnType<typeof editionFigures>;
+
+export const InterruptedAndWithdrawn: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: () => {
+    visit = editionFigures();
+    return visit.prepare(true);
+  },
+  play: async ({ canvasElement }) => {
+    const { panel, question, column } = await compare(canvasElement);
+    const retry = await column(1).findByRole('button', { name: m.subject_section_retry() });
+    const before = visit.reads.length;
+    await userEvent.click(retry);
+    const mean = new Intl.NumberFormat(getLocale()).format(3.2);
+    await expect(await column(1).findByText(mean)).toBeVisible();
+    await expect(visit.reads.slice(before)).toEqual([editions.targets[1]]);
+    await userEvent.click(column(1).getByText(mean));
+    await expect(panel.getByRole('figure')).toBeVisible();
+    visit.withdraw();
+    const refresh = panel.getByRole('button', { name: m.home_question_refresh() });
+    await userEvent.click(refresh);
+    const counts = ratingCounts(getLocale());
+    await waitFor(() => expect(column(1).getByText(counts.total(4))).toBeVisible());
+    await expect(column(1).getByText(counts.remaining(1))).toBeVisible();
+    await expect(column(1).queryByText(mean)).toBeNull();
+    await expect(panel.queryByRole('figure')).toBeNull();
+    await chooseSelectOptionByName(question, /place names/);
+    await waitFor(() => expect(column(0).getByText(counts.total(0))).toBeVisible());
+    await expect(column(0).queryByText('0')).toBeNull();
+    await chooseSelectOptionByName(question, /wording/);
+    await waitFor(() => expect(column(0).getByText('0')).toBeVisible());
+    visit.retire();
+    await userEvent.click(panel.getByRole('button', { name: m.home_question_refresh() }));
+    await expect(await panel.findByText(m.rating_population_unavailable())).toBeVisible();
+    await expect(panel.queryByText(editions.question.meaning)).toBeNull();
+  },
+};
