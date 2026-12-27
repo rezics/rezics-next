@@ -49,7 +49,14 @@ async function readHead(
   actor: CollectionInput['actor'],
   lock: boolean,
 ) {
-  const row = await readCuratedHead(client, metadata, lock);
+  return pinCuratedHead(metadata, actor, await readCuratedHead(client, metadata, lock));
+}
+
+export function pinCuratedHead(
+  metadata: NativeCollectionMetadata,
+  actor: CollectionInput['actor'],
+  row: Awaited<ReturnType<typeof readCuratedHead>>,
+) {
   if (!row) return null;
   return {
     ...row,
@@ -99,6 +106,7 @@ export async function openCuratedReferences(
   input: CollectionInput,
   metadata: NativeCollectionMetadata,
   opening: CollectionSourceLedger,
+  guestHead?: NonNullable<ReturnType<typeof pinCuratedHead>>,
 ) {
   const { pool, actor, collectionId, deadline } = input;
   const route = metadata.route;
@@ -114,7 +122,7 @@ export async function openCuratedReferences(
     withCollectionReadConnection(pool, deadline, read);
   const head = (ledger: CollectionSourceLedger) =>
     ledger.bounded(cutCost, () => connection((client) => readHead(client, metadata, actor, false)));
-  const pinned = await head(opening);
+  const pinned = guestHead ?? (await head(opening));
   if (!pinned) return null;
   const ref = { route, collection_id: collectionId, generation: pinned.generation };
   return {

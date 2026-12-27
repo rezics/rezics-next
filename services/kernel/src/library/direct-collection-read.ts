@@ -15,7 +15,7 @@ import { unavailable, type Anchor } from './direct-collection-proof.ts';
 
 export type CollectionInput = ReadCompleteCollection & { pool: Pool; access: Access; clock?: () => Date };
 
-async function withCollectionLedger<T>(
+export async function withCollectionLedger<T>(
   input: CollectionInput,
   allowance: WorkAllowance,
   read: (ledger: CollectionSourceLedger) => Promise<T>,
@@ -49,17 +49,23 @@ export function visitCollection<T>(
   allowance: WorkAllowance,
   read: (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<T>,
 ) {
+  return withCollectionLedger(input, allowance, (ledger) => withCollectionTime(input, ledger, read));
+}
+
+export async function withCollectionTime<T>(
+  input: CollectionInput,
+  ledger: CollectionSourceLedger,
+  read: (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<T>,
+) {
   const { pool, clock = systemClock, deadline } = input;
-  return withCollectionLedger(input, allowance, async (ledger) => {
-    const at = await ledger.bounded({ nativePoints: 1, nativeRows: 1, statements: 1, bytes: 512 }, () =>
-      withCollectionReadConnection(pool, deadline, (client) => mintReadTime(client, clock)),
-    );
-    try {
-      return await read(ledger, at);
-    } finally {
-      releaseOperationalTime(at);
-    }
-  });
+  const at = await ledger.bounded({ nativePoints: 1, nativeRows: 1, statements: 1, bytes: 512 }, () =>
+    withCollectionReadConnection(pool, deadline, (client) => mintReadTime(client, clock)),
+  );
+  try {
+    return await read(ledger, at);
+  } finally {
+    releaseOperationalTime(at);
+  }
 }
 
 /** Both ends share the same repeatable-read snapshot and the ordinary batch Access formula.

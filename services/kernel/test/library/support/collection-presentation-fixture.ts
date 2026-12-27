@@ -296,6 +296,7 @@ export async function createCollectionPresentationFixture() {
       collection,
       importedCover,
       prepareSource,
+      nativeAccess,
       sourceWorkClient: sourceClient,
       close,
     };
