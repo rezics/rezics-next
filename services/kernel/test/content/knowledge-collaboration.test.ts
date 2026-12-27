@@ -181,6 +181,16 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
   const replay = await request('PATCH', document, collaborator.bearer, 200, retry, retryKey);
   expect(replay.body).toEqual(saved.body);
 
+  const history = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${note.documentId}/history`;
+  await request('GET', history, collaborator.bearer, 404);
+  const summaries = await request('GET', history, owner.bearer, 200);
+  expect(summaries.body.revisions).toMatchObject([
+    { revisionId: saved.body.revisionId, savedBy: 'collaborator' },
+    { revisionId: ownerSave.body.revisionId, savedBy: 'owner' },
+    { revisionId: note.revisionId, savedBy: 'owner' },
+  ]);
+  expect(JSON.stringify(summaries.body)).not.toContain(collaboratorId);
+
   const route = routeOf(note.documentId)!;
   const locator = { route, documentId: note.documentId, revisionId: saved.body.revisionId };
   const pool = fixture.system.database.pool;

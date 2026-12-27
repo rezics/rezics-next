@@ -431,6 +431,7 @@ export const KnowledgeDocumentHistorySchema = t.Object(
       t.Object(
         {
           revisionId: UUID,
+          savedBy: t.Union([t.Literal('owner'), t.Literal('collaborator'), t.Literal('unavailable')]),
           title: t.String({ minLength: 1, maxLength: 512 }),
           language: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
           sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),

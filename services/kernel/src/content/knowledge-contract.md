@@ -222,7 +222,9 @@ body/publication history independent from structural moves.
 structure-revision precondition and optional sibling anchor. Each successful structural write records an immutable
 revision and a copy-on-write AVL sibling root; bounded order-key rebalancing touches only nearby siblings. Historical
 outline reads page that exact root, while structure history pages revision metadata and bounded placement changes.
-Private document history lists immutable revisions, and compare returns the exact bytes and digest for two owned
+Owner-only document history labels the saver of each revision as owner or collaborator from the stored author.
+A cleared author returns unavailable. This adds a projection to each bounded metadata row without profile lookups,
+account IDs or claims about authorship of individual passages. Compare returns the exact bytes and digest for two owned
 revision IDs. These reads require current notebook authority and recheck current Subject eligibility. Moving a
 placement does not change ownership, body revisions, or explicit publication selection.
 

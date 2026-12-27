@@ -921,6 +921,7 @@ export async function readKnowledgeStructureHistory(
 }
 
 type PrivateRevisionHistoryRow = Readonly<{
+  saved_by: 'owner' | 'collaborator' | 'unavailable';
   document_id: string;
   revision_id: string;
   title: string;
@@ -1035,12 +1036,14 @@ async function exactPrivateRevisions(
           )
         : await client.query<PrivateRevisionHistoryRow>(
             `SELECT document_id,revision_id,title,language,body_sha256,licence,created_at,
+                    CASE WHEN author_account_id IS NULL THEN 'unavailable'
+                         WHEN author_account_id=$6::uuid THEN 'owner' ELSE 'collaborator' END AS saved_by,
                     to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_key
              FROM content.knowledge_revision
              WHERE route=$1 AND document_id=$2
                AND ($3::timestamptz IS NULL OR (created_at,revision_id) < ($3::timestamptz,$4::uuid))
              ORDER BY created_at DESC,revision_id DESC LIMIT $5`,
-            [sourceRoute, documentId, selectedAfter?.createdAt ?? null, selectedAfter?.revisionId ?? null, limit],
+            [sourceRoute, documentId, selectedAfter?.createdAt ?? null, selectedAfter?.revisionId ?? null, limit, accountId],
           );
     return { subjectId: selected.subject_id, revisions: revisions.rows };
   });
@@ -1138,6 +1141,7 @@ export async function readKnowledgeDocumentHistory(
       documentId,
       revisions: page.map((row) => ({
         revisionId: row.revision_id,
+        savedBy: row.saved_by,
         title: row.title,
         language: row.language,
         sha256: row.body_sha256.toString('hex'),
