@@ -121,7 +121,9 @@ permalinks, notification state, moderation decisions or plugin records.
 
 ## What would change the decision?
 
-On a deployment that intends to open discovery, compare the same selection as a guest,
+Run the [public feedback pilot](../../areas/content/classification.md#pilot-public-feedback-in-one-realm)
+before deciding which existing workflows can move. On a deployment that intends to open
+discovery, compare the same selection as a guest,
 an ordinary author and a manager. Recheck each label and opening. Publish, refile, answer
 and conceal an answer. Verify the filtered queue and Inbox return with a second reader
 on the same installation. Repeat with public browsing closed. A private link or previously
@@ -139,3 +141,17 @@ The Board's separate three-way status can scan batches of 24 hidden replies with
 [Measure](../../areas/content/classification.md#finish-a-sparse-read) time to the first
 match and exhaustion, work per request and backlog after moves. An empty page with a
 continuation or incomplete coverage cannot clear the queue.
+
+## Which gaps would block this forum?
+
+Use the existing forum's actual requirements to choose among these independent outcomes.
+The public pilot alone cannot establish any of them.
+
+| Required outcome | Lead and contributors | First case that distinguishes it from the pilot |
+| --- | --- | --- |
+| A section governs access | Community and Content with Accounts and Search | Move a public report into a staff section. A former reader follows the old link and a pending notification. Check the [full readership boundary](../../areas/content/classification.md#finish-a-sparse-read), then try replying as a reader without reply rights. |
+| Find a fix anywhere in the selection | Search with Content | Put the only matching phrase in a reply to the fifth discussion outside the chosen four. Find it by section and model, then hide that reply and repeat. |
+| Order by activity and identify unanswered reports | Content with Web | Add a visible reply to an older report. It should move ahead of a newer silent report. Hide the reply from one reader and compare order, unread state and counts for both readers. |
+| Consolidate duplicate reports and assign an owner | Content with Community | Preserve the writer and exact citations of a moved reply. Follow both previous addresses, retry the move and hand off the resulting issue without duplicating subscriptions or notices. |
+| Receive and answer by email | Content with Accounts and delivery operators | Reply to a notification twice through the same delivery retry. Only one reply should appear. Revoke participation before a new reply and verify the refusal. |
+| Separate impact from prioritization | Community with Content | Have someone report the same impact twice, withdraw it, spend the last priority vote on another report and try to vote again. Neither action should change ordinary reactions. |

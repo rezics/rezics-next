@@ -1,4 +1,5 @@
-import { LibraryBig } from 'lucide-react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -22,6 +23,14 @@ export function CollectionGuideStart({
   const anchorId = 'anchorMemberId' in page ? page.anchorMemberId : undefined;
   const currentHref = point && collectionSharedMemberAddress(collectionAddress, point.id);
   const members = useMemo(() => ('members' in page ? page.members : [page.member]), [page]);
+  const anchor = members.findIndex((member) => member.id === anchorId);
+  // A context is bounded. A missing neighbor says nothing about the rest of the guide.
+  function adjacent(index: number) {
+    const member = members[index];
+    return member && collectionSharedMemberAddress(collectionAddress, member.id);
+  }
+  const previous = anchor >= 0 && adjacent(anchor - 1);
+  const next = anchor >= 0 && adjacent(anchor + 1);
   const copy = (href: string) => navigator.clipboard.writeText(new URL(href, window.location.origin).href);
   const surface = useRef<HTMLDivElement>(null);
   usePublicCollectionRestore(surface);
@@ -46,6 +55,33 @@ export function CollectionGuideStart({
         </h1>
         {currentHref && <CollectionContextLink entryHref={currentHref} />}
       </div>
+      {anchorId && (
+        <nav
+          aria-label={m.library_collection_members()}
+          className="flex min-w-0 flex-wrap items-center gap-x-3 border-y py-1 text-sm"
+        >
+          {previous && (
+            <a href={previous} className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}>
+              <ArrowLeft aria-hidden className="rtl:rotate-180" />
+              {m.collection_lists_previous()}
+            </a>
+          )}
+          {next && (
+            <a href={next} className={buttonVariants({ variant: 'ghost', className: 'ui-control ms-auto' })}>
+              {m.collection_lists_next()}
+              <ArrowRight aria-hidden className="rtl:rotate-180" />
+            </a>
+          )}
+          {!previous && !next && (
+            <a
+              href={collectionAddress}
+              className="ui-control inline-flex items-center py-1 text-muted-foreground underline underline-offset-4"
+            >
+              {m.collection_lists_available()}
+            </a>
+          )}
+        </nav>
+      )}
       <h2 className="sr-only">{m.library_collection_members()}</h2>
       <CollectionReadMembers
         key={point ? `point:${point.id}` : `context:${anchorId}`}

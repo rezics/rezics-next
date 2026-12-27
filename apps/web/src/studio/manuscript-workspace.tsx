@@ -1,4 +1,5 @@
 import { ShareOpening } from './manuscript-opening-share';
+import { ManuscriptExport } from './manuscript-export';
 import {
   useCallback,
   useEffect,
@@ -42,6 +43,7 @@ export function ManuscriptCreateBook(props: ManuscriptBinding & { startCreating?
 
 type BookEntry = {
   initial?: 'drafts' | 'new' | undefined;
+  documentId?: string | undefined;
   bookHref?: string | undefined;
   observation?: OpeningObservation | undefined;
   onPlaced?: (owner: HostedOwnedBook) => void;
@@ -58,6 +60,7 @@ export function ManuscriptOutlineEditor({
   owner,
   structure,
   occurrenceId,
+  expectedDocument,
   revision,
   current,
   bookHref,
@@ -65,6 +68,7 @@ export function ManuscriptOutlineEditor({
 }: BookProps & {
   structure: BookStructure | null;
   occurrenceId: string;
+  expectedDocument?: string | undefined;
   revision: string;
   current: () => boolean;
   bookHref: string;
@@ -152,10 +156,15 @@ export function ManuscriptOutlineEditor({
       : undefined;
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
   if (selection === undefined) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
-  if (!selection)
+  if (!selection || (expectedDocument && (selection.kind !== 'chapter' || selection.documentId !== expectedDocument)))
     return (
       <div className="studio-stack" role="alert">
         <p>{manuscriptCopy[binding.locale].stale}</p>
+        {expectedDocument && (
+          <ShellPathLink className="studio-skip" {...manuscriptBookLink(bookHref + '&manuscript=' + expectedDocument)}>
+            {m.studio_release_edit_draft({}, { locale })}
+          </ShellPathLink>
+        )}
         <ShellPathLink className="studio-skip" {...manuscriptBookLink(bookHref)}>
           {manuscriptCopy[binding.locale].openBook}
         </ShellPathLink>
@@ -274,6 +283,7 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
     locale,
     props.startCreating,
     props.initial,
+    props.documentId,
     point?.selection,
   ]);
   return (
@@ -298,7 +308,8 @@ function ManuscriptTools({
   startCreating,
   owner,
   point,
-  initial,
+  initial: entry,
+  documentId: requestedDocument,
   bookHref,
   observation,
   onOpening,
@@ -313,15 +324,21 @@ function ManuscriptTools({
   const creation = useManuscriptSubjectReturn(binding.viewer.accountId, current);
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
+  const directOpening = Boolean(requestedDocument && requestedDocument === owner?.item.catalogueId);
+  const initial = requestedDocument ? 'drafts' : entry;
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
   // Refresh chapter links independently of the editor's original selection, history and undo state.
   const [navigation, setNavigation] = useState(point?.structure);
   const [selection, setSelection] = useState<ManuscriptSelection | undefined>(() =>
     startCreating
       ? { kind: 'create' }
-      : initial === 'new' && owner
-        ? { kind: 'chapter', catalogueId: owner.item.catalogueId }
-        : undefined,
+      : requestedDocument && owner
+        ? directOpening
+          ? { kind: 'opening', catalogueId: owner.item.catalogueId }
+          : { kind: 'chapter', catalogueId: owner.item.catalogueId, documentId: requestedDocument }
+        : initial === 'new' && owner
+          ? { kind: 'chapter', catalogueId: owner.item.catalogueId }
+          : undefined,
   );
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
@@ -356,6 +373,7 @@ function ManuscriptTools({
           bookHref={bookHref}
           catalogueId={owner.item.catalogueId}
           title={owner.item.title?.trim() || copy.opening}
+          directDocument={Boolean(requestedDocument && active)}
           locale={locale}
           structure={navigation}
           occurrenceId={active?.kind === 'chapter' ? active.placement?.occurrenceId : undefined}
@@ -364,13 +382,23 @@ function ManuscriptTools({
       {active ? (
         <ManuscriptEditor
           directCreation={Boolean(startCreating)}
+          directOpening={directOpening}
+          startNext={
+            owner && entry === 'new'
+              ? () => {
+                  if (!current()) return;
+                  setListing({});
+                  setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId });
+                }
+              : undefined
+          }
           binding={binding}
           owner={owner}
           selection={active}
           structure={point?.structure}
           onNavigationChange={bookHref && point?.structure ? setNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
-          fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
+          fromChapterList={Boolean(!point && !directOpening && (initial || listing?.returnTo))}
           bookHref={bookHref}
           current={point?.current ?? current}
           onOpening={onOpening}
@@ -385,6 +413,11 @@ function ManuscriptTools({
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
               if (!current()) return;
+              if (directOpening && bookHref) {
+                if (!router) window.location.assign(bookHref);
+                else void router.navigate({ to: '/studio', search: manuscriptBookLink(bookHref).search });
+                return;
+              }
               if (startCreating && router) {
                 void router.navigate({
                   to: '/studio',
@@ -401,7 +434,13 @@ function ManuscriptTools({
               } else if (!row) returning.current = active.kind;
               // Chapter drafts are ordered by last update. A new head can precede the old page.
               else if (refresh || (revisionId && revisionId !== row.revisionId))
-                setListing({ returnTo: { ...row, navigation: initialVersionNavigation() } });
+                setListing({
+                  returnTo: {
+                    documentId: row.documentId,
+                    revisionId: revisionId ?? row.revisionId,
+                    navigation: initialVersionNavigation(),
+                  },
+                });
               setSelection(undefined);
             })
           }
@@ -482,6 +521,7 @@ function ManuscriptTools({
                 ) : null}
               </>
             ) : null}
+            <ManuscriptExport owner={owner} title={summary?.title} binding={binding} current={current} />
           </ActionBar>
           {listing ? (
             <ManuscriptList

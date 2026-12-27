@@ -1,0 +1,83 @@
+import type { Row } from './project';
+import type { Source } from './source';
+import { m } from '../../../paraglide/messages.js';
+import { baseLocale, type Locale } from '../../../paraglide/runtime.js';
+
+export const locationLimit = 256;
+// HTML counts UTF-16 units. Leave room for one extra full code point so overflow stays visible.
+export const inputLimit = 2 * (locationLimit + 1);
+export const validLocation = (value: string) => value.isWellFormed() && Array.from(value).length <= locationLimit;
+export const line = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
+const encoder = new TextEncoder();
+export const fits = (text: string, limit = 8192) => text.length <= limit && encoder.encode(text).byteLength <= limit;
+
+/** Edition exports always use the same locale, independent of the reader's interface. */
+export function citationPath(id: string, locale: string = baseLocale) {
+  return `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
+}
+
+export type CitationIdentity = { id: string; title: string; type: string; revision: number; path: string };
+export type CitationText = CitationIdentity & { details: string | null };
+
+export function formatCitation(source: CitationText, location: string, locale: string, origin: string) {
+  if (!validLocation(location)) return;
+  const o = { locale: locale as Locale };
+  const { title, type, revision, details } = source;
+  const pinpoint = line(location);
+  const url = new URL(source.path, origin).href;
+  const compose = (extra: string) =>
+    [
+      type ? `${title} (${type})` : title,
+      extra,
+      pinpoint && `${m.subject_citation_reader({}, o)} · ${pinpoint}`,
+      `REZICS · ${m.changes_revision({ revision: String(revision) }, o)}`,
+      url,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  const full = compose(details ?? '');
+  if (fits(full)) return { text: full, shortened: details === null };
+  const basic = compose('');
+  if (details && fits(basic)) return { text: basic, shortened: true };
+}
+
+/** One accepted reading per ID. A second location never changes an item's identity or metadata. */
+export function formatBibliography(rows: readonly Row[], locale: Locale, origin: string, numbered: boolean) {
+  if (!rows.length) return;
+  const entries: string[] = [];
+  let shortened = false;
+  const unique = new Map<string, { source: Source; positions: number[] }>();
+  for (const [index, { id, revision, source, review, location }] of rows.entries()) {
+    if (!source || review || source.id !== id || source.revision !== revision) return;
+    const entry = formatCitation(source, location, locale, origin);
+    if (!entry) return;
+    shortened ||= entry.shortened;
+    entries.push((numbered ? index + 1 + '. ' : '') + entry.text);
+    const existing = unique.get(id);
+    if (existing) existing.positions.push(index + 1);
+    else unique.set(id, { source, positions: [index + 1] });
+  }
+  return { text: entries.join('\n\n'), shortened, sources: [...unique.values()] };
+}
+
+export type BibliographySources = NonNullable<ReturnType<typeof formatBibliography>>['sources'];
+
+/** CSL item arrays describe sources. Pinpoints belong to in-document citations, never item pages. */
+export function formatCsl(sources: BibliographySources, origin: string) {
+  const items = [];
+  for (const { source, positions } of sources) {
+    const { id, revision, title, path, subjectType, csl } = source;
+    if (!csl) return { oversized: positions[0]! };
+    items.push({
+      id,
+      title,
+      ...csl,
+      URL: new URL(path, origin).href,
+      source: 'REZICS',
+      custom: {
+        rezics: { ...(csl.type === 'book' && csl.custom.rezics), subjectType, revision },
+      },
+    });
+  }
+  return { text: JSON.stringify(items, null, 2) + '\n' };
+}

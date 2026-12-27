@@ -4,7 +4,7 @@ import { m } from './paraglide/messages.js';
 import { recoveryEntryHref, websiteSignInRequest } from './recovery-navigation';
 
 export const RecoverySignInNavigation = createContext({
-  websiteOrigin: import.meta.env.PUBLIC_ORIGIN as string | undefined,
+  websiteOrigins: import.meta.env.PUBLIC_ORIGIN as string | undefined,
   assign: (href: string) => window.location.assign(href),
 });
 
@@ -32,8 +32,8 @@ export function useEntryNavigation() {
 
 export function WebsiteExit({ query, exiting }: { query: string; exiting?: { current: boolean } }) {
   const router = useRouter({ warn: false });
-  const { websiteOrigin } = useContext(RecoverySignInNavigation);
-  const href = websiteSignInRequest(query, websiteOrigin)?.cancelHref;
+  const { websiteOrigins } = useContext(RecoverySignInNavigation);
+  const href = websiteSignInRequest(query, websiteOrigins)?.cancelHref;
   // Run the form's Stay/Leave guard before the cross-origin navigation.
   async function exit(event: MouseEvent<HTMLAnchorElement>) {
     if (!router || !href || !followsInPlace(event)) return;
@@ -60,10 +60,10 @@ export function WebsiteExit({ query, exiting }: { query: string; exiting?: { cur
 
 export function RecoveryLink({ query }: { query: string }) {
   const navigate = useEntryNavigation();
-  const { websiteOrigin } = useContext(RecoverySignInNavigation);
+  const { websiteOrigins } = useContext(RecoverySignInNavigation);
   return (
     <a
-      href={recoveryEntryHref(query, websiteOrigin)}
+      href={recoveryEntryHref(query, websiteOrigins)}
       onClick={navigate}
       className="inline-flex min-h-11 w-fit items-center text-sm underline underline-offset-4"
     >

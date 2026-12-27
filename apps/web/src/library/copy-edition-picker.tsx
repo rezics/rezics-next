@@ -1,5 +1,5 @@
 import { searchSubjectChoices } from '../subject/choice-search';
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import { CopyPlatform } from './copy-platform';
 import { ResourceIdentifier } from '../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -106,7 +106,7 @@ export function CopyEditionPicker({
   function search(typed: string) {
     cancel();
     const query = typed.trim();
-    const lookup = query && pollSubjectLookup(query, window.location.origin);
+    const lookup = query && classifySubjectInput(query, window.location.origin);
     if (!lookup || lookup.kind === 'invalid' || (lookup.kind === 'name' && !validSuggestionText(query))) {
       setResults({ phase: query ? 'invalid' : 'idle', query, items: [] });
       return;

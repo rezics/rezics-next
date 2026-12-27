@@ -4,6 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, type MouseEvent } from 'react';
+import { productName } from '../../shell/product-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -212,10 +213,16 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
         <div className="flex items-center justify-between gap-2">
           <Link to="/studio" preload={false} className={quiet + ' -ms-3 justify-self-start'}>
             <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
-            {m.studio_title()}
+            {productName('studio', getLocale())}
           </Link>
 
-          {page && <WorkspaceSectionButton compact label={m.studio_title()} current={m.rwcreatorreply_title()} />}
+          {page && (
+            <WorkspaceSectionButton
+              compact
+              label={productName('studio', getLocale())}
+              current={m.rwcreatorreply_title()}
+            />
+          )}
         </div>
         <PageHeading ref={titleRef} tabIndex={-1}>
           {m.rwcreatorreply_title()}

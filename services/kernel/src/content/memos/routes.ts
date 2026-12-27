@@ -1,0 +1,338 @@
+import { withHeaders } from '@elysia/openapi';
+import { TextSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
+import { t } from 'elysia';
+import type { TSchema } from 'typebox';
+import { customMethod, type createApp } from '../../http/route-metadata.ts';
+import { MAX_DOCUMENT_BYTES } from '../document-limits.ts';
+import { KNOWLEDGE_PAGE_LIMIT, type KnowledgeDependencies } from '../knowledge-model.ts';
+import {
+  commandContext,
+  failures,
+  headers,
+  knowledgePageInput,
+  operation,
+  requireAccount,
+  responseHeaders,
+  sessionComponent,
+  writeRate,
+  writeSecurity,
+} from '../knowledge-routes.ts';
+import {
+  KnowledgeExactReadQuerySchema,
+  KnowledgeIdSchema as uuid,
+  KnowledgePageQuerySchema,
+} from '../knowledge-schemas.ts';
+import { strictContentSchema } from '../schema-validation.ts';
+import { MEMO_SUBJECT_LIMIT } from './authority.ts';
+import { changeMemo } from './commands.ts';
+import { MEMO_QUERY_LENGTH, MEMO_SEARCH_WINDOW, MEMO_TAG_LENGTH, MEMO_TAG_LIMIT } from './organization.ts';
+import { listMemos, memoHistory, readMemo, searchMemos } from './reads.ts';
+
+const base = '/v1/accounts/:accountId/knowledge/memos';
+const entry = `${base}/:memoId` as const;
+const closed = { additionalProperties: false };
+const owner = t.Object({ accountId: uuid }, closed);
+const address = t.Object({ accountId: uuid, memoId: uuid }, closed);
+const snapshot = t.Unsafe<DocumentSnapshot>(TextSnapshotSchema);
+const nullableText = t.Union([t.String(), t.Null()]);
+const receipt = t.Object({ memoId: uuid, revisionId: uuid, versionId: uuid }, closed);
+const basis = t.Object({ expectedVersionId: uuid }, closed);
+const link = t.Union([
+  t.Object({ add: uuid }, closed),
+  t.Object({ remove: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }) }, closed),
+]);
+const tag = t.String({ minLength: 1, maxLength: MEMO_TAG_LENGTH });
+const organization = { pinned: t.Boolean(), tags: t.Array(tag, { maxItems: MEMO_TAG_LIMIT, uniqueItems: true }) };
+const changes = { pinned: t.Optional(organization.pinned), tags: t.Optional(organization.tags) };
+const edit = t.Object(
+  {
+    expectedVersionId: uuid,
+    body: t.Optional(snapshot),
+    link: t.Optional(link),
+    ...changes,
+  },
+  { ...closed, minProperties: 2 },
+);
+const listQuery = t.Object(
+  {
+    ...KnowledgePageQuerySchema.properties,
+    state: t.Optional(t.Union([t.Literal('active'), t.Literal('trashed')])),
+  },
+  closed,
+);
+const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
+const searchQuery = t.Object(
+  {
+    q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
+    tag: t.Optional(tag),
+    pinned: t.Optional(t.Boolean()),
+    from: t.Optional(instant),
+    until: t.Optional(instant),
+    order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: KNOWLEDGE_PAGE_LIMIT })),
+    cursor: KnowledgePageQuerySchema.properties.cursor,
+  },
+  closed,
+);
+const saved = t.Object({ revisionId: uuid, savedAt: t.String(), excerpt: t.String() }, closed);
+const summary = t.Object(
+  {
+    ...saved.properties,
+    ...receipt.properties,
+    ...organization,
+    createdAt: t.String(),
+    originalCapturedAt: t.Union([instant, t.Null()]),
+    deletedAt: nullableText,
+    restoreUntil: nullableText,
+  },
+  closed,
+);
+const detail = t.Object(
+  {
+    ...receipt.properties,
+    ...organization,
+    createdAt: t.String(),
+    originalCapturedAt: t.Union([instant, t.Null()]),
+    savedAt: t.String(),
+    body: snapshot,
+    sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+    subjectIds: t.Array(t.Union([uuid, t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
+  },
+  closed,
+);
+
+function page<S extends TSchema>(schema: S) {
+  return t.Object({ items: t.Array(schema, { maxItems: KNOWLEDGE_PAGE_LIMIT }), next: nullableText }, closed);
+}
+
+function response<S extends TSchema>(schema: S) {
+  return { 200: withHeaders(strictContentSchema(schema), responseHeaders), ...failures() };
+}
+
+function metadata(name: string, write = false) {
+  return {
+    operationId: 'knowledge_memo.' + name,
+    'x-private-response': true,
+    'x-exposure': 'public',
+    'x-action': write ? 'account:update' : 'account:read',
+    'x-account-authority': 'self',
+    'x-authority-resource-types': ['access.account'],
+    security: writeSecurity,
+    ...(write ? { 'x-rate-limit': writeRate() } : {}),
+    ...(name === 'create' || name === 'revise' ? { 'x-body-limit': MAX_DOCUMENT_BYTES + 65536 } : {}),
+  };
+}
+
+export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  return app
+    .get(
+      base,
+      {
+        params: owner,
+        query: strictContentSchema(listQuery),
+        response: response(page(summary)),
+        detail: metadata('list'),
+      },
+      async ({ params, query, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            listMemos(
+              deps,
+              params.accountId,
+              {
+                ...knowledgePageInput(query),
+                state: query.state ?? 'active',
+              },
+              { actor, deadline: job.deadline },
+            ),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      customMethod(base, 'search'),
+      {
+        params: owner,
+        body: strictContentSchema(searchQuery),
+        response: response(
+          t.Object(
+            { ...page(summary).properties, examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }) },
+            closed,
+          ),
+        ),
+        detail: {
+          ...metadata('search'),
+          'x-read-only': true,
+          'x-body-limit': 8192,
+        },
+      },
+      async ({ params, actor, body, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            searchMemos(deps, params.accountId, body, { actor, deadline: job.deadline }),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .get(
+      entry,
+      {
+        params: address,
+        query: strictContentSchema(KnowledgeExactReadQuerySchema),
+        response: response(detail),
+        detail: metadata('read'),
+      },
+      async ({ params, query, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readMemo(deps, params.accountId, params.memoId, query.revisionId, { actor, deadline: job.deadline }),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .get(
+      `${entry}/history`,
+      {
+        params: address,
+        query: strictContentSchema(KnowledgePageQuerySchema),
+        response: response(page(saved)),
+        detail: metadata('history'),
+      },
+      async ({ params, query, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            memoHistory(deps, params.accountId, params.memoId, knowledgePageInput(query), {
+              actor,
+              deadline: job.deadline,
+            }),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      base,
+      {
+        params: owner,
+        headers,
+        body: strictContentSchema(
+          t.Object({ body: snapshot, originalCapturedAt: t.Optional(instant), ...changes }, closed),
+        ),
+        response: response(receipt),
+        detail: metadata('create', true),
+      },
+      async ({ params, body, request, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            changeMemo(
+              deps,
+              actor,
+              params.accountId,
+              { ...body, kind: 'create' },
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .put(
+      entry,
+      {
+        params: address,
+        headers,
+        body: strictContentSchema(edit),
+        response: response(receipt),
+        detail: metadata('revise', true),
+      },
+      async ({ params, body, request, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            changeMemo(
+              deps,
+              actor,
+              params.accountId,
+              { ...body, kind: 'revise', memoId: params.memoId },
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      customMethod(entry, 'trash'),
+      {
+        params: address,
+        headers,
+        body: strictContentSchema(basis),
+        response: response(receipt),
+        detail: metadata('trash', true),
+      },
+      async ({ params, body, request, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            changeMemo(
+              deps,
+              actor,
+              params.accountId,
+              { ...body, kind: 'trash', memoId: params.memoId },
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      customMethod(entry, 'restore'),
+      {
+        params: address,
+        headers,
+        body: strictContentSchema(basis),
+        response: response(receipt),
+        detail: metadata('restore', true),
+      },
+      async ({ params, body, request, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            changeMemo(
+              deps,
+              actor,
+              params.accountId,
+              { ...body, kind: 'restore', memoId: params.memoId },
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    );
+}

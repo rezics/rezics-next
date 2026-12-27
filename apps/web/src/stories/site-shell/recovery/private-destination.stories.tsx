@@ -4,6 +4,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { SessionRecoveryPage } from '../../../session/recovery';
+import { ProductSignIn } from '../../../session/product-sign-in';
 
 const meta = {
   title: 'Site Shell/Errors and Recovery/Private Destination',
@@ -16,6 +17,21 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SessionStatusUnavailable: Story = {};
+
+export const SignedOutProduct: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => {
+    const locale = getLocale();
+    return (
+      <ProductSignIn
+        product="studio"
+        locale={locale}
+        returnTo={`/${locale}/studio`}
+        main="https://website.example.invalid"
+      />
+    );
+  },
+};
 
 const loan = '019a0000-0000-7000-8000-000000000002';
 

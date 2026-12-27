@@ -6,184 +6,18 @@ import {
   type ConversationGeneration,
   type ConversationParticipant,
 } from '@rezics/document/conversation';
-import { importConversation } from '@rezics/document/conversation-import';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { FileUp, Pencil, Plus } from 'lucide-react';
+import { ArrowLeft, GitBranch, Pencil, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import { field, row } from './common';
+import { draftDepartureMessages, help, row } from './common';
 import { CheckField, SelectField, Subjects, TextField } from './fields';
-import { ExportConversation, Transcript } from './transcript';
-
-export function ImportForm({ start }: { start: (conversation: Conversation, warning: boolean) => void }) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const { release } = useAuthoringDeparture(!!text, loading, text);
-  function parse(raw: string) {
-    try {
-      const result = importConversation(raw);
-      release();
-      start(result.conversation, !!result.warnings.length);
-    } catch {
-      setError(true);
-    }
-  }
-  type Candidate = { conversation: Conversation; warning: boolean };
-  const [items, setItems] = useState<Candidate[]>([]);
-  const [filter, setFilter] = useState('');
-  const [selected, setSelected] = useState('');
-  const [warning, setWarning] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const reader = useRef<Worker | null>(null);
-  useEffect(() => {
-    setMounted(true);
-    return () => reader.current?.terminate();
-  }, []);
-  function load(files: File[]) {
-    setLoading(true);
-    setError(false);
-    setItems([]);
-    setSelected('');
-    setFilter('');
-    setWarning(false);
-    function finish() {
-      reader.current?.terminate();
-      reader.current = null;
-      setLoading(false);
-    }
-    function failed() {
-      finish();
-      setError(true);
-    }
-    try {
-      const worker = new Worker(new URL('./archive.worker.ts', import.meta.url), { type: 'module' });
-      reader.current = worker;
-      worker.onerror = failed;
-      worker.onmessage = ({ data }: MessageEvent<{ items: Candidate[]; warning: boolean }>) => {
-        finish();
-        const [first] = data.items;
-        if (!first) return setError(true);
-        if (data.items.length === 1) {
-          release();
-          return start(first.conversation, data.warning || first.warning);
-        }
-        setWarning(data.warning);
-        setItems(data.items);
-      };
-      worker.postMessage(files);
-    } catch {
-      failed();
-    }
-  }
-  const matches = items.flatMap(({ conversation }, i): [string, string][] =>
-    conversation.title.toLowerCase().includes(filter.trim().toLowerCase())
-      ? [[String(i), '#' + (i + 1) + ' · ' + conversation.title]]
-      : [],
-  );
-  return (
-    <FormSection title={m.conversation_create()} description={m.conversation_import_help()}>
-      <label className={field}>
-        {m.conversation_file()}
-        <Input
-          type="file"
-          disabled={loading || !!text}
-          multiple
-          data-rezics-import={mounted && !text && !items.length ? 'ready' : undefined}
-          accept=".zip,.html,.htm,.json,.jsonl,.md,.txt"
-          onChange={(e) => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = '';
-            if (files.length) load(files);
-          }}
-        />
-      </label>
-      {loading && <p role="status">{m.conversation_import()}…</p>}
-      {items.length > 0 && (
-        <FormFields>
-          {warning && <p role="status">{m.conversation_warning()}</p>}
-          <TextField
-            label={m.conversation_find()}
-            value={filter}
-            change={(value) => {
-              setFilter(value);
-              setSelected('');
-            }}
-          />
-          <SelectField
-            label={m.conversation_title() + ' (' + matches.length + ')'}
-            value={selected}
-            change={setSelected}
-            options={[['', '—'], ...matches]}
-          />
-          <FormActions>
-            <Button
-              type="button"
-              disabled={!selected}
-              onClick={() => {
-                const entry = items[Number(selected)]!;
-                release();
-                start(entry.conversation, entry.warning || warning);
-              }}
-            >
-              {m.conversation_import()}
-            </Button>
-            <Button variant="outline" type="button" onClick={() => setItems([])}>
-              {m.action_cancel()}
-            </Button>
-          </FormActions>
-        </FormFields>
-      )}
-      <label className={field}>
-        {m.conversation_paste()}
-        <Textarea
-          rows={7}
-          className="min-h-36 font-mono text-sm"
-          disabled={loading || !!items.length}
-          value={text}
-          onChange={(e) => {
-            setText(e.currentTarget.value);
-            setError(false);
-          }}
-          placeholder={'# ' + m.thread_title_label() + '\n\n## User\n…\n\n## Assistant\n…'}
-        />
-      </label>
-      {error && <p role="alert">{m.conversation_import_invalid()}</p>}
-      <FormActions>
-        <Button type="button" disabled={!text.trim() || loading} onClick={() => parse(text)}>
-          <FileUp />
-          {m.conversation_import()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={loading || !!text || !!items.length}
-          onClick={() =>
-            start(
-              {
-                version: 'rezics-conversation-v1',
-                title: '',
-                participants: [],
-                messages: [],
-              },
-              false,
-            )
-          }
-        >
-          <Plus />
-          {m.conversation_manual()}
-        </Button>
-      </FormActions>
-    </FormSection>
-  );
-}
+import { Transcript } from './transcript';
 
 function Participant({
   speaker,
@@ -199,14 +33,16 @@ function Participant({
         value={speaker.displayName}
         change={(displayName) => change({ ...speaker, displayName })}
       />
-      <Subjects
-        label={m.conversation_identity()}
-        ids={speaker.subjectId ? [speaker.subjectId] : []}
-        change={(ids) => {
-          const { subjectId, ...other } = speaker;
-          change(ids[0] ? { ...other, subjectId: ids[0] } : other);
-        }}
-      />
+      <NativeDisclosure label={m.conversation_identity()}>
+        <Subjects
+          label={m.conversation_identity()}
+          ids={speaker.subjectId ? [speaker.subjectId] : []}
+          change={(ids) => {
+            const { subjectId, ...other } = speaker;
+            change(ids[0] ? { ...other, subjectId: ids[0] } : other);
+          }}
+        />
+      </NativeDisclosure>
     </FormFields>
   );
 }
@@ -247,11 +83,13 @@ function ModelFields({
 function EditTurn({
   conversation,
   index,
+  parent,
   done,
   cancel,
 }: {
   conversation: Conversation;
   index: number;
+  parent: string | undefined;
   done: (next: Conversation) => void;
   cancel: () => void;
 }) {
@@ -263,7 +101,7 @@ function EditTurn({
         id: crypto.randomUUID(),
         participantId: participants[0]?.id ?? '',
         body: fromPlainText('', 'blocks'),
-        ...(messages[index - 1] ? { parentId: messages[index - 1]!.id } : {}),
+        ...(parent ? { parentId: parent } : {}),
       },
   );
   const [newSpeaker, change] = useState<ConversationParticipant>(() => ({
@@ -273,17 +111,27 @@ function EditTurn({
   }));
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const initial = useRef(message);
+  const edited =
+    message !== initial.current || !!newSpeaker.displayName || !!newSpeaker.subjectId || newSpeaker.kind !== 'human';
+  const departure = useAuthoringDeparture(
+    edited || pending,
+    false,
+    message.id,
+    cancel,
+    undefined,
+    undefined,
+    draftDepartureMessages(),
+  );
   const anchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     anchor.current?.scrollIntoView({ block: 'start' });
   }, []);
   const speaker = participants.find((p) => p.id === message.participantId) ?? newSpeaker;
+  const names = new Map(participants.map((p) => [p.id, p.displayName]));
   const options = messages
     .slice(0, index)
-    .map((p, i): [string, string] => [
-      p.id,
-      '#' + (i + 1) + ' · ' + (participants.find((s) => s.id === p.participantId)?.displayName ?? ''),
-    ]);
+    .map((p, i): [string, string] => [p.id, '#' + (i + 1) + ' · ' + (names.get(p.participantId) ?? '')]);
   function relation(key: 'parentId' | 'replyTo', id: string) {
     const next = { ...message };
     if (id) next[key] = id;
@@ -308,23 +156,25 @@ function EditTurn({
   }
   return (
     <div ref={anchor} className="scroll-mt-24">
-      <FormSection title={'#' + (index + 1)}>
-        <SelectField
-          label={m.conversation_participant()}
-          value={message.participantId}
-          change={(participantId) => {
-            const { generation, ...rest } = message;
-            update({
-              ...rest,
-              participantId,
-              ...(rest.addressedTo ? { addressedTo: rest.addressedTo.filter((id) => id !== participantId) } : {}),
-            });
-          }}
-          options={[
-            ...participants.map((p) => [p.id, p.displayName] as [string, string]),
-            ['', m.conversation_new_participant()],
-          ]}
-        />
+      <FormSection title={m.conversation_message() + ' #' + (index + 1)}>
+        {participants.length > 0 && (
+          <SelectField
+            label={m.conversation_participant()}
+            value={message.participantId}
+            change={(participantId) => {
+              const { generation, ...rest } = message;
+              update({
+                ...rest,
+                participantId,
+                ...(rest.addressedTo ? { addressedTo: rest.addressedTo.filter((id) => id !== participantId) } : {}),
+              });
+            }}
+            options={[
+              ...participants.map((p) => [p.id, p.displayName] as [string, string]),
+              ...(participants.length < 128 ? [['', m.conversation_new_participant()] as [string, string]] : []),
+            ]}
+          />
+        )}
         {!message.participantId && (
           <>
             <SelectField
@@ -399,15 +249,19 @@ function EditTurn({
             setInvalid(false);
           }}
         />
-        {speaker.kind === 'agent' && (
-          <ModelFields generation={message.generation} change={(generation) => update({ ...message, generation })} />
-        )}
-        <Subjects
-          label={m.conversation_about()}
-          multiple
-          ids={message.subjectIds ?? []}
-          change={(subjectIds) => update({ ...message, subjectIds })}
-        />
+        <NativeDisclosure
+          label={m.conversation_about() + (speaker.kind === 'agent' ? ' · ' + m.conversation_generation() : '')}
+        >
+          {speaker.kind === 'agent' && (
+            <ModelFields generation={message.generation} change={(generation) => update({ ...message, generation })} />
+          )}
+          <Subjects
+            label={m.conversation_about()}
+            multiple
+            ids={message.subjectIds ?? []}
+            change={(subjectIds) => update({ ...message, subjectIds })}
+          />
+        </NativeDisclosure>
         {invalid && <p role="alert">{m.conversation_invalid()}</p>}
         <FormActions>
           <Button
@@ -417,7 +271,7 @@ function EditTurn({
           >
             {m.conversation_apply()}
           </Button>
-          <Button type="button" variant="outline" onClick={cancel}>
+          <Button type="button" variant="outline" onClick={() => departure.requestDiscard(cancel)}>
             {m.action_cancel()}
           </Button>
         </FormActions>
@@ -427,6 +281,8 @@ function EditTurn({
 }
 
 export function DraftEditor({
+  branch,
+  setBranch,
   conversation,
   change,
   turn,
@@ -435,19 +291,42 @@ export function DraftEditor({
 }: {
   conversation: Conversation;
   change: (next: Conversation) => void;
+  branch: string | undefined;
+  setBranch: (id: string | undefined) => void;
   turn: number | null;
   setTurn: (index: number | null) => void;
   disabled: boolean;
 }) {
   const [speakerId, chooseSpeaker] = useState('');
-  const speaker = conversation.participants.find((p) => p.id === speakerId) ?? conversation.participants[0];
+  const [resume, setResume] = useState<string>();
+  const { messages, participants } = conversation;
+  const speaker = participants.find((p) => p.id === speakerId) ?? participants[0];
+  const canAdd = !disabled && messages.length < 2000;
+  const leaf = branch ? messages.findIndex((item) => item.id === branch) : -1;
+  const branchHeader = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!branch || turn !== null) return;
+    branchHeader.current?.focus({ preventScroll: true });
+    branchHeader.current?.scrollIntoView({ block: 'start' });
+  }, [branch, turn]);
+  function edit(index: number, origin?: string) {
+    setResume(origin);
+    setTurn(index);
+  }
+  function inspect(id: string | undefined) {
+    setResume(branch);
+    setBranch(id);
+  }
   if (turn !== null)
     return (
       <EditTurn
         conversation={conversation}
         index={turn}
+        parent={resume ?? messages.at(-1)?.id}
         done={(next) => {
           change(next);
+          setResume(next.messages[turn]?.id);
+          setBranch(undefined);
           setTurn(null);
         }}
         cancel={() => setTurn(null)}
@@ -455,67 +334,104 @@ export function DraftEditor({
     );
   return (
     <>
-      <TextField
-        label={m.thread_title_label()}
-        value={conversation.title}
-        change={(title) => change({ ...conversation, title })}
-      />
-      <Subjects
-        label={m.conversation_about()}
-        ids={conversation.subjectIds ?? []}
-        multiple
-        change={(subjectIds) => change({ ...conversation, subjectIds })}
-      />
-      {speaker && (
-        <NativeDisclosure label={m.conversation_participants()}>
-          <div className="grid gap-5">
-            <SelectField
-              label={m.conversation_participant()}
-              value={speaker.id}
-              change={chooseSpeaker}
-              disabled={disabled}
-              options={conversation.participants.map((p) => [p.id, p.displayName])}
-            />
-            <Participant
-              key={speaker.id}
-              speaker={speaker}
-              change={(next) =>
-                change({
-                  ...conversation,
-                  participants: conversation.participants.map((item) => (item.id === next.id ? next : item)),
-                })
-              }
-            />
+      {branch ? (
+        <div ref={branchHeader} tabIndex={-1} className={row + ' scroll-mt-44 border-y py-2 focus:outline-none'}>
+          <Button type="button" variant="ghost" onClick={() => inspect(undefined)}>
+            <ArrowLeft aria-hidden />
+            {m.library_annotation_back()}
+          </Button>
+          <span className={help}>
+            {m.conversation_branch()} · #{leaf + 1}
+          </span>
+          <Button type="button" variant="outline" disabled={!canAdd} onClick={() => edit(messages.length, branch)}>
+            <Plus aria-hidden />
+            {m.graph_explore_continue()}
+          </Button>
+        </div>
+      ) : (
+        <>
+          {!messages.length && (
+            <>
+              <p className={help}>{m.conversation_workspace_blank()}</p>
+              <TextField
+                label={m.thread_title_label()}
+                value={conversation.title}
+                change={(title) => change({ ...conversation, title })}
+              />
+            </>
+          )}
+          <div className={row}>
+            <Button
+              type="button"
+              variant={!messages.length ? 'default' : 'outline'}
+              disabled={!canAdd}
+              onClick={() => edit(messages.length)}
+            >
+              <Plus aria-hidden />
+              {m.conversation_add()}
+            </Button>
+            {speaker && (
+              <NativeDisclosure label={m.subject_details()}>
+                <div className="grid min-w-0 gap-4 py-2">
+                  <TextField
+                    label={m.thread_title_label()}
+                    value={conversation.title}
+                    change={(title) => change({ ...conversation, title })}
+                  />
+                  <Subjects
+                    label={m.conversation_about()}
+                    ids={conversation.subjectIds ?? []}
+                    multiple
+                    change={(subjectIds) => change({ ...conversation, subjectIds })}
+                  />
+                  <SelectField
+                    label={m.conversation_participant()}
+                    value={speaker.id}
+                    change={chooseSpeaker}
+                    disabled={disabled}
+                    options={participants.map((p) => [p.id, p.displayName])}
+                  />
+                  <Participant
+                    key={speaker.id}
+                    speaker={speaker}
+                    change={(next) =>
+                      change({
+                        ...conversation,
+                        participants: participants.map((item) => (item.id === next.id ? next : item)),
+                      })
+                    }
+                  />
+                </div>
+              </NativeDisclosure>
+            )}
           </div>
-        </NativeDisclosure>
+        </>
       )}
-      <div className={row}>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || conversation.messages.length === 2000}
-          onClick={() => setTurn(conversation.messages.length)}
-        >
-          <Plus />
-          {m.conversation_add()}
-        </Button>
-        {!!conversation.messages.length && <ExportConversation conversation={conversation} />}
-      </div>
-      {!!conversation.messages.length && (
+      {!!messages.length && (
         <Transcript
+          key={branch ?? ''}
           conversation={conversation}
           heading={false}
-          actions={(_, index) => (
-            <Button
-              className="justify-self-start"
-              type="button"
-              disabled={disabled}
-              variant="outline"
-              onClick={() => setTurn(index)}
-            >
-              <Pencil />
-              {m.conversation_edit_message()}
-            </Button>
+          author={{ branch, focus: resume }}
+          actions={(message, index) => (
+            <div className={row}>
+              <Button
+                size="sm"
+                type="button"
+                disabled={disabled}
+                variant="ghost"
+                onClick={() => edit(index, message.id)}
+              >
+                <Pencil aria-hidden />
+                {m.conversation_edit_message()}
+              </Button>
+              {!branch && (
+                <Button size="sm" type="button" variant="ghost" disabled={disabled} onClick={() => inspect(message.id)}>
+                  <GitBranch aria-hidden />
+                  {m.conversation_workspace_branch()}
+                </Button>
+              )}
+            </div>
           )}
         />
       )}

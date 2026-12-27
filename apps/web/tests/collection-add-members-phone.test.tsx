@@ -22,6 +22,8 @@ for (const name of [
   'HTMLInputElement',
   'HTMLTextAreaElement',
   'HTMLButtonElement',
+  'HTMLAnchorElement',
+  'HTMLFormElement',
   'Element',
   'Node',
   'Document',

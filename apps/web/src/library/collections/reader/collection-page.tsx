@@ -15,6 +15,7 @@ import {
   type CollectionTransferResult,
 } from '../collection-commands';
 import { CollectionBatchRemoveConfirmation, removalIdentity, RemovedItem } from '../editor/collection-batch-remove';
+import { CollectionDraftPreview } from '../editor/collection-draft-preview';
 import { useCollectionDraftNavigation } from '../editor/collection-draft-navigation';
 import { CollectionMoveChooser, type CollectionMoveChoice } from '../editor/collection-move-chooser';
 import { readCollectionDestination } from './collection-read';
@@ -32,6 +33,7 @@ import { CollectionTransferReceiptPanel } from '../editor/collection-transfer-re
 import { CollectionTransferReviewPanel } from '../editor/collection-transfer-review';
 import { CollectionAddMembers } from '../editor/collection-add-members';
 import {
+  CollectionLinkCopy,
   collectionPositionScopeMessage,
   copyCollectionMemberReference,
   type CollectionReadMember,
@@ -40,7 +42,14 @@ import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../../../report/content-actions';
 import { memberHref, memberTitle, memberTarget } from '../collection-resource';
 import { useCollectionReadingView } from './collection-reading-view';
-import { savedQueryReturnTo } from '../editor/saved-query-management/return-to';
+import { CollectionDirectoryLink } from '../collection-access';
+import {
+  directoryForCollection,
+  libraryIsExternal,
+  listsReturnTo,
+  myListsHref,
+  openCollectionDirectory,
+} from '../directory/mine-collections-return';
 import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
@@ -359,6 +368,8 @@ function CollectionPageLifetime({
   // The editor also needs the loaded private metadata, independently of native action admission.
   const owner = updateAdmitted && page.visibility !== null && (page.memberState ?? 'ready') === 'ready';
   const ownerCurrent = owner && isCurrent();
+  const directory = returnTo ?? (ownerCurrent && libraryIsExternal(router) ? myListsHref() : undefined);
+  const back = directory && <CollectionDirectoryLink returnTo={directory} viewer={viewerId} />;
   const boundaryAdmitted =
     owner && admitsCollectionOperation(page.viewerActions, 'collection:update', 'collection_member.move');
   const addAdmitted =
@@ -717,6 +728,9 @@ function CollectionPageLifetime({
     }
     queryClient.setQueryData(queryKey, refreshed);
     if (!isCurrent()) return;
+    // Reopening an unchanged anonymous 404 remounts the private reader, losing the receipt
+    // and focus on the edited occurrence. This viewer already has the acknowledged read.
+    if (page.visibility === 'private' && refreshed.visibility === 'private' && !publicExportPage) return refreshed;
     // Crossing a concealed 404 replaces the route, including its local confirmation. Carry only
     // the new occurrence locator through that transition, never the note or an older duplicate.
     if (addedId && publicRouteChanged(refreshed)) {
@@ -1585,7 +1599,9 @@ function CollectionPageLifetime({
         setDeleteFailure(result.reason === 'conflict' ? m.library_collection_conflict() : writeMessage(result));
         return;
       }
-      window.location.assign(savedQueryReturnTo(returnTo, getLocale()));
+      const destination = directoryForCollection(router, returnTo);
+      if (destination.split('?')[0] === myListsHref()) await openCollectionDirectory(router, viewerId, destination);
+      else window.location.assign(destination);
     } catch {
       if (isCurrent()) setDeleteFailure(m.error_message());
     } finally {
@@ -1808,7 +1824,13 @@ function CollectionPageLifetime({
     }
     navigateReading(event.currentTarget.getAttribute('href')!);
   }
-  if (editing && !ownerCurrent) return <p role="status">{m.library_collection_actions_unavailable()}</p>;
+  if (editing && !ownerCurrent)
+    return (
+      <>
+        {back}
+        <p role="status">{m.library_collection_actions_unavailable()}</p>
+      </>
+    );
   const publicView = showingPublicOrder ? (
     <section ref={article} className="mx-auto w-full min-w-0 max-w-4xl space-y-3" data-collection-public-order>
       <header className="space-y-1">
@@ -1838,7 +1860,15 @@ function CollectionPageLifetime({
         />
       )}
       <footer className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 items-center justify-between gap-2 border-t border-border bg-background py-2">
-        <span className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</span>
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</p>
+          <CollectionLinkCopy
+            key={page.id}
+            label={m.collection_lists_copy()}
+            unavailableLabel={m.collection_reading_share_from_here_failed()}
+            write={() => writeCurrentLink(collectionHref(page.id))}
+          />
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -1854,7 +1884,7 @@ function CollectionPageLifetime({
       </footer>
     </section>
   ) : null;
-  const inLibrary = !!(returnTo && viewerId && page.provenance?.mode !== 'anonymous' && !editing && !showingPublicOrder);
+  const inLibrary = !!(returnTo && !listsReturnTo(returnTo) && viewerId && page.provenance?.mode !== 'anonymous' && !editing && !showingPublicOrder);
   return (
     <LibraryWorkspace>
     <div className="w-full min-w-0 text-foreground">
@@ -1874,15 +1904,7 @@ function CollectionPageLifetime({
       >
         {!editing ? (
           <>
-            {returnTo && !inLibrary ? (
-              <a
-                className="ui-control inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-                href={savedQueryReturnTo(returnTo, getLocale())}
-              >
-                <ArrowLeftIcon className="size-4" aria-hidden="true" />
-                {m.library_collections_heading()}
-              </a>
-            ) : null}
+            {!inLibrary && back}
             <CollectionHeader
               headingRef={readingHeading}
               collection={page}
@@ -2842,6 +2864,15 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                 </CollectionMetadataEditor>
+                {!draftPage.filteredMembers && (
+                  <CollectionDraftPreview
+                    page={draftPage}
+                    title={title}
+                    description={description}
+                    visibility={visibility}
+                    members={saveDesiredMembers}
+                  />
+                )}
                 <details className="min-w-0 open:basis-full" data-collection-advanced-settings>
                   <LibraryDisclosureSummary className="font-semibold">
                     {m.collection_workbench_secondary()}

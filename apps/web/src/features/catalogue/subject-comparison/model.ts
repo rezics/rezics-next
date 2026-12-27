@@ -9,8 +9,9 @@ import { detailFieldLabel } from '../../pages/subject-encyclopedia';
 import { SPOILER_PROPERTY } from '../../pages/values';
 import { creditLabel, roleFirst } from '../credit-fields';
 import { workRoles } from '../work-roles';
+import { subjectId } from './address';
+export { subjectId } from './address';
 
-export const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Text = ReturnType<typeof pageText>;
 type Value = { language?: string; text: string; lang?: string | undefined; target?: string; key: string };
 export type Fact = {

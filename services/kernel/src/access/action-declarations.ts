@@ -1,16 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { VAULT_GATE_ACTION } from '@rezics/access';
-import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { ACCOUNT_AUTHENTICATOR_GATE, type AdminProduct } from '@rezics/auth-contract';
 import type { ActionCatalogue, ActionMetadata } from '../request/access.ts';
 
 /** Fixed native checks without mounted routes; call sites are listed in the Access README. */
 export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
 export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
-export const INTERNAL_ACTIONS: ActionCatalogue = new Map([
+/** The Account administration profile can only delegate these fixed products on Global. */
+export const PLATFORM_PRODUCT_GATES = Object.freeze({
+  account_authenticator: `gate:${ACCOUNT_AUTHENTICATOR_GATE}`,
+  device_authorization: DEVICE_AUTHORIZATION_GATE_ACTION,
+  vault: VAULT_GATE_ACTION,
+  realm_discussion_classification: 'gate:realm_discussion_classification',
+  realm_book_labels: 'gate:realm_book_labels',
+} as const satisfies { [K in AdminProduct]: `gate:${K}` });
+
+export const INTERNAL_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([
   ['gate:any', { anonymous: false }],
-  [`gate:${ACCOUNT_AUTHENTICATOR_GATE}`, { anonymous: false }],
-  [DEVICE_AUTHORIZATION_GATE_ACTION, { anonymous: false }],
-  [VAULT_GATE_ACTION, { anonymous: false }],
+  ...Object.values(PLATFORM_PRODUCT_GATES).map((action) => [action, { anonymous: false }] as const),
   ['account:manage', { anonymous: false }],
   ['account:delete', { anonymous: false, replay: 'self-account-read' }],
   ['account:assign_reserved_handle', { anonymous: false }],

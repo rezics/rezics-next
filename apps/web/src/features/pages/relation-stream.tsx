@@ -52,6 +52,7 @@ import { StreamHeading, useStreamHeadingLevel, type StreamHeadingLevel } from '.
 import { CreditList, CreditOrder, orderedCredits } from './credit-directory';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
+import { WorkCharacters } from './work-characters';
 import { VisualNovelCharacters } from './visual-novel-characters/view';
 import { characterProperty, visualNovelCharacterRows, visualNovelType } from './visual-novel-characters/model';
 
@@ -907,6 +908,28 @@ function StreamState({
             </p>
           }
         />
+      ) : view === 'characters' &&
+        visiblePage?.ok &&
+        visiblePage.read.kind === 'relations' &&
+        visiblePage.read.property === characterProperty &&
+        !visibleError ? (
+        <>
+          <WorkCharacters
+            routeHref={routeHref}
+            node={node}
+            cursor={pageCursor}
+            items={items}
+            value={value}
+            label={sectionTitle}
+            returnTo={returnTo}
+            {...(itemVisit ? { itemVisit } : {})}
+          />
+          {!items.length && (
+            <p role="status">
+              {cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}
+            </p>
+          )}
+        </>
       ) : items.length && (view === 'credits' || view === 'works') ? (
         <CreditList
           contributors={!!contributors}

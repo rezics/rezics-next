@@ -2,7 +2,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState } from 'react';
 
-type DraftWordTargetIdentity = Readonly<{ accountId: string; postId: string }>;
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { writingDeviceKey, type DraftEditPositionScope } from './draft-edit-position';
 
 export const maxDraftWordTarget = 1_000_000;
 const targetDigits = String(maxDraftWordTarget).length;
@@ -25,8 +27,8 @@ type StoredPreference = {
 };
 
 /** A mounted, authorized draft can read and change only its own device-local target. */
-export function useDraftWordTarget(identity: DraftWordTargetIdentity | null, isCurrent?: () => boolean) {
-  const key = identity && `rezics:studio:word-target:v1:${JSON.stringify([identity.accountId, identity.postId])}`;
+export function useDraftWordTarget(identity: DraftEditPositionScope | null, isCurrent?: () => boolean) {
+  const key = identity && `rezics:studio:word-target:v1:${writingDeviceKey(identity)}`;
   const active = useRef<string | null>(null);
   const admission = useRef(isCurrent);
   admission.current = isCurrent;
@@ -75,38 +77,36 @@ type WordTargetLabels = Readonly<{
 type WordTargetSettingsProps = {
   preference: ReturnType<typeof useDraftWordTarget>;
   labels: WordTargetLabels;
+  embedded?: boolean;
 };
 
-export function DraftWordTargetSettings({ preference, labels }: WordTargetSettingsProps) {
+export function DraftWordTargetSettings({ preference, labels, embedded = false }: WordTargetSettingsProps) {
   const stored = preference.preference;
   if (!stored) return null;
   if (stored.status === 'unavailable') return <p className="text-xs text-muted-foreground">{labels.unavailable}</p>;
-  return <WordTargetForm key={stored.key} preference={preference} labels={labels} />;
+  return <WordTargetForm key={stored.key} preference={preference} labels={labels} embedded={embedded} />;
 }
 
-function WordTargetForm({ preference, labels }: WordTargetSettingsProps) {
+function WordTargetForm({ preference, labels, embedded }: WordTargetSettingsProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => preference.target?.toString() ?? '');
   const [issue, setIssue] = useState<'invalid' | 'update-failed' | null>(null);
 
-  return (
-    <form
-      className="min-w-0 space-y-2 border-t pt-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const target = parseTarget(text);
-        if (target === null) {
-          setIssue('invalid');
-          input.current?.focus();
-        } else if (preference.change(target)) {
-          setText(String(target));
-          setIssue(null);
-        } else {
-          setIssue('update-failed');
-        }
-      }}
-    >
+  function submit() {
+    const target = parseTarget(text);
+    if (target === null) {
+      setIssue('invalid');
+      input.current?.focus();
+    } else if (preference.change(target)) {
+      setText(String(target));
+      setIssue(null);
+    } else {
+      setIssue('update-failed');
+    }
+  }
+  const fields = (
+    <>
       <label htmlFor={id} className="block text-sm">
         {labels.label}
       </label>
@@ -117,6 +117,11 @@ function WordTargetForm({ preference, labels }: WordTargetSettingsProps) {
           value={text}
           type="text"
           inputMode="numeric"
+          onKeyDown={(event) => {
+            if (!embedded || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            submit();
+          }}
           maxLength={targetDigits}
           autoComplete="off"
           aria-invalid={issue === 'invalid' || undefined}
@@ -127,7 +132,13 @@ function WordTargetForm({ preference, labels }: WordTargetSettingsProps) {
             setIssue(null);
           }}
         />
-        <Button className="ui-control-sm" type="submit" size="sm" variant="outline">
+        <Button
+          className="ui-control-sm"
+          type={embedded ? 'button' : 'submit'}
+          onClick={embedded ? submit : undefined}
+          size="sm"
+          variant="outline"
+        >
           {labels.save}
         </Button>
         {preference.target !== null ? (
@@ -153,6 +164,42 @@ function WordTargetForm({ preference, labels }: WordTargetSettingsProps) {
       <p id={`${id}-issue`} role="status" className="text-xs text-destructive">
         {issue === 'invalid' ? labels.invalid : issue === 'update-failed' ? labels.updateFailed : null}
       </p>
+    </>
+  );
+  const className = 'min-w-0 space-y-2 border-t pt-2';
+  return embedded ? (
+    <div className={className}>{fields}</div>
+  ) : (
+    <form
+      className={className}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {fields}
     </form>
   );
+}
+
+export function editorWordTarget(wordTarget: ReturnType<typeof useDraftWordTarget>, locale: Locale, embedded = false) {
+  const options = { locale };
+  return {
+    words: wordTarget.target,
+    progressLabel: m.studio_word_target_progress({ count: '{count}', target: '{target}' }, options),
+    settings: (
+      <DraftWordTargetSettings
+        preference={wordTarget}
+        embedded={embedded}
+        labels={{
+          label: m.studio_word_target_label({}, options),
+          save: m.studio_word_target_save({}, options),
+          remove: m.studio_word_target_remove({}, options),
+          invalid: m.studio_word_target_invalid({ max: maxDraftWordTarget.toLocaleString(locale) }, options),
+          unavailable: m.studio_word_target_unavailable({}, options),
+          updateFailed: m.studio_word_target_update_failed({}, options),
+        }}
+      />
+    ),
+  };
 }

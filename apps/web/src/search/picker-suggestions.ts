@@ -1,5 +1,5 @@
 import type { FilterDocument } from '@rezics/filter';
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 
 /** A field either requires its complete predicate or asks for choices within current Search access. */
 export function pickerSuggestionRequest(
@@ -7,7 +7,7 @@ export function pickerSuggestionRequest(
   locale: string,
   target: FilterDocument | 'work' | 'subject' = 'subject',
 ) {
-  const input = pollSubjectLookup(text, globalThis.location?.origin ?? 'https://rezics.com');
+  const input = classifySubjectInput(text, globalThis.location?.origin ?? 'https://rezics.com');
   if (input.kind === 'invalid') return;
   const exactId = input.kind === 'exact' ? input.subjectId : undefined;
   const scope =

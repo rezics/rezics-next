@@ -1,4 +1,4 @@
-import { siteLink } from '../threads/post-link';
+import { siteLink } from '../paths/site-link';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useHeaderSearchPreset } from '../search/header-search/preset';

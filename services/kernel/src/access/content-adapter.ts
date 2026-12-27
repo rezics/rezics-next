@@ -19,12 +19,14 @@ export type { shareAccount, shareAdmittedAccount } from './account-share.ts';
 import { accessRoot } from './derived-access.ts';
 export type { accessRoot } from './derived-access.ts';
 import {
+  lockAccountAuthority,
   readAccount,
   readAccountCommandState,
   readPublicIdentities,
   readPublicIdentityObservations,
 } from './account-data.ts';
 export type {
+  lockAccountAuthority,
   readAccount,
   readAccountCommandState,
   readPublicIdentities,
@@ -96,6 +98,7 @@ import { initializeResourceGrants } from './resource-initialization.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
 import {
   isActiveKnowledgeAccount,
+  isKnowledgeNotebookUnshared,
   prepareKnowledgeCollaboratorRecipient,
   purgeKnowledgeCollaborationRoles,
   readKnowledgeCollaborationRolePage,
@@ -122,6 +125,7 @@ export type {
 } from './manuscript-editor-access.ts';
 export type {
   isActiveKnowledgeAccount,
+  isKnowledgeNotebookUnshared,
   prepareKnowledgeCollaboratorRecipient,
   purgeKnowledgeCollaborationRoles,
   readKnowledgeCollaborationRolePage,
@@ -175,7 +179,9 @@ export function createNativeContentAccess(): ContentAccessPort {
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,
+    isKnowledgeNotebookUnshared,
     isManuscriptEditorOwner,
+    lockAccountAuthority,
     lockKnowledgeRevisionAccounts,
     ensureStandingParentGrant,
     installStandingParentGrant,

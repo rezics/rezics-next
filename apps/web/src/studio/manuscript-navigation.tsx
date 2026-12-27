@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Files, ListTree, Plus, SquarePen } from 'lucide-react';
+import { ArrowLeft, BookOpen, Files, LayoutDashboard, ListTree, Plus, SquarePen } from 'lucide-react';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
+import { productName } from '../shell/product-navigation';
 import { ShellPathLink } from '../shell/path-link';
 import { bookTocRows, chapterNumbers, manuscriptBookLink, manuscriptPlacementLink } from './book-toc';
 import type { BookStructure } from './contract';
@@ -23,6 +24,15 @@ export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: Boo
   const hash = hostedBookAnchor(catalogueId);
   return (
     <div className="min-w-0">
+      <ShellPathLink
+        className={shellNavigationLinkClass}
+        path="/studio"
+        search={{}}
+        href={localizeHref('/studio', { locale })}
+      >
+        <LayoutDashboard aria-hidden className="size-4 shrink-0" />
+        {m.rw_studio_overview({}, { locale })}
+      </ShellPathLink>
       <ShellPathLink
         className={shellNavigationLinkClass}
         path="/studio"
@@ -44,19 +54,24 @@ export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: Boo
 export function ManuscriptNavigation({
   structure,
   occurrenceId,
+  directDocument,
   ...book
-}: BookAddress & { structure?: BookStructure | null | undefined; occurrenceId?: string | undefined }) {
+}: BookAddress & {
+  structure?: BookStructure | null | undefined;
+  occurrenceId?: string | undefined;
+  directDocument?: boolean;
+}) {
   const { bookHref, locale } = book;
   const copy = manuscriptCopy[locale];
   return (
-    <ShellContextNavigation workspace label={m.studio_title({}, { locale })}>
+    <ShellContextNavigation workspace label={productName('studio', locale)}>
       <ManuscriptBookHome {...book} />
       <nav className="grid min-w-0 gap-0.5" aria-label={copy.manuscript}>
         <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref)}>
           <ListTree aria-hidden className="size-4 shrink-0" />
           {m.studio_book_outline_heading({}, { locale })}
         </ShellPathLink>
-        {occurrenceId && (
+        {(occurrenceId || directDocument) && (
           <>
             <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref + '&chapter=drafts')}>
               <Files aria-hidden className="size-4 shrink-0" />

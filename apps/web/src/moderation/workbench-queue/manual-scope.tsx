@@ -1,4 +1,4 @@
-import { siteLink } from '../../threads/post-link';
+import { siteLink } from '../../paths/site-link';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';

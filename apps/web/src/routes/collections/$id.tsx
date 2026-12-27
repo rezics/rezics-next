@@ -24,6 +24,7 @@ import { pageHeadContext } from '../../shell/head-context';
 import { sessionQuery, useSession } from '../../session/query';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { directoryForCollection } from '../../library/collections/directory/mine-collections-return';
 import { CollectionAccessState } from '../../library/collections/collection-access';
 import { Button } from '@rezics/ui/shadcn/button';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
@@ -111,7 +112,11 @@ function PrivateCollectionRoute() {
 
 function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult | undefined }) {
   const { id } = Route.useParams();
-  const search = Route.useSearch();
+  const router = useRouter();
+  const address = Route.useSearch();
+  const search = address.returnTo
+    ? { ...address, returnTo: directoryForCollection(router, address.returnTo) }
+    : address;
   const queryClient = useQueryClient();
   const navigate = Route.useNavigate();
   const { state, subject, csrfToken } = useSession();
@@ -278,13 +283,13 @@ function CollectionContentLifetime({
     if (isRedirect(sessionPage.error)) return <Navigate to="/favorites" replace />;
     if (isNotFound(sessionPage.error)) {
       retireSavedQueryResultsWindowReading(queryClient, windowBase, 'session');
-      return <CollectionAccessState state="not-found" />;
+      return <CollectionAccessState returnTo={search.returnTo} viewer={viewerId} state="not-found" />;
     }
     failPendingSavedQueryResultsWindowMove(queryClient, windowBase, 'session', search.cursor);
     const retryPendingMove = hasPendingSavedQueryResultsWindowTarget(queryClient, windowBase, 'session', search.cursor);
     return (
       <div className="space-y-3">
-        <CollectionAccessState state="unavailable" />
+        <CollectionAccessState returnTo={search.returnTo} viewer={viewerId} state="unavailable" />
         {retryPendingMove ? (
           <Button
             className="ui-control mx-auto"
@@ -307,7 +312,7 @@ function CollectionContentLifetime({
         : session === 'unknown' || (canRead && sessionPage.isPending)
           ? 'loading'
           : 'not-found';
-    return <CollectionAccessState state={state} />;
+    return <CollectionAccessState returnTo={search.returnTo} viewer={viewerId} state={state} />;
   }
   const mode = privatePage ? ('session' as const) : ('anonymous' as const);
   const authority =

@@ -31,23 +31,34 @@ export type StudioOrigin = {
 // A changed parent, date or branch can move a marker outside the incoming reading window.
 export function studioDestination(
   definition: AtlasDefinition,
-  active: { sheet?: string | undefined; marker?: string | undefined },
+  active: { sheet?: string | undefined; marker?: string | undefined; event?: string | undefined },
   entry?: AtlasReference,
-) {
+): Omit<AtlasReference, 'id'> {
   const { sheets, branches, initial, start, end } = definition;
   const index = new Map(sheets.map((sheet) => [sheet.key, sheet]));
   const sheet = active.sheet && index.get(active.sheet);
   if (!sheet) return {};
-  const period = atlasPeriod(index, sheet, active.marker);
+  // A scene is a place and a date. Keep the editor's event key out of the link, even for simultaneous events.
+  const event = definition.events.find((item) => item.key === active.event && item.sheet === sheet.key);
+  const marker = event ? event.marker : active.marker;
+  const period = atlasPeriod(index, sheet, marker);
   if (!period) return {};
-  const branch = period.branch ?? (entry?.branch && branches.includes(entry.branch) ? entry.branch : undefined);
-  const at = Math.min(end, period.until, Math.max(start, period.from, entry?.at ?? initial));
+  const branch =
+    event?.branch ?? period.branch ?? (entry?.branch && branches.includes(entry.branch) ? entry.branch : undefined);
+  const at = Math.min(
+    end,
+    period.until,
+    event?.until ?? end,
+    Math.max(start, period.from, event?.from ?? start, event?.at ?? entry?.at ?? initial),
+  );
   return {
     sheet: sheet.key,
     at,
     ...(branch ? { branch } : {}),
-    ...(active.marker ? { marker: active.marker } : {}),
-    ...(entry?.sheet === sheet.key && entry.layers && active.marker === entry.marker ? { layers: entry.layers } : {}),
+    ...(marker ? { marker } : {}),
+    ...(!event && entry?.sheet === sheet.key && entry.layers && marker === entry.marker
+      ? { layers: entry.layers }
+      : {}),
   };
 }
 

@@ -42,11 +42,14 @@ import {
   type HostedDraftPointNative,
   type HostedRootAppendNative,
 } from './hosted-contract';
-import { manuscriptBookLink } from './book-toc';
+import { manuscriptBookLink, manuscriptDraftLink } from './book-toc';
 import { ShellPathLink } from '../shell/path-link';
 import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptView } from './manuscript-contract';
+import { useManuscriptProgress } from './manuscript-progress';
+import { writingDeskCopy } from './writing-desk-copy';
+import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
 import { ManuscriptPaste } from './manuscript-editor-paste';
@@ -70,7 +73,9 @@ export type OpeningObservation = { owner: HostedOwnedBook; summary: OpeningSumma
 
 type Props = {
   directCreation?: boolean;
+  directOpening?: boolean;
   fromChapterList?: boolean;
+  startNext?: (() => void) | undefined;
   creation?: ManuscriptSubjectReturn | undefined;
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
@@ -139,11 +144,13 @@ function BookLinks({
   locale,
   bookHref,
   created,
+  routed,
 }: {
   owner: HostedOwnedBook;
   locale: Locale;
   bookHref?: string | undefined;
   created?: boolean;
+  routed?: boolean;
 }) {
   const href = bookHref ?? localizeHref(hostedOwnerBookHref(owner.item, owner.viewer), { locale });
   return (
@@ -166,13 +173,13 @@ function BookLinks({
             ? buttonVariants({ variant: 'secondary', className: 'ui-control' })
             : 'studio-skip min-h-11 font-semibold'
         }
-        {...(created ? manuscriptBookLink(href) : { href })}
+        {...(created || routed ? manuscriptBookLink(href) : { href })}
       >
         {manuscriptCopy[locale].openBook}
       </ShellPathLink>
-      <a className="studio-skip min-h-11 px-2" href={href + '&points=1'}>
+      <ShellPathLink className="studio-skip min-h-11 px-2" {...manuscriptBookLink(href + '&points=1')}>
         {m.studio_draft_point_entry({}, { locale })}
-      </a>
+      </ShellPathLink>
     </div>
   );
 }
@@ -185,7 +192,9 @@ function Editor({
   owner,
   bookHref,
   directCreation,
+  directOpening,
   fromChapterList,
+  startNext,
   creation,
   onBack,
   onOpening,
@@ -199,6 +208,15 @@ function Editor({
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
+  const progress = useManuscriptProgress(visit, binding, state);
+  const [positionMissing, setPositionMissing] = useState(false);
+  const [kept, setKept] = useState(false);
+  const keptNotice = useRef<HTMLParagraphElement>(null);
+  const desk = writingDeskCopy[locale];
+  useLayoutEffect(() => {
+    if (kept) keptNotice.current?.focus();
+    if (!dirty || error) setKept(false);
+  }, [kept, dirty, error]);
   const metadata = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     if (!creation?.pending || !saved) return;
@@ -454,6 +472,7 @@ function Editor({
   const done = phase === 'created' || phase === 'placed';
   const editable = !done && !loading && phase !== 'failed-read';
   const recover = editable && !busy && dirty && stale && visit.isCurrent();
+  const interrupted = phase === 'uncertain' && dirty && !review;
   const changedAfterSave = phase === 'failed-read' && stale && state.acknowledged && selection.kind !== 'create';
   const editLatest =
     stale && visit.savedTarget() && selection.kind !== 'create' ? (
@@ -481,6 +500,7 @@ function Editor({
     !review &&
     !history;
   const destination = state.created ?? owner;
+  const confirmedPlacement = state.placed && visit.returnPlacement();
   const decision = opening ? openingDecision(openingReview?.action ?? 'publish', Boolean(update), locale) : null;
   const reviewLabel = decision?.review ?? (placement ? copy.reviewPin : copy.reviewAddition);
   const beginOpeningReview = (action: OpeningReview['action']) => {
@@ -570,7 +590,7 @@ function Editor({
           title={heading}
         >
           <span>{heading}</span>
-          {bookHref && !opening && (
+          {bookHref && (!opening || directOpening) && (
             <WorkspaceSectionButton label={heading} current={m.studio_book_outline_heading({}, options)} compact />
           )}
         </Heading>
@@ -642,13 +662,53 @@ function Editor({
               />
             </NativeDisclosure>
           ) : null}
-          {state.placed && offerChapterReview && owner ? (
-            <HostedPublicationPointLink owner={owner} locale={locale} />
-          ) : state.placed ? (
-            <p className="studio-help">{copy.reopen}</p>
-          ) : null}
+          {confirmedPlacement && saved && owner && bookHref && owner.item.threadId === null && (
+            <div className="studio-action-row">
+              <ShellPathLink
+                {...manuscriptDraftLink(bookHref, saved.documentId, confirmedPlacement)}
+                className={buttonVariants({ className: 'ui-control' })}
+              >
+                <Pencil aria-hidden />
+                {m.rw_studio_resume({}, options)}
+              </ShellPathLink>
+              {startNext ? (
+                <Button type="button" variant="secondary" className="ui-control" onClick={startNext}>
+                  <Plus aria-hidden />
+                  {copy.newChapter}
+                </Button>
+              ) : (
+                <ShellPathLink
+                  className={buttonVariants({ variant: 'secondary', className: 'ui-control' })}
+                  {...manuscriptBookLink(bookHref + '&chapter=new')}
+                >
+                  <Plus aria-hidden />
+                  {copy.newChapter}
+                </ShellPathLink>
+              )}
+              {owner.item.visibility === 'draft' ? (
+                <ShellPathLink
+                  className="studio-skip min-h-11 px-2"
+                  {...manuscriptDraftLink(bookHref, owner.item.catalogueId)}
+                >
+                  {copy.opening} · {copy.visibility}
+                </ShellPathLink>
+              ) : (
+                <ShellPathLink className="studio-skip min-h-11 px-2" {...manuscriptBookLink(bookHref + '&prepare=1')}>
+                  {releaseCopy[locale].entry}
+                </ShellPathLink>
+              )}
+            </div>
+          )}
+          {state.placed && offerChapterReview && owner && <HostedPublicationPointLink owner={owner} locale={locale} />}
+          {state.placed && !bookHref && <p className="studio-help">{copy.reopen}</p>}
           {destination ? (
-            <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} />
+            <BookLinks
+              owner={destination}
+              locale={locale}
+              bookHref={bookHref}
+              created={Boolean(state.created)}
+              routed={Boolean(placement || fromChapterList)}
+            />
           ) : null}
         </div>
       ) : null}
@@ -676,7 +736,7 @@ function Editor({
           </p>
           {changedAfterSave || (phase === 'editing' && !dirty) ? editLatest : null}
           {phase === 'failed-read' && stale && owner && (!changedAfterSave || placement) ? (
-            <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
+            <BookLinks owner={owner} locale={locale} bookHref={bookHref} routed={Boolean(directOpening || placement)} />
           ) : null}
           {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
             <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
@@ -685,16 +745,21 @@ function Editor({
           ) : null}
         </div>
       ) : null}
-      {recover ? (
+      {recover || interrupted ? (
         <div
-          ref={failure}
+          ref={recover ? failure : undefined}
           tabIndex={-1}
           className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4"
         >
-          <ManuscriptRecovery visit={visit} state={state} locale={locale} />
+          <ManuscriptRecovery visit={visit} state={state} binding={binding} onKeep={() => setKept(true)} />
           {editLatest}
         </div>
       ) : null}
+      {kept && dirty && !error && (
+        <p tabIndex={-1} ref={keptNotice} role="status" className="studio-help">
+          {desk.kept}
+        </p>
+      )}
       {editable ? (
         <TrialHost
           editor={writing}
@@ -775,11 +840,35 @@ function Editor({
                 </div>
               </>
             )}
+            {!placement && !published && !previewing && reviewActions}
+            {!previewing && !stale && !busy && !dirty && !state.acknowledged && progress.editPosition.hasPosition && (
+              <div className="studio-action-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ui-control-sm"
+                  onClick={() => setPositionMissing(!progress.editPosition.resume())}
+                >
+                  {m.studio_workspace_resume_editing({}, options)}
+                </Button>
+                {positionMissing && (
+                  <p role="status" className="studio-help">
+                    {m.studio_workspace_edit_position_unavailable({}, options)}
+                  </p>
+                )}
+              </div>
+            )}
             {published && !previewing && !stale ? (
               <div className="studio-stack">
                 <p className="studio-help">{copy.published}</p>
                 {readerOpening ? (
                   <div className="studio-action-row">
+                    {bookHref && (directOpening || state.openingResult === 'publish') && !dirty && !busy && (
+                      <ShellPathLink className="studio-skip min-h-11" {...manuscriptBookLink(bookHref + '&prepare=1')}>
+                        {releaseCopy[locale].entry}
+                      </ShellPathLink>
+                    )}
                     {saved.publishedRevisionId && (
                       <ShareOpening
                         catalogueId={saved.catalogueId}
@@ -851,9 +940,12 @@ function Editor({
                   <p role="alert">{copy.titleLimit}</p>
                 ) : null}
               </Field>
-              {opening ? <p className="studio-help">{copy.opening}</p> : null}
+              {opening ? (
+                <p className="studio-help">{selection.kind === 'create' ? desk.intro : copy.opening}</p>
+              ) : null}
               <PreferredRichTextEditor
                 {...extensions}
+                {...progress.editorProps}
                 className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
                 toolbar="auto"
                 lang={language}
@@ -909,7 +1001,6 @@ function Editor({
                 </div>
               </NativeDisclosure>
             </div>
-            {!placement && !published ? reviewActions : null}
             {previewing ? (
               <div
                 className="outline-offset-4"
@@ -962,7 +1053,12 @@ function Editor({
             ) : null}
             {owner &&
             ((opening && state.acknowledged && state.openingResult && state.openingResult !== 'discard') || stale) ? (
-              <BookLinks owner={owner} locale={locale} bookHref={bookHref} />
+              <BookLinks
+                owner={owner}
+                locale={locale}
+                bookHref={bookHref}
+                routed={Boolean(directOpening || placement)}
+              />
             ) : null}
           </div>
           {history ? (
@@ -1092,6 +1188,9 @@ function Editor({
                   </dl>
                 ) : null}
               </NativeDisclosure>
+              {review.kind === 'append' && selection.kind === 'chapter' && selection.documentId && (
+                <p className="studio-help">{desk.placement}</p>
+              )}
               <p className="studio-help">{copy.pinHelp}</p>
               <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} />
             </>

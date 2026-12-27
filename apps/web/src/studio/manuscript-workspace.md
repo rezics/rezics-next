@@ -9,6 +9,19 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+## Return to your writing
+
+On **Overview**, choose **Resume draft** beside the last manuscript you opened on this device.
+Studio loads the latest saved text. On a fresh device, you may see a recent chapter from one Book
+instead. **Resume editing here** takes you to your previous edit when the block still exists.
+In **Outline and statistics**, set a word target for this saved document on this device. Studio keeps
+the position and target separately for each document and account. These preferences cannot restore
+unsaved text. If storage is unavailable, open the Book from **Works**.
+
+A return to a placed chapter checks the Book, document, outline revision and occurrence. If the outline
+changed, you can open the draft separately. To replace a placement, select it again in the current
+table of contents. Adding the draft separately creates another occurrence.
+
 On the Studio overview or in **Works**, open an original Book by title or choose **Chapter drafts**
 or **New chapter** beside it. The two shortcuts check ownership and load only the requested writing task.
 In **Works**, open **Organize** (…) for editor handoff, outline tools and the option to reuse a discussion opening.
@@ -75,9 +88,11 @@ the chapter that contains the choice separately.
 [Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
 based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
 
-After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
+After saving, choose **Review addition to outline** above the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
-to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit outline**.
+to compare the revision and digest before adding a new occurrence at the end of the outline. After confirmation, choose **Resume draft** to revise that occurrence, **New chapter** to continue
+writing or **Edit outline** to organize the Book. For a first release, review the opening’s visibility
+before [preparing the Book](release.md). Preparing a candidate keeps it private.
 
 When two chapters share a title, check their positions and open **Inspect version** to read the
 ending before choosing one for publication. In an outline edit, check the destination and the
@@ -99,8 +114,19 @@ replacing the working copy. Saving an edit leaves every pin in place. **Review o
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
 write against the observed outline revision. The confirmation shows the reviewed table of contents title,
 which can differ from the document title and the previous placement title. The return to the outline reads the current owner and outline page.
-A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
-If another session has saved a newer version, **Copy title and plain text** preserves your wording.
+## Recover a save
+
+When the result is unknown, keep this visit open and choose **Retry the same operation**. Studio
+reuses the original command and key. Once it has a receipt it retries only the readback. You can
+copy your writing while the result is uncertain.
+
+If another session saved a change, choose **Compare with latest draft**. Check the highlighted
+passages and open **Preview** to read the saved version. **Keep my version for editing** keeps
+your local title, text, licence and references. Adjust them to include the other changes you want.
+Only **Save draft** replaces the reviewed version. If it has changed again you must compare again.
+Your outline and published versions stay as they were.
+
+Before discarding unsaved text, use **Copy title and plain text** to preserve your wording.
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
@@ -366,9 +392,8 @@ The shared rich editor blocks saving a pending or invalid snapshot and waits for
 For an existing Book you can dismiss a stalled upload, retry the same image reservation or replace a
 rejected file. Saved images use the exact private revision and digest in
 both the editor and historical review. The shared departure guard covers unsaved changes, pending writes and
-unknown results. On an unknown result, retry in the same visit to send the same payload and key. Once a write
-is acknowledged, retrying the observation only reads the result. A new session, including one for the same
-account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
+unknown results. [Recover a save](#recover-a-save) in the same visit. A new session, including one
+for the same account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
 to load the current account’s inventory. Open the Book and choose **Chapter drafts** to recover a saved
 chapter that was never placed. Unsaved text does not transfer to another session.
 

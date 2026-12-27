@@ -62,6 +62,14 @@ Counts are minimums. Search and title order here apply to the current page. **Fi
 across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
 Continue past empty pages when offered. If coverage is incomplete, retry later.
 
+### Correct a link in your opening post
+
+On your discussion, choose **More actions → Edit → Linked subjects** when available.
+A primary Subject stays fixed. Use **Remove** on an optional entry, then **Add a subject**
+to select the correct book, person or model. If two matches share a name, compare their IDs.
+Check the other links and choose **Save changes**. Even a wording change ends any manager
+approval for the previous version. Direct section and tag choices stay in place.
+
 ### Browse sections and tags
 
 From **Linked subjects** or **Realm classifications**, open the field directory.

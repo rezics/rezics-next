@@ -54,9 +54,11 @@ can share performers without sharing a date, location or release. The [Subject c
 reads both entries under the current reader and editorial Context. It keeps each statement,
 credit and source attached to its own side. A name match cannot establish identity.
 
-A [direct comparison](products/knowledge/analytics.md#compare-two-entries) opens the current anonymous
-Global readings. The ordered pair and the selected view survive sharing. A recipient can replace
-either entry or inspect an exact statement and return. Both entries must still be admitted on
+A [direct comparison](products/knowledge/analytics.md#compare-two-entries) at `/catalogue/compare`
+can start with zero, one or two entries. Public title suggestions, ISBN matches and exact entry
+links lead to the same anonymous Global reading. Suggestions alone cannot establish a match.
+The ordered pair and the selected view survive sharing. A recipient can swap or replace either
+entry or inspect an exact statement and return. Both entries must still be admitted on
 return. A one-sided value describes the displayed readings only. Realm comparisons retain their
 own Context on the overview.
 

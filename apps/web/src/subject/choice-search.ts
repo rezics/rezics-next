@@ -1,5 +1,5 @@
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from './pasted-reference';
 import { searchContentSubjects } from '../threads/content-subject-search';
 import { lookupSubjectPreviews } from './preview-lookup';
 
@@ -12,7 +12,7 @@ export async function searchSubjectChoices(
   subjectType?: string,
   isCurrent?: () => boolean,
 ): Promise<SubjectChoice[]> {
-  const exact = pollSubjectLookup(text, globalThis.location?.origin ?? 'https://rezics.com');
+  const exact = classifySubjectInput(text, globalThis.location?.origin ?? 'https://rezics.com');
   if (exact.kind === 'name') return searchContentSubjects(text, signal, subjectType, isCurrent);
   if (exact.kind === 'invalid') return [];
   const record = (await lookupSubjectPreviews([exact.subjectId], signal)).get(exact.subjectId);

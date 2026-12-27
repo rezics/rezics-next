@@ -1,11 +1,10 @@
-import { VAULT_GATE_ACTION } from '@rezics/access';
-import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { PLATFORM_PRODUCT_GATES } from './action-declarations.ts';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, currentCommand } from '../command/command.ts';
 import type { Access, Resource } from '../request/access.ts';
 import { accessRoot } from './derived-access.ts';
 import { grantSubject, type GrantSubject, type PublicGrantSubject } from './grant-subject.ts';
-import { DEVICE_AUTHORIZATION_GATE_ACTION, isGeoExposureGroup } from './gates/catalogue.ts';
+import { isGeoExposureGroup } from './gates/catalogue.ts';
 import { isPlatformResource } from './governance-reach.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import roleStatement from './role-grant-mutate.sql';
@@ -56,11 +55,10 @@ function recipient(input: { subject: GrantSubject }) {
   return grantSubject(input.subject);
 }
 
+const productGateActions = new Set<string>(Object.values(PLATFORM_PRODUCT_GATES));
 function isDirectPlatformGateAction(action: string): boolean {
   return (
-    action === `gate:${ACCOUNT_AUTHENTICATOR_GATE}` ||
-    action === DEVICE_AUTHORIZATION_GATE_ACTION ||
-    action === VAULT_GATE_ACTION ||
+    productGateActions.has(action) ||
     action === 'gate:knowledge_collaboration' ||
     (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
   );

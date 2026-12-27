@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   ChartNoAxesColumn,
@@ -9,7 +8,6 @@ import {
   History,
   LayoutDashboard,
   MapPinned,
-  MessagesSquare,
   MessageSquareReply,
   Plus,
 } from 'lucide-react';
@@ -23,7 +21,7 @@ import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
-import { WorkspaceSectionButton } from '../shell/workspace-section';
+import { productName } from '../shell/product-navigation';
 import type { OwnDraftPageData } from '../threads';
 import { resumableDrafts } from './creator-drafts';
 import { creatorEntryCopy } from './creator-entry-copy';
@@ -70,13 +68,7 @@ function sectionLabel(section: StudioSection) {
 }
 
 export function CreatorHeading({ section }: { section: StudioSection }) {
-  const current = sectionLabel(section);
-  return (
-    <>
-      <PageHeading>{section === 'overview' ? m.studio_title() : current}</PageHeading>
-      <WorkspaceSectionButton label={m.studio_title()} current={current} compact={section !== 'overview'} />
-    </>
-  );
+  return <PageHeading>{sectionLabel(section)}</PageHeading>;
 }
 
 export function CreatorCenter({
@@ -96,7 +88,7 @@ export function CreatorCenter({
   ] as const;
   return (
     <div className="studio-creator mx-auto grid w-full min-w-0 max-w-4xl gap-6 px-1 py-3 wrap-anywhere sm:gap-8 sm:px-4 sm:py-6">
-      <ShellContextNavigation workspace label={m.studio_title()}>
+      <ShellContextNavigation workspace label={productName('studio', getLocale())}>
         <SidebarMenu>
           {destinations.map(([id, Icon, search]) => (
             <SidebarMenuItem key={id}>
@@ -115,12 +107,6 @@ export function CreatorCenter({
           ))}
           <StudioAtlasLinks />
           <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
-            <Link preload={false} to="/studio/conversations" search={{}} className={shellNavigationLinkClass}>
-              <MessagesSquare aria-hidden="true" className="size-4" />
-              {m.conversation_title()}
-            </Link>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
             <Link preload={false} to="/insights/studio" className={shellNavigationLinkClass}>
               <ChartNoAxesColumn aria-hidden="true" className="size-4 shrink-0" />
               {m.rw_insights_title()}
@@ -130,12 +116,6 @@ export function CreatorCenter({
             <Link preload={false} to="/insights/conversations" className={shellNavigationLinkClass}>
               <MessageSquareReply aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 wrap-anywhere">{m.rwcreatorreply_title()}</span>
-            </Link>
-          </SidebarMenuItem>
-          <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
-            <Link preload={false} to="/" activeOptions={{ exact: true }} className={shellNavigationLinkClass}>
-              <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-              {m.nav_home()}
             </Link>
           </SidebarMenuItem>
         </SidebarMenu>

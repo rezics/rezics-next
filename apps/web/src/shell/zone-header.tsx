@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useState, type
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { cn } from '@rezics/ui/utils';
 import { Compass, type LucideIcon } from 'lucide-react';
+import { ProductManifest } from './product-manifest';
 
 type HeaderState = 'normal' | 'replaced' | 'hidden';
 export type ZoneHeaderHome = { label: string; href?: string; lang?: string; current?: boolean };
@@ -133,7 +134,7 @@ export function ShellZoneHeaderProvider({ children }: { children: ReactNode }) {
     <ZoneHeaderContext value={{ path, origin, state, slot, setSlot, setHeader, register }}>
       <link rel="icon" href={/\/books\/[^/]+\/read\/?$/.test(path) ? readerMark : (origin?.avatar ?? '/favicon.svg')} />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      <link rel="manifest" href="/manifest.webmanifest" />
+      <ProductManifest />
       {children}
     </ZoneHeaderContext>
   );

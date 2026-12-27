@@ -104,6 +104,8 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (
         !(anchor instanceof HTMLAnchorElement) ||
+        // The local Lists return uses the router blocker below, retaining its same-tab directory visit.
+        anchor.hasAttribute('data-lists-return') ||
         anchor.hasAttribute('download') ||
         (anchor.target && anchor.target !== '_self')
       )

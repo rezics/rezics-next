@@ -118,6 +118,7 @@ const fixtures = {
   references: prepareOpeningReferences,
   conflict: prepareManuscript('conflict'),
   firstSave: prepareManuscript('first-save-changed'),
+  interrupted: prepareManuscript('interrupted'),
   many: prepareManuscript('many'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
@@ -143,7 +144,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
       path={
         scenario === 'many' || scenario === 'conflict'
           ? bookPath + '&chapter=drafts'
-          : scenario === 'firstSave'
+          : scenario === 'firstSave' || scenario === 'interrupted'
             ? bookPath + '&chapter=new'
             : scenario === 'empty'
               ? '/studio?books=1'
@@ -283,6 +284,11 @@ export const ManyChapters: Story = {
 export const ConflictingChapter: Story = {
   name: 'Same title, conflicting edits',
   render: () => <ManuscriptPage scenario="conflict" />,
+};
+
+export const InterruptedSave: Story = {
+  name: 'Recover a lost first save receipt',
+  render: () => <ManuscriptPage scenario="interrupted" />,
 };
 
 export const FirstSaveChanged: Story = {

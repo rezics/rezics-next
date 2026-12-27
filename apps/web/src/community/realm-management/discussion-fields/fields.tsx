@@ -19,10 +19,15 @@ import {
   type Subject,
 } from './policy';
 
-function problem(field: Field, fields: Field[], names: ReturnType<typeof optionNames>) {
+function problem(field: Field, fields: Field[], names: ReturnType<typeof optionNames>, saved: Field | undefined) {
   const issue = fieldIssue(field, fields);
   if (issue === 'required') return m.rfm_open_choice();
-  if (issue === 'unavailable') return m.rfm_hidden_help();
+  if (issue === 'unavailable') {
+    const reselect = field.options.some(
+      (value) => unavailable(value) && !saved?.options.some((item) => item.id === value.id),
+    );
+    return reselect ? m.rfm_reselect_help() : m.rfm_hidden_help();
+  }
   return optionProblem(issue, names);
 }
 
@@ -84,15 +89,17 @@ function removeButton(name: string, click: () => void, compact = false) {
 }
 
 export function FieldList({
+  before,
   fields,
   subjects,
   edit,
 }: {
+  before: Field[];
   fields: Field[];
   subjects: Subject[];
   edit: (field?: Field) => void;
 }) {
-  const names = optionNames(subjects);
+  const names = optionNames(subjects, before);
   const total = count(fields);
   return (
     <>
@@ -113,7 +120,7 @@ export function FieldList({
       </div>
       <ul className="space-y-1">
         {fields.map((field) => {
-          const issue = problem(field, fields, names);
+          const issue = problem(field, fields, names, before.find((item) => item.id === field.id));
           return (
             <ListRow key={field.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <div className="min-w-0 flex-1 basis-48">
@@ -152,7 +159,7 @@ function reducesLimit(saved: Field | undefined, field: Field) {
 }
 
 type FieldProps = {
-  saved: Field | undefined;
+  before: Field[];
   editing: Editing;
   fields: Field[];
   subjects: Subject[];
@@ -166,7 +173,7 @@ type FieldProps = {
 export function FieldEditor({
   editing,
   fields,
-  saved,
+  before,
   subjects,
   active,
   coverSrc,
@@ -176,8 +183,9 @@ export function FieldEditor({
 }: FieldProps) {
   const input = useId();
   const { field, option, original } = editing;
+  const saved = before.find((item) => item.id === field.id);
   const all = put(fields, field);
-  const names = optionNames(subjects);
+  const names = optionNames(subjects, before);
   const others = ruleOptions(field, all, names);
   const total = count(all);
   const approval = field.source === 'approval';
@@ -191,6 +199,7 @@ export function FieldEditor({
     return (
       <OptionEditor
         active={active}
+        names={names}
         value={option}
         field={field}
         fields={all}
@@ -203,7 +212,7 @@ export function FieldEditor({
     );
   }
 
-  const issue = problem(field, all, names);
+  const issue = problem(field, all, names, saved);
   const warnLimit = reducesLimit(saved, field);
   const affected = affectedRule(field, all, names);
   return (
@@ -305,7 +314,8 @@ export function FieldEditor({
           <ListRow key={value.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <OptionSummary field={field} value={value} names={names} other={others} />
             <div className="flex flex-wrap gap-1">
-              {!unavailable(value) && editButton(names(value), value.id, () => update({ ...editing, option: value }))}
+              {(!unavailable(value) || !saved?.options.some((item) => item.id === value.id)) &&
+                editButton(names(value), value.id, () => update({ ...editing, option: value }))}
               {removeButton(
                 names(value),
                 () => change({ options: field.options.filter((item) => item.id !== value.id) }),
@@ -329,7 +339,7 @@ export function FieldEditor({
 }
 
 export function PolicyReview({ before, fields, subjects }: { before: Field[]; fields: Field[]; subjects: Subject[] }) {
-  const names = optionNames(subjects);
+  const names = optionNames(subjects, before);
   const removed = removedOptions(before, fields);
   return (
     <div className="space-y-4">

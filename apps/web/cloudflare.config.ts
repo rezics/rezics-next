@@ -3,6 +3,7 @@ import { prebuiltSitemapFixture, releaseWebOutput } from './scripts/bundled-web-
 
 const releaseOutput = releaseWebOutput(process.env);
 const stagedRelease = releaseOutput && releaseOutput === process.env.NATIVE_WEB_PREVIEW_ROOT;
+const hostedBuild = process.env.REZICS_HOSTED_WEB_BUILD === '1';
 // Cloudflare preview takes secret binding values from the local environment at startup.
 // The release fixtures allocate their endpoints and credentials after the production bundle has been emitted.
 const fixtureBinding = (value: string) =>
@@ -17,7 +18,7 @@ const entryBindings = [
   'REALMS_DIRECTORY_ZONE_ID',
   'GUEST_SIDEBAR_ZONE_IDS',
 ].flatMap((name) => {
-  const value = process.env[name];
+  const value = hostedBuild ? undefined : process.env[name];
   return value === undefined ? [] : [[name, fixtureBinding(value)] as const];
 });
 
@@ -34,6 +35,8 @@ export default {
     name: 'rezics-web',
     entrypoint: nativeSitemapExport ? './tests/native/sitemap-export-worker.ts' : './src/server.ts',
     compatibilityDate: '2026-10-25',
+    // Check the exact origin before serving any file, even while an old route is being removed.
+    ...(hostedBuild ? { assets: { runWorkerFirst: true, notFoundHandling: 'none' } } : {}),
     triggers: [{ type: 'scheduled', schedule: '0 3 * * *' }],
     // Declaring the class with SQLite storage provisions its initial migration.
     exports: { SessionStore: { type: 'durable-object', storage: 'sqlite' } },

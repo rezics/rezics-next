@@ -40,6 +40,14 @@ Incomplete coverage stays visible independently of rows and pagination. `partial
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
+**Filter this page by title** narrows the loaded rows in Works, publication history and chapter drafts.
+The filter stays in memory while paging and never enters the URL. **More books** follows one native
+continuation even when the current page has no matches or no visible rows. For example, finding Book 21
+after a full page and an empty page takes two explicit continuations. **Previous page** revisits a
+recent address and **First page** starts over. The [inventory visit](hosted-inventory.ts) uses
+[version navigation](version-navigation.ts) for up to eight previous addresses, retaining no past
+pages. Returning from a Book starts at its Works page and focuses its title if still present.
+
 The mounted inventory owns its page and opaque continuation. Previous rows remain visible while the next page
 is pending. Failure or session retirement clears them. Paging keeps the native scope
 and viewer binding, and retry repeats the failed cursor. A repeated continuation, changed scope/home, denied access
@@ -47,7 +55,8 @@ or changed native viewer cannot expose the previous page as current. Browser ses
 the visit, aborts its request and removes its rows, including replacement by the same account. Reopening starts a new
 observation; it never silently replaces a rejected cursor with the first page.
 
-Exact selection carries only the native catalogue ID and viewer comparison operands. The BFF derives the acting
+Book selection carries the native catalogue ID and viewer comparison operands, with an optional
+Works cursor. A manuscript link can also specify a document, occurrence and outline revision. The BFF derives the acting
 account from the session; URL account/epoch values provide no authority. Owner get resolves the actual home. The
 existing organizer opens the admitted exact structure head and current publication, then confirms the owner
 metadata before exposing the workspace. Publication review keeps its selected manifest and uncertain-command

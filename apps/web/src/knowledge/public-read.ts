@@ -7,19 +7,25 @@ import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/reac
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { recordPageReadCacheControl } from '../security/page-cache';
+import {
+  knowledgeExactHref,
+  knowledgeId,
+  parseKnowledgeExactCitation,
+  sha256Pattern,
+  type KnowledgeReadRequest,
+} from './public-address';
+export {
+  knowledgeExactHref,
+  knowledgeId,
+  knowledgeIdPattern,
+  knowledgeLiveHref,
+  knowledgeRevisionQuery,
+  parseKnowledgeExactCitation,
+  type KnowledgeExactCitation,
+  type KnowledgeReadRequest,
+} from './public-address';
 
-/** Native Knowledge identifiers are lowercase UUID strings. */
-export const knowledgeIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const sha256Pattern = /^[0-9a-f]{64}$/;
 const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
-
-export type KnowledgeReadRequest = {
-  documentId: string;
-  revisionId: string | null;
-  locale: string;
-  citation?: KnowledgeExactCitation;
-};
-export type KnowledgeExactCitation = Readonly<{ sha256: string; blockId?: string; publicationId?: string }>;
 
 export type KnowledgePublicProvenance = Readonly<{
   documentId: string;
@@ -56,8 +62,10 @@ export type KnowledgePublicDocument = {
 
 /** The manifest and the public copy origin have separate disclosure decisions outside the body digest. */
 export function knowledgePublicDisclosure(
-  value: Pick<KnowledgePublicDocument, 'documentId' | 'revisionId' | 'publicationId' | 'sourceSha256' | 'sha256'> &
-    { references?: readonly KnowledgeReference[] | undefined; provenance?: KnowledgePublicProvenance | null | undefined },
+  value: Pick<KnowledgePublicDocument, 'documentId' | 'revisionId' | 'publicationId' | 'sourceSha256' | 'sha256'> & {
+    references?: readonly KnowledgeReference[] | undefined;
+    provenance?: KnowledgePublicProvenance | null | undefined;
+  },
 ) {
   return JSON.stringify([
     value.documentId,
@@ -91,43 +99,12 @@ function member(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-/** Admit one native identifier at the route or query boundary. */
-export function knowledgeId(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const id = value.trim().toLowerCase();
-  return knowledgeIdPattern.test(id) ? id : null;
-}
-
-/** Live reads omit revisionId; an explicit exact address must carry one native identifier. */
-export function knowledgeRevisionQuery(value: unknown): string | null | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  return knowledgeId(value);
-}
-
-export function knowledgeLiveHref(locale: string, documentId: string): string {
-  return `/${encodeURIComponent(locale)}/knowledge/documents/${encodeURIComponent(documentId)}`;
-}
-
-export function knowledgeExactHref(
-  locale: string,
-  documentId: string,
-  revisionId: string,
-  citation?: KnowledgeExactCitation,
-): string {
-  const search = new URLSearchParams({ revisionId });
-  if (citation) {
-    search.set('sha256', citation.sha256);
-    if (citation.blockId !== undefined) search.set('blockId', citation.blockId);
-    if (citation.publicationId !== undefined) search.set('publicationId', citation.publicationId);
-  }
-  return `${knowledgeLiveHref(locale, documentId)}?${search}`;
-}
-
-export function knowledgeCitationHref(
-  locale: string,
-  document: Pick<KnowledgePublicDocument, 'documentId' | 'revisionId'>,
-): string {
-  return knowledgeExactHref(locale, document.documentId, document.revisionId);
+export function knowledgeCitationHref(locale: string, document: KnowledgePublicProvenance, blockId?: string): string {
+  return knowledgeExactHref(locale, document.documentId, document.revisionId, {
+    sha256: document.sourceSha256,
+    publicationId: document.publicationId,
+    ...(blockId !== undefined ? { blockId } : {}),
+  });
 }
 
 export function sameKnowledgeRequest(left: KnowledgeReadRequest, right: KnowledgeReadRequest): boolean {
@@ -139,23 +116,6 @@ export function sameKnowledgeRequest(left: KnowledgeReadRequest, right: Knowledg
     left.citation?.publicationId === right.citation?.publicationId &&
     left.citation?.blockId === right.citation?.blockId
   );
-}
-
-export function parseKnowledgeExactCitation(
-  sha256: unknown,
-  blockId: unknown,
-  publication?: unknown,
-): KnowledgeExactCitation | null {
-  if (typeof sha256 !== 'string' || !sha256Pattern.test(sha256)) return null;
-  if (blockId !== undefined && (typeof blockId !== 'string' || blockId.length === 0 || blockId.length > 256))
-    return null;
-  const publicationId = knowledgeId(publication);
-  if (publication !== undefined && publicationId === null) return null;
-  return {
-    sha256,
-    ...(blockId === undefined ? {} : { blockId }),
-    ...(publicationId === null ? {} : { publicationId }),
-  };
 }
 
 export function parseKnowledgeReadRequest(input: unknown): KnowledgeReadRequest | null {

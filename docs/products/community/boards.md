@@ -3,9 +3,40 @@ title: "Tier lists and maps"
 description: "Rank a shared set of characters or annotate a drawing inside a Post or reply."
 ---
 
-A board lets readers answer the same question in pictures. A map lets them explore a drawing.
-Both live inside a [Post](posts.md) and follow its visibility and revision history. Availability
-of these interactive formats may vary during development.
+## Make a board in Rank
+
+Open **Rank** at `/rank` to start a board without signing in. Choose an ordered ranking, tier
+list, matrix or grid and give it a title. Type a name and press Enter, paste one name per line
+into the empty text field, or choose **Find Subjects** to add Catalogue records. A board holds
+up to 200 items. A ranking numbers new entries immediately. On other layouts, choose a
+destination for the unplaced entries.
+
+Drag an item, select items to move them together or press **Alt + ↑** or **Alt + ↓** on a
+focused item. **Try another order** keeps your first version while you rearrange a copy.
+Choose **Compare with original** to check the differences. **Use this order** adopts the copy
+as one edit. Undo returns to the previous order.
+
+The board stays temporary until you save it. **Save in this browser** keeps it on this device
+where anyone using the browser can open it. **Saved boards** lets you reopen or remove a board.
+You can update a saved board or save a separately named copy. Browser data can be cleared.
+For a backup, choose **Review board** and **Download editable board**. Open the file in Rank
+to continue with its notes and placements. A PNG is for viewing. None of these choices rates a Subject.
+
+### Bring a board to a discussion
+
+Choose **Review board** and **Start a new thread** when signed in. Keep a backup before leaving
+if you want a separate copy. Review the board in the discussion editor, then choose **Apply**
+to put it in the draft. If you need to sign in first, save the board or download the file.
+After signing in, choose **Saved boards** or **Open board file** in the picker. Those options
+are also available from **Rankings and grids** in an existing Blocks draft.
+
+On a separate Rank site, this new discussion opens on the same site so you can still use
+its saved boards. To work on another site, download an editable board and open the file there.
+If the editor fails to open, retry from the review or go back to Rank promptly in the same tab.
+The unsaved handoff lasts up to 45 seconds and ends if your session changes.
+
+Publishing a [Post](posts.md) shares the board, including notes and unplaced entries, under
+that Post’s visibility and revision rules. Maps follow the same rules.
 
 ## Rank a cast
 

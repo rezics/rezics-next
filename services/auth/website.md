@@ -105,7 +105,9 @@ composition, public JWK and callbacks; Web refuses a scope override mismatch. Im
 
 `createAuthDeployment({host,kernelOrigin,turnstileSiteKey,website})` is the complete native host entry when
 installing Auth and Web together. `host` supplies the existing Auth host options and requires `siteActions`,
-`turnstile` and `recoveryDelivery`. `website` supplies public JWKs and one to eight canonical website origins.
+`turnstile` and `recoveryDelivery`. `website` supplies public JWKs and 1 to 16 distinct canonical website
+origins, Main first. Both Workers receive the same public `SITE_ORIGINS` projection for
+[in-place product sites](production.md#optional-clients).
 The entry registers each origin's installed `/auth/callback` and `/` sign-out return, starts the host and only then
 returns `{host,authPages,website}`. A registration/start failure closes the host. Deploy the returned `authPages`
 bindings on Auth pages and `website` bindings on Web; install the matching website private JWK separately as Web's
@@ -134,8 +136,10 @@ or lifecycle grant.
   Deployment passes only `{ keys: [public JWK] }`. Each key needs a unique `kid`,
   `alg: "ES256"` and `use: "sig"`; private members, other curves or algorithms
   are refused. One to three keys may be registered.
-- Redirect and post-logout URIs match exactly. Each list holds one to eight
-  canonical absolute URIs without query, fragment or userinfo. A local
+- Redirect and post-logout URIs match exactly. Each Website list holds 1 to 16
+  canonical absolute URIs without query, fragment or userinfo. The [shared origin budget](../../packages/auth-contract/src/website-origins.ts)
+  allows 4,287 ASCII bytes for the complete origin list, including optional ports and commas.
+  Only the selected site's callback or logout URI travels in a browser request. A local
   deployment with an HTTP loopback issuer registers its own callback, for
   example `http://localhost:3000/auth/callback` and `http://localhost:3000/`.
   An HTTPS issuer refuses non-HTTPS redirects, so production has no loopback

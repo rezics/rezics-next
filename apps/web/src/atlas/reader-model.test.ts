@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { SubjectMap } from '@rezics/document';
 import { atlasPath, atlasTarget, parseAtlasLink, type AtlasDefinition, type AtlasSheet } from '@rezics/document/atlas';
 import { mapChecks, searchMarkers } from '../threads/subject-boards/map-reading';
+import { sheetChoices, sourcePath } from './source-model';
 import {
   ascend,
   atlasIndex,
@@ -187,6 +188,26 @@ test('a shared view pins the release and ordinary layers but never carries priva
   expect(mapView(recipient, map).layers.has('late')).toBe(false);
   expect(sheetMap(station, map, recipient, closed).prompt?.marker).toBe('vault');
   expect(sharedPlace(atlas, ref, map).marker).toBeUndefined();
+});
+
+test('a Post round trip keeps the exact occurrence and native ordinal without moving a reveal to the other reader', () => {
+  const first = { source: platform.source, map, image: null };
+  const second = { source, map, image: null };
+  const before = '/en/posts/' + source.postId + '/revisions/' + source.revisionId;
+  const href = sourcePath(second, [station], 'gate', 'en');
+  expect(href).toBe(before + '#map=map&marker=2');
+  const [choice] = sheetChoices([first, second], new URL(href, 'https://main.example.test').hash);
+  expect(choice?.source).toEqual(source);
+  expect(choice?.marker?.key).toBe('gate');
+  expect(sheetChoices([first], '#map=map&marker=2')).toEqual([]);
+  expect(sheetChoices([second], '#map=map&marker=4')).toEqual([]);
+  expect(sheetChoices([second], '#map=map&marker=3')[0]).toMatchObject({ marker: undefined, hidden: true });
+  expect(sourcePath(second, [{ ...station, bindings: [] }], 'vault', 'en')).toBe(before);
+  expect(sourcePath(second, [{ ...station, bindings: [{ marker: 'gate', choice: 'left' }] }], 'gate', 'en')).toBe(
+    before,
+  );
+  expect(sourcePath(second, [{ ...platform, chapter: 4 }, station], 'gate', 'en')).toBe(before);
+  expect(sourcePath(second, [station], 'gate', 'en', { spoiler: true })).toBe(before);
 });
 
 test('a dated place limits related events and reveal prompts until the reader chooses the full timeline', () => {

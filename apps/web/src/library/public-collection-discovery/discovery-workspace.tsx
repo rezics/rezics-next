@@ -16,6 +16,7 @@ export function PublicCollectionDiscoveryWorkspace({
   selection,
   curator,
   headingRef,
+  start,
   results,
   refinement,
   filterPanel,
@@ -25,6 +26,7 @@ export function PublicCollectionDiscoveryWorkspace({
   locale: string;
   selection: PublicCollectionDirectorySelection;
   curator: ReactNode;
+  start?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   results: ReactNode;
   refinement: ReactNode;
@@ -47,9 +49,13 @@ export function PublicCollectionDiscoveryWorkspace({
   ).filter(([, value]) => value);
   return (
     <article className="mx-auto w-full min-w-0 max-w-6xl [overflow-wrap:anywhere]">
-      <PageHeading ref={headingRef} tabIndex={-1} className="mb-4">
-        {m.collection_discovery_heading({}, options)}
-      </PageHeading>
+      <div className="mb-4">
+        {start ?? (
+          <PageHeading ref={headingRef} tabIndex={-1}>
+            {m.collection_discovery_heading({}, options)}
+          </PageHeading>
+        )}
+      </div>
       <ListToolbar
         label={m.collection_discovery_heading({}, options)}
         className="peer grid grid-cols-2 items-start gap-x-2 border-y border-border"

@@ -1,21 +1,26 @@
 import type { AtlasCard, AtlasQuery } from '@rezics/document/atlas';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Map, Pencil, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { PageHeading } from '../shell/page-heading';
+import { ResourceIdentifier } from '../resource-identifier';
+import { PageHeading, ProductHeading } from '../shell/page-heading';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref, useAtlasList, useAtlasSession } from './api';
 import { useGalleryNavigation } from './gallery-navigation';
-import { firstPage } from './gallery-model';
+import { useAtlasRelease } from './release';
+import { AtlasReader } from './reader';
+import { atlasActions, firstPage } from './gallery-model';
 import {
   AtlasFailure,
   AtlasPending,
@@ -23,6 +28,8 @@ import {
   AtlasSubject,
   control,
   link,
+  previewDialog,
+  previewTitle,
   usePageWindow,
   versionLabel,
 } from './gallery-parts';
@@ -115,39 +122,120 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
   );
 }
 
+type EntryProps = {
+  atlas: AtlasCard;
+  open: ReturnType<typeof useGalleryNavigation>['open'];
+};
+
+function GalleryPreview({ atlas, open }: EntryProps) {
+  const [show, toggle] = useState(false);
+  return (
+    <Dialog open={show} onOpenChange={toggle}>
+      <DialogTrigger render={<Button type="button" size="sm" variant="outline" className="ui-control-sm" />}>
+        <Map aria-hidden />
+        {m.studio_workspace_preview()}
+        <span className="sr-only"> · {atlas.title}</span>
+      </DialogTrigger>
+      <DialogContent className={previewDialog}>
+        {show ? <GalleryDrawing atlas={atlas} open={open} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GalleryDrawing({ atlas, open }: EntryProps) {
+  const release = useAtlasRelease({ id: atlas.id, revision: atlas.revision });
+  const version = release.data;
+  return (
+    <>
+      <DialogTitle className={previewTitle}>
+        <bdi>{version?.title ?? m.studio_workspace_preview()}</bdi>
+      </DialogTitle>
+      {version ? (
+        <AtlasReader
+          atlas={version}
+          preview
+          header={(view, hasDrawing) => (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <AtlasStatus atlas={version} />
+              {hasDrawing ? (
+                <a
+                  data-history-return-key={atlas.id + '/' + atlas.revision}
+                  onClick={open}
+                  href={atlasHref(view)}
+                  className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
+                >
+                  {m.atlas_reader_link()}
+                  <ArrowRight aria-hidden className="rtl:rotate-180" />
+                </a>
+              ) : null}
+            </div>
+          )}
+        />
+      ) : release.status === 'error' || release.status === 'unavailable' ? (
+        <AtlasFailure unavailable={release.status === 'unavailable'} retry={release.retry} />
+      ) : (
+        <AtlasPending />
+      )}
+    </>
+  );
+}
+
 function Entry({
   query,
   atlas,
   open,
-}: GalleryProps & { atlas: AtlasCard; open: ReturnType<typeof useGalleryNavigation>['open'] }) {
-  const release = (query.scope ?? 'public') === 'public' && !atlas.retired && atlas.published === atlas.revision;
+  writable,
+  date,
+  peers,
+}: GalleryProps & EntryProps & { writable: boolean; date: Intl.DateTimeFormat; peers: readonly string[] | undefined }) {
+  const { edit } = atlasActions(atlas, writable);
+  const released = !atlas.retired && atlas.published === atlas.revision;
+  const view = { id: atlas.id, revision: atlas.revision };
   return (
-    <li className="min-w-0 space-y-1.5 py-4">
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="min-w-0 flex-1 basis-44 text-base leading-snug font-semibold wrap-anywhere">
+    <li className="grid min-w-0 items-start gap-x-6 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0 space-y-1.5">
+        <h2 className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere">
           <a
             data-history-return-key={atlas.id + '/' + atlas.revision}
             onClick={open}
             className="ui-touch-target hover:underline"
-            href={atlasHref({ id: atlas.id, revision: atlas.revision })}
+            href={atlasHref(view)}
           >
-            {atlas.title}
+            <bdi>{atlas.title}</bdi>
           </a>
         </h2>
-        {release ? (
-          <span className="text-sm text-muted-foreground">{versionLabel(atlas.revision)}</span>
-        ) : (
-          <AtlasStatus atlas={atlas} />
-        )}
-      </div>
-      {atlas.description ? <p className="line-clamp-3 text-sm leading-6 wrap-anywhere">{atlas.description}</p> : null}
-      {atlas.subjectIds.length ? (
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {atlas.subjectIds.slice(0, 2).map((id) => (
-            <AtlasSubject key={id} id={id} href={atlasListHref(firstPage(query, query.q, id))} />
-          ))}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {released && (query.scope ?? 'public') === 'public' ? (
+            <span>{versionLabel(atlas.revision)}</span>
+          ) : (
+            <AtlasStatus atlas={atlas} />
+          )}
+          <time dateTime={atlas.updatedAt}>{date.format(new Date(atlas.updatedAt))}</time>
+          {peers ? <ResourceIdentifier value={atlas.id} peers={peers} label={atlas.title} /> : null}
         </div>
-      ) : null}
+        {atlas.description ? <p className="line-clamp-3 text-sm leading-6 wrap-anywhere">{atlas.description}</p> : null}
+        {atlas.subjectIds.length ? (
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {atlas.subjectIds.slice(0, 2).map((id) => (
+              <AtlasSubject key={id} id={id} href={atlasListHref(firstPage(query, query.q, id))} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {released ? <GalleryPreview atlas={atlas} open={open} /> : null}
+        {edit ? (
+          <a
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+            href={atlasHref(view, 'edit')}
+          >
+            <Pencil aria-hidden />
+            {m.library_collection_edit()}
+            <span className="sr-only"> · {atlas.title}</span>
+          </a>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -174,11 +262,17 @@ export function GalleryContent({
 }: GalleryProps & { session: GallerySession; remote: ReturnType<typeof useAtlasList> }) {
   const router = useRouter();
   const scope = query.scope ?? 'public';
+  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const signedOut = !session.reader;
   const needsLogin = signedOut && scope !== 'public';
 
   const result = useMemo(() => remote.data && { query, list: remote.data }, [query, remote.data]);
   const { page } = usePageWindow(remote.status, result);
+  const peers = identityPeers(
+    page?.list.items ?? [],
+    (item) => item.id,
+    (item) => [item.title, item.revision, item.published, item.retired, date.format(new Date(item.updatedAt))],
+  );
   const pending = remote.status === 'loading';
   const navigation = useGalleryNavigation(query, remote.status === 'ready');
   const failed = remote.status === 'error' || remote.status === 'unavailable';
@@ -191,15 +285,20 @@ export function GalleryContent({
     [router],
   );
   const scopes: { label: string; destination: AtlasQuery }[] = [
-    { label: m.library_visibility_public(), destination: { scope: 'public' } },
+    { label: m.atlas_entry_public(), destination: { scope: 'public' } },
     { label: m.atlas_gallery_mine(), destination: { scope: 'mine' } },
   ];
   if (query.realmId)
     scopes.push({ label: m.atlas_gallery_realm(), destination: { scope: 'realm', realmId: query.realmId } });
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label={m.atlas_gallery_title()} className="flex flex-wrap gap-1">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        {query.realmId ? (
+          <PageHeading className="w-full">{m.atlas_gallery_realm()}</PageHeading>
+        ) : (
+          <ProductHeading product="worlds" />
+        )}
+        <nav aria-label={m.atlas_gallery_title()} className="flex flex-wrap items-center gap-x-1 gap-y-1">
           {scopes.map(({ label, destination }) => (
             <a
               key={destination.scope}
@@ -213,7 +312,7 @@ export function GalleryContent({
               {label}
             </a>
           ))}
-          {session.reader ? (
+          {!signedOut ? (
             <a
               ref={navigation.exploration}
               data-history-return-key="exploration"
@@ -241,12 +340,19 @@ export function GalleryContent({
             {m.account_sign_in()}
           </a>
         ) : null}
-      </div>
+      </header>
       {needsLogin ? (
         <p role="status">{m.atlas_gallery_login()}</p>
       ) : (
         <PreviewScope identity={atlasListHref(page?.query ?? query)}>
-          <Filters query={query} change={change} />
+          {page &&
+          !page.list.items.length &&
+          !page.list.next &&
+          !query.q &&
+          !query.cursor &&
+          !query.subjectId ? null : (
+            <Filters query={query} change={change} />
+          )}
           {failed ? <AtlasFailure retry={remote.retry} unavailable={remote.status === 'unavailable'} /> : null}
           {!page && !failed ? <AtlasPending /> : null}
           {page ? (
@@ -254,13 +360,33 @@ export function GalleryContent({
               {page.list.items.length ? (
                 <ul className="divide-y border-y">
                   {page.list.items.map((atlas) => (
-                    <Entry open={navigation.open} key={atlas.id} atlas={atlas} query={page.query} />
+                    <Entry
+                      open={navigation.open}
+                      writable={session.writable}
+                      date={date}
+                      peers={peers.get(atlas.id)}
+                      key={atlas.id + '/' + atlas.revision}
+                      atlas={atlas}
+                      query={page.query}
+                    />
                   ))}
                 </ul>
               ) : (
-                <p role="status" className="py-6 text-muted-foreground">
-                  {page.list.next ? m.board_discussion_search_sparse() : emptyMessage(page.query)}
-                </p>
+                <div className="grid max-w-prose gap-3 border-t py-6">
+                  <p role="status" className="font-medium">
+                    {page.list.next ? m.board_discussion_search_sparse() : emptyMessage(page.query)}
+                  </p>
+                  {canCreate && !page.list.next && !page.query.q && !page.query.cursor && !page.query.subjectId ? (
+                    <>
+                      <p className="text-sm leading-6 text-muted-foreground">{m.atlas_studio_start_help()}</p>
+                      {scope === 'mine' ? (
+                        <a href={atlasListHref()} className={link + ' w-fit'}>
+                          {m.atlas_world_find_copy()}
+                        </a>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
               )}
             </div>
           ) : null}
@@ -303,14 +429,13 @@ export function GalleryContent({
 export function AtlasGallery({ query }: GalleryProps) {
   const session = useAtlasSession();
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-3 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl space-y-3 px-3 py-5 sm:px-6">
       {query.realmId ? (
         <a className={link + ' inline-flex items-center gap-1'} href={'/' + getLocale() + realmHomePath(query.realmId)}>
           <ChevronLeft aria-hidden className="size-4" />
           {m.realm_resource_label()}
         </a>
       ) : null}
-      <PageHeading>{query.realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}</PageHeading>
       {session.ready ? (
         <Gallery
           key={JSON.stringify([session.identity, getLocale(), query.scope, query.realmId])}

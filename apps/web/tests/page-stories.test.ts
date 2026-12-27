@@ -4,6 +4,7 @@ import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 import { installPageStory } from './support/page-story.ts';
 import type { StoryPreview } from '../scripts/storybook-outcome.ts';
 import AxeBuilder from '@axe-core/playwright';
+import { productName } from '../src/shell/product-navigation';
 import { m } from '../src/paraglide/messages.js';
 import { locales, type Locale } from '../src/paraglide/runtime.js';
 import collectionRecord from '../src/kernel/recorded/library-collection.json';
@@ -294,17 +295,18 @@ test(
         [en, 'en'],
       ] as const) {
         const options = { locale };
-        const studio = m.studio_title({}, options);
+        const studio = productName('studio', locale);
         const drafts = m.nav_drafts({}, options);
         await page.bringToFront();
-        const name = `${studio} · ${m.rw_studio_overview({}, options)}`;
+        const name = m.shell_open_navigation({}, options);
         await page.getByRole('button', { name, exact: true }).click();
         const nav = page.getByRole('dialog').getByRole('region', { name: studio, exact: true });
         const destination = nav.getByRole('link', { name: drafts, exact: true });
         expect(await destination.getAttribute('href')).toBe(`/${locale}/studio?section=drafts`);
         await destination.click();
         await page.getByRole('heading', { level: 1, name: drafts, exact: true }).waitFor();
-        await page.getByRole('button', { name: `${studio} · ${drafts}`, exact: true }).waitFor();
+        await page.getByRole('button', { name, exact: true }).click();
+        expect(await nav.getByRole('link', { name: drafts, exact: true }).getAttribute('aria-current')).toBe('page');
       }
       expect((await context.cookies(origin)).find(({ name }) => name === 'rezics_locale')?.value).toBe('fr');
     });

@@ -1,5 +1,6 @@
 import { m } from '../paraglide/messages.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
+import { initialVersionNavigation, admitVersionAddress } from './version-navigation';
 import type { StudioFailure } from './contract';
 import {
   sameHostedViewer,
@@ -24,6 +25,7 @@ export class HostedInventoryVisit {
   private readonly unsubscribe: () => void;
   private readonly listeners = new Set<() => void>();
   private readonly consumed = new Set<string>();
+  private navigation = initialVersionNavigation();
   private request: AbortController | null = null;
   private retired = false;
 
@@ -61,8 +63,7 @@ export class HostedInventoryVisit {
     );
   };
 
-  canRestart = () =>
-    this.state.kind === 'failed' && this.state.cursor !== null && this.state.error.kind === 'stale';
+  canRestart = () => this.state.kind === 'failed' && this.state.cursor !== null && this.state.error.kind === 'stale';
 
   /** A write session and an admitted viewer are both required, including during paging recovery. */
   authorViewer = () =>
@@ -82,6 +83,7 @@ export class HostedInventoryVisit {
     this.request?.abort();
     this.request = null;
     this.binding = undefined;
+    this.navigation = initialVersionNavigation();
     this.consumed.clear();
     this.update({ kind: 'ended' });
   }
@@ -102,6 +104,8 @@ export class HostedInventoryVisit {
       cursor = null;
     }
     // A fresh traversal can legitimately return a previously consumed page boundary.
+    const from = this.navigation;
+    const back = cursor !== null && from.predecessors.at(-1) === cursor;
     if (cursor === null) this.consumed.clear();
     const request = new AbortController();
     this.request = request;
@@ -142,6 +146,8 @@ export class HostedInventoryVisit {
         });
         return;
       }
+      // Going back may legitimately return the cursor of the page we just left.
+      if (back && from.cursor !== null) this.consumed.delete(from.cursor);
       if (page.nextCursor !== null && (page.nextCursor === cursor || this.consumed.has(page.nextCursor))) {
         this.update({
           kind: 'failed',
@@ -152,6 +158,11 @@ export class HostedInventoryVisit {
       }
       // Sparse native pages can be empty and still have an exact raw-key continuation.
       if (cursor !== null) this.consumed.add(cursor);
+      if (!from.admitted || cursor !== from.cursor)
+        this.navigation = admitVersionAddress(from, {
+          cursor,
+          movement: !from.admitted || cursor === null ? 'first' : back ? 'previous' : 'next',
+        });
       this.binding = { scope: page.scope, viewer: this.binding?.viewer ?? page.viewer };
       this.update({ kind: 'ready', cursor, page });
     } catch {
@@ -164,6 +175,13 @@ export class HostedInventoryVisit {
     } finally {
       if (this.request === request) this.request = null;
     }
+  };
+
+  hasPrevious = () => this.navigation.predecessors.at(-1) != null;
+
+  previous = async (): Promise<void> => {
+    const cursor = this.navigation.predecessors.at(-1);
+    if (this.state.kind === 'ready' && cursor !== undefined) await this.load(cursor);
   };
 
   next = async (): Promise<void> => {

@@ -1,32 +1,28 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { identityPeers, type ShortIdentifierProps } from '@rezics/ui/short-identifier';
+import type { ShortIdentifierProps } from '@rezics/ui/short-identifier';
 import { Fragment, useId, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { subjectHref } from '../../../subject/subject-href';
 import { contextHref } from '../../pages/context-navigation';
-import { valueExplanationHref, type ValueAddress, type ValueRead } from '../value-explanation';
+import type { ValueAddress, ValueRead } from '../value-explanation';
 import { ValueExplanationSession } from '../value-explanation-session';
-import type { ComparisonView } from './address';
-import { compareRecords, type ComparisonRecord, type Fact, type Pair } from './model';
+import type { ComparisonRecord, Fact, Pair } from './model';
+import { commonField, comparisonPresentation, type Presentation, type Section } from './presentation';
 
 type Visit = { address: ValueAddress; title: string };
 export type Evidence = ComponentType<Visit & { locale: string }>;
 type Props = {
-  pair: Pair;
-  locale: string;
-  context: string;
-  realm?: string | undefined;
   returning: boolean;
   preview: ShortIdentifierProps['preview'];
   remember: (address: ValueAddress) => void;
   refresh: (address: ValueAddress) => void;
-  view?: ComparisonView;
   tools?: ReactNode;
   change?: (side: keyof Pair) => ReactNode;
   evidence?: Evidence | undefined;
-};
+} & ({ presentation: Presentation } | { pair: Pair; locale: string; context: string; realm?: string | undefined });
 const episode: ValueRead = { kind: 'unavailable' };
 const LiveEvidence: Evidence = ({ address, locale }) => (
   <ValueExplanationSession id={address.id} address={address} locale={locale} episode={episode} embedded />
@@ -34,26 +30,17 @@ const LiveEvidence: Evidence = ({ address, locale }) => (
 const link =
   'ui-touch-target inline-flex max-w-full items-center text-destination underline-offset-4 hover:underline focus-visible:underline';
 
-export function ComparisonTable({
-  pair,
-  locale,
-  context,
-  realm,
-  returning,
-  preview,
-  remember,
-  refresh,
-  view = 'all',
-  tools,
-  change,
-  evidence: Inspection = LiveEvidence,
-}: Props) {
+export function ComparisonTable(props: Props) {
+  const { returning, preview, remember, refresh, tools, change, evidence: Inspection = LiveEvidence } = props;
+  const presentation =
+    'presentation' in props
+      ? props.presentation
+      : comparisonPresentation(props.pair, props.locale, 'all', props.context, props.realm);
+  const { locale, realm, sections, records, title, peers, view, explanation } = presentation;
   const o = { locale: locale as never };
   const [sources, showSources] = useState(returning);
   const [visit, inspect] = useState<Visit>();
-  const groups = compareRecords(pair);
-  const { shared, different, single } = groups;
-  const visible = view === 'all' ? pair.left.facts.length + pair.right.facts.length > 0 : groups[view].length > 0;
+  const visible = sections.length > 0;
   const table = useId();
   const header = useRef<HTMLTableSectionElement>(null);
   useLayoutEffect(() => {
@@ -75,17 +62,6 @@ export function ComparisonTable({
       window.removeEventListener('resize', place);
     };
   }, []);
-  const title = (record: ComparisonRecord) => record.title.text || m.subject_value_unlabelled({}, o);
-  const records = [pair.left, pair.right];
-  const identities = records.flatMap((record) => [
-    { id: record.id, text: title(record) },
-    ...record.facts.flatMap(({ value }) => (value.target ? [{ id: value.target, text: value.text }] : [])),
-  ]);
-  const peers = identityPeers(
-    identities,
-    (item) => item.id,
-    (item) => [item.text],
-  );
   function entry(id: string, label: string, lang?: string, type?: ComparisonRecord['type'], action?: ReactNode) {
     const ids = peers.get(id);
     const chosen = !ids && preview?.value === id ? preview : undefined;
@@ -133,7 +109,7 @@ export function ComparisonTable({
         {first && target && entry(target, first.text, first.lang)}
         {facts.map((fact) => {
           const { value, property, statement } = fact;
-          const address = { id: record.id, property, statement, context, ...(realm ? { realm } : {}) };
+          const source = sources && explanation(record, fact);
           return (
             <div key={statement} className="flex min-w-0 flex-col items-start first:pt-0 pt-2">
               {label && (
@@ -155,18 +131,18 @@ export function ComparisonTable({
                   {note}
                 </p>
               ))}
-              {sources && (
+              {source && (
                 <a
                   className={link + ' text-sm'}
-                  href={valueExplanationHref({ ...address, title: title(record) }, locale)}
+                  href={source.href}
                   data-comparison-statement={record.id + '.' + statement}
                   data-comparison-property={property}
                   aria-haspopup="dialog"
                   onClick={(event) => {
                     if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
                     event.preventDefault();
-                    remember(address);
-                    inspect({ address, title: title(record) });
+                    remember(source.address);
+                    inspect({ address: source.address, title: title(record) });
                   }}
                 >
                   {m.value_why({}, o)}
@@ -182,11 +158,10 @@ export function ComparisonTable({
       </td>
     );
   }
-  function group(name: keyof typeof groups, heading: string, rows: typeof shared) {
-    if (!rows.length || (view !== 'all' && view !== name)) return null;
+  function group({ name, heading, rows }: Section) {
     const section = table + name;
     return (
-      <tbody>
+      <tbody key={name}>
         <tr>
           <th
             id={section}
@@ -200,9 +175,7 @@ export function ComparisonTable({
         {rows.map((row) => {
           const first = row.left[0] ?? row.right[0]!;
           const field = section + '-' + (row.left.length ? 'l' : 'r') + first.statement;
-          const common = [...row.left, ...row.right].every(
-            (fact) => fact.property === first.property && fact.label.text === first.label.text,
-          );
+          const common = commonField(row);
           const headers = common ? section + ' ' + field : section;
           return (
             <Fragment key={row.key}>
@@ -210,17 +183,17 @@ export function ComparisonTable({
                 <tr className="border-t border-border">
                   <th
                     id={field}
-                    lang={first.label.lang}
+                    lang={common.lang}
                     colSpan={2}
                     className="pt-2 text-sm font-normal text-muted-foreground"
                   >
-                    {first.label.text}
+                    {common.text}
                   </th>
                 </tr>
               )}
               <tr className={common ? '' : 'border-t border-border [&_td]:pt-2'}>
-                {cell(pair.left, row.left, headers, !common)}
-                {cell(pair.right, row.right, headers, !common)}
+                {cell(records[0], row.left, headers, !common)}
+                {cell(records[1], row.right, headers, !common)}
               </tr>
             </Fragment>
           );
@@ -231,9 +204,19 @@ export function ComparisonTable({
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className={`min-w-48 flex-1 text-sm text-muted-foreground ${change ? 'basis-full' : ''}`}>
-          {m.subject_compare_scope({}, o)}
-        </p>
+        {change ? (
+          <div className="basis-full text-sm">
+            <p className="text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
+            <details>
+              <NativeDisclosureSummary className="cursor-pointer font-medium">
+                {m.subject_compare_basis({}, o)}
+              </NativeDisclosureSummary>
+              <p className="max-w-prose py-2 text-muted-foreground">{m.subject_compare_method({}, o)}</p>
+            </details>
+          </div>
+        ) : (
+          <p className="min-w-48 flex-1 text-sm text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
+        )}
         {tools}
         {visible && (
           <Button
@@ -270,13 +253,9 @@ export function ComparisonTable({
             ))}
           </tr>
         </thead>
-        {group('shared', m.subject_compare_shared({}, o), shared)}
-        {group('different', m.subject_compare_different({}, o), different)}
-        {group('single', m.subject_compare_single({}, o), single)}
+        {sections.map(group)}
       </table>
-      {!visible && (
-        <p role="status">{view === 'all' ? m.subject_compare_empty({}, o) : m.subject_compare_view_empty({}, o)}</p>
-      )}
+      {!visible && <p role="status">{presentation.empty}</p>}
       {visit && (
         <Dialog
           open

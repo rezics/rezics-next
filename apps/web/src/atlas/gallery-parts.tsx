@@ -7,6 +7,9 @@ import { m } from '../paraglide/messages.js';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { atlasHref, type Remote } from './api';
 
+export const previewDialog =
+  'max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1rem)] gap-3 overflow-auto overscroll-contain p-3 sm:max-w-5xl sm:p-6';
+export const previewTitle = 'min-h-9 pe-10 pt-1 wrap-anywhere sm:min-h-6 sm:pt-0';
 export const control = 'ui-control';
 export const link = 'text-sm underline underline-offset-4 wrap-anywhere';
 
@@ -83,11 +86,13 @@ export function AtlasStatus({ atlas }: { atlas: AtlasCard }) {
       : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      {current !== atlas.revision || atlas.retired ? <span>{versionLabel(atlas.revision)}</span> : null}
+      {current !== atlas.revision || atlas.retired ? (
+        <span className="font-medium text-foreground">{versionLabel(atlas.revision)}</span>
+      ) : null}
       {atlas.retired ? (
         <span>{m.tpl_gallery_retired()}</span>
       ) : current === null ? (
-        <span>{m.library_visibility_private()}</span>
+        <span>{atlas.realmId ? m.atlas_world_managers() : m.studio_workspace_private_draft()}</span>
       ) : current === atlas.revision ? (
         <span>{release}</span>
       ) : (

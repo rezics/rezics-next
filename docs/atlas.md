@@ -13,8 +13,8 @@ reader takes the ferry instead.
 2. In [Studio](../apps/web/src/atlas/studio.md), give the station a parent and a floor. Link one or more
    city markers to it. Mark two appearances of the transfer with the same location ID. Set the calendar,
    branches, marker availability and events. Preview, save a draft and publish the version you intend.
-3. Use the [directory](../apps/web/src/atlas/gallery.md) at `/{locale}/atlases` to browse, search and
-   filter by Subject. Personal releases can be public. Realm releases are available within the Realm.
+3. Open [Worlds](../apps/web/src/atlas/gallery.md) at `/{locale}/atlases` to browse releases, preview a
+   drawing, filter by Subject or resume editing under **My atlases**. Personal releases can be public. Realm releases are available within the Realm.
    A Subject filter is a discovery aid. A Zone, Subject or link grants no access.
 4. Choose **Atlas** in a Blocks editor or type `/atlas`. [Pin a release](../apps/web/src/atlas/embed.md)
    by default or choose to follow future releases. Each occurrence owns its opening view and readable
@@ -22,7 +22,7 @@ reader takes the ferry instead.
    [open it from an installed game](launcher/atlas.md).
 5. In the [reader](../apps/web/src/atlas/reader.md), follow links, return along the actual path, change
    dates or search the timeline. Use the private playthrough controls below the drawing or return through
-   **Library → Exploration** at `/{locale}/library/exploration`.
+   **Exploration** from Worlds or Library at `/{locale}/library/exploration`.
 
 ## What is shared
 

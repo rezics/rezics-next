@@ -1,5 +1,6 @@
 import { getLocale, locales, type Locale } from '../paraglide/runtime.js';
 import { browserPublicOrigin } from './origin';
+import { productName, type ProductId } from './product-navigation';
 
 export type PagePaths = Record<Locale, string>;
 export type HeadContext = { origin: string; locale: Locale; path: string; paths?: PagePaths };
@@ -11,6 +12,11 @@ type PageHeadOptions = {
   robots?: string;
   jsonLd?: unknown;
 };
+
+// Only product starts use this title. Record routes keep their own publication metadata.
+export function productHead(product: ProductId, context: HeadContext, options: Omit<PageHeadOptions, 'title'>) {
+  return pageHead({ ...options, title: productName(product, context.locale) }, context);
+}
 
 function cleanPath(path: string): string {
   const clean = path.split(/[?#]/, 1)[0] || '/';

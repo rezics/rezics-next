@@ -31,8 +31,8 @@ export function SignupReturnView({
   const summary = state.summary;
   const checking = state.status === 'restoring';
   const unavailable = state.status === 'unavailable' || page.kind === 'unavailable';
-  const { websiteOrigin } = useContext(RecoverySignInNavigation);
-  const website = websiteSignInRequest(query, websiteOrigin);
+  const { websiteOrigins } = useContext(RecoverySignInNavigation);
+  const website = websiteSignInRequest(query, websiteOrigins);
   const currentSession = page.kind === 'already-signed-in';
   const title = checking
     ? m.auth_signup_return_checking_heading()
@@ -93,7 +93,7 @@ export function SignupReturnView({
             >
               {website && currentSession ? m.auth_login_choose() : m.auth_signup_sign_in()}
             </a>
-            <a className={authLinkClass('outline')} href={recoveryEntryHref(query, websiteOrigin)} onClick={follow}>
+            <a className={authLinkClass('outline')} href={recoveryEntryHref(query, websiteOrigins)} onClick={follow}>
               {m.auth_signup_recovery()}
             </a>
             <WebsiteExit query={query} />

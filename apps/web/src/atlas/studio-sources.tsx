@@ -5,15 +5,17 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeftRight, Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { parseAtlasPost, useAtlasPost } from './sources';
+import { browserPublicOrigin } from '../shell/origin';
+import { parseAtlasPost, type AtlasPostLink } from './address';
+import { sheetChoices } from './source-model';
+import { useAtlasPost } from './sources';
 import { actionSize, AtlasKeyField, fieldStyle } from './studio-fields';
 import { sameSource, sheetLimit } from './studio-model';
 
-type Post = Pick<AtlasSource, 'postId' | 'revisionId'>;
 type Picker = {
   sheets: AtlasSheet[];
   replace?: AtlasSource;
-  choose: (source: AtlasSource) => void;
+  choose: (source: AtlasSource, marker?: string) => void;
 };
 
 function MapsInPost({
@@ -22,10 +24,10 @@ function MapsInPost({
   replace,
   choose,
 }: Omit<Picker, 'choose'> & {
-  post: Post;
-  choose: (source: AtlasSource, multiple: boolean) => void;
+  post: AtlasPostLink;
+  choose: (source: AtlasSource, multiple: boolean, marker?: string) => void;
 }) {
-  const result = useAtlasPost(post);
+  const result = useAtlasPost({ postId: post.postId, revisionId: post.revisionId });
   if (!result.data || result.status === 'unavailable') {
     return result.status === 'loading' || result.status === 'idle' ? (
       <p role="status">{m.candidate_loading()}</p>
@@ -38,11 +40,17 @@ function MapsInPost({
       </div>
     );
   }
-  const { maps } = result.data;
-  if (!maps.length) return <p role="status">{m.atlas_studio_no_maps()}</p>;
+  const maps = sheetChoices(result.data.maps, post.hash);
+  if (!maps.length)
+    return <p role="status">{post.hash ? m.atlas_reader_missing_marker() : m.atlas_studio_no_maps()}</p>;
   return (
     <ul className="grid min-w-0 divide-y">
-      {maps.map(({ source, map }, index) => {
+      {maps.map(({ source, map, index, marker, hidden }) => {
+        const markerLabel = marker
+          ? marker.label?.trim() || m.atlas_embed_marker_number({ number: map.markers.indexOf(marker) + 1 })
+          : hidden
+            ? m.atlas_studio_hidden()
+            : '';
         const used = sheets.filter((sheet) => sameSource(sheet.source, source)).length;
         return (
           <li key={source.occurrenceId} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
@@ -50,6 +58,11 @@ function MapsInPost({
               <p>
                 {index + 1}. <bdi>{map.title}</bdi>
               </p>
+              {markerLabel ? (
+                <p className="font-medium">
+                  <bdi>{markerLabel}</bdi>
+                </p>
+              ) : null}
               <small className="text-muted-foreground">
                 {m.subject_map_markers()} · {map.markers.length}
                 {used ? ' · ' + m.atlas_studio_sheets() + ' × ' + used : null}
@@ -66,9 +79,10 @@ function MapsInPost({
                 ' · ' +
                 (index + 1) +
                 '. ' +
-                map.title
+                map.title +
+                (markerLabel ? ' · ' + markerLabel : '')
               }
-              onClick={() => choose(source, maps.length > 1)}
+              onClick={() => choose(source, maps.length > 1, marker?.key)}
             >
               {replace ? m.atlas_studio_replace() : m.atlas_studio_add_sheet()}
             </Button>
@@ -81,18 +95,19 @@ function MapsInPost({
 
 function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
   const [input, type] = useState('');
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [posts, setPosts] = useState<AtlasPostLink[]>([]);
   const [index, select] = useState(0);
   const [bad, invalid] = useState(false);
   const post = posts[index];
   function lookup() {
     const lines = input.trim().split(/\s+/);
-    const links = new Map<string, Post>();
+    const links = new Map<string, AtlasPostLink>();
+    const main = browserPublicOrigin();
     if (!input.trim() || lines.length > sheetLimit) return invalid(true);
     for (const line of lines) {
-      const parsed = parseAtlasPost(line);
+      const parsed = parseAtlasPost(line, location.origin, main);
       if (!parsed) return invalid(true);
-      links.set(parsed.postId + '/' + parsed.revisionId, parsed);
+      links.set(parsed.postId + '/' + parsed.revisionId + (parsed.hash ?? ''), parsed);
     }
     invalid(false);
     select(0);
@@ -151,8 +166,8 @@ function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
           {...props}
           key={post.postId + '/' + post.revisionId}
           post={post}
-          choose={(source, multiple) => {
-            props.choose(source);
+          choose={(source, multiple, marker) => {
+            props.choose(source, marker);
             if (props.replace || (!multiple && posts.length === 1) || props.sheets.length + 1 >= sheetLimit) close();
             else if (!multiple && index < posts.length - 1) select(index + 1);
           }}

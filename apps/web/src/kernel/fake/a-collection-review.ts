@@ -108,7 +108,7 @@ export type BookListScenario =
       releaseResponse?: Promise<void> | undefined;
     };
 let activeBookList: BookListScenario | undefined;
-let directory: 'sample' | 'many' | undefined;
+let directory: 'sample' | 'many' | 'preparing' | undefined;
 const failures = new Set<string>();
 
 // An isolated catalogue supplies its own identities and has no generated rating data.
@@ -160,7 +160,7 @@ function canReadCollection(request: Request, input: SearchInput) {
   );
 }
 
-export function prepareCollectionDirectory(size: 'sample' | 'many' = 'sample') {
+export function prepareCollectionDirectory(size: 'sample' | 'many' | 'preparing' = 'sample') {
   directory = size;
   failures.clear();
   return () => {
@@ -714,6 +714,8 @@ const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
 const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const discovery = input.representation === 'discovery-v1';
+  if (discovery && input.collectionDirectory && directory === 'preparing')
+    return { status: 503, code: 'index_not_ready' };
   if (discovery && input.collectionDirectory) return directoryAnswer(input);
   if (directory && discovery && typeof input.text === 'string' && input.filter && 'and' in input.filter) {
     const [filter] = input.filter.and;

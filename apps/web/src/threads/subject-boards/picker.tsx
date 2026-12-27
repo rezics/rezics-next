@@ -8,7 +8,7 @@ import { lookupSubjectCharacters, lookupSubjectPreviews } from '../../subject/pr
 import { Choice } from '../../subject/artwork-controls';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session';
-import { pollSubjectLookup } from '../community-poll-subject';
+import { classifySubjectInput } from '../../subject/pasted-reference';
 import { searchSubjectChoices } from '../../subject/choice-search';
 import { actionSize, UploadButton, type useBoardUpload } from './settings';
 
@@ -71,7 +71,7 @@ async function candidates(
       partial ||= !result.caughtUp;
     } else {
       for (const link of input.split(/\s+/)) {
-        const exact = pollSubjectLookup(link, location.origin);
+        const exact = classifySubjectInput(link, location.origin);
         if (exact.kind !== 'exact') throw new Error('Invalid Subject link');
         ids.push(exact.subjectId);
       }

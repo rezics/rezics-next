@@ -13,7 +13,7 @@ import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
 import { atlasBlock } from '../../atlas/embed-model';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
-import { pollSubjectLookup } from '../community-poll-subject';
+import { classifySubjectInput } from '../../subject/pasted-reference';
 import { resetBoard } from './layout-model';
 
 export function boardNames(): Record<BoardLayoutKind, string> {
@@ -38,7 +38,7 @@ export function subjectInput(payload: SubjectPreview): DocumentExtensionInput {
 export function pastedSubject(text: string) {
   const input = text.trim();
   if (!input.includes('/')) return null;
-  const lookup = pollSubjectLookup(input, location.origin);
+  const lookup = classifySubjectInput(input, location.origin);
   return lookup.kind === 'exact' ? subjectInput({ subjectId: lookup.subjectId }) : null;
 }
 
@@ -82,17 +82,28 @@ export function reuseBoard(board: SubjectBoard, blank: boolean): SubjectBoard {
 }
 
 export function downloadTemplate(board: SubjectBoard) {
-  const documentData = boardInput(reuseBoard(board, true));
+  downloadBoardFile(board, true);
+}
+
+/** Both files use the board extension contract. Only an explicit full board carries notes and placements. */
+export function downloadBoardFile(board: SubjectBoard, blank = false) {
+  const documentData = boardInput(reuseBoard(board, blank));
   const url = URL.createObjectURL(new Blob([JSON.stringify(documentData)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'template.rezics-board.json';
+  link.download = blank
+    ? 'template.rezics-board.json'
+    : (board.title
+        .trim()
+        .slice(0, 64)
+        .replace(/[^\p{L}\p{N} ._-]/gu, '_') || 'rank') + '.rezics-board.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function importTemplate(file: File): Promise<SubjectBoard> {
-  if (file.size > 512 * 1024) throw new Error('Template exceeds size limit');
+export async function importBoardFile(file: File): Promise<SubjectBoard> {
+  // Even 200 escaped Unicode notes and all the cell labels fit within one portable file.
+  if (file.size > 1024 * 1024) throw new Error('Board exceeds size limit');
   const data: unknown = JSON.parse(await file.text());
   if (
     !data ||
@@ -105,5 +116,5 @@ export async function importTemplate(file: File): Promise<SubjectBoard> {
     !isSubjectBoard(data.payload)
   )
     throw new Error('Invalid template');
-  return reuseBoard(data.payload, true);
+  return reuseBoard(data.payload, false);
 }

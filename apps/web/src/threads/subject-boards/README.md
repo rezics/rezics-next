@@ -5,6 +5,31 @@ two axes or fill a grid of prompts. A published board belongs to its Post. It ha
 visibility, moderation and reply rules. The writer's opinion supplies no public rating, encyclopedia fact,
 discussion tag or Library state.
 
+## Independent boards
+
+`/rank` mounts the same `BoardFields`, `BoardLayout`, picker, preview batch, settings and 50-step
+history as the Post workshop. Only the Post editor accepts uploads. The page accepts a bounded paste
+of labels as a single edit. Its private alternate uses `PersonalRanking` with a placed copy. The
+shared Post journey still starts blank, preserves the precise source and inserts only on Add to reply.
+
+**Save in this browser** is an explicit device-wide choice. `rank-storage.ts` reads at most 17 rows
+to enforce a 16-board limit. It compares versions within the same IndexedDB transaction as an update
+or removal. The picker reads only on request. Opening one board fetches current previews in a new reader
+scope. Export writes the native extension envelope. The file reader accepts at most 1 MiB, checks the
+definition and version, validates the board and strips attachment references. Blank templates are
+already reset when exported. A full file preserves notes, labels, occurrence keys and order.
+
+Signed-in handoff uses the template editor’s tab-local, reader-retired invitation mechanism. A 45-second
+handoff carries a board in memory to the ordinary global discussion creation route. A dedicated
+Rank site admits only that exact composer path from Discussions. The worker, client router and both
+sign-in checks use the same membership rule. Other places still open on Main. The `#rank` fragment
+contains no board data. If a history blocker refuses the move, the review remains editable and a
+retry creates a fresh offer. Returning to Rank before the editor admits the handoff and before the timer
+expires recovers the unsaved work in the same signed-in session. With no invitation, including after
+guest sign-in, it opens the picker without reading device boards. Only the admitted editor can
+accept Apply. Publication stays a separate action.
+See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
+
 ## Writing
 
 In a quick reply, open **Aa** and choose **Full editor** to see the insertion tools. Typed shortcuts
@@ -27,7 +52,7 @@ Choosing a search result inserts it immediately. Account mentions retain `@`. Te
 a text link, a paragraph with just the reference gives a detail card, and a table gives an inline thumbnail and name.
 Moving or typing beside the reference can change automatic presentation. An explicit choice persists.
 
-**Rankings and grids** opens the four starting layouts and imports blank template files. A tier has a name and
+**Rankings and grids** opens the four starting layouts, saved boards and board or template files. A tier has a name and
 color. Rankings count placed items in order. Matrices combine row and column labels. Grids let each cell ask its own
 question. Default grids and matrices are three by three. Editing a label keeps placements. Moving a row or column
 moves its entries, and deleting one returns its contents to the pool. Unplaced candidates remain visible to readers.
@@ -86,7 +111,7 @@ a board. There is no automatic listing outside the discussion.
   A refused insertion keeps the working copy available for retry while the source is disclosed.
   Ordinary reply recovery starts after insertion. Only sending the reply publishes it.
 - A downloadable blank JSON template can start a different Post. Import validates it again, strips uploads and
-  starts in the workshop. Unavailable user uploads cannot travel as attachment capabilities. A PNG is a visual
+  opens it in Rank or the workshop. Unavailable user uploads cannot travel as attachment capabilities. A PNG is a visual
   export of the currently displayed layout, with visible credits and bounded pages for long boards.
 - Compare is offered for compatible disclosed boards mounted on the same thread page. An exact multiset of
   Subject identities and text candidates distinguishes repeats and named forms. Each side keeps its own labels.
@@ -94,6 +119,12 @@ a board. There is no automatic listing outside the discussion.
   removes that version from consideration. No platform-wide vote or ranking is inferred from a partial page.
 
 ## Acceptance
+
+Begin at `/rank` as a guest. Try pasting multiple labels, adding a Subject and moving the last of 200
+items by keyboard. On a phone, tap a candidate, move it earlier and undo. In the comparison, filter
+changes and adopt one trial. Download the result, explicitly save a local copy and open it again.
+Check the sign-in return offers a picker. With a signed-in handoff, inspect the board before Apply
+and confirm that insertion keeps the discussion unpublished.
 
 Start as a guest on the second of two same-titled boards in a later reply. Cancel sign-in, return signed in,
 compare before writing, then add to an existing reply aimed at another Post. Check focus and the exact source

@@ -3,8 +3,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
+import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
-import { localizeHref } from '../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { BookSummary, Days, RealmActivity } from './activity';
@@ -198,7 +199,11 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
             {title}
           </PageHeading>
           {ready && (
-            <WorkspaceSectionButton compact label={realm ? m.rw_realm_manage() : m.studio_title()} current={title} />
+            <WorkspaceSectionButton
+              compact
+              label={realm ? m.rw_realm_manage() : productName('studio', getLocale())}
+              current={title}
+            />
           )}
         </div>
         {activity && (

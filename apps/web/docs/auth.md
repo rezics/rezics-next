@@ -35,10 +35,11 @@ Configure these variables in the environment of `bun run dev`:
   `registerWebsiteDeployment`. Worker configuration reads its `WEBSITE_SCOPES` once; a supplied scope override
   must match exactly. Missing production configuration or a mismatch fails the build at this trusted boundary.
 - `WEBSITE_CLIENT_ID`: the confidential website client id, `rezics-website`.
-- `SITE_ORIGINS`: comma-separated exact origins (scheme, host and optional port, with no trailing slash). Production
-  requires this variable. Development uses the dev server's own origin when it is unset.
+- `SITE_ORIGINS` lists the exact origins of the installed Website client, separated by commas without trailing
+  slashes. Production requires Main first, then up to 15 explicitly registered HTTPS sites. Exclude redirect
+  aliases. Development uses the dev server's own origin when this variable is unset.
 - `PUBLIC_ORIGIN`: the absolute HTTP origin used for canonical URLs and cards, without a path or trailing slash.
-  Set it to the public site origin and include that origin in `SITE_ORIGINS` in production. A trailing slash is
+  Keep it on Main for permanent links, including on dedicated sites. A trailing slash is
   accepted. When this variable is unset or invalid, a loopback HTTP request origin is used.
 - `WEBSITE_CLIENT_KEY`: a private P-256 JWK with a `kid`, used for ES256 client assertions. In production this is a
   Worker secret; supply it through Cloudflare's secret management, never through a config file or build output.
@@ -53,11 +54,17 @@ subject reads.
 
 ## Register the website client
 
-Auth must register the website client's redirect URI `<site origin>/auth/callback`, its post-logout redirect URI
-`<site origin>/`, and the `private_key_jwt` authentication method with the corresponding public key and `kid`.
+For each admitted site, register the [exact callback](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1)
+`<site origin>/auth/callback` and [post-logout return](https://openid.net/specs/openid-connect-rpinitiated-1_0.html)
+`<site origin>/` on the same confidential client. Use `private_key_jwt` with the corresponding public key and `kid`.
+The [Auth registration helper](../../../services/auth/src/website-origins.ts) derives both lists and the shared
+public `SITE_ORIGINS` binding for Web and Account pages. Selecting a product or provisioning its hostname grants
+no callback or browser access. Follow the [dedicated product host procedure](../../../tools/release/README.md#dedicated-product-hosts)
+to coordinate registration, admission and withdrawal.
+
 Pass exactly the registered scope list, including `openid offline_access`, as `WEBSITE_SCOPES`. Register and obtain renewed consent for `order:reconcile` before offering the order status-check action; an existing read/create token or first-party client does not acquire it automatically.
 Auth's discovery `scopes_supported` lists every available scope. The Worker sends `resource=API_RESOURCE` on the
-authorization request, authorization code exchange and every refresh; revocation takes no resource. Client assertions
+authorization request, authorization code exchange, every refresh and refresh-token revocation. Client assertions
 keep `AUTH_ISSUER` as their audience, and ID tokens keep the client id as theirs. Discovery supplies all Auth endpoints,
 and the host binding test exercises Auth's real handler, password sign-in, code exchange, rotation and logout.
 If required Auth configuration is missing, `/auth/` routes return 503
@@ -65,7 +72,7 @@ If required Auth configuration is missing, `/auth/` routes return 503
 
 ## Production bootstrap
 
-For production, set `WEBSITE_CLIENT_ID=rezics-website`, `SITE_ORIGINS=https://rezics.com`,
+For a Main-only production deployment, set `WEBSITE_CLIENT_ID=rezics-website`, `SITE_ORIGINS=https://rezics.com`,
 `API_RESOURCE=https://api.rezics.com`,
 and `AUTH_ISSUER` to the deployment's canonical Auth issuer origin, without a trailing slash.
 Register exactly `https://rezics.com/auth/callback` and post-logout URI `https://rezics.com/`.
@@ -157,7 +164,11 @@ token's refresh threshold.
 ## Session and credential boundaries
 
 Viewer credentials come from an explicit `Authorization` header, forwarded unchanged, or from the person's server-side
-session. Access and refresh tokens stay in the Worker; the browser holds an opaque `__Host-rezics_session` cookie.
+session. Access and refresh tokens stay in the Worker. The browser holds an opaque
+[host-only](https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html#name-the-__host-prefix)
+`__Host-rezics_session` cookie. Each product uses its own origin in the session object name. Account can recognize
+the same person at the issuer when another product opens its own sign-in. Native handoff stays on its separately
+configured, verified origin.
 
 Resolve a credential only when the request uses it. This includes [media](media.md), checkout start,
 order reads and [private purchase history](commerce.md#purchase-history).
@@ -167,9 +178,12 @@ without refreshing tokens or contacting Auth. The root and public home, Realm an
 out without changing the cookie. Media requests, checkout start and order reads resolve before calling the kernel, so
 unreachable Auth returns 502 even for downloads that otherwise conceal upstream errors. An explicit
 `Authorization` header skips credential resolution; an unsafe request with a session cookie still validates its token.
-Unsafe requests carrying that cookie require an exact allowed `Origin` and the session's CSRF token in
-`X-CSRF-Token`. The only form-field exception is the sign-out form's `csrf_token` field. The browser session query supplies the token to controls and imperative transports; no page emits a `csrf-token` meta
-element, and the token is never placed in a cookie.
+Unsafe requests carrying that cookie require `Origin` to equal the serving request origin and be registered.
+This includes media reservation and upload. A sibling site cannot write here even if both are registered.
+Send the session's CSRF token in `X-CSRF-Token`. Only the [bounded form routes](../src/session/csrf.ts) accept
+`csrf_token` as a field. The [public Subject rating form](../src/start.ts) relies on the exact origin check
+and its dedicated handler. The private browser session query supplies the token to controls and transports.
+Keep it out of cookies and page metadata.
 
 Sign-in uses `GET /auth/sign-in?return_to=/ja`, followed by `GET /auth/callback`. Sign-out uses `POST /auth/sign-out`.
 
@@ -211,7 +225,7 @@ credential-using routes answer 502 `dependency_unavailable` until Auth answers a
 
 ## CSRF validation (unsafe requests with a session)
 
-- **Touches:** Exact `SITE_ORIGINS` check and constant-time token comparison before dispatch; token is carried by the
+- **Touches:** Same-origin and `SITE_ORIGINS` checks and constant-time token comparison before dispatch. The token travels with the
   existing `signedIn`, `credential` and `end` reads
 - **Bound:** No new Durable Object method or write; one existing session read for unsafe Start requests; fixed-size
   token work

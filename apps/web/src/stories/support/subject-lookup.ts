@@ -1,3 +1,4 @@
+import { musicSubjects } from '../../kernel/fake/music-showcase';
 import { encyclopediaEntries } from '../../kernel/fake/reference-showcase';
 import definitions from '../../kernel/recorded/definitions-release.json';
 import recording from '../../kernel/recorded/search.json';
@@ -43,6 +44,10 @@ export function lookupFixture(
         'bf:Instance': definitions.release.types['bf:Instance'].labels,
         'schema:Book': definitions.release.types['schema:Book'].labels,
         'schema:Movie': definitions.release.types['schema:Movie'].labels,
+        'schema:MusicAlbum': definitions.release.types['schema:MusicAlbum'].labels,
+        'schema:MusicComposition': definitions.release.types['schema:MusicComposition'].labels,
+        'schema:MusicEvent': definitions.release.types['schema:MusicEvent'].labels,
+        'schema:MusicRecording': definitions.release.types['schema:MusicRecording'].labels,
         'schema:Person': definitions.release.types['schema:Person'].labels,
         'skos:Concept': definitions.release.types['skos:Concept'].labels,
       },
@@ -51,4 +56,12 @@ export function lookupFixture(
   return () => {
     globalThis.fetch = original;
   };
+}
+
+export function musicLookup() {
+  const { album, event, composition, recording } = musicSubjects;
+  return lookupFixture(
+    false,
+    [album, event, composition, recording].map(({ id, type, labels }) => ({ id, type, labels })),
+  );
 }

@@ -89,6 +89,33 @@ It helps locate candidates. Keep exact facts with their native owners and avoid 
 per built-in. Missing support coverage yields preparation or readiness, never a false empty page.
 Check current membership and disclosure, including deleted label parents, to reject stale positives.
 
+## Lists in Web
+
+The Lists start at `/collections` keeps [public discovery](../../apps/web/src/library/public-collection-discovery.md)
+anonymous. The scoped search covers public Collections. Opening a pasted list or entry uses the site's link parser
+and the current locale. Only the Collection ID, optional exact occurrence and layout enter the destination.
+Do not forward pasted URLs, use a server lookup for arbitrary links or treat a valid address as access.
+
+**My lists** at `/collections/mine` requires sign-in. It uses the same account and operation checks,
+private page read, title-prefix search, pins, layout and continuation as **My collections** in Library.
+Show manually arranged Collections in their native order. The owner's current window can contain
+only built-ins or rules and still have a next page. Do not scan for a fuller page or infer a global count.
+Library still offers its full directory. A list opened from **My lists** can return to the same page
+and layout, including after creation, editing or a refused read. The directory checks the current
+account and fresh rows before refocusing the exact list. A newly created guide might fall outside
+that page. Keep the page in that case and return focus to **New list** if it is available.
+
+A title search and its cursor stay off guide and creation links. One same-tab visit remembers the
+directory for the same viewer. A new tab or discarded visit gets a clean My lists link. Browser Back
+can still reopen the original directory history entry. On a dedicated Lists site, a legacy Library
+return falls back to My lists without transferring the query to Main. Choosing Library directly
+still opens its own directory.
+
+Creation uses its own operation admission, independently of public discovery. Opening **New list** from
+Lists returns the newly created Collection to this workspace. Keep each draft in its current viewer
+lifetime. Staying after a departure prompt retains the draft. An uncertain command must recover its
+original result before submitting a different intent. A discarded draft cannot be reopened from a link.
+
 ## Curate exact occurrences
 
 ### Paste Edition links
@@ -119,6 +146,13 @@ disclosure is checked again. Source withdrawal conceals the attribution and the 
 Collection and its editable members.
 
 ### Preview, publish and discover
+
+**Preview this page** shows the current draft title, description, intended visibility and the remaining
+entries on the loaded editor page. Reuse the existing member rows with their complete available notes.
+Withheld items remain unavailable. Closing the preview keeps the editor and returns focus to the opener.
+This view has no publishing action and makes no public disclosure claim. After saving, **Visitor view**
+shows only the admitted anonymous page. **Copy list link** there shares the canonical Collection URL
+without an editor, cursor, filter or private return address.
 
 The owner preview respects draft occurrence order and removals, with the reader’s released
 presentation and cover ratio fallback. Removing a preview occurrence leaves the configured cover
@@ -158,7 +192,10 @@ Only the Collection ID, occurrence ID and optional display layout go into the lo
 The request runs on activation. The missing-entry message alone establishes no visibility.
 The ordered window contains the exact occurrence and up to four live positions on each side, using the existing
 curated order index. Current source admission can omit neighbors. When only the requested entry
-remains visible, show its complete note without assigning it first place. The read releases its Collection snapshot
+remains visible, show its complete note without assigning it first place. A reader can open the
+previous or next visible entry within this window. Each link opens the neighboring occurrence under a
+fresh point read. Without a visible neighbor, offer the ordinary list without claiming it has ended.
+The read releases its Collection snapshot
 before resolving targets, then revalidates the Collection, order and exact bounded rows. A missing or
 undisclosed anchor conceals the whole window. Any ranked publication reader needs the exact occurrence in its
 currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no

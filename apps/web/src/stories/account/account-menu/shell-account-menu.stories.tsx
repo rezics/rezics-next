@@ -5,6 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { MenuIdentity } from '../../../shell/account-menu-identity';
 import { LocaleNavigationProvider } from '../../../shell/locale-navigation/context';
 import { AccountMenu } from '../../../shell/shell';
+import { productName } from '../../../shell/product-navigation';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
@@ -94,7 +95,10 @@ export const TrustedIssuer: Story = {
       'https://auth.example.test/security',
     );
     await expect(menu.getByRole('link', { name: m.av_accounts() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
-    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
+    await expect(menu.getByRole('link', { name: productName('studio', getLocale()) })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/studio`,
+    );
     await expect(await menu.findByRole('link', { name: m.nav_drafts() })).toHaveAttribute(
       'href',
       `/${getLocale()}/drafts`,

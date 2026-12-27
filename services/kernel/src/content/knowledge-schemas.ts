@@ -45,6 +45,7 @@ export function KnowledgeDocumentCreateSchema() {
         ...documentInput(),
         expectedStructureRevisionId: UUID,
         parentPlacementId: t.Union([UUID, t.Null()]),
+        requireUnshared: t.Optional(t.Literal(true)),
       },
       { additionalProperties: false },
     ),

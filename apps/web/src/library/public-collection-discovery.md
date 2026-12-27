@@ -1,6 +1,9 @@
 # Public Collection discovery
 
-Decision: the public directory is `/collections` and appears in primary navigation for every visitor. It requests only Search's native `collection` kind and keeps Search's result order and continuation; each disclosed hit links to the existing `/collections/$id` route.
+The public directory at `/collections` is part of the [Lists start](../../../../docs/library/collections.md#lists-in-web).
+It requests only Search's native `collection` kind and keeps Search's result order and continuation.
+Each disclosed hit links to `/collections/$id`. The shared link field, **My lists** and admitted **New list**
+stay usable when Search cannot supply results. Keep account records out of this anonymous route.
 
 The localized route accepts an opaque `cursor` (up to 4,864 characters), optional presentation kind, canonical curator and Subject IDs, and recent/popular order. It requests `POST /v1/subjects:search` with `representation: 'discovery-v1'`, the sole Collection kind filter, the complete directory selection and a 24-hit page. It omits Search kind metadata and client sorting. A ready page contains only current native Collection summaries and the native `next` cursor.
 
@@ -22,7 +25,7 @@ request binds every selection value and order to the opaque cursor. The browser 
 recency units, nullability and follow-count authority remain Commerce facts.
 
 The Filters panel offers named shortcuts for common presentation Types, `mixed`, and direct Type ID entry.
-Curator and Subject filters take exact UUIDs. Sort changes the order of the committed selection directly.
+The account picker and catalogue field supply canonical IDs for the curator and Subject. Sort changes the order of the committed selection directly.
 Applying or clearing filters starts on the first page with that order. The chosen presentation belongs to
 the Collection. It never restricts which Types its members may have.
 

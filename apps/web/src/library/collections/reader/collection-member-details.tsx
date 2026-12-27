@@ -158,7 +158,7 @@ export function CollectionReferenceCopy({
   );
 }
 
-function CollectionLinkCopy({
+export function CollectionLinkCopy({
   label,
   ariaLabel,
   referenceId,

@@ -140,7 +140,9 @@ export function EventLink({
   sheet,
   active,
   onOpen,
+  author,
 }: {
+  author?: boolean;
   event: AtlasEvent;
   sheet?: AtlasSheet | undefined;
   active: boolean;
@@ -157,8 +159,18 @@ export function EventLink({
     >
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{event.at ?? m.footprint_undated()}</span>
       <span className="min-w-0 flex-1">
-        <bdi>{event.title}</bdi>
-        {sheet ? <span className="block text-xs font-normal text-muted-foreground">{sheetName(sheet)}</span> : null}
+        <bdi>{event.title || m.library_collection_title()}</bdi>
+        {sheet ? (
+          <span className="block text-xs font-normal text-muted-foreground">
+            {sheetName(sheet)}
+            {author && event.branch ? (
+              <>
+                {' '}
+                · <bdi>{event.branch}</bdi>
+              </>
+            ) : null}
+          </span>
+        ) : null}
       </span>
       {event.marker ? <MapPin aria-hidden /> : null}
     </Button>
@@ -265,134 +277,141 @@ export function AtlasCalendar({
     if (value !== at && Number.isInteger(value) && value >= start && value <= end) setTime(value, branch);
   };
   return (
-    <NativeDisclosure
-      title={m.atlas_reader_timeline()}
-      label={
-        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-start">
-          <Clock3 aria-hidden className="size-4" />
-          <span>{m.footprint_timeline()}</span>
-          <span className="text-muted-foreground tabular-nums">
-            <bdi>{calendar}</bdi> {at}
-            {branch && (
-              <>
-                {' '}
-                · <bdi>{branch}</bdi>
-              </>
-            )}
+    <>
+      <NativeDisclosure
+        title={m.atlas_reader_timeline()}
+        label={
+          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-start">
+            <Clock3 aria-hidden className="size-4" />
+            <span>{m.footprint_timeline()}</span>
+            <span className="text-muted-foreground tabular-nums">
+              <bdi>{calendar}</bdi> {at}
+              {branch && (
+                <>
+                  {' '}
+                  · <bdi>{branch}</bdi>
+                </>
+              )}
+            </span>
           </span>
-        </span>
-      }
-      onToggle={(e) => setShowTimeline(e.currentTarget.open)}
-    >
-      <div className="min-w-0 space-y-2">
-        {index.through !== undefined || restoreShared ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {index.through !== undefined ? (
-              <span className="text-muted-foreground">{m.atlas_reader_through({ date: index.through })}</span>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={action}
-              onClick={index.through !== undefined ? showFull : restoreShared}
-            >
-              {index.through !== undefined ? m.atlas_reader_full_timeline() : m.atlas_reader_return_shared()}
-            </Button>
-            {index.through !== undefined && restoreShared ? (
-              <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
-                {m.atlas_reader_return_shared()}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {branches.length ? (
-            <Picker
-              label={m.atlas_reader_branch()}
-              items={branches.map((value) => ({ value, label: value }))}
-              value={branch}
-              change={(value) => setTime(at, value)}
-            />
-          ) : null}
-          <span id={id} className="min-w-0 font-medium wrap-anywhere">
-            {calendar}
-          </span>
-          {start === end ? (
-            <span className="tabular-nums">{at}</span>
-          ) : (
-            <>
-              <Input
-                key={at}
-                type="number"
-                step={1}
-                min={start}
-                max={end}
-                defaultValue={at}
-                className="w-28 max-w-full tabular-nums"
-                aria-labelledby={id}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  }
-                }}
-                onBlur={(e) => {
-                  const input = e.currentTarget;
-                  change(input.valueAsNumber);
-                  input.value = String(at);
-                }}
-              />
-              <div className="flex min-w-0 basis-36 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                {start}
-                <Slider
-                  className="min-w-12 flex-1 py-3"
-                  min={start}
-                  max={end}
-                  step={1}
-                  value={[at]}
-                  thumbProps={{ 'aria-labelledby': id }}
-                  onValueChange={(v) => change(Array.isArray(v) ? v[0]! : v)}
-                />
-                {end}
-              </div>
-            </>
-          )}
-        </div>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
-          {index.events.length ? (
-            <div className="flex gap-1">
+        }
+        onToggle={(e) => setShowTimeline(e.currentTarget.open)}
+      >
+        <div className="min-w-0 space-y-2">
+          {index.through !== undefined || restoreShared ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {index.through !== undefined ? (
+                <span className="text-muted-foreground">{m.atlas_reader_through({ date: index.through })}</span>
+              ) : null}
               <Button
-                className="ui-touch-target"
                 type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={m.atlas_reader_previous()}
-                title={m.atlas_reader_previous()}
-                disabled={!previous}
-                onClick={() => previous && openEvent(previous)}
+                variant="outline"
+                size="sm"
+                className={action}
+                onClick={index.through !== undefined ? showFull : restoreShared}
               >
-                <SkipBack aria-hidden />
+                {index.through !== undefined ? m.atlas_reader_full_timeline() : m.atlas_reader_return_shared()}
               </Button>
-              <Button
-                className="ui-touch-target"
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={m.atlas_reader_next()}
-                title={m.atlas_reader_next()}
-                disabled={!next}
-                onClick={() => next && openEvent(next)}
-              >
-                <SkipForward aria-hidden />
-              </Button>
+              {index.through !== undefined && restoreShared ? (
+                <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
+                  {m.atlas_reader_return_shared()}
+                </Button>
+              ) : null}
             </div>
           ) : null}
-          {showTimeline && (definition.events.length > 0 || definition.sheets.length > 1) ? (
-            <Timeline {...navigation} />
-          ) : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {branches.length ? (
+              <Picker
+                label={m.atlas_reader_branch()}
+                items={branches.map((value) => ({ value, label: value }))}
+                value={branch}
+                change={(value) => setTime(at, value)}
+              />
+            ) : null}
+            <span id={id} className="min-w-0 font-medium wrap-anywhere">
+              {calendar}
+            </span>
+            {start === end ? (
+              <span className="tabular-nums">{at}</span>
+            ) : (
+              <>
+                <Input
+                  key={at}
+                  type="number"
+                  step={1}
+                  min={start}
+                  max={end}
+                  defaultValue={at}
+                  className="w-28 max-w-full tabular-nums"
+                  aria-labelledby={id}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const input = e.currentTarget;
+                    change(input.valueAsNumber);
+                    input.value = String(at);
+                  }}
+                />
+                <div className="flex min-w-0 basis-36 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  {start}
+                  <Slider
+                    className="min-w-12 flex-1 py-3"
+                    min={start}
+                    max={end}
+                    step={1}
+                    value={[at]}
+                    thumbProps={{ 'aria-labelledby': id }}
+                    onValueChange={(v) => change(Array.isArray(v) ? v[0]! : v)}
+                  />
+                  {end}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
+            {index.events.length ? (
+              <div className="flex gap-1">
+                <Button
+                  className="ui-touch-target"
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.atlas_reader_previous()}
+                  title={m.atlas_reader_previous()}
+                  disabled={!previous}
+                  onClick={() => previous && openEvent(previous)}
+                >
+                  <SkipBack aria-hidden />
+                </Button>
+                <Button
+                  className="ui-touch-target"
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.atlas_reader_next()}
+                  title={m.atlas_reader_next()}
+                  disabled={!next}
+                  onClick={() => next && openEvent(next)}
+                >
+                  <SkipForward aria-hidden />
+                </Button>
+              </div>
+            ) : null}
+            {showTimeline && (definition.events.length > 0 || definition.sheets.length > 1) ? (
+              <Timeline {...navigation} />
+            ) : null}
+          </div>
         </div>
-      </div>
-    </NativeDisclosure>
+      </NativeDisclosure>
+      {!showTimeline && restoreShared ? (
+        <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
+          {m.atlas_reader_return_shared()}
+        </Button>
+      ) : null}
+    </>
   );
 }

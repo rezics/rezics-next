@@ -10,6 +10,10 @@ REZICS is in development. Books and hosted novels lead the first release.
 
 ## Explore a product
 
+[Choose a workspace](applications/web.md#choose-a-starting-point) for notes, manuscripts,
+conversations, research, comparisons, [citations](knowledge/cite.md), lists, rankings or story maps.
+The guides below follow a topic across products.
+
 - **[Books](guides/books.md)** Find a translation, compare editions, read a serial or publish a chapter.
 - **[Benchmarks](knowledge/benchmarks.md)** Compare reported scores and trace each result to its source.
 - **[Music and screen](guides/music-and-screen.md)** Trace a soundtrack credit from a scene to a recording.

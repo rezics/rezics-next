@@ -19,7 +19,10 @@ People organize private work around shared subjects, reuse precisely identified 
 selected work back into the public knowledge network. The public subject keeps independent identity across
 authors, notebooks, communities and presentations; a private notebook is one consumer.
 
-The initial writer journey starts on a Character. Create an owned notebook with Inspiration, Character
+A writer can start in Notes with a single private line. Saving a [memo](knowledge/objects.md#private-memos)
+requires only the text. Reopen it by capture time, edit it or link it to a book later.
+
+The notebook journey starts on a Character. Create an owned notebook with Inspiration, Character
 arc and Scene notes; nest/reorder, reference public material and publish one analysis while other notes/drafts stay
 private. An anonymous reader discovers it from the subject and reuses an exact citation; its author sees public and
 own material in one visit.

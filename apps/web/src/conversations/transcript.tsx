@@ -5,6 +5,7 @@ import { downloadConversation } from './download';
 import { documentTextWithoutSpoilers } from '@rezics/document';
 import {
   conversationSubjects,
+  branchIds,
   type Conversation,
   type ConversationMessage,
   type PublishedConversation,
@@ -35,6 +36,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { usePageFind } from '../search/header-search/page-find';
 import { PageHeading } from '../shell/page-heading';
+import { browserPublicOrigin } from '../shell/origin';
 import { forkHref, readingHref } from './addresses';
 import { CompareAnswers } from './compare';
 import { citationRange, selectedCitation } from './citation';
@@ -59,6 +61,15 @@ function focusMessage(id: string) {
 
 export function ExportConversation({ conversation }: { conversation: Conversation }) {
   const [format, setFormat] = useState<ConversationFormat>('json');
+  const [invalid, setInvalid] = useState<Conversation>();
+  function download() {
+    try {
+      downloadConversation(conversation, format);
+      setInvalid(undefined);
+    } catch {
+      setInvalid(conversation);
+    }
+  }
   return (
     <div className={row}>
       <ChoiceField
@@ -71,10 +82,11 @@ export function ExportConversation({ conversation }: { conversation: Conversatio
           label: value === 'md' ? 'Markdown' : value.toUpperCase(),
         }))}
       />
-      <Button type="button" variant="outline" onClick={() => downloadConversation(conversation, format)}>
+      <Button type="button" variant="outline" onClick={download}>
         <Download aria-hidden="true" />
         {m.conversation_download()}
       </Button>
+      {invalid === conversation && <p role="alert">{m.conversation_invalid()}</p>}
     </div>
   );
 }
@@ -93,7 +105,7 @@ function TurnActions({
   const locale = getLocale();
   const [status, setStatus] = useState<'pending' | 'copied' | { citation: string }>();
   async function cite(button: HTMLButtonElement) {
-    const href = new URL(readingHref(locale, source, messageId), window.location.origin).href;
+    const href = new URL(readingHref(locale, source, messageId), browserPublicOrigin()).href;
     const body = document.getElementById('body-' + messageId);
     if (!body) return;
     setStatus('pending');
@@ -169,15 +181,29 @@ export function Transcript({
   source,
   actions,
   heading = true,
+  author,
 }: {
   conversation: Conversation;
   source?: Source;
   actions?: Actions;
   heading?: boolean;
+  author?: { branch?: string | undefined; focus?: string | undefined };
 }) {
   const locale = getLocale();
-  const { messages, participants } = conversation;
-  const labels = useSubjectLabels([...conversationSubjects(conversation).keys()]);
+  const { messages: all, participants } = conversation;
+  const branch = author?.branch;
+  const messages = useMemo(() => {
+    if (!branch) return all;
+    const history = new Set(branchIds(all, branch));
+    return all.filter((message) => history.has(message.id));
+  }, [all, branch]);
+  // An author checking a path must see the same message numbers as in the full draft.
+  const positions = useMemo(
+    () => (branch ? new Map(all.map((message, i) => [message.id, i])) : undefined),
+    [all, branch],
+  );
+  const position = (index: number) => positions?.get(messages[index]!.id) ?? index;
+  const labels = useSubjectLabels([...conversationSubjects(conversation).keys()], !!source);
   const subjectNames = identityPeers(
     conversation.subjectIds ?? [],
     (id) => id,
@@ -185,11 +211,14 @@ export function Transcript({
   );
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
-  const [start, setStart] = useState(0);
+  const [start, setStart] = useState(() => {
+    const i = author?.focus ? messages.findIndex((message) => message.id === author.focus) : 0;
+    return Math.floor(Math.max(0, i) / windowSize) * windowSize;
+  });
   const TurnTitle = source ? 'h2' : heading ? 'h4' : 'h3';
   const TurnBody = source ? PublishedBody : DocumentBody;
   const [comparison, compare] = useState<{ id: string; trigger: HTMLButtonElement }>();
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(author?.focus ?? '');
   const [reference, setReference] = useState<Reference | 'missing'>();
   const linked = reference === 'missing' ? undefined : reference;
   const unavailable = useRef<HTMLParagraphElement>(null);
@@ -206,7 +235,7 @@ export function Transcript({
       }
     return map;
   }, [messages]);
-  const choices = comparison && source ? siblings.get(comparison.id) : undefined;
+  const choices = comparison ? siblings.get(comparison.id) : undefined;
   const outline = useMemo(
     () =>
       messages.map((message) => {
@@ -232,7 +261,7 @@ export function Transcript({
   const matches = useMemo(() => find(query), [locale, outline, query]);
   const inHeader = usePageFind({
     label: m.conversation_find(),
-    enabled: !!source && messages.length > 1,
+    enabled: !!(source || author) && messages.length > 1,
     query,
     onSubmit(text) {
       const first = find(text)[0];
@@ -284,7 +313,7 @@ export function Transcript({
     if (number === undefined) return null;
     return (
       <Button key={id} variant="link" type="button" className="px-0 text-sm" onClick={() => go(id)}>
-        {label} #{number + 1}
+        {label} #{position(number) + 1}
       </Button>
     );
   }
@@ -336,7 +365,7 @@ export function Transcript({
           language={conversation.language}
           answers={choices.map((id) => {
             const index = indices.get(id)!;
-            return { message: messages[index]!, speaker: outline[index]!.speaker, number: index + 1 };
+            return { message: messages[index]!, speaker: outline[index]!.speaker, number: position(index) + 1 };
           })}
           onClose={(id) => {
             compare(undefined);
@@ -396,7 +425,7 @@ export function Transcript({
             }
             entries={outline.map(({ id, speaker, model, excerpt }, index) => ({
               type: 'item',
-              label: '#' + (index + 1) + ' · ' + (model || speaker) + ' · ' + excerpt,
+              label: '#' + (position(index) + 1) + ' · ' + (model || speaker) + ' · ' + excerpt,
               onSelect: () => go(id),
             }))}
           />
@@ -464,6 +493,19 @@ export function Transcript({
           const { id, body, generation, subjectIds, createdAt, activities, parentId, replyTo } = message;
           const person = speaker.get(message.participantId)!;
           const alternatives = siblings.get(id);
+          const comparisonButton = alternatives && alternatives.length > 1 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="justify-self-start"
+              aria-haspopup="dialog"
+              onClick={(event) => compare({ id, trigger: event.currentTarget })}
+            >
+              <GitCompare aria-hidden="true" />
+              {m.conversation_compare()} ({alternatives.length})
+            </Button>
+          );
           const shared = linked?.id === id;
           const parent = shared && parentId ? indices.get(parentId) : undefined;
           const checking = shared && !!quote && passage === 'checking';
@@ -543,7 +585,7 @@ export function Transcript({
                 {!shared &&
                   parentId &&
                   parentId !== replyTo &&
-                  parentId !== messages[from + i - 1]?.id &&
+                  (author || parentId !== messages[from + i - 1]?.id) &&
                   jump(parentId, m.conversation_parent())}
                 {shared && (conversation.edited || conversation.excerpt) && (
                   <span className={help}>
@@ -563,7 +605,7 @@ export function Transcript({
                     (id === target ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')
                   }
                 >
-                  #{from + i + 1}
+                  #{position(from + i) + 1}
                 </span>
               </header>
               {parent !== undefined && parentId && (
@@ -597,9 +639,7 @@ export function Transcript({
                   className="mx-0! w-full min-w-0 max-w-full overflow-x-auto [overflow-wrap:anywhere]"
                 />
               </div>
-              {!source && alternatives && alternatives.length > 1 && (
-                <div className={row}>{alternatives.map((other) => jump(other, m.conversation_branch()))}</div>
-              )}
+              {!source && comparisonButton}
               {subjectIds?.length ? (
                 <div className={row}>
                   {subjectIds.map((subjectId) => (
@@ -633,22 +673,10 @@ export function Transcript({
                   messageId={id}
                   checking={checking}
                 >
-                  {alternatives && alternatives.length > 1 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="justify-self-start"
-                      aria-haspopup="dialog"
-                      onClick={(event) => compare({ id, trigger: event.currentTarget })}
-                    >
-                      <GitCompare aria-hidden="true" />
-                      {m.conversation_compare()} ({alternatives.length})
-                    </Button>
-                  )}
+                  {comparisonButton}
                 </TurnActions>
               )}
-              {actions?.(message, from + i)}
+              {actions?.(message, position(from + i))}
             </article>
           );
         })}

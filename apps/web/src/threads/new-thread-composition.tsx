@@ -25,6 +25,7 @@ import { subjectHref } from '../subject/subject-href';
 import { startThread } from './actions';
 import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
+import { NewPostRank } from './subject-boards/rank-invitation';
 import { NewPostTemplate } from '../templates/insert-launch';
 import type { ReviewWriting } from './local-writing-draft';
 import { publicationWritingScope } from './publication-writing-scope';
@@ -112,7 +113,9 @@ export function NewThreadComposition(props: NewThreadCompositionProps) {
   }
   return (
     <NewPostTemplate key={editor.context} placeId={props.publication.placeId}>
-      <NewThreadEditor {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />
+      <NewPostRank placeId={props.publication.placeId}>
+        <NewThreadEditor {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />
+      </NewPostRank>
     </NewPostTemplate>
   );
 }

@@ -96,9 +96,18 @@ export function validateContentDocument(input: unknown): ValidatedContentDocumen
   )
     throw new InvalidDocumentError('Invalid subject references');
 
+  return {
+    ...validateContentBody(value.body),
+    licence: value.licence,
+    subjectIds: [...value.subjectIds],
+  };
+}
+
+/** Shared canonical text and bytes, including private bodies with no publishing metadata. */
+export function validateContentBody(body: unknown) {
   let snapshot: DocumentSnapshot;
   try {
-    snapshot = normalizeDocument(parseDocument(value.body));
+    snapshot = normalizeDocument(parseDocument(body));
   } catch {
     throw new InvalidDocumentError('Invalid document snapshot');
   }
@@ -112,7 +121,5 @@ export function validateContentDocument(input: unknown): ValidatedContentDocumen
     canonicalBytes,
     sha256: createHash('sha256').update(canonicalBytes).digest('hex'),
     searchText: documentText(snapshot),
-    licence: value.licence,
-    subjectIds: [...value.subjectIds],
   };
 }

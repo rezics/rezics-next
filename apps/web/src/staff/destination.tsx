@@ -10,7 +10,7 @@ import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
-import { siteLink } from '../threads/post-link';
+import { siteLink } from '../paths/site-link';
 import { useStaffWorkspace } from './workspace';
 
 type Destination = 'claims' | 'permissions';

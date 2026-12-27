@@ -1,5 +1,6 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { ArrowRightLeft } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -9,15 +10,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
-import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
-import { PageHeading } from '../../../shell/page-heading';
+import { PageHeading, ProductHeading } from '../../../shell/page-heading';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { candidateContext } from '../candidate-context';
 import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
-import { comparisonChoices, Reload, useComparison } from './picker';
+import { ComparisonExport } from './export';
+import { comparisonPresentation, comparisonViews } from './presentation';
+import { ComparisonFinder } from './finder';
+import { Reload, useComparison } from './picker';
+import { ComparisonSetup } from './setup';
 import { ComparisonTable } from './table';
 
 export { comparisonSearch } from './address';
@@ -25,12 +29,57 @@ export { comparisonSearch } from './address';
 type Props = {
   locale: string;
   search: ComparisonSearch;
+  changing: boolean;
   navigate: (next: ComparisonSearch, replace: boolean) => Promise<void>;
 };
 
+function StartOver({ locale }: { locale: string }) {
+  return (
+    <a
+      className="ui-touch-target inline-flex items-center text-sm font-medium text-destination underline-offset-4 hover:underline focus-visible:underline"
+      href={comparisonHref(locale)}
+    >
+      {m.subject_compare_reset({}, { locale: locale as never })}
+    </a>
+  );
+}
+
+export function InvalidComparison({ locale }: { locale: string }) {
+  const o = { locale: locale as never };
+  return (
+    <div className="max-w-prose space-y-3">
+      <PageHeading className="text-2xl sm:text-3xl">{m.not_found_heading({}, o)}</PageHeading>
+      <p>{m.subject_compare_bad_address({}, o)}</p>
+      <StartOver locale={locale} />
+    </div>
+  );
+}
+
 export function ComparisonPage(props: Props) {
   const session = useSession();
-  const { locale } = props;
+  const { locale, search } = props;
+  if (search.left && search.left === search.right) {
+    const o = { locale: locale as never };
+    return (
+      <div className="max-w-prose space-y-3">
+        <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
+        <p>{m.subject_compare_equal({}, o)}</p>
+        <div className="flex flex-wrap gap-4">
+          <Button
+            type="button"
+            className="ui-control"
+            onClick={() => {
+              if (search.left)
+                void props.navigate({ left: search.left, ...(search.view && { view: search.view }) }, true);
+            }}
+          >
+            {m.subject_compare_change_second({}, o)}
+          </Button>
+          <StartOver locale={locale} />
+        </div>
+      </div>
+    );
+  }
   if (session.state === 'unknown') return <p role="status">{m.candidate_loading({}, { locale: locale as never })}</p>;
   if (session.state === 'unavailable' || (session.state === 'signed-in' && !session.subject))
     return <Reload locale={locale} />;
@@ -47,7 +96,7 @@ function Observed({ viewer, ...props }: Props & { viewer: string | null }) {
   return <Reading key={lifetime.key} {...props} current={lifetime.isCurrent} />;
 }
 
-function Reading({ locale, search, navigate, current }: Props & { current: () => boolean }) {
+function Reading({ locale, search, navigate, current, changing }: Props & { current: () => boolean }) {
   const o = { locale: locale as never };
   const { left, right, view = 'all' } = search;
   const { selection, compare, panel, input, preview, remember } = useComparison({
@@ -60,16 +109,33 @@ function Reading({ locale, search, navigate, current }: Props & { current: () =>
     onAdmit: (id, other) =>
       id !== left || other !== right ? navigate({ ...search, left: id, right: other }, false) : undefined,
   });
+  const finderId = useId();
+  if (changing) return <p role="status">{m.candidate_loading({}, o)}</p>;
   const ready = selection?.state === 'ready' && selection.pair.left.id === left && selection.pair.right.id === right;
+  const presentation = ready ? comparisonPresentation(selection.pair, locale, view, candidateContext) : undefined;
   const failed = selection?.state === 'failed';
+  const setup = !left || !right;
+  const viewChoice = (
+    <ChoiceField<ComparisonView>
+      id={input}
+      aria-label={m.subject_compare_view({}, o)}
+      className="max-w-full flex-1 sm:max-w-xs"
+      wrap
+      items={comparisonViews(locale)}
+      value={view}
+      onValueChange={(next) => {
+        const pair = { ...(left && { left }), ...(right && { right }) };
+        if (current()) void navigate({ ...pair, ...(next === 'all' ? {} : { view: next }) }, true);
+      }}
+    />
+  );
 
   function change(side: 'left' | 'right') {
     const label = side === 'left' ? m.subject_compare_change_first({}, o) : m.subject_compare_change_second({}, o);
     const title = ready ? selection.pair[side].title : undefined;
-    function choose([choice]: EntityPickerSubject[]) {
-      if (!choice || !current()) return;
-      void compare(side === 'left' ? choice.id : left, side === 'right' ? choice.id : right, undefined, choice);
-    }
+    const first = failed ? selection.id : left;
+    const second = failed ? selection.other : right;
+    if (!first || !second) return null;
     return (
       <Dialog>
         <DialogTrigger render={<Button className="ui-control-sm" type="button" variant="outline" aria-label={label} />}>
@@ -82,14 +148,20 @@ function Reading({ locale, search, navigate, current }: Props & { current: () =>
               {title.text}
             </DialogDescription>
           )}
-          <EntityPicker
-            multiple={false}
-            inlineResults
+          <ComparisonFinder
             label={label}
-            placeholder={m.subject_lookup_hint({}, o)}
-            search={comparisonChoices(current, [left, right])}
-            src={coverSrc}
-            onValueChange={choose}
+            input={finderId + side}
+            locale={locale}
+            current={current}
+            exclude={[side === 'left' ? second : first]}
+            choose={(choice) =>
+              void compare(
+                side === 'left' ? choice.id : first,
+                side === 'right' ? choice.id : second,
+                undefined,
+                choice,
+              )
+            }
           />
           <DialogClose render={<Button type="button" className="ui-control w-fit" variant="outline" />}>
             {m.action_cancel({}, o)}
@@ -102,20 +174,44 @@ function Reading({ locale, search, navigate, current }: Props & { current: () =>
   const href = comparisonHref(locale, search);
   return (
     <div className="min-w-0 space-y-4 wrap-anywhere" ref={panel}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
-        {ready && <CopyLink key={href} href={href} />}
-      </div>
-      <p role="status" className={ready ? 'sr-only' : undefined}>
-        {ready ? m.subject_compare_ready({}, o) : failed ? m.subject_compare_failed({}, o) : m.candidate_loading({}, o)}
-      </p>
+      {setup && !selection ? (
+        <ProductHeading product="compare" />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+            {failed && <StartOver locale={locale} />}
+            {ready && <CopyLink key={href} href={href} />}
+            {presentation && <ComparisonExport key={href + '.export'} presentation={presentation} current={current} />}
+          </div>
+        </div>
+      )}
+      {setup && !selection && (
+        <ComparisonSetup
+          key={[left, right].join('.')}
+          locale={locale}
+          current={current}
+          search={search}
+          view={viewChoice}
+          submit={(first, second) => void compare(first, second, 'control')}
+        />
+      )}
+      {(!setup || selection) && (
+        <p role="status" className={ready ? 'sr-only' : undefined}>
+          {ready
+            ? m.subject_compare_ready({}, o)
+            : failed
+              ? m.subject_compare_failed({}, o)
+              : m.candidate_loading({}, o)}
+        </p>
+      )}
       {failed && (
         <div className="flex flex-wrap gap-3">
           <Button
             id={input}
             type="button"
             className="ui-control"
-            onClick={() => void compare(selection.id, selection.other, 'retry')}
+            onClick={() => void compare(selection.id, selection.other, 'control')}
           >
             {m.subject_section_retry({}, o)}
           </Button>
@@ -123,34 +219,27 @@ function Reading({ locale, search, navigate, current }: Props & { current: () =>
           {change('right')}
         </div>
       )}
-      {ready && (
+      {ready && presentation && left && right && (
         <ComparisonTable
-          pair={selection.pair}
-          locale={locale}
-          context={candidateContext}
           returning={selection.returning}
           preview={preview.current}
           remember={remember}
           refresh={(origin) => void compare(left, right, origin)}
           change={change}
-          view={view}
+          presentation={presentation}
           tools={
-            <ChoiceField<ComparisonView>
-              id={input}
-              aria-label={m.subject_compare_view({}, o)}
-              className="max-w-full flex-1 sm:max-w-xs"
-              wrap
-              items={[
-                { value: 'all', label: m.subject_compare_all({}, o) },
-                { value: 'shared', label: m.subject_compare_shared({}, o) },
-                { value: 'different', label: m.subject_compare_different({}, o) },
-                { value: 'single', label: m.subject_compare_single({}, o) },
-              ]}
-              value={view}
-              onValueChange={(next) => {
-                if (current()) void navigate({ left, right, ...(next === 'all' ? {} : { view: next }) }, true);
-              }}
-            />
+            <>
+              {viewChoice}
+              <Button
+                type="button"
+                className="ui-control-sm"
+                variant="outline"
+                onClick={() => void compare(right, left, 'control')}
+              >
+                <ArrowRightLeft aria-hidden />
+                {m.subject_compare_swap({}, o)}
+              </Button>
+            </>
           }
         />
       )}

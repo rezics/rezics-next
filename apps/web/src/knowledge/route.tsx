@@ -11,7 +11,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { getLocale } from '../paraglide/runtime.js';
 import { KnowledgeDocumentPage } from './page';
 import {
-  knowledgeExactHref,
+  knowledgeCitationHref,
   knowledgePublicDisclosure,
   readKnowledgeDocument,
   sameKnowledgeRequest,
@@ -290,11 +290,7 @@ export function KnowledgeDocumentCaller({
           return current() ? result : { state: 'unavailable', status: 409 };
         }}
         transfer={(document, onSourceLost) => {
-          const exactAddress = knowledgeExactHref(request.locale, document.documentId, document.revisionId, {
-            sha256: document.sourceSha256,
-            publicationId: document.publicationId,
-            ...(request.citation?.blockId !== undefined ? { blockId: request.citation.blockId } : {}),
-          });
+          const exactAddress = knowledgeCitationHref(request.locale, document, request.citation?.blockId);
           return (
             <KnowledgeTransferCaller
               key={`${document.documentId}:${document.revisionId}`}

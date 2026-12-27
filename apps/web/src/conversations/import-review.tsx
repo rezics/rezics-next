@@ -1,0 +1,303 @@
+import type { DocumentNode } from '@rezics/document';
+import type { Conversation, ConversationMessage, ConversationSelection } from '@rezics/document/conversation';
+import { FormActions, FormSection } from '@rezics/ui/form-layout';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { AlertTriangle, Download, Pencil } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { IdentifierDetail } from '../resource-identifier';
+import { m } from '../paraglide/messages.js';
+import { useAuthoringDeparture } from '../threads/authoring-departure';
+import type { Imported } from './archive.worker';
+import { branchIds } from './addresses';
+import { help, row } from './common';
+import { downloadConversation } from './download';
+import { archiveReader } from './import-read';
+import { SelectionForm } from './selection-form';
+import { Transcript } from './transcript';
+
+export function importDeparture() {
+  const title = m.conversation_import_discard();
+  const unsaved = m.conversation_import_lost();
+  return {
+    title,
+    unsaved,
+    pending: unsaved,
+    discardTitle: title,
+    discardUnsaved: unsaved,
+    discardAction: m.conversation_import_clear(),
+  };
+}
+
+export function ImportWarnings({ warnings, item }: { warnings: string[]; item?: Imported }) {
+  const notes = item?.warnings ?? [];
+  if (!warnings.length && !notes.length && !item?.media) return null;
+  return (
+    <div className="flex min-w-0 items-start gap-2 text-sm leading-relaxed">
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0">
+        {!!warnings.length && !notes.length && <p>{m.conversation_import_partial()}</p>}
+        {!!notes.length && <p>{m.conversation_import_incomplete()}</p>}
+        {!!item?.media && <p>{m.conversation_import_media({ count: String(item.media) })}</p>}
+        {!!(warnings.length + notes.length) && (
+          <NativeDisclosure label={m.conversation_import_details()}>
+            <ul lang="en" className="grid list-disc gap-1 ps-5">
+              {[...notes, ...warnings].map((message, i) => (
+                <li key={i}>{message}</li>
+              ))}
+            </ul>
+          </NativeDisclosure>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Props = {
+  item: Imported;
+  index: number | undefined;
+  warnings: string[];
+  back: () => void;
+  action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
+};
+
+function initialSelection({ conversation, currentId }: Imported, anonymous: boolean): ConversationSelection {
+  const { messages, title, edited } = conversation;
+  const ids = messages.map((turn) => turn.id);
+  const parents = messages.flatMap((turn) => (turn.parentId ? [turn.parentId] : []));
+  // A reply target is not a branch. Never infer an active sibling from array order.
+  const alternatives = messages.length - new Set(parents).size > 1;
+  return {
+    title,
+    edited: !!edited,
+    anonymous,
+    messageIds: currentId ? branchIds(messages, currentId) : alternatives ? [] : ids,
+  };
+}
+
+export function ImportReview({ item, index, warnings, back, action }: Props) {
+  const { conversation, currentId } = item;
+  const visitor = 'clear' in action;
+  const [initial] = useState(() => initialSelection(item, visitor));
+  const [selection, update] = useState(initial);
+  const [preview, show] = useState<Conversation>();
+  const [working, wait] = useState(false);
+  const [exportError, failExport] = useState(false);
+  const [error, report] = useState('');
+  const [reader] = useState(archiveReader);
+  const area = useRef<HTMLDivElement>(null);
+  const { requestDiscard, release } = useAuthoringDeparture(
+    selection !== initial,
+    false,
+    'selection',
+    back,
+    reader.stop,
+    undefined,
+    importDeparture(),
+  );
+  const warning = !!(item.warnings.length || item.media || warnings.length);
+
+  useEffect(() => reader.stop, [reader]);
+  useLayoutEffect(() => {
+    area.current?.focus({ preventScroll: true });
+    area.current?.scrollIntoView({ block: 'start' });
+  }, [preview, working]);
+
+  function download(copy: Conversation) {
+    try {
+      downloadConversation(copy);
+      failExport(false);
+    } catch {
+      failExport(true);
+    }
+  }
+  function prepare() {
+    failExport(false);
+    report('');
+    wait(true);
+    reader.read(
+      {
+        kind: 'preview',
+        conversation,
+        selection: {
+          ...selection,
+          edited: selection.edited || selection.title !== conversation.title,
+        },
+      },
+      (result) => {
+        reader.stop();
+        wait(false);
+        if (result.kind === 'preview') show(result.conversation);
+        else report(m.conversation_import_projection_error());
+      },
+    );
+  }
+
+  return (
+    <div
+      ref={area}
+      tabIndex={-1}
+      data-import-status
+      className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] outline-none"
+    >
+      {working ? (
+        <div className={row}>
+          <p role="status">{m.conversation_local_preview()}…</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              reader.stop();
+              wait(false);
+            }}
+          >
+            {m.action_cancel()}
+          </Button>
+        </div>
+      ) : preview ? (
+        <FormSection
+          title={m.conversation_local_preview()}
+          description={visitor ? m.conversation_visitor_leave() : m.conversation_import_handoff()}
+        >
+          <div className={row}>
+            <Button type="button" variant="outline" onClick={() => show(undefined)}>
+              {m.contribute_back()}
+            </Button>
+            <Button type="button" variant={visitor ? 'default' : 'outline'} onClick={() => download(preview)}>
+              <Download aria-hidden />
+              {m.conversation_export()}
+            </Button>
+            {visitor && (
+              <Button type="button" variant="ghost" onClick={action.clear}>
+                {m.conversation_import_clear()}
+              </Button>
+            )}
+            <span className={help}>
+              {[
+                selection.anonymous && m.conversation_anonymous(),
+                preview.excerpt && m.conversation_excerpt(),
+                preview.edited && m.conversation_edited(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+          {exportError && <p role="alert">{m.conversation_import_download_failed()}</p>}
+          <p className={help}>
+            {selection.anonymous
+              ? visitor
+                ? m.conversation_visitor_aliases()
+                : m.conversation_alias_help()
+              : m.conversation_import_identifiers()}
+          </p>
+          <Transcript conversation={preview} actions={(message) => <TurnDetails message={message} />} />
+          <FormActions>
+            {visitor ? (
+              action.resume
+            ) : (
+              <Button
+                type="button"
+                className="ui-control shrink"
+                onClick={() => {
+                  release();
+                  action.start(preview, warning);
+                }}
+              >
+                <Pencil aria-hidden />
+                {m.conversation_import_open()}
+              </Button>
+            )}
+          </FormActions>
+        </FormSection>
+      ) : (
+        <SelectionForm
+          conversation={conversation}
+          selection={selection}
+          update={(next) => {
+            report('');
+            update(next);
+          }}
+          heading={
+            <span className="min-w-0 flex-1 basis-48">
+              {index !== undefined && <span className="text-muted-foreground">#{index + 1} · </span>}
+              <bdi>{conversation.title}</bdi>
+            </span>
+          }
+          description={
+            <div className="grid gap-2">
+              <p>
+                {conversation.source && (
+                  <>
+                    <bdi>{conversation.source}</bdi> ·{' '}
+                  </>
+                )}
+                {!initial.messageIds.length ? m.conversation_import_branches() : m.conversation_import_selection_help()}
+              </p>
+              <ImportWarnings warnings={warnings} item={item} />
+            </div>
+          }
+          titleLabel={m.thread_title_label()}
+          previewTitle={m.conversation_local_preview()}
+          cancelLabel={index !== undefined ? m.conversation_all() : m.contribute_back()}
+          imported={{ currentId }}
+          disabled={false}
+          error={error}
+          prepare={prepare}
+          cancel={() => requestDiscard(back)}
+        />
+      )}
+    </div>
+  );
+}
+
+// Review link destinations as text. Resolving a Subject or following a link is
+// outside import, even when a title looks like an ordinary attachment.
+function TurnDetails({ message }: { message: ConversationMessage }) {
+  const [open, setOpen] = useState(false);
+  const urls = new Set<string>();
+  function collect(node: DocumentNode) {
+    for (const mark of node.marks ?? []) {
+      if (mark.type === 'link' && typeof mark.attrs?.href === 'string') urls.add(mark.attrs.href);
+    }
+    node.content?.forEach(collect);
+  }
+  if (open) {
+    collect(message.body.doc);
+    for (const link of [...(message.references ?? []), ...(message.attachments ?? [])]) urls.add(link.url);
+  }
+  const { id, participantId, parentId, replyTo, addressedTo, generation } = message;
+  return (
+    <NativeDisclosure label={m.conversation_import_metadata()} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      {open && (
+        <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <IdentifierDetail label={m.conversation_message()} value={id} />
+          <IdentifierDetail label={m.conversation_participant()} value={participantId} />
+          {parentId && <IdentifierDetail label={m.conversation_parent()} value={parentId} />}
+          {replyTo && <IdentifierDetail label={m.conversation_reply()} value={replyTo} />}
+          {addressedTo?.map((target) => (
+            <IdentifierDetail key={target} label="@" value={target} />
+          ))}
+          {generation?.modelSubjectId && (
+            <IdentifierDetail label={m.conversation_model()} value={generation.modelSubjectId} />
+          )}
+          {generation?.modelReleaseSubjectId && (
+            <IdentifierDetail label={m.conversation_release()} value={generation.modelReleaseSubjectId} />
+          )}
+          {generation?.applicationSubjectId && (
+            <IdentifierDetail label={m.conversation_app()} value={generation.applicationSubjectId} />
+          )}
+          {urls.size > 0 && (
+            <div className="grid min-w-0 gap-1 sm:col-span-2">
+              <dt className={help}>URL</dt>
+              {[...urls].map((url) => (
+                <dd key={url}>
+                  <bdi>{url}</bdi>
+                </dd>
+              ))}
+            </div>
+          )}
+        </dl>
+      )}
+    </NativeDisclosure>
+  );
+}

@@ -121,6 +121,7 @@ export default function StudioVisit({
     return (
       <BookStudioEntry
         booksCursor={search.cursor ?? null}
+        documentId={search.manuscript}
         chapter={search.chapter}
         outlineRevision={search.outlineRevision}
         append={search.append === '1'}
@@ -278,16 +279,7 @@ type AccountWorkspaceState =
       resumeIssue: string | null;
     };
 
-function StudioAccountVisit({
-  mode,
-  source,
-  accountId,
-  csrfToken,
-  locale,
-  cursor,
-  draftCursor,
-  resumePostId,
-}: {
+type StudioAccountProps = {
   mode: 'overview' | 'drafts' | 'create' | 'editor';
   source: HistoricalReaderSource | null;
   accountId: string | null | undefined;
@@ -296,14 +288,39 @@ function StudioAccountVisit({
   cursor: string | null;
   draftCursor: string | null;
   resumePostId: string | null;
-}) {
-  const router = useRouter();
+};
+
+function StudioAccountVisit(props: StudioAccountProps) {
+  // A cached document returns at the same URL, but pagehide closed its reader permanently.
+  const [restoration, setRestoration] = useState(0);
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) setRestoration((previous) => previous + 1);
+    };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
   const localWritingReader = useMemo(() => ownDraftBrowserWritingReader(() => window.localStorage), []);
   const visit = useOwnDraftVisit(ownDraftNativeReader, localWritingReader, ownDraftNativeCommandTransport, {
-    scope: 'studio-account-drafts',
+    scope: `studio-account-drafts:${restoration}`,
     source: 'content',
     address: '/studio',
   });
+  return <StudioAccountWorkspace key={visit.identity.callerEpoch} {...props} visit={visit} />;
+}
+
+function StudioAccountWorkspace({
+  visit,
+  mode,
+  source,
+  accountId,
+  csrfToken,
+  locale,
+  cursor,
+  draftCursor,
+  resumePostId,
+}: StudioAccountProps & { visit: ReturnType<typeof useOwnDraftVisit> }) {
+  const router = useRouter();
   const requestedCursor = draftCursor ?? cursor;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<AccountWorkspaceState | null>(null);
@@ -314,11 +331,10 @@ function StudioAccountVisit({
     }
     const controller = new AbortController();
     const origin = source.read();
-    const isCurrent = () => {
+    const sameSource = () => {
       const now = source.read();
       return (
         !controller.signal.aborted &&
-        visit.current() &&
         now.healthy &&
         now.sourceId === origin.sourceId &&
         now.generation === origin.generation &&
@@ -326,6 +342,7 @@ function StudioAccountVisit({
         now.subject === accountId
       );
     };
+    const isCurrent = () => sameSource() && visit.current();
     setLoaded({ state: 'loading', cursor: requestedCursor });
     void (async () => {
       const page = await visit.reader.list(
@@ -351,7 +368,7 @@ function StudioAccountVisit({
         return;
       }
       if (mode === 'overview' || mode === 'drafts') {
-        setLoaded({ state: 'listed', page, current: isCurrent });
+        setLoaded({ state: 'listed', page, current: sameSource });
         return;
       }
       const identity = { ...visit.identity, accountId, authnEpoch: page.viewer.authnEpoch };
@@ -589,6 +606,7 @@ function BookPublicationTools({
 function BookStudioVisit({
   booksCursor = null,
   chapter,
+  documentId,
   outlineRevision,
   owner: admission,
   source,
@@ -598,6 +616,7 @@ function BookStudioVisit({
 }: {
   booksCursor?: string | null;
   chapter?: string | undefined;
+  documentId?: string | undefined;
   outlineRevision?: string | undefined;
   owner: HostedOwnedBook;
   source: HistoricalReaderSource | null;
@@ -606,6 +625,7 @@ function BookStudioVisit({
   locale: Locale;
 }) {
   const chapterTask = chapter === 'new' || chapter === 'drafts' ? chapter : undefined;
+  const writingTask = Boolean(chapterTask || (documentId && !chapter));
   const [origin] = useState(() => source?.read());
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
@@ -667,8 +687,8 @@ function BookStudioVisit({
         }
         owner = fresh.value;
       }
-      // The private chapter list and blank chapter need the admitted owner, not the publishing workspace.
-      if (chapterTask) {
+      // Direct writing also works when the full outline is too large to load.
+      if (writingTask) {
         setOpened(owner);
         return;
       }
@@ -747,7 +767,7 @@ function BookStudioVisit({
       controller.abort();
       picker?.dispose();
     };
-  }, [admission, attempt, origin, source, accountId, csrfToken, locale, chapterTask]);
+  }, [admission, attempt, origin, source, accountId, csrfToken, locale, writingTask]);
 
   const error = result && !result.ok ? result.error : null;
   const retryable = error?.kind === 'stale' || error?.kind === 'unavailable';
@@ -781,7 +801,7 @@ function BookStudioVisit({
   const bookHref = localizeHref(hostedOwnerBookHref(opened.item, opened.viewer) + continuation, { locale });
   const returnBook = { catalogueId: opened.item.catalogueId, cursor: booksCursor };
   const manuscript = original && source && csrfToken ? { owner: opened, source, csrfToken, locale } : null;
-  if (chapter && !manuscript) {
+  if ((chapter || documentId) && !manuscript) {
     return (
       <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })}>
         <a className="studio-skip" href={bookHref}>
@@ -790,11 +810,31 @@ function BookStudioVisit({
       </StudioMessage>
     );
   }
-  if (manuscript && chapterTask) {
+  if (manuscript && writingTask) {
     return (
       <StudioCanvas manuscript="chapter">
-        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} />
+        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} documentId={documentId} />
       </StudioCanvas>
+    );
+  }
+  if (manuscript && documentId && chapter && error) {
+    return (
+      <StudioMessage message={error.message}>
+        <Link
+          className="studio-skip min-h-11"
+          to="/studio"
+          search={{
+            catalogueId: opened.item.catalogueId,
+            ownerAccount: opened.viewer.accountId,
+            ownerEpoch: String(opened.viewer.authnEpoch),
+            manuscript: documentId,
+            ...(booksCursor ? { cursor: booksCursor } : {}),
+          }}
+        >
+          {m.studio_release_edit_draft({}, { locale })}
+        </Link>
+        {recovery}
+      </StudioMessage>
     );
   }
   if (manuscript && chapter && outlineRevision && result?.ok) {
@@ -806,6 +846,7 @@ function BookStudioVisit({
           bookHref={bookHref}
           structure={input.profile.kind === 'book' ? input.profile.structure : null}
           occurrenceId={chapter}
+          expectedDocument={documentId}
           revision={outlineRevision}
           current={port.isCurrent}
         />

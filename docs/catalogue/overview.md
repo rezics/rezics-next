@@ -219,7 +219,8 @@ Global fallback, and private results cannot supply this export.
 
 Copy the entry’s title, Type, observed revision and absolute Subject ID link. For a Work or Edition
 reuse its own [disclosed bibliography](../../apps/web/src/features/catalogue/literary-reader/README.md#edition-citation-language).
-Keep recorded language tags, date precision, distinct credit roles and supplied order. A reader can
+Keep recorded language tags, date precision, distinct credit roles and supplied order. For a Recording,
+use only its own admitted artist credits and publication date. A reader can
 add one location, labelled as their own in the preview and copied text. Keep it out of the URL and
 existing machine exports. A page count or a fact’s reference cannot supply that location.
 
@@ -236,6 +237,58 @@ announce its omission and keep the complete identity, location and link. If thes
 the public origin is unavailable, withhold copy. Each activation makes one clipboard attempt.
 A refusal leaves the same text selectable for manual copying. No extra page reads, persistence,
 per-credit requests or work proportional to other entries are needed.
+
+### Assemble a bibliography in Cite
+
+The record action links to [Cite](../products/knowledge/cite.md) with one public Subject ID.
+The [route](../../apps/web/src/routes/cite.tsx) also accepts an empty visit. The shared picker
+uses the existing title suggestions, exact ISBN lookup or a locally parsed entry address.
+Only an exact [anonymous Global reading](../../apps/web/src/features/catalogue/cite/query.ts)
+supplies exportable source data. Do not follow a redirect to a replacement automatically. Confirm the
+observed ISBN on a selected ISBN match. The same selection and formatter serve the entry action
+and the tool. Evidence counts use the displayed facts and their presentable references. They
+do not verify the statements. Keep absent details out of the citation.
+
+One visit has at most 12 ordered citations. A reader may use one record at different locations.
+Opening, undoing removal and preparing output each require at most 12 fresh overview reads,
+one per distinct ID, with at most two in flight. Each follows normal descriptor admission,
+skips editing advice and returns at most 32 KiB of projected data. No related-item fan-out.
+The first extra citation requires another list. Both formats use the same checked preview,
+which expires after two minutes. A changed revision or disclosure, including a change to fields
+used only in CSL-JSON, requires review. Withhold both outputs on a missing record. Retain the
+ID and reader’s location for repair.
+
+The [local project](../../apps/web/src/features/catalogue/cite/project.ts) stores order, IDs,
+observed revisions, pending review flags, locations and numbering in an explicitly downloaded
+file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
+one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
+of browser storage, query strings and session handoffs. A new reader starts a separate visit.
+
+#### Citation manager exchange
+
+[CSL-JSON](../../apps/web/src/features/catalogue/cite/format.ts) follows the
+[CSL 1.0.2 item schema](https://github.com/citation-style-language/schema/blob/v1.0.2/schemas/input/csl-data.json)
+and [item types](https://docs.citationstyles.org/en/stable/specification.html#appendix-iii-types).
+The downloaded array contains one item per checked Subject ID in first-citation order. Repeating a
+source at a second location adds a line to plain text and no item to CSL-JSON. Reordering changes
+first appearance while preserving IDs. Keep reader locations and numbering out of item data.
+[Pinpoint references belong to individual cites](https://citeproc-js.readthedocs.io/en/latest/csl-json/markup.html#introduction).
+
+- Use the [existing Work and Edition projection](../../apps/web/src/features/catalogue/literary-reader/edition-citation.ts)
+  for `book`. Carry its credit roles, publication facts, edition language evidence and exact page count
+  where available. Never fill a gap from a related Work or a different Edition.
+- Map a MusicRecording to `song` and its admitted `schema:byArtist` credits to
+  [performer](https://docs.citationstyles.org/en/stable/specification.html#name-variables).
+  Keep each credited name whole in `literal`. Use the same public date selection for text and
+  `issued.date-parts`, preserving year, month or day precision. Omit unsupported dates and unknown credits.
+- Other Subjects supply a `webpage` item for the catalogue entry. All items carry the public ID link
+  and the observed revision and type in `custom.rezics`. Importers may discard custom fields.
+
+The [source projection](../../apps/web/src/features/catalogue/cite/source.ts) shares the existing
+32 KiB per-record limit across both representations. If structured fields would exceed it, keep
+the fitting plain text and identify the blocking citation in the CSL-JSON panel. Never trim a credit
+list or skip a source to manufacture a file. Switching format, copying and downloading need no reads.
+Grouping and serialization take work proportional to the checked rows and exported bytes.
 
 ## Details and editions
 

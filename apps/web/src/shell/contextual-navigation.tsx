@@ -13,6 +13,8 @@ import {
 import { createPortal } from 'react-dom';
 import { useLocation, useMatch, useRouterState } from '@tanstack/react-router';
 import { dismissMenuForNavigation, type NavigationMenuOpener } from '@rezics/ui/menu';
+import { getLocale } from '../paraglide/runtime.js';
+import { productForPath, productName, type ProductId } from './product-navigation';
 
 type Owner = {
   identity: object;
@@ -21,6 +23,7 @@ type Owner = {
   workspace: boolean;
 };
 type ContextNavigation = {
+  product: ProductId | undefined;
   scope: object;
   active: object | null;
   workspace: boolean;
@@ -34,6 +37,14 @@ const ContextNavigation = createContext<ContextNavigation | null>(null);
 /** Shell-owned placement, scoped to the current path without remounting the route's editor. */
 export function ShellContextNavigationProvider({ children }: { children: ReactNode }) {
   const routeKey = useLocation({ select: (location) => location.pathname });
+  // The address may advance while the previous page still owns the screen.
+  const product = useRouterState({
+    select: (state) => {
+      const match = state.matches.at(-1);
+      const pathname = match && match.routeId !== '__root__' ? match.pathname : state.location.pathname;
+      return productForPath({ locale: getLocale(), pathname });
+    },
+  });
   const scope = useMemo(() => ({}), [routeKey]);
   const phone = useRef<NavigationMenuOpener | null>(null);
   const [owners, setOwners] = useState<readonly Owner[]>([]);
@@ -57,6 +68,7 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
   const value = useMemo(
     () => ({
       scope,
+      product,
       active: active?.identity ?? null,
       workspace: active?.workspace ?? false,
       phone,
@@ -64,9 +76,13 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
       register,
       attach,
     }),
-    [scope, active, target, register, attach],
+    [scope, product, active, target, register, attach],
   );
   return <ContextNavigation value={value}>{children}</ContextNavigation>;
+}
+
+export function useShellProduct() {
+  return useContext(ContextNavigation)?.product;
 }
 
 export function useShellPhoneNavigation() {
@@ -215,7 +231,7 @@ function HostedContextNavigation({
   const depth = useRouterState({ select: (state) => state.matches.findIndex((match) => match.routeId === routeId) });
   const [identity] = useState(() => ({}));
   const { register, scope } = context;
-  const ownsRail = workspace && !documentOutlet;
+  const ownsRail = (workspace || !!context.product) && !documentOutlet;
   useLayoutEffect(() => {
     return register({ identity, scope, depth, workspace: ownsRail });
   }, [register, identity, scope, depth, ownsRail]);
@@ -226,7 +242,7 @@ function HostedContextNavigation({
     documentOutlet ? (
       children
     ) : (
-      <ContextNavigationRegion label={label} workspace={workspace}>
+      <ContextNavigationRegion label={label} workspace={ownsRail}>
         {children}
       </ContextNavigationRegion>
     ),
@@ -242,13 +258,18 @@ function ContextNavigationRegion({
 }: ShellContextNavigationProps & { standalone?: boolean }) {
   const headingId = useId();
   const Region = standalone ? 'nav' : 'section';
+  const product = useShellProduct();
+  const inHeader = product && label === productName(product, getLocale());
   return (
     <Region
       aria-labelledby={headingId}
       data-shell-context-navigation
       className={workspace ? 'min-w-0 py-2' : 'mt-3 min-w-0 border-t border-sidebar-border pt-3'}
     >
-      <h2 id={headingId} className="mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground">
+      <h2
+        id={headingId}
+        className={`mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground ${inHeader ? 'md:sr-only' : ''}`}
+      >
         {label}
       </h2>
       <div className="min-w-0">{children}</div>

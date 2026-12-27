@@ -7,11 +7,9 @@ import {
   isAdminRequest,
   isInteractiveAuthenticationMethods,
   type AdminAccount,
-  type AdminProduct,
   type AuthSessionPort,
   type PlatformAdmin,
 } from '@rezics/auth-contract';
-import { VAULT_GATE_ACTION } from '@rezics/access';
 import {
   authoritativeTimeValue,
   IdempotencyConflictError,
@@ -26,7 +24,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { accessClock } from './access-clock.ts';
 import { AuthBindingDeniedError } from './auth-bindings.ts';
 import { accessCheck } from './check.ts';
-import { DEVICE_AUTHORIZATION_GATE_ACTION } from './gates/catalogue.ts';
+import { PLATFORM_PRODUCT_GATES as gates } from './action-declarations.ts';
 import { PLATFORM_RESOURCE } from './governance-reach.ts';
 import { GrantDeniedError, type createGrantCommands } from './grant-commands.ts';
 import { HANDLE_LOOKUP_PATTERN } from './handle-policy.ts';
@@ -42,12 +40,6 @@ import partitionRead from './gates/opening-partition-read.sql';
 import accountRead from './platform-admin-account.sql';
 import grantRead from './platform-admin-grant.sql';
 
-const gates: Record<AdminProduct, string> = {
-  vault: VAULT_GATE_ACTION,
-  device_authorization: DEVICE_AUTHORIZATION_GATE_ACTION,
-  account_authenticator: `gate:${ACCOUNT_AUTHENTICATOR_GATE}`,
-};
-
 async function requireHome(client: AccessClient, route: number) {
   const home = partitionOf(route);
   const row = await partitionRead.run(client, { partition_no: home });
@@ -55,7 +47,7 @@ async function requireHome(client: AccessClient, route: number) {
   if (row.writeState !== 'active') throw new CommandUnavailableError(row.writeState, home);
 }
 
-/** One optional handle claim and one exact subject, followed by three direct Global temporal keys. */
+/** One optional handle claim and one exact subject, followed by five direct Global temporal keys. */
 async function reviewAccount(client: AccessClient, time: AuthoritativeTime, identity: string) {
   let accountId = identity;
   let handle: string | undefined;
@@ -93,6 +85,8 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
     vault: await grant(gates.vault),
     device_authorization: await grant(gates.device_authorization),
     account_authenticator: await grant(gates.account_authenticator),
+    realm_discussion_classification: await grant(gates.realm_discussion_classification),
+    realm_book_labels: await grant(gates.realm_book_labels),
   };
   const visible: AdminAccount = {
     accountId,
@@ -105,6 +99,8 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
       vault: !!grants.vault,
       device_authorization: !!grants.device_authorization,
       account_authenticator: !!grants.account_authenticator,
+      realm_discussion_classification: !!grants.realm_discussion_classification,
+      realm_book_labels: !!grants.realm_book_labels,
     },
     revision: createHash('sha256')
       .update(JSON.stringify([accountId, account, governor, grants]))

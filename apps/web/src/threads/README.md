@@ -8,6 +8,7 @@ cannot supply write permission.
 | Task | Guide | Implementation |
 | --- | --- | --- |
 | Publish a review, choose a Board or write a reply | [Authoring and community rules](authoring.md) | [New thread](new-thread-composition.tsx), [composer](composer.tsx) |
+| Revise the Subjects on a published discussion | [Opening links](authoring.md#linked-subjects-on-a-published-opening) | [Editor](opening-links.tsx), [admission and order](opening-references.ts) |
 | Leave safely, recover local text or inspect a file | [Unsent writing](writing-recovery.md) | [Departure](authoring-departure.tsx), [draft](local-writing-draft.ts), [inspection](writing-inspection.ts) |
 | Open a discussion, search replies and return to its listing | [Publication and branches](navigation.md) | [Board return](board-thread-return/README.md), [publication return](publication-return.ts) |
 | Read a Post, inspect sections or compare published versions | [Post reading](reading.md) | [Post inspection](post-inspection.tsx), [references](post-reference-list.ts) |

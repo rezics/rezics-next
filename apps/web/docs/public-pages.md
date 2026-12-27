@@ -13,47 +13,106 @@ Use the [Web cost units](../README.md#cost) for outbound requests and size limit
 
 ## Product addresses
 
-Link straight to `/knowledge`, `/studio/conversations` or [any published Zone](../../../docs/zones.md#routes-and-native-declarations)
-on the main site. The usual locale redirect skips Home. A [Path](../../../docs/paths.md) can give a Zone a public name.
+Every product has an ordinary route on Main. Open `/knowledge`, `/studio/conversations` or a
+[published Zone](../../../docs/zones.md#routes-and-native-declarations) directly with an optional locale.
+A [Path](../../../docs/paths.md) can supply a public name for a Zone.
 
-For a dedicated first-party address, set the optional Web Worker text binding `PRODUCT_ENTRIES` to a JSON array.
-For example, these two addresses open Notes and an authored Zone home.
+For a dedicated first-party address the optional Web Worker text binding `PRODUCT_ENTRIES` contains a JSON
+array. This example runs Notes in place and gives an authored Zone a redirect-only entrance.
 
 ```json
 [
-  { "origin": "https://notes.example.test", "product": "notes" },
-  { "origin": "https://club.example.test", "zoneId": "0193ca00-0000-7000-8000-000000000029" }
+  { "origin": "https://notes.example.test", "mode": "site", "product": "notes" },
+  { "origin": "https://club.example.test", "mode": "redirect", "zoneId": "0193ca00-0000-7000-8000-000000000029" }
 ]
 ```
 
-Use one exact HTTPS origin per entry, with a lowercase DNS name and no trailing slash, wildcard, credentials,
-path or query. Give it either a native lowercase Zone UUID or a key from the [product routes](../src/product-entry.server.ts).
-The keys are `notes`, `studio`, `conversations`, `library`, `discussions`, `search`, `catalogue`, `realms` and `zones`.
-The list accepts up to 32 entries and 8,192 characters. A duplicate, invalid entry or collision with the
-Website, Auth, native sign-in or Kernel origins disables the list. Omit the binding to disable all aliases.
+Use an exact lowercase HTTPS DNS origin on the standard port without a trailing slash, wildcard, credentials,
+path, query or fragment. Give it either a lowercase native Zone UUID or one of the
+[configured keys](../src/product-entry-config.ts). A Zone uses the same `zoneId` configuration in either
+mode, regardless of its name, theme or directory shortcuts.
 
-Only GET and HEAD at `/` or an exact locale root such as `/ja` or `/ja/` select an entry. A private, uncached 302
-opens the fixed route on the configured HTTPS `PUBLIC_ORIGIN`. The request query and fragment stay behind.
-A bare address lets the main site apply its own language cookie. An explicit locale goes straight to that
-language. For example, `conversations` at `/ja` opens `/ja/studio/conversations`. The destination checks
-[sign-in and return](auth.md#session-and-credential-boundaries), disclosure and platform gates as usual.
-Canonical links, deep links, other origins and other requests keep their existing routing.
+| Key                                | Entry path                                 |
+| ---------------------------------- | ------------------------------------------ |
+| `notes`                            | `/knowledge`                               |
+| `research`                         | `/knowledge/research`                      |
+| `studio`                           | `/studio`                                  |
+| `dialogue`                         | `/studio/conversations`                    |
+| `worlds`                           | `/atlases`                                 |
+| `lists`                            | `/collections`                             |
+| `compare`                          | `/catalogue/compare`                       |
+| `cite`                             | `/cite`                                    |
+| `rank`                             | `/rank`                                    |
+| `library`, `discussions`, `search` | `/library`, `/discussions`, `/search`      |
+| `catalogue`, `realms`, `zones`     | `/discover`, `/realms/directory`, `/zones` |
 
-A named entry costs zero K/D/R/A before the destination. An explicit Zone ID costs two IP rate-limit calls
-and at most one [anonymous metadata read](../src/zones/public-zone-read.ts) with a three-second deadline.
-Only the exact public Zone with Home in navigation can supply a redirect. A missing confirmation returns
-an uncached 404 with no location. A missing Kernel binding returns 503. [Entry coverage](../tests/product-entry.test.ts)
-checks withdrawal between requests and refusal before the read.
+The parser accepts up to 32 entries and 8,192 characters. Hosted preparation also limits this binding
+to 5,000 UTF-8 bytes. A duplicate, malformed record or
+collision with Main, Auth, native sign-in or Kernel disables the list. Omit the binding to remove all entries.
+Neither the request host nor this binding registers a login origin. Each `site` needs separate approval and
+exact membership in the Website's `SITE_ORIGINS` and Account registration, at most 16 origins including
+Main. Keep redirect-only addresses out of both lists. See [sign-in and return](auth.md#session-and-credential-boundaries)
+and [hosted preparation](../../../tools/release/README.md#dedicated-product-hosts).
+
+### On a visit
+
+GET and HEAD at `/` or an exact locale root such as `/ja` or `/ja/` issue a private, uncached 302 to the
+configured path. A bare address uses the destination site's ordinary language negotiation. An explicit
+locale stays in the path. Both modes discard the root's query and fragment so a bare address always opens
+the start, even for a workspace with a strict query schema. Mode `site` stays on that origin. Use its ordinary
+deep link to keep workspace parameters. Mode `redirect` (also the default) goes to the pinned HTTPS `PUBLIC_ORIGIN`.
+All other requests on redirect-only addresses end before application, cache or asset dispatch.
+
+A site serves its own ordinary deep links, the shared application bundle, [browser installation](installation.md),
+session and media endpoints, search suggestions and server functions under their existing checks. Dialogue
+includes public conversation reads. Research includes public document reads. Private notebooks stay in Notes.
+A Zone site admits only that ID's pages under `/zones/<id>`. The destination still checks route visibility and
+operation gates. Browser links to Home or another product open Main. The Worker and router use the same
+[public address checks](../src/product-entry-navigation.ts) to rebuild exits. Keep links under 32,768
+characters. Search text, comparison sides and view, a selected Cite source, publication and passage IDs,
+List occurrences, Zone visits, Atlas views and catalogue facts retain their native bounds. A Reader link
+keeps its release, chapter occurrence and exact body. A new note can receive the Reader’s canonical
+chapter address. Notebook navigation can request the directory or chooser without naming a private
+notebook. A return to a configured Zone must match its ID and language. The destination checks
+current access again.
+Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.
+An invalid publication pin ends the redirect instead of opening the latest revision.
+
+Browsers omit fragments from HTTP requests. Use a router link or resolve a local native anchor with
+`productAnchor` before leaving the page to preserve a recognized Wiki section, message or quotation.
+Keep the absolute exit as a native link so modified clicks and the browser's unsaved work prompt still
+apply. A Worker redirect supplies an explicit empty fragment unless the address itself identifies the
+target, such as a specific List member. This prevents the browser carrying over an unrelated fragment.
+
+The router hydrates only the approved site for the current document. Canonical URLs, language alternates and share
+metadata continue to use Main. Page cache keys and validators include the complete request URL, including
+origin. A workspace on one origin cannot supply a cached document for a sibling.
+
+A named start costs zero K/D/R/A before the destination. Each direct Zone entrance and document visit
+uses two IP rate-limit calls and at most one [anonymous Home metadata read](../src/zones/public-zone-read.ts)
+with a three-second deadline before any page cache lookup. The same IP admission covers that request's
+ordinary document read. An unavailable or undisclosed Home returns an uncached 404 without a location.
+Missing Kernel configuration returns 503. Shared asset and service requests never probe Zone metadata.
+
+### Hosted boundary
+
+On a prepared release, `RELEASE_DIGEST` identifies hosted execution independently of the entry list.
+Run Web before static assets for every path. Only the exact pinned Main origin receives general routing.
+Unknown or withdrawn addresses receive an empty private 404, including after the last binding is removed.
+Keep this dispatch order on withdrawal and fallback. The configured asset binding serves generated files
+and brand images with their original validators and cache headers. Each static hit costs one Worker invocation
+and one binding fetch. Main retains its SDK and normal handling of missing files. Only Studio and Main serve
+the Studio offline shell. Unconfigured development and local preview retain their existing handling.
+
+[Boundary fixtures](../tests/product-entry.test.ts) cover neighboring sites, withdrawal, query handling,
+Zone visibility, credentials, assets and service paths. Activation also needs separately approved, dedicated
+HTTPS routing for every path of each exact host, including requests with queries, and a compatible fallback.
+Verify that a retired address remains closed until its upstream route is safely retired. Web can only decide
+requests that reach it.
 
 [Worker configuration](../cloudflare.config.ts) also passes through the optional [Zone home settings](../../../docs/zones.md#public-directory)
-and `GUEST_SIDEBAR_ZONE_IDS`. Omit unused Zone IDs entirely. A blank value counts as an explicit selection.
-
-The [hosted release](../../../tools/release/README.md#optional-zone-homes) accepts the five optional Zone
-settings on the main site and rejects `PRODUCT_ENTRIES`. Dedicated addresses still need verified ownership
-and HTTPS ingress that sends only GET and HEAD at the exact roots above to Web, including requests with
-queries. Verify that other methods and paths cannot reach the site and that withdrawing a route stops
-access through that address. Never route an entire second host to Web or add it to `SITE_ORIGINS` or
-Account registration.
+and `GUEST_SIDEBAR_ZONE_IDS`. The [hosted Zone settings](../../../tools/release/README.md#optional-zone-homes)
+are independent of address activation. Omit unused Zone IDs entirely. A blank value counts as an explicit selection.
 
 ## Signed-in routes
 

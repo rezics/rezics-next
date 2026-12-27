@@ -34,6 +34,8 @@ import './platform-admin.css';
 
 type Session = Extract<AdminResult, { operation: 'session' }>;
 type Activity = Extract<AdminResult, { operation: 'audit' }>;
+type ProductChange = Extract<AdminChange, { product: AdminProduct }>;
+type Receipt = { transactionId: string; productChange?: ProductChange };
 type Failure = 'verify' | 'denied' | 'unavailable' | 'stale' | 'unknown';
 type View = Session | Failure | 'loading';
 
@@ -207,7 +209,7 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
   const [account, setAccount] = useState<AdminAccount | null>(null);
   const [review, setReview] = useState<AdminChange | null>(null);
   const [status, setStatus] = useState<'missing' | 'stale' | 'invalid' | null>(null);
-  const [receipt, setReceipt] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -266,7 +268,10 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
       setActivity(result);
       setTarget(input.targetId);
     } else if (result.operation === 'changed') {
-      setReceipt(result.transactionId);
+      setReceipt({
+        transactionId: result.transactionId,
+        ...('product' in input && { productChange: { product: input.product, operation: input.operation } }),
+      });
       setAccount(null);
       setReview(null);
       setActivity(null);
@@ -289,7 +294,15 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
     vault: 'Vault',
     account_authenticator: m.auth_factor_heading(),
     device_authorization: m.auth_admin_device(),
+    realm_discussion_classification: m.auth_admin_realm_discussion_classification(),
+    realm_book_labels: m.auth_admin_realm_book_labels(),
   };
+  const productScope: Partial<Record<AdminProduct, string>> = {
+    realm_discussion_classification: m.auth_admin_realm_discussion_scope(),
+    realm_book_labels: m.auth_admin_realm_book_labels_scope(),
+  };
+  const productAction = ({ product, operation }: ProductChange) =>
+    (operation === 'grant' ? m.auth_admin_grant : m.auth_admin_revoke)({ product: productNames[product] });
   const states = {
     active: m.auth_admin_active(),
     suspended: m.auth_admin_suspended(),
@@ -304,9 +317,7 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
   const selected =
     review &&
     ('product' in review
-      ? (review.operation === 'grant' ? m.auth_admin_grant : m.auth_admin_revoke)({
-          product: productNames[review.product],
-        })
+      ? productAction(review)
       : review.operation === 'suspend'
         ? m.auth_admin_suspend()
         : m.auth_admin_reinstate());
@@ -374,10 +385,18 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
               )}
             </ErrorAlert>
           )}
-          {receipt && (
+          {receipt && !review && (
             <AuthNotice role="status">
-              <p>{m.auth_admin_saved()}</p>
-              <AuthIdentifier value={receipt} label={m.auth_admin_saved()} />
+              {receipt.productChange && (
+                <p className="font-medium">
+                  {productNames[receipt.productChange.product]} ·{' '}
+                  {receipt.productChange.operation === 'grant' ? m.auth_admin_log_grant() : m.auth_admin_log_revoke()}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-2">
+                <span>{m.auth_admin_saved()}</span>
+                <AuthIdentifier value={receipt.transactionId} label={m.auth_admin_saved()} />
+              </div>
             </AuthNotice>
           )}
           {pending && <p role="status">{m.auth_inventory_loading()}</p>}
@@ -419,13 +438,18 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
                     }}
                   >
                     <h2 id="admin-change">{selected}</h2>
-                    <p>
-                      {'product' in review
-                        ? m.auth_admin_direct()
-                        : review.operation === 'suspend'
-                          ? m.auth_admin_suspend_notice()
-                          : m.auth_admin_reinstate_notice()}
-                    </p>
+                    {'product' in review ? (
+                      <>
+                        <p>{review.operation === 'grant' ? m.auth_admin_direct() : m.auth_admin_remove_direct()}</p>
+                        {productScope[review.product] && (
+                          <p className="text-sm text-muted-foreground">{productScope[review.product]}</p>
+                        )}
+                      </>
+                    ) : (
+                      <p>
+                        {review.operation === 'suspend' ? m.auth_admin_suspend_notice() : m.auth_admin_reinstate_notice()}
+                      </p>
+                    )}
                     {'reason' in review && (
                       <Field>
                         <FieldLabel htmlFor="admin-reason">{m.auth_admin_reason()}</FieldLabel>
@@ -491,12 +515,13 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
                     <ul className="platform-admin-rows">
                       {(Object.keys(productNames) as AdminProduct[]).map((product) => {
                         const granted = account.grants[product];
+                        const change: ProductChange = { operation: granted ? 'revoke' : 'grant', product };
                         const available = granted
                           ? product !== 'account_authenticator'
                           : account.kind === 'actor' && account.state === 'active' && !account.fenced;
                         return (
                           <li key={product}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                               <div>
                                 <p className="font-medium">{productNames[product]}</p>
                                 <p className="text-sm text-muted-foreground">
@@ -509,11 +534,10 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
                                   size="sm"
                                   disabled={pending}
                                   id={'admin-' + product}
-                                  onClick={() => setReview({ operation: granted ? 'revoke' : 'grant', product })}
+                                  aria-label={productAction(change)}
+                                  onClick={() => setReview(change)}
                                 >
-                                  {(granted ? m.auth_admin_revoke : m.auth_admin_grant)({
-                                    product: productNames[product],
-                                  })}
+                                  {granted ? m.auth_admin_remove() : m.auth_admin_allow()}
                                 </Button>
                               )}
                             </div>

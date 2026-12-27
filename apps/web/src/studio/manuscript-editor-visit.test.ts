@@ -450,7 +450,12 @@ test('withdrawal can recover the public title and release without changing the p
   await visit.confirm(first);
   expect(visit.snapshot()).toMatchObject({
     phase: 'review',
-    review: { action: 'withdraw', base: pendingOpening, published: { title: publishedOpening.title }, releaseId: id(31) },
+    review: {
+      action: 'withdraw',
+      base: pendingOpening,
+      published: { title: publishedOpening.title },
+      releaseId: id(31),
+    },
   });
   expect(unexpected).toEqual([]);
 });
@@ -562,27 +567,39 @@ test('a recovered opening receipt acknowledges that decision even when another e
   expect(unexpected).toEqual([]);
 });
 
-test('a stale save retains the working text and cannot be replayed or pinned', async () => {
-  let revisions = 0;
+test('a stale save can only use a reviewed baseline, and the next edit can still conflict', async () => {
+  const edits: Parameters<ManuscriptNative['reviseDocument']>[0][] = [];
   const { visit, unexpected } = setup(placed, {
-    reviseDocument: async () => {
-      revisions++;
+    readDocument: async () => ok(edits.length ? updated : chapter),
+    reviseDocument: async (input) => {
+      edits.push(input);
       return { ok: false, error: { kind: 'stale', message: 'Head changed' } };
     },
   });
   await visit.open();
-  visit.edit({ body: updated.body });
+  const body = fromPlainText('The boat was gone.', 'blocks');
+  visit.edit({ body });
   await visit.save();
   await visit.retry();
   await visit.save();
   await visit.review('Chapter one');
-  expect(revisions).toBe(1);
-  expect(visit.snapshot()).toMatchObject({
-    working: { body: updated.body },
-    dirty: true,
-    error: { kind: 'stale' },
-    review: null,
-  });
+  expect(edits).toHaveLength(1);
+  expect(visit.snapshot()).toMatchObject({ working: { body }, dirty: true, error: { kind: 'stale' }, review: null });
+
+  const signal = new AbortController().signal;
+  const obsolete = await visit.compareLatest(visit.snapshot(), signal);
+  expect(obsolete?.latest).toEqual(updated);
+  visit.edit({ title: 'Second watch' });
+  obsolete?.keepWorking();
+  expect(visit.canSave()).toBe(false);
+  const comparison = await visit.compareLatest(visit.snapshot(), signal);
+  comparison?.keepWorking();
+  expect(edits).toHaveLength(1);
+  expect(visit.snapshot()).toMatchObject({ working: { body, title: 'Second watch' }, dirty: true, saved: updated });
+  await visit.save();
+  expect(edits).toHaveLength(2);
+  expect(edits[1]).toMatchObject({ expectedRevisionId: updated.revisionId, body: { body, title: 'Second watch' } });
+  expect(visit.snapshot()).toMatchObject({ error: { kind: 'stale' }, dirty: true });
   expect(unexpected).toEqual([]);
 });
 

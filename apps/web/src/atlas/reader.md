@@ -8,10 +8,20 @@ The last 64 visits retain date, branch, layers, marker search, selection, visite
 Returning to a different drawing requests its exact Post again. When the same portal remains available,
 Back returns focus to that portal. A new gesture during the read takes precedence.
 
+The [Worlds directory](gallery.md) offers a release preview without a playthrough. Opening the
+selected place there uses the same dated scene as a shared link. A [Studio preview](studio.md)
+starts at the chosen date with later events withheld. Neither preview can copy a share link.
+
 Use **Find a place** on the active drawing. For example, a search for a platform name can find the
 station that leads to it, even if several stations share a name. The arrow identifies the destination
 when its name is visible. **Locate** brings the selection into view. **Source post** opens the exact
-Post revision in another tab so the atlas stays open.
+Post revision on Main in another tab so the atlas stays open. A selected ordinary marker
+opens at its original position in that drawing. The link uses the original map occurrence
+and marker order even when the atlas hides earlier markers. A marker behind a spoiler layer,
+chapter or choice, including a condition on an ancestor sheet or the selected event, stays
+out of the Post link. The Post uses its own layers and can show places outside the atlas's
+date or branch. An edit to the Post leaves the cited revision pinned. Close the Post tab to
+resume the atlas with its date, branch and selection intact.
 
 Open **Timeline** to use the calendar slider or enter an integer date. Each sheet and marker binding has its own inclusive
 display interval and optional branch. Every ancestor must also be present on that branch and date.
@@ -45,8 +55,11 @@ Set the date and branch before selecting a marker. Changing either clears the se
 Choose **Share this view** below the drawing to review the version, audience, place and date before copying.
 The preview starts without your reveals, chapter or choices. A hidden place keeps its name closed, but the
 address contains the branch and place identifiers. Use neutral keys. Readers still need access to the
-original Post. **Open this view** uses your own browser session in another tab. **Copy version link** in
-the header opens the version at its default starting point.
+original Post. **Open this view** opens the same destination as **Copy link** in another tab.
+Public scenes use Main even when shared from a dedicated Worlds site. If the clipboard is
+unavailable, select the address in the recovery field. **Copy version link** in the header
+opens the version at its default starting point. A Realm link still needs an admitted viewer.
+The recipient's browser keeps its own account and journal for the destination site.
 
 A pinned sheet link with a date opens with events up to and including that date. The same
 limit applies to **Events here**, search, reveal prompts, previous and next. Earlier dates and portals

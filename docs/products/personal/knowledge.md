@@ -1,13 +1,141 @@
 ---
-title: "Knowledge workspaces"
-description: "Develop private notes around shared subjects and publish a single analysis."
+title: "Notes"
+description: "Try a quick note, keep a text file or save a private memo and develop it in a notebook."
 ---
 
-Start on a character's page. Create a notebook and keep separate documents for scene
-notes, inspiration and an analysis of the character's choices. The first release targets
-this private writing and selective publishing journey. Live team editing is a later goal.
+Open **Notes** at `/knowledge` and start writing. A note needs no title.
+
+## Try Notes before signing in
+
+Your writing stays on the open page. Before leaving, reloading or signing in,
+choose **Keep a copy**. Review the plain text, choose **Download .txt** and
+check that the file arrived. It keeps line breaks and typed URLs. Formatting
+and link destinations stay out of the file. Reveal spoilers to include them.
+
+If the file does not arrive, choose **Copy** and paste the text somewhere safe.
+If clipboard access is blocked, choose **Select all text** and copy it manually.
+Choose **I have my copy** once you have checked it. You can keep editing.
+Make a fresh copy after any changes.
+
+To save in an account, sign in or create an account. Open **Import & export**,
+choose **Import files** and select the downloaded file. Review and select the
+note before saving it. You can also paste the text into a new memo and choose
+**Save**. Signing in alone clears the page without transferring your note.
+
+## Save a private memo
+
+When signed in, write a thought and choose **Save** or press
+**Ctrl + Enter** (**⌘ + Enter** on Mac). Only you can
+read it, even after you link it to a book or character. Save before refreshing
+the page or changing accounts. Unsaved writing stays in the open editor.
+
+## Find a thought again
+
+Choose **Pin** for work in progress, or open **Tags** and press Enter after
+each label. Save your changes. You can use up to 12 tags on a memo. Changing
+tags or pins leaves the text history and capture time intact.
+
+- Open **Pinned** for just those memos. Choose **Newest first** to switch to
+  the oldest captures. Use **Filters** for an exact tag or a range of local
+  capture dates, including both dates. **Clear filters** returns to recent memos.
+- Use **Search my memos** for words anywhere in the latest saved text.
+  Uppercase and lowercase match. Search works in groups. A group can have
+  no matches even when more memos remain. Continue until **End of search**.
+- Choose a memo by its opening words and local capture time. On a phone use
+  **Back to list** to return to your place. After a short visit to a notebook
+  in this tab, **Reopen last memo** reads the current saved version. A reload
+  or a change of session clears this shortcut.
+
+Open a saved memo and choose **Link a subject**. Search by name or paste a
+catalogue link. Check the selected Subject before confirming. If a linked
+Subject becomes unavailable, you can still edit the memo or remove the link.
+Changing a link leaves your Library alone.
+
+## Recover your writing
+
+Open **Saved revisions** to read earlier text. With a clean editor, choose
+**Edit this version’s text** to bring it into the editor. Review and save to
+create a new revision. Today's tags, pin and Subject links stay in place.
+
+If another device saved first, compare its version with your draft. Choose
+**Keep my draft** to continue editing or **Use saved version** to discard your
+changes. If the original disappears while you edit, **Keep as a new draft**
+lets you review the text, tags and pin before saving a separate memo.
+When a save has no response, retry the same action on this page.
+When saving succeeded but the memo could not reopen, retry the read. Later
+typing still needs its own save.
+
+Confirm **Move to trash** to remove a memo from the active list. Use
+**Restore** right away or open **Trash** within 30 days. The restored memo
+returns to its original capture date.
+
+## Move selected writing
+
+Save any current edits before opening **Import & export**. For a download,
+select up to ten memos. Choose **JSON** to keep them separate with
+formatting, dates, IDs, tags and pins. Subject links and previous revisions
+stay out of the file. Protect the download, including any URLs you typed.
+
+Choose **Import files** to review text, Markdown, Memos or Notes JSON on this
+device. Expand each entry to check its contents. For Memos and Notes JSON,
+you can choose **Keep tags and pins** and edit them before saving. Check
+which source tags were skipped. To replace a tag when all 12 slots are full,
+open **Tags**, remove one and enter the replacement.
+
+Choose **Use original dates** to find copies by their original capture dates.
+Otherwise the timeline uses the import date, as it does for entries without
+a usable date. Appending the filename and date adds a line to the text.
+Select the entries you want and choose **Save page**. Each becomes a new
+private memo with its own history. Check the results before continuing.
+
+## Write in a notebook
+
+Choose **Write in a notebook** on a saved memo. Choose a Subject and an
+unshared notebook. In the blank note, choose **Use a saved memo**, find the
+memo and select the passage. Check the text and choose **Insert into draft**.
+You can edit it before saving. Only the selected plain text travels. Anyone
+you give notebook access to later can read the new note. The original memo
+and its history remain yours alone.
+
+Choose **Your notebooks** to browse by Subject. You can also start on a
+character’s page. When you come from a chapter, choose the Subject and
+destination, then decide whether to insert the chapter link.
+
+### Bring a Markdown page into a notebook
+
+In a new note with an empty body, choose **Import Markdown**. Select up to ten
+UTF-8 `.md` or `.markdown` files of up to 1 MiB and 10,000 lines each. Check the
+file number and opening words when two pages have the same name. Open one page
+and review it on your device. **Back** returns to the same selection.
+
+**Formatted text** keeps ordinary headings, emphasis, lists, quotes and code.
+The first plain level-one heading can become the title. Otherwise the file name
+supplies it. A title you already typed stays in place. Link labels and image
+descriptions can remain, but link destinations and image files are left out.
+Check **View original Markdown** for paths you may need later.
+
+**Markdown as text** keeps the source, including private addresses and file paths.
+This is the fallback for pages over 128 KiB and unsupported formats such as
+reference links or pipe tables. Split the page if it exceeds the editor limit.
+
+Choose **Insert into draft**, edit the note, then **Confirm location** and **Save**.
+If someone shared the notebook, choose **Change location** to keep writing in
+another unshared notebook. Anyone granted access later can read the saved note.
 
 ## Follow the evidence
+
+Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
+note. Add up to four public documents or passages. For example, check an edition’s
+translator credit against a later correction. Choose **Recheck and review** to verify
+each publication again. The link includes only the selected public references.
+Readers check availability again when they open it.
+
+To keep your interpretation, sign in, state your claim and mark each source
+**Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the
+evidence. **Continue in a private note** opens a draft under the first source’s
+Subject. Choose an unshared notebook, check the title and references, then choose
+**Confirm location** and **Save**. Anyone you later share the notebook with can
+read the saved note.
 
 Organize documents under one another and cite a particular passage or [Conversation](conversations.md)
 answer. Moving a document changes where you find it. A cited revision still identifies the
@@ -24,7 +152,7 @@ copy or restore material, check the destination and the reviewed title before co
 
 ## Share one conclusion
 
-Open the analysis, review the chosen revision and its Subject links, then publish that
+Open a notebook document, review the chosen revision and its Subject links, then publish that
 selection. Check the result as a reader. Your outline, siblings and later edits stay private
 until you deliberately publish them. Adding a note to a Subject leaves its shared
 [Wiki](../knowledge/wiki.md) entry in the hands of its editors.

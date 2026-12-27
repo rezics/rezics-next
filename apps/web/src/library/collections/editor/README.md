@@ -32,7 +32,12 @@ tie or are missing. Repeat that clue and any directory visibility in pin managem
 even when only one namesake is pinned. A missing pin target stays unavailable. Preserve native order.
 Labels never identify a write.
 
-Row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
+In Library, row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
+[My lists](../../../../../../docs/library/collections.md#lists-in-web) reuses this directory with a narrower return.
+Keep a title search and its cursor in the current viewer's tab. For an unfiltered page allow only the
+same-locale My lists path, layout and cursor. Opening a new list binds its confirmed ID to this visit.
+Wait for fresh directory rows before restoring focus. A deliberate visit to Library starts there without
+Lists search fields.
 Use this same-locale return for the directory link and after deletion. Preserve it through member
 navigation and view changes. Omit it from saved search criteria, clipboard links and direct Subject
 previews. Preview reads supply Subject IDs and positions, without occurrence IDs.
@@ -65,6 +70,8 @@ Expose Edit beside Add items when the current reader can edit. Keep deletion in 
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. In Add items, review the title, media type and available year. Keep an unsent note
 with its selected subject until that form closes, even across a switch between identical titles.
+Use the existing departure prompt for unsent notes and unresolved additions. Staying keeps the note
+and any original command. An accepted addition can navigate for readback without prompting again.
 After a successful refresh, confirm the addition with the chosen title. Find the exact new item by the
 returned occurrence ID, even across a retry of just the readback. Focus that item here or offer the
 next page to check. Start unfiltered if necessary and never substitute an earlier copy.

@@ -35,6 +35,7 @@ import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import {
   KnowledgeInvalidCursorError,
   KnowledgeInvalidInputError,
+  KnowledgeNotebookSharedError,
   KnowledgeNotFoundError,
   KnowledgeStaleCursorError,
   type KnowledgeDependencies,
@@ -185,6 +186,8 @@ export async function operation<T>(run: () => Promise<T>): Promise<T> {
     if (error instanceof DocumentTooLargeError) throw new ProblemError('content_too_large');
     if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError)
       throw new ProblemError('forbidden');
+    if (error instanceof KnowledgeNotebookSharedError)
+      throw new ProblemError('precondition_failed', { extensions: { reason: 'notebook_shared' } });
     if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
     throw error;
   }
@@ -975,6 +978,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         response: {
           201: withHeaders(strictContentSchema(KnowledgeCommandResponseSchema), responseHeaders),
           ...failures(),
+          412: problemSchema('precondition_failed', { reason: t.Optional(t.Literal('notebook_shared')) }),
         },
         detail: {
           operationId: 'knowledge_document.create',

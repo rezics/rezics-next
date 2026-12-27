@@ -8,11 +8,11 @@ Compare who can change a community, approve a member or act on a report. The [so
 
 | User problem | What the comparison shows |
 | --- | --- |
-| “Where was I in this discussion?” | Discourse stores a last-read post number. Zulip separates topic visibility policy and read flags. A bookmark is a deliberate selection a reader may keep even after finishing. |
+| “Where was I in this discussion?” | Discourse stores a [last-read post number][discourse-position]. Zulip separates topic visibility policy and read flags. A bookmark is a deliberate selection a reader may keep even after finishing. |
 | “This belongs elsewhere” or “we already answered it” | Flarum can close replies while preserving a discussion. Apache Answer records an accepted answer and a close reason. Misago tests conflicts in polls, votes and notifications when merging. |
 | “May I join this group?” | Douban supports optional approval by group managers. HumHub distinguishes membership requests and invitations. Discord onboarding lets newcomers choose useful channels. |
-| “Who is handling this?” | Discourse claims a topic and reports conflicting claims. NodeBB stores a flag assignee and history. Reddit's community queue exposes reasons and review state. |
-| “Can I prevent a harmful post without silencing everyone?” | phpBB has an approval queue for posts and edits. Discourse can hold first contributions under configured conditions. These actions occur before publication. |
+| “Who is handling this?” | Discourse lets a reviewer [claim a topic][discourse] and reports conflicting claims. NodeBB stores a flag assignee and history. Reddit's community queue exposes reasons and review state. |
+| “Can I prevent a harmful post without silencing everyone?” | phpBB has an approval queue for posts and edits. Discourse can [hold first contributions][discourse-admission] under configured conditions. These actions occur before publication. |
 | “Did a reversal restore the right thing?” | Mastodon applies a successful appeal to the original strike and its action. Discuz! X distinguishes restoring recycled content and deleting it. |
 | “How do I find or contribute the right information?” | Bangumi routes duplicate and erroneous records to wiki editors. GitHub Discussions and Apache Answer support an accepted answer. These are different from changing catalogue facts. |
 
@@ -32,9 +32,9 @@ The [source manifest](sources.json) records the origin URL, full commit, local c
 Official product documentation supplements source for closed services and user-facing terminology. Reddit describes queue work, Douban describes joining and delegation, Discord describes newcomer orientation, GitHub documents discussion moderation and XenForo documents staff powers. Bangumi's wiki group illustrates how catalogue corrections reach editors. Vanilla's original core Git URL returned “Repository not found” in this study. I cloned the historical core from a mirror at tag `2021.009` and matched the commit across two mirrors. Its operation history distinguishes pending review, moderation and deletion. The separately cloned official add-on covers historical forum migration. [Vanilla core at the inspected tag](https://github.com/prosembler/vanilla/blob/d207ac11009c6661a88c9ca505ce8786ad039b7f/applications/dashboard/models/class.logmodel.php). The vendor announced the end of ongoing OSS development. Hosted plans, current commercial interiors, private operating playbooks and real interaction latency were outside the observed evidence. [Reddit](https://support.reddithelp.com/hc/en-us/articles/15484440494356-Moderation-Queue), [Douban](https://help.douban.com/group), [Discord](https://support.discord.com/hc/en-us/articles/11074987197975-Community-Onboarding-FAQ), [GitHub](https://docs.github.com/en/discussions/managing-discussions-for-your-community/moderating-discussions), [XenForo](https://docs.xenforo.com/manual/access-privileges/staff), [Bangumi](https://bgm.tv/group/wiki), [Vanilla announcement](https://open.vanillaforums.com/discussion/39624/an-update-on-vanilla-open-source).
 [answer]: https://github.com/apache/answer/blob/9e6ca4a01d2462491323dbe04cd14ec34303e503/internal/service/question_common/question.go
 
-[discourse]: https://github.com/discourse/discourse/blob/69e8ebf6a98843327e16bb16633440ba235ac31c/app/controllers/reviewable_claimed_topics_controller.rb
-[discourse-admission]: https://github.com/discourse/discourse/blob/69e8ebf6a98843327e16bb16633440ba235ac31c/lib/new_post_manager.rb
-[discourse-position]: https://github.com/discourse/discourse/blob/69e8ebf6a98843327e16bb16633440ba235ac31c/app/models/topic_user.rb
+[discourse]: https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/controllers/reviewable_claimed_topics_controller.rb
+[discourse-admission]: https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/lib/new_post_manager.rb
+[discourse-position]: https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/app/models/topic_user.rb
 
 [discuzx-recycle]: https://github.com/DiscuzTeam/DiscuzX/blob/efae342e6a5bcfcc91d2ddb046804535fc73e2e8/upload/source/app/admin/child/recyclebin/list.php
 

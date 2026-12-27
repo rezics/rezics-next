@@ -1,3 +1,4 @@
+import { exactSource, researchHref } from './research/evidence';
 import { knowledgeVisitHref } from './discovery-visit';
 import { PassagePreview } from './passage-preview';
 import { focusPassage } from './scroll-to-passage';
@@ -13,9 +14,11 @@ import { KnowledgeReferenceBody } from './reference-view';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { browserPublicOrigin } from '../shell/origin';
 import { subjectHref } from '../subject/subject-href';
 import {
   copyKnowledgeCitation,
+  knowledgeCitationHref,
   knowledgeExactHref,
   knowledgeLiveHref,
   type KnowledgeCitationClipboard,
@@ -36,7 +39,6 @@ export type KnowledgeDocumentPageProps = {
   onSourceLost?: () => void;
   retrying?: boolean;
   clipboard?: KnowledgeCitationClipboard | null;
-  origin?: string;
   readComparison?: (request: KnowledgeReadRequest) => Promise<KnowledgeReadState>;
   noteAction?: (subjectId: string, citation: string) => ReactNode;
   transfer?: (document: KnowledgePublicDocument, onSourceLost: () => void) => ReactNode;
@@ -55,49 +57,44 @@ function admittedDocument(request: KnowledgeReadRequest, page: KnowledgeReadStat
   return page.document;
 }
 
-function citationUrl(origin: string | undefined, href: string): string {
-  if (!origin) return href;
-  try {
-    return new URL(href, origin).href;
-  } catch {
-    return href;
-  }
-}
-
 function controlClass(extra = '') {
   return `${knowledgeControl} ${extra}`.trim();
 }
 
-function KnowledgeCitation({
+export function KnowledgeCitation({
   href,
+  selection = false,
   block = false,
   subjectReturn,
   noteAction,
-  origin,
   clipboard,
 }: {
   href: string;
+  selection?: boolean;
   block?: boolean;
   subjectReturn?: string | undefined;
   noteAction?: ((citation: string) => ReactNode) | undefined;
-  origin?: string | undefined;
   clipboard?: KnowledgeCitationClipboard | null | undefined;
 }) {
   const statusId = useId();
   const fieldId = useId();
   const attempt = useRef(0);
-  const [result, setResult] = useState<KnowledgeCitationCopyResult | null>(null);
-  const destination = citationUrl(origin, href);
-  const label = block ? m.knowledge_block_citation_link() : m.knowledge_citation_label();
+  const [result, setResult] = useState<{ state: KnowledgeCitationCopyResult; destination: string } | null>(null);
+  const label = selection
+    ? m.research_link()
+    : block
+      ? m.knowledge_block_citation_link()
+      : m.knowledge_citation_label();
 
   useLayoutEffect(() => {
     attempt.current += 1;
     setResult(null);
-  }, [destination]);
+  }, [href]);
 
   async function copy() {
     const current = ++attempt.current;
     setResult(null);
+    const destination = new URL(href, browserPublicOrigin()).href;
     let next: KnowledgeCitationCopyResult;
     try {
       next = await copyKnowledgeCitation(
@@ -108,7 +105,7 @@ function KnowledgeCitation({
       // Some browsers deny access to the clipboard property itself.
       next = 'unavailable';
     }
-    if (attempt.current === current) setResult(next);
+    if (attempt.current === current) setResult({ state: next, destination });
   }
 
   return (
@@ -118,19 +115,19 @@ function KnowledgeCitation({
           {label}
         </a>
         <Button type="button" variant="outline" className={controlClass()} onClick={() => void copy()}>
-          {block ? m.knowledge_block_citation_copy() : m.knowledge_citation_copy()}
+          {selection ? m.research_copy() : block ? m.knowledge_block_citation_copy() : m.knowledge_citation_copy()}
         </Button>
         {noteAction?.(href)}
       </div>
-      {result === 'success' ? (
+      {result?.state === 'success' ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.knowledge_citation_copied()}
+          {selection ? m.research_copied() : m.knowledge_citation_copied()}
         </p>
       ) : null}
-      {result === 'denied' || result === 'unavailable' ? (
+      {result && result.state !== 'success' ? (
         <div className="min-w-0 space-y-2">
           <p role="status" className="text-sm text-muted-foreground">
-            {result === 'denied' ? m.knowledge_citation_copy_denied() : m.knowledge_citation_copy_unavailable()}
+            {result.state === 'denied' ? m.knowledge_citation_copy_denied() : m.knowledge_citation_copy_unavailable()}
           </p>
           <label htmlFor={fieldId} className="block text-sm">
             {label}
@@ -141,7 +138,7 @@ function KnowledgeCitation({
             dir="ltr"
             readOnly
             spellCheck={false}
-            value={destination}
+            value={result.destination}
             onFocus={(event) => event.currentTarget.select()}
             className="w-full min-w-0"
           />
@@ -203,12 +200,7 @@ function BlockCitation({
               subjectReturn={subjectReturn}
               noteAction={noteAction}
               block
-              href={knowledgeExactHref(locale, document.documentId, document.revisionId, {
-                sha256: document.sourceSha256,
-                blockId,
-                publicationId: document.publicationId,
-              })}
-              origin={window.location.origin}
+              href={knowledgeCitationHref(locale, document, blockId)}
               clipboard={clipboard}
             />
           ) : null}
@@ -234,7 +226,6 @@ export function KnowledgeDocumentPage({
   onSourceLost,
   retrying = false,
   clipboard,
-  origin,
   transfer,
   noteAction,
   readComparison,
@@ -273,14 +264,12 @@ export function KnowledgeDocumentPage({
   const subject = document && !subjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeVisitHref(knowledgeLiveHref(locale, request.documentId), subjectReturn);
   const exactHref = document
-    ? knowledgeExactHref(locale, document.documentId, document.revisionId, {
-        sha256: document.sourceSha256,
-        publicationId: document.publicationId,
-        ...(blockId !== undefined ? { blockId } : {}),
-      })
+    ? knowledgeCitationHref(locale, document, blockId)
     : request.revisionId
       ? knowledgeExactHref(locale, request.documentId, request.revisionId)
       : liveHref;
+  const research =
+    document && onRecheckReference ? researchHref(locale, [exactSource(document, locale, blockId)]) : null;
   const cite = noteAction && document ? (href: string) => noteAction(document.subjectId, href) : undefined;
   const retry =
     (displayed.state === 'unavailable' ||
@@ -413,13 +402,12 @@ export function KnowledgeDocumentPage({
             />
           )}
           <div className="min-w-0 border-t border-border pt-6">
-            <KnowledgeCitation
-              subjectReturn={subjectReturn}
-              noteAction={cite}
-              href={exactHref}
-              origin={origin}
-              clipboard={clipboard}
-            />
+            <KnowledgeCitation subjectReturn={subjectReturn} noteAction={cite} href={exactHref} clipboard={clipboard} />
+            {research && (
+              <a className={`${knowledgeLink} min-h-11`} href={research}>
+                {m.research_compare()}
+              </a>
+            )}
             <BlockCitation
               key={JSON.stringify([exactHref, document.publicationId, document.sourceSha256, document.sha256])}
               region={body}

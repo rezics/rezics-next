@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { documentText, fromPlainText } from '@rezics/document';
+import { savedMemoText, selectedMemoBody } from '../src/knowledge/memo-selection';
 import { createKernelClient } from '@rezics/client';
 import {
   knowledgeAuthoringDestination,
@@ -277,9 +279,72 @@ test('document create sends the observed structure revision and explicit parent 
     receipt: { notebookId, documentId, placementId, revisionId, structureRevisionId: nextStructureRevisionId },
   });
   const body = await requests[0]!.json();
+  expect(body).not.toHaveProperty('requireUnshared');
   expect(body).toMatchObject({
     expectedStructureRevisionId: structureRevisionId,
     parentPlacementId,
     subjectIds: [notebookSubjectId, knowledgeSubjectId],
   });
+});
+
+test('review requires the whole current memo, then only the selected visible text enters fresh blocks', () => {
+  const row = { memoId: documentId, revisionId, versionId: nextStructureRevisionId };
+  const source = '  See https://example.org/ 👋  \n\nA second line\n';
+  const body = structuredClone(fromPlainText(source));
+  const first = body.doc.content![0]!;
+  first.content![0]!.marks = [{ type: 'link', attrs: { href: 'https://unrelated.example/' } }];
+  const detail = {
+    ...row,
+    body,
+    createdAt,
+    originalCapturedAt: null,
+    savedAt: createdAt,
+    links: [null],
+    tags: [],
+    pinned: false,
+  };
+  expect(savedMemoText(row, { ...detail, versionId: structureRevisionId })).toEqual({ state: 'stale' });
+  expect(savedMemoText(row, detail)).toEqual({ state: 'ready', text: source });
+  const selection = source.slice(2);
+  const draft = selectedMemoBody(selection)!;
+  expect(draft.profile).toBe('blocks');
+  expect(documentText(draft)).toBe(selection);
+  expect(draft.doc.content![0]!.attrs!.id).not.toBe(first.attrs!.id);
+  expect(draft.doc.content![0]!.content![0]!.marks).toBeUndefined();
+
+  // An unsupported last paragraph cannot be silently dropped just because the first line would work.
+  const last = body.doc.content![2]!;
+  last.content![0]!.marks = [{ type: 'spoiler' }];
+  expect(savedMemoText(row, detail)).toEqual({ state: 'unsupported' });
+  last.content = [{ type: 'mention', attrs: { accountId } }];
+  expect(savedMemoText(row, detail)).toEqual({ state: 'unsupported' });
+  expect(selectedMemoBody('line' + '\n'.repeat(100_000))).toBeNull();
+});
+
+test('a notebook grant blocks a guarded insertion without claiming that the structure changed', async () => {
+  const { client, calls } = clientFor(() =>
+    Response.json(
+      { code: 'precondition_failed', effect_status: 'not_applied', reason: 'notebook_shared' },
+      { status: 412 },
+    ),
+  );
+  const result = await createKnowledgePrivateDocument(client, {
+    notebookId,
+    structureRevisionId,
+    parentPlacementId,
+    subjectId: notebookSubjectId,
+    title: 'Scene',
+    language: 'en',
+    body: knowledgeBody(),
+    licence: 'LicenseRef-rezics-terms',
+    idempotencyKey: crypto.randomUUID(),
+    authorization,
+    requireUnshared: true,
+  });
+  expect(await calls[0]!.json()).toMatchObject({
+    requireUnshared: true,
+    parentPlacementId,
+    expectedStructureRevisionId: structureRevisionId,
+  });
+  expect(result).toEqual({ state: 'conflict', status: 412, reason: 'notebook_shared' });
 });

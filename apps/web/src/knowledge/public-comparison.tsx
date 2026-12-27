@@ -7,7 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { useReaderVisit } from '../reader/lifetime';
 import { compareIndexedBlocks } from './block-comparison';
 import {
-  knowledgeExactHref,
+  knowledgeCitationHref,
   knowledgePublicDisclosure,
   readKnowledgeDocument,
   type KnowledgePublicDocument,
@@ -229,11 +229,7 @@ export function PublicComparison({
             {([ready.selected, ready.current] as const).map((side, i) => {
               const entry = i === 0 ? pair?.left : pair?.right;
               const anchor = entry ? pair?.id : undefined;
-              const href = knowledgeExactHref(locale, side.documentId, side.revisionId, {
-                sha256: side.sourceSha256,
-                publicationId: side.publicationId,
-                ...(anchor && anchor.length <= 256 ? { blockId: anchor } : {}),
-              });
+              const href = knowledgeCitationHref(locale, side, anchor && anchor.length <= 256 ? anchor : undefined);
               return (
                 <div className="min-w-0 space-y-2" key={i}>
                   <h3 className="font-medium">{i === 0 ? m.knowledge_exact_kind() : m.knowledge_live_kind()}</h3>

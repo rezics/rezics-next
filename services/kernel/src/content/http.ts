@@ -8,6 +8,7 @@ import type { Dependencies as MediaDependencies } from './media-routes.ts';
 import { mediaRoutes } from './media-routes.ts';
 import { contentDeclaration } from './register.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
+import { memoRoutes } from './memos/routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
 import { conversationRoutes } from './conversation-routes.ts';
 import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.ts';
@@ -34,6 +35,7 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   contentRoutes(app, dependencies.content);
   hostedChapterRoutes(app, dependencies.content);
   knowledgeRoutes(app, dependencies.content);
+  memoRoutes(app, dependencies.content);
   revisionDisclosureRoutes(app, dependencies.content);
   knowledgeCollaborationRoutes(app, dependencies.content);
   benchmarkRoutes(app, dependencies.content);
@@ -53,6 +55,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof favoriteRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &
+  ReturnType<typeof memoRoutes> &
   ReturnType<typeof knowledgeCollaborationRoutes> &
   ReturnType<typeof benchmarkRoutes> &
   ReturnType<typeof conversationRoutes> &

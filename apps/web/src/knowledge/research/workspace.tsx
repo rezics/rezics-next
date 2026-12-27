@@ -1,0 +1,437 @@
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { getLocale } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
+import { ProductHeading } from '../../shell/page-heading';
+import { readerSessionSource } from '../../reader/lifetime';
+import { useSession } from '../../session/query';
+import { websiteSignInHref } from '../../session/return-target';
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
+import { usePrivateNoteEntry } from '../note-entry';
+import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-page';
+import { KnowledgeCitation } from '../page';
+import { publicPasteOrigin } from '../reference-paste';
+import { knowledgeActionLink, knowledgeControl } from '../workspace';
+import { knowledgePublicDisclosure } from '../public-read';
+import { sharedSourceLimit } from '../public-reference';
+import {
+  checkSource,
+  duplicate,
+  exactSource,
+  publicSource,
+  researchDraft,
+  researchHref,
+  sharedSources,
+  type Source,
+} from './evidence';
+import { SourceLookup } from './lookup';
+import { findingLabels, ResearchSource } from './source';
+
+type Entry = { evidence: string | undefined };
+
+export function ResearchWorkspace({ evidence }: Entry) {
+  const source = readerSessionSource(useQueryClient());
+  const generation = useSyncExternalStore(source.subscribe, source.publicReadSnapshot, source.serverSnapshot);
+  const [departed, setDeparted] = useState(false);
+  const locale = getLocale();
+  useLayoutEffect(() => {
+    const hide = () => flushSync(() => setDeparted(true));
+    const restore = () => setDeparted(false);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, []);
+  if (departed) return null;
+  return (
+    <AuthoringDepartureBoundary
+      navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.evidence])}
+      navigationMessages={{
+        title: m.knowledge_note_leave_title(),
+        unsaved: m.knowledge_note_leave_unsaved(),
+        pending: m.knowledge_note_leave_pending(),
+      }}
+    >
+      <ResearchVisit key={locale + generation} evidence={evidence} />
+    </AuthoringDepartureBoundary>
+  );
+}
+
+function ResearchVisit({ evidence }: Entry) {
+  const [note, setNote] = useState<KnowledgeInitialDraft | null>(null);
+  if (note) return <KnowledgePrivatePage address={{ kind: 'create', subjectId: note.subjectId }} initialDraft={note} />;
+  return <Workbench evidence={evidence} onContinue={setNote} />;
+}
+
+function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: KnowledgeInitialDraft) => void }) {
+  const locale = getLocale();
+  const session = useSession();
+  const admitted = usePrivateNoteEntry();
+  const writable = session.state === 'signed-in' && !!session.subject && !!session.csrfToken && admitted;
+  const initial = useMemo(() => sharedSources(evidence, locale), [evidence, locale]);
+  const [sources, setSources] = useState<Source[]>(initial ?? []);
+  const [removed, setRemoved] = useState<{ source: Source; index: number } | null>(null);
+  const [busy, setBusy] = useState(!!initial?.length);
+  const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
+  const [claim, setClaim] = useState('');
+  const [conclusion, setConclusion] = useState('');
+  const [review, setReview] = useState(false);
+
+  const visit = useRef(0);
+  const panel = useRef<HTMLElement>(null);
+  const target = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!target.current) return;
+    const node = panel.current?.querySelector<HTMLElement>(target.current);
+    target.current = null;
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: 'center' });
+  });
+
+  const writing = [
+    claim,
+    conclusion,
+    ...sources.flatMap((row) => [row.comment, row.finding]),
+    removed?.source.comment,
+    removed?.source.finding,
+  ];
+  useAuthoringDeparture(writing.some(Boolean), false, JSON.stringify(writing));
+  const full = sources.length >= sharedSourceLimit;
+  const partial = sources.some((row) => !!row.failure);
+  const checked = !busy && !!sources.length && sources.every((row) => !!row.document);
+  const share = checked
+    ? researchHref(
+        locale,
+        sources.map((source) => source.request),
+      )
+    : null;
+  const canContinue =
+    checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
+  const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
+
+  useLayoutEffect(() => {
+    const id = ++visit.current;
+    if (initial?.length)
+      queueMicrotask(async () => {
+        if (visit.current !== id) return;
+        const rows = await Promise.all(initial.map(checkSource));
+        if (visit.current !== id) return;
+        setSources(rows);
+        setBusy(false);
+      });
+    return () => {
+      visit.current++;
+    };
+  }, [initial]);
+
+  function change(next: Source[]) {
+    setSources(next);
+    setReview(false);
+    setNotice('');
+  }
+
+  async function check(rows: Source[], index?: number) {
+    const id = ++visit.current;
+    const reviewing = index === undefined;
+    setBusy(true);
+    const pending: Source[] = rows.map(({ request, comment, finding }, i) =>
+      reviewing || index === i ? { request, comment, ...(finding ? { finding } : {}) } : rows[i]!,
+    );
+    change(pending);
+    const next = await Promise.all(pending.map((row, i) => (reviewing || index === i ? checkSource(row) : row)));
+    if (visit.current !== id) return;
+    // A refusal can also change the disclosure of a citing source we already display.
+    // Re-admit only affected parents once, without following any new references.
+    const missing = index === undefined ? undefined : next[index];
+    if (missing?.failure === 'missing') {
+      const parents = next.flatMap((row, i) =>
+        row.document?.references?.some(
+          ({ target }) =>
+            target?.kind === 'revision' &&
+            target.documentId === missing.request.documentId &&
+            target.revisionId === missing.request.revisionId,
+        )
+          ? [i]
+          : [],
+      );
+      if (parents.length) {
+        for (const i of parents) next[i] = { ...next[i]! };
+        for (const i of parents) delete next[i]!.document;
+        setSources([...next]);
+        const fresh = await Promise.all(parents.map((i) => checkSource(next[i]!)));
+        if (visit.current !== id) return;
+        parents.forEach((i, j) => {
+          next[i] = fresh[j]!;
+        });
+      }
+    }
+    const failed = next.findIndex((row) => !row.document);
+    let changed = -1;
+    for (const [i, row] of next.entries()) {
+      const before = rows[i]?.document;
+      if (
+        row.document &&
+        before &&
+        row.document !== before &&
+        knowledgePublicDisclosure(before) !== knowledgePublicDisclosure(row.document)
+      ) {
+        if (changed === -1) changed = i;
+        delete row.finding;
+      }
+    }
+    setBusy(false);
+    if (
+      index !== undefined &&
+      next[index]?.document &&
+      duplicate(
+        next.filter((_, i) => i !== index),
+        next[index]!.request,
+      )
+    ) {
+      setSources(rows.filter((_, i) => i !== index));
+      setNotice(m.research_duplicate());
+      return;
+    }
+    setSources(next);
+    // A previously interrupted live link may resolve to a revision already selected.
+    // Leave the assessments visible for correction, but never issue an unusable set.
+    if (reviewing && next.some((row, i) => row.document && duplicate(next.slice(0, i), row.request))) {
+      setNotice(m.research_duplicate());
+      return;
+    }
+    if (changed !== -1) setNotice(m.research_changed());
+    if (reviewing && failed === -1 && changed === -1) {
+      setReview(true);
+      setRemoved(null);
+      target.current = '[data-review]';
+    } else {
+      target.current = '[data-source="' + ((index ?? (failed !== -1 ? failed : changed)) + 1) + '"]';
+    }
+  }
+
+  function add(link: string, reject: (message: string) => void = setNotice) {
+    if (busy || full) return false;
+    const request = publicSource(link, publicPasteOrigin(link), locale);
+    if (!request || duplicate(sources, request)) {
+      reject(request ? m.research_duplicate() : m.research_invalid());
+      return false;
+    }
+    void check([...sources, { request, comment: '' }], sources.length);
+    return true;
+  }
+
+  function update(i: number, row: Source) {
+    change(sources.map((item, index) => (index === i ? row : item)));
+  }
+  function select(i: number, block: string) {
+    const row = sources[i]!;
+    if ((row.request.citation?.blockId ?? '') === block) return;
+    const request = exactSource(row.document!, locale, block);
+    if (
+      duplicate(
+        sources.filter((_, index) => index !== i),
+        request,
+      )
+    ) {
+      setNotice(m.research_duplicate());
+      return;
+    }
+    update(i, { request, document: row.document!, comment: row.comment });
+  }
+  function remove(index: number) {
+    const { request, comment, finding } = sources[index]!;
+    setRemoved({ source: { request, comment, ...(finding ? { finding } : {}) }, index });
+    change(sources.filter((_, i) => i !== index));
+    target.current = '[data-undo]';
+  }
+  function undo() {
+    if (!removed || busy || full) return;
+    if (duplicate(sources, removed.source.request)) {
+      setNotice(m.research_duplicate());
+      return;
+    }
+    const next = sources.slice();
+    next.splice(removed.index, 0, removed.source);
+    setRemoved(null);
+    void check(next, removed.index);
+  }
+  function continueWriting() {
+    const subjectId = sources[0]?.document?.subjectId;
+    if (!review || !canContinue || !subjectId || !session.subject || !session.csrfToken) return;
+    onContinue({
+      viewer: session.subject,
+      csrfToken: session.csrfToken,
+      subjectId,
+      draft: researchDraft(claim, conclusion, sources, findingLabels()),
+    });
+  }
+
+  const signIn = websiteSignInHref(share ?? '/' + locale + '/knowledge/research');
+  return (
+    <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ProductHeading product="research" />
+          {session.state === 'signed-in' && (
+            <a className={knowledgeActionLink + ' text-sm'} href={'/' + locale + '/knowledge?view=notebooks'}>
+              {m.research_notes()}
+            </a>
+          )}
+        </div>
+        {!review && !sources.length && (
+          <p className="max-w-2xl leading-relaxed text-muted-foreground">{m.research_intro()}</p>
+        )}
+      </header>
+      {!review && writable && (
+        <label className="grid gap-1.5 font-medium">
+          <span className="flex flex-wrap items-baseline justify-between gap-1">
+            {m.research_claim()}
+            <span id="research-private" aria-hidden="true" className="text-sm font-normal text-muted-foreground">
+              {m.research_private()}
+            </span>
+          </span>
+          <Input
+            aria-describedby="research-private"
+            value={claim}
+            autoComplete="off"
+            maxLength={256}
+            onChange={(event) => setClaim(event.target.value)}
+            className="font-normal"
+          />
+        </label>
+      )}
+
+      {partial && !busy && (
+        <p role="alert" className="font-medium">
+          {m.research_incomplete()}
+        </p>
+      )}
+      {review && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 data-review tabIndex={-1} className="text-xl font-semibold">
+              {m.research_checked()}
+            </h2>
+            <Button
+              className={knowledgeControl}
+              variant="outline"
+              onClick={() => {
+                setReview(false);
+                target.current = '[data-source="1"]';
+              }}
+            >
+              {m.research_edit()}
+            </Button>
+          </div>
+          {writable && claim && (
+            <p dir="auto" className="text-lg font-medium">
+              {claim}
+            </p>
+          )}
+        </div>
+      )}
+      {(sources.length > 0 || removed) && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">
+              {m.research_sources()}{' '}
+              <span className="text-sm font-normal tabular-nums text-muted-foreground">
+                {sources.length} / {sharedSourceLimit}
+              </span>
+            </h2>
+            {removed && !full && (
+              <Button variant="ghost" className={knowledgeControl} data-undo disabled={busy} onClick={undo}>
+                {m.research_undo()}
+              </Button>
+            )}
+          </div>
+          {busy && (
+            <p role="status" className="text-sm">
+              {m.knowledge_reference_loading()}
+            </p>
+          )}
+          <div
+            inert={busy}
+            className={sources.length > 1 ? 'grid min-w-0 gap-6 lg:grid-cols-2 lg:gap-10' : 'max-w-2xl'}
+          >
+            {sources.map((source, i) => (
+              <ResearchSource
+                key={JSON.stringify([i, source.request.documentId, source.request.revisionId])}
+                source={source}
+                number={i + 1}
+                revisionPeers={revisionPeers}
+                review={review}
+                writable={writable}
+                onRemove={() => remove(i)}
+                onRetry={() => void check(sources, i)}
+                onAdd={!full && !review ? add : undefined}
+                onSelect={(block) => select(i, block)}
+                onComment={(comment) => update(i, { ...source, comment })}
+                onAssess={(finding) => update(i, { ...source, finding })}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      {!review && !full && <SourceLookup onAdd={add} busy={busy} />}
+      {notice && <p role="alert">{notice}</p>}
+      {writable && !!sources.length && (
+        <section className="space-y-2 border-t border-border pt-5">
+          {review && <h2 className="font-semibold">{m.research_private()}</h2>}
+          {review ? (
+            <p dir="auto" className="whitespace-pre-wrap">
+              {conclusion}
+            </p>
+          ) : (
+            <label className="grid gap-2 text-sm font-medium">
+              {m.research_conclusion()}
+              <Textarea
+                maxLength={4000}
+                rows={4}
+                value={conclusion}
+                className="font-normal"
+                onChange={(event) => setConclusion(event.target.value)}
+              />
+            </label>
+          )}
+          {(!review || !canContinue) && <p className="text-sm text-muted-foreground">{m.research_explain()}</p>}
+          {canContinue && review && (
+            <Button type="button" className={knowledgeControl} onClick={continueWriting}>
+              {m.research_continue()}
+            </Button>
+          )}
+        </section>
+      )}
+      {!review && sources.length > 0 && (
+        <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => void check(sources)}>
+          {m.research_review()}
+        </Button>
+      )}
+      {review && checked && (
+        <section className="space-y-3 border-t border-border pt-5">
+          <p className="text-sm text-muted-foreground">{share ? m.research_share() : m.research_too_long()}</p>
+          {share && <KnowledgeCitation href={share} selection />}
+        </section>
+      )}
+      {session.state === 'signed-out' && (
+        <p className="text-sm text-muted-foreground">
+          {m.knowledge_private_signed_out()}{' '}
+          <a href={signIn} className={knowledgeActionLink}>
+            {m.account_sign_in()}
+          </a>
+        </p>
+      )}
+      {session.state === 'signed-in' && !admitted && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.knowledge_lifecycle_unavailable()}
+        </p>
+      )}
+    </section>
+  );
+}

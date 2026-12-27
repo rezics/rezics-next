@@ -1,9 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WEBSITE_ORIGIN_LIMIT, websiteOriginFields } from '../../packages/auth-contract/src/website-origins.ts';
 import { siteZoneBindings, type SiteZoneEnvironment } from '../../apps/web/src/zones/site-entry.ts';
 import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
+import {
+  approvedProductOrigins,
+  bindProductHosts,
+  requireRegistration,
+  websiteOrigins,
+  type Hosting,
+} from './product-hosts.ts';
 
 export const repository = 'rezics/rezics-next';
 export function run(args: string[], cwd?: string, visible = false) {
@@ -41,9 +49,11 @@ export type Profile = {
   configRevision: string;
   accountPort: number;
   dockerHost?: string;
+  productOrigins?: string[];
+  hosting?: Hosting;
 };
 export function profile(environment: Environment, root: string): Profile {
-  const { domain, context, configRevision, accountPort = 3100 } = read(join(root, 'config.json'));
+  const { domain, context, configRevision, accountPort = 3100, productOrigins } = read(join(root, 'config.json'));
   if (
     typeof domain !== 'string' ||
     !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ||
@@ -59,7 +69,15 @@ export function profile(environment: Environment, root: string): Profile {
     throw Error('Expected a valid Account origin port');
   if ((context === 'rezics-production') !== (environment === 'production'))
     throw Error('Use separate production and staging contexts');
-  return { environment, domain, context, root, configRevision, accountPort };
+  return {
+    environment,
+    domain,
+    context,
+    root,
+    configRevision,
+    accountPort,
+    productOrigins: approvedProductOrigins(domain, productOrigins),
+  };
 }
 function project(p: Profile) {
   return 'rezics-' + p.environment;
@@ -72,7 +90,7 @@ function url(p: Profile, name: Target) {
   return 'https://' + (name === 'account-web' ? 'auth.' : '') + p.domain;
 }
 
-export async function live(p: Profile, c: Candidate & { configRevision?: string }) {
+export async function live(p: Profile, c: Candidate & { configRevision?: string; bindingId?: string }) {
   if ('worker' in targets[c.component]) {
     const response = await fetch(url(p, c.component) + '/.well-known/rezics-build', {
       signal: AbortSignal.timeout(6000),
@@ -80,8 +98,12 @@ export async function live(p: Profile, c: Candidate & { configRevision?: string 
       cache: 'no-store',
     });
     if (!response.ok) return false;
-    const result = (await response.json()) as { revision?: string; digest?: string };
-    return result.revision === c.revision && result.digest === c.digest;
+    const result = (await response.json()) as { revision?: string; digest?: string; bindingId?: string };
+    return (
+      result.revision === c.revision &&
+      result.digest === c.digest &&
+      (c.bindingId === undefined || result.bindingId === c.bindingId)
+    );
   }
   const result = run([
     ...docker(p),
@@ -153,6 +175,20 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   run([...docker(p), 'network', 'inspect', network, '--format', '{{.Name}}']);
   if (journal) run([...docker(p), 'volume', 'inspect', network + '-erasures', '--format', '{{.Name}}']);
   const once = [...command, 'run', '--rm', '--no-deps', '-T', name, 'bun'];
+  function registration() {
+    const { AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES, SITE_ORIGINS } = JSON.parse(
+      run([...once, 'services/auth/scripts/production.ts', 'bindings']),
+    );
+    if (typeof AUTH_SECURITY_SCOPE_CONFIGURATION !== 'string' || typeof WEBSITE_SCOPES !== 'string')
+      throw Error('Missing registered binding inputs');
+    if (p.hosting?.routes?.length) {
+      const origins = websiteOrigins(url(p, 'main-web'), SITE_ORIGINS);
+      if (!origins.length) throw Error('Active product hosts require a Website registration projection');
+      requireRegistration(p.hosting.routes, origins);
+    }
+    return { AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES, SITE_ORIGINS };
+  }
+  let checked: ReturnType<typeof registration> | undefined;
   return {
     migrate() {
       if (!migrationTargets.includes(name)) throw Error('Expected a native migration image');
@@ -179,17 +215,14 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         ]) !== c.revision
       )
         throw Error('Image revision mismatch');
+      // Check both images before recording a pending change that would block Main withdrawal.
+      if (name === 'account-api' && p.hosting?.routes?.length) checked = registration();
     },
     activate() {
       if (name === 'account-api') {
         // Publish by digest. Workers select only the last verified Account deployment.
-        const { AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES } = JSON.parse(
-          run([...once, 'services/auth/scripts/production.ts', 'bindings']),
-        );
-        if (typeof AUTH_SECURITY_SCOPE_CONFIGURATION !== 'string' || typeof WEBSITE_SCOPES !== 'string')
-          throw Error('Missing registered binding inputs');
         const file = projection(p, c);
-        writeFileSync(file + '.tmp', JSON.stringify({ AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES }));
+        writeFileSync(file + '.tmp', JSON.stringify(checked ?? registration()));
         renameSync(file + '.tmp', file);
       }
       // One service per project. Compose stops the old writer before its replacement can acquire the journal lock.
@@ -206,9 +239,7 @@ const zoneSettings = [
   'GUEST_SIDEBAR_ZONE_IDS',
 ] as const satisfies readonly (keyof SiteZoneEnvironment)[];
 
-function bindSiteZones(dir: string, env: Record<string, unknown>, values: Record<string, unknown>) {
-  // The current profile alone selects shortcuts. Hosted Main has no dedicated origin routes.
-  delete env.PRODUCT_ENTRIES;
+function bindSiteZones(version: unknown, env: Record<string, unknown>, values: Record<string, unknown>) {
   const selected: SiteZoneEnvironment = {};
   for (const key of zoneSettings) {
     delete env[key];
@@ -217,9 +248,7 @@ function bindSiteZones(dir: string, env: Record<string, unknown>, values: Record
     delete values[key];
   }
   if (!Object.keys(selected).length) return;
-  const contract = join(dir, '.cloudflare/site-zones.json');
-  if (!existsSync(contract) || read(contract)?.version !== 1)
-    throw Error('This Main Web archive does not support Zone settings');
+  if (version !== 1) throw Error('This Main Web archive does not support Zone settings');
 
   const { targets, guest } = siteZoneBindings(selected);
   if ([...targets.values()].some((target) => target.kind === 'unavailable'))
@@ -246,13 +275,44 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
     throw Error('Worker name or source mismatch');
   const bindings = join(p.root, c.component + '.json');
   const values = read(bindings);
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw Error('Expected Worker bindings');
   const main = c.component === 'main-web';
   if (!account) throw Error('Deploy Account API before publishing a Worker');
   const catalogue = read(projection(p, account));
+  // Both Workers used to reject the entire list above eight. A rollback reuses today's registrations.
+  const sites = main ? values.SITE_ORIGINS : catalogue.SITE_ORIGINS;
+  if (typeof sites === 'string') {
+    const fields = websiteOriginFields(sites);
+    if (!fields) throw Error('Invalid SITE_ORIGINS capacity');
+    if (fields.length > 8) {
+      const capacity = join(dir, '.cloudflare/website-origins.json');
+      if (!existsSync(capacity) || read(capacity).limit !== WEBSITE_ORIGIN_LIMIT)
+        throw Error('This Worker archive cannot serve more than eight Website origins');
+    }
+  }
+  let hosting: Hosting = p.hosting ?? {};
+  let bindingId: string | undefined;
+  delete config.env.RELEASE_BINDING_ID;
   if (main) {
-    bindSiteZones(dir, config.env, values);
+    const contract = join(dir, '.cloudflare/site-zones.json');
+    const support = existsSync(contract) ? read(contract) : undefined;
+    bindSiteZones(support?.version, config.env, values);
+    const compatible = support?.productHosts === 1;
+    hosting = bindProductHosts(config, values, compatible, p.productOrigins ?? [], catalogue.SITE_ORIGINS, hosting);
+    if (compatible) bindingId = randomUUID();
     values.WEBSITE_SCOPES = catalogue.WEBSITE_SCOPES;
-  } else values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
+  } else {
+    const slot = config.env.SITE_ORIGINS;
+    if (slot && (slot.type !== 'text' || slot.value !== '')) throw Error('Expected an empty Account Web origins slot');
+    const accountPages = slot ? websiteOrigins(url(p, 'main-web'), catalogue.SITE_ORIGINS) : [];
+    requireRegistration(hosting.routes, accountPages);
+    hosting = { ...hosting, accountPages };
+    if (slot) {
+      config.env.SITE_ORIGINS = { type: 'text', value: accountPages.join(',') };
+      bindingId = randomUUID();
+    }
+    values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
+  }
   const keys = main
     ? [
         'AUTH_ISSUER',
@@ -267,7 +327,6 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
       ]
     : ['KERNEL_ORIGIN', 'AUTH_SECURITY_SCOPE_CONFIGURATION', 'PRIVACY_CONTACT_URL', 'TURNSTILE_SITE_KEY'];
   if (
-    !values ||
     Object.keys(values).length !== keys.length ||
     keys.some((key) => !config.env[key] || typeof values[key] !== 'string' || !values[key])
   )
@@ -281,6 +340,7 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
     throw Error('Wrong Website registration');
   for (const key of keys) config.env[key] = { type: 'secret' };
   config.env.RELEASE_DIGEST = { type: 'text', value: c.digest };
+  if (bindingId) config.env.RELEASE_BINDING_ID = { type: 'text', value: bindingId };
   if (main) {
     config.triggers.push({ type: 'fetch', pattern: p.domain + '/*' });
   } else {
@@ -306,16 +366,18 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
   writeFileSync(path, JSON.stringify(config));
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
-  return secrets;
+  return { secrets, hosting, bindingId };
 }
 
 export function worker(p: Profile, c: Candidate, archive: string, dir: string, account: Candidate | undefined) {
-  const secrets = prepareWorker(p, c, archive, dir, account);
+  const { secrets, hosting, bindingId } = prepareWorker(p, c, archive, dir, account);
   const cf =
     p.environment === 'production' ? cloudflare : (args: string[], cwd: string) => run(['node', cli, ...args], cwd);
   const args = ['deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
   cf([...args, '--dry-run'], dir);
   return {
+    hosting,
+    bindingId,
     pull() {},
     activate() {
       cf(args, dir);

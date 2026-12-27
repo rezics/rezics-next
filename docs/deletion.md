@@ -24,6 +24,14 @@ promises still hold.
 - **Evidence.** Moderation and audit records keep identifiers and decisions, not the deleted content, past the
   window.
 
+## Private memos
+
+Trash hides a memo and all its revisions from ordinary reads. The owner can restore the same private head
+from Trash for 30 days. A legal hold pauses physical deletion without extending that deadline. At expiry
+the memo leaves Trash even if the worker is offline. The [Content purge](../services/kernel/src/content/erasure-contract.md#memo-purge)
+removes every revision, including its excerpt and Subject links, then the head. The private association
+itself is personal. Account erasure takes precedence over the recovery window and covers active memos too.
+
 ## Venue withdrawal and content deletion
 
 Removing a Space or Realm withholds reads that depend on its current container. Withdrawing a Realm publication

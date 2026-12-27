@@ -1,0 +1,133 @@
+import { expect, test } from 'bun:test';
+import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
+import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
+import { projectSource, type Source } from '../src/features/catalogue/cite/source';
+import { literaryDirection } from '../src/features/catalogue/literary-reader/examples';
+import {
+  bookId,
+  bookShowcaseDefinitions,
+  bookStatement,
+  bookSubjectRead,
+  bookTranslator,
+} from '../src/kernel/fixtures/book-showcase';
+import { defaultReader } from '../src/subject/reader';
+import { GREGORIAN_CALENDAR } from '../src/subject/time-presentation';
+
+const id = '0193b000-0000-7000-8000-000000000102';
+const source: Source = {
+  id,
+  title: 'First printing',
+  type: 'Edition',
+  subjectType: 'bf:Instance',
+  revision: 4,
+  path: `/en/subjects/${id}`,
+  sourcesHref: `/en/subjects/${id}/first-printing/sources`,
+  details: 'Translator — Previous credit',
+  missing: [],
+  evidence: [],
+};
+const locations: Row[] = ['p. 10', 'p. 45'].map((location) => ({ id, revision: source.revision, location, source }));
+
+test('two locations share one current disclosure, including same-revision withdrawal and identity mismatch', async () => {
+  const reads: string[] = [];
+  const fresh = await checkRows(
+    locations,
+    async (expected) => {
+      reads.push(expected);
+      return { ...source, details: '' };
+    },
+    new AbortController().signal,
+  );
+  expect(reads).toEqual([id]);
+  expect(fresh.map((row) => [row.location, row.review, row.source?.details])).toEqual([
+    ['p. 10', true, ''],
+    ['p. 45', true, ''],
+  ]);
+  const reopened = await openProject(new File([projectFile(fresh, false)], 'review.json'));
+  const rechecked = await checkRows(reopened.citations, async () => source, new AbortController().signal);
+  expect(rechecked.map((row) => row.review)).toEqual([true, true]);
+  const missing = await checkRows(
+    fresh,
+    async () => ({ ...source, id: '0193b000-0000-7000-8000-000000000103' }),
+    new AbortController().signal,
+  );
+  expect(missing).toEqual(locations.map(({ location }) => ({ id, revision: 4, location, review: true })));
+});
+
+test('a project can carry locators but cannot supply bibliography text or introduce duplicate positions', async () => {
+  const file = (data: string) => new File([data], 'references.json');
+  const saved = await openProject(file(projectFile(locations, true)));
+  expect(saved.citations).toEqual([
+    { id, revision: 4, location: 'p. 10' },
+    { id, revision: 4, location: 'p. 45' },
+  ]);
+  const injected = { ...saved, citations: [{ ...saved.citations[0], source }] };
+  await expect(openProject(file(JSON.stringify(injected)))).rejects.toThrow();
+  await expect(openProject(file(projectFile([locations[0]!, locations[0]!], false)))).rejects.toThrow();
+});
+
+test('CSL keeps one item per checked ID and separates literal roles, dates and private locations', async () => {
+  const { subject, related } = bookSubjectRead(id);
+  const options = {
+    related,
+    digest: bookShowcaseDefinitions.digest,
+    definitions: bookShowcaseDefinitions.release,
+    reader: defaultReader,
+    locale: 'en',
+    directions: ['schema:translator', 'schema:publisher', 'schema:byArtist'].map((p) =>
+      literaryDirection(p, 'forward'),
+    ),
+  };
+  const edition = projectSource({ ...options, subject })!;
+  const recording = projectSource({
+    ...options,
+    subject: {
+      ...subject,
+      id: bookId(881),
+      type: 'schema:MusicRecording',
+      statements: {
+        'schema:byArtist': [bookStatement('schema:byArtist', bookTranslator.id)],
+        'schema:datePublished': [
+          bookStatement('schema:datePublished', {
+            time: '+2021-00-00T00:00:00Z',
+            precision: 9,
+            calendarmodel: GREGORIAN_CALENDAR,
+          }),
+        ],
+      },
+    },
+  })!;
+  const cite = (source: Source, location: string) => ({ id: source.id, revision: source.revision, source, location });
+  const rows = [cite(edition, 'private p. 3'), cite(recording, 'private 01:25'), cite(edition, 'private p. 7')];
+  const origin = 'https://example.org';
+  const preview = formatBibliography(rows, 'en', origin, true)!;
+  const file = formatCsl(preview.sources, origin).text!;
+  expect(preview.text).toContain('private p. 7');
+  expect(file).not.toContain('private');
+  const items = JSON.parse(file);
+  expect(items).toHaveLength(2);
+  expect(items[0]).toMatchObject({
+    type: 'book',
+    id,
+    translator: [{ literal: bookTranslator.label }],
+    ISBN: '9784991000027',
+    'number-of-pages': '352',
+  });
+  expect(items[1]).toMatchObject({
+    type: 'song',
+    id: recording.id,
+    performer: [{ literal: bookTranslator.label }],
+    issued: { 'date-parts': [[2021]] },
+  });
+  for (const item of items) expect(item).not.toHaveProperty('author');
+
+  // Withdrawing a page count changes no plain text and still invalidates both occurrences.
+  const fewer = projectSource({
+    ...options,
+    subject: { ...subject, statements: { ...subject.statements, 'schema:numberOfPages': [] } },
+  })!;
+  expect(fewer.details).toBe(edition.details);
+  const next = await checkRows(rows, async (key) => (key === id ? fewer : recording), new AbortController().signal);
+  expect(next.map((row) => row.review)).toEqual([true, false, true]);
+  expect(formatBibliography(next, 'en', origin, true)).toBeUndefined();
+});

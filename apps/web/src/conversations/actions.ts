@@ -10,6 +10,7 @@ import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
+import { roleFilter, uuid } from './addresses';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import { MediaProblem } from '../media/kernel';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -17,8 +18,7 @@ import { recordPageReadCacheControl } from '../security/page-cache';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import type { SessionEnv } from '../session/client';
 
-// Published IDs use random UUIDs independent of the account partition.
-export const uuid = v.pipe(v.string(), v.uuid());
+export { uuid, roleFilter } from './addresses';
 
 export type Viewer = { accountId: string; csrf: string };
 export type Page = { items: ConversationSummary[]; nextCursor: string | null };
@@ -31,7 +31,6 @@ const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const sha256 = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const localId = v.pipe(v.string(), v.regex(/^[\w-]{1,80}$/));
 const nullableId = v.nullable(uuid);
-export const roleFilter = v.picklist(['about', 'generatedBy', 'participant', 'application']);
 export type Role = v.InferOutput<typeof roleFilter>;
 const list = v.strictObject({
   items: v.array(

@@ -102,10 +102,13 @@ test('verified governor manages direct grants and lifecycle through Account, los
       ).status,
     ).toBe(403);
 
-    const review = async (identity: string) => {
+    const lookup = async (identity: string) => {
       const response = await admin({ operation: 'lookup', identity, viewerId });
       expect(response.status).toBe(200);
-      const { account } = (await response.json()) as { account: AdminAccount };
+      return ((await response.json()) as { account: AdminAccount }).account;
+    };
+    const review = async (identity: string) => {
+      const account = await lookup(identity);
       return { accountId: account.accountId, revision: account.revision, viewerId, key: crypto.randomUUID() };
     };
     const reason = 'private case reference';
@@ -116,6 +119,26 @@ test('verified governor manages direct grants and lifecycle through Account, los
     expect(
       (await admin({ ...(await review(viewerId)), operation: 'revoke', product: 'account_authenticator' })).status,
     ).toBe(400);
+    // An independently granted product changes the revision even when the requested gate is still closed.
+    const before = await review(accountId);
+    const change = async (
+      operation: 'grant' | 'revoke',
+      product: 'realm_book_labels' | 'realm_discussion_classification',
+    ) => expect((await admin({ ...(await review(accountId)), operation, product })).status).toBe(200);
+    await change('grant', 'realm_discussion_classification');
+    expect((await admin({ ...before, operation: 'grant', product: 'realm_book_labels' })).status).toBe(409);
+    expect((await lookup(accountId)).grants).toMatchObject({
+      realm_discussion_classification: true,
+      realm_book_labels: false,
+    });
+    await change('grant', 'realm_book_labels');
+    await change('revoke', 'realm_discussion_classification');
+    expect((await lookup(accountId)).grants).toMatchObject({
+      realm_discussion_classification: false,
+      realm_book_labels: true,
+    });
+    await change('revoke', 'realm_book_labels');
+
     const initial = await review('@Platform_member');
     expect(initial.accountId).toBe(accountId);
     expect((await admin({ ...initial, operation: 'grant', product: 'vault' })).status).toBe(200);

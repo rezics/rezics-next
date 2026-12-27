@@ -1,3 +1,4 @@
+import { useCollectionDraftNavigation } from './collection-draft-navigation';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
@@ -103,6 +104,12 @@ function CollectionAddMembersForm({
   const accepted = receipt.current?.accepted ?? false;
   const frozen = Boolean(receipt.current?.uncertain || accepted);
   const needsReview = !frozen && reviewed !== visibility;
+  const departure = useCollectionDraftNavigation({
+    dirty: notes.size > 0,
+    locked: pending || !!receipt.current?.uncertain,
+    // A confirmed add can itself navigate on refresh when the guide has changed visibility.
+    isCurrent: () => !pasting && !receipt.current?.accepted && !!currentCsrf(),
+  });
   const pasteAllowed = visibility === 'private' && !needsReview;
   const audience = frozen ? receipt.current!.data.expectedVisibility : visibility;
 
@@ -223,6 +230,7 @@ function CollectionAddMembersForm({
 
   return (
     <form
+      method="post"
       ref={form}
       hidden={!ready}
       className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
@@ -231,6 +239,7 @@ function CollectionAddMembersForm({
       aria-describedby={failure ? `${noteId}-error` : undefined}
     >
       <h2 className="min-w-0 font-semibold">{m.library_collection_add_items()}</h2>
+      {departure}
       {pasteAllowed ? (
         <Button
           className="ui-control"
@@ -247,6 +256,7 @@ function CollectionAddMembersForm({
       <EntityPicker
         className="[&_input]:min-w-0"
         label={m.library_collection_find_subject()}
+        placeholder={m.subject_lookup_hint()}
         search={searchSubjectChoices}
         src={coverSrc}
         value={selected}
@@ -296,7 +306,12 @@ function CollectionAddMembersForm({
                 if (!currentCsrf() || locked.current || receipt.current?.accepted || receipt.current?.uncertain) return;
                 receipt.current = null;
                 const value = event.target.value;
-                setNotes((previous) => new Map(previous).set(subject.id, value));
+                setNotes((previous) => {
+                  const next = new Map(previous);
+                  if (value) next.set(subject.id, value);
+                  else next.delete(subject.id);
+                  return next;
+                });
               }}
             />
             <CollectionTextInputHelp id={noteId} field="note" value={note} submitted={textSubmitted} />

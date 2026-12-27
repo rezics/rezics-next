@@ -1,11 +1,13 @@
 /* Phone tabs own Create, Inbox and You. Installed windows hide those tabs and keep the full header. */
 @media (width < 48rem) and (not (display-mode: standalone)) {
-  [data-phone-navigation-clearance]:not([data-standalone]) [data-shell-header] [data-tab-action] {
+  [data-phone-navigation-clearance]:not([data-standalone]) [data-shell-header]:not([data-product]) [data-tab-action] {
     display: none;
   }
 
   [data-phone-navigation-clearance]:not([data-standalone])
-    [data-shell-header]:not([data-zone-header-state='replaced']):not(:has([data-account-unavailable])) {
+    [data-shell-header]:not([data-product]):not([data-zone-header-state='replaced']):not(
+      :has([data-account-unavailable])
+    ) {
     & > [data-platform-bar] {
       grid-template-columns: auto minmax(0, 1fr) auto;
       column-gap: 0.25rem;
@@ -46,9 +48,55 @@
   }
 }
 
-/* Reserve the second row for standalone phones before the header observer starts. */
+/* Standalone product windows use the same single row as phone browsers. */
 @media (width < 48rem) and (display-mode: standalone) {
-  [data-phone-navigation-clearance] {
+  [data-phone-navigation-clearance]:not([data-without-phone-tabs]) {
     --shell-header-height: 7.5rem;
+  }
+}
+
+[data-phone-navigation-clearance][data-without-phone-tabs] {
+  --bottom-nav-height: 0px;
+}
+
+[data-shell-header][data-product] {
+  @media (width < 48rem) {
+    & [data-platform-bar] {
+      grid-template-columns: minmax(0, max-content) minmax(2.75rem, 1fr) auto;
+      column-gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      min-height: 3.25rem;
+    }
+
+    & [data-shell-header-leading] {
+      gap: 0;
+    }
+
+    & [data-shell-header-actions] {
+      grid-column: 3;
+    }
+
+    &[data-product-list] [data-platform-bar] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-bottom: 0.5rem;
+
+      & [data-shell-header-actions] {
+        grid-column: 2;
+      }
+    }
+  }
+
+  @media (width < 24rem) {
+    & [data-product-start] > svg {
+      display: none;
+    }
+  }
+
+  @media (scripting: none) {
+    & [data-shell-header-middle],
+    & [data-shell-guest-menu],
+    & [data-open-navigation] {
+      display: none;
+    }
   }
 }

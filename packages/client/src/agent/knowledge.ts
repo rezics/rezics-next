@@ -1,3 +1,4 @@
+import { memoTools } from './knowledge-memos.ts';
 import { Type as t } from 'typebox';
 import { knowledgeContent, prepareKnowledgeContent, sha256, unpackKnowledge } from './knowledge-document.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
@@ -12,6 +13,7 @@ export function knowledgeTools(context: AgentContext) {
   const owned = (notebookId: string, documentId: string) => notebooks()({ notebookId }).documents({ documentId });
   const document = (documentId: string) => context.kernel().knowledge.documents({ id: documentId });
   return [
+    ...memoTools(context),
     tool(
       'knowledge_prepare',
       'Render Markdown and typed citations as a native document locally. Check the labels and links before sending the same content to knowledge_create or knowledge_revise.',

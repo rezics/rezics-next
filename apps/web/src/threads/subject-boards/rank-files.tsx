@@ -1,0 +1,257 @@
+import type { SubjectBoard } from '@rezics/document';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { FolderOpen, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { boardNames, importBoardFile } from './model';
+import { deviceBoards, savedBoardLimit, type SavedBoard } from './rank-storage';
+
+const panel = 'max-h-[88dvh] overflow-auto overscroll-contain sm:max-w-lg';
+
+export function BoardFile({ onOpen, compact = false }: { onOpen: (board: SubjectBoard) => void; compact?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <input
+        type="file"
+        accept=".json,application/json"
+        hidden
+        ref={input}
+        onChange={async (event) => {
+          const node = event.currentTarget;
+          const file = node.files?.[0];
+          node.value = '';
+          if (!file) return;
+          setBusy(true);
+          setError(false);
+          try {
+            const board = await importBoardFile(file);
+            if (node.isConnected) onOpen(board);
+          } catch {
+            if (node.isConnected) setError(true);
+          } finally {
+            if (node.isConnected) setBusy(false);
+          }
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className={compact ? 'ui-control max-sm:size-11 max-sm:p-0' : 'ui-control'}
+        title={m.rank_open_file()}
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        <Upload aria-hidden />
+        <span className={compact ? 'max-sm:sr-only' : undefined}>{m.rank_open_file()}</span>
+      </Button>
+      {error ? (
+        <p className="basis-full text-sm" role="alert">
+          {m.rank_file_error()}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function SavedBoards({
+  onOpen,
+  onDelete,
+  close,
+}: {
+  onOpen: (saved: SavedBoard) => void;
+  onDelete?: (id: string) => void;
+  close: () => void;
+}) {
+  const [rows, setRows] = useState<SavedBoard[]>();
+  const [confirm, setConfirm] = useState<SavedBoard>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void deviceBoards().then((result) => {
+      if (!active) return;
+      if (result.kind === 'ready') setRows(result.rows);
+      else setError(m.rank_storage_error());
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function remove(row: SavedBoard) {
+    setBusy(true);
+    const result = await deviceBoards({ kind: 'delete', previous: row });
+    if (result.kind === 'ready') {
+      onDelete?.(row.id);
+      setRows(result.rows);
+      setError('');
+    } else setError(result.kind === 'changed' ? m.rank_conflict() : m.rank_storage_error());
+    setBusy(false);
+    setConfirm(undefined);
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className={panel} showCloseButton={!busy}>
+        <DialogTitle className="pe-7">{m.rank_saved_boards()}</DialogTitle>
+        <DialogDescription>{m.rank_device_help()}</DialogDescription>
+        {error ? <p role="alert">{error}</p> : null}
+        {!rows && !error ? <p role="status">{m.candidate_loading()}</p> : null}
+        {rows && !rows.length ? <p role="status">{m.rank_empty()}</p> : null}
+        {rows?.length ? (
+          <ul className="min-w-0 divide-y">
+            {rows.map((row) => {
+              const title = row.board.title.trim() || boardNames()[row.board.kind];
+              const when = new Date(row.updated).toLocaleString(getLocale(), {
+                dateStyle: 'medium',
+                timeStyle: 'medium',
+              });
+              return (
+                <li key={row.id} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 rounded-lg p-2 text-start hover:bg-muted focus-visible:ring-2"
+                    disabled={busy}
+                    onClick={() => onOpen(row)}
+                  >
+                    <span className="block font-medium wrap-anywhere" dir="auto">
+                      {title}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {boardNames()[row.board.kind]} · {m.rank_count({ count: row.board.items.length })} · {when}
+                    </span>
+                    <span className="line-clamp-2 text-sm wrap-anywhere">
+                      {row.board.items
+                        .map((item) => item.label)
+                        .filter(Boolean)
+                        .slice(0, 3)
+                        .join(' · ')}
+                    </span>
+                  </button>
+                  {onDelete ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ui-touch-target"
+                      size="icon"
+                      disabled={busy}
+                      aria-label={m.library_remove() + ' ' + title}
+                      onClick={() => setConfirm(row)}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  ) : null}
+                  {confirm === row ? (
+                    <div className="flex basis-full flex-wrap items-center justify-end gap-2">
+                      <p className="me-auto text-sm">{m.rank_remove_confirm()}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="ui-control"
+                        disabled={busy}
+                        onClick={() => setConfirm(undefined)}
+                      >
+                        {m.action_cancel()}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        className="ui-control"
+                        disabled={busy}
+                        onClick={() => void remove(row)}
+                      >
+                        {m.library_remove()}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SaveBoard({
+  board,
+  previous,
+  close,
+  saved,
+}: {
+  board: SubjectBoard;
+  previous: SavedBoard | undefined;
+  close: () => void;
+  saved: (row: SavedBoard) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [name, setName] = useState(board.title);
+  async function save(replace: boolean) {
+    if (busy) return;
+    setBusy(true);
+    const next = name === board.title ? board : { ...board, title: name };
+    const result = await deviceBoards({ kind: 'save', board: next, previous: replace ? previous : undefined });
+    setBusy(false);
+    if (result.kind === 'ready') saved({ ...result.rows[0]!, board: next });
+    else
+      setError(
+        result.kind === 'full'
+          ? m.rank_full({ count: savedBoardLimit })
+          : result.kind === 'changed'
+            ? m.rank_conflict()
+            : m.rank_storage_error(),
+      );
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className={panel} showCloseButton={!busy}>
+        <DialogTitle className="pe-7">{m.rank_save_device()}</DialogTitle>
+        <DialogDescription>{m.rank_device_help()}</DialogDescription>
+        <label className="grid min-w-0 gap-1 text-sm font-medium">
+          {m.board_layout_title()}
+          <Input
+            maxLength={160}
+            value={name}
+            placeholder={boardNames()[board.kind]}
+            disabled={busy}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        </label>
+        {error ? <p role="alert">{error}</p> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {previous ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={busy}
+              onClick={() => void save(false)}
+            >
+              {m.rank_save_copy()}
+            </Button>
+          ) : null}
+          <Button type="button" className="ui-control" disabled={busy} onClick={() => void save(!!previous)}>
+            <FolderOpen aria-hidden />
+            {previous ? m.rank_update() : m.rank_save_device()}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

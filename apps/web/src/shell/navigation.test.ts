@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { productForPath } from './product-navigation';
 import { createNavigation, navigationForPlacement, resolveNavigation } from './navigation';
 
 const navigation = createNavigation([
@@ -27,10 +28,19 @@ test('localized route prefixes select the intended link only at segment boundari
   expect(neighboringPath?.current).toBe(false);
 });
 
+test('a localized deep link retains the product that owns its content', () => {
+  const product = (pathname: string) => productForPath({ locale: 'zh-Hant', pathname });
+  expect(product('/zh-Hant/knowledge/notebooks/n/documents/d')).toBe('notes');
+  expect(product('/zh-Hant/knowledge/documents/d?from=notes')).toBe('research');
+  expect(product('/zh-Hant/studio/conversations/thread')).toBe('dialogue');
+  expect(product('/zh-Hant/zones/studio')).toBeUndefined();
+});
+
 test('global placement keeps Feeds and Library private without changing contextual navigation', () => {
   const entries = createNavigation([
     ...[
       'shell.home',
+      'shell.products',
       'shell.library',
       'shell.browse',
       'content.discussions',
@@ -54,6 +64,7 @@ test('global placement keeps Feeds and Library private without changing contextu
   ]);
   expect(navigationForPlacement(entries, 'global-sidebar', 'signed-in').map(({ id }) => id)).toEqual([
     'shell.home',
+    'shell.products',
     'shell.browse',
     'content.discussions',
     'shell.feeds',
@@ -62,6 +73,7 @@ test('global placement keeps Feeds and Library private without changing contextu
   for (const session of ['unknown', 'signed-out', 'unavailable'] as const)
     expect(navigationForPlacement(entries, 'global-sidebar', session).map(({ id }) => id)).toEqual([
       'shell.home',
+      'shell.products',
       'shell.browse',
       'content.discussions',
     ]);

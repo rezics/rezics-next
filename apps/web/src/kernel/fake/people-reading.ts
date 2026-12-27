@@ -21,13 +21,23 @@ import { authoredReadingPage } from './thread-reading-page';
 
 /** Invented public profiles, served through the real application routes and installed read plan. */
 export type PeopleReadingFamily = 'character' | 'person' | 'organization';
-export type PeopleReadingState = 'complete' | 'performance' | 'sparse' | 'name-only' | 'relation-failure';
+export type PeopleReadingState =
+  | 'complete'
+  | 'performance'
+  | 'sparse'
+  | 'name-only'
+  | 'relation-failure'
+  | 'namesakes'
+  | 'unavailable-correction';
 export const peopleReadingId = (n: number) => `0193e000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const peopleReadingIds = {
   character: peopleReadingId(1),
   person: peopleReadingId(2),
   organization: peopleReadingId(3),
 };
+export const namesakeWork = { id: peopleReadingId(280), label: 'Letters to the Tide Archive' };
+export const namesakeRealm = { id: peopleReadingId(281), title: 'Harbour readers' };
+const namesakeContext = peopleReadingId(282);
 const profile = profileJson as PresentationProfile;
 const release = definitions.release as Release;
 const showcasePlan = createShowcaseSubjectPlan(release, definitions.digest);
@@ -299,6 +309,36 @@ export function peopleReadingFixture(scenario: PeopleReadingState = state) {
     };
     subjects.set(work.subject.id, work);
   }
+  if (scenario === 'namesakes' || scenario === 'unavailable-correction') {
+    const work = subject(
+      namesakeWork.id,
+      'schema:Book',
+      { en: namesakeWork.label },
+      'A novel told through letters between the harbour and a ferry.',
+    );
+    character.subject.labels = sibling.subject.labels = { en: 'Sora' };
+    for (const current of [character, sibling]) {
+      current.summary = {
+        id: current.subject.id,
+        type: current.subject.type,
+        types: [current.subject.type],
+        creativeWork: false,
+        cover: current.summary?.cover ?? null,
+        label: { value: 'Sora', language: 'en' },
+        ...(scenario === 'namesakes'
+          ? { description: { value: current.subject.descriptions.en!, language: 'en' } }
+          : {}),
+      };
+    }
+    sibling.subject.statements['schema:height'] = [
+      assertion(118, 'schema:height', { amount: '+158', unit: 'http://www.wikidata.org/entity/Q174728' }),
+    ];
+    work.subject.statements['schema:character'] = [
+      assertion(119, 'schema:character', sibling.subject.id),
+      assertion(120, 'schema:character', character.subject.id),
+    ];
+    subjects.set(work.subject.id, work);
+  }
   for (const read of subjects.values()) {
     const targets = Object.values(read.subject.statements)
       .flat()
@@ -469,12 +509,17 @@ export function peopleReadingPage(
   scenario: PeopleReadingState = state,
   continuation?: PageContinuation,
   stream?: string,
+  realm?: string,
 ): SubjectPageData {
   const fixture = peopleReadingFixture(scenario);
   const current = fixture.subjects.get(id)!;
   const target = { type: current.subject.type, bases: release.types[current.subject.type]!.bases };
   const resolved = resolveView(profile, target, view)!;
-  const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
+  const context =
+    scenario === 'namesakes' && realm === namesakeRealm.id
+      ? { id: namesakeContext, population: { kind: 'realm' as const, ...namesakeRealm } }
+      : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } };
+  current.subject.context = context.id;
   const { document, plan, directions, streams, selected } = showcasePlan(
     current.subject,
     view,
@@ -545,7 +590,7 @@ export const routes: FakeRoute[] = [
     path: '/v1/pages:read',
     story: async ({ request }) => {
       const input = (await request.json()) as {
-        target: { subject?: string; view?: View };
+        target: { subject?: string; view?: View; realm?: string };
         languages?: string[];
         continuation?: PageContinuation;
         stream?: string;
@@ -560,6 +605,7 @@ export const routes: FakeRoute[] = [
           state,
           input.continuation,
           input.stream,
+          input.target.realm,
         ),
       };
     },
@@ -570,6 +616,14 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const current = peopleReadingFixture().subjects.get(match![1]!);
       if (!current) return;
+      if (
+        state === 'unavailable-correction' &&
+        current.subject.id === peopleReadingIds.character &&
+        new URL(request.url).searchParams.has('context')
+      )
+        return { status: 503, code: 'dependency_unavailable' };
+      if (state === 'namesakes' && new URL(request.url).searchParams.get('context') === namesakeContext)
+        current.subject.context = namesakeContext;
       return { status: 200, ...current, summary: summary(current, localeOf(request)) };
     },
   },

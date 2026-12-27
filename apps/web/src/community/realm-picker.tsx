@@ -19,7 +19,10 @@ export function realmPickerQuery(input: string, origin: string): HomeRealmReques
   let value = input.trim();
   if (!value || value.length > 2048 || value.includes('\\') || value.startsWith('//')) return null;
   let kind: 'id' | 'address' | undefined;
-  if (value.startsWith('/') || /^https?:\/\//i.test(value)) {
+  if (value.startsWith('r/')) {
+    kind = 'address';
+    value = value.slice(2);
+  } else if (value.startsWith('/') || /^https?:\/\//i.test(value)) {
     try {
       const url = new URL(value, origin);
       if ((url.origin !== origin && url.origin !== 'https://rezics.com') || url.username || url.password) return null;

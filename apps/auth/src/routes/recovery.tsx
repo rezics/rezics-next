@@ -142,7 +142,7 @@ function RecoveryForm({ attempt }: { attempt: RecoveryAttempt }) {
   const signInNavigation = useContext(RecoverySignInNavigation);
   const [hasFragment, setHasFragment] = useState<boolean | null>(null);
   const [continuation, setContinuation] = useState<RecoveryContinuation>();
-  const signInHref = recoverySignInHref(continuation, signInNavigation.websiteOrigin);
+  const signInHref = recoverySignInHref(continuation, signInNavigation.websiteOrigins);
   const [fresh, setFresh] = useState(false);
   const historical = !hasFragment && hasRecoveryHistory(attempt.returned);
   const advice = useRecoveryPage(

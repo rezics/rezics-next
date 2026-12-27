@@ -252,6 +252,7 @@ export function ItemCard({
       <CoverCard
         headingLevel={headingLevel}
         link={TitleLink}
+        {...(creditLinkLabel ? { linkLabel: creditLinkLabel } : {})}
         {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
         title={title}
         {...(item.label.lang ? { titleLang: item.label.lang } : {})}
@@ -330,7 +331,16 @@ export function CoverList({
   /** Optional per-row destination and disclosed assertion focus for bounded visit adapters. */
   itemVisit?: (
     item: Item,
-  ) => { link?: RowValue['link']; holder?: string; details?: ReactNode; href?: string; rowId?: string } | undefined;
+  ) =>
+    | {
+        link?: RowValue['link'];
+        holder?: string;
+        details?: ReactNode;
+        href?: string;
+        rowId?: string;
+        linkLabel?: string;
+      }
+    | undefined;
   preview?: boolean;
   fixedDensity?: boolean;
   /** Optional adapter for a presentation already resolved from the current released Type hierarchy. */
@@ -430,6 +440,7 @@ export function CoverList({
         {...(visit?.href ? { destinationHref: visit.href } : {})}
         returnTo={returnTo}
         credit={credits}
+        creditLinkLabel={visit?.linkLabel}
         creditRole={creditRole}
         showSources={showSources}
         {...(item.credit && creditVisit

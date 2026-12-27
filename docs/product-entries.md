@@ -4,32 +4,52 @@ A student can bookmark a place to write, follow a friend's reading order and ope
 Each visit should start at the work the student came to do. Home helps people find another product.
 It should never be a required stop on any of those three visits.
 
-**Give Knowledge and Studio the first dedicated workspaces.** Test Conversations as a third
-destination with an audience outside books. Give editors a way to run many topic sites with
-[Zones](zones.md). Books is the first important example of that model. Support direct links to
-useful tools and shared results before giving each a site name.
+**Support nine direct workspaces.** A visitor can start with a product, a public result
+or a configured topic site. The [product chooser](../apps/web/src/routes/products.tsx) at
+`/products` helps someone who has yet to choose. Someone with a saved link can bypass it.
 
-This is a product plan. The [product guide](products/index.md) describes user journeys,
-[scope](scope.md) controls public availability and [product boundaries](product-model.md)
-identify the authority behind each record. The address examples below reserve no domains.
+The [product guide](products/applications/web.md) explains how to get started.
+[Product boundaries](product-model.md) identify the owner behind each record.
 [Evidence and alternatives](research/index/product-entries.md) explain the choices.
+[Release scope](scope.md) controls availability. A workspace in development, an approved
+host and a live release are three separate decisions. The example addresses below have
+no operational effect.
 
 ## Pick a starting point
 
-| Visitor and reason to arrive | First useful result | Next visit | Address to try |
-| --- | --- | --- | --- |
-| A student with a thought and no project | Save one private line, then close the page | Find it by capture time on another device and connect it to a source | `/knowledge`, then evaluate `notes.example.test` |
-| A researcher following a claim | Check the source and save an interpretation in a notebook | Compare revisions and share just the selected analysis | A document link or the same Knowledge workspace |
-| A returning author | Continue a draft or write the first chapter before creating a catalogue record | Write chapter two and inspect what readers see | `/studio`, then evaluate `studio.example.test` |
-| A reader checking an AI answer | Read the cited reply, inspect its parent and return to the same passage | Reuse the citation or compare an alternative | A published Conversation link. Test `dialogue.example.test` for the author's `/studio/conversations` |
-| An editor preparing a club guide | Write a page, check the saved address as a guest and share it | Correct it or end public access at the same address | A [named path](paths.md) or `/zones/{id}`. A selected public Zone can have a dedicated address |
-| Someone following a reference | Reach the intended comparison, list entry or board without reconstructing it | Follow a source, continue in order or make a personal comparison | A link to the result, with its own return path |
+| Product and native start | First useful result | How someone returns or takes the work away |
+| --- | --- | --- |
+| [Notes](products/personal/knowledge.md) `/knowledge` | Write a line without a title or account. Download a text copy or sign in to save a private memo | Retrieve it by text, date, pin or tag. Review an older version, export selected notes or develop one passage in a notebook |
+| [Studio](products/creation/studio.md) `/studio` | Write the first chapter without creating a public record | Resume that manuscript, review a disputed save and take a copy in outline order |
+| [Dialogue](products/personal/conversations.md) `/studio/conversations` | Review an export on the device, remove personal details and keep the selected messages | Find the draft again. Preview the selected publication, cite a precise reply and withdraw the publication without exposing the draft |
+| [Research](knowledge/references.md) `/knowledge/research` | Assess how published documents or passages support a claim | Send only the public sources, or review a private interpretation and its notebook location before saving |
+| [Compare](products/knowledge/analytics.md) `/catalogue/compare` | Identify each entry through a title, identifier or link and compare the evidence | Reopen the ordered pair, follow a difference to its source or export the values as reviewed |
+| [Cite](products/knowledge/cite.md) `/cite` | Distinguish editions or recordings, then add the page or time used | Reorder the bibliography, reopen the downloaded project or send the sources to a citation manager as CSL-JSON |
+| [Lists](products/personal/collections.md) `/collections` | Follow a reading order or start a private guide in My lists | Return to the exact occurrence, even when a work appears twice. The curator can preview changes and read the saved result |
+| [Rank](products/community/boards.md) `/rank` | Build a board or reorder a private copy of a shared one | Save in this browser, exchange a board file or image, compare orders and deliberately add the result to a discussion draft |
+| [Worlds](products/knowledge/atlas.md) `/atlases` | Explore a story map or create a private one | Return to an event on the right sheet, preview changes and share the released place at the intended story time |
 
-A short name like **Notes** describes a way into [Knowledge](knowledge-workspaces.md).
-Use the same account, records and editor whether the person enters from a pinned shortcut,
-a chapter or a research project. Keep **Memo** as the fast path within that workspace.
-For a person bringing material from another app, the first success is finding a saved item again
-with its text, source and audience intact. Counting imported files misses that question.
+A name such as `notes.example.test` can keep the workspace open at that address. Every
+workspace also has a localized path on Main. Give a student the shortest route to a saved
+thought. Give the recipient of a citation the precise public reading. Neither needs an
+intermediate product page. An installed shortcut reopens the chosen start. A private draft,
+local board and portable file have different lifetimes, which the relevant product must explain.
+
+## Investment order
+
+1. **Daily writing.** Prioritize Notes and Studio for people returning to their own work.
+   A first save, an interrupted save and the next visit are one commitment. Importing a
+   large archive has value only if someone can find and reuse the right item afterward.
+2. **Work that travels.** Dialogue, Research, Compare and Cite can attract someone who has
+   never visited the catalogue. Make the recipient's exact branch, passage, ordered pair
+   or source independently understandable. Keep unshared reasoning and drafts local to their owner.
+3. **Participation and creation.** Lists, Rank and Worlds each give the recipient something
+   different to do. Follow an order, disagree with it or explore a point in a story. Preserve
+   the original when the recipient experiments. The person making a public change controls
+   when it is shared.
+
+This order guides where to spend the next increment of design and research effort. Each
+workspace has its own starting action, recovery and reason to return. Measure each separately.
 
 ## Choose the right owner
 
@@ -48,6 +68,14 @@ editorial power or access. An independent [application or service](product-model
 also needs a reason such as offline work or a different operating boundary.
 
 ## Books is a Zone
+
+Keep the [Books discovery design](https://storybook.rezics.com/?path=/story/zones-books--home)
+as a theme on a configured Zone. The discovery page can select, arrange and style shared
+blocks. On a single book, edition or character, the [Subject](products/knowledge/catalogue.md)
+owns identity and facts. [Wiki](products/knowledge/wiki.md) owns the correction journey.
+A name, a summary, a source and a proposed correction must still refer to the same entry
+when approached from a second topic site. Preserve the visitor's selected Context and
+the return to the originating list.
 
 A books editor and a games editor should be able to make different sites by choosing
 different pages, copy, languages, definitions and admitted lists. A third editor can use the
@@ -83,37 +111,21 @@ a preview and a working direct URL cannot change these conditions.
 
 ## Portfolio decisions
 
-Choose the next investment by the work someone can complete. These forty cases include
-things people already do in REZICS. A later decision about a dedicated entrance leaves the
-existing experience available wherever [scope](scope.md) permits it.
+The nine workspaces above and these three shared capabilities account for twelve of the
+forty directions. The remaining twenty-eight have a home or a specific reason to wait.
 
-### Lead with two workspaces and a reusable site model
+### Extend the existing product
 
-| Direction | First decision | Evidence that matters |
+| Direction | Owner | Decisive observation |
 | --- | --- | --- |
-| [Notes](knowledge-workspaces.md) | Start privately. Organize around a Subject when useful. Publish one chosen notebook revision | A writer reopens a note, follows a reference and shares one analysis without revealing its siblings |
-| [Studio](products/creation/studio.md) | Give authors their own start and return, including work with no public record | The author revises a second chapter while the first published version remains readable |
-| [Books](products/guides/books.md) | Configure discovery as a Zone and preserve native identifier, Library and reading operations | A guest distinguishes two translations, follows one, returns to the right list and repeats with an unrelated site |
+| Memo | Fast capture inside [Knowledge](knowledge-workspaces.md) | Save without filing, find an older thought beyond the first search window and turn selected writing into a private note |
+| Clip | The [Connect extension](products/applications/connect.md) | Reopen an ordered set of passages, review the exact text for transfer and leave personal annotations out unless deliberately selected |
+| Books | A themed [Zone](zones.md) and core Subjects | A guest can return from an edition to the exact list. A games editor and a character encyclopedia can reuse the same page structure |
 
-### Try a direct task before opening another site
-
-| Candidate | Where to try it | Keep investing if |
-| --- | --- | --- |
-| Memo | The first writing field in Knowledge, with no required title or Subject | A phone user can save once, find the older entry on a later page and add a link without making it public |
-| Clip | [Connect](products/applications/connect.md), starting with a selected passage | A person comes back to the source and reuses exactly the reviewed text, keeping private annotations optional |
-| Research | A published analysis with [exact references](knowledge/references.md) | A reader distinguishes a whole report from its cited paragraph and recovers the argument after one target disappears |
-| Dialogue | [Conversations](conversations.md) in Studio and a public reply URL | The recipient can tell a reply's parent from its addressee, check the passage and cite it again |
-| Compare | The [same operation](entity-analysis.md) for two editions or two other entries | A new reader can reproduce the question, inspect evidence and replace either side without guessing what missing data means |
-| Cite | A record and a reader-supplied locator, such as a print page or recording time | A pasted citation identifies the right source and opens the record again, including when clipboard access fails |
-| Lists | A [public Collection](products/personal/collections.md) and the exact starting occurrence | A reader continues after the second of two identical works, even when the curator moves it |
-| Rank | A [board](products/community/boards.md) in a shared discussion | A second person reorders a copy, compares it privately and deliberately decides whether to reply |
-| Worlds | [Atlas](products/knowledge/atlas.md) and Studio | An author previews a place at a given story date and the recipient sees it before later spoilers, without the author's journal |
-
-Start Dialogue with one export the author can share. Review the selected branch and what is
-missing before saving. Preview a public excerpt separately. Let a guest move from its second
-identical phrase to the parent question and back. After withdrawal an old citation cannot
-silently retarget another answer. If people only send whole conversations, retain the existing
-Studio entrance. A new service to run models is unnecessary for this experiment.
+Keep [Desktop](products/applications/desktop.md) shortcuts, offline
+[Browser](products/applications/browser.md) notes and [Local Editor](products/applications/local-editor.md)
+files in their respective clients. A companion can start the same job through a native menu
+or offline file. The user chooses when to transfer material to the website.
 
 ### Keep the action where the person already is
 
@@ -164,14 +176,15 @@ Studio entrance. A new service to run models is unnecessary for this experiment.
    fresh session, another language and a second account. Keep the same authorized destination
    through [sign-in](accounts/sessions.md). A shared result needs a durable resource address.
    Keep the sender's transient cursor, draft, local layout history and private notes out of it.
-2. **Try a short first-party address.** A configured root can send the visitor to the
-   existing workspace or to one confirmed public Zone on the canonical Web origin. Keep
-   deep links there. A redirect tests recall and access to the first action. It does not
-   demonstrate an independently hosted website. See the [Web contract](../apps/web/docs/public-pages.md).
-3. **Host a product in place only when the visit benefits.** Give it an identifiable start,
-   local navigation, recovery and help. Verify the actual service origins, callbacks, sign-out,
-   uploads, language choice, cross-product returns, link previews and access withdrawal.
-   Keep one [canonical public URL](seo.md) per language for the same reading. Existing
+2. **Choose the address behavior.** On an approved first-party site, a localized root
+   starts the product and its own pages stay on that site. An explicit redirect instead opens
+   the ordinary destination on Main. The redirect address itself serves no workspace.
+   Use that option only for shortcuts. A dedicated topic address selects a public Zone by ID and rechecks its Home.
+   See the [Web contract](../apps/web/docs/public-pages.md).
+3. **Qualify the complete visit.** Provide local navigation, recovery and help. Confirm
+   exact origins, sign-in callbacks, sign-out, uploads, language, installation, cross-product
+   return, link previews and withdrawal. Never copy a visitor's session or draft to a sibling
+   host. Keep one [canonical public URL](seo.md) per language for the same reading. Existing
    [Handbook](../apps/handbook/README.md) addresses remain reserved.
 4. **Make removal cheap.** Keep the ordinary links working if an alias is disabled. Plan
    redirects for issued public links before moving a canonical page. A failed or retired

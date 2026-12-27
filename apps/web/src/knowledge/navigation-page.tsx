@@ -14,6 +14,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSync
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { websiteSignInHref } from '../session/return-target';
 import { sessionRecoverySignInHref } from '../session/unavailable';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -84,6 +85,7 @@ function NavigationFrame({
         {outline && (
           <Link
             to="/knowledge"
+            search={{ view: 'notebooks' }}
             activeOptions={{ exact: true }}
             preload={false}
             className={`${knowledgeNavigationLink} min-h-10 text-sm`}
@@ -166,11 +168,11 @@ export function KnowledgeNavigationEntry({
         {access === 'signed-out' && (
           <a
             className={knowledgeNavigationLink}
-            href={sessionRecoverySignInHref(
+            href={
               address.kind === 'owned'
-                ? `/${locale}/knowledge`
-                : `/${locale}/knowledge/notebooks/${address.notebookId}`,
-            )}
+                ? websiteSignInHref(`/${locale}/knowledge?view=notebooks`)
+                : sessionRecoverySignInHref(`/${locale}/knowledge/notebooks/${address.notebookId}`)
+            }
           >
             {address.kind === 'owned'
               ? m.rw_knowledge_notebooks({}, options)

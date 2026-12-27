@@ -111,18 +111,42 @@
       "project": "Discourse",
       "checkout": "discourse",
       "repository": "https://github.com/discourse/discourse",
-      "revision": "69e8ebf6a98843327e16bb16633440ba235ac31c",
-      "licence": "GPL-2.0",
+      "revision": "0251c030af58829c98771eb4434427f2b7f71fde",
+      "licence": "GPL-2.0-or-later",
       "licence_files": [
-        "LICENSE.txt"
+        "LICENSE.txt",
+        "README.md"
       ],
       "source_files": [
         "app/controllers/reviewable_claimed_topics_controller.rb",
+        "app/controllers/reviewables_controller.rb",
+        "app/controllers/topics_controller.rb",
+        "app/models/category.rb",
+        "app/models/reviewable.rb",
+        "app/models/tag.rb",
+        "app/models/topic.rb",
         "app/models/topic_user.rb",
-        "lib/new_post_manager.rb"
+        "app/services/post_alerter.rb",
+        "frontend/discourse/app/components/discovery/categories-display.gjs",
+        "frontend/discourse/app/routes/tag/show.js",
+        "frontend/discourse/app/templates/discovery/list.gjs",
+        "frontend/discourse/app/templates/tags/index.gjs",
+        "lib/discourse_tagging.rb",
+        "lib/guardian/category_guardian.rb",
+        "lib/new_post_manager.rb",
+        "lib/search.rb",
+        "lib/topic_query.rb",
+        "plugins/discourse-assign/app/controllers/discourse_assign/assign_controller.rb",
+        "plugins/discourse-solved/app/services/discourse_solved/accept_answer.rb",
+        "plugins/discourse-solved/app/services/discourse_solved/shared_issue/toggle.rb",
+        "plugins/discourse-solved/lib/discourse_solved/guardian_extensions.rb",
+        "plugins/discourse-solved/lib/discourse_solved/register_filters.rb",
+        "plugins/discourse-topic-voting/lib/discourse_topic_voting/user_extension.rb",
+        "spec/requests/categories_controller_spec.rb",
+        "spec/requests/tags_controller_spec.rb"
       ],
-      "observation": "A reviewable topic can be claimed and released. A competing claim returns a conflict. The reader's last-read post and first-post approval rules live in separate flows.",
-      "implication": "Separate case ownership, read position and admission. Each solves a different REZICS problem."
+      "observation": "A topic has one category and may carry several tags. Separate directories lead to a shared list filtered before paging. A competing review claim returns a conflict. Read position and first-post approval have their own records.",
+      "implication": "Intersect independent choices before paging. Keep filing, readership, approval and case ownership separate."
     },
     {
       "project": "Discuz! Q",

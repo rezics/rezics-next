@@ -1,5 +1,6 @@
 import * as v from 'valibot';
-import { siteLink, postFromLink } from '../threads/post-link';
+import { siteLink } from '../paths/site-link';
+import { postFromLink } from '../threads/post-link';
 
 const spatialIdPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const spatialId = new RegExp(`^${spatialIdPattern}$`);

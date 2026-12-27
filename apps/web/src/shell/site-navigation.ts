@@ -1,3 +1,4 @@
+import { productName } from './product-navigation';
 import { createNavigation } from './navigation';
 import { m } from '../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -63,7 +64,7 @@ export const siteNavigation = createNavigation([
     order: 3,
     href: '/studio',
     icon: BookOpen,
-    label: ({ locale }) => m.studio_title({}, { locale }),
+    label: ({ locale }) => productName('studio', locale),
   },
   {
     id: 'commerce.creator-offers',

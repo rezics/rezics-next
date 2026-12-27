@@ -48,7 +48,7 @@ export type KnowledgeCreateNotebookInput = Readonly<{ subjectId: string; title: 
 export type KnowledgeRenameNotebookInput = Readonly<{ title: string; expectedMetadataRevisionId: string }>;
 export type KnowledgeNotebookRenameReceipt = Readonly<{ notebookId: string; metadataRevisionId: string }>;
 export type KnowledgeCreateDocumentInput = KnowledgeDocumentInput &
-  Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null }>;
+  Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null; requireUnshared?: true }>;
 export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput & Readonly<{ expectedHeadRevisionId: string }>;
 export type KnowledgePublicationInput = Readonly<
   { expectedHeadRevisionId: string; expectedPublicationId: string | null } & (
@@ -92,6 +92,13 @@ export class KnowledgeNotFoundError extends Error {
   constructor() {
     super('Knowledge resource not found');
     this.name = 'KnowledgeNotFoundError';
+  }
+}
+
+export class KnowledgeNotebookSharedError extends Error {
+  constructor() {
+    super('Knowledge notebook has a collaborator grant');
+    this.name = 'KnowledgeNotebookSharedError';
   }
 }
 

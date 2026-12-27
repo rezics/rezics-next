@@ -1,4 +1,4 @@
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import { copyFieldInputIsTooLong } from './copy-field-input';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +20,7 @@ export type CopiesQuery = {
 export function copiesQuery(input: unknown): CopiesQuery {
   if (!input || typeof input !== 'object') return {};
   const record = input as Record<string, unknown>;
-  const work = typeof record.work === 'string' ? pollSubjectLookup(record.work, 'https://rezics.com') : null;
+  const work = typeof record.work === 'string' ? classifySubjectInput(record.work, 'https://rezics.com') : null;
   const subjectId =
     record.subjectId !== undefined ? record.subjectId : work?.kind === 'exact' ? work.subjectId : record.work;
   return {

@@ -8,7 +8,7 @@ import * as session from '../src/session/query';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { peopleFactsExample } from '../src/features/catalogue/people-facts/examples';
 import { personGroups, personScalarFields } from '../src/features/catalogue/person-reader/model';
-import { admitFacts, factVisitBounds } from '../src/features/catalogue/people-facts/model';
+import { admitFacts, factAddress, factVisitBounds, sameFactReading } from '../src/features/catalogue/people-facts/model';
 import { readValueExplanation, type ValueRead, type ValueRequest } from '../src/features/catalogue/value-explanation';
 import type { ProfileReading } from '../src/features/catalogue/person-reader/contract';
 
@@ -460,4 +460,34 @@ test('whole admission and native-compatible composition charge actual calls and 
   expect(new Set(stable.map((charge) => charge.decodedBytes)).size).toBe(1);
   expect(new Set(stable.map((charge) => charge.admittedBytes)).size).toBe(1);
   console.info('Consumer fixture charges (not native examined-row proof):', JSON.stringify(charges));
+});
+
+test('a Realm value requires the same profile and population even when the assertion text matches', () => {
+  const { read, release, rows } = peopleFactsExample(true);
+  const realm = '0193e000-0000-7000-8000-000000000281';
+  const context = '0193e000-0000-7000-8000-000000000282';
+  const statement = rows[0]!;
+  read.subject.context = context;
+  const selection = { id: context, population: { kind: 'realm' as const, id: realm, title: 'Harbour readers' } };
+  const reading = { public: read, release, locale: 'en', selection };
+  const visit = factAddress(reading, statement)!;
+  expect(visit.address).toMatchObject({ realm, context, statement: statement.id });
+  expect(new URL(visit.href, 'https://site.test').searchParams.get('realm')).toBe(realm);
+  expect(factAddress({ ...reading, selection: { ...selection, id: realm } }, statement)).toBeUndefined();
+  const title = { text: 'Sora', lang: 'en' };
+  const page = {
+    id: read.subject.id,
+    context,
+    realm,
+    statement,
+    title,
+    typeLabel: title,
+    propertyLabel: title,
+    href: visit.href,
+    related: read.related,
+    labels: {},
+  };
+  expect(sameFactReading(reading, statement, page)).toBe(true);
+  expect(sameFactReading(reading, statement, { ...page, realm: context })).toBe(false);
+  expect(sameFactReading(reading, statement, { ...page, id: realm })).toBe(false);
 });

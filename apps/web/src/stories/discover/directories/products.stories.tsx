@@ -1,0 +1,170 @@
+import { env } from 'cloudflare:workers';
+import { pickZoneName } from '@rezics/composition';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
+import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
+import { editions } from '../../../kernel/fake/zone-static-editions';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
+import { directoryCopy } from '../../../products/copy';
+import { productName, productsPath } from '../../../shell/product-navigation';
+import { PageStory, type PageStoryContext } from '../../page';
+
+function directories() {
+  const releaseCollections = prepareCollectionDirectory();
+  const releaseZones = prepareZoneDirectoryStory();
+  return () => {
+    releaseZones();
+    releaseCollections();
+  };
+}
+
+const mainOrigin = 'https://rezics.example';
+const entries = [
+  { origin: 'https://notes.example', product: 'notes', mode: 'site' },
+  { origin: 'https://journal.example', product: 'notes', mode: 'site' },
+  { origin: 'https://dialogue.example', product: 'dialogue', mode: 'site' },
+  { origin: 'https://archive-for-long-running-research-projects.example', product: 'research', mode: 'site' },
+  { origin: 'https://lists.example', product: 'lists', mode: 'site' },
+  { origin: 'https://unused.example', product: 'studio', mode: 'redirect' },
+  { origin: 'https://unlisted.example', zoneId: editions.book.id, mode: 'site' },
+];
+
+function websites() {
+  const release = directories();
+  const previous = ['SITE_ORIGINS', 'PRODUCT_ENTRIES'].map(
+    (key) => [key, Object.getOwnPropertyDescriptor(env, key)] as const,
+  );
+  const origins = entries.filter(({ mode }) => mode === 'site').map(({ origin }) => origin);
+  Object.defineProperties(env, {
+    SITE_ORIGINS: { configurable: true, value: [mainOrigin, ...origins].join(',') },
+    PRODUCT_ENTRIES: { configurable: true, value: JSON.stringify(entries) },
+  });
+  return () => {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(env, key, descriptor);
+      else Reflect.deleteProperty(env, key);
+    }
+    release();
+  };
+}
+
+// The preview runs on loopback. Give its recorded requests the approved Main origin.
+function mainRequests({ router }: PageStoryContext) {
+  const atMain = (url: string) => setStoryRequestContext({ visitor: 'Signed Out', url: new URL(url, mainOrigin).href });
+  const release = router.subscribe('onBeforeLoad', ({ toLocation }) => atMain(toLocation.publicHref));
+  atMain(router.state.location.publicHref);
+  void router.invalidate();
+  return release;
+}
+
+function websiteDirectory() {
+  return <PageStory visitor="Signed Out" path={productsPath} prepareFixture={websites} onReady={mainRequests} />;
+}
+
+function unavailableDirectory() {
+  const worker = env as { ZONES_DIRECTORY_ZONE_ID?: string };
+  const previous = worker.ZONES_DIRECTORY_ZONE_ID;
+  worker.ZONES_DIRECTORY_ZONE_ID = '';
+  return () => {
+    if (previous === undefined) delete worker.ZONES_DIRECTORY_ZONE_ID;
+    else worker.ZONES_DIRECTORY_ZONE_ID = previous;
+  };
+}
+
+const meta = {
+  title: 'Discover/Products',
+  id: 'discover-products',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component: 'Choose a product, copy a direct link or explore fictional guides from the public Zone directory.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={directories} />,
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Guest: Story = {};
+
+export const Websites: Story = {
+  render: websiteDirectory,
+};
+
+export const WithdrawnWebsite: Story = {
+  tags: ['!dev', 'interaction'],
+  render: websiteDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const notes = localizeHref('/knowledge', { locale });
+    const lists = productName('lists', locale);
+    const directory = within(await canvas.findByRole('main'));
+    const origin = 'https://notes.example';
+    await expect(await directory.findByRole('link', { name: 'notes.example' })).toHaveAttribute('href', origin + notes);
+    const start = (product: 'studio' | 'notes' | 'dialogue') =>
+      within(directory.getByRole('link', { name: (name) => name.startsWith(productName(product, locale)) }));
+    const { signIn } = directoryCopy[locale];
+    await start('studio').findByText(signIn);
+    await expect(start('notes').queryByText(signIn)).toBeNull();
+    await expect(start('dialogue').queryByText(signIn)).toBeNull();
+    const mainLink = directory.getByRole('link', { name: (name) => name.startsWith(lists) });
+    await expect(mainLink).toHaveAttribute('href', localizeHref('/collections', { locale }));
+    mainLink.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: m.collection_discovery_heading() }, { timeout: 10_000 });
+    Object.defineProperty(env, 'PRODUCT_ENTRIES', {
+      configurable: true,
+      value: JSON.stringify(entries.filter((entry) => entry.origin !== origin)),
+    });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const current = within(await canvas.findByRole('main'));
+    const retained = await current.findByRole('link', { name: 'journal.example' });
+    await expect(retained).toHaveAttribute('href', 'https://journal.example' + notes);
+    await expect(current.queryByRole('link', { name: 'notes.example' })).toBeNull();
+    await waitFor(() => expect(current.getByRole('link', { name: (name) => name.startsWith(lists) })).toHaveFocus());
+  },
+};
+
+export const Member: Story = {
+  render: () => <PageStory visitor="Signed In" path={productsPath} prepareFixture={directories} />,
+};
+export const UnavailableGuides: Story = {
+  render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={unavailableDirectory} />,
+};
+
+// Back can restore the product links before a secondary Zone read settles.
+export const WithdrawnGuide: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const title = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
+    const directory = within(await canvas.findByRole('main'));
+    const guide = await directory.findByRole('link', { name: title }, { timeout: 10_000 });
+    guide.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: title }, { timeout: 10_000 });
+    const read = holdZoneDirectoryStoryRead(editions.book.id);
+    try {
+      canvasElement.ownerDocument.defaultView!.history.back();
+      await read.requested;
+      const main = within(await canvas.findByRole('main'));
+      const product = main.getByRole('link', { name: (text) => text.startsWith(productName('lists', locale)) });
+      await expect(product).toBeVisible();
+      await expect(main.queryByRole('link', { name: title })).toBeNull();
+      product.focus();
+      read.release();
+      await waitFor(() => expect(main.getAllByRole('article')).toHaveLength(3));
+      await expect(main.queryByRole('link', { name: title })).toBeNull();
+      await expect(product).toHaveFocus();
+    } finally {
+      read.dispose();
+    }
+  },
+};

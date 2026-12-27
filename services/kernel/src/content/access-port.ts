@@ -32,7 +32,9 @@ export interface ContentAccessPort {
   readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
   readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
   readonly isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;
+  readonly isKnowledgeNotebookUnshared: typeof NativeAccess.isKnowledgeNotebookUnshared;
   readonly isManuscriptEditorOwner: typeof NativeAccess.isManuscriptEditorOwner;
+  readonly lockAccountAuthority: typeof NativeAccess.lockAccountAuthority;
   readonly lockKnowledgeRevisionAccounts: typeof NativeAccess.lockKnowledgeRevisionAccounts;
   readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
   readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
@@ -114,7 +116,9 @@ export const withDiscussionReadPreparation = forward('withDiscussionReadPreparat
 export const durableInitiatorCommitment = forward('durableInitiatorCommitment');
 export const initializeResourceGrants = forward('initializeResourceGrants');
 export const isActiveKnowledgeAccount = forward('isActiveKnowledgeAccount');
+export const isKnowledgeNotebookUnshared = forward('isKnowledgeNotebookUnshared');
 export const isManuscriptEditorOwner = forward('isManuscriptEditorOwner');
+export const lockAccountAuthority = forward('lockAccountAuthority');
 export const lockKnowledgeRevisionAccounts = forward('lockKnowledgeRevisionAccounts');
 export const ensureStandingParentGrant = forward('ensureStandingParentGrant');
 export const installStandingParentGrant = forward('installStandingParentGrant');

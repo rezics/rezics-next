@@ -8,6 +8,19 @@ copy, export or comparison.
 
 ## Public reading and return
 
+**Copy exact citation**, **Copy passage link**, Dialogue’s whole-message copy and Research’s
+**Copy source link** use [Main](../../docs/public-pages.md) even when the reader is on a dedicated
+site. If the clipboard is blocked, the reader offers the same address for manual copying. Copied
+links omit the reader’s return path. Selecting text in Dialogue gives a quotation, which cannot
+stand in for a whole message in Notes.
+
+To cite a source from another site, use the reader’s copy action. Notes and Research accept a
+public citation as a relative path or with the literal origin of Main or the current site.
+The address must still match the reader’s canonical spelling. Another product’s address bar may
+include its own host or visit details. Research can discard a valid Subject return after checking
+the full reading link. Notes stores public chapter links on Main. Private notebook links in
+inspection and repair stay on the current site.
+
 Checking for updates compares the latest private revision and publication selection with the displayed pair.
 The result belongs only to the pair that was checked. Previewing a publication shows the public projection of
 the saved revision. Withdrawal review explains what readers will lose. The writer can inspect associated
@@ -89,6 +102,44 @@ A short excerpt outside spoilers helps distinguish same-title notes during
 review and stays out of the draft. Confirmation fills the target and clears any previous target block. The author
 keeps the existing label and source block and decides when to apply the reference. No notebook title or
 private document title is inserted into the writing. A change of reader retires the selection.
+
+## Research a claim
+
+Open [Research](../routes/knowledge/research.tsx) at `/knowledge/research` or choose **Compare sources**
+in a published note. Add a link from the public reader or select a published contribution by Subject.
+A live address becomes an exact citation on its first successful public read. Add a cited source to follow
+the evidence one step. Two sources with the same title can have different revisions or passages.
+Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.
+Whole-document previews show the first three visible text blocks. The reader handles images and other
+material outside the text preview. Searching a long document narrows the passage choices locally.
+Only changing the selected passage changes what will be cited.
+
+**Recheck and review** reads each selection again. A failed read hides that source and keeps the other
+readings. Retry the pinned address, or remove it to change the set explicitly. If a target disappears
+when added from another document, Research also refreshes the affected citing selections. The selected
+revision, source digest and publication must still match. A new disclosure of the same revision needs
+another review. The public link contains a count and one to four complete public addresses. A truncated
+set fails before any read. Opening the link runs fresh anonymous checks even for signed-in readers.
+Use the link to revisit the selection or send just the sources to someone else. The link cannot recover
+private assessments or the text of a withdrawn publication.
+
+With private writing access, state a claim, judge each source and write a conclusion. A change to
+the passage clears that source’s assessment and keeps the explanation for revision. After review,
+**Continue in a private note** starts the existing new-note editor with the first source’s Subject.
+The claim becomes the title. Each assessment has a managed revision reference at its own paragraph.
+Only the researcher’s writing, the selected judgments and the managed citations enter the draft.
+Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
+notebook and confirm its location before saving. The first save checks the notebook again under
+the same lock as access changes. Its normal review, command and readback rules apply. Unsaved writing stays in this
+visit. Use **Saved notes** to reopen the notebook, revise an interpretation or review publication.
+
+[Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in
+comparison, an interrupted check and an unavailable source. The comparison holds at most four native
+readings. It never expands their references automatically. A single add or retry costs one read plus
+at most three citing reads on refusal. A set review takes at most four reads. A Subject lookup retains
+one discovery page. Text choices use a single scan per admitted document and display 40 options at a
+time plus the selected passage. Each input is limited to 4,096 characters and the encoded sharing query
+to 6,400. Oversized sets must be split explicitly.
 
 ## Public citation identity and disclosed bytes
 

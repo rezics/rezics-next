@@ -9,14 +9,10 @@ import { bestRank, pageText, spoilerLevel } from '../pages/shared';
 import { fetchGuideRelease, type GuideRelease } from './definition-guide';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 import type { ChangeDetail, DetailRead } from './subject-changes';
+import { referenceId as uuid } from '../../subject/pasted-reference';
+import { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
+export { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
 
-export type ValueAddress = { id: string; property: string; statement: string; context?: string; realm?: string };
-export type ValueRequest = ValueAddress & {
-  locale: string;
-  cursor?: string;
-  session?: string;
-  expectedReader?: string | null;
-};
 type Statement = SubjectRead['subject']['statements'][string][number];
 type Label = ReturnType<typeof pageText>;
 type Failure = { kind: 'denied' | 'missing' | 'invalid' | 'unavailable' };
@@ -51,51 +47,11 @@ export type ValuePage = {
 };
 export type ValueRead = Failure | { kind: 'ready'; page: ValuePage; session?: string };
 export type ValueTransport = (cursor?: string, session?: string) => Promise<ValueRead>;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function valueRequest(value: unknown): ValueRequest {
-  if (!value || typeof value !== 'object') throw new Error('Invalid value address');
-  const input = value as Record<string, unknown>;
-  if (
-    typeof input.id !== 'string' ||
-    !uuid.test(input.id) ||
-    typeof input.statement !== 'string' ||
-    !uuid.test(input.statement) ||
-    (input.context !== undefined && (typeof input.context !== 'string' || !uuid.test(input.context))) ||
-    (input.realm !== undefined &&
-      (typeof input.realm !== 'string' ||
-        !uuid.test(input.realm) ||
-        input.realm !== input.realm.toLowerCase() ||
-        input.context === undefined ||
-        input.context === candidateContext ||
-        input.cursor !== undefined ||
-        input.session !== undefined)) ||
-    typeof input.property !== 'string' ||
-    !input.property ||
-    input.property.length > 256 ||
-    typeof input.locale !== 'string' ||
-    input.locale.length > 35 ||
-    (input.cursor !== undefined && (typeof input.cursor !== 'string' || input.cursor.length > 8192)) ||
-    (input.session !== undefined && (typeof input.session !== 'string' || input.session.length > 16384)) ||
-    (input.expectedReader !== undefined &&
-      input.expectedReader !== null &&
-      (typeof input.expectedReader !== 'string' || !uuid.test(input.expectedReader)))
-  )
-    throw new Error('Invalid value address');
-  return {
-    id: input.id,
-    statement: input.statement,
-    property: input.property,
-    locale: input.locale,
-    ...(typeof input.context === 'string' ? { context: input.context } : {}),
-    ...(typeof input.realm === 'string' ? { realm: input.realm } : {}),
-    ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
-    ...(typeof input.session === 'string' ? { session: input.session } : {}),
-    ...(input.expectedReader !== undefined ? { expectedReader: input.expectedReader as string | null } : {}),
-  };
-}
-
-export function valueExplanationHref(address: ValueAddress & { title: string }, locale: string, realm = address.realm): string {
+export function valueExplanationHref(
+  address: ValueAddress & { title: string },
+  locale: string,
+  realm = address.realm,
+): string {
   const query = new URLSearchParams({ property: address.property, statement: address.statement });
   if (address.context) query.set('context', address.context);
   if (realm && uuid.test(realm)) query.set('realm', realm);
@@ -122,7 +78,9 @@ export function matchesValueRevision(
   if (summary.kind === 'limited') return true;
   if (summary.kind === 'terms' || summary.property !== statement.property.id) return false;
   if (summary.kind === 'adoption')
-    return summary.context === subject.context && !!summary.selection?.some((entry) => entry.candidate === statement.id);
+    return (
+      summary.context === subject.context && !!summary.selection?.some((entry) => entry.candidate === statement.id)
+    );
   return (
     (summary.kind === 'candidate' || summary.kind === 'decision') &&
     summary.candidate === statement.id &&

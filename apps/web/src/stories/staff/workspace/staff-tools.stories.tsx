@@ -122,6 +122,38 @@ export const ReviewAndReturn: Story = {
   },
 };
 
+export const RealmAvailability: Story = {
+  name: 'Open the public Realm directory with separate authority for account grants',
+  args: { access: 'realm-grantor' },
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const view = await main(canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: m.exposure_title() }));
+    const direct = within(await view.findByRole('list', { name: m.exposure_state_grant_only() }));
+    await expect(direct.getByText(m.exposure_group_realm_book_labels())).toBeVisible();
+    await expect(direct.getByText(m.exposure_group_realm_discussion_classification())).toBeVisible();
+    await expect(direct.queryByRole('button')).toBeNull();
+    await expect(view.getByRole('link', { name: m.exposure_grants_link() })).toHaveAttribute(
+      'href',
+      localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`),
+    );
+    const admin = view.getByRole('link', { name: m.exposure_admin_link() });
+    await expect(admin).toHaveAttribute('href', 'https://auth.example.test/admin');
+    await expect(admin).toHaveAttribute('referrerpolicy', 'no-referrer');
+    const group = m.exposure_group_realm_discussion_directory();
+    const name = m.exposure_action_group({ action: m.exposure_open(), group });
+    const open = await view.findByRole('button', { name });
+    await waitFor(() => expect(open).toBeEnabled());
+    await userEvent.click(open);
+    await userEvent.click(view.getByRole('button', { name: m.exposure_confirm() }));
+    await view.findByText(m.exposure_changed());
+    const current = within(view.getByRole('list', { name: m.exposure_state_open() }));
+    await expect(current.getByText(group)).toBeVisible();
+    const grants = within(view.getByRole('list', { name: m.exposure_state_grant_only() }));
+    await expect(grants.queryByRole('button')).toBeNull();
+  },
+};
+
 export const PermissionRemoved: Story = {
   args: { access: 'revoked' },
   tags: ['interaction'],
@@ -135,6 +167,7 @@ export const PermissionRemoved: Story = {
     await view.findByText(m.exposure_denied());
     await expect(view.queryByText(longGroup, { exact: false })).toBeNull();
     await expect(view.queryByRole('link', { name: m.exposure_grants_link() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.exposure_admin_link() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
     await expect(view.getByText(m.exposure_unknown())).toBeVisible();
   },

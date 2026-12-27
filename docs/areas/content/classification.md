@@ -21,6 +21,24 @@ guarded write. Clearing an earlier answer and reconciling a retry must stay poss
 current authority. Confirm that changing club membership alone affects eligible contributions
 to the group figure without rewriting the question or the reader's score.
 
+## Pilot public feedback in one Realm
+
+On an installation chosen for a pilot, start with one public Realm, a manager, an ordinary
+participant and a signed-out visitor. Use the same model and discussion throughout. Keep
+the [three platform decisions](../../realm-classification.md#change-a-classification) separate.
+
+| Who acts | Change | What the next reader must see |
+| --- | --- | --- |
+| Platform operator | Start with public discovery closed. Give the manager only the classification grant and the needed client scopes. | A public link supplies no entry to the directory. The manager can configure fields. Book labels remain unavailable. |
+| Manager | Require one Section and offer ordinary Questions and manager-only Announcements. Add an optional Topic and a separate model approval. | The participant can file a question and link the model without being able to select Announcements or approve the link. |
+| Platform operator | Open the discussion directory for the pilot. | The visitor can follow the current Section and model intersection. The private classification and book label rows still require individual grants. |
+| Manager and author | Approve the model link. In the editor, remove it and undo. Then save an actual wording change. | Undo leaves the original revision and approval intact. The saved change ends the approval. The Section and the writer's link remain. |
+| Platform operator | Withdraw the private classification grant. Close the public directory independently. | The manager loses private operations despite their Realm role. A new visitor read of the shared filter loses public discovery. The discussion itself still follows its own access rules. |
+
+Repeat with an interrupted field save. Recover edits only after a fresh management read
+confirms the same policy. Replace or remove an unconfirmed new Subject. If the previous
+command already took effect, show the current definition before another change.
+
 ## Separate decisions
 
 Start with two public Realms, one editor, one local manager and one ordinary author. Let the

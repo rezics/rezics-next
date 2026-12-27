@@ -31,7 +31,8 @@ import {
   SavedQueryResultsContext,
 } from './saved-query-results';
 import { admitsCollectionOperation } from '../collection-records';
-import { CollectionAccessState } from '../collection-access';
+import { CollectionAccessState, CollectionDirectoryLink } from '../collection-access';
+import { listsReturnTo } from '../directory/mine-collections-return';
 import { SavedQueryManagement } from '../editor/saved-query-management';
 import { SavedQueryPublicationAction, savedQueryPublicationActionClassName } from '../editor/publication/saved-query-publication';
 import { publicationHref } from '../editor/publication/collection-publication-link';
@@ -311,6 +312,7 @@ function DynamicCollectionPageLifetime({
   const firstPageHref = savedQueryResultsAddress(locale, current.id, undefined, search, { layout, returnTo });
   if (access === 'denied') return <CollectionAccessState state="not-found" />;
   if (access === 'closed') return <p role="alert">{m.platform_closed_message()}</p>;
+  const listsDirectory = listsReturnTo(returnTo);
   const reviewScope =
     saved && viewerId && current.curatorAccountId === viewerId
       ? {
@@ -324,8 +326,10 @@ function DynamicCollectionPageLifetime({
   return (
     <LibraryWorkspace>
     <div className="w-full min-w-0 space-y-3 text-foreground sm:space-y-4">
-      {viewerId ? returnTo ? <CollectionSections id={current.id} directoryHref={returnTo} pins={pins} collections={collections} />
-        : <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} /> : null}
+      {viewerId && !listsDirectory ? (
+        returnTo ? <CollectionSections id={current.id} directoryHref={returnTo} pins={pins} collections={collections} />
+        : <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
+      ) : null}
       <LibraryWorkspaceBody>
       <article
         className={cn(
@@ -333,6 +337,7 @@ function DynamicCollectionPageLifetime({
           layout === 'grid' ? 'max-w-6xl' : 'max-w-4xl',
         )}
       >
+        {listsDirectory && !ownerResults ? <CollectionDirectoryLink returnTo={listsDirectory} viewer={viewerId} /> : null}
         {ownerResults && (
           <SavedQueryResultsContext
             id={current.id}

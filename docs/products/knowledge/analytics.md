@@ -33,19 +33,40 @@ translations without a digital copy, or check two labs’ scores without running
 
 ## Compare two entries
 
-From a Catalogue overview, choose **Compare with another entry**. Search by name or paste a
-REZICS link or exact ID. A film and its soundtrack can share a performer. Check the role on
-each side. Two namesakes can have different entries, even with identical credits.
+Open **Compare entries** at `/catalogue/compare`. In each field, type a name, paste a public
+REZICS entry link or enter an exact ID. Use a plain Global entry link without filters.
+For an edition you can also use its ISBN. Pick a result on each side. If one entry was
+already supplied, check its preview first.
 
-On a site-wide comparison choose **Open comparison**. For two editions, try **Different
-values** to compare page counts, then **Both entries** to check the translation credits.
-**Copy link** keeps the order and view. Each visitor sees the current public facts.
-Comparisons within a Realm stay on the original overview.
+A title or ISBN can lead to several records. Check the short ID, format, date and publisher
+in the previews. **Change** lets you correct either choice before comparing. An incomplete
+ISBN lookup can miss editions. Try the title or use a link to the exact edition.
 
-Choose **Show sources**, then **Why this value** beside the credit. **Back to comparison**
-checks both entries again. A value shown on one side tells you only what appears here.
-Use **Change** under either title to try another entry. Browser Back returns to the previous
-pair.
+Choose **Different values** and **Compare entries** to check page counts. Switch to **Both
+entries** to compare the translator credits. For an album and a concert, the same musician
+might appear as a contributor on one side and a performer on the other. **Shown on one side**
+describes what is visible in the two readings. Other values may exist.
+
+Choose **Show sources**, then **Why this value** beside a credit. **Back to comparison**
+checks both entries again. If the credit is gone, continue from the view selector. If either
+entry is unavailable, retry or change a side. **Swap** reverses the order. Browser Back
+returns to the previous pair. **Copy link** shares the order and view. Each visit reads the
+current public facts, so the result can change.
+
+To keep the values you reviewed, choose **Export** beside **Copy link**. Check the view
+and the order of the two entries in the preview. A and B follow the order on screen.
+For example, exporting **Different values** keeps the two page counts and leaves out
+a shared translator. A number beside a value points to its **Why this value** link at
+the end. Each link repeats the entry letter and field name. These links open current
+explanations, which can change or become unavailable.
+
+Choose **Copy text** or **Download .txt**. If copying fails or the file does not appear
+in your downloads, select the preview and copy it manually. Keep the file if you need
+to refer to this reading later.
+
+From a Catalogue overview, **Compare with another entry** can also start a comparison.
+Choose **Open comparison** to continue with a site-wide pair. Realm comparisons stay on
+the original overview.
 
 ## Count the right thing
 

@@ -89,7 +89,39 @@ Return here to check again after editing. **Reviewed this visit** is a reversibl
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
 
+## Finding a public entry
+
+[Cite](cite/find.ts) and [Compare](subject-comparison/lookup.ts) use one [input parser](entry-lookup.ts)
+before asking for suggestions. It accepts exact Subject IDs and local or canonical REZICS overview links
+with no scope or a single explicit Global Context. Only the ID reaches the anonymous page reader. Reject
+foreign, malformed and scoped links locally. A rejected reference never becomes a title query.
+Explain the correction through the [picker](../../../../../packages/ui/docs/identity.md#entity-picker).
+A failed request keeps its retry action.
+
+A name uses up to 64 code points and returns up to eight suggestions. Cite keeps the
+[Subject picker](../../subject/choice-search.ts) and its Edition or Recording filter. Compare keeps
+[Header Search](../../search/header-search/subject-lookup.ts) and its public summaries. Each choice
+still needs a current anonymous reading of the selected ID.
+
+The [Catalogue ISBN reader](../../books/catalogue/isbn-intake.ts) normalizes a checked number before
+lookup. Keep the format, language and ISBN alongside each disclosed edition. Incomplete coverage
+leaves a warning on multiple choices and cannot establish a sole match or an empty result. Cite skips
+ISBN reads in Recording mode. One result still requires a deliberate choice. Never prefetch every match.
+
 ## Comparing two entries
+
+The [Compare page](subject-comparison/page.tsx) opens at `/catalogue/compare` with two empty
+[choices](subject-comparison/setup.tsx). Each uses the shared EntityPicker and the same
+[lookup](subject-comparison/lookup.ts) as the page’s replacement dialog.
+
+A selected ID opens one anonymous preview with up to four visible fields. Keep short identifiers
+through confirmation for indistinguishable names. A direct `left` or `right` alone opens the same
+preview in that position. Omitted fields can be filled in, invalid links get a fresh start, and
+equal IDs require an explicit change. Picker drafts and previews live only within the active visit.
+Suspension retires previews and returning checks each selected ID again. The final **Compare entries**
+action always reads both records afresh. Only an admitted pair may publish a link.
+Choose **Compare** in the header to start a new comparison. Invalid or unavailable pairs also
+offer a new comparison beside the recovery action.
 
 **Compare with another entry** opens on an ordinary Subject overview. Pick an entry by name,
 site link or exact ID. Both [page reads](subject-comparison/query.ts) must still return the selected
@@ -103,16 +135,30 @@ calendar, and quantities retain units and bounds. A one-sided row describes only
 Relation previews can be incomplete. Spoilers, inaccessible targets, unsupported values and fields
 without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB.
 
-**Open comparison** leads from an admitted Global pair to the [comparison page](subject-comparison/page.tsx).
-The [address](subject-comparison/address.ts) carries two distinct, ordered Subject IDs and an optional
+**Open comparison** takes an admitted Global pair to the same page.
+The shared [address](subject-comparison/address.ts) carries two distinct, ordered Subject IDs and an optional
 view (`shared`, `different` or `single`). A Realm reading supplies no public sharing decision. Keep
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
 
+**Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/presentation.ts)
+use the same ordered rows, localized labels and per-statement explanation destinations. The
+[plain text](subject-comparison/text.ts) identifies both entries, the active view and when the reader
+prepared it. Each occurrence keeps its side, language and displayed notes, including distinct roles for
+the same linked entry. A missing side or empty view preserves the table’s uncertainty. Numbered links
+open current explanations. They carry the statement address alone, with no source payload or viewer data.
+
+Opening the [preview](subject-comparison/export.tsx) formats the admitted reading in memory. It needs
+no additional read and keeps no server or browser history. The work stays within the two existing
+projection bounds, with at most one explanation link per displayed occurrence. Copy and download use the
+same text. If either fails the text stays available for manual selection. Closing the preview, leaving
+the reading or changing the pair or view retires it. The downloaded file is under the reader’s control.
+
 Entry, Back, retry, resuming the document and returning from **Why this value** each request the two
 current overviews in parallel. Global rows use anonymous admission even for members. Suggestions and
 value inspections retain their own reader checks. **Change** keeps the opposite column and view,
-then admits the new pair before pushing its address. Cancel preserves the old reading. Filter the two
+then admits the new pair before pushing its address. **Swap** makes the same check in reverse order.
+Cancel preserves the old reading. Filter the two
 bounded projections in memory. Switching views replaces the URL without reading again. If either
 entry fails, retire the whole result including its titles, links and copy action.
 

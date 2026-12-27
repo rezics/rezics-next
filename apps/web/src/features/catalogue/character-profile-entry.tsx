@@ -9,6 +9,7 @@ export function CharacterProfileEntry({
   work,
   context,
   realm,
+  via,
   locale,
   link: Link = PlainLink,
 }: {
@@ -17,10 +18,11 @@ export function CharacterProfileEntry({
   work?: string | undefined;
   context?: string | undefined;
   realm?: string | undefined;
+  via?: string | undefined;
   locale: string;
   link?: PageLink;
 }) {
-  const entry = catalogueEntries.character({ id, label, work, context, realm, locale });
+  const entry = catalogueEntries.character({ id, label, work, context, realm, via, locale });
   return (
     <Link
       className={cn(

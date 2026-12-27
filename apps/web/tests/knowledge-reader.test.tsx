@@ -31,9 +31,7 @@ function html(
   request = knowledgeLiveRequest,
   extra: Partial<Parameters<typeof KnowledgeDocumentPage>[0]> = {},
 ) {
-  return renderToStaticMarkup(
-    createElement(KnowledgeDocumentPage, { request, page, origin: 'https://site.test', ...extra }),
-  );
+  return renderToStaticMarkup(createElement(KnowledgeDocumentPage, { request, page, ...extra }));
 }
 
 const former = [knowledgePublicationText, knowledgeTitle, knowledgeLicence, 'data-slot="document-body"'];

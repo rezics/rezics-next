@@ -1,3 +1,4 @@
+import { publicationChanges } from './publication-model';
 import { expect, test } from 'bun:test';
 import {
   atlasTarget,
@@ -20,6 +21,7 @@ import {
   renameBranch,
   replaceSource,
   startDraft,
+  studioDestination,
   updateBinding,
   usedBranches,
   type StudioOrigin,
@@ -59,6 +61,45 @@ function journey(): AtlasDraft {
     },
   };
 }
+
+test('preview and save follow the selected event without carrying an unrelated marker, event key or revealed layer', () => {
+  const { definition } = journey();
+  const entry = { id: source.postId, sheet: 'hall', at: 9, marker: 'stairs', layers: ['secret'], branch: 'sun' };
+  expect(studioDestination(definition, { sheet: 'hall', event: 'b', marker: 'stairs' }, entry)).toEqual({
+    sheet: 'hall',
+    marker: 'exit',
+    at: 3,
+    branch: 'snow',
+  });
+  expect(studioDestination(definition, { sheet: 'port', event: 'a', marker: 'door' }, entry)).toEqual({
+    sheet: 'port',
+    at: 0,
+    branch: 'sun',
+  });
+  const undated = { ...definition, events: [{ ...definition.events[1]!, at: null, until: 2 }] };
+  expect(studioDestination(undated, { sheet: 'hall', event: 'b' }, entry)).toEqual({
+    sheet: 'hall',
+    marker: 'exit',
+    at: 2,
+    branch: 'snow',
+  });
+});
+
+test('release review follows authored changes by key even when titles stay the same', () => {
+  const prior = journey();
+  const next = structuredClone(prior);
+  next.definition.events[1]!.note = 'Published with the atlas';
+  delete next.definition.events[1]!.choice;
+  next.definition.sheets[0]!.bindings[0]!.target = 'new';
+  next.definition.sheets[1]!.source = other;
+  const changes = publicationChanges(next, prior);
+  expect(changes.map((row) => [row.kind, row.fields.map((item) => item.field)])).toEqual([
+    ['marker', ['target']],
+    ['sheet', ['source']],
+    ['event', ['note', 'choice']],
+  ]);
+  expect(publicationChanges(prior, prior)).toEqual([]);
+});
 
 test('a promoted map seeds only an exact locator and leaves both titles for the author', () => {
   const response = { ...source, title: 'Restricted title', markers: [{ label: 'Vault' }], upload: 'file' };
