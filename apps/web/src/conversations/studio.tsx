@@ -22,6 +22,7 @@ import { sendConversation, type Command, type Failure, type Preview, type Viewer
 import { readingHref, studioHref } from './addresses';
 import { draftDepartureMessages, failure, help, LocalConversation, row, textLink } from './common';
 import { DraftEditor } from './editor';
+import type { ArchiveFocus } from './archive-occurrence';
 import { ImportForm } from './import-form';
 import { ExportConversation } from './transcript';
 import { Publication } from './publication';
@@ -30,6 +31,7 @@ type StudioProps = {
   viewer: Viewer;
   draft?: ConversationDraft;
   initial?: Conversation;
+  imported?: ArchiveFocus | undefined;
   warning?: boolean;
   blank?: boolean;
   withdrawn?: (revisionId: string) => void;
@@ -38,7 +40,7 @@ type StudioProps = {
 type Intent = { action: Command; key: string };
 type Mode = 'edit' | 'publication' | 'withdraw' | 'discard';
 
-function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal }: StudioProps) {
+function Workspace({ viewer, draft, initial, imported, warning, withdrawn, showWithdrawal }: StudioProps) {
   const locale = getLocale();
   const navigate = useNavigate();
   const [saved, setSaved] = useState(draft);
@@ -307,6 +309,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
             <DraftEditor
               branch={branch}
               initialFocus={excerpt?.[0]}
+              imported={initial === conversation ? imported : undefined}
               review={canReview ? review : undefined}
               setBranch={setBranch}
               conversation={conversation}
@@ -389,7 +392,7 @@ export function Fork({
   return initial ? <Workspace viewer={viewer} initial={initial} /> : <p role="alert">{m.conversation_missing()}</p>;
 }
 export function Studio({ viewer, draft, blank, withdrawn, showWithdrawal = false }: StudioProps) {
-  const [input, setInput] = useState<{ initial: Conversation; warning: boolean }>();
+  const [input, setInput] = useState<{ initial: Conversation; warning: boolean; imported: ArchiveFocus | undefined }>();
   if (draft)
     return (
       <Workspace viewer={viewer} draft={draft} showWithdrawal={showWithdrawal} {...(withdrawn && { withdrawn })} />
@@ -405,7 +408,7 @@ export function Studio({ viewer, draft, blank, withdrawn, showWithdrawal = false
   return (
     <>
       <PageHeading>{m.conversation_import()}</PageHeading>
-      <ImportForm start={(initial, warning) => setInput({ initial, warning })} />
+      <ImportForm start={(initial, warning, imported) => setInput({ initial, warning, imported })} />
     </>
   );
 }

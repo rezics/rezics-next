@@ -1,14 +1,14 @@
 import { documentTextWithoutSpoilers, fromPlainText, type DocumentNode } from '@rezics/document';
 import { branchIds, type Conversation, type ConversationMessage } from '@rezics/document/conversation';
+import type { ArchiveFilter } from '@rezics/conversation-export';
 import type { Imported } from './archive.worker';
 
 export type PickedTurn = { index: number; turn: number };
-export type ArchivePick = PickedTurn & {
-  query: string;
-  phrase: string;
-  page: number;
-  position: number;
-};
+export type ArchivePick = PickedTurn &
+  ArchiveFilter & {
+    page: number;
+    position: number;
+  };
 
 function concealed(node: DocumentNode): boolean {
   return !!(

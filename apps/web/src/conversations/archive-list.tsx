@@ -7,7 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import type { ArchivePage, ArchiveRequest } from './archive.worker';
 import { PickButton, type PickControl } from './archive-picks';
-import { field, row } from './common';
+import { field, help, row } from './common';
 import { ArchiveTurn, ImportWarnings } from './import-review';
 
 export function ArchiveList({
@@ -29,9 +29,10 @@ export function ArchiveList({
 }) {
   const [query, search] = useState(page.query);
   const [phrase, find] = useState(page.phrase);
-  const filtered = !!(page.query || page.phrase);
-  const changed = page.query !== query.trim() || page.phrase !== phrase.trim().replace(/\s+/g, ' ');
-  const title = page.phrase ? m.conversation_archive_hits() : m.conversation_import_choose();
+  const [day, setDay] = useState(page.day);
+  const filtered = !!(page.query || page.phrase || page.day);
+  const changed = page.day !== day || page.query !== query.trim() || page.phrase !== phrase.trim().replace(/\s+/g, ' ');
+  const title = page.phrase || page.day ? m.conversation_archive_hits() : m.conversation_import_choose();
   return (
     <FormSection className="gap-3 sm:gap-4">
       <header className={row + ' justify-between'}>
@@ -49,10 +50,10 @@ export function ArchiveList({
       {choices}
       <ImportWarnings warnings={warnings} />
       <form
-        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto]"
         onSubmit={(event) => {
           event.preventDefault();
-          read({ kind: 'page', query: query.trim(), phrase, page: 1 });
+          read({ kind: 'page', query: query.trim(), phrase, day, page: 1 });
         }}
       >
         <label className={field + ' col-span-2 sm:col-span-1'}>
@@ -66,7 +67,7 @@ export function ArchiveList({
             onChange={(event) => search(event.currentTarget.value)}
           />
         </label>
-        <label className={field}>
+        <label className={field + ' col-span-2 sm:col-span-1'}>
           {m.conversation_archive_text()}
           <Input
             type="search"
@@ -75,6 +76,16 @@ export function ArchiveList({
             maxLength={256}
             value={phrase}
             onChange={(event) => find(event.currentTarget.value)}
+          />
+        </label>
+        <label className={field}>
+          {m.conversation_archive_day()}
+          <Input
+            type="date"
+            disabled={disabled}
+            autoComplete="off"
+            value={day}
+            onChange={(event) => setDay(event.currentTarget.value)}
           />
         </label>
         <div className="flex gap-1">
@@ -93,7 +104,8 @@ export function ArchiveList({
               onClick={() => {
                 search('');
                 find('');
-                read({ kind: 'page', query: '', phrase: '', page: 1 });
+                setDay('');
+                read({ kind: 'page', query: '', phrase: '', day: '', page: 1 });
               }}
             >
               <X aria-hidden />
@@ -103,10 +115,12 @@ export function ArchiveList({
       </form>
       {filtered && changed && (
         <div className={row}>
+          {page.day && <bdi className="text-sm">{page.day}</bdi>}
           {page.query && <bdi className="text-sm">{page.query}</bdi>}
           {page.phrase && <bdi className="text-sm">“{page.phrase}”</bdi>}
         </div>
       )}
+      {page.day && <p className={help}>{m.conversation_archive_undated()}</p>}
       {!page.total && <p role="status">{m.search_no_results()}</p>}
       <ol className="min-w-0 divide-y">
         {page.rows.map((entry) => (
@@ -139,7 +153,9 @@ export function ArchiveList({
         page={page.page}
         pages={page.pages}
         disabled={disabled}
-        onPageChange={(number) => read({ kind: 'page', query: page.query, phrase: page.phrase, page: number })}
+        onPageChange={(number) =>
+          read({ kind: 'page', query: page.query, phrase: page.phrase, day: page.day, page: number })
+        }
         labels={{
           navigation: title,
           previous: m.av_previous_page(),
