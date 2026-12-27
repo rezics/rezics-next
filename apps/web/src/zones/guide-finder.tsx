@@ -22,12 +22,20 @@ const windowSize = 8;
 function GuideResults({ scan, locale, query }: { scan: GuideScan; locale: string; query: string }) {
   const matches = useMemo(() => guideMatches(scan.entries, query, locale), [scan.entries, query, locale]);
   const [limit, setLimit] = useState(windowSize);
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    if (limit > windowSize) {
+      const firstNew = list.current?.children[limit - windowSize]?.querySelector('summary');
+      firstNew?.focus({ preventScroll: true });
+      firstNew?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [limit]);
   return (
     <div className="min-w-0 wrap-anywhere">
       <p role="status" className="pb-2 text-sm text-muted-foreground">
         {matches.length ? m.zone_find_matches({ count: matches.length }) : m.zone_find_empty()}
       </p>
-      <ol className="divide-y border-t">
+      <ol ref={list} className="divide-y border-t">
         {matches.slice(0, limit).map(({ entry, excerpt }) => {
           const { href, route, page, heading, paragraphs } = entry;
           const title = heading ?? page;
@@ -35,7 +43,7 @@ function GuideResults({ scan, locale, query }: { scan: GuideScan; locale: string
             <li key={href}>
               <NativeDisclosure
                 label={
-                  <span className="min-w-0 space-y-1 text-start wrap-anywhere">
+                  <span className="min-w-0 flex-1 space-y-1 text-start wrap-anywhere">
                     <span className="block font-normal text-muted-foreground">
                       <bdi dir="ltr">/{route}</bdi>
                       {heading && (
@@ -117,7 +125,7 @@ export function GuideFinder({ zone, locale }: { zone: ZonePublic; locale: string
       <DialogContent
         showCloseButton={false}
         initialFocus={input}
-        className="flex max-h-[88dvh] min-w-0 flex-col gap-3 overflow-y-auto p-4 sm:max-w-xl sm:p-6"
+        className="top-[6dvh] flex max-h-[88dvh] min-w-0 translate-y-0 flex-col gap-3 overflow-y-auto p-4 sm:max-w-xl sm:p-6"
       >
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 space-y-1 wrap-anywhere">
@@ -168,7 +176,9 @@ export function GuideFinder({ zone, locale }: { zone: ZonePublic; locale: string
             {scan && scan.state !== 'done' && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span role="status">
-                  {m.zone_find_progress({ checked: scan.checked, count: zone.navigation.length })}
+                  {scan.state === 'reading'
+                    ? m.zone_find_progress({ checked: scan.checked, count: zone.navigation.length })
+                    : m.library_bulk_recovery_phase_stopped()}
                 </span>
                 <Button
                   variant="outline"
@@ -202,7 +212,7 @@ export function GuideFinder({ zone, locale }: { zone: ZonePublic; locale: string
                     </Button>
                   </div>
                 )}
-                <GuideResults scan={scan} locale={locale} query={query} />
+                {scan.entries.length > 0 && <GuideResults scan={scan} locale={locale} query={query} />}
               </div>
             )}
           </>
