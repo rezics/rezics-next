@@ -163,7 +163,11 @@ export function KnowledgeNavigationRoute({
             },
           }
         : {}),
-      current: () => source.snapshot() === sessionRevision && revision() === exposureRevision && getLocale() === locale,
+      current: () =>
+        lifetime.getSnapshot() === exposure &&
+        source.snapshot() === sessionRevision &&
+        revision() === exposureRevision &&
+        getLocale() === locale,
       subscribeRetirement: (retire) => {
         const stopSession = source.subscribe(retire);
         const stopExposure = client.getQueryCache().subscribe((event) => {
@@ -180,7 +184,7 @@ export function KnowledgeNavigationRoute({
         };
       },
     }),
-    [binding, notebookId, move, history, canCreateChild, readDocument, search],
+    [binding, notebookId, move, history, canCreateChild, readDocument, search, lifetime, exposure],
   );
   const trashOperations = useMemo<KnowledgeNotebookTrashOperations | undefined>(() => {
     const { current, subscribeRetirement } = operations;

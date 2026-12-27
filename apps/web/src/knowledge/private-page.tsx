@@ -56,7 +56,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ArrowLeft, ArrowUp, Eye, Globe, History, Link2, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
   useId,
@@ -64,6 +64,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useContext,
   useSyncExternalStore,
   type FormEvent,
   type MouseEvent,
@@ -147,7 +148,7 @@ import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
 import { BodyArrival } from './body-arrival';
-import { KnowledgeNavigationReturnLink } from './navigation-return-link';
+import { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { focusPassage } from './scroll-to-passage';
 import type { ParagraphRecovery } from './history-paragraph';
@@ -744,6 +745,11 @@ function PrivateKnowledgeEditor({
 }) {
   const options = localeOptions(locale);
   const copy = pageCopy(locale);
+  const returnClient = useContext(QueryClientContext);
+  function retirePassage() {
+    if (returnClient && access.navigationBinding && address.kind === 'resume')
+      knowledgeNavigationReturn(returnClient).retirePassage(access.navigationBinding, address);
+  }
   const ids = {
     notebookTitle: `knowledge-notebook-title-${useId()}`,
     documentTitle: `knowledge-document-title-${useId()}`,
@@ -1136,6 +1142,7 @@ function PrivateKnowledgeEditor({
 
   function retire(state: 'retired' | 'denied' | 'signed-out' = 'retired') {
     if (!active.current) return;
+    retirePassage();
     lifecycleFocusRequest.current = null;
     active.current = false;
     generation.current += 1;
@@ -1381,6 +1388,7 @@ function PrivateKnowledgeEditor({
           retire(state);
           return;
         }
+        if (state === 'not-found') retirePassage();
         if (access.collaborationRole && state === 'not-found' && purpose !== 'initial') {
           retire('denied');
           return;
@@ -2675,6 +2683,8 @@ function PrivateKnowledgeEditor({
       current={() => active.current}
     />
   );
+  const fromPassage =
+    returnClient && access.navigationBinding && knowledgeNavigationReturn(returnClient).hasPassage(access.navigationBinding, head);
   const returnLink = notebookReturn ?? (
     <Link
       to="/knowledge/notebooks/$notebookId"
@@ -2919,7 +2929,7 @@ function PrivateKnowledgeEditor({
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
       returnLink={
         <>
-          {returnLink}
+          {!fromPassage && returnLink}
           {sourceReturn}
           {access.collaborationRole === 'editor' && access.revise === 'available' && (
             <NotebookHandover
@@ -3026,6 +3036,7 @@ function PrivateKnowledgeEditor({
             <div
               className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${versionRestored === 'paragraph' ? 'max-sm:basis-full' : ''}`}
             >
+              {fromPassage && returnLink}
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
                   type="button"
@@ -3244,7 +3255,7 @@ function PrivateKnowledgeEditor({
             <div hidden={preview}>
               <DocumentDraftFields
                 personal={!access.collaborationRole}
-                arrival={access.navigationBinding && !dirty && !preview && !formLocked && !editorPending
+                arrival={fromPassage && access.navigationBinding && !dirty && !preview && !formLocked && !editorPending
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
