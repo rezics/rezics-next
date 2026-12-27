@@ -18,6 +18,20 @@ const actionClassName =
   'ui-control relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+export function termFieldLabels(entry: { field: TermField; languages: string[] }, locale: string, compact = false) {
+  const o = { locale: locale as never };
+  const field =
+    entry.field === 'labels'
+      ? m.changes_name({}, o)
+      : entry.field === 'descriptions'
+        ? m.changes_description({}, o)
+        : m.changes_aliases({}, o);
+  const tags = compact ? entry.languages.slice(0, 3) : entry.languages;
+  const names = tags.map((tag) => languageName(tag, locale) ?? m.subject_value_unlabelled({}, o));
+  if (tags.length < entry.languages.length) names.push('+' + (entry.languages.length - tags.length));
+  return { field, languages: names.join(' · ') };
+}
+
 function currentEntry(detail: ChangeDetail, revision: number, locale: string, pageHref?: string) {
   if (
     detail.summary.kind === 'limited' ||
@@ -276,12 +290,6 @@ export function ChangeExplanation({
       : value === 'preferred'
         ? m.candidate_rank_preferred({}, o)
         : m.changes_rank_deprecated({}, o);
-  const field = (kind: TermField) =>
-    kind === 'labels'
-      ? m.changes_name({}, o)
-      : kind === 'descriptions'
-        ? m.changes_description({}, o)
-        : m.changes_aliases({}, o);
   return (
     <div className="min-w-0 space-y-3">
       {detail.propertyLabel?.text && (
@@ -308,16 +316,15 @@ export function ChangeExplanation({
       )}
       {summary.kind === 'terms' && (
         <dl className="divide-y divide-border text-sm" aria-label={m.changes_fields({}, o)}>
-          {summary.fields.map((entry, index) => (
-            <div key={index} className="grid min-w-0 gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-              <dt className="text-muted-foreground">{field(entry.field)}</dt>
-              <dd>
-                {entry.languages
-                  .map((tag) => languageName(tag, locale) ?? m.subject_value_unlabelled({}, o))
-                  .join(' · ')}
-              </dd>
-            </div>
-          ))}
+          {summary.fields.map((entry, index) => {
+            const labels = termFieldLabels(entry, locale);
+            return (
+              <div key={index} className="grid min-w-0 gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <dt className="text-muted-foreground">{labels.field}</dt>
+                <dd>{labels.languages}</dd>
+              </div>
+            );
+          })}
         </dl>
       )}
       {'context' in summary && summary.context && !reading && (

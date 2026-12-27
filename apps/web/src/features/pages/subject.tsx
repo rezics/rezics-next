@@ -28,7 +28,7 @@ import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../cat
 import { EditorialEntry } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
-import { SubjectChangesLink } from '../catalogue/subject-changes-link';
+import { SubjectChangesLink, SubjectHistoryLink } from '../catalogue/subject-changes-link';
 import { SubjectComparison } from '../catalogue/subject-comparison/entry';
 import { CreateSubjectEntry } from '../catalogue/create-subject-entry';
 import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
@@ -1143,15 +1143,23 @@ export function SubjectPage({
         source={literaryReturn}
       />
     );
+  const editorialAddress =
+    read && !page.account && !realm
+      ? {
+          id: read.subject.id,
+          label: subjectPageTitle(page, locale),
+          locale,
+          context: page.context?.id ?? read.subject.context,
+          realm: page.context?.population.kind === 'realm' ? page.context.population.id : undefined,
+        }
+      : undefined;
+  const overviewHistory =
+    readingLayout && (bookOverview || peopleFamily === 'person') && editorialAddress ? (
+      <SubjectHistoryLink {...editorialAddress} />
+    ) : null;
   const editorialActions =
-    read && !page.account && !realm ? (
-      <EditorialEntry
-        id={read.subject.id}
-        label={subjectPageTitle(page, locale)}
-        locale={locale}
-        context={page.context?.id ?? read.subject.context}
-        realm={page.context?.population.kind === 'realm' ? page.context.population.id : undefined}
-      >
+    read && editorialAddress ? (
+      <EditorialEntry {...editorialAddress}>
         {page.views?.includes('editions') && <PublicationEditorEntry work={read.subject.id} locale={locale} />}
         {(read.subject.type === 'schema:Person' || read.subject.type === 'schema:Organization') && (
           <PeopleProfileEntry
@@ -1288,7 +1296,7 @@ export function SubjectPage({
           />
         )}
         <SubjectTermsEntry id={read.subject.id} label={subjectPageTitle(page, locale)} locale={locale} />
-        <SubjectChangesLink id={read.subject.id} title={subjectPageTitle(page, locale)} locale={locale} />
+        {!overviewHistory && <SubjectChangesLink id={read.subject.id} title={editorialAddress.label} locale={locale} />}
       </EditorialEntry>
     ) : null;
   const renderedActions =
@@ -1679,9 +1687,12 @@ export function SubjectPage({
             : overviewNavigation.labels
         }
         includeOtherViews={inlineViews}
+        history={overviewHistory}
         tabs={leadTabs ?? overviewNavigation.tabs}
       />
-    ) : null;
+    ) : (
+      overviewHistory
+    );
   const summaryFacts =
     !readingLayout && !software && (softwareOverviewFacts || factLinks) ? (
       <>
@@ -2172,7 +2183,11 @@ export function SubjectPage({
           ),
           tags: tagDestination ? overviewTags : null,
           destinations: peopleFamily ? (
-            inlineViews && factLinks
+            inlineViews ? (
+              factLinks
+            ) : (
+              overviewHistory
+            )
           ) : (
             <>
               {platformOverview}
