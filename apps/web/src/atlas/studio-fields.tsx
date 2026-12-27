@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AtlasDefinition, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
+import type { AtlasDefinition, AtlasEvent, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import {
@@ -28,6 +28,13 @@ export const fieldStyle = 'grid min-w-0 gap-1 text-sm';
 
 export type DefinitionFields = { definition: AtlasDefinition; update: (next: AtlasDefinition) => void };
 export type Option = { value: string; label: string };
+
+export function eventLabel({ event, number }: { event: AtlasEvent; number: number }) {
+  const date = event.at === null ? m.footprint_undated() : Number.isFinite(event.at) ? event.at : '…';
+  return [m.atlas_worlddesk_event() + ' ' + number, date, event.title.trim() || m.library_collection_title()].join(
+    ' · ',
+  );
+}
 
 export function sheetOptions(sheets: AtlasSheet[]): Option[] {
   return sheets.map(({ key, title, floor }, index) => ({

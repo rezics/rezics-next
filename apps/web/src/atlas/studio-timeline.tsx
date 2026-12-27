@@ -1,4 +1,4 @@
-import type { AtlasDefinition, AtlasEvent } from '@rezics/document/atlas';
+import type { AtlasDefinition, AtlasEvent, AtlasSheet } from '@rezics/document/atlas';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -8,24 +8,58 @@ import { m } from '../paraglide/messages.js';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { pageSize, usePage } from './exploration-row';
 import { subjectChronology } from './studio-chronology';
-import { sheetOptions } from './studio-fields';
+import { eventLabel, sheetOptions, type Option } from './studio-fields';
+import { unavailableMarker, useMarkerChoices } from './studio-markers';
+import { useAtlasSource } from './sources';
 
 type Row = ReturnType<typeof subjectChronology>[number];
+type Entry = ReturnType<Row['peers']>[number];
 type Action = { edit: (event: AtlasEvent) => void };
-type SceneProps = Action & { names: Map<string, string>; branches: boolean; selected: string };
+type Active = { selected: string; activeSheet: string; markers: Option[] };
+type SceneProps = Action & Active & { names: Map<string, string>; sheets: Map<string, AtlasSheet>; branches: boolean };
 
-function Scene({ row, names, branches }: SceneProps & { row: ReturnType<Row['peers']>[number] }) {
-  const { event, number, branch, from, until } = row;
+function OtherPlace({ sheet, marker }: { sheet: AtlasSheet; marker: string }) {
+  const result = useAtlasSource(sheet.source);
+  const map = result.status === 'ready' ? result.data?.map : undefined;
+  const { choices, records, markers } = useMarkerChoices(sheet, map, false, marker);
+  if (result.status === 'loading' || result.status === 'idle')
+    return <span role="status">{m.candidate_loading()}</span>;
+  const subject = markers[0]?.subjectId;
+  const retry = !map ? result.retry : subject && records.error(subject) ? records.retry : undefined;
+  return (
+    <span>
+      <bdi>{choices[0]?.label ?? unavailableMarker(marker)}</bdi>
+      {retry && (
+        <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={retry}>
+          {m.board_directory_retry()}
+        </Button>
+      )}
+    </span>
+  );
+}
+
+function Scene({
+  row,
+  names,
+  sheets,
+  branches,
+  markers,
+  activeSheet,
+  inspect,
+  expanded,
+}: SceneProps & {
+  row: Entry;
+  inspect?: (key: string | undefined) => void;
+  expanded?: boolean;
+}) {
+  const { event, branch, from, until } = row;
   return (
     <div className="grid min-w-0 flex-1 content-start gap-1 wrap-anywhere">
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        <p className="min-w-0 font-semibold">
-          <span className="me-2 tabular-nums">{event.at ?? m.footprint_undated()}</span> <bdi>{event.title}</bdi>
-        </p>
-        <span className="text-xs text-muted-foreground">#{number}</span>
-      </div>
+      <p className="font-semibold">
+        <bdi>{eventLabel(row)}</bdi>
+      </p>
       <p className="text-muted-foreground">
-        <bdi>{names.get(event.sheet)}</bdi> · <bdi>{event.marker ?? m.atlas_studio_whole_sheet()}</bdi>
+        <bdi>{names.get(event.sheet)}</bdi>
         {branches && (
           <>
             {' '}
@@ -33,6 +67,40 @@ function Scene({ row, names, branches }: SceneProps & { row: ReturnType<Row['pee
           </>
         )}
       </p>
+      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        {!event.marker ? (
+          m.atlas_studio_whole_sheet()
+        ) : (
+          <>
+            <MapPin className="size-4 shrink-0" aria-hidden />
+            {event.sheet === activeSheet ? (
+              <bdi>
+                {markers.find((option) => option.value === event.marker)?.label ?? unavailableMarker(event.marker)}
+              </bdi>
+            ) : inspect ? (
+              <div className="grid min-w-0 justify-items-start">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="ui-control-sm h-auto px-0 whitespace-normal"
+                  variant="link"
+                  aria-expanded={expanded}
+                  onClick={() => inspect(expanded ? undefined : event.key)}
+                >
+                  {m.atlas_studio_marker()}
+                  <span className="sr-only">
+                    {' '}
+                    {eventLabel(row)} · {names.get(event.sheet)}
+                  </span>
+                </Button>
+                {expanded && <OtherPlace sheet={sheets.get(event.sheet)!} marker={event.marker} />}
+              </div>
+            ) : (
+              <OtherPlace sheet={sheets.get(event.sheet)!} marker={event.marker} />
+            )}
+          </>
+        )}
+      </div>
       {event.at === null && (
         <p className="text-muted-foreground">
           {m.atlas_studio_from()} {from} · {m.atlas_studio_until()} {until}
@@ -47,13 +115,13 @@ function Scene({ row, names, branches }: SceneProps & { row: ReturnType<Row['pee
   );
 }
 
-function Edit({ row, edit }: Action & { row: ReturnType<Row['peers']>[number] }) {
+function Edit({ row, edit, names }: Pick<SceneProps, 'edit' | 'names'> & { row: Entry }) {
   return (
     <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => edit(row.event)}>
       {m.thread_content_edit()}
       <span className="sr-only">
         {' '}
-        #{row.number} {row.event.title}
+        {eventLabel(row)} · {names.get(row.event.sheet)}
       </span>
     </Button>
   );
@@ -107,7 +175,7 @@ function Comparison({ row, back, ...props }: SceneProps & { row: Row; back: () =
         {[row, peers[index]!].map((scene) => (
           <div key={scene.event.key} className="grid min-w-0 content-start justify-items-start gap-3 p-3">
             <Scene {...props} row={scene} />
-            <Edit edit={props.edit} row={scene} />
+            <Edit names={props.names} edit={props.edit} row={scene} />
           </div>
         ))}
       </div>
@@ -115,7 +183,7 @@ function Comparison({ row, back, ...props }: SceneProps & { row: Row; back: () =
   );
 }
 
-function Events({ definition, id, ...props }: Action & { definition: AtlasDefinition; id: string; selected: string }) {
+function Events({ definition, id, ...props }: Action & Active & { definition: AtlasDefinition; id: string }) {
   const rows = subjectChronology(definition, id);
   const conflicts = rows.filter((row) => row.matches);
   const [only, filter] = useState(!!conflicts.length);
@@ -127,6 +195,7 @@ function Events({ definition, id, ...props }: Action & { definition: AtlasDefini
   const scene = {
     ...props,
     branches: !!definition.branches.length,
+    sheets: new Map(definition.sheets.map((sheet) => [sheet.key, sheet])),
     names: new Map(sheetOptions(definition.sheets).map(({ value, label }) => [value, label])),
   };
   return (
@@ -173,6 +242,7 @@ function Scenes({
   ...props
 }: SceneProps & { rows: Row[]; compare: (row: Row, button: HTMLButtonElement) => void }) {
   const { controls, start } = usePage(rows.length);
+  const [inspected, inspect] = useState<string>();
   return (
     <>
       {controls}
@@ -184,8 +254,8 @@ function Scenes({
             className="grid min-w-0 gap-1 rounded-lg px-2 py-3 aria-[current=step]:bg-muted"
           >
             <div className="flex min-w-0 items-start gap-3">
-              <Scene {...props} row={row} />
-              <Edit edit={props.edit} row={row} />
+              <Scene {...props} row={row} inspect={inspect} expanded={row.event.key === inspected} />
+              <Edit names={props.names} edit={props.edit} row={row} />
             </div>
             {row.matches > 0 && (
               <Button
@@ -193,13 +263,16 @@ function Scenes({
                 variant="ghost"
                 size="sm"
                 className="ui-control-sm h-auto min-w-0 justify-self-start whitespace-normal"
-                onClick={(e) => compare(row, e.currentTarget)}
+                onClick={(e) => {
+                  inspect(undefined);
+                  compare(row, e.currentTarget);
+                }}
               >
                 <MapPin aria-hidden />
                 {m.atlas_chronology_compare()} · {row.matches}
                 <span className="sr-only">
                   {' '}
-                  #{row.number} {row.event.title}
+                  {eventLabel(row)} · {props.names.get(row.event.sheet)}
                 </span>
               </Button>
             )}
@@ -212,12 +285,14 @@ function Scenes({
 
 export function SubjectChronology({
   definition,
+  markers,
   selected,
   close,
   finalFocus,
   edit,
 }: Action & {
   definition: AtlasDefinition | null;
+  markers: Option[];
   selected: string | undefined;
   close: () => void;
   finalFocus: () => HTMLElement | false;
@@ -245,7 +320,16 @@ export function SubjectChronology({
       }}
       className="sm:max-w-2xl"
     >
-      {definition && current && id && <Events definition={definition} selected={current.key} id={id} edit={edit} />}
+      {definition && current && id && (
+        <Events
+          definition={definition}
+          activeSheet={current.sheet}
+          markers={markers}
+          selected={current.key}
+          id={id}
+          edit={edit}
+        />
+      )}
     </ResponsiveDialog>
   );
 }

@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import type { MapMarker, SubjectMap } from '@rezics/document';
+import { useRef, useState, type ReactNode } from 'react';
 import type { AtlasBinding, AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -10,7 +9,7 @@ import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 import { PreviewImages } from '../editor/preview-images';
 import { m } from '../paraglide/messages.js';
 import { MapCanvas } from '../threads/subject-boards/map-canvas';
-import { usePreviews } from '../threads/subject-boards/preview-scope';
+import { markerOptions, useMarkerChoices } from './studio-markers';
 import { sheetPath } from './reader-model';
 import { sourceHref, useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
@@ -26,32 +25,6 @@ import {
 } from './studio-model';
 import { PickSheets } from './studio-sources';
 
-function useMarkerChoices(sheet: AtlasSheet, map: SubjectMap | undefined, revealed: boolean) {
-  const layers = new Map(map?.layers.map((layer) => [layer.key, layer]));
-  const markers = map?.markers.filter((marker) => revealed || !layers.get(marker.layer)?.spoiler) ?? [];
-  const records = usePreviews(
-    markers.flatMap((marker) => (marker.subjectId && !marker.label?.trim() ? [marker.subjectId] : [])),
-  );
-  const label = (marker: MapMarker) =>
-    marker.label?.trim() ||
-    records.get(marker.subjectId)?.title ||
-    (marker.subjectId && records.get(marker.subjectId) === undefined
-      ? m.candidate_loading()
-      : m.footprint_unknown_subject());
-  const bound = new Set(sheet.bindings.map((binding) => binding.marker));
-  const choices = markers.map((marker, i) => ({
-    value: marker.key,
-    label:
-      String(i + 1) +
-      '. ' +
-      label(marker) +
-      ' · ' +
-      layers.get(marker.layer)?.label +
-      (bound.has(marker.key) ? ' ✓' : ''),
-  }));
-  return { markers, choices, records, label };
-}
-
 function OtherMarker({
   sheet,
   exclude,
@@ -64,7 +37,7 @@ function OtherMarker({
   link: (marker: string) => void;
 }) {
   const result = useAtlasSource(sheet.source);
-  const map = result.status === 'ready' ? result.data?.map : undefined;
+  const map = result.status === 'unavailable' ? undefined : result.data?.map;
   const [revealed, reveal] = useState(false);
   const [selected, choose] = useState<string>();
   const { choices, records, markers } = useMarkerChoices(sheet, map, revealed);
@@ -256,12 +229,23 @@ function ReplaceMap({ definition, sheet, update, select }: ActiveSheet) {
   );
 }
 
-function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<typeof useAtlasSource> }) {
+function SheetDrawing({
+  result,
+  places,
+  revealed,
+  reveal,
+  ...props
+}: ActiveSheet & {
+  result: ReturnType<typeof useAtlasSource>;
+  places: ReturnType<typeof useMarkerChoices>;
+  revealed: boolean;
+  reveal: (shown: boolean) => void;
+}) {
   const { sheet, active, select } = props;
-  const [revealed, reveal] = useState(false);
   const data = result.status === 'unavailable' ? null : result.data;
   const map = data?.map;
-  const { markers, choices, records, label } = useMarkerChoices(sheet, map, revealed);
+  const { markers, choices, records, label } = places;
+  const options = markerOptions(choices, active.marker);
   const selected = markers.find((marker) => marker.key === active.marker);
   const choose = (marker: string | undefined) => select({ sheet: sheet.key, marker });
   const event = active.event ? props.definition.events.find((item) => item.key === active.event) : undefined;
@@ -292,11 +276,11 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
               <MapCanvas map={{ ...map, markers }} selected={selected?.key ?? null} onSelect={choose} label={label} />
             </PreviewImages.Provider>
             <div className="grid min-w-0 gap-3">
-              {choices.length ? (
+              {options.length ? (
                 <AtlasKeyField
                   label={m.atlas_studio_marker()}
-                  value={selected?.key}
-                  options={choices}
+                  value={active.marker}
+                  options={options}
                   change={choose}
                   empty={m.atlas_studio_select_marker()}
                 />
@@ -332,14 +316,31 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
   );
 }
 
-export function SheetEditor(props: ActiveSheet) {
+export function SheetEditor({
+  children,
+  ...props
+}: ActiveSheet & {
+  children: (markers: ReturnType<typeof useMarkerChoices>['choices']) => ReactNode;
+}) {
   const result = useAtlasSource(props.sheet.source);
   const missing = result.status === 'unavailable' || (result.status === 'error' && !result.data);
   const { sheet } = props;
+  const [shown, show] = useState<string>();
+  if (shown && shown !== sheet.key) show(undefined);
+  const revealed = shown === sheet.key;
+  const places = useMarkerChoices(sheet, result.status === 'unavailable' ? undefined : result.data?.map, revealed);
   return (
     <div className="grid min-w-0 gap-3">
       <SheetSettings missing={missing} key={'settings-' + sheet.key} {...props} />
-      <SheetDrawing result={result} key={sheet.key} {...props} />
+      <SheetDrawing
+        result={result}
+        key={sheet.key}
+        {...props}
+        places={places}
+        revealed={revealed}
+        reveal={(visible) => show(visible ? sheet.key : undefined)}
+      />
+      {children(places.choices)}
     </div>
   );
 }
