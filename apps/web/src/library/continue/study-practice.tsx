@@ -6,11 +6,12 @@ export type Practice = {
   remaining: string[];
   revisit: string[];
   total: number;
+  selection?: { kind: 'due' | 'all' | 'missed'; keys: string[] } | undefined;
 };
 export type PracticeReturn = { round: Practice; version: string | null };
 
-function round(remaining: string[]): Practice {
-  return { remaining, total: remaining.length, revisit: [] };
+export function round(remaining: string[], selection?: Practice['selection']): Practice {
+  return { remaining, total: remaining.length, revisit: [], selection };
 }
 
 type Controls = { busy: boolean; move: (next?: Practice) => void };
@@ -34,26 +35,51 @@ export function PracticeStart({ cards, busy, move }: Controls & { cards: StudyCa
   );
 }
 
-export function PracticeHeading({ practice, busy, move }: Controls & { practice: Practice }) {
+export function selectionProgress(practice: Practice) {
+  const values = { left: practice.remaining.length, total: practice.total, later: practice.revisit.length };
+  if (practice.selection?.kind === 'due') return m.study_set_reviewing(values);
+  if (practice.selection?.kind === 'missed') return m.study_set_missed(values);
+  return m.study_set_practicing(values);
+}
+
+export function PracticeHeading({
+  practice,
+  busy,
+  move,
+  choose,
+}: Controls & { practice: Practice; choose: () => void }) {
   const { total, remaining, revisit } = practice;
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <span role="status" className="font-semibold tabular-nums">
-          {remaining.length
-            ? m.study_practice_position({ index: total - remaining.length + 1, total })
-            : m.study_practice_end()}
+          {practice.selection
+            ? selectionProgress(practice)
+            : remaining.length
+              ? m.study_practice_position({ index: total - remaining.length + 1, total })
+              : m.study_practice_end()}
         </span>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => move()}>
           {m.study_practice_exit()}
         </Button>
       </div>
-      <p className="text-muted-foreground">{m.study_practice_scope()}</p>
+      <p className="text-muted-foreground">
+        {practice.selection?.kind === 'due'
+          ? m.study_set_graded()
+          : practice.selection
+            ? m.study_set_ungraded()
+            : m.study_practice_scope()}
+      </p>
+      {practice.selection && (
+        <Button size="sm" className="me-2" variant="outline" disabled={busy} onClick={choose}>
+          {m.study_set_choose()} · {practice.selection.keys.length}
+        </Button>
+      )}
       {!remaining.length && !!revisit.length && (
         <Button
           className="mt-2 h-auto min-h-9 max-w-full py-1 whitespace-normal"
           disabled={busy}
-          onClick={() => move(round(revisit))}
+          onClick={() => move(round(revisit, practice.selection))}
         >
           {m.study_practice_repeat({ count: revisit.length })}
         </Button>
@@ -72,7 +98,7 @@ export function PracticeChoices({
   const next = { ...practice, remaining: remaining.slice(1) };
   return (
     <>
-      {revealed && (
+      {revealed && practice.selection?.kind !== 'due' && (
         <Button disabled={busy} onClick={() => move(next)}>
           {m.study_practice_done()}
         </Button>

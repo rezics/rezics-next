@@ -6,13 +6,25 @@ import { languageName } from '../../subject/language';
 import type { PassageKey, PassageResult } from './passage-directory-read';
 import { schedule, type StudyCard } from './study-deck';
 
-function release(target: PassageKey, cards: StudyCard[]) {
-  return m.library_passage_release({
+export function studyReference(target: PassageKey, cards: StudyCard[]) {
+  const peers = cards.filter(({ target: other }) => target.publicationRevisionId === other.publicationRevisionId);
+  const reference = m.library_passage_release({
     ref: shortenIdentifier(
       target.publicationRevisionId,
       cards.map((item) => item.target.publicationRevisionId),
     ),
   });
+  if (peers.length < 2) return reference;
+  const bookmark = shortenIdentifier(
+    target.id,
+    peers.map(({ target }) => target.id),
+  );
+  const catalogues = peers.filter((card) => card.target.id === target.id).map((card) => card.target.catalogueId);
+  return [
+    reference,
+    bookmark,
+    ...(catalogues.length > 1 ? [shortenIdentifier(target.catalogueId, catalogues)] : []),
+  ].join(' · ');
 }
 
 export function StudyQuestion({
@@ -27,24 +39,13 @@ export function StudyQuestion({
   revealed: boolean;
 }) {
   const peers = cards.filter((item) => item.prompt === current.prompt);
-  const sameRelease = peers.filter(
-    (item) => item.target.publicationRevisionId === current.target.publicationRevisionId,
-  );
   return (
     <div className="space-y-1">
       <h3 className="text-xl leading-snug font-semibold" dir="auto">
         {current.prompt}
-        {sameRelease.length > 1 && (
-          <bdi className="ms-2 inline-block text-sm font-normal text-muted-foreground">
-            {shortenIdentifier(
-              current.target.id,
-              sameRelease.map((item) => item.target.id),
-            )}
-          </bdi>
-        )}
       </h3>
       {!revealed && (practice || peers.length > 1) && (
-        <p className="text-muted-foreground">{release(current.target, cards)}</p>
+        <p className="text-muted-foreground">{studyReference(current.target, cards)}</p>
       )}
     </div>
   );
@@ -81,7 +82,7 @@ export function StudySource({
         <bdi>{answer.title}</bdi>
         {answer.language && <> · {languageName(answer.language, locale) ?? answer.language}</>}
         {' · '}
-        {release(target, cards)}
+        {studyReference(target, cards)}
       </figcaption>
     </figure>
   ) : loading ? (
