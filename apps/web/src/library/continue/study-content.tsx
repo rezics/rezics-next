@@ -6,6 +6,50 @@ import { languageName } from '../../subject/language';
 import type { PassageKey, PassageResult } from './passage-directory-read';
 import { schedule, type StudyCard } from './study-deck';
 
+function release(target: PassageKey, cards: StudyCard[]) {
+  return m.library_passage_release({
+    ref: shortenIdentifier(
+      target.publicationRevisionId,
+      cards.map((item) => item.target.publicationRevisionId),
+    ),
+  });
+}
+
+export function StudyQuestion({
+  current,
+  cards,
+  practice,
+  revealed,
+}: {
+  current: StudyCard;
+  cards: StudyCard[];
+  practice: boolean;
+  revealed: boolean;
+}) {
+  const peers = cards.filter((item) => item.prompt === current.prompt);
+  const sameRelease = peers.filter(
+    (item) => item.target.publicationRevisionId === current.target.publicationRevisionId,
+  );
+  return (
+    <div className="space-y-1">
+      <h3 className="text-xl leading-snug font-semibold" dir="auto">
+        {current.prompt}
+        {sameRelease.length > 1 && (
+          <bdi className="ms-2 inline-block text-sm font-normal text-muted-foreground">
+            {shortenIdentifier(
+              current.target.id,
+              sameRelease.map((item) => item.target.id),
+            )}
+          </bdi>
+        )}
+      </h3>
+      {!revealed && (practice || peers.length > 1) && (
+        <p className="text-muted-foreground">{release(current.target, cards)}</p>
+      )}
+    </div>
+  );
+}
+
 export function StudySource({
   target,
   source,
@@ -37,12 +81,7 @@ export function StudySource({
         <bdi>{answer.title}</bdi>
         {answer.language && <> · {languageName(answer.language, locale) ?? answer.language}</>}
         {' · '}
-        {m.library_passage_release({
-          ref: shortenIdentifier(
-            target.publicationRevisionId,
-            cards.map((item) => item.target.publicationRevisionId),
-          ),
-        })}
+        {release(target, cards)}
       </figcaption>
     </figure>
   ) : loading ? (
