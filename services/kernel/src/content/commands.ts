@@ -1639,6 +1639,18 @@ async function writePostRevision(
         ));
         validated = document(original, previous.licence, revisedSubjectIdsInput);
       }
+      const replacingReferences =
+        revision.subjectIds !== undefined &&
+        (validated.subjectIds.length !== previousSubjectIds.length ||
+          validated.subjectIds.some((id, index) => id !== previousSubjectIds[index]));
+      if (
+        replacingReferences &&
+        isFirstPost &&
+        container.current.thread.kind === 'discussion' &&
+        previous.visibility === 'published' &&
+        expectedRevisionId === null
+      )
+        throw new RevisionPreconditionError();
       const revisedSubjectIds = await appendRevision(
         tx,
         value,
@@ -1653,11 +1665,7 @@ async function writePostRevision(
         translations,
         translation,
       );
-      if (
-        revision.subjectIds !== undefined &&
-        (revisedSubjectIds.length !== previousSubjectIds.length ||
-          revisedSubjectIds.some((id, index) => id !== previousSubjectIds[index]))
-      ) {
+      if (replacingReferences) {
         // The revision insert acquires the authority-home lock before we lock the publication pointer.
         const catalogue = await hostedCatalogue(tx, value.itemId, true);
         if (
