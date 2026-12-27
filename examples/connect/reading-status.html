@@ -12,13 +12,16 @@
       :root {
         color-scheme: light dark;
         font:
-          100%/1.55 system-ui,
+          100%/1.5 'Manrope Variable',
+          Manrope,
+          ui-sans-serif,
+          system-ui,
           sans-serif;
-        color: light-dark(#192425, #eef4f1);
-        background: light-dark(#f3f6f5, #121818);
-        --surface: light-dark(white, #1b2324);
-        --line: light-dark(#d8e2df, #384747);
-        --accent: light-dark(#08675e, #87ddcf);
+        color: light-dark(#0a0a0a, #fafafa);
+        background: light-dark(white, #0a0a0a);
+        --surface: light-dark(white, #171717);
+        --line: light-dark(#e5e5e5, #ffffff1a);
+        --muted-foreground: light-dark(oklch(0.52 0 0), #a1a1a1);
       }
       body {
         margin: 0;
@@ -27,80 +30,118 @@
       main {
         max-width: 37rem;
         margin: auto;
+        overflow-wrap: anywhere;
       }
       header {
-        color: var(--accent);
-        font-weight: 750;
-        letter-spacing: 0.12em;
-        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        font-size: 0.875rem;
       }
       h1 {
-        font-size: clamp(1.6rem, 5vw, 2.2rem);
-        letter-spacing: -0.035em;
+        font-size: clamp(1.5rem, 5vw, 1.875rem);
+        letter-spacing: -0.025em;
         line-height: 1.2;
-        margin: 0.6rem 0;
+        margin: 0.5rem 0;
       }
       p {
-        margin: 0.75rem 0;
+        margin: 0.5rem 0;
       }
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem;
-        margin: 1.5rem 0 1rem;
+        gap: 0.5rem;
+        margin: 1.25rem 0 1rem;
       }
       button {
         font: inherit;
-        font-weight: 600;
-        min-height: 2.75rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: inherit;
+        min-height: 2.25rem;
+        max-width: 100%;
         border: 1px solid var(--line);
         border-radius: 2rem;
-        padding: 0.55rem 1.1rem;
-        background: var(--surface);
+        padding: 0.25rem 0.75rem;
+        background: light-dark(#e5e5e54d, #ffffff0b);
         cursor: pointer;
       }
+      @media (width < 48rem), (pointer: coarse) {
+        button {
+          min-width: 2.75rem;
+          min-height: 2.75rem;
+        }
+      }
       button:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 3px;
+        outline: 2px solid light-dark(#a1a1a1, #737373);
+        outline-offset: 2px;
       }
       #choose {
-        background: var(--accent);
-        color: var(--surface);
+        background: light-dark(#171717, #e5e5e5);
+        color: light-dark(#fafafa, #171717);
         border-color: transparent;
+      }
+      #choose:is(:hover, :active) {
+        background: light-dark(#171717cc, #e5e5e5cc);
+      }
+      #clear:is(:hover, :active) {
+        background: light-dark(#e5e5e580, #ffffff13);
       }
       #notice,
       #message {
-        font-size: 0.92rem;
+        font-size: 0.875rem;
+      }
+      #notice {
+        color: var(--muted-foreground);
       }
       #message:empty,
       dl:empty {
         display: none;
       }
       dl {
+        display: grid;
+        margin: 0.75rem 0;
         background: var(--surface);
-        border-radius: 1.25rem;
-        padding: 1.25rem;
+        border-radius: 1rem;
+        padding: 0 1rem;
         border: 1px solid var(--line);
       }
       dt {
-        color: var(--accent);
+        color: var(--muted-foreground);
         font:
-          0.82rem/1.5 ui-monospace,
+          0.8125rem/1.5 'Geist Mono Variable',
+          'Geist Mono',
+          ui-monospace,
+          SFMono-Regular,
+          Menlo,
           monospace;
+        padding-top: 0.625rem;
       }
       dt:not(:first-child) {
-        margin-top: 0.9rem;
-        padding-top: 0.9rem;
         border-top: 1px solid var(--line);
       }
       dd {
-        margin: 0.25rem 0 0;
-        overflow-wrap: anywhere;
+        margin: 0;
+        padding-bottom: 0.625rem;
         white-space: pre-wrap;
       }
       dd:first-of-type {
-        font-size: 1.25rem;
-        font-weight: 650;
+        font-size: 1.125rem;
+        font-weight: 600;
+      }
+      @media (min-width: 34rem) {
+        dl {
+          grid-template-columns: auto minmax(0, 1fr);
+        }
+        dt {
+          padding-right: 1.5rem;
+          line-height: 1.5rem;
+        }
+        dd {
+          padding-top: 0.625rem;
+        }
+        dd:not(:first-of-type) {
+          border-top: 1px solid var(--line);
+        }
       }
     </style>
   </head>
