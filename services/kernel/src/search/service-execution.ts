@@ -103,7 +103,12 @@ import {
 } from './query.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { admitHitPayload } from './query-payload.ts';
-import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
+import {
+  observeSearchIdentityEpoch,
+  pairedCanonicalKeyset,
+  resolveBookPreviewWindow,
+  resolveCanonicalKeyset,
+} from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -142,6 +147,7 @@ import { completeSuggestionWorkContext, type SuggestionWorkContextReader } from 
 import {
   containsRealmPredicate,
   hasPublicBookSearchShape,
+  isBookPreviewWindow,
   isBasicSearchText,
   invalid,
   unsupported,
@@ -2082,6 +2088,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         const retainedRead = installed
           ? await indexRequest(async () => {
+              const preview =
+                principal === 'anonymous' &&
+                !bookPage &&
+                !viewer &&
+                !preparedScope &&
+                !readContext?.savedCollection &&
+                !text &&
+                !title &&
+                sort === 'name' &&
+                isBookPreviewWindow(request);
               const page = await readPublicSearchPage({
                 operations: installed,
                 context,
@@ -2090,7 +2106,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 ...(runtime && { releaseExhausted: runtime.releaseExhausted }),
                 ...(preparePublic ? { prepare: preparePublic } : {}),
                 ...(retained ? { continuation: retained } : {}),
-                check: checkTitleCandidates,
+                check: (hits, works, firstPitWindow) =>
+                  preview && firstPitWindow
+                    ? checkCandidates(hits, (pool, subjects) =>
+                        resolveBookPreviewWindow(pool, subjects, hits.length, limit),
+                      )
+                    : checkTitleCandidates(hits, works),
                 canonicalId: (subject) =>
                   canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
               });

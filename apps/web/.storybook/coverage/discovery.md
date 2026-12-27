@@ -64,12 +64,12 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | apps/web/src/routes/search_.characters.tsx | Reopen the Genji criteria after a platform refusal | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed |
 | apps/web/src/routes/search_.characters.tsx | Start in People mode with Mira and a Japanese-first language order | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#People |
 | apps/web/src/routes/search_.releases.tsx | Open the Japanese criteria editor for the February–March 2024 search | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#JapaneseReleaseCriteria |
-| apps/web/src/routes/search_.releases.tsx | Choose a matching release from a populated result group | anonymous | missing |
+| apps/web/src/routes/search_.releases.tsx | Expand Harbour Lights, distinguish the Windows reissue by date, open its Subject and return to the same query | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleases, apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#GroupedReleaseReturn |
 
-The People example supplies an address. The Japanese example opens the editor. Its release fixture
-omits `base.title`, `base.image` and `base.url.label` required by the
-[card schema](../../src/search/discovery.ts) in the [release reader](../../src/search/release-search-query.ts).
-Treat populated groups as a fixture gap.
+The People example supplies an address. The Japanese example opens the editor with two standalone
+releases. The grouped example uses one public game and three matching releases in the mounted
+[release reader](../../src/search/release-search-query.ts). Back restores the query with the group
+collapsed. This example covers the preview only, without child pagination or a live search index.
 
 ## Presentation editor
 
@@ -136,8 +136,8 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
 | apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
-| apps/web/src/routes/search.tsx | Preserve the Collection and selected Realm on the retry link | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
-| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Content complete-order adapter for Realm ratings |
+| apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
+| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
 | apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
 
 **Collection retry is a presentation example only.** The Web route keeps the Collection and Top rated

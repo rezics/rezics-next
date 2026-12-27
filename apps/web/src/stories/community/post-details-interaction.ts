@@ -1,7 +1,7 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 
-export async function openConversationTool(post: HTMLElement, label = m.conversation_reply_path()) {
+export async function openConversationTool(post: HTMLElement, label = m.conversation_show_reply_chain()) {
   const more = await within(post).findByRole('button', {
     name: (name) => name === m.report_more() || name.startsWith(m.report_more() + ': '),
   });

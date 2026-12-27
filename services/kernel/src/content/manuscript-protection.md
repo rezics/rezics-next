@@ -90,6 +90,16 @@ continuation across a lost reply and title disposal must finish before advancing
 participant checks for documents still awaiting account disposition before acknowledgement. Partial indexes exclude
 completed documents and revision payloads.
 
+### Order editors
+
+Swapping adjacent chapters changes only structural coordinates on the author's Book. Existing
+placement labels, source identities, versions and languages stay with their occurrences. The editor
+supplies no private text or attachment. As in [structural cleanup](hosted-title-lifecycle.md#private-title-pages),
+the order survives removal of an account. The actor association belongs to the grant and
+[shared command history](../history/adapters/manuscript-editor-consumers.ts). Account erasure
+removes the deleted subject's grants and minimizes the copied associations. Terminal Book cleanup
+removes both assignments. Removing an editor alone leaves the saved order intact.
+
 ### Title contributors
 
 Before editing, a contributor reserves one Book locator on the contributor's home. The Book records just

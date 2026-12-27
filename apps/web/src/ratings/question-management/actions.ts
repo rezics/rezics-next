@@ -51,12 +51,13 @@ async function fingerprint(value: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function currentSession() {
+async function currentSession(phase: 'opening' | 'bound' = 'bound') {
   const request = getRequest();
   const locale = requestLocale(request) ?? 'en';
   setResponseHeader('cache-control', 'private, no-store');
   const { env } = await import('cloudflare:workers');
-  const refused = await prepareSession(request, env as Partial<SessionEnv>, { refresh: false });
+  // Only a new private visit may refresh before binding its credential episode.
+  const refused = await prepareSession(request, env as Partial<SessionEnv>, { refresh: phase === 'opening' });
   const viewer = refused ? null : (sessionSubject(request) ?? null);
   const authorization = refused ? null : (viewerCredential(request) ?? null);
   const csrf = refused ? null : (requestCsrfToken(request) ?? null);
@@ -146,7 +147,7 @@ export const prepareQuestionManagementVisit = createServerFn({ method: 'GET' })
       };
     }
     try {
-      return visitFor(data, await currentSession());
+      return visitFor(data, await currentSession('opening'));
     } catch {
       return {
         ...addressView(data),

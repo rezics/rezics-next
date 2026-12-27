@@ -9,14 +9,14 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 import { hostedId, hostedKey, hostedOwnerViewer, sameHostedViewer } from './hosted-contract';
 import { manuscriptInput } from './manuscript-contract';
 import { manuscriptSessionViewer } from './manuscript-native';
-import { titleTag } from './manuscript-title-contract';
+import { handoffTag } from './manuscript-handoff-contract';
 
 const address = { catalogueId: hostedId, revisionId: hostedId };
 const command = v.strictObject({
   expectedViewer: hostedOwnerViewer,
   enabled: v.boolean(),
   key: hostedKey,
-  etag: titleTag,
+  etag: handoffTag,
 });
 const input = v.strictObject({ ...address, change: v.optional(command) });
 const result = v.strictObject({
@@ -63,7 +63,7 @@ const visit = createServerFn({ method: 'POST' })
       response.status !== 200 ||
       response.error ||
       !parsed.success ||
-      !v.is(titleTag, etag) ||
+      !v.is(handoffTag, etag) ||
       parsed.output.catalogueId !== catalogueId ||
       parsed.output.revisionId !== revisionId
     )
