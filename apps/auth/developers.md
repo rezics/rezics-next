@@ -15,6 +15,11 @@ For a book with multiple editions, check the format, publication date and ISBN o
 [public destination](../web/save-to-rezics.md) before copying. Changing the link language keeps
 the selected edition. Readers decide whether to save it. Your site receives no confirmation.
 
+For example, a French shop selling an English hardback can choose that hardback and set
+**Link language** to French. Preview the destination in a new tab. The label should read
+**Enregistrer dans REZICS** and the ISBN should still match the English hardback. Return to the
+generator and choose **Copy link** for an existing button or **Copy HTML** for a new link.
+
 ### Why offer a plain link?
 
 [Google Books static links](https://developers.google.com/books/docs/static-links) distinguish a title search
@@ -22,9 +27,9 @@ from a link to a particular edition. [Telegram’s sharing button](https://core.
 shows the generated embed alongside a preview and documents a separate URL for custom buttons. The person
 following the link still chooses where to send it.
 
-[Sharingbuttons.io](https://sharingbuttons.io/) renders a [sample page](https://github.com/mxstbr/sharingbuttons.io/blob/master/js/components/GeneratorPreview.react.js)
-and makes the generated [HTML and CSS selectable](https://github.com/mxstbr/sharingbuttons.io/blob/master/js/components/GeneratorCode.react.js).
-[Shariff](https://github.com/heiseonline/shariff#readme) separates the language and URL settings, can infer
+[Sharingbuttons.io](https://sharingbuttons.io/) renders a [sample page](https://github.com/mxstbr/sharingbuttons.io/blob/fd33ca574eeb3e59236ef2eba3ab21391ad495f6/js/components/GeneratorPreview.react.js)
+and makes the generated [HTML and CSS selectable](https://github.com/mxstbr/sharingbuttons.io/blob/fd33ca574eeb3e59236ef2eba3ab21391ad495f6/js/components/GeneratorCode.react.js).
+[Shariff](https://github.com/heiseonline/shariff/blob/e990102d0ed26763522e3044e309985c60ef529f/README.md) separates the language and URL settings, can infer
 a URL from the current page and offers counts through an optional backend.
 
 Keep the public action ahead of client setup, including for signed-out publishers. Link directly to
