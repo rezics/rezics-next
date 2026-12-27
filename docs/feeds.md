@@ -65,17 +65,20 @@ lost, offer removal without restoring text from earlier visits. Unsubscribing cl
 account’s place and subscription. [Account preferences](../services/kernel/src/access/preferences-contract.md#viewer-preferences)
 own the versioned write. [Reader instructions](products/personal/feeds.md#read-author-updates)
 
-### Reading choices from other products
+### Catch up across authors
 
-These are observations from published documentation and source. The last column records
-the choice for REZICS.
+Open [Catch up](../apps/web/src/feeds/issue-inbox.tsx) to compare two subscriptions at
+a time in the order they were added. Each writer supplies one next opening and a link
+to the saved post when available. Without a place, start at the oldest visible opening.
+With a place, walk the writer’s newest-first list to the exact saved ID. The last visible
+opening before it is next, including across empty pages and timestamp ties. Never substitute
+the newest post when the boundary is missing. A withdrawn list, missing place, interrupted
+search, empty archive and a reader at the latest issue need distinct outcomes.
 
-| Reference | Observed operation | Decision here |
-| --- | --- | --- |
-| [Ghost newsletters](https://ghost.org/help/setup-email-newsletters/#using-multiple-newsletters) | Members can choose individual newsletters at signup or change them later. Publishers can enroll existing members. | Keep subscriptions independent. Require a deliberate choice for each author, including authors already followed. No email. |
-| [Feedly reading preferences](https://docs.feedly.com/docs/personalization-reading-experience) | Readers can reverse time order and include read articles. Old articles can lose unread status after 30 days. | Start with the latest, offer earliest first across pages, and leave older visible letters available regardless of marker age. |
-| [FreshRSS views](https://freshrss.github.io/FreshRSS/en/users/03_Main_view.html) and [entry controller, 1.26.3](https://github.com/FreshRSS/FreshRSS/blob/1.26.3/app/Controllers/entryController.php) | A feed can be read on its own. The controller distinguishes feed, category and broader read operations and passes an upper ID bound. | Keep actions within one author. Use the exact opening and native creation order. A UUID alone cannot establish chronology. |
-| [Inoreader progress](https://www.inoreader.com/blog/2026/12/inoreader-q4-highlights-new-ways-to-discover-and-manage-content.html) | Saved items can show reading progress across browsers, with optional automatic archiving. | Sync a chosen return point. A short excerpt gives no evidence that the reader finished an issue, so leave archiving and automatic progress out. |
+Only saving a place moves it. Back reopens the same group and rechecks the links.
+Keep one in-memory return per router, bound to the reader, locale and history entry.
+The author picker opens the full archive, including unsubscribe for an unavailable account.
+[Compare this reading model with newsletters and unread queues](research/product-visits/issueflow.md).
 
 ### Cost of catching up
 
@@ -85,14 +88,24 @@ that journey. The [author reader](../apps/web/src/feeds/social.ts) advances the 
 [author cursor](../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
 instead. One batch resolves up to 16 subscriptions and one preview from Channels or Back.
 A handle preview adds one exact lookup.
-Read at most five openings from one author per move, plus one exact thread when the saved place
-is outside the page. Never fetch an author’s history to find a place or refill an empty page.
+In the single-author archive, read at most five openings per move and one exact thread when
+the saved place is outside the page.
 The reader can continue through sparse pages and restart an expired cursor. Keep at most one
 return visit per router with the [bounded trail](../apps/web/src/feeds/feed-trail.ts).
 
-Each additional page costs one user request at the same native limit, independent of subscription
-history. Writes replace at most 16 ID pairs within the existing 48 KiB preference budget. An
-unavailable author remains removable. No background work grows with publication frequency.
+The sixth opening can itself be the marker. The first five then show no proof of which
+comes next if hidden rows separate them from the marker. [Each inbox step](../apps/web/src/feeds/next-issue.ts)
+reads at most three pages of five per author, with two authors in parallel. One extra exact
+read per writer checks either an off-page marker or the candidate carried across a pause.
+Keep the next cursor, eight recent cursors for loop detection and at most one candidate ID per
+writer in this group. Continue explicitly. Restart an expired cursor or a lost candidate.
+Never persist an excerpt or cursor in preferences.
+
+Finding a marker on page P takes up to P native pages and one user step per three pages.
+Advancing starts that writer from the newest page again. This favors frequent visits with
+a short gap. A long backlog can require repeated walks. For bulk sequential reading the
+oldest-first archive advances one page at a time. Writes replace at most 16 ID pairs within
+the existing 48 KiB preference budget. No background work grows with publication frequency.
 
 ## Choosing a feed on Home
 
