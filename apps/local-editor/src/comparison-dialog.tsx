@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { EditorDialog } from './editor-dialog.tsx';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { PassageNavigation } from './passage-navigation.tsx';
 import type { FileComparison } from './local-session.ts';
 import { comparisonLimit, type ManuscriptChange, type Passage } from './manuscript-changes.ts';
 
@@ -151,27 +153,14 @@ function WholeText({ label, source }: { label: string; source: string | null }) 
         </pre>
       )}
       {count > 1 && (
-        <div className="text-pages">
-          <button
-            type="button"
-            aria-disabled={!page}
-            aria-label={'Previous page of ' + label}
-            onClick={() => setPage(Math.max(0, page - 1))}
-          >
-            ←
-          </button>
-          <span role="status">
-            Page {page + 1} of {count}
-          </span>
-          <button
-            type="button"
-            aria-disabled={page + 1 === count}
-            aria-label={'Next page of ' + label}
-            onClick={() => setPage(Math.min(count - 1, page + 1))}
-          >
-            →
-          </button>
-        </div>
+        <PassageNavigation
+          previous={'Previous page of ' + label}
+          next={'Next page of ' + label}
+          onPrevious={page > 0 ? () => setPage(page - 1) : undefined}
+          onNext={page + 1 < count ? () => setPage(page + 1) : undefined}
+        >
+          Page {page + 1} of {count}
+        </PassageNavigation>
       )}
     </section>
   );
@@ -192,6 +181,8 @@ export function ComparisonDialog({
     edits,
     conflict: { externalSource: external, recoveryName },
   } = comparison;
+  const cancel = useRef<HTMLButtonElement>(null);
+  const jumping = useRef(false);
   const label = recoveryName ? 'Recovery copy' : 'File on disk';
   const result = useChanges(comparison);
   const [position, setPosition] = useState(0);
@@ -221,44 +212,57 @@ export function ComparisonDialog({
   }
 
   return (
-    <EditorDialog title="Compare file versions" wide onCancel={onCancel}>
-      <div className="comparison-body" onKeyDown={navigate}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <DialogContent
+        className="flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
+        showCloseButton={false}
+        initialFocus={cancel}
+        finalFocus={() => !jumping.current}
+        onKeyDown={navigate}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <DialogTitle className="leading-tight font-semibold">Compare file versions</DialogTitle>
+          {change && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="ui-control-sm min-[34rem]:order-last"
+              onClick={() => setWhole(!whole)}
+            >
+              {whole ? 'Show changes' : 'Full text'}
+            </Button>
+          )}
+          {selected && (
+            <div className="order-last basis-full min-[34rem]:order-none min-[34rem]:flex-1">
+              <PassageNavigation
+                previous="Previous change"
+                next="Next change"
+                arrowKeys
+                onPrevious={position ? () => move(-1) : undefined}
+                onNext={position + 1 < changes.length ? () => move(1) : undefined}
+              >
+                <strong className="text-sm text-foreground">{description}</strong> · {position + 1} of {changes.length}
+                <span className="sr-only">
+                  . Your edits, {location(selected.edits, edits.length)}. {label},{' '}
+                  {location(selected.external, external!.length)}.
+                </span>
+              </PassageNavigation>
+            </div>
+          )}
+        </div>
         {recoveryName && (
-          <p className="comparison-note">
+          <p className="overflow-auto text-muted-foreground">
             Recovery copy beside your manuscript at <code>{recoveryName}</code>. The selected file may already contain
             the submitted text.
           </p>
         )}
-        {selected ? (
-          <div className="change-controls">
-            <p role="status" aria-atomic="true">
-              <strong>{description}</strong> · {position + 1} of {changes.length}
-              <span className="sr-only">
-                . Your edits, {location(selected.edits, edits.length)}. {label},{' '}
-                {location(selected.external, external!.length)}.
-              </span>
-            </p>
-            <button
-              type="button"
-              aria-label="Previous change"
-              aria-keyshortcuts="ArrowLeft"
-              aria-disabled={!position}
-              onClick={() => move(-1)}
-            >
-              ← Previous
-            </button>
-            <button
-              type="button"
-              aria-label="Next change"
-              aria-keyshortcuts="ArrowRight"
-              aria-disabled={position === changes.length - 1}
-              onClick={() => move(1)}
-            >
-              Next →
-            </button>
-          </div>
-        ) : (
-          <p className="comparison-note" role="status">
+        {!selected && (
+          <p className="text-muted-foreground" role="status">
             {status(result, label)}
           </p>
         )}
@@ -287,25 +291,28 @@ export function ComparisonDialog({
             )}
           </div>
         )}
-        <div className="dialog-actions">
-          {change && (
-            <button type="button" className="comparison-switch" onClick={() => setWhole(!whole)}>
-              {whole ? 'Show changes' : 'Full text'}
-            </button>
-          )}
+        <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
           {selected && (
-            <button type="button" onClick={() => onSource(selected.edits.line)}>
+            <Button
+              className="ui-control-sm me-auto"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                jumping.current = true;
+                onSource(selected.edits.line);
+              }}
+            >
               Go to Source
-            </button>
+            </Button>
           )}
-          <button autoFocus type="button" onClick={onCancel}>
+          <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button className="primary" type="button" onClick={onSave}>
+          </Button>
+          <Button className="ui-control-sm" size="sm" onClick={onSave}>
             Save a Copy…
-          </button>
-        </div>
-      </div>
-    </EditorDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
