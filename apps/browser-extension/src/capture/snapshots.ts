@@ -79,8 +79,8 @@ type Pair = [Change, Change];
 
 // Retain unchanged edges even on very long articles. Compare interior words only within
 // a fixed memory budget, otherwise present the entire differing region for paged review.
-export function differences(a: string, b: string): Pair[] {
-  if (a === b) return [];
+export function differences(a: string, b: string): { changes: Pair[]; grouped?: boolean } {
+  if (a === b) return { changes: [] };
   let start = 0;
   let left = a.length;
   let right = b.length;
@@ -107,12 +107,15 @@ export function differences(a: string, b: string): Pair[] {
   const x = tokens(a, left);
   const y = tokens(b, right);
   if (!x || !y)
-    return [
-      [
-        { start, end: left },
-        { start, end: right },
+    return {
+      grouped: true,
+      changes: [
+        [
+          { start, end: left },
+          { start, end: right },
+        ],
       ],
-    ];
+    };
 
   const lengths = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
   for (let i = x.length - 1; i >= 0; i--) {
@@ -142,5 +145,5 @@ export function differences(a: string, b: string): Pair[] {
       { start: current, end: to },
     ]);
   }
-  return changes;
+  return { changes };
 }

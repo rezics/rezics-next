@@ -32,6 +32,9 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
   finish the draft at character 375, return to 446 and try Find passage on the changed Wikipedia example.
   In [Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights),
   find the evening recording, mark the other take in part two and choose which words to copy. In
+  [Corrected page](http://127.0.0.1:6011/?path=/story/connect-web-clipper--corrected-page),
+  open the June Harbor survey and compare it with the marked May survey.
+  Choose the evening occurrence of the repeated sentence. In
   [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
   choose Sets and open Pier survey. Retry, remove the missing clip and copy without clipboard access.
 - **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
@@ -163,6 +166,51 @@ queue, highlights, drafts, picker and backups unchanged.
 
 See [Finding one sentence across offline copies](../../docs/research/product-visits/clipfind.md)
 for the comparison and limits.
+
+## Compare saved copies
+
+Save the corrected page on this device. A change to the stored wording makes a
+separate copy. Saving identical content still offers to open the existing clip or
+save another copy. Both versions need saved text. A bare citation has none.
+
+1. Open the destination in **Saved**. From the reader use **Clip details**.
+   Save any edits. Choose **Compare copies** and optionally **With highlights
+   or an annotation**. The address filters candidates. Check the capture
+   time, title, sample and marks before selecting one.
+2. Verify **From** and **To** by capture time and clip ID. Step through the
+   differences. A vertical bar shows where the other side has added words.
+   **Other copies** returns to the list. **Keep both** leaves without writing.
+3. Choose one source highlight. Compare its surroundings with those of each
+   exact match. Even one match needs a choice. If the author changed the
+   wording, enter it or select it under **Browse destination text** and
+   choose **Use selected words**. Pick the intended match by context, part
+   and character. Changing the choice clears consent to copy the private note.
+4. **Copy highlight only** opens the reader at the new mark. To retain the
+   note too, check **Include the private highlight note** before copying.
+   A separate **Review private annotation** copies a whole clip note only
+   after confirmation and only into an empty note. Neither operation changes
+   the saved words, the source, the queue position or the export defaults.
+   The two copies are independent. Removing either copy or mark later leaves
+   the other intact. Private library backups include saved annotations.
+
+Connect compares the exact stored address including any retained query and
+fragment. The capture filter may already have removed tracking parameters or
+ordinary page anchors. Review the words and provenance even at one address.
+No live page, network request, new permission or persistent link is involved.
+
+The cancellable timeline walk reads up to 64 records per transaction and
+keeps six summaries per page plus a lookahead. A sparse match may reach
+the end of the library. Compare one pair at a time. Trim equal edges,
+then align at most 384 word and whitespace runs on each side. For larger
+changes, review the entire changed region in sections, which can include
+unchanged words. Highlight placement searches the entire saved destination
+literally and presents four occurrences at a time, including overlaps.
+
+The write transaction checks both revisions, the chosen range, the existing
+marks and the reading part boundary. Finish any destination draft first.
+If storage fails, retry the same choice. If the source changed, return to
+**Other copies**. If the destination changed, reopen it from **Saved**.
+See the [corrected page study](../../docs/research/product-visits/clipmerge.md).
 
 ## Highlights
 

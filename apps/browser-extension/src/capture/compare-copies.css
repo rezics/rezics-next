@@ -4,6 +4,7 @@
   gap: 16px;
 }
 .clipper .copy-pair > div {
+  align-self: start;
   min-width: 0;
 }
 .clipper .copy-id {
