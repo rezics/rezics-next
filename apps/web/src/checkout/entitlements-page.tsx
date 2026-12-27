@@ -13,8 +13,7 @@ import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from '
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ResourceIdentifier } from '../resource-identifier';
-import { historyScope } from './offer-identity';
+import { BuyerHistoryScope, OrderReference, buyerHistoryIdentities } from './buyer-history-identity';
 import { BuyerDirectory } from './buyer-layout';
 
 export function hasActiveAccess(record: BuyerEntitlement) {
@@ -123,13 +122,13 @@ export function EntitlementsPage({
         }))
       : [];
   const granted = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' });
-  const scopes = rows.map(historyScope);
+  const identities = buyerHistoryIdentities(rows, (row) => row.subject.title);
   const peers = identityPeers(
     rows,
     (row) => row.orderId,
     (row, index) => [
       row.subject.title,
-      scopes[index],
+      identities[index]!.name,
       hasActiveAccess(row),
       granted.format(new Date(row.grantedAt)),
       row.revokeReason,
@@ -162,22 +161,20 @@ export function EntitlementsPage({
         <ul className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
           {rows.map((record, index) => {
             const { subject, cover } = record;
-            const scope = scopes[index];
-            const repeated = rows.some((row) => row.id !== record.id && row.subject.title === subject.title);
+            const identity = identities[index]!;
             const matches = peers.get(record.orderId);
             return (
               <ContentItem
-                className="[&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring"
                 key={record.id}
                 data-entitlement-id={record.id}
                 primaryLinkDataSlot="access-record"
                 title={subject.title}
-                {...(repeated || matches
+                {...(identity.repeated || matches
                   ? {
                       primaryLinkLabel: [
                         subject.title,
-                        scope,
-                        matches && shortenIdentifier(record.orderId, matches),
+                        identity.name,
+                        matches && m.order_reference() + ' ' + shortenIdentifier(record.orderId, matches),
                         hasActiveAccess(record) ? m.entitlements_active() : m.entitlements_revoked(),
                         granted.format(new Date(record.grantedAt)),
                         record.revokeReason &&
@@ -193,15 +190,13 @@ export function EntitlementsPage({
                 visual={<Cover subject={subject} cover={cover} size="xs" src={coverSrc} decorative />}
                 state={<EntitlementStatus record={record} />}
                 metadata={
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     <p>
                       <span className="text-muted-foreground">{m.entitlements_granted()}</span>{' '}
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
-                    {scope && <p>{scope}</p>}
-                    {matches && (
-                      <ResourceIdentifier value={record.orderId} peers={matches} label={m.order_reference()} />
-                    )}
+                    <BuyerHistoryScope identity={identity} />
+                    {matches && <OrderReference value={record.orderId} peers={matches} />}
                     {record.revokeReason && (
                       <p className="font-medium text-foreground">
                         {record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}
