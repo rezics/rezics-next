@@ -179,6 +179,7 @@ test('a top-level note takes its topic and structure from the opened notebook an
         notebookId,
         subjectId: notebookSubjectId,
         title: ownedNotebook.title,
+        unshared: true,
         metadataRevisionId: savedRevisionId,
       },
     }),

@@ -291,12 +291,23 @@ folder. Unchecked parents have numbered folders without titles. Each
 Markdown file starts with the page title, including characters shortened
 or removed from the filename.
 
-**Download ZIP** checks the saved pages and current access again.
-If a page changed or a read failed, check the notebook and start again.
-Cancel before download to discard the selection. Keep the ZIP private.
-You can unzip it for a Markdown reader or review it in **Import folder**.
-Importing creates new pages. Numbered filenames and literal Markdown
-remain visible, and folders become separate parent pages.
+Choose how to take the pages. Both actions check the saved pages and
+current access again. If something changed, review a fresh selection.
+
+- **Download ZIP** requests `rezics-notebook-pages.zip`. The `00-Notes`
+  folder keeps the notebook name out of the path. Unzip it for a Markdown
+  reader or open the ZIP in **Import folder**. Importing creates new pages.
+  Numbered filenames and literal Markdown remain visible, and folders
+  become separate parent pages.
+- On [Desktop](../applications/desktop.md#save-a-project-or-resume-an-import)
+  or if a download does not arrive, choose **View Markdown**. Check the
+  path and choose **Select all text**. Copy it into a UTF-8 file at
+  that path. Use the arrows to repeat for each page. Keep subfolders
+  and filenames intact so links work. **Back** returns to the review.
+
+Keep either copy private. The selected page titles, written text and
+labels can still identify people or a project. Closing the dialog clears
+the selection. It cannot remove a copy you already made.
 
 Use a [native backup](../../knowledge/references.md#restore-authoring-files)
 when you need to restore writing. Markdown keeps visible prose and

@@ -7,7 +7,7 @@ import {
   type KnowledgeProvenance,
 } from './knowledge-portable.ts';
 import { createHash } from 'node:crypto';
-import { accessCheck } from './access-port.ts';
+import { accessCheck, isKnowledgeNotebookUnshared } from './access-port.ts';
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
@@ -383,13 +383,36 @@ function ownedNotebookView(row: KnowledgeOwnedNotebookRow) {
   };
 }
 
-/** Reads an exact owned notebook and its current title revision with one primary-key lookup. */
-export async function readKnowledgeNotebookMetadata(
+/** Only the account owner route observes grant presence, after checking the exact live notebook. */
+export function readKnowledgeOwnedNotebookMetadata(
+  deps: KnowledgeDependencies,
+  accountId: string,
+  notebookId: string,
+  context: KnowledgeReadContext,
+) {
+  return notebookMetadata(deps, accountId, notebookId, context, undefined, async (client, route) => ({
+    unshared: await isKnowledgeNotebookUnshared(client, { route, id: notebookId }),
+  }));
+}
+
+/** The collaboration route serves the same fields to all roles, including its owner. */
+export function readKnowledgeNotebookMetadata(
   deps: KnowledgeDependencies,
   accountId: string,
   notebookId: string,
   context: KnowledgeReadContext,
   notebookRead?: KnowledgeNotebookReadCheck,
+) {
+  return notebookMetadata(deps, accountId, notebookId, context, notebookRead, () => ({}));
+}
+
+async function notebookMetadata<Extra extends object>(
+  deps: KnowledgeDependencies,
+  accountId: string,
+  notebookId: string,
+  context: KnowledgeReadContext,
+  notebookRead: KnowledgeNotebookReadCheck | undefined,
+  extra: (client: AccessClient, route: number) => Extra | Promise<Extra>,
 ) {
   const { actor, deadline } = context;
   const sourceRoute = routeOf(notebookId);
@@ -417,9 +440,14 @@ export async function readKnowledgeNotebookMetadata(
       [sourceRoute, notebookId, accountId],
     );
     const row = metadata.rows[0];
-    return row
-      ? { notebookId, title: row.title, subjectId: row.subject_id, metadataRevisionId: row.metadata_revision_id }
-      : null;
+    if (!row) return null;
+    return {
+      notebookId,
+      title: row.title,
+      subjectId: row.subject_id,
+      metadataRevisionId: row.metadata_revision_id,
+      ...(await extra(client, sourceRoute)),
+    };
   });
   if (!result.value) throw new KnowledgeNotFoundError();
   return { value: result.value, anchors: [result.anchor] };

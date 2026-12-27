@@ -932,7 +932,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { accountId: string; notebookId: string; };
                 query: unknown;
                 response: {
-                  200: { notebookId: string; metadataRevisionId: string; title: string; subjectId: string; };
+                  200: { notebookId: string; metadataRevisionId: string; title: string; subjectId: string; unshared: boolean; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;

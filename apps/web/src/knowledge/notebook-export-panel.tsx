@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Download, FolderOutput, Link2 } from 'lucide-react';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ChevronLeft, ChevronRight, Download, FolderOutput, Link2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { knowledgeControl } from './workspace';
@@ -26,7 +27,9 @@ type Props = ExportVisit & {
   locale: string;
 };
 
+type Step = 'select' | 'review' | 'manual';
 export function ExportNotebook(props: Props) {
+  const [step, describe] = useState<Step>('select');
   const [open, setOpen] = useState(false);
   const [attempt, restart] = useState(0);
   const opener = useRef<HTMLButtonElement>(null);
@@ -39,7 +42,10 @@ export function ExportNotebook(props: Props) {
         variant="outline"
         className={knowledgeControl}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          describe('select');
+          setOpen(true);
+        }}
       >
         <FolderOutput aria-hidden />
         {m.knowledge_out_open()}
@@ -48,18 +54,102 @@ export function ExportNotebook(props: Props) {
         open={open}
         onOpenChange={setOpen}
         title={m.knowledge_out_open()}
-        description={m.knowledge_out_scope({ limit: selectionLimit })}
+        description={
+          step === 'manual'
+            ? m.knowledge_out_manual()
+            : step === 'review'
+              ? m.knowledge_out_loss()
+              : m.knowledge_out_scope({ limit: selectionLimit })
+        }
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => opener.current ?? false}
         className="sm:max-w-2xl"
       >
-        {open && <ExportSession key={attempt} {...props} close={close} restart={() => restart(attempt + 1)} />}
+        {open && (
+          <ExportSession
+            key={attempt}
+            {...props}
+            describe={describe}
+            close={close}
+            restart={() => restart(attempt + 1)}
+          />
+        )}
       </ResponsiveDialog>
     </>
   );
 }
 
-function ExportSession(props: Props & { close: () => void; restart: () => void }) {
+type TextPages = Awaited<ReturnType<typeof prepareArchive>>['pages'];
+
+function MarkdownPages({ pages, back }: { pages: TextPages; back: () => void }) {
+  const [index, setIndex] = useState(0);
+  const source = useRef<HTMLTextAreaElement>(null);
+  const path = useRef<HTMLHeadingElement>(null);
+  const page = pages[index]!;
+  useLayoutEffect(() => {
+    path.current?.focus();
+  }, []);
+  return (
+    <div className="min-w-0 space-y-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" className={knowledgeControl} onClick={back}>
+          <ChevronLeft aria-hidden className="rtl:rotate-180" />
+          {m.notes_transfer_back()}
+        </Button>
+        {pages.length > 1 && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className={knowledgeControl}
+              disabled={index === 0}
+              aria-label={m.knowledge_out_before()}
+              onClick={() => setIndex(index - 1)}
+            >
+              <ChevronLeft aria-hidden className="rtl:rotate-180" />
+            </Button>
+            <span className="tabular-nums">
+              {index + 1} / {pages.length}
+            </span>
+            <Button
+              variant="outline"
+              className={knowledgeControl}
+              disabled={index === pages.length - 1}
+              aria-label={m.knowledge_out_next()}
+              onClick={() => setIndex(index + 1)}
+            >
+              <ChevronRight aria-hidden className="rtl:rotate-180" />
+            </Button>
+          </div>
+        )}
+      </div>
+      <h3 ref={path} tabIndex={-1} aria-live="polite" className="font-medium wrap-anywhere">
+        <bdi dir="ltr">{page.path}</bdi>
+      </h3>
+      <Textarea
+        key={page.path}
+        ref={source}
+        aria-label={page.path}
+        readOnly
+        spellCheck={false}
+        value={page.markdown}
+        className="field-sizing-fixed h-[28dvh] min-h-28 font-mono text-sm"
+      />
+
+      <Button
+        className={knowledgeControl}
+        onClick={() => {
+          source.current?.focus();
+          source.current?.select();
+          source.current?.scrollIntoView({ block: 'nearest' });
+        }}
+      >
+        {m.notes_visitor_select()}
+      </Button>
+    </div>
+  );
+}
+
+function ExportSession(props: Props & { describe: (step: Step) => void; close: () => void; restart: () => void }) {
   const { read, current, notebookId, locale, binding } = props;
   const [reading, setReading] = useState<KnowledgeOutlineReading>();
   const [title, setTitle] = useState('');
@@ -67,9 +157,28 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
   const [selected, select] = useState(new Set<string>());
   const [progress, setProgress] = useState<number>();
   const [review, setReview] = useState<ExportReview>();
+  const [text, setText] = useState<TextPages>();
+  const manual = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returnToReview = useRef(false);
+  const download = useRef<HTMLParagraphElement>(null);
   const [requested, setRequested] = useState(false);
+  const { describe } = props;
+  useLayoutEffect(() => {
+    describe(text ? 'manual' : review ? 'review' : 'select');
+    if (!text && review && !returnToReview.current) {
+      (requested ? download : heading).current?.focus();
+    }
+  }, [describe, review, text, requested]);
+  useLayoutEffect(() => {
+    if (!text && returnToReview.current) {
+      returnToReview.current = false;
+      manual.current?.focus();
+    }
+  }, [text]);
   const controller = useRef<AbortController | null>(null);
   function fail(error: unknown) {
+    setText(undefined);
     setIssue(error instanceof ExportProblem ? error.issue : 'unavailable');
     setReview(undefined);
     setTitle('');
@@ -105,7 +214,7 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
       outline.retire();
     };
   }, [read, current, notebookId]);
-  async function run() {
+  async function run(action: 'review' | 'download' | 'text') {
     const signal = controller.current?.signal;
     if (!reading || !signal || signal.aborted || !current() || progress !== undefined) return;
     try {
@@ -113,9 +222,15 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
       setProgress(0);
       const result = await prepareArchive({ ...props, signal }, title, entries, setProgress, review);
       if (signal.aborted || !current()) return;
-      if (review) {
-        downloadLocalBlob(result.file, result.review.name);
-        setRequested(true);
+      if (action === 'text') setText(result.pages);
+      if (action === 'download') {
+        try {
+          downloadLocalBlob(result.file, result.review.name);
+          setRequested(true);
+        } catch {
+          setRequested(false);
+          setText(result.pages);
+        }
       }
       setReview(result.review);
       setProgress(undefined);
@@ -163,14 +278,28 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
         {cancel}
       </div>
     );
+  if (text)
+    return (
+      <MarkdownPages
+        pages={text}
+        back={() => {
+          returnToReview.current = true;
+          setText(undefined);
+        }}
+      />
+    );
   return (
     <div className="min-w-0 space-y-4 text-sm">
-      <h3 className="font-medium wrap-anywhere">
+      <h3 ref={heading} tabIndex={-1} className="flex flex-wrap justify-between gap-x-3 font-medium wrap-anywhere">
         <bdi>{review?.name ?? title}</bdi>
+        {review && (
+          <span className="font-normal text-muted-foreground">
+            {m.knowledge_out_files({ count: review.rows.length })}
+          </span>
+        )}
       </h3>
       {review ? (
         <div className="space-y-3">
-          <p>{m.knowledge_out_loss()}</p>
           <ol className="max-h-[38dvh] divide-y overflow-y-auto">
             {review.rows.map(({ path, excerpt, omitted, links }) => (
               <li className="space-y-1 py-2 wrap-anywhere" key={path}>
@@ -192,7 +321,11 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
               </li>
             ))}
           </ol>
-          {requested && <p role="status">{m.knowledge_out_sent()}</p>}
+          {requested && (
+            <p ref={download} tabIndex={-1} role="status">
+              {m.knowledge_out_sent()}
+            </p>
+          )}
         </div>
       ) : (
         <div className="max-h-[48dvh] overflow-y-auto p-1">
@@ -235,7 +368,16 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
         ) : (
           cancel
         )}
-        <Button className={knowledgeControl} disabled={!selected.size} onClick={() => void run()}>
+        {review && (
+          <Button ref={manual} variant="outline" className={knowledgeControl} onClick={() => void run('text')}>
+            {m.knowledge_out_view()}
+          </Button>
+        )}
+        <Button
+          className={knowledgeControl}
+          disabled={!selected.size}
+          onClick={() => void run(review ? 'download' : 'review')}
+        >
           {review ? (
             <>
               <Download aria-hidden />

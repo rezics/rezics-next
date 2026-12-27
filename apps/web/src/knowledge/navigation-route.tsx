@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
@@ -72,7 +72,6 @@ export function KnowledgeNavigationRoute({
   const createDocument = useOperationAdmission('knowledge_document.create');
   const readDocument = useOperationAdmission('knowledge_document.private_read');
   const ownExport = useOperationAdmission('knowledge_document.own_export');
-  const collaboration = useOperationAdmission('knowledge_notebook.collaboration');
   const canCreateChild = createDocument === 'available' && readDocument === 'available';
   const metadata = useOperationAdmission('knowledge_notebook.metadata');
   const rename = useOperationAdmission('knowledge_notebook.rename');
@@ -243,6 +242,42 @@ export function KnowledgeNavigationRoute({
         : { kind: 'outline', notebookId, parentPlacementId: null },
     [notebookId, subjectId],
   );
+  // An ordinary owner can open a notebook without joining the collaboration pilot.
+  const [opened, setOpened] = useState<{ source: KnowledgeNavigationOperations; title: string }>();
+  useEffect(() => {
+    if (
+      !notebookId ||
+      notebookTitle ||
+      subjectId ||
+      !viewer ||
+      !csrfToken ||
+      metadata !== 'available' ||
+      access !== 'available' ||
+      !operations.current?.()
+    )
+      return;
+    const request = new AbortController();
+    void readKnowledgeNotebookMetadataVisit({
+      data: { notebookId, expected: { viewer, csrfToken } },
+      headers: { 'X-CSRF-Token': csrfToken },
+      signal: request.signal,
+    }).then(
+      (result) => {
+        if (
+          !request.signal.aborted &&
+          operations.current?.() &&
+          result.state === 'ready' &&
+          result.metadata.notebookId === notebookId
+        )
+          setOpened({ source: operations, title: result.metadata.title });
+      },
+      () => {
+        /* The outline still has its own admission and accessible heading. */
+      },
+    );
+    return () => request.abort();
+  }, [operations, access, metadata, notebookId, notebookTitle, subjectId, viewer, csrfToken]);
+  if (opened && opened.source !== operations) setOpened(undefined);
   if (renamed && renamed.source !== operations) setRenamed(undefined);
   const attached = subjectId !== undefined;
   if (attached && (session.state !== 'signed-in' || !viewer || !isKnowledgeId(subjectId))) return null;
@@ -312,7 +347,14 @@ export function KnowledgeNavigationRoute({
       access={access}
       operations={operations}
       embedded={attached}
-      notebookTitle={renamed?.source === operations ? renamed.title : notebookTitle}
+      notebookTitle={
+        renamed?.source === operations
+          ? renamed.title
+          : (notebookTitle ??
+            (opened?.source === operations && metadata === 'available' && access === 'available'
+              ? opened.title
+              : undefined))
+      }
       primaryAction={
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {canStartDocument && (
@@ -347,12 +389,11 @@ export function KnowledgeNavigationRoute({
           {!attached &&
             access === 'available' &&
             notebookId &&
-            notebookTitle &&
             viewer &&
             csrfToken &&
             readDocument === 'available' &&
             ownExport === 'available' &&
-            collaboration === 'available' &&
+            metadata === 'available' &&
             operations.current &&
             operations.subscribeRetirement && (
               <ExportNotebook

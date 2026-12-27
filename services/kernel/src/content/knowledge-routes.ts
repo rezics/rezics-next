@@ -54,8 +54,8 @@ import {
   readKnowledgeDocumentCompare,
   readKnowledgeDocumentHistory,
   readKnowledgeHistoricalOutline,
-  readKnowledgeNotebookMetadata,
   readKnowledgeOutline,
+  readKnowledgeOwnedNotebookMetadata,
   readKnowledgeOwnedNotebooks,
   readKnowledgePrivateDocument,
   readKnowledgePublicDocument,
@@ -84,7 +84,6 @@ import {
   KnowledgeExactReadQuerySchema,
   KnowledgeIdSchema,
   KnowledgeNotebookCreateSchema,
-  KnowledgeNotebookMetadataSchema,
   KnowledgeNotebookRenameReceiptSchema,
   KnowledgeNotebookRenameSchema,
   KnowledgeNotebookRestoreInputSchema,
@@ -94,6 +93,7 @@ import {
   KnowledgeOutlinePageQuerySchema,
   KnowledgeOutlineSchema,
   KnowledgeHistoricalOutlineSchema,
+  KnowledgeOwnedNotebookMetadataSchema,
   KnowledgeOwnedNotebooksSchema,
   KnowledgeOwnedNotebookPageQuerySchema,
   KnowledgePageQuerySchema,
@@ -400,7 +400,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       {
         params: notebookParams(),
         response: {
-          200: withHeaders(strictContentSchema(KnowledgeNotebookMetadataSchema), responseHeaders),
+          200: withHeaders(strictContentSchema(KnowledgeOwnedNotebookMetadataSchema), responseHeaders),
           ...failures(),
         },
         detail: {
@@ -413,7 +413,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       async ({ params: { accountId, notebookId }, actor, admission, job, session, set }) => {
         const result = await operation(() =>
           admission.run('normal', job, () =>
-            readKnowledgeNotebookMetadata(deps, accountId, notebookId, { actor, deadline: job.deadline }),
+            readKnowledgeOwnedNotebookMetadata(deps, accountId, notebookId, { actor, deadline: job.deadline }),
           ),
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));

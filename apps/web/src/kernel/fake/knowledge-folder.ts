@@ -99,30 +99,6 @@ function allowed(request: Request) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: '/v1/knowledge/notebooks/' + folderNotebook + '/collaboration',
-    story: ({ request }) => {
-      if (!active) return;
-      return allowed(request) ? { status: 200, headers, notebookId: folderNotebook, title, role: 'owner' } : denied;
-    },
-  },
-  {
-    method: 'GET',
-    path: read + '/collaborators',
-    story: ({ request }) => {
-      if (!active) return;
-      if (!allowed(request)) return denied;
-      const shared = active.scenario === 'shared' || (active.scenario === 'granted' && active.exports > 0);
-      return {
-        status: 200,
-        headers,
-        collaborators: [],
-        realms: shared ? [{ realmId: exampleId(100), role: 'reader' }] : [],
-        next: null,
-      };
-    },
-  },
-  {
-    method: 'GET',
     path: new RegExp('^' + read + '/documents/([a-f0-9-]+)/export$'),
     story: async ({ request, match }) => {
       if (!active) return;
@@ -158,7 +134,15 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!active) return;
       return allowed(request)
-        ? { status: 200, headers, notebookId: folderNotebook, subjectId, title, metadataRevisionId: folderNotebook }
+        ? {
+            status: 200,
+            headers,
+            notebookId: folderNotebook,
+            subjectId,
+            title,
+            metadataRevisionId: folderNotebook,
+            unshared: active.scenario !== 'shared' && !(active.scenario === 'granted' && active.exports > 0),
+          }
         : denied;
     },
   },
