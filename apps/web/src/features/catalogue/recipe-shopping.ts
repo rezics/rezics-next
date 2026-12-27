@@ -73,12 +73,17 @@ export function shoppingDish({ recipe, list, versions, servings, locale }: Versi
     partial: list.partial,
     lines: list.rows.map((entry, index) => {
       const { row, scalable } = entry;
+      let name = ingredientWording(row, recipe, locale);
       const details: string[] = [];
       const quantities: string[] = [];
       const units: string[] = [];
       for (const part of row.qualifiers) {
-        if (['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(part.property.id))
-          details.push(ingredientWording(part, recipe, locale) || unavailable);
+        if (['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(part.property.id)) {
+          const wording = ingredientWording(part, recipe, locale);
+          // Unresolved materials can still carry their author's exact wording.
+          if (!name && row.value.type === 'somevalue' && part.property.id === 'wdt:P1932') name = wording;
+          else details.push(wording || unavailable);
+        }
         if (part.property.id !== 'wdt:P1114') continue;
         const value = part.value.type === 'value' && part.value.content;
         const q = quantityPresentation(value, recipe.related, locale);
@@ -100,7 +105,7 @@ export function shoppingDish({ recipe, list, versions, servings, locale }: Versi
       return {
         statement: row.id,
         position: index + 1,
-        name: ingredientWording(row, recipe, locale) ?? '',
+        name: name?.trim() ? name : '',
         details: details.join(' · '),
         original: quantities.join(' / '),
         units,
