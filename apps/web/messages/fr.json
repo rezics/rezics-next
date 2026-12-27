@@ -873,7 +873,7 @@
   "atlas_worldcompare_same": "Visibilité inchangée. Retirez le filtre pour examiner les deux vues.",
   "atlas_worldcompare_closed": "Aucune des vues ne donne accès à cette carte. Vérifiez les règles de la feuille.",
   "atlas_worldcompare_invalid": "Choisissez une date entre {start} et {end}. Laissez le chapitre vide ou indiquez un nombre entre 1 et 1 000 000.",
-  "atlas_worldcompare_help": "Choisissez une date, une branche ou un chapitre de chaque côté. Un chapitre vide indique une lecture à peine commencée. La chronologie peut afficher des événements sans carte.",
+  "atlas_worldcompare_help": "Choisissez une date, une branche ou un chapitre de chaque côté. Si le chapitre reste vide, la lecture est supposée ne pas avoir commencé. La chronologie peut afficher des événements sans carte.",
   "atlas_worlddesk_access": "Les cartes utilisent vos droits d’accès. Certains lecteurs verront moins de contenu.",
   "atlas_worlddesk_without": "Simuler un refus d’accès à cette publication",
   "atlas_worlddesk_search": "Rechercher des événements du brouillon",

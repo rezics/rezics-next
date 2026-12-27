@@ -19,7 +19,7 @@ import { chronology, prepareParticipants } from './lantern-chronology';
 import { crossings, routes } from './lantern-transfer';
 import { atlas as originalAtlas, drawings as originals } from './lantern-atlas';
 
-// Both entrances are called Old Town. Only the station plan waits for chapter five.
+// Both entrances are called Old Town. Only the station marker waits for chapter five.
 const comparison: AtlasDetail = {
   ...crossings,
   definition: {

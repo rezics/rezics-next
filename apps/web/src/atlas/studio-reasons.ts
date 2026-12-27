@@ -3,7 +3,8 @@ import type { TimelineBlock } from './reader-model';
 
 export function reasonText(reason: TimelineBlock | undefined) {
   if (!reason) return m.atlas_worlddesk_listed();
-  if (reason.kind === 'limit') return m.atlas_worlddesk_limit();
+  if (reason.kind === 'limit')
+    return reason.through === undefined ? m.atlas_worlddesk_limit() : m.atlas_reader_through({ date: reason.through });
   const { item, owner } = reason;
   const label =
     owner === 'sheet'
