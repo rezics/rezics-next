@@ -2033,6 +2033,7 @@
         "apps/web/src/features/catalogue/subject-terms-entry.tsx",
         "apps/web/src/features/catalogue/terms-public-visit.ts",
         "apps/web/src/features/catalogue/work-names/navigation.tsx",
+        "apps/web/src/zones/public-zone-read.ts",
         "apps/web/src/zones/visit.ts",
         "apps/web/src/zones/zone-shell.tsx",
         "apps/web/src/features/catalogue/statement-edit-application.ts",
