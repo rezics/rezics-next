@@ -39,7 +39,9 @@ clear. Repeating the same command or changing unrelated assignments produces no 
   field, the [same uninterrupted designation](realm-discussions-contract.md#which-changes-are-valid)
   and the exact current assignment or absence. No prior label, answer or text travels in the notice.
 - `discussion_view` defaults on behind an explicit saved-view subscription. The matching owner supplies
-  one recipient and a final active-enrollment guard. Use the opening Post as source. Serialize with
+  one recipient and a final active-enrollment guard. Check that guard even if the account has
+  disabled delivery. When the last matching enrollment has changed, reconsider the recipient
+  without recording a decision. Use the opening Post as source. Serialize with
   [publication watches](watches-contract.md#deliver-one-opening-notice) and other notices for that
   publication. The first permitted send wins. A refused view cannot suppress a permitted place watch.
   [Later matches](discussion-views.md#new-publication-alerts) use the same opening key. The

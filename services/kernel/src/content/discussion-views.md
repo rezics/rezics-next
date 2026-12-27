@@ -75,8 +75,15 @@ and source position to the original outbox record. It seeks only subscriptions t
 | Approved reference | A newly approved option needed by the filter, backed by the current opening and an original reference. An [uninterrupted approval](classification-update.sql) survives unrelated filing changes. Removal or editing the opening invalidates it. |
 
 An approval can come before or after a reply or answer. Check all conditions on either
-relevant event. Recheck absence even when a reply was published before the opening
-event was processed. With answers off, readers can still distinguish no visible replies
+relevant event. For a delayed approval, compare the surviving readable choices before
+its revision and through that revision. Require a new match then and a current match now.
+If A and B are approved in order and both survive, **Any** first matches at A and **All**
+at B. Processing those events in reverse order has the same result.
+
+Recheck absence even when a reply was published before the opening event was processed.
+A [readable nested reply](reads.ts) still counts below a deleted public parent. Check
+Access on every ancestor, including the placeholder, and require the reply itself to
+remain available. With answers off, readers can still distinguish no visible replies
 from visible replies. A view needing acceptance waits for a usable policy and a new
 matching event. Losing access or clearing an answer does not itself trigger an alert.
 
@@ -98,9 +105,12 @@ matching event. Losing access or clearing an answer does not itself trigger an a
 [Delivery](discussion-view-notices.ts) groups overlapping views by account before the first
 decision. Confirm the private directory grant, policy, current path and Subject eligibility,
 Realm and Post access for the actual recipient. Recheck the source and prove at least one
-unchanged matching enrollment inside the recipient transaction. Skip the opening author
-and the event actor. A pending view consumes no decision. All matching views and events
-share the opening Post as the finalization key and destination.
+unchanged matching enrollment inside the recipient transaction before recording either
+a send or a refusal. When the last qualified enrollment has changed, release the
+recipient transaction and reconsider the page at the same cursor. This preserves an
+unfinished reply window or a later match through a different subscription. Skip the
+opening author and the event actor. A pending view consumes no decision. All matching
+views and events share the opening Post as the finalization key and destination.
 The [optional notice finalizer](notifications-contract.md) applies preferences,
 mute, account status, duplicate suppression and replay protection. The Inbox rechecks the
 destination. No notice contains the search, view name, field labels, reply or approver.
