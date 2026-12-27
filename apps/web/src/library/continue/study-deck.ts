@@ -19,13 +19,14 @@ export type StudyCard = v.InferOutput<typeof card>;
 export function passageId({ catalogueId, publicationRevisionId, id }: PassageKey) {
   return [catalogueId, publicationRevisionId, id].join('/');
 }
+export const studyCards = v.pipe(
+  v.array(card),
+  v.maxLength(cardLimit),
+  v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
+);
 const deck = v.strictObject({
   version: v.nullable(v.pipe(v.string(), v.uuid())),
-  cards: v.pipe(
-    v.array(card),
-    v.maxLength(cardLimit),
-    v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
-  ),
+  cards: studyCards,
 });
 export type Deck = v.InferOutput<typeof deck>;
 

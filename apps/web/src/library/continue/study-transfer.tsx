@@ -1,0 +1,302 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { DownloadIcon } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ImportFileField } from '../../features/import-review/file-field';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { downloadLocalBlob } from '../../shell/local-download';
+import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
+import { cardLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
+import { compareCards, mergeCards, readStudyFile, studyFile, type Difference } from './study-file';
+
+type Props = {
+  deck: Deck;
+  reader: string;
+  locale: Locale;
+  busy: boolean;
+  cancel: () => void;
+  request: (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
+  denied: () => void;
+  conflict: () => void;
+  apply: (cards: StudyCard[], target: PassageKey, count: number) => void;
+};
+
+const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
+type Preview = ReturnType<typeof compareCards> & { name: string };
+
+export function StudyTransfer({ deck, reader, locale, busy, cancel, request, denied, conflict, apply }: Props) {
+  const [preview, setPreview] = useState<Preview>();
+  const [selected, setSelected] = useState(new Set<string>());
+  const [notice, setNotice] = useState('');
+  const [working, setWorking] = useState(false);
+  const [source, setSource] = useState<{ key: string; result?: PassageResult }>();
+  const pending = useRef<AbortController | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const disabled = working || busy;
+  const { cards } = deck;
+
+  useLayoutEffect(() => {
+    if (preview) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start' });
+    }
+    return () => pending.current?.abort();
+  }, [preview]);
+
+  function begin() {
+    pending.current?.abort();
+    pending.current = new AbortController();
+    setSource(undefined);
+    setNotice('');
+    return pending.current.signal;
+  }
+
+  // Request current admission without sending the file or reading any bodies.
+  async function admitted(signal: AbortSignal) {
+    const result = await request({ kind: 'list' }, signal);
+    if (signal.aborted) return false;
+    if (result?.state === 'listed') return true;
+    if (result?.state === 'denied') denied();
+    else setNotice(m.library_passage_error());
+    return false;
+  }
+
+  async function prepare(file?: File) {
+    const signal = begin();
+    setWorking(true);
+    try {
+      const incoming = file && (await readStudyFile(file, reader));
+      if (signal.aborted) return;
+      if (file && !incoming) return setNotice(m.study_transfer_account());
+      if (!(await admitted(signal))) return;
+      const current = await studyDeck(reader, signal);
+      if (signal.aborted) return;
+      if (current.state !== 'ready') return setNotice(m.study_storage());
+      if (current.deck.version !== deck.version) return conflict();
+      if (file && incoming) {
+        const comparison = compareCards(cards, incoming);
+        setSelected(new Set(comparison.additions));
+        setPreview({ name: file.name, ...comparison });
+      } else {
+        downloadLocalBlob(studyFile(reader, cards), 'rezics-study-cards.json');
+        setNotice(m.library_export_check_downloads());
+      }
+    } catch {
+      if (!signal.aborted) setNotice(file ? m.study_transfer_invalid() : m.library_export_save_failed());
+    } finally {
+      if (!signal.aborted) setWorking(false);
+    }
+  }
+
+  async function inspect({ key, incoming }: Difference) {
+    const signal = begin();
+    setSource({ key });
+    const result = await request({ kind: 'inspect', target: incoming.target }, signal);
+    if (signal.aborted) return;
+    if (result?.state === 'denied') return denied();
+    setSource({ key, result: result ?? { state: 'unavailable' } });
+  }
+
+  async function save(next: StudyCard[], target: PassageKey) {
+    const signal = begin();
+    setWorking(true);
+    if (await admitted(signal)) apply(next, target, selected.size);
+    if (!signal.aborted) setWorking(false);
+  }
+
+  const title = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+        {m.study_transfer_title()}
+      </h3>
+      <Button variant="ghost" disabled={busy} onClick={cancel}>
+        {m.action_cancel()}
+      </Button>
+    </div>
+  );
+  const status = <p role="status">{working ? m.library_passage_loading() : notice}</p>;
+  if (!preview)
+    return (
+      <>
+        {title}
+        <p>{m.study_transfer_private()}</p>
+        {!!cards.length && (
+          <Button variant="outline" className={control} disabled={disabled} onClick={() => void prepare()}>
+            <DownloadIcon aria-hidden />
+            {m.study_transfer_download({ count: cards.length })}
+          </Button>
+        )}
+        <ImportFileField
+          label={m.study_transfer_file()}
+          accept=".json,application/json"
+          disabled={disabled}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void prepare(file);
+            else setNotice('');
+          }}
+        />
+        {status}
+      </>
+    );
+
+  const { rows, identical, additions } = preview;
+  const plan = mergeCards(cards, rows, selected);
+  const releases = rows.map((row) => row.incoming.target.publicationRevisionId);
+  const bookmarks = rows.map((row) => row.incoming.target.id);
+  const catalogues = rows.map((row) => row.incoming.target.catalogueId);
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const days = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' });
+  const version = (card: StudyCard, label?: string) => (
+    <div className="min-w-0 space-y-1">
+      {label && <p className="text-sm font-medium">{label}</p>}
+      <p dir="auto" className="text-base font-semibold whitespace-pre-wrap">
+        {card.prompt}
+      </p>
+      <p className="text-muted-foreground">
+        {m.study_history({ reviews: card.reviews, misses: card.misses })} · {days.format(card.days)}
+        <br />
+        {m.study_next({ date: date.format(card.due) })}
+      </p>
+    </div>
+  );
+  const result = source?.result;
+  return (
+    <>
+      {title}
+      <p>
+        <bdi className="font-medium">{preview.name}</bdi> ·{' '}
+        {m.study_transfer_compare({ added: additions.length, different: rows.length - additions.length, identical })}
+      </p>
+      {!!rows.length && (
+        <>
+          <p>{m.study_transfer_scope()}</p>
+          {rows.length > 4 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {!!additions.length && (
+                <Button
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => setSelected(new Set(selected.size ? [] : additions))}
+                >
+                  {selected.size ? m.collection_workbench_clear_selection() : m.study_transfer_select()}
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => summary.current?.focus()}>
+                {m.study_transfer_summary()}
+              </Button>
+            </div>
+          )}
+          <ul className="divide-y border-y">
+            {rows.map((row) => {
+              const { key, local, incoming } = row;
+              const { target } = incoming;
+              const release = target.publicationRevisionId;
+              const same = rows.filter((item) => item.incoming.target.publicationRevisionId === release);
+              return (
+                <li key={key} className="space-y-2 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 text-muted-foreground">
+                    <span>
+                      {m.library_passage_release({ ref: shortenIdentifier(release, releases) })}
+                      {same.length > 1 && (
+                        <>
+                          {' '}
+                          · <bdi>{shortenIdentifier(target.id, bookmarks)}</bdi>
+                        </>
+                      )}
+                      {same.some((item) => item !== row && item.incoming.target.id === target.id) && (
+                        <>
+                          {' '}
+                          · <bdi>{shortenIdentifier(target.catalogueId, catalogues)}</bdi>
+                        </>
+                      )}
+                    </span>
+                    <Button variant="link" size="sm" disabled={disabled} onClick={() => void inspect(row)}>
+                      {m.study_transfer_check()}
+                    </Button>
+                  </div>
+                  {source?.key === key && (
+                    <p role="status">
+                      {!result ? (
+                        m.library_passage_loading()
+                      ) : result.state === 'inspected' ? (
+                        <>
+                          {result.book && (
+                            <>
+                              <bdi>{result.book}</bdi> ·{' '}
+                            </>
+                          )}
+                          <bdi>{result.title}</bdi>
+                        </>
+                      ) : result.state === 'missing' ? (
+                        m.study_transfer_missing()
+                      ) : result.state === 'withheld' ? (
+                        m.library_passage_notebook_target_unavailable()
+                      ) : (
+                        m.library_passage_error()
+                      )}
+                    </p>
+                  )}
+                  {local ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {version(local, m.study_transfer_local())}
+                      {version(incoming, m.study_transfer_incoming())}
+                    </div>
+                  ) : (
+                    version(incoming)
+                  )}
+                  <label className="flex min-h-10 w-fit items-center gap-2 font-medium">
+                    <Checkbox
+                      checked={selected.has(key)}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => {
+                        const change = new Set(selected);
+                        if (checked) change.add(key);
+                        else change.delete(key);
+                        setSelected(change);
+                      }}
+                    />
+                    {local ? m.study_transfer_replace() : m.study_transfer_add()}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <div ref={summary} tabIndex={-1} className="scroll-my-28 space-y-2">
+        <p role="status" className="font-medium">
+          {m.study_transfer_plan({ add: plan.add, replace: plan.replace, kept: plan.kept })}
+        </p>
+        {plan.excess > 0 && <p role="alert">{m.study_transfer_limit({ excess: plan.excess, limit: cardLimit })}</p>}
+        {status}
+        <div className="flex flex-wrap items-center gap-2">
+          {!!rows.length && (
+            <Button
+              className={control}
+              disabled={disabled || !plan.first || plan.excess > 0}
+              onClick={() => plan.first && void save(plan.next, plan.first)}
+            >
+              {m.study_transfer_apply({ count: selected.size })}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              begin();
+              setPreview(undefined);
+              heading.current?.focus();
+            }}
+          >
+            {m.study_transfer_another()}
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
