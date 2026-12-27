@@ -5,6 +5,7 @@ import { authorLimit, authorsSchema } from './authors';
 import type { Finder } from './find';
 import { readSources, type ReadSource } from './project';
 import { line } from './render';
+import { readRis, type RisCredits } from './ris';
 import type { Source } from './source';
 
 const fileLimit = 1024 * 1024;
@@ -61,13 +62,16 @@ function describe(input: unknown, index: number) {
   };
 }
 
-export type FileItem = ReturnType<typeof describe>;
+export type FileItem = ReturnType<typeof describe> & { ris?: RisCredits };
 
-export async function openCsl(file: File) {
-  if (file.size > fileLimit) throw new Error('Oversized CSL file');
-  const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
+export async function openBibliography(file: File): Promise<{ name: string; items: FileItem[] }> {
+  if (file.size > fileLimit) throw new Error('Oversized bibliography');
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+  const name = line(file.name);
+  if (!text.trimStart().startsWith('[')) return { name, items: readRis(text, itemLimit) };
+  const input: unknown = JSON.parse(text);
   if (!Array.isArray(input) || !input.length || input.length > itemLimit) throw new Error('Expected CSL items');
-  return { name: line(file.name), items: input.map(describe) };
+  return { name, items: input.map(describe) };
 }
 
 export type Editions = Source[] | 'incomplete' | 'unavailable';
