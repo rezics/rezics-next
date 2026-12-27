@@ -35,8 +35,8 @@ a saved change as different outcomes.
 At file selection, offer other admitted destinations with their formats in one disclosure. Omit the current
 provider and hide the disclosure when no alternatives remain. Opening it loads no provider data. Keep it outside
 review, confirmation and results. The step indicator shows position, with only the current label visible at phone
-width. Review shows the number of choices eligible for confirmation. AniList and Bangumi retain choices across
-pages. Goodreads and MyAnimeList confirm the displayed page. Return goes to Library except for VNDB's existing
+width. Review shows the number of choices eligible for confirmation. AniList, Bangumi and Goodreads retain choices across
+pages. Goodreads confirms up to eight at once. MyAnimeList confirms the displayed page. Return goes to Library except for VNDB's existing
 current Library landmark. Retained addresses and independent score, note and label consent stay with
 each provider.
 

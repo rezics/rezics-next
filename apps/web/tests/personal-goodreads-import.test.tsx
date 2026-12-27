@@ -69,6 +69,8 @@ const firstPage: GoodreadsPreview = {
       isbn: null,
       isbn13: '9780374602642',
       exclusiveShelf: 'read',
+      basis: 'isbn',
+      duplicateOf: null,
       match: 'multiple',
       rowToken: 'first-row',
       candidates: [
@@ -83,6 +85,8 @@ const firstPage: GoodreadsPreview = {
       isbn: null,
       isbn13: null,
       exclusiveShelf: null,
+      basis: 'title',
+      duplicateOf: null,
       match: 'unmatched',
       candidates: [],
       rowToken: null,
@@ -94,6 +98,8 @@ const firstPage: GoodreadsPreview = {
       isbn: null,
       isbn13: null,
       exclusiveShelf: 'to-read',
+      basis: 'title',
+      duplicateOf: null,
       match: 'exact',
       rowToken: 'existing-row',
       candidates: [{ id: editionThree, label: 'Existing hardback', states, existingState: 'completed' }],
@@ -112,6 +118,8 @@ const lastPage: GoodreadsPreview = {
       isbn: null,
       isbn13: null,
       exclusiveShelf: null,
+      basis: 'duplicate',
+      duplicateOf: 0,
       match: 'duplicate',
       candidates: [],
       rowToken: null,
@@ -233,14 +241,6 @@ test('preview and pagination read only, then one exact edition and independently
   expect(host().textContent).not.toContain('Private source text');
   expect(review).not.toHaveBeenCalled();
   expect(apply).not.toHaveBeenCalled();
-  await click(m.library_goodreads_next());
-  expect(host().textContent).toContain('Quiet Orbit');
-  await click(m.library_import_page_retry());
-  expect(host().textContent).toContain(m.library_goodreads_duplicate());
-  await click(m.library_import_previous_page());
-  expect(coordinates).toEqual([-1, 2, 2, -1]);
-  expect(apply).not.toHaveBeenCalled();
-
   const rows = [...host().querySelectorAll<HTMLElement>('li[aria-labelledby]')];
   expect(rows).toHaveLength(3);
   await click(m.library_goodreads_skip(), rows[1]);
@@ -267,6 +267,19 @@ test('preview and pagination read only, then one exact edition and independently
   await click(m.library_goodreads_review_choice(), rows[0]);
   expect(review.mock.calls[0]?.[0]).toEqual({ rowToken: 'first-row', targetId: editionTwo, state: 'reading' });
   expect(apply).not.toHaveBeenCalled();
+  await click(m.library_goodreads_next());
+  expect(button(m.library_goodreads_reviewed(), rows[0]).disabled).toBe(true);
+  await click(m.library_import_page_retry());
+  expect(host().textContent).toContain(m.library_goodreads_duplicate());
+  expect(button(m.library_anilist_continue_confirm()).disabled).toBe(false);
+  await click(m.library_goodreads_original({ position: 1 }));
+  const restored = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
+  expect(restored.querySelector<HTMLInputElement>('input:checked')?.value).toBe(editionTwo);
+  expect(selectValue(selectTrigger(restored))).toBe('reading');
+  expect(review).toHaveBeenCalledTimes(1);
+  expect(coordinates).toEqual([-1, 2, 2, -1]);
+  expect(apply).not.toHaveBeenCalled();
+
   await click(m.library_anilist_continue_confirm());
   expect(host().querySelector(`section:not([hidden]) a[href*="${editionTwo}"]`)).not.toBeNull();
   await click(m.library_goodreads_apply());
