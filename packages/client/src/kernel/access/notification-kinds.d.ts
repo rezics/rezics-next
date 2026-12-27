@@ -1,2 +1,2 @@
-export type Notifications = { geo_subscription: boolean; mention: boolean; publication_activity: boolean; reply: boolean; thread_watch: boolean; };
-export type NotificationKind = 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'thread_watch';
+export type Notifications = { answer_change: boolean; discussion_view: boolean; geo_subscription: boolean; mention: boolean; publication_activity: boolean; reply: boolean; status_change: boolean; thread_watch: boolean; };
+export type NotificationKind = 'answer_change' | 'discussion_view' | 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'status_change' | 'thread_watch';
