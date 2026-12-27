@@ -266,9 +266,14 @@ export function HostedBookCheckpointControls({
           </a>
         ) : null}
         {!chapter && resume ? (
-          <span className="ms-2 min-w-0 text-sm wrap-anywhere">
+          <span className="ms-2 min-w-0 text-sm wrap-anywhere max-sm:min-w-24 max-sm:flex-1">
             <bdi>{resume.title}</bdi>
-            {resume.contentsCue && <span className="text-muted-foreground"> · {resume.contentsCue}</span>}
+            {resume.contentsCue && (
+              <span className="block text-muted-foreground sm:inline">
+                <span className="hidden sm:inline"> · </span>
+                {resume.contentsCue}
+              </span>
+            )}
           </span>
         ) : null}
         {withheld && publicContentsHref ? (
