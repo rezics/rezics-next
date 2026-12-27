@@ -1,4 +1,4 @@
-import { siteLink } from '../threads/post-link';
+import { siteLink } from '../paths/site-link';
 
 export const referenceId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 
@@ -25,4 +25,17 @@ export function pastedReference(
   const allowed =
     kind === 'subject' ? route === 'subjects' || (route === 'id' && path.length === 2) : route === 'realms';
   return allowed && target && referenceId.test(target) ? target.toLowerCase() : value;
+}
+
+const exactId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type SubjectLookupInput = { kind: 'name' } | { kind: 'invalid' } | { kind: 'exact'; subjectId: string };
+
+/** Parse site addresses locally. Only a normalized Subject identity may reach the exact reader. */
+export function classifySubjectInput(input: string, siteOrigin: string): SubjectLookupInput {
+  const value = input.trim();
+  if (value.length > 2048) return { kind: 'invalid' };
+  if (!addressOrId(value)) return { kind: 'name' };
+  const subjectId = pastedReference(value, 'subject', siteOrigin);
+  return exactId.test(subjectId) ? { kind: 'exact', subjectId } : { kind: 'invalid' };
 }

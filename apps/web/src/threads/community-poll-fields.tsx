@@ -17,7 +17,7 @@ import { useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { pollSubjectLookup } from './community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import {
   communityPollLabelLimit,
   communityPollMaxOptions,
@@ -176,7 +176,7 @@ export function CommunityPollFields({
                   label={m.thread_poll_option_lookup({ number })}
                   search={async (text, signal) => {
                     if (!isEditable()) return [];
-                    const lookup = pollSubjectLookup(text, window.location.origin);
+                    const lookup = classifySubjectInput(text, window.location.origin);
                     if (lookup.kind === 'invalid') return [];
                     if (lookup.kind === 'name') {
                       const subjects = await searchContentSubjects(text, signal);

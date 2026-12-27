@@ -1,4 +1,4 @@
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import { ResourceIdentifier } from '../resource-identifier';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -246,7 +246,7 @@ function ConditionEditor({
     event.preventDefault();
     if (disabled || stale || choosing || unavailable) return;
     const values = new FormData(event.currentTarget);
-    const exact = pollSubjectLookup(area, location.origin);
+    const exact = classifySubjectInput(area, location.origin);
     const condition =
       kind === 'area'
         ? { kind, areaSubjectId: exact.kind === 'exact' ? exact.subjectId : '' }

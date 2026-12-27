@@ -1,6 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import {
   geoQueryLimit,
   pointForDirections,
@@ -33,7 +33,7 @@ async function findAreas(
   text: string,
   signal: AbortSignal,
 ): Promise<AreaOption[]> {
-  const address = pollSubjectLookup(text, location.origin);
+  const address = classifySubjectInput(text, location.origin);
   if (address.kind === 'invalid') return [];
   if (address.kind === 'exact') {
     const area = await lookup(address.subjectId, signal);

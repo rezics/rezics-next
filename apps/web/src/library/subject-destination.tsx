@@ -1,7 +1,7 @@
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import { CopyEditionPicker } from './copy-edition-picker';
 import { ImportTarget } from './personal-list-import/catalogue-target';
 
@@ -39,7 +39,7 @@ export function SubjectDestination({
         disabled={disabled}
         onQuery={(query) => {
           setPicked(null);
-          const lookup = pollSubjectLookup(query, window.location.origin);
+          const lookup = classifySubjectInput(query, window.location.origin);
           // Older archive and import candidates can use a different UUID version.
           const exact = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
           const candidate =

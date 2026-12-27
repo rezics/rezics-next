@@ -10,7 +10,7 @@ import {
   validatePollSubjectReader,
   type PollCommand,
 } from '../src/threads/community-poll-request';
-import { pollSubjectLookup } from '../src/threads/community-poll-subject';
+import { classifySubjectInput } from '../src/subject/pasted-reference';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const threadId = id(1);
@@ -146,16 +146,16 @@ test('thread publication carries the exact Character reference with its empty op
 
 test('only an exact matching Subject is offered for a REZICS link or UUID', async () => {
   const subjectId = id(3);
-  expect(pollSubjectLookup('Haruko', 'https://site.test')).toEqual({ kind: 'name' });
-  expect(pollSubjectLookup(subjectId.toUpperCase(), 'https://site.test')).toEqual({ kind: 'exact', subjectId });
+  expect(classifySubjectInput('Haruko', 'https://site.test')).toEqual({ kind: 'name' });
+  expect(classifySubjectInput(subjectId.toUpperCase(), 'https://site.test')).toEqual({ kind: 'exact', subjectId });
   expect(
-    pollSubjectLookup(`https://rezics.com/zh-Hant/subjects/${subjectId}/haruko?view=credits`, 'https://site.test'),
+    classifySubjectInput(`https://rezics.com/zh-Hant/subjects/${subjectId}/haruko?view=credits`, 'https://site.test'),
   ).toEqual({ kind: 'exact', subjectId });
-  expect(pollSubjectLookup(`/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
+  expect(classifySubjectInput(`/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
     kind: 'exact',
     subjectId,
   });
-  expect(pollSubjectLookup(`https://foreign.test/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
+  expect(classifySubjectInput(`https://foreign.test/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
     kind: 'invalid',
   });
 

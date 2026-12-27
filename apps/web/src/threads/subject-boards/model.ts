@@ -13,7 +13,7 @@ import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
 import { atlasBlock } from '../../atlas/embed-model';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
-import { pollSubjectLookup } from '../community-poll-subject';
+import { classifySubjectInput } from '../../subject/pasted-reference';
 import { resetBoard } from './layout-model';
 
 export function boardNames(): Record<BoardLayoutKind, string> {
@@ -38,7 +38,7 @@ export function subjectInput(payload: SubjectPreview): DocumentExtensionInput {
 export function pastedSubject(text: string) {
   const input = text.trim();
   if (!input.includes('/')) return null;
-  const lookup = pollSubjectLookup(input, location.origin);
+  const lookup = classifySubjectInput(input, location.origin);
   return lookup.kind === 'exact' ? subjectInput({ subjectId: lookup.subjectId }) : null;
 }
 

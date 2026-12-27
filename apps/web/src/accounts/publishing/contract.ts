@@ -1,7 +1,7 @@
 import type { PublishingAs, PublishingGrant, PublishingGrantInput } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { accountSelector, routedId } from '../identity-lookup';
-import { siteLink } from '../../threads/post-link';
+import { siteLink } from '../../paths/site-link';
 import type { Identity } from '../management/data';
 
 export type Publisher = Identity & {

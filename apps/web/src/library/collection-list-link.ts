@@ -1,4 +1,4 @@
-import { siteLink } from '../threads/post-link';
+import { siteLink } from '../paths/site-link';
 import { collectionSharedMemberAddress } from '../subject/collection-return';
 
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;

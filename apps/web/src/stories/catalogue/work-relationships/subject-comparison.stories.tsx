@@ -14,7 +14,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
-import { pollSubjectLookup } from '../../../threads/community-poll-subject';
+import { classifySubjectInput } from '../../../subject/pasted-reference';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -141,7 +141,7 @@ function Example({ firstFailure = false }: { firstFailure?: boolean }) {
           locale={locale}
           reader={null}
           search={async (text) => {
-            const query = pollSubjectLookup(text, location.origin);
+            const query = classifySubjectInput(text, location.origin);
             return [film, song, sparse]
               .filter((item) =>
                 query.kind === 'exact'

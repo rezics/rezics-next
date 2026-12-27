@@ -6,9 +6,8 @@ import { m } from '../../paraglide/messages.js';
 import { searchReadTimeout } from '../../search/search-read-timeout';
 import { validSuggestionText } from '../../search/typeahead';
 import { browserPublicOrigin } from '../../shell/origin';
-import { referenceId } from '../../subject/pasted-reference';
-import { pollSubjectLookup } from '../../threads/community-poll-subject';
-import { siteLink } from '../../threads/post-link';
+import { classifySubjectInput, referenceId } from '../../subject/pasted-reference';
+import { siteLink } from '../../paths/site-link';
 
 type Rejected = { kind: 'invalid' | 'limit' };
 export type EntryInput =
@@ -53,7 +52,7 @@ function brokenReference(text: string) {
 export function entryInput(input: string, origin = browserPublicOrigin()): EntryInput {
   const text = input.trim();
   if (!text || text.length > 2048 || !text.isWellFormed()) return { kind: 'invalid' };
-  const lookup = pollSubjectLookup(text, origin);
+  const lookup = classifySubjectInput(text, origin);
   if (lookup.kind === 'exact') {
     if (!referenceId.test(text) && !publicEntryLink(text, origin)) return { kind: 'invalid' };
     return { kind: 'exact', id: lookup.subjectId };

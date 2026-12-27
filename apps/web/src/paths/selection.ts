@@ -1,6 +1,7 @@
 import { isZoneRoute, ZONE_PAGE_ID_PATTERN } from '@rezics/composition';
 import { type PathPolicy, ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
-import { postFromLink, siteLink } from '../threads/post-link';
+import { siteLink } from './site-link';
+import { postFromLink } from '../threads/post-link';
 import { publicPath, routedIdPattern } from './address';
 
 const routed = new RegExp('^' + routedIdPattern + '$', 'i');

@@ -1,4 +1,4 @@
-import { siteLink } from '../../threads/post-link';
+import { siteLink } from '../../paths/site-link';
 import type { GeoPlaceBoundaryCandidate, GeoPlaceBoundaryCandidateRef } from '@rezics/geo-contract';
 
 export type GeoReviewTarget = { subjectId: string; candidateId: string };
