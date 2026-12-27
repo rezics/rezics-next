@@ -1,24 +1,55 @@
 import { subjectRoles } from '../../footprint/model';
 import type { EntryInput, FootprintLoad } from '../../footprint/server';
 import type { FakeRoute } from '../fake-modules';
+import { fieldnotes } from './software-showcase';
 import { storySubjects } from '../story-subjects';
 
 type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario = 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
 export const footprintStoryBookId = book.id;
 const bookEntryId = '019b37c0-182e-7000-8000-000000000401';
 const novel = '019b37c0-182e-7000-8000-000000000410';
+const laptop = '019b37c0-182e-7000-8000-000000000420';
+const desktop = '019b37c0-182e-7000-8000-000000000421';
 const titles = {
+  [fieldnotes.id]: fieldnotes.label,
+  [laptop]: 'Travel laptop',
+  [desktop]: 'Studio desktop',
   [novel]: 'The Life and Opinions of Tristram Shandy, Gentleman',
   [book.id]: book.labels.en,
   [game.id]: game.labels.en,
 };
+
+const usageEntries: Entry[] = [
+  {
+    id: '019b37c0-182e-7000-8000-000000000430',
+    targetId: book.id,
+    softwareId: fieldnotes.id,
+    deviceId: laptop,
+    day: '2026-11-23',
+    recordedAt: '2026-11-24T09:30:00Z',
+    revision: 1,
+    measurement: 'reported',
+    durationSeconds: 1800,
+  },
+  ...[laptop, desktop, laptop].map((deviceId, index): Entry => ({
+    id: '019b37c0-182e-7000-8000-00000000043' + (index + 1),
+    targetId: fieldnotes.id,
+    deviceId,
+    startedAt: index === 0 ? '2026-11-23T23:45:30Z' : '2026-11-23T23:45:00Z',
+    endedAt: index === 0 ? '2026-11-24T00:15:30Z' : '2026-11-24T00:15:00Z',
+    recordedAt: index === 0 ? '2026-11-24T00:15:31Z' : '2026-11-24T09:00:00Z',
+    revision: 1,
+    measurement: index === 0 ? 'process_elapsed' : 'reported',
+    durationSeconds: 1800,
+  })),
+];
 
 const initialEntries: Entry[] = [
   {
@@ -91,7 +122,7 @@ export function prepareFootprints(scenario: Scenario) {
   return () => {
     const fixture: Fixture = {
       scenario,
-      entries: scenario === 'empty' ? [] : [...initialEntries],
+      entries: scenario === 'empty' ? [] : scenario === 'usage' ? [...usageEntries] : [...initialEntries],
       failedRead: false,
     };
     active = fixture;
@@ -160,8 +191,8 @@ export const routes: FakeRoute[] = [
       const offset = query.get('cursor') === 'earlier' ? 20 : 0;
       const entries = all.slice(offset, offset + 20);
       const visibleTitles = Object.fromEntries(
-        Object.entries(titles).filter(
-          ([id]) => id === query.get('targetId') || entries.some((entry) => entry.targetId === id),
+        Object.entries(titles).filter(([id]) =>
+          subjectRoles.some((role) => id === query.get(role) || entries.some((entry) => entry[role] === id)),
         ),
       );
       const page: ReadyPage['page'] = {
