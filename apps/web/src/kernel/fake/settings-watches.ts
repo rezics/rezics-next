@@ -1,4 +1,5 @@
 import type { FakeRoute } from '../fake-modules';
+import { interfaceDiscussionWatch, interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import threadRecording from '../recorded/thread.json';
 
@@ -31,6 +32,18 @@ export const watchedPublication = {
   place: { placeId: PAGE_GLOBAL_CONTEXT, title: null },
   command: { watchId: publicationWatchId, kind: 'publication', expectedRevision: 2 },
 } as const;
+
+const choiceWatchId = '00000000-0000-7000-8000-000000008204';
+export const watchedChoice = {
+  ...watchedPublication,
+  id: choiceWatchId,
+  resourceId: '00000000-0000-7000-8000-000000008205',
+  place: { placeId: interfaceRealmId, title: interfaceRealmTitle },
+  title: 'Discussions',
+  choice: interfaceDiscussionWatch,
+  command: { ...watchedPublication.command, watchId: choiceWatchId },
+} as const;
+const subscriptions = [watchedThread, watchedPublication, watchedChoice];
 
 const denied = { status: 403, code: 'forbidden' };
 const invalid = { status: 400, code: 'invalid_request' };
@@ -74,12 +87,12 @@ export const routes: FakeRoute[] = [
       if ((kind !== 'thread' && kind !== 'publication') || query.get('limit') !== '20' || query.has('cursor'))
         return invalid;
       active.reads.push(kind);
-      const row = kind === 'thread' ? watchedThread : watchedPublication;
+      const fixture = active;
       return {
         status: 200,
         viewer: { state: 'current', accountId: watchSettingsAccount },
         actions: { remove: 'available' },
-        items: active.removals.has(row.id) ? [] : [row],
+        items: subscriptions.filter((row) => row.kind === kind && !fixture.removals.has(row.id)),
         next: null,
       };
     },
@@ -91,7 +104,7 @@ export const routes: FakeRoute[] = [
       const fixture = active;
       if (!fixture || !ownRequest(request)) return denied;
       const id = match?.[1];
-      const row = id === watchedThread.id ? watchedThread : id === watchedPublication.id ? watchedPublication : null;
+      const row = subscriptions.find((entry) => entry.id === id);
       const url = new URL(request.url);
       const kind = url.searchParams.get('kind');
       const key = request.headers.get('idempotency-key');

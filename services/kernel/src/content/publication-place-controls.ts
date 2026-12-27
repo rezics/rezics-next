@@ -31,6 +31,8 @@ import {
   BoardThreadPinInputSchema,
   BoardThreadPinResponseSchema,
   ContentIdSchema,
+  WatchChoiceIdSchema,
+  WatchChoiceSchema,
   strictContentSchema,
 } from './schemas.ts';
 import { readReviewSummary, setReviewSummary } from './review-summary.ts';
@@ -178,8 +180,15 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
     {
       placeId: ContentIdSchema,
       accountId: ContentIdSchema,
-      viewer: t.Object({ state: t.Literal('current'), ...watchState.properties }, closed),
-      actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice }, closed),
+      viewer: t.Object(
+        {
+          state: t.Literal('current'),
+          ...watchState.properties,
+          choice: t.Optional(t.Union([WatchChoiceSchema, t.Null()])),
+        },
+        closed,
+      ),
+      actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice, replace: watchAdvice }, closed),
       source: t.Object({ epoch: t.Integer(), position: t.String() }, closed),
     },
     closed,
@@ -411,7 +420,25 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
         params,
         query,
         headers: commandHeaders(),
-        body: strictContentSchema(t.Object({ watching: t.Boolean(), expectedRevision: watchRevision }, closed)),
+        body: strictContentSchema(
+          t.Object(
+            {
+              watching: t.Boolean(),
+              expectedRevision: watchRevision,
+              replace: t.Optional(t.Literal(true)),
+              choice: t.Optional(
+                t.Object(
+                  {
+                    choiceId: WatchChoiceIdSchema,
+                    policyRevision: t.Integer({ minimum: 0, maximum: 2147483647 }),
+                  },
+                  closed,
+                ),
+              ),
+            },
+            closed,
+          ),
+        ),
         response: { 200: withHeaders(watchState, sessionHeader()), ...failures() },
         detail: {
           ...privateOperation,
@@ -431,6 +458,8 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
               actor,
               deadline: job.deadline,
             });
+            if (body.choice && (query.kind !== 'discussion' || placeId === GLOBAL_CONTEXT))
+              throw new ProblemError('invalid_request');
             const result = await setBoardWatch(
               dependencies,
               actor,

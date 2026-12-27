@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
   interfaceRealmId,
+  interfaceDiscussionWatch,
   newestRealmDiscussions,
   participationAccountId,
   prepareRealmParticipationFixture,
@@ -51,8 +52,8 @@ export const Newest: Story = {
   },
 };
 
-export const Member: Story = {
-  render: () => (
+function member(watchChoice?: typeof interfaceDiscussionWatch) {
+  return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
@@ -60,14 +61,18 @@ export const Member: Story = {
       accountId={participationAccountId}
       prepareFixture={() => {
         const release = prepareStoryServerRequests();
-        const leave = prepareRealmParticipationFixture(true);
+        const leave = prepareRealmParticipationFixture(true, 'allowed', true, 'immediate', watchChoice);
         return () => {
           leave();
           release();
         };
       }}
     />
-  ),
+  );
+}
+
+export const Member: Story = {
+  render: () => member(),
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -77,6 +82,27 @@ export const Member: Story = {
       expect.stringContaining(`/${getLocale()}/discussions/new/${interfaceRealmId}`),
     );
     await expect(await canvas.findByRole('button', { name: m.realm_follow_discussion_notifications() })).toBeEnabled();
+  },
+};
+
+export const WatchingOneTopic: Story = {
+  render: () => member(interfaceDiscussionWatch),
+  play: async (context) => {
+    await pageReady(context);
+    const opener = await within(context.canvasElement).findByRole('button', {
+      name: m.realm_follow_discussion_notifications(),
+    });
+    await userEvent.click(opener);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await expect(
+      await body.findByText(
+        m.board_watch_choice_current({
+          field: interfaceDiscussionWatch.fieldName,
+          name: interfaceDiscussionWatch.name,
+        }),
+      ),
+    ).toBeVisible();
+    await expect(body.getByRole('button', { name: m.board_watch_replace_place() })).toBeEnabled();
   },
 };
 

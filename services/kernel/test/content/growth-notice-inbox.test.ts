@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { expect, test } from 'bun:test';
 import { markNoticesSeen } from '../../src/content/notice-inbox.ts';
 import { deleteExpiredNoticesPage } from '../../src/content/notices.ts';
@@ -85,6 +86,7 @@ test('native inbox disclosure of a real post notice stays bounded as the recipie
     const effects = contentNoticeEffects(
       native.db.pool,
       createContentWorkAccess(() => new Date(), native.db.pool),
+      testRouteKey(),
     );
     const replyEffect = effects.find((effect) => effect.name === 'content_reply_notice');
     expect(replyEffect).toBeDefined();

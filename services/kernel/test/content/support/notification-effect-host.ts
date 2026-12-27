@@ -1,3 +1,4 @@
+import { testRouteKey } from '../../support/test-kernel.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { randomUUID } from 'node:crypto';
 import type { KernelClock } from '../../../src/clock.ts';
@@ -212,7 +213,7 @@ async function runWorker(): Promise<void> {
     const access = createContentWorkAccess(() => new Date(effectTime), pool);
     const effects = [
       ...contentEffects(pool, workClient, readTestRealmSubjectIdentityMappings),
-      ...contentNoticeEffects(pool, access),
+      ...contentNoticeEffects(pool, access, testRouteKey()),
     ];
     const registered = registerEffects(effects, pool);
     await launchWork({

@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { expect, test } from 'bun:test';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { markNoticesSeen } from '../../src/content/notice-inbox.ts';
@@ -18,6 +19,7 @@ test('Unread and its summary seek past acknowledged and bulk-seen history before
     const effect = contentNoticeEffects(
       native.db.pool,
       createContentWorkAccess(() => new Date(), native.db.pool),
+      testRouteKey(),
     ).find((candidate) => candidate.name === 'content_reply_notice');
     expect(effect).toBeDefined();
     await effect!.run(envelope.events.find(Boolean)!);

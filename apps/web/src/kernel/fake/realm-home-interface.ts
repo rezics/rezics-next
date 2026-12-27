@@ -562,15 +562,23 @@ let participationFixture:
       join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
+      watchChoice?: typeof interfaceDiscussionWatch;
       recovery?: { reader: string; outcome: HomeRecovery };
     }
   | undefined;
+
+export const interfaceDiscussionWatch = {
+  choiceId: '09f198aa-840a-408f-84ac-8808d22122fd',
+  fieldName: 'Topic',
+  name: 'Comparing translations',
+};
 
 export function prepareRealmParticipationFixture(
   member: boolean,
   access: ParticipationAccess = 'allowed',
   following = member,
   join: JoinResponse = 'immediate',
+  watchChoice?: typeof interfaceDiscussionWatch,
 ) {
   participationFixture = {
     member,
@@ -578,8 +586,9 @@ export function prepareRealmParticipationFixture(
     following,
     followReadsUntilJoined: 0,
     join,
-    watching: false,
-    watchRevision: 0,
+    watching: !!watchChoice,
+    watchRevision: watchChoice ? 1 : 0,
+    ...(watchChoice ? { watchChoice } : {}),
   };
   return () => {
     participationFixture = undefined;
@@ -827,10 +836,16 @@ export const routes: FakeRoute[] = [
         status: 200,
         placeId: interfaceRealmId,
         accountId: storyAccountId(),
-        viewer: { state: 'current', watching, revision: watchRevision },
+        viewer: {
+          state: 'current',
+          watching,
+          revision: watchRevision,
+          ...(fixture.watchChoice ? { choice: fixture.watchChoice } : {}),
+        },
         actions: {
           watch: watching ? 'not-applicable' : 'available',
           unwatch: watching ? 'available' : 'not-applicable',
+          replace: watching ? 'available' : 'not-applicable',
         },
         source: { epoch: 1, position: String(watchRevision) },
       };
@@ -842,8 +857,21 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
-      const { watching, expectedRevision } = (await request.json()) as { watching: boolean; expectedRevision: number };
-      if (fixture.watchRevision !== expectedRevision) return { status: 409 };
+      const { watching, expectedRevision, choice, replace } = (await request.json()) as {
+        watching: boolean;
+        expectedRevision: number;
+        choice?: { choiceId: string; policyRevision: number };
+        replace?: true;
+      };
+      if (
+        fixture.watchRevision !== expectedRevision ||
+        !!replace !== (fixture.watching && watching && choice?.choiceId !== fixture.watchChoice?.choiceId)
+      )
+        return { status: 409 };
+      if (choice && (choice.choiceId !== interfaceDiscussionWatch.choiceId || choice.policyRevision !== 1))
+        return { status: 404 };
+      if (choice) fixture.watchChoice = interfaceDiscussionWatch;
+      else delete fixture.watchChoice;
       fixture.watching = watching;
       return { status: 200, watching, revision: ++fixture.watchRevision };
     },

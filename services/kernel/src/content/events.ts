@@ -49,7 +49,13 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.board.watch.changed.v1': Type.Object(
-          { accountId: UUID, boardId: UUID, watching: Type.Boolean(), revision: Type.Integer({ minimum: 1 }) },
+          {
+            accountId: UUID,
+            boardId: UUID,
+            watching: Type.Boolean(),
+            revision: Type.Integer({ minimum: 1 }),
+            choiceId: Type.Optional(UUID),
+          },
           { additionalProperties: false },
         ),
         'com.rezics.content.watch.removed.v1': Type.Object(

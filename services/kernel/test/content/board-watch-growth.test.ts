@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { expect, test } from 'bun:test';
 import { processBoardWatchNoticePage, BOARD_WATCH_RECIPIENT_BUDGET } from '../../src/content/board-watch-notices.ts';
 import { createContentWorkAccess } from '../../src/content/register.ts';
@@ -168,7 +169,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           expect(accessCounts.snapshot().evaluations).toBeGreaterThan(0);
         }
         if (step === 'opening') {
-          const page = await processBoardWatchNoticePage(f.db.pool, access, source!);
+          const page = await processBoardWatchNoticePage(f.db.pool, access, source!, testRouteKey());
           expect(page).toEqual({ done: false, scanned: BOARD_WATCH_RECIPIENT_BUDGET });
           recipientCandidates = page.scanned;
         }
@@ -309,10 +310,13 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
               const recipients = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               const recipientWatches = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               await db.admin.query(
-                `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
-                 SELECT $1,recipient,$2,watch,true,1,${afterSelectedCreatedAt}+history.ordinal*interval '1 microsecond'
+                `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at,choice_id)
+                 SELECT $1,recipient,$2,watch,true,1,
+                        CASE WHEN history.ordinal%2=0 THEN '1999-01-01T00:00:00Z'::timestamptz ELSE ${afterSelectedCreatedAt} END
+                          + history.ordinal*interval '1 microsecond',
+                        CASE WHEN history.ordinal%2=0 THEN $5::uuid END
                  FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY history(recipient,watch,ordinal)`,
-                [0x7654, f.boardId, recipients, recipientWatches],
+                [0x7654, f.boardId, recipients, recipientWatches, crypto.randomUUID()],
               );
             }
           }

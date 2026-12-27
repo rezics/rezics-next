@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
@@ -28,7 +29,7 @@ test('the registered worker Access sends public replies without recipient creden
   expect(routeOf(independentThread.id)).not.toBe(routeOf(f.boardId));
   const post = await f.post(independentThread.id);
   const access = createContentWorkAccess(() => new Date(), f.db.pool);
-  const effect = contentNoticeEffects(f.db.pool, access).find((candidate) => candidate.name === 'content_reply_notice');
+  const effect = contentNoticeEffects(f.db.pool, access, testRouteKey()).find((candidate) => candidate.name === 'content_reply_notice');
   expect(effect).toBeDefined();
   await effect!.run((await f.envelope(post.id)).events.find(Boolean)!);
   expect((await f.notices(post.id)).map((row) => row.recipient_id)).toEqual([f.accounts.recipient]);

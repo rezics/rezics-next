@@ -73,7 +73,7 @@ beforeAll(async () => {
   // The same production Access instance is used for direct delivery before Auth
   // hands the DBOS SDK to Content, and for the registered Content worker effects.
   workAccess = createContentWorkAccess(() => new Date(), workPool);
-  noticeEffects = contentNoticeEffects(workPool, workAccess);
+  noticeEffects = contentNoticeEffects(workPool, workAccess, testRouteKey());
 }, 360000);
 
 async function startContentWork(options: { relays?: boolean } = {}) {
@@ -99,7 +99,7 @@ async function startContentWork(options: { relays?: boolean } = {}) {
           }).register(context);
           context.addEffects([
             ...contentEffects(context.pool, context.client, readTestRealmSubjectIdentityMappings),
-            ...contentNoticeEffects(context.pool, workAccess),
+            ...contentNoticeEffects(context.pool, workAccess, testRouteKey()),
           ]);
         },
       },

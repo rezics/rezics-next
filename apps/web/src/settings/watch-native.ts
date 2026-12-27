@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { isWatchChoice, watchChoiceHref } from '../threads/board-watch/contract';
 import type { KernelClient } from '@rezics/client';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -284,14 +285,33 @@ export function decodeWatchPage(
         throw new Error('Invalid native watch row');
       return { ...shared, target: null };
     }
+    const { choice } = item;
     if (
       item.state !== 'available' ||
-      !exactKeys(item, ['id', 'kind', 'revision', 'createdAt', 'state', 'resourceId', 'title', 'place', 'command']) ||
+      !exactKeys(item, [
+        'id',
+        'kind',
+        'revision',
+        'createdAt',
+        'state',
+        'resourceId',
+        'title',
+        'place',
+        'command',
+        ...(choice === undefined ? [] : ['choice']),
+      ]) ||
       !validId(item.resourceId) ||
       !validNullableTitle(item.title)
     )
       throw new Error('Invalid native watch row');
     const place = decodePlace(item.place);
+    if (choice !== undefined) {
+      if (kind !== 'publication' || place.placeId === PAGE_GLOBAL_CONTEXT || !isWatchChoice(choice))
+        throw new Error('Invalid watched option');
+      const title = m.board_watch_choice_current({ field: choice.fieldName, name: choice.name });
+      const href = localizeHref(watchChoiceHref(place.placeId, choice));
+      return { ...shared, target: { title, href, place } };
+    }
     const title = item.title?.trim() || m.threads_untitled();
     const href =
       kind === 'thread'

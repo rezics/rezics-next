@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
@@ -90,6 +91,7 @@ test('denied Access and completed-suppression redrives stay bounded as recipient
   const effects = contentNoticeEffects(
     f.db.pool,
     createContentWorkAccess(() => new Date(), f.db.pool),
+    testRouteKey(),
   );
   const effect = effects.find((item) => item.name === 'content_reply_notice');
   expect(effect).toBeDefined();

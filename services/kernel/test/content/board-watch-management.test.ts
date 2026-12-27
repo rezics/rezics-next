@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
@@ -31,6 +32,7 @@ function effect() {
   return contentNoticeEffects(
     f.db.pool,
     createContentWorkAccess(() => new Date(), f.db.pool),
+    testRouteKey(),
   ).find((candidate) => candidate.name === 'content_board_watch_notice')!;
 }
 
@@ -107,6 +109,7 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
   await contentNoticeEffects(
     f.db.pool,
     createContentWorkAccess(() => new Date(), f.db.pool),
+    testRouteKey(),
   )
     .find((candidate) => candidate.name === 'content_mention_notice')!
     .run(event);
@@ -162,12 +165,12 @@ test('withdrawal closes a started opening before restoration can reach its remai
     const opening = await f.thread(f.accounts.principal);
     const event = await publication(opening.firstPost.id);
     const access = createContentWorkAccess(() => new Date(), f.db.pool);
-    expect(await processBoardWatchNoticePage(f.db.pool, access, event)).toEqual({
+    expect(await processBoardWatchNoticePage(f.db.pool, access, event, testRouteKey())).toEqual({
       done: false,
       scanned: BOARD_WATCH_RECIPIENT_BUDGET,
     });
     await f.db.admin.query("UPDATE content.thread SET visibility='draft' WHERE thread_id=$1", [opening.id]);
-    expect(await processBoardWatchNoticePage(f.db.pool, access, event)).toEqual({ done: true, scanned: 0 });
+    expect(await processBoardWatchNoticePage(f.db.pool, access, event, testRouteKey())).toEqual({ done: true, scanned: 0 });
     await f.db.admin.query("UPDATE content.thread SET visibility='published' WHERE thread_id=$1", [opening.id]);
     await effect().run(event);
     expect(await f.notices(opening.firstPost.id)).toEqual([]);

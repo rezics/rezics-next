@@ -10,6 +10,7 @@ import type { editionRoutes } from './edition-routes.ts';
 import { listWatches, removeWatch } from './watch-management.ts';
 import { WatchManagementKindSchema, WatchManagementPageSchema, strictContentSchema } from './schemas.ts';
 import type { WatchDependencies } from './watch-authority.ts';
+import type { ContentCommandDependencies } from './commands.ts';
 
 const closed = { additionalProperties: false };
 const revision = t.Integer({ minimum: 0, maximum: 2147483646 });
@@ -48,7 +49,10 @@ function writeDetail() {
 }
 
 /** Current account watch inventory and self-removal. */
-export function watchRoutes(app: ReturnType<typeof editionRoutes>, deps: WatchDependencies) {
+export function watchRoutes(
+  app: ReturnType<typeof editionRoutes>,
+  deps: WatchDependencies & ContentCommandDependencies,
+) {
   return app
     .get(
       '/v1/accounts/:accountId/watches',

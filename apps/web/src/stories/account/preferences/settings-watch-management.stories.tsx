@@ -5,6 +5,7 @@ import {
   settingsWatchesFixture,
   watchSettingsAccount,
   watchedPublication,
+  watchedChoice,
   watchedThread,
 } from '../../../kernel/fake/settings-watches';
 import { m } from '../../../paraglide/messages.js';
@@ -63,6 +64,13 @@ export const Inventory: Story = {
     await userEvent.click(publication);
     const link = await watches.findByRole('link', { name: (name) => name.startsWith(watchedPublication.title) });
     await expect(link).toHaveAttribute('href', localizeHref('/discussions'));
+    const topic = watches.getByRole('link', { name: (name) => name.includes(watchedChoice.choice.name) });
+    await expect(topic).toHaveAttribute(
+      'href',
+      localizeHref(
+        `/realms/${watchedChoice.place.placeId}?view=classification&source=managed&filters=${watchedChoice.choice.choiceId}`,
+      ),
+    );
     await expect(watches.getByText(m.board_directory_global(), { exact: true })).toBeVisible();
     await expect(publication).toHaveAttribute('aria-pressed', 'true');
     await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();

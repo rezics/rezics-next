@@ -40,11 +40,15 @@ const page = (
   boardId,
   accountId: 'reader-a',
   viewer: { state: 'current', watching, revision },
-  actions: { watch: watching ? 'not-applicable' : advice, unwatch: watching ? advice : 'not-applicable' },
+  actions: {
+    watch: watching ? 'not-applicable' : advice,
+    unwatch: watching ? advice : 'not-applicable',
+    replace: watching ? advice : 'not-applicable',
+  },
   source: { epoch: 1, position: String(revision + 10) },
 });
 
-const baseline: BoardWatchControlProps = {
+const baseline: Omit<BoardWatchControlProps, 'native'> = {
   boardId: realm,
   returnTo: `${discussions}&cursor=return-here`,
   session: { state: 'signed-in', subject: 'reader-a', csrfToken: 'csrf-original' },
@@ -97,6 +101,40 @@ afterAll(() => {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);
   }
+});
+
+test('switching from the whole Realm preserves the exact option across a lost response and retires it on navigation', async () => {
+  const choice = { choiceId: 'f43862c5-34e9-4a68-9ada-69246d34a95e', policyRevision: 4 };
+  const commands: BoardWatchCommand[] = [];
+  let selected = false;
+  const native: BoardWatchNative = {
+    async read() {
+      const current = page(realm, true, selected ? 9 : 8);
+      const viewer = selected
+        ? { ...current.viewer, choice: { choiceId: choice.choiceId, fieldName: 'Topic', name: 'Releases' } }
+        : current.viewer;
+      return { kind: 'current', page: { ...current, viewer } };
+    },
+    async set(command) {
+      commands.push(command);
+      if (commands.length === 1) return { kind: 'unknown' };
+      selected = true;
+      return { kind: 'acknowledged', watching: true, revision: 9 };
+    },
+  };
+  render({ ...baseline, native, choice });
+  await settle();
+  await click(m.board_watch_replace_choice());
+  await click(m.board_watch_retry_exact());
+  expect(commands[0]).toMatchObject({ watching: true, replace: true, choice, expectedRevision: 8 });
+  expect(commands[1]).toEqual(commands[0]);
+  expect(host.textContent).toContain('Releases');
+  expect(button(m.board_watch_replace_choice())).toBeUndefined();
+  render({ ...baseline, native });
+  await settle();
+  await click(m.board_watch_replace_place());
+  expect(commands[2]).toMatchObject({ watching: true, replace: true, expectedRevision: 9 });
+  expect(commands[2]).not.toHaveProperty('choice');
 });
 
 test('realm discussion watch uses the admitted revision and separates the original acknowledgement from current state', async () => {

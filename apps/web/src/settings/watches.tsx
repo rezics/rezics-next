@@ -712,7 +712,14 @@ function OwnedWatches({
                             <div className="space-y-1">
                               {onVisitTarget ? (
                                 <Link
-                                  to={target.href as never}
+                                  to={target.href.split('?', 1)[0] as never}
+                                  {...(target.href.includes('?')
+                                    ? {
+                                        search: Object.fromEntries(
+                                          new URLSearchParams(target.href.split('?')[1]),
+                                        ) as never,
+                                      }
+                                    : {})}
                                   aria-labelledby={placeLabel === null ? undefined : `${titleId} ${placeId}`}
                                   onClick={(event) => {
                                     if (

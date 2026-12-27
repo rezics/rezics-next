@@ -18,6 +18,7 @@ import noticePartitionState from './read-notice-partition-state.sql';
 import writeNoticeRows from './write-notices.sql';
 import { isGeoNoticeContext, type GeoNoticeContext } from './geo-notice-contract.ts';
 import watchNoticeIsActive from './watch-active-at-send.sql';
+import publicationWatchActive from './board-watch-active.sql';
 import deleteWatchNoticeWorkPage from './delete-watch-notice-work-page.sql';
 import {
   conversationMuteApplies,
@@ -175,7 +176,10 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
 }
 
 type NoticeWatch = Readonly<
-  { watchId: string } & ({ threadId: string; publishedAt: Date } | { boardId: string; publishedAt: string })
+  { watchId: string } & (
+    | { threadId: string; publishedAt: Date }
+    | { boardId: string; publishedAt: string; choiceId: string | null }
+  )
 >;
 
 type RecipientNoticeGuard = (client: Pick<PoolClient, 'query'>) => Promise<boolean>;
@@ -293,13 +297,14 @@ async function finalizeRecipientNotice(
                     watcher_account_id: notice.recipientId,
                     published_at: watch.publishedAt.toISOString(),
                   })) !== null
-                : (
-                    await client.query(
-                      `SELECT 1 FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2
-                 AND board_id=$3 AND watch_id=$4 AND watching AND created_at<$5::timestamptz FOR KEY SHARE`,
-                      [route, notice.recipientId, watch.boardId, watch.watchId, watch.publishedAt],
-                    )
-                  ).rowCount === 1);
+                : (await publicationWatchActive.run(client, {
+                    route,
+                    owner: notice.recipientId,
+                    board_id: watch.boardId,
+                    watch_id: watch.watchId,
+                    choice_id: watch.choiceId,
+                    published_at: watch.publishedAt,
+                  })) !== null);
             const overlapping =
               notice.kind !== 'geo_subscription' &&
               (

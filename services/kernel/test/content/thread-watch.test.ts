@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
 import { eraseAccountNoticesPage } from '../../src/content/notices.ts';
@@ -43,7 +44,7 @@ test('readers can privately watch a visible thread and clear their watch after a
 });
 
 test('later replies reach current watchers once, and unwatch or a durable preference refusal prevents delivery', async () => {
-  const effects = contentNoticeEffects(f.db.pool, f.accounts.access);
+  const effects = contentNoticeEffects(f.db.pool, f.accounts.access, testRouteKey());
   expect(effects.map((effect) => effect.name)).toEqual([
     'content_mention_notice',
     'content_reply_notice',
