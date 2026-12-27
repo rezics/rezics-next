@@ -7087,6 +7087,8 @@
   "knowledge_reference_note": "Citar en una nota privada",
   "knowledge_publication_details": "Detalles de publicación",
   "knowledge_reference_chapterHint": "Pega el enlace de una cita o un pasaje de una nota publicada, o el enlace de un capítulo del lector.",
+  "knowledge_page_item_up": "Subir elemento de la lista",
+  "knowledge_page_item_down": "Bajar elemento de la lista",
   "knowledge_page_sections_arrange": "Organizar secciones",
   "knowledge_page_sections_description": "Abre un título o muévelo con sus subsecciones entre títulos del mismo nivel.",
   "knowledge_page_sections_find": "Buscar título o número de bloque",

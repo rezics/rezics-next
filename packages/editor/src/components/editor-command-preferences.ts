@@ -1,5 +1,17 @@
 import type { Editor } from '@tiptap/core';
-import type { ResolvedEditorPreferences } from '../preferences.ts';
+import { editorShortcutIssue, type ResolvedEditorPreferences } from '../preferences.ts';
+
+// Install only on opted-in surfaces. Explicit assignments (including disabled keys)
+// and a writer's existing use of either chord always take precedence.
+export function withAdjacentMoveKeys(preferences: ResolvedEditorPreferences): ResolvedEditorPreferences {
+  const keyboardBindings = { ...preferences.keyboardBindings };
+  for (const id of ['moveBlockUp', 'moveBlockDown'] as const) {
+    const chord = id === 'moveBlockUp' ? 'Alt-Shift-ArrowUp' : 'Alt-Shift-ArrowDown';
+    if (keyboardBindings[id] === undefined && !editorShortcutIssue(id, chord, keyboardBindings))
+      keyboardBindings[id] = chord;
+  }
+  return { ...preferences, keyboardBindings };
+}
 
 const preferences = new WeakMap<Editor, ResolvedEditorPreferences>();
 

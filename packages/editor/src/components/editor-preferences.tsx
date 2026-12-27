@@ -18,6 +18,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '@rezics/ui/shadcn/field';
+import { withAdjacentMoveKeys } from './editor-command-preferences.ts';
 import {
   editorCommandIds,
   editorShortcutIssue,
@@ -111,6 +112,7 @@ export interface EditorPreferencesPanelProps {
   onReload?: () => void;
   disabled?: boolean;
   commands?: readonly EditorPreferenceControl[];
+  adjacentMoveKeys?: boolean;
   labels?: Partial<EditorPreferencesLabels>;
 }
 
@@ -280,13 +282,15 @@ export function EditorPreferencesPanel({
   onReload,
   disabled = false,
   commands = defaultCommands,
+  adjacentMoveKeys,
   labels,
 }: EditorPreferencesPanelProps) {
   const text = { ...editorPreferencesLabels, ...labels };
   const id = useId();
   const [query, setQuery] = useState('');
   const [resetVersion, setResetVersion] = useState(0);
-  const resolved = resolveEditorPreferences(value);
+  const defaults = resolveEditorPreferences(value);
+  const resolved = adjacentMoveKeys ? withAdjacentMoveKeys(defaults) : defaults;
   const matches = (...words: string[]) =>
     !query.trim() || words.join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const change = (patch: EditorPreferences) => {

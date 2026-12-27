@@ -3579,6 +3579,10 @@ function DocumentDraftFields({
         {arrival && <BodyArrival {...arrival} editor={revealEdit} locale={locale} />}
         <RichTextEditor
           preset="knowledge"
+          adjacentMoves={{
+            moveBlockUp: m.knowledge_page_item_up({}, options),
+            moveBlockDown: m.knowledge_page_item_down({}, options),
+          }}
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}

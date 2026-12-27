@@ -47,7 +47,9 @@ import {
 import { EditorFindHighlights } from './editor-find.tsx';
 import { editorSpoilers } from './editor-spoilers.ts';
 import { EditorCompositionKeymap } from './editor-composition-keymap.ts';
-import { setEditorCommandPreferences } from './editor-command-preferences.ts';
+import type { ListMoveLabels } from './editor-block-actions.tsx';
+import type { EditorProductCommand } from './editor-command-palette.tsx';
+import { setEditorCommandPreferences, withAdjacentMoveKeys } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
@@ -165,6 +167,8 @@ export interface RichTextEditorProps {
   outlineWordTarget?: EditorOutlineWordTarget | undefined;
   /** Enable section navigation and reordering in a personal draft. */
   outlineSections?: SectionLabels;
+  /** Offer direct sibling moves, using these labels inside lists. */
+  adjacentMoves?: ListMoveLabels;
   maxLength?: number;
   upload?: ImageUploader;
   renderImage?: DocumentImageRenderer;
@@ -363,6 +367,7 @@ export function RichTextEditor({
   inspection,
   outlineWordTarget,
   outlineSections,
+  adjacentMoves,
   maxLength,
   upload,
   renderImage,
@@ -401,10 +406,11 @@ export function RichTextEditor({
     () => (onPreferencesChange ? (preferences ?? {}) : { ...preferences, ...sessionPreferences }),
     [onPreferencesChange, preferences, sessionPreferences],
   );
-  const resolvedPreferences = useMemo(
-    () => resolveEditorPreferences(editorPresetPreferences[selectedPreset], preferenceValue),
-    [selectedPreset, preferenceValue],
-  );
+  const useMoveKeys = !!adjacentMoves;
+  const resolvedPreferences = useMemo(() => {
+    const resolved = resolveEditorPreferences(editorPresetPreferences[selectedPreset], preferenceValue);
+    return useMoveKeys ? withAdjacentMoveKeys(resolved) : resolved;
+  }, [selectedPreset, preferenceValue, useMoveKeys]);
   const preferredToolbar =
     preferenceValue.toolbar ??
     (toolbar === 'always'
@@ -1460,25 +1466,28 @@ export function RichTextEditor({
     ) : null;
 
   const primaryToolbar =
-    editor && showPrimaryToolbar ? (
-      <EditorTouchBar
-        key={`touch-${visit}`}
-        editor={editor}
-        labels={resolvedLabels}
-        onLink={openLink}
-        onImage={openImage}
-        onTable={openTable}
-        upload={hasUpload}
-        docked={touchBarDocked}
-        preset={selectedPreset}
-        embedded={!!reply}
-        onFocusChange={setToolbarFocused}
-        onSheetOpenChange={(open) => {
-          if (isCurrent()) setTouchSheetOpen(open);
-        }}
-        isCurrent={isCurrent}
-      />
-    ) : null;
+    editor && showPrimaryToolbar
+      ? (moves: readonly EditorProductCommand[]) => (
+          <EditorTouchBar
+            key={`touch-${visit}`}
+            moves={moves}
+            editor={editor}
+            labels={resolvedLabels}
+            onLink={openLink}
+            onImage={openImage}
+            onTable={openTable}
+            upload={hasUpload}
+            docked={touchBarDocked}
+            preset={selectedPreset}
+            embedded={!!reply}
+            onFocusChange={setToolbarFocused}
+            onSheetOpenChange={(open) => {
+              if (isCurrent()) setTouchSheetOpen(open);
+            }}
+            isCurrent={isCurrent}
+          />
+        )
+      : null;
 
   function changeReplyMode(mode: ReplyEditorMode) {
     if (!reply || !isCurrent() || !editor || editor.view.composing) return;
@@ -1515,7 +1524,7 @@ export function RichTextEditor({
     >
       {reply && editor && reply.mode !== 'quick' ? (
         <div className="@container/reply flex min-w-0 items-center gap-1 border-b border-border pe-1">
-          <div className="min-w-0 flex-1">{primaryToolbar}</div>
+          <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
           <Button
             type="button"
             variant="ghost"
@@ -1537,7 +1546,8 @@ export function RichTextEditor({
         <EditorWorkbench
           key={`workbench-${visit}-${editable}`}
           ref={workbench}
-          primaryToolbar={!reply && primaryToolbar}
+          primaryToolbar={reply ? null : primaryToolbar}
+          adjacentMoves={adjacentMoves}
           docked={touchBarDocked}
           editor={editor}
           profile={value.profile}

@@ -313,3 +313,39 @@ test('moving a later section across a backwards selection keeps both endpoints o
     1,
   ]);
 });
+
+test('a backwards selection moves only its sibling tasks and stays in its list at the edge', () => {
+  const fixture = editorStateFixture({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', attrs: { id: 'before' } },
+      {
+        type: 'taskList',
+        content: ['a', 'b', 'c'].map((id) => ({
+          type: 'taskItem',
+          attrs: { id, checked: id === 'b' },
+          content: [{ type: 'paragraph', attrs: { id: id + '-body' }, content: [{ type: 'text', text: 'Measure' }] }],
+        })),
+      },
+    ],
+  });
+  const { editor } = fixture;
+  const rows = nodePositions(editor, 'paragraph');
+  const before = editor.state.doc;
+  const selection = TextSelection.create(before, rows[3]!.pos + 5, rows[2]!.pos + 2);
+  fixture.select(selection);
+  const up = () => runBlockAction(editor, 'moveBlockUp', () => true, true);
+  expect(up()).toBe(true);
+  expect(nodePositions(editor, 'taskItem').map(({ node }) => node.attrs.id)).toEqual(['b', 'c', 'a']);
+  const { $anchor, $head } = editor.state.selection;
+  expect([$anchor.parent.attrs.id, $anchor.parentOffset, $head.parent.attrs.id, $head.parentOffset]).toEqual([
+    'c-body',
+    4,
+    'b-body',
+    1,
+  ]);
+  expect(up()).toBe(false);
+  expect(undo(editor.state, (tr) => editor.view.dispatch(tr))).toBe(true);
+  expect(editor.state.doc.eq(before)).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+});
