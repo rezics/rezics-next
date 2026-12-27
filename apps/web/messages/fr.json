@@ -17902,7 +17902,7 @@
   "value_change_unavailable": "Une explication fiable du changement est indisponible. Seuls les changements fournis sont listés.",
   "value_citation_scope": "Une citation appuie une assertion. Elle n’est ni une vérification ni une licence pour les textes ou les images. Les détails du fournisseur et les droits sont expliqués dans Sources.",
   "value_copy_public_link": "Copier le lien public du fait",
-  "value_decision": "Informations de révision disponibles",
+  "value_decision": "Informations de révision",
   "value_denied": "Vous ne pouvez pas lire cette valeur actuellement.",
   "value_error": "Impossible de charger cette valeur. Réessayez.",
   "value_invalid": "L’adresse de cette valeur est invalide.",

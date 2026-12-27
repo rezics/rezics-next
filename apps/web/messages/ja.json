@@ -17902,7 +17902,7 @@
   "value_change_unavailable": "信頼できる変更の説明は利用できません。一覧にあるのは、提供された変更だけです。",
   "value_citation_scope": "引用は記述を支持するものです。検証ではなく、文章や画像のライセンスでもありません。提供者の情報と権利は、出典で説明しています。",
   "value_copy_public_link": "公開されている事実のリンクをコピー",
-  "value_decision": "利用可能な審査情報",
+  "value_decision": "審査情報",
   "value_denied": "現在、この値を読み取れません。",
   "value_error": "この値を読み込めませんでした。もう一度お試しください。",
   "value_invalid": "値のアドレスが無効です。",

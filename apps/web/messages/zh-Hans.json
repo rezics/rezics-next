@@ -17902,7 +17902,7 @@
   "value_change_unavailable": "没有可靠的变更说明。仅列出已提供的变更。",
   "value_citation_scope": "引用用于支持陈述。它不是核实，也不是文本或图片的许可。提供方详情和权利在来源中说明。",
   "value_copy_public_link": "复制公开事实链接",
-  "value_decision": "可用的审核信息",
+  "value_decision": "审核信息",
   "value_denied": "你目前无法读取此值。",
   "value_error": "无法加载此值。请重试。",
   "value_invalid": "此值的地址无效。",

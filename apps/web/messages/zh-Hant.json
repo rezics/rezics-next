@@ -17902,7 +17902,7 @@
   "value_change_unavailable": "無法提供可靠的變更說明。僅列出已提供的變更。",
   "value_citation_scope": "引用用來支持陳述。它不是查證，也不是文字或圖片的授權。提供方細節與權利說明見「來源」。",
   "value_copy_public_link": "複製公開事實連結",
-  "value_decision": "可用的審核資訊",
+  "value_decision": "審核資訊",
   "value_denied": "你目前無法讀取此值。",
   "value_error": "無法載入此值。請再試一次。",
   "value_invalid": "此值的位址無效。",

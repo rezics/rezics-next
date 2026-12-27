@@ -17902,7 +17902,7 @@
   "value_change_unavailable": "A reliable change explanation is unavailable. Only changes that were provided are listed.",
   "value_citation_scope": "A citation supports a statement. It is not verification or a licence for text or images. Provider details and rights are explained in Sources.",
   "value_copy_public_link": "Copy public fact link",
-  "value_decision": "Available review information",
+  "value_decision": "Review information",
   "value_denied": "You cannot read this value right now.",
   "value_error": "This value could not be loaded. Try again.",
   "value_invalid": "This value address is invalid.",
