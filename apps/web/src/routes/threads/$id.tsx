@@ -1,6 +1,8 @@
 import { CommunityRouteNotFound, readCommunityRoute } from '../../community/protected-route';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
+import { ClosedErrorPage } from '../../shell/closed';
+import { threadSignInRecovery } from '../../threads/thread-page-error';
 import { threadSlugQuery } from '../../threads/thread-queries';
 import { rememberThreadSlug, threadLocation, threadSearch } from '../../threads/thread-href';
 import { runThreadPageQuery, ThreadPageCaller } from '../../threads/thread-page-caller';
@@ -53,6 +55,11 @@ export const Route = createFileRoute('/threads/$id')({
           : { href, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } },
       );
     }),
+  errorComponent: function TitleError(props) {
+    const { id } = Route.useParams();
+    const { post, sort } = Route.useSearch();
+    return <ClosedErrorPage {...props} genericRecovery={threadSignInRecovery(props.error, id, post, sort)} />;
+  },
   notFoundComponent: CommunityRouteNotFound,
   component: () => null,
 });

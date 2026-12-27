@@ -26,11 +26,11 @@ import readIdentity from '../semantic/read-subject-identity.sql';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
-import {
-  copyScoredCanonicalRequest,
-  readScoredCanonicalPartition,
-  type RealmRankScoredCanonicalRequest,
-  type RealmRankScoredCanonicalPage,
+import { createRankObservations } from './realm-rank-observation.ts';
+import type {
+  RealmRankScoredOpening,
+  RealmRankScoredCanonicalRequest,
+  RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 import {
   ratingQuestionIdentity,
@@ -43,6 +43,7 @@ import {
 
 export type {
   RealmRankScoredCanonicalKey,
+  RealmRankScoredOpening,
   RealmRankScoredCanonicalRequest,
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
@@ -177,6 +178,15 @@ export interface RealmRankOrderSource {
       candidates: readonly RealmRankOrderCandidate[];
     }>
   >;
+  /** One page per canonical home followed by each remaining rank home in observation order.
+   * Each page supplies one head or an explicit empty seek under the same global boundary.
+   */
+  readScoredCanonicalHeads(
+    actor: Actor,
+    input: RealmRankScoredOpening,
+    observation: RealmRankOrderObservation,
+    context: { deadline: number },
+  ): Promise<readonly RealmRankScoredCanonicalPage[]>;
   /** Raw internal candidates in score DESC, canonical name ASC (missing last), Subject ID ASC.
    * Continue with a returned candidate.key; Search still owns complete predicate admission and disclosure.
    */
@@ -563,58 +573,13 @@ function authorityDigest(actor: Actor): string {
  */
 export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSource {
   const canonicalNames = createSubjectCanonicalNames(deps.pool);
-  const reobserve = async (
-    actor: Actor,
-    input: Readonly<{ realmId: string; questionId: string }>,
-    expected: RealmRankOrderObservation,
-    deadline: number,
-  ) => {
-    const current = await source.observe(actor, input, { deadline });
-    if (
-      current.populationId !== expected.populationId ||
-      current.questionIdentity !== expected.questionIdentity ||
-      current.questionRevision !== expected.questionRevision ||
-      current.questionPublication !== expected.questionPublication ||
-      current.questionProvenance !== expected.questionProvenance ||
-      current.priorGeneration !== expected.priorGeneration ||
-      current.priorEpoch !== expected.priorEpoch ||
-      current.priorIdentity !== expected.priorIdentity ||
-      current.priorActive !== expected.priorActive ||
-      current.priorUpdating !== expected.priorUpdating ||
-      current.realmAuthority !== expected.realmAuthority ||
-      current.realmRevision !== expected.realmRevision ||
-      current.publicationGeneration !== expected.publicationGeneration ||
-      JSON.stringify(current.scoredHomes) !== JSON.stringify(expected.scoredHomes) ||
-      current.canonicalPopulation.generation !== expected.canonicalPopulation?.generation ||
-      JSON.stringify(current.canonicalPopulation.homes) !== JSON.stringify(expected.canonicalPopulation?.homes) ||
-      current.populationHome.partition !== expected.populationHome?.partition ||
-      current.populationHome.epoch !== expected.populationHome?.epoch ||
-      current.populationHome.position !== expected.populationHome?.position
-    )
-      throw new ProblemError('search_restart_required');
-  };
-  // Reobserve even empty batches. Caller-held metadata never replaces current Realm/question authority.
-  const checked = async <T>(
-    actor: Actor,
-    input: Readonly<{ realmId: string; questionId: string }>,
-    expected: RealmRankOrderObservation,
-    deadline: number,
-    partition: number,
-    read: (
-      client: PoolClient,
-      epoch: number,
-      home: NonNullable<Awaited<ReturnType<typeof readPartition>>>,
-    ) => Promise<T>,
-  ): Promise<T> => {
-    await reobserve(actor, input, expected, deadline);
-    const result = await observe(deps.pool, partition, deadline, read);
-    await reobserve(actor, input, expected, deadline);
-    return result;
-  };
-  const source: RealmRankOrderSource = {
-    async observe(actor, input, { deadline }) {
-      actor = structuredClone(actor);
-      input = { realmId: input.realmId, questionId: input.questionId };
+  const {
+    observe: capture,
+    reobserve,
+    readScoredCanonicalHeads,
+    readScoredCanonicalPartition,
+  } = createRankObservations({
+    async selection(actor, input, deadline) {
       if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
         throw new ProblemError('invalid_request');
       const realm = await readRealm(deps, actor, input.realmId, { deadline });
@@ -631,6 +596,24 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       const priorActive = prior.active && prior.identity === questionIdentity;
       if (priorActive && (!Number.isSafeInteger(Number(prior.generation)) || Number(prior.generation) < 1))
         throw new Error('Invalid prior generation');
+      return {
+        populationId: input.realmId,
+        questionPublication: questionPublication(question),
+        questionProvenance: question.realmId ?? GLOBAL_CONTEXT.id,
+        populationHome: prior.home,
+        question: ratingQuestionView(question),
+        questionIdentity,
+        questionRevision: question.revision,
+        priorGeneration: prior.generation,
+        priorEpoch: priorActive ? Number(prior.generation) : null,
+        priorIdentity: prior.identity,
+        priorActive,
+        priorUpdating: prior.updating,
+        realmAuthority: authorityDigest(actor),
+        realmRevision: `${realm.headRevisionId}:${realm.state}:${realm.visibility}`,
+      };
+    },
+    async inventories(input, deadline) {
       const publication = await withBoundedReadConnection(
         deps.pool,
         deadline,
@@ -686,25 +669,38 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       });
       const canonicalPopulation = await canonicalNames.observe({ deadline });
       return {
-        populationId: input.realmId,
-        questionPublication: questionPublication(question),
-        questionProvenance: question.realmId ?? GLOBAL_CONTEXT.id,
-        populationHome: prior.home,
-        question: ratingQuestionView(question),
-        questionIdentity,
-        questionRevision: question.revision,
-        priorGeneration: prior.generation,
-        priorEpoch: priorActive ? Number(prior.generation) : null,
-        priorIdentity: prior.identity,
-        priorActive,
-        priorUpdating: prior.updating,
-        realmAuthority: authorityDigest(actor),
-        realmRevision: `${realm.headRevisionId}:${realm.state}:${realm.visibility}`,
         publicationGeneration: createHash('sha256').update(JSON.stringify(scoredHomes)).digest('hex'),
         scoredHomes,
         canonicalPopulation,
       };
     },
+    withHome: (partition, deadline, read) =>
+      observe(deps.pool, partition, deadline, (client, epoch, home) =>
+        read(client, { epoch, position: BigInt(home.position) }),
+      ),
+  });
+  // Reobserve even empty batches. Caller-held metadata never replaces current Realm/question authority.
+  const checked = async <T>(
+    actor: Actor,
+    input: Readonly<{ realmId: string; questionId: string }>,
+    expected: RealmRankOrderObservation,
+    deadline: number,
+    partition: number,
+    read: (
+      client: PoolClient,
+      epoch: number,
+      home: NonNullable<Awaited<ReturnType<typeof readPartition>>>,
+    ) => Promise<T>,
+  ): Promise<T> => {
+    await reobserve(actor, input, expected, deadline);
+    const result = await observe(deps.pool, partition, deadline, read);
+    await reobserve(actor, input, expected, deadline);
+    return result;
+  };
+  const source: RealmRankOrderSource = {
+    observe: capture,
+    readScoredCanonicalHeads,
+    readScoredCanonicalPartition,
 
     async readCanonicalPartition(actor, input, observation, { deadline }) {
       if (input.realmId !== observation.populationId || input.questionId !== observation.question.id)
@@ -857,30 +853,6 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
           }),
         };
       });
-    },
-
-    async readScoredCanonicalPartition(actor, input, observation, { deadline }) {
-      const request = copyScoredCanonicalRequest(input);
-      if (
-        request.realmId === GLOBAL_CONTEXT.id ||
-        request.realmId !== observation.populationId ||
-        request.questionId !== observation.question.id ||
-        !observation.priorActive ||
-        observation.priorUpdating ||
-        observation.priorEpoch === null ||
-        observation.priorIdentity !== observation.questionIdentity ||
-        !Array.isArray(observation.scoredHomes) ||
-        observation.scoredHomes.length > 4096 ||
-        !Array.isArray(observation.canonicalPopulation?.homes) ||
-        observation.canonicalPopulation.homes.length > 4096
-      )
-        throw new ProblemError('invalid_request');
-      // No caller-owned authority, observation, or continuation remains live across suspension.
-      const expected = structuredClone(observation);
-      const authority = structuredClone(actor);
-      return checked(authority, request, expected, deadline, request.partition, (client, epoch, home) =>
-        readScoredCanonicalPartition(client, request, expected, { epoch, position: BigInt(home.position) }),
-      );
     },
 
     async proveFigures(actor, input, observation, { deadline }) {

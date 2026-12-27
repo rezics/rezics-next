@@ -89,13 +89,23 @@ report that there is no existing conversation.
 
 An ID without a title resolves the current slug. The redirect keeps the selected post, cursor, sort and
 admitted return information. Only the [slug route](#thread-by-id-and-slug) displays the discussion.
-A title of `null` already selects the slug `thread`.
+A title of `null` already selects the slug `thread`. A 404 at title lookup leaves the ID address
+in place. A temporary failure offers **Try again** before reading any posts.
+
+In **Shared discussion links**, compare the ID-only address with the old title `the-blue-edition`.
+Both links carry an expired page, Newest order and Mira’s reply about the postmark. The corrected URL
+keeps the locator. The reader looks up the reply’s current page and focuses it. Only the member sees
+the saved reading position.
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/threads/$id.tsx | follow an ID-only link through the redirect to the intended post | anonymous, member | missing |
-| apps/web/src/routes/threads/$id.tsx | title lookup cannot find the discussion | anonymous, member | missing |
-| apps/web/src/routes/threads/$id.tsx | title lookup fails before redirection | anonymous, member | missing |
+| apps/web/src/routes/threads/$id.tsx | follow an ID-only link through the redirect to the intended post | anonymous | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#GuestById |
+| apps/web/src/routes/threads/$id.tsx | follow an ID-only link through the redirect to the intended saved post | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberById |
+| apps/web/src/routes/threads/$id.tsx | title lookup cannot find the discussion | anonymous | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#GuestMissingTitle |
+| apps/web/src/routes/threads/$id.tsx | title lookup cannot find the discussion for the current reader | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberMissingTitle |
+| apps/web/src/routes/threads/$id.tsx | retry a failed title lookup before redirection | anonymous | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#GuestInterruptedTitle |
+| apps/web/src/routes/threads/$id.tsx | retry a failed title lookup and reach the intended post | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberInterruptedTitle |
+| apps/web/src/routes/threads/$id.tsx | offer sign-in when a credential is rejected during title lookup | member with a challenged credential | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#ChallengedTitle |
 
 apps/web/src/stories/community/authoring/own-drafts.stories.tsx#StructuredPublishedReadback verifies
 the outgoing ID-only link. apps/web/src/stories/community/threads/thread-media.stories.tsx#Thread starts
@@ -121,14 +131,25 @@ with a synthetic mention ID. Its thread and posts fixtures lack a matching readi
 | apps/web/src/routes/threads/$id_.$slug.tsx | read despite unavailable illustration and activity | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#IndependentFailure |
 | apps/web/src/routes/threads/$id_.$slug.tsx | preview the pending detail layout | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Loading |
 | apps/web/src/routes/threads/$id_.$slug.tsx | unknown discussion | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#MissingDiscussion |
-| apps/web/src/routes/threads/$id_.$slug.tsx | follow an outdated slug with a post locator | anonymous, member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | follow an outdated slug with a post locator | anonymous | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#GuestOldTitle |
+| apps/web/src/routes/threads/$id_.$slug.tsx | follow an outdated slug and focus the located reply with its saved marker | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberOldTitle |
 | apps/web/src/routes/threads/$id_.$slug.tsx | locate the same Inbox post again after its result window expires | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#ExpiredReplyPosition |
 | apps/web/src/routes/threads/$id_.$slug.tsx | restart an expired page with no target post and keep Newest order | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ExpiredContinuation |
-| apps/web/src/routes/threads/$id_.$slug.tsx | restart an expired page with no target post | member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | restart an expired page with no target post, keep Newest order and offer Resume reading separately | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#ExpiredMemberWindow |
 | apps/web/src/routes/threads/$id_.$slug.tsx | retry the first discussion read from an exact Inbox post link | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#InterruptedReply |
-| apps/web/src/routes/threads/$id_.$slug.tsx | reading service unavailable on entry outside Inbox | anonymous, member | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | retire personal content after a credential challenge | suspended | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | retry an unavailable reading page outside Inbox and focus the linked post | anonymous | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#GuestInterruptedPage |
+| apps/web/src/routes/threads/$id_.$slug.tsx | find Try again when the linked page is unavailable outside Inbox | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberInterruptedPage |
+| apps/web/src/routes/threads/$id_.$slug.tsx | retire personal content after a credential challenge while resuming a saved post | member with a challenged credential (including suspension) | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#ChallengedReader |
 
 The thread reading preview's `#Unavailable` and `#CurrentDenial` display prepared error and missing-page components.
-They do not exercise a failed route read. A [suspended personal request](../../../../docs/areas/web.capabilities.md#page-states)
-requires a credential challenge. Reply permissions alone cannot demonstrate that outcome.
+The routed examples instead fail a title read, a post location or the reading page itself.
+Without a target, an expired page restarts in the same order. With a target, a temporary failure retries
+the selected post without requiring a notification.
+
+The [suspension contract](../../../../services/kernel/src/access/accounts-contract.md) rejects an earlier
+credential with HTTP 401 `invalid_credentials` and `WWW-Authenticate: Bearer error="invalid_token"`.
+`ChallengedReader` starts with **Resume reading** and simulates that response when locating the saved post.
+The page withdraws personal content and offers sign-in with the intended post. The response does not
+identify the cause. Storybook exercises the reader’s recovery, without simulating account governance
+or completing sign-in. [Account acceptance](../../../../docs/areas/accounts.capabilities.md#authentication)
+owns actual suspension and issuance.

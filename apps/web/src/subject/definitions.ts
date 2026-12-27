@@ -1,3 +1,4 @@
+import { createIsomorphicFn } from '@tanstack/react-start';
 import type { LibraryProfile, LibraryProfileReference, TypeDefinition } from '@rezics/definitions';
 import type { TypeDirectoryFrame } from '@rezics/composition';
 import type { FilterRelease } from '@rezics/filter';
@@ -53,10 +54,18 @@ export function displayTypeLabel(label: string, locale: string): string {
   return `${first.toLocaleUpperCase(locale)}${label.slice(first.length)}`;
 }
 
+const retainImmutableWrite = createIsomorphicFn()
+  .server(async (write: Promise<void>) => {
+    const worker = await import('cloudflare:workers');
+    worker.waitUntil(write);
+  })
+  .client((write: Promise<void>) => write);
+
 const displayDefinitionCache = createDisplayDefinitionCache({
   fetch: (request) => fetch(request),
   cache: () => (typeof caches === 'undefined' ? undefined : (caches as unknown as { default?: Cache }).default),
   now: () => Date.now(),
+  retainImmutableWrite,
 });
 
 function kernelOrigin(): string {
@@ -75,19 +84,28 @@ export async function readReleaseForCaller(options: {
   return fetchGuideRelease(options.client, options.digest, options.headers);
 }
 
-export async function readRelease(): Promise<Release> {
+export function readRelease(): Promise<Release> {
+  return loadDisplayRelease(false);
+}
+
+async function loadDisplayRelease(revalidate: boolean): Promise<Release> {
   const origin = kernelOrigin();
   const activeUrl = new URL('/v1/definitions/active', origin).href;
-  const digest = await displayDefinitionCache.read(activeUrl, 60_000, (active) => {
-    if (
-      !isRecord(active) ||
-      typeof active.digest !== 'string' ||
-      active.digest.length === 0 ||
-      active.digest.length > 256
-    )
-      throw new Error('Active definitions release is invalid');
-    return active.digest;
-  });
+  const digest = await displayDefinitionCache.read(
+    activeUrl,
+    60_000,
+    (active) => {
+      if (
+        !isRecord(active) ||
+        typeof active.digest !== 'string' ||
+        active.digest.length === 0 ||
+        active.digest.length > 256
+      )
+        throw new Error('Active definitions release is invalid');
+      return active.digest;
+    },
+    revalidate,
+  );
   return displayDefinitionCache.readRelease(origin, digest, async () => {
     const releaseUrl = new URL(`/v1/definitions/releases/${encodeURIComponent(digest)}`, origin).href;
     const envelope = await displayDefinitionCache.read(releaseUrl, undefined, (response) => {
@@ -120,10 +138,8 @@ export async function readRelease(): Promise<Release> {
 }
 
 /** Revalidate the active pointer after a command rejects values; immutable releases retain their normal cache. */
-export async function refreshRelease(): Promise<Release> {
-  const url = new URL('/v1/definitions/active', kernelOrigin()).href;
-  await displayDefinitionCache.refresh(url);
-  return readRelease();
+export function refreshRelease(): Promise<Release> {
+  return loadDisplayRelease(true);
 }
 
 /** Current released names for only the requested Types, including Types from other active Releases. */

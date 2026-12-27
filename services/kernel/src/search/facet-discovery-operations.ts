@@ -31,6 +31,8 @@ import type {
 import type { OpenSearch } from './opensearch.ts';
 import {
   type FacetNativeOperations,
+  type FacetNativeCapture,
+  type FacetNativeStart,
   type BookFacetProperty,
   bookFacetPlan,
   bookFacetProperty,
@@ -234,7 +236,17 @@ export function createFacetNativeOperations(
   // resume its durable frontier without relying on another visit.
   const redrive = (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) =>
     config.prepare ? config.prepare(job) : config.repair(job, context);
-  const executions = new Map<string, RetainedExecution>();
+  // A sibling can miss the deadline after START. Never let its execution
+  // escape into a later request that happens to reopen the same descriptor.
+  const requests = new WeakMap<PublicFilterConsumerContext, Map<string, RetainedExecution>>();
+  function requestExecutions(context: PublicFilterConsumerContext) {
+    let executions = requests.get(context);
+    if (!executions) {
+      executions = new Map();
+      requests.set(context, executions);
+    }
+    return executions;
+  }
 
   // A foreground change carries its exact retired observation through
   // normal capture accounting. Only a fresh, fixed Book list can also
@@ -331,7 +343,7 @@ export function createFacetNativeOperations(
       }
       return { status: 'progress', job, cost };
     },
-    async captureFacet({ plan, facetObservation }, context) {
+    async captureFacet({ plan, facetObservation, groupStatements }, context) {
       const input = captureInput(plan);
       // A statement facet derives membership from every current Semantic
       // selection, including unindexed relations. A text probe still requires
@@ -344,7 +356,7 @@ export function createFacetNativeOperations(
         context,
         property && facetObservation ? { kind: 'continuation', observation: facetObservation } : undefined,
       );
-      const preparation: PublicFilterCost[] | undefined = property === undefined ? undefined : [prepared.cost];
+      const preparation = property === undefined ? undefined : [prepared.cost];
       const breakdown = preparation ? { preparation } : {};
       if (prepared.status !== 'captured') {
         if (prepared.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
@@ -365,103 +377,140 @@ export function createFacetNativeOperations(
         facetObservation !== prepared.queried.snapshot.observation
       )
         return { status: 'unready' as const, reason: 'observation_lost' as const, cost: meter };
-      let textObservation: PublicFilterQueriedObservation | undefined;
-      let unavailableText: PublicFilterConsumerCapture | undefined;
-      async function readTextObservation() {
-        if (!textObservation && !unavailableText) {
-          const pit = await config.capture(input, 'pit', context);
-          add(meter, pit.cost);
-          if (pit.status === 'captured' && pit.queried.snapshot.kind === 'pit') textObservation = pit.queried;
-          else unavailableText = pit;
-        }
-        return textObservation;
+      const grouped =
+        groupStatements &&
+        property !== undefined &&
+        facetObservation === undefined &&
+        plan.text === undefined &&
+        plan.textField === undefined &&
+        plan.creditQualifiers === undefined;
+      // Move the measured prefix to the common ledger before another sibling
+      // runs. A suspended phase holds no connection, build lease or timer.
+      function pause<S extends 'reserved' | 'started', T>(status: S, run: () => Promise<T>) {
+        const cost = { ...meter };
+        if (!preparation) throw new TypeError('Only statements can pause');
+        const steps = preparation.splice(0);
+        Object.assign(meter, empty());
+        let resumed = false;
+        return {
+          status,
+          cost,
+          preparation: steps,
+          resume() {
+            if (resumed) throw new TypeError('Facet phase already consumed');
+            resumed = true;
+            return run();
+          },
+        };
       }
-      async function finishTextFailure(pit: PublicFilterConsumerCapture): Promise<PublicFilterConsumerCapture> {
-        if (pit.status === 'preparing') await redrive(pit.repair, context).catch(() => {});
-        return pit.status === 'captured'
-          ? { status: 'preparing', repair: preparationJob, ...breakdown, cost: meter }
-          : { ...pit, ...breakdown, cost: meter };
-      }
-      // Completed ordinary facets recheck their prepared execution without opening a text PIT.
-      // Credit disclosure needs that PIT even on ready pages. Scoped reads keep their existing capture order.
-      if (plan.text && (plan.textField === 'credited_creator' || plan.scope)) {
-        await readTextObservation();
-        if (unavailableText) return finishTextFailure(unavailableText);
-      }
-      const observation = prepared.queried.snapshot.observation;
-      let retained = executions.get(observation);
-      let preparedDefinition: PublicFilterSourceDefinition | undefined;
-      if (!retained) {
-        const query = await config.query(prepared.queried, context, property);
-        record(query.cost);
-        if (query.status !== 'queried') {
-          if (query.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
-          return query.status === 'preparing'
-            ? { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter }
-            : { ...query, ...breakdown, cost: meter };
-        }
-        if (
-          query.queried.snapshot.kind !== 'prepared' ||
-          !isDeepStrictEqual(query.queried, prepared.queried) ||
-          !query.execution ||
-          !query.start?.observation
-        )
-          return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
-        if (property) preparedDefinition = query.preparedDefinition;
-        retained = { start: query.start, execution: query.execution };
-        executions.set(observation, retained);
-      }
-      const start = await observe(prepared.queried, retained, context);
-      record(start.cost);
-      if (start.status !== 'observed' || !cleanForExecution(start, retained)) {
-        executions.delete(observation);
-        return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
-      }
-      try {
-        for (let step = 0; step < FACET_PREPARATION_STEPS && Date.now() < context.deadline; step++) {
-          const charged = empty();
-          const published = await storage.prepareFacetStep(
-            plan,
-            prepared.queried,
-            context,
-            charged,
-            plan.text ? readTextObservation : undefined,
-            retained,
-            preparation ? record : undefined,
-            step === 0 ? preparedDefinition : undefined,
-            config.prepare && preparedBookFacet(plan) ? () => config.prepare!(prepared.repair) : undefined,
-          );
-          if (charged.frontierWrites) record(charged);
-          else add(meter, charged);
-          if (published === 'changed') {
-            if (!property) break;
-            executions.delete(observation);
-            const renewal = await retireStatement(plan, prepared.queried, context, !facetObservation);
-            if (renewal) record(renewal);
-            return { status: 'unready' as const, reason: 'observation_lost' as const, ...breakdown, cost: meter };
+      const startCapture = async (): Promise<FacetNativeStart> => {
+        let textObservation: PublicFilterQueriedObservation | undefined;
+        let unavailableText: PublicFilterConsumerCapture | undefined;
+        async function readTextObservation() {
+          if (!textObservation && !unavailableText) {
+            const pit = await config.capture(input, 'pit', context);
+            add(meter, pit.cost);
+            if (pit.status === 'captured' && pit.queried.snapshot.kind === 'pit') textObservation = pit.queried;
+            else unavailableText = pit;
           }
-          if (unavailableText || (!published && !charged.frontierWrites)) break;
-          if (published === true)
-            return {
-              ...prepared,
-              ...(textObservation ? { textObservation } : {}),
-              ...breakdown,
-              cost: meter,
-            };
+          return textObservation;
         }
-      } catch (error) {
-        if (!(error instanceof FacetDeadline)) {
+        async function finishTextFailure(pit: PublicFilterConsumerCapture): Promise<FacetNativeCapture> {
+          if (pit.status === 'preparing') await redrive(pit.repair, context).catch(() => {});
+          return pit.status === 'captured'
+            ? { status: 'preparing', repair: preparationJob, ...breakdown, cost: meter }
+            : { ...pit, ...breakdown, cost: meter };
+        }
+        // Completed ordinary facets recheck their prepared execution without opening a text PIT.
+        // Credit disclosure needs that PIT even on ready pages. Scoped reads keep their existing capture order.
+        if (plan.text && (plan.textField === 'credited_creator' || plan.scope)) {
+          await readTextObservation();
+          if (unavailableText) return finishTextFailure(unavailableText);
+        }
+        const executions = requestExecutions(context);
+        const observation = prepared.queried.snapshot.observation;
+        let retained = executions.get(observation);
+        let preparedDefinition: PublicFilterSourceDefinition | undefined;
+        if (!retained) {
+          const query = await config.query(prepared.queried, context, property);
+          record(query.cost);
+          if (query.status !== 'queried') {
+            if (query.status === 'preparing') await redrive(prepared.repair, context).catch(() => {});
+            return query.status === 'preparing'
+              ? { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter }
+              : { ...query, ...breakdown, cost: meter };
+          }
+          if (
+            query.queried.snapshot.kind !== 'prepared' ||
+            !isDeepStrictEqual(query.queried, prepared.queried) ||
+            !query.execution ||
+            !query.start?.observation
+          )
+            return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
+          if (property) preparedDefinition = query.preparedDefinition;
+          retained = { start: query.start, execution: query.execution };
+          executions.set(observation, retained);
+        }
+        const start = await observe(prepared.queried, retained, context);
+        record(start.cost);
+        if (start.status !== 'observed' || !cleanForExecution(start, retained)) {
           executions.delete(observation);
-          throw error;
+          return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
         }
-      }
-      executions.delete(observation);
-      // Once storage has released its build lease, redrive the original text capture at most once.
-      if (unavailableText) return finishTextFailure(unavailableText);
-      return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
+        // Fixed Book value work only checks readiness or hands the original
+        // job to its owner. Complete that handoff before foreground builds too.
+        const handoff = config.prepare && preparedBookFacet(plan) ? () => config.prepare!(prepared.repair) : undefined;
+        const build = async (): Promise<FacetNativeCapture> => {
+          try {
+            for (let step = 0; step < FACET_PREPARATION_STEPS && Date.now() < context.deadline; step++) {
+              const charged = empty();
+              const published = await storage.prepareFacetStep(
+                plan,
+                prepared.queried,
+                context,
+                charged,
+                plan.text ? readTextObservation : undefined,
+                retained,
+                preparation ? record : undefined,
+                step === 0 ? preparedDefinition : undefined,
+                handoff,
+              );
+              if (charged.frontierWrites) record(charged);
+              else add(meter, charged);
+              if (published === 'changed') {
+                if (!property) break;
+                executions.delete(observation);
+                const renewal = await retireStatement(plan, prepared.queried, context, !facetObservation);
+                if (renewal) record(renewal);
+                return { status: 'unready' as const, reason: 'observation_lost' as const, ...breakdown, cost: meter };
+              }
+              if (unavailableText || (!published && !charged.frontierWrites)) break;
+              if (published === true)
+                return {
+                  ...prepared,
+                  ...(textObservation ? { textObservation } : {}),
+                  ...breakdown,
+                  cost: meter,
+                };
+            }
+          } catch (error) {
+            if (!(error instanceof FacetDeadline)) {
+              executions.delete(observation);
+              throw error;
+            }
+          }
+          executions.delete(observation);
+          // Once storage has released its build lease, redrive the original text capture at most once.
+          if (unavailableText) return finishTextFailure(unavailableText);
+          return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
+        };
+        return grouped && !handoff ? pause('started', build) : build();
+      };
+      return grouped ? pause('reserved', startCapture) : startCapture();
     },
 
     async pageFacets({ reads }, context) {
+      const executions = requestExecutions(context);
       const retire = async (candidate: FacetNativeRead, cost: Meter) => {
         const invalidated = await storage.retireFacetCandidates(candidate, context);
         add(cost, invalidated.cost);
