@@ -18,9 +18,11 @@ export type RoutedZoneFixture = {
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
-  /** The committed private site passed on by a creation visit. */
+  /** Start from an already saved configuration. */
   created?: SavedConfiguration;
   scope?: readonly string[];
+  /** Resolve a source-dependent example from the committed mounts, including an empty result after removal. */
+  mountedReads?: (mounts: readonly string[]) => ZonePageResponse['reads'];
   /** Routes whose public example is already backed by a Storybook presentation. */
   recordedPage?: (route: string) => ZonePageResponse | undefined;
 };
@@ -207,15 +209,17 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
           const response = await recordedRead(request, target.route);
           if (response.ok) original = await response.json();
         }
-        const sameSources =
-          JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) && !saved.mounts.length;
+        if (fixture.mountedReads && original) original = { ...original, reads: fixture.mountedReads(saved.mounts) };
+        const canCarryReads =
+          JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) &&
+          (!!fixture.mountedReads || !saved.mounts.length);
         return Response.json({
           zone: saved.zone,
           profile: original?.profile ?? 'storybook:zone-settings',
           template: { scope: 'route', key: page.route },
           ...(page.route === target.route ? {} : { alias: target.route }),
           document: page.document,
-          reads: sameSources ? carriedReads(original, page) : {},
+          reads: canCarryReads ? carriedReads(original, page) : {},
         });
       }
       if (pathname !== `${zonePath}/configuration` && pathname !== `${zonePath}:publish`) return previous(input, init);

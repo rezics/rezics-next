@@ -145,13 +145,16 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
 - The [owner’s built-in Favorites address](../../src/library/collection-load.ts) redirects to `/favorites`.
   Another reader can browse disclosed public records separately.
 - [Zone sources](../../../../docs/scope.md#public-systems) require platform grants. The editor owns the
-  mounting decision. Unmounting should leave the original Collection readable under its own permissions.
+  mounting decision. In the simulated visit, one public Collection supplies every book in Field Notes.
+  After removal the Zone still opens with no results. A guest with the original Collection address can
+  still read the list under its own permissions. The Zone does not redirect to it.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/my/zones/$id/edit.tsx | Choose a Reading list in Sources | Zone editor, pattern | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#Configuration |
 | apps/web/src/routes/my/zones/$id/edit.tsx | Handle unavailable source choices | Zone editor, pattern | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#SourceUnavailable |
-| apps/web/src/routes/my/zones/$id/edit.tsx | Remove a mount and reopen the independently public original | Authorized editor and guest | missing |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Identify the Collection already included in a public Zone | Authorized editor | apps/web/src/stories/zones/settings/configured-sites.stories.tsx#MountedCollection |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Remove a mount and reopen the independently public original | Authorized editor and guest | apps/web/src/stories/zones/settings/configured-sites.stories.tsx#RemoveCollectionMount |
 
 ## Saved Shelf, private Knowledge, Reading Insights and device authorization
 
