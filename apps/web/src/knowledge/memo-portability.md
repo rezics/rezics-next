@@ -28,10 +28,27 @@ For notebooks, use the separate [native backup and restore](restore-panel.tsx) c
 
 ## Keep a visitor's note
 
-**Keep a copy** in the [visitor editor](memo-visitor.tsx) prepares one unsaved note as
-plain text. Reveal hidden text before reviewing the full copy. If the download is blocked,
-copy the text and check that it arrived before confirming. Signing in leaves the draft behind.
-Use **Import & export** to review the saved TXT file separately.
+**Keep a copy** in the [visitor editor](memo-visitor.tsx) offers one unsaved note.
+Use [REZICS document JSON](memo-text-file.ts) to keep the Text structure or
+plain text to keep just words and breaks. The [two forecasts](../../../../docs/research/product-visits/visitorfile.md)
+show why these choices can give different results. Neither file is encrypted.
+Approve spoiler disclosure for the current snapshot before either preview.
+
+The Web review lists eligible addresses as text. Opt in to include destinations.
+Check the complete source with **View full file**. A blocked download or clipboard
+write selects the contents for manual copying. Confirm delivery only after checking
+the copy. Editing retires that review. Signing in leaves the draft behind. Open
+[Import files](memo-import.md) separately to create a private copy.
+
+The formatted file contains a single `rezics-document-v1` Text body. New unit IDs
+replace editor IDs. There are no memo IDs, dates, ownership or filing fields.
+Mentions become `@`. Only approved link addresses travel with labels. The review
+decodes the emitted bytes using the import reader and checks the recovered tree
+apart from the fresh unit IDs. If the file cannot round-trip, shorten the note
+or choose plain text. The [visitor lifetime](README.md#keep-a-visitors-note) applies
+to the choice, file bytes and delivery status together.
+
+### Plain text selection
 
 A trusted local host can call [`prepareVisitorMemoExport(select, signal)`](memo-visitor-export.ts)
 without React, a DOM or generated messages. It reads no open page, clipboard or account and

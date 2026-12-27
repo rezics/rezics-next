@@ -1,6 +1,6 @@
 ---
 title: "Notes"
-description: "Try a quick note, keep a text file or save a private memo and develop it in a notebook."
+description: "Keep a copy before signing in, save a private memo or develop it in a notebook."
 ---
 
 Open **Notes** at `/knowledge` and start writing. A note needs no title.
@@ -8,19 +8,25 @@ Open **Notes** at `/knowledge` and start writing. A note needs no title.
 ## Try Notes before signing in
 
 Your writing stays on the open page. Before leaving, reloading or signing in,
-choose **Keep a copy**. Review the plain text, choose **Download .txt** and
-check that the file arrived. It keeps line breaks and typed URLs. Formatting
-and link destinations stay out of the file. Reveal spoilers to include them.
+choose **Keep a copy**. Reveal spoilers before reviewing either format.
+Anyone with the file or clipboard contents can read them.
 
-If the file does not arrive, choose **Copy** and paste the text somewhere safe.
-If clipboard access is blocked, choose **Select all text** and copy it manually.
-Choose **I have my copy** once you have checked it. You can keep editing.
-Make a fresh copy after any changes.
+- **REZICS document JSON** keeps formatting, paragraphs, line breaks and
+  spoiler marks. Check the listed addresses. Choose **Include link destinations**
+  to keep them with their labels. Leave it off to keep just the words.
+- **Plain text** keeps line breaks and typed URLs. It loses formatting, list
+  structure, annotations, spoiler protection and link destinations.
 
-To save in an account, sign in or create an account. Open **Import & export**,
-choose **Import files** and select the downloaded file. Review and select the
-note before saving it. You can also paste the text into a new memo and choose
-**Save**. Signing in alone clears the page without transferring your note.
+Download the file and check that it arrived. If it does not arrive, choose
+**Copy**. Paste the complete contents into a UTF-8 file with the matching
+`.json` or `.txt` extension. Use **View full file** to inspect the JSON.
+If copying fails, use **Select all text** and copy manually. Choose **I have
+my copy** after checking it. Make a fresh copy after any changes.
+
+Signing in clears the visitor note. In Notes, open **Import & export** and
+choose **Import files**. Pick the saved file on its own. Review its contents
+and choose again whether to include any link destinations. Select the note
+and choose **Save page**. Open the new private memo in Recent.
 
 ## Save a private memo
 
@@ -111,11 +117,11 @@ select up to ten memos. Choose **JSON** to keep them separate with
 formatting, dates, IDs, tags and pins. Subject links and previous revisions
 stay out of the file. Protect the download, including any URLs you typed.
 
-Choose **Import files** to review text, Markdown, Memos or Notes JSON on this
-device. Expand each entry to check its contents. For Memos and Notes JSON,
-you can choose **Keep tags and pins** and edit them before saving. Check
-which source tags were skipped. To replace a tag when all 12 slots are full,
-open **Tags**, remove one and enter the replacement.
+Choose **Import files** to review text, Markdown, Memos, Notes JSON or a
+[visitor file](#try-notes-before-signing-in) on this device. Expand each entry to check
+its contents. For Memos and Notes JSON, you can choose **Keep tags and pins**
+and edit them before saving. Check which source tags were skipped.
+To replace a tag when all 12 slots are full, open **Tags**, remove one and enter the replacement.
 
 Choose **Use original dates** to find copies by their original capture dates.
 Otherwise the timeline uses the import date, as it does for entries without

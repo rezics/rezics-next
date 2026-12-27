@@ -9,7 +9,7 @@ import type { VisitorMemoCopy } from './memo-visitor-export';
 import { knowledgeControl } from './workspace';
 
 const deliveryMessage = {
-  requested: () => m.thread_portable_download_started(),
+  requested: () => m.notes_visitor_check(),
   blocked: () => m.thread_portable_error_download(),
   copying: () => m.notes_visitor_copying(),
   copied: () => m.notes_visitor_paste(),
@@ -39,11 +39,19 @@ export function CopyDelivery({
     };
   }, []);
 
+  const confirmation = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (delivery === 'denied' || delivery === 'blocked') select();
+      else confirmation.current?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [delivery]);
+
   function select() {
-    setSource(true);
-    if (selection.current) selection.current.hidden = false;
     selection.current?.focus();
     selection.current?.select();
+    selection.current?.scrollIntoView({ block: 'nearest' });
   }
   async function copy() {
     if (!current()) return;
@@ -51,7 +59,7 @@ export function CopyDelivery({
     const copied = await writeCodeToClipboard(text, currentClipboard());
     if (!mounted.current || !current()) return;
     setDelivery(copied === 'copied' ? 'copied' : 'denied');
-    if (copied !== 'copied') select();
+    if (copied !== 'copied') setSource(true);
   }
   function download() {
     if (!file || !current()) return;
@@ -59,10 +67,9 @@ export function CopyDelivery({
       if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
       downloadLocalBlob(new Blob([file.bytes], { type: file.mediaType }), file.filename);
       setDelivery('requested');
-      setSource(true);
     } catch {
       setDelivery('blocked');
-      select();
+      setSource(true);
     }
   }
 
@@ -105,31 +112,32 @@ export function CopyDelivery({
           {json && delivery === 'copied' ? m.notes_visitor_json_paste() : deliveryMessage[delivery]()}
         </p>
       )}
-      <Textarea
-        hidden={!source}
-        readOnly
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={m.thread_portable_export_preview()}
-        ref={selection}
-        className="h-44 max-h-64 [field-sizing:fixed] text-base"
-        dir="auto"
-        value={text}
-        onCopy={({ currentTarget }) => {
-          if (!current() || delivery === 'copying') return;
-          const complete =
-            currentTarget.selectionStart === 0 && currentTarget.selectionEnd === currentTarget.value.length;
-          setDelivery(complete ? 'copied' : 'partial');
-        }}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {source && (
+        <Textarea
+          readOnly
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={m.thread_portable_export_preview()}
+          ref={selection}
+          className="h-44 max-h-64 [field-sizing:fixed] text-base"
+          dir="auto"
+          value={text}
+          onCopy={({ currentTarget }) => {
+            if (!current() || delivery === 'copying') return;
+            const complete =
+              currentTarget.selectionStart === 0 && currentTarget.selectionEnd === currentTarget.value.length;
+            setDelivery(complete ? 'copied' : 'partial');
+          }}
+        />
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
         {source && (
           <Button type="button" className={knowledgeControl} variant="ghost" onClick={select}>
             {m.notes_visitor_select()}
           </Button>
         )}
         {(delivery === 'requested' || delivery === 'copied') && (
-          <Button type="button" className={knowledgeControl} variant="outline" onClick={confirm}>
+          <Button type="button" className={knowledgeControl} variant="outline" ref={confirmation} onClick={confirm}>
             {m.notes_visitor_confirm()}
           </Button>
         )}

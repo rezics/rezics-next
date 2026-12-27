@@ -7,12 +7,19 @@ Preview runs on this device. Expand a row to inspect the text, date and warnings
 | --- | --- |
 | [Memos export](https://usememos.com/docs/usage/export-import) | One account ZIP up to 32 MiB and 4,096 names, including attachments. If the archive is too large or unsupported, select smaller groups of matching `.md` and `.json` files from its extracted `memos` directory. |
 | Markdown or text | Each UTF-8 `.md`, `.markdown` or `.txt` file makes one memo. A combined reading export is also one memo. |
+| [Visitor file](memo-portability.md#keep-a-visitors-note) | One REZICS Text JSON file up to 1 MiB. Review its addresses before choosing **Include link destinations**. |
 | [Notes JSON](memo-portability.md) | One file up to 8 MiB with up to ten separate saved bodies. |
 
 Each copy is private. By default only the current writing travels. Notes JSON retains its Text
 snapshot, including formatting. Comments and archived entries become ordinary active memos.
 Attachments, link relationships, ownership, history, location and sharing settings stay out of
 the copies. Keep the original files.
+
+A visitor file starts with link labels only. Inspect the displayed destinations
+before keeping them. When the document contains spoilers, reveal destinations
+explicitly to see the choice. A destination can contain private information.
+Nothing follows a URL during review. Selecting the note and saving it are
+separate decisions. Comparing the words cannot verify the destinations.
 
 ## Choose what to keep
 
@@ -84,6 +91,17 @@ changing readers loses the retry and the record of decisions. Compare again befo
 selecting files in a new review. Use Journal on the local capture day to revisit copies.
 
 ## Reading untrusted sources
+
+The [standalone Text reader](memo-text-file.ts) accepts only the Text profile and
+regenerates unit IDs. A single JSON selection uses the existing 8 MiB outer read
+bound. A standalone document must fit 1 MiB, 20,000 nodes and depth 64.
+The file reader rejects mentions, unsupported destinations and invalid snapshots.
+Labelled HTTP, HTTPS and mailto links must also pass the
+[portable writing filter](../threads/portable-writing.ts). Only the address can
+survive with its label. Other link attributes revert to document defaults.
+The reader retains a non-navigable body and, only when applicable, one linked
+alternative for the explicit save choice. Both respect the 2 MiB memo limit.
+This exception applies only to one standalone document.
 
 The [local reader](memo-import-preview.ts) follows the
 [Memos 1.x format](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/docs/design/memos-export-format.md)
