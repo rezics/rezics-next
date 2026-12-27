@@ -205,9 +205,14 @@ async function readSearch(
     (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
   let client: KernelClient | undefined;
   const kernel = () => (client ??= adapters.createClient(data.locale));
+  const collectionPage = !data.panel && queryState.resourceScope?.kind === 'collection';
+  const visit = collectionPage && context.collectionVisit;
   const sendSearch = async (request: SearchPageRequest) =>
     kernel().subjects.$search.post(data.panel ? { ...request, limit: data.panel === 'editor' ? 1 : 3 } : request, {
-      ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
+      headers: {
+        ...(reader?.authorization && { authorization: reader.authorization }),
+        ...(visit && { 'Search-Visit': visit }),
+      },
       fetch: { signal, cache: 'no-store' },
     });
 
@@ -407,12 +412,11 @@ async function assemblePage(
             ...(properties.length ? { properties } : {}),
             ...(collectionOrRealmRating(queryState) ? {} : preview),
           };
-          return readSearchOutcome(
-            request,
-            sendSearch,
-            signal,
-            !data.panel && queryState.resourceScope?.kind === 'collection' && !!reader?.authorization,
-          );
+          const preparation =
+            !data.panel && queryState.resourceScope?.kind === 'collection'
+              ? { owner: !!reader?.authorization, visitor: !!context.collectionVisit }
+              : undefined;
+          return readSearchOutcome(request, sendSearch, signal, preparation);
         }
         // Discovery supplies each hit's current card facts. Sending the page's year hints as an
         // explicit property list would opt out of holder counts, even for an ordinary title.

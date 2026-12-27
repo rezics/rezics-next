@@ -20,7 +20,7 @@ export type SearchWireResponse = {
 };
 export type SearchRecoveryState =
   | { status: 'ready' }
-  | { status: 'collection-preparing'; retryAt: number; delay: number }
+  | { status: 'collection-preparing'; mode: 'owner' | 'visitor'; retryAt: number; delay: number; receipt?: number }
   | { status: 'collection-order-unsupported'; collectionId: string }
   | { status: 'sparse' | 'exhausted'; asOf?: string }
   | {
@@ -154,7 +154,7 @@ export async function readSearchOutcome(
   request: SearchPageRequest,
   send: (request: SearchPageRequest) => Promise<SearchWireResponse>,
   signal?: AbortSignal,
-  collectionPage = false,
+  preparation?: { owner: boolean; visitor: boolean },
 ): Promise<SearchOutcome> {
   const submittedText = request.text;
   try {
@@ -166,15 +166,24 @@ export async function readSearchOutcome(
       const recovery = searchRecoveryFromResponse(response, now, request.cursor);
       const headers = response.response?.headers;
       if (
-        collectionPage &&
+        preparation &&
         recovery.status === 'index-not-ready' &&
         recovery.retryAt !== undefined &&
-        headers?.get('search-preparation') === 'collection' &&
+        headers &&
         /^\d+$/.test(headers.get('retry-after') ?? '')
       ) {
-        // Even an explicit zero cannot turn a fast series of checkpoints into a busy loop.
-        const delay = Math.max(1000, recovery.retryAt - now);
-        return { recovery: { status: 'collection-preparing', retryAt: now + delay, delay } };
+        const marker = headers.get('search-preparation');
+        if (preparation.owner && marker === 'collection') {
+          const delay = Math.max(1000, recovery.retryAt - now);
+          return { recovery: { status: 'collection-preparing', mode: 'owner', retryAt: now + delay, delay } };
+        }
+        if (preparation.visitor && marker === 'visitor') {
+          const cache = headers.get('cache-control')?.toLowerCase().split(/\s*,\s*/);
+          if (cache?.includes('private') && cache.includes('no-store') && !cache.includes('public')) {
+            const delay = recovery.retryAt - now;
+            return { recovery: { status: 'collection-preparing', mode: 'visitor', retryAt: now + delay, delay } };
+          }
+        }
       }
       const raw = response.error ?? response.data;
       const body = raw && typeof raw === 'object' && 'value' in raw ? raw.value : raw;

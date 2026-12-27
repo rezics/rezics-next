@@ -14,6 +14,7 @@ import { SearchResultsRegion } from '../search/search-regions/results';
 import { discoveryRequest } from '../search/search-request';
 import { searchSessionOwner } from '../search/search-session-owner';
 import { resultIdentity, uniqueResultLink } from '../search/search-window/result-return';
+import { useCollectionVisit } from '../search/use-collection-visit';
 import { SearchTextMeaning } from '../search/search-text-meaning';
 import { usesQueryTextOperators } from '../search/query-text-operators';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -69,16 +70,20 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
   );
   const [retired, retire] = useState(false);
   const params = { ...state, cursor: position.cursor };
-  async function read(request: SearchLoaderDeps, signal: AbortSignal) {
+  const visit = useCollectionVisit(
+    router,
+    state.resourceScope?.kind === 'collection' ? JSON.stringify([locale, feed.id, origin.admissionKey(0)]) : undefined,
+  );
+  async function read(request: SearchLoaderDeps, signal: AbortSignal, activeVisit?: () => string) {
     assertReaderCurrent(() => origin.current(0), signal);
-    const page = await readSearchResults(locale, request, reader ?? undefined, origin.client, signal);
+    const page = await readSearchResults(locale, request, reader ?? undefined, origin.client, signal, {}, activeVisit);
     assertReaderCurrent(() => origin.current(0), signal);
     return page;
   }
   const query = useQuery(
     {
       queryKey: ['search-feed', origin.boundary.id, owner, position.cursor],
-      queryFn: ({ signal }) => read(params, signal),
+      queryFn: ({ signal }) => read(params, signal, visit),
       enabled: current && !retired,
       gcTime: 0,
       retry: false,

@@ -90,6 +90,7 @@ export type SearchApplicationReader = Readonly<{
 export type SearchApplicationContext = Readonly<{
   signal: AbortSignal;
   reader?: SearchApplicationReader;
+  collectionVisit?: string;
 }>;
 
 /** The consumer-facing Search operation; transport and session resolution are supplied by the adapter. */

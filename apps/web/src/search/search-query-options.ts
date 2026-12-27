@@ -23,31 +23,55 @@ export const searchApplication = createSearchApplication({
   requestLanguages,
 });
 
+async function readPage(data: SearchRequestParams, request: Request, collectionVisit?: string): Promise<SearchPageData> {
+  const requiresReader = searchRequiresCurrentReader(data);
+  const reader = requiresReader ? await readScopedSearchReader(request) : undefined;
+  if (requiresReader && (!reader || data.reader !== reader.owner))
+    return { ...searchApplication.unavailablePage(requestParams(data)), recovery: { status: 'session' } };
+  return searchApplication.read(data, {
+    signal: request.signal,
+    ...(reader ? { reader } : {}),
+    ...(collectionVisit ? { collectionVisit } : {}),
+  });
+}
+
 const readSearchWithLocale = createServerFn({ method: 'GET' })
+  .validator(validateSearchInput)
+  .handler(async ({ data }) => readPage(data, getRequest()));
+
+// Keep the visit header and repeated full request out of the server function URL.
+const readCollectionVisit = createServerFn({ method: 'POST' })
   .validator(validateSearchInput)
   .handler(async ({ data }): Promise<SearchPageData> => {
     const request = getRequest();
-    const requiresReader = searchRequiresCurrentReader(data);
-    const reader = requiresReader ? await readScopedSearchReader(request) : undefined;
-    if (requiresReader && (!reader || data.reader !== reader.owner))
-      return { ...searchApplication.unavailablePage(requestParams(data)), recovery: { status: 'session' } };
-    return searchApplication.read(data, {
-      signal: request.signal,
-      ...(reader ? { reader } : {}),
-    });
+    const visit = request.headers.get('Search-Visit');
+    if (
+      data.panel ||
+      data.kindCursor !== undefined ||
+      data.resourceScope?.kind !== 'collection' ||
+      !visit ||
+      !/^[0-9a-f]{64}$/.test(visit)
+    )
+      return searchApplication.unavailablePage(requestParams(data));
+    return readPage(data, request, visit);
   });
 
 function readSearch({
   data,
   locale,
   signal,
+  visitHeaders,
 }: {
+  visitHeaders: Record<string, string> | undefined;
   data: Omit<SearchRequestParams, 'locale'>;
   locale: string;
   signal?: AbortSignal;
 }): Promise<SearchPageData> {
   return readWithin(
-    (requestSignal) => readSearchWithLocale({ data: { ...data, locale }, signal: requestSignal }),
+    (requestSignal) => {
+      const input = { data: { ...data, locale }, signal: requestSignal };
+      return visitHeaders ? readCollectionVisit({ ...input, headers: visitHeaders }) : readSearchWithLocale(input);
+    },
     signal,
     searchReadTimeout,
   );
@@ -66,6 +90,7 @@ export function searchQueryOptions(
     | readonly [...SearchQueryKey, 'page', string, boolean]
     | readonly [...SearchQueryKey, 'editor' | 'preview'] = searchApplication.queryKey(locale, params, reader),
   presentation: SearchPresentation = {},
+  visit?: () => string,
 ) {
   const scoped = searchRequiresCurrentReader(params);
   return queryOptions({
@@ -77,9 +102,12 @@ export function searchQueryOptions(
     refetchOnReconnect: false,
     retry: false,
     queryKey,
-    queryFn: ({ signal, client }) => readSearchResults(locale, params, reader, client, signal, presentation),
+    queryFn: ({ signal, client }) => readSearchResults(locale, params, reader, client, signal, presentation, visit),
   });
 }
+
+// Zero-delay replies may arrive in one browser clock tick. Each can authorize exactly one further check.
+let progressReceipt = 0;
 
 /** Background feed comparisons use the exact page request, without publishing it into an active window. */
 export async function readSearchResults(
@@ -89,6 +117,7 @@ export async function readSearchResults(
   client: QueryClient,
   querySignal: AbortSignal,
   presentation: SearchPresentation = {},
+  visit?: () => string,
 ) {
   const scoped = searchRequiresCurrentReader(params);
   const retired = new AbortController();
@@ -100,7 +129,10 @@ export async function readSearchResults(
   });
   const signal = AbortSignal.any([querySignal, retired.signal]);
   try {
+    const nonce = params.resourceScope?.kind === 'collection' && !presentation.panel ? visit?.() : undefined;
+    // Resolve CSRF for this browser POST at dispatch. Web obtains the Kernel credential separately.
     const page = await readSearch({
+      visitHeaders: nonce ? { ...admission?.headers(origin?.subject ?? null), 'Search-Visit': nonce } : undefined,
       locale,
       signal,
       data: {
@@ -125,7 +157,10 @@ export async function readSearchResults(
     signal.throwIfAborted();
     // Start the minimum delay here. The server's absolute clock can differ from this browser's.
     if (page.recovery?.status === 'collection-preparing')
-      return { ...page, recovery: { ...page.recovery, retryAt: Date.now() + page.recovery.delay } };
+      return {
+        ...page,
+        recovery: { ...page.recovery, receipt: ++progressReceipt, retryAt: Date.now() + page.recovery.delay },
+      };
     return page;
   } catch (error) {
     if (querySignal.aborted) throw error;
