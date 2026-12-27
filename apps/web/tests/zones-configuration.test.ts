@@ -2,6 +2,10 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UI_LOCALES } from '@rezics/composition';
+import { toComposition } from '../src/features/pages/editor-config';
+import { zoneBlockData } from '../src/features/zones/editor/block-data';
+import { editPageText, isSimpleSite } from '../src/features/zones/editor/simple-page';
+import { copyStarter } from '../src/features/zones/manage/starters';
 import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
 import {
   configurationErrors,
@@ -21,7 +25,7 @@ function draft(session: ZoneEditorSession): ZoneConfigureInput {
   return structuredClone(value);
 }
 
-test('only plain sites defer choices and the full editor keeps unsaved text when requested', async () => {
+test('plain pages defer choices and expanding settings keeps unsaved text before adding other layouts', async () => {
   const fixture = zoneEditorFixture();
   const local = new ZoneEditorSession(fixture.transport, fixture.initial);
   const empty = draft(local);
@@ -50,6 +54,45 @@ test('only plain sites defer choices and the full editor keeps unsaved text when
   site.edit(written);
   await site.save();
   expect((await fixture.transport.load()).options.scopes.kind).toBe('ready');
+});
+
+test('two independent guide drafts retain translations and keep each local continuation on its own site', () => {
+  const first = copyStarter('guide')!;
+  const second = copyStarter('guide')!;
+  const home = first.pages[0]!;
+  const saved = zoneEditorFixture().current();
+  saved.configuration = second;
+  home.document = editPageText(home.document, 'Text', '歩く順番', 'ja');
+  home.document = editPageText(home.document, 'Text', 'Walking order', 'en');
+  home.document = editPageText(home.document, 'Text', '', 'en');
+  expect(home.document.content[0]!.props.text).toEqual({ ja: '歩く順番' });
+  expect(isSimpleSite({ configuration: first, mounts: [] })).toBe(true);
+  expect(isSimpleSite({ configuration: first, mounts: [crypto.randomUUID()] })).toBe(false);
+  expect(configurationErrors({ configuration: first, mounts: [] }, new Set())).toEqual([]);
+
+  const draft = structuredClone({ configuration: saved.configuration, mounts: [] });
+  const guide = draft.configuration.pages[1]!;
+  draft.configuration.pages[1] = renamePage(guide, second.pages[1], 'games');
+  const renamed = pageLinksForSave(saved, draft);
+  expect(renamed.configuration.pages[0]!.document.content.map((block) => block.props.moreRoute)).toEqual(['games']);
+  expect(isSimpleSite(renamed)).toBe(true);
+  expect(home.document.content[1]!.props.moreRoute).toBe('guide');
+  expect(first.pages[1]!.route).toBe('guide');
+  expect(second.pages[0]!.document.content).toHaveLength(1);
+});
+
+test('the block editor keeps an original paragraph untagged until its author assigns a language', () => {
+  const original = editPageText({ root: { props: {} }, content: [] }, 'Text', '順番');
+  const data = zoneBlockData(original);
+  const body = data.content[0]!.props;
+  expect(body.text).toBe('順番');
+  expect(toComposition(data)).toEqual(original);
+  body.text = { ja: body.text, en: 'Order' };
+  const translated = toComposition(data);
+  expect(translated.content[0]!.props.text).toEqual({ ja: '順番', en: 'Order' });
+  expect(toComposition(zoneBlockData(translated))).toEqual(translated);
+  body.text = { en: 'Order' };
+  expect(toComposition(data).content[0]!.props.text).toEqual({ en: 'Order' });
 });
 
 test('guest checks follow the saved page through editing and end at the next revision', async () => {

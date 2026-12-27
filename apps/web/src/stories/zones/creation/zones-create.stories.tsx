@@ -301,6 +301,11 @@ export const FirstSite: Story = {
   render: () => <StartSite id={fixtureZoneId} path="/my/zones" />,
 };
 
+export const SecondGuide: Story = {
+  name: 'Start another private two-page guide',
+  render: () => <StartSite id="0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e76" path="/my/zones/new?starter=guide" />,
+};
+
 const guidePages = [
   { route: '', id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', title: 'Welcome', text: 'Our club meets on Saturdays.' },
   {

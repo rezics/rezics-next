@@ -51,6 +51,8 @@ export default function SavedPreview({
   const received = receiveZonePage(page);
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
+  // A static Section also needs the reader’s local path resolver, even with no source reads.
+  const linked = saved.content.some(({ type, props }) => type === 'Section' && !!props.moreRoute);
   const label = zoneLabel(page.zone, locale);
   const display = new Intl.DisplayNames([locale], { type: 'language' });
   const readers = new Map<string, { title: string; languages: string[] }>();
@@ -215,7 +217,7 @@ export default function SavedPreview({
             </NativeDisclosure>
           )}
         </div>
-        {received && (sources.length || Object.keys(page.reads).length) ? (
+        {received && (linked || sources.length || Object.keys(page.reads).length) ? (
           <ZoneComposedPage
             embedded
             page={received}

@@ -10,6 +10,7 @@ import {
   isZoneRoute,
   zonePageIndex,
   type ZonePage,
+  type ZoneLanguage,
   UI_LOCALES,
   isZoneHeaderMode,
   pickText,
@@ -39,6 +40,7 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
+import { guideTarget, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
@@ -271,6 +273,7 @@ export function ZoneConfigurationEditor({
     generation: number;
   } | null>(null);
   const [selected, setSelected] = useState(0);
+  const [writingLanguage, setWritingLanguage] = useState<ZoneLanguage>();
   const [newRoute, setNewRoute] = useState('');
   const [composing, setComposing] = useState(false);
   const [block, setBlock] = useState<{ id: string; document: CompositionDocument } | null>(null);
@@ -290,6 +293,7 @@ export function ZoneConfigurationEditor({
     const index =
       target === undefined ? -1 : (draft?.configuration.pages.findIndex((item) => item.id === target.id) ?? -1);
     setSelected(Math.max(0, index));
+    setWritingLanguage(undefined);
     if (target !== undefined) {
       editor.current
         ?.querySelector<HTMLElement>(index < 0 || !target.preview ? '#zone-pages-heading' : '#zone-preview-heading')
@@ -319,6 +323,17 @@ export function ZoneConfigurationEditor({
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
   const pages = draft?.configuration.pages ?? [];
+  const targetPage = guideTarget(pages);
+  const fields = page && simplePageFields(page.document);
+  const localized =
+    fields && !fields.plain && (writingLanguage || fields.next || targetPage === page || fields.heading || fields.body);
+  const preferred = draft?.configuration.primaryLanguage ?? UI_LOCALES.find((key) => key === locale);
+  const language = localized
+    ? (writingLanguage ??
+      (preferred && fields.languages.includes(preferred) ? preferred : (fields.languages[0] ?? preferred)))
+    : undefined;
+  const previewDocument =
+    page && fields?.next ? { ...page.document, content: page.document.content.slice(0, -1) } : page?.document;
   const savedPage = saved?.configuration.pages.find((item) => item.id === page?.id);
   const duplicate = (path: string) =>
     pages.filter((item) => item.route === path).length > 1 || pages.some((item) => item.aliases?.includes(path));
@@ -991,21 +1006,39 @@ export function ZoneConfigurationEditor({
                 />
               )}
               {!composing && page && (
-                <SimplePageFields document={page.document} disabled={editDisabled} onChange={changeDocument} />
+                <SimplePageFields
+                  document={page.document}
+                  locale={locale}
+                  language={language}
+                  onLanguage={setWritingLanguage}
+                  disabled={editDisabled}
+                  onChange={changeDocument}
+                />
+              )}
+              {!composing && page && fields?.next && targetPage && (
+                <p className="text-sm text-muted-foreground wrap-anywhere">
+                  {m.zones_guide_link({ path: '/' + targetPage.route })}
+                </p>
               )}
               {!composing &&
                 !state.conflict &&
                 (!simple || dirty) &&
-                page &&
-                page.document.content.length > 0 &&
-                page.document.content.every(({ type }) => type === 'Heading' || type === 'Text') && (
+                previewDocument &&
+                previewDocument.content.length > 0 &&
+                (!language || fields?.languages.includes(language)) &&
+                previewDocument.content.every(({ type }) => type === 'Heading' || type === 'Text') && (
                   <div className="min-w-0 space-y-2">
                     <p className="text-sm font-medium text-muted-foreground">
                       {simple && dirty ? m.zone_guide_draft() : m.zone_editor_text_preview()}
                     </p>
                     <div className="max-h-[50vh] overflow-auto rounded-lg border border-border px-4 wrap-anywhere">
                       <Suspense fallback={<EditorLoading />}>
-                        <TextPreview zone={saved.zone} document={page.document} locale={locale} route={route} />
+                        <TextPreview
+                          zone={saved.zone}
+                          document={previewDocument}
+                          locale={language ?? locale}
+                          route={route}
+                        />
                       </Suspense>
                     </div>
                   </div>
