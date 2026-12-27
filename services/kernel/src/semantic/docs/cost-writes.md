@@ -42,6 +42,24 @@ A serializable `40001` at the native `external_claim` insert is an imported iden
 
 A fresh duplicate source resolution returns `noEffect({ status: 200, value })` through `runCommand`. It retains source-fence preparation and current authorization, including finalization, and pays the fixed receipt/fence cost of one receipt lookup and one no-effect partition fence with one receipt insert. It does not advance position or write an outbox or write-basis row. Replay authorizes before looking up the receipt and skips the body and fence.
 
+The [retraction lookup](../bulk-read-proposed-source.sql) returns the candidate's slot, property and
+release with its origin. It replaces a separate locator read and probes the first retraction by
+route, Subject and candidate. A fresh citation can append history again. Only the first retraction
+of a retained relation invokes [withdrawal](../candidate-visibility-publication.ts). It uses the
+original release for relation addresses, resolving that release only when the active digest differs.
+The same command records the exact candidate, Global Page diff and any withdrawal work before sealing
+the source set. Receipt replay skips this work.
+
+An adoption existence probe and a last registered Context seek bound the writer independently of
+registration count. A slot with no adoption needs no publication. Otherwise the new Subject revision
+and current security revision order one candidate's absence, including a Context-only pin. For D
+addresses including filters and C registrations through the captured key, allow D Global and C × D
+Context addresses per direction before redirects and retries. [Delivery](../links.ts) pages the
+Context work and checks both mirrors. Only live Global transitions change counts. A later retraction
+can supersede pending positive work for its own candidate through the committed publication proof.
+The [chapter case](../../../test/semantic/bulk-relation-retraction.test.ts) covers stale reads,
+independent support, suppressions, both counts, replay and a pending Global adoption.
+
 ## Source-fence disclosure
 
 - Touches: Subject views, candidate listings, and the search source read each issue one `readFences` statement per tuple partition among the candidates that read would show. The search source read adds the same per read.

@@ -47,6 +47,14 @@ normalization and case folding. Use the ordinary printed-position jump to naviga
 A missing annotation means the reader has no recorded match. Return matched IDs and their admitted labels
 without inferred cast, total counts or chapter bodies.
 
+For each [batch of up to 100 distinct statement locators](chapter-discovery-source.ts), the
+[current relation read](current-relations-read.sql) tests retraction by route, Subject and candidate
+independently of consent, moderation and record lifecycle. The first matching retraction suffices.
+This adds at most one indexed existence probe per locator inside the same statement. Neither a stale
+link nor an unchanged adoption can restore that candidate to a filter or facet. An independent
+disclosed assertion can still supply the same Concept. [Bulk withdrawal](docs/cost-writes.md#sourced-bulk-write)
+also removes the stale locators, which otherwise consume the expansion limit before eligibility.
+
 ## Bounded continuation
 
 A request walks at most four native windows, each with up to 64 placements, or 12 for published readings.

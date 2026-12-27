@@ -2,7 +2,9 @@ import { jsonArrayParameter } from '../database/json.ts';
 import { runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { beginSemanticRecordSourceSet, sealSemanticRecordSourceSet } from './record-source-set.ts';
 import { collectSemanticCandidateSource, recordSemanticDocumentSource } from './record-source-set.ts';
-import locatePublicationCandidate from './moderation-read-live-candidate.sql';
+import readVisibleSubject from './candidates-read-adoption-subject.sql';
+import { withdrawRelationCandidate } from './candidate-visibility-publication.ts';
+import { readRelease } from './definition-release-read.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
@@ -146,14 +148,7 @@ export function guardBatchAuthorization(
 }
 
 async function visibleSubject(tx: CommandTransaction, route: number, id: string) {
-  const result = await tx.query<{ type: string; revision: number }>(
-    `SELECT s.type, r.revision FROM semantic.subject s
-     JOIN LATERAL (SELECT revision FROM semantic.revision WHERE route = s.route AND subject_id = s.subject_id
-       ORDER BY revision DESC LIMIT 1) r ON true
-     WHERE s.route = $1 AND s.subject_id = $2 AND s.visibility = 'visible'`,
-    [route, id],
-  );
-  const subject = result.rows[0];
+  const subject = await readVisibleSubject.run(tx, { route, subject_id: id });
   if (!subject) throw new SubjectNotFoundError();
   const redirect = await redirectOf(tx, id);
   if (redirect) throw new SubjectRedirectError(id, redirect);
@@ -373,21 +368,16 @@ export async function batchCommand(
         throw new EditorialConflictError();
       const sourceSet = await beginSemanticRecordSourceSet(tx);
       await collectSemanticCandidateSource(tx, command.subject, command.candidate);
-      const publicationLocated = await locatePublicationCandidate.run(tx, {
-        route,
-        subject_id: command.subject,
-        candidate_id: command.candidate,
-      });
-      const publicationBefore = publicationLocated?.property
-        ? await subjectPageSlot(
-            tx,
-            command.subject,
-            publicationLocated.property,
-            publicationLocated.slot_id,
-            options.release.release,
-            options.routeKey,
-          )
-        : new Map();
+      const pageSlot = () =>
+        subjectPageSlot(
+          tx,
+          command.subject,
+          proposed.property,
+          proposed.slot_id,
+          options.release.release,
+          options.routeKey,
+        );
+      const publicationBefore = await pageSlot();
       const revision = subject.revision + 1;
       await insertRetractRevision.run(tx, {
         route,
@@ -423,18 +413,29 @@ export async function batchCommand(
         command.subject,
         transactionId,
         publicationBefore,
-        publicationLocated?.property
-          ? await subjectPageSlot(
-              tx,
-              command.subject,
-              publicationLocated.property,
-              publicationLocated.slot_id,
-              options.release.release,
-              options.routeKey,
-            )
-          : new Map(),
+        await pageSlot(),
         publicationEvents,
       );
+      // A Context can select this candidate without a Global Page change. Preserve
+      // adoption history and remove only this assertion's published addresses.
+      if (proposed.withdraw_relation) {
+        const release =
+          proposed.release === options.release.digest
+            ? options.release.release
+            : await readRelease(tx, proposed.release);
+        if (!release) throw new Error('Missing retracted candidate release');
+        publicationEvents.push(
+          ...(await withdrawRelationCandidate(tx, {
+            subject: command.subject,
+            slot: proposed.slot_id,
+            property: proposed.property,
+            candidate: command.candidate,
+            release,
+            revision,
+            securityRevision: Number(subject.security_revision),
+          })),
+        );
+      }
       await sealSemanticRecordSourceSet(tx, sourceSet);
       const events = [
         ...publicationEvents,
