@@ -51,11 +51,26 @@ export function gameItemReturn(fragment: string): GameItemAddress | undefined {
   }
 }
 
-const appearance = new RegExp('^#vn-character-(' + uuid + ')-(' + uuid + ')(?:-voice-(' + uuid + '))?$');
-export function characterFragment(character: string, statement: string) {
-  return '#vn-character-' + character + '-' + statement;
+const appearance = new RegExp(
+  '^#character-appearance-(' + uuid + ')-(' + uuid + ')(?:-performance-(' + uuid + ')-(' + uuid + '))?$',
+);
+
+/** Multiple performances may share the same character and person, even within one work. */
+export function characterFragment(
+  character: string,
+  statement: string,
+  performance?: { person: string; statement: string },
+) {
+  const base = '#character-appearance-' + character + '-' + statement;
+  return performance ? base + '-performance-' + performance.person + '-' + performance.statement : base;
 }
+
 export function characterReturn(fragment: string) {
   const match = appearance.exec(fragment);
-  return match ? { character: match[1]!, statement: match[2]!, voice: match[3] } : undefined;
+  if (!match) return;
+  return {
+    character: match[1]!,
+    statement: match[2]!,
+    ...(match[3] && match[4] ? { performance: { person: match[3], statement: match[4] } } : {}),
+  };
 }

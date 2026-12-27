@@ -46,17 +46,19 @@ vocabulary.
 
 ### Return to a Work’s Characters
 
-Two Characters can have the same label on the first page. The [Work list](../../apps/web/src/features/pages/work-characters.tsx)
+Two Characters can have the same label on any page. The [Work list](../../apps/web/src/features/pages/work-characters.tsx)
 compares disclosed rows in that native forward `schema:character` window. Distinguish namesakes by
 a short description from the current summary. If the summaries do not distinguish them, use the
 shared short identifier. A gated row neither contributes a label nor receives a focus target.
 
 Keep the current Work, locale, Realm and continuation in the ordinary Subject return. Reuse the
 [appearance fragment](../../apps/web/src/features/catalogue/game-content-visit.ts) for the target
-and statement. Only a single visible row with matching statement, target, summary and evidence slot
-can restore focus. A changed selection or a Realm fallback leaves the current list available without
-selecting a substitute. This is a local comparison over one existing page. No profile fetch, extra
-page, reordering or stored response is needed. The [Character correction](people.md#correct-an-existing-character-from-the-selected-reading)
+and statement, plus the performer and credit statement when following an acting or voice credit. Match the visible
+statement, target, summary and evidence slot before restoring focus. A changed selection or a Realm
+fallback leaves the current list available without selecting a substitute. Only the current page is
+compared. The [directory](../../apps/web/src/features/pages/work-readers.md#work-characters) can
+display independently loaded profile facts, but a return never relies on those requests or a saved
+response. The [Character correction](people.md#correct-an-existing-character-from-the-selected-reading)
 can carry that return through the public profile.
 
 ## Reading ownership and evidence

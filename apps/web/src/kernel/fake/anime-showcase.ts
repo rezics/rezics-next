@@ -23,6 +23,7 @@ import {
   animeGlobal,
   animeId,
   animePageSubjectRead,
+  animeProfiles,
   animeRealm,
   animeRelated,
   animeRelease,
@@ -598,8 +599,11 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const id = match?.[1];
       if (!isAnimeShowcase(id)) return;
-      const context = new URL(request.url).searchParams.get('context') ?? animeGlobal;
-      return { status: 200, ...animeSubjectRead(id, language(request), context, scenario === 'synopses') };
+      const query = new URL(request.url).searchParams;
+      const context = query.get('context') ?? animeGlobal;
+      const read = animeSubjectRead(id, query.get('language') ?? language(request), context, scenario === 'synopses');
+      const documents = query.get('includeDocuments') === 'true' && animeProfiles.bySubject.get(id);
+      return { status: 200, ...read, ...(documents && { documents }) };
     },
   },
   {
@@ -610,6 +614,8 @@ export const routes: FakeRoute[] = [
         const choice = animeSynopsisChoices.find(({ document }) => document.id === match?.[1]);
         if (choice) return { status: 200, document: choice.document };
       }
+      const biography = animeProfiles.documents.get(match![1]!);
+      if (biography) return { status: 200, document: biography };
       if (match?.[1] === animeId(90)) return { status: 200, document: animeSynopsisDocument() };
       if (match?.[1] === animeId(94)) return { status: 200, document: animeSynopsisDocument(animeSpecial.id) };
     },

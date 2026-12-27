@@ -8,7 +8,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { characterAddress } = await import('../src/features/catalogue/character-profile-actions');
 
 import type { KernelClient } from '@rezics/client';
-import { characterFragment } from '../src/features/catalogue/game-content-visit';
+import { characterFragment, characterReturn } from '../src/features/catalogue/game-content-visit';
 import { candidateContext } from '../src/subject/candidates';
 import {
   characterPublicReturnHref,
@@ -16,10 +16,7 @@ import {
   parseCharacterCorrectionSearch,
   parseCharacterCorrectionUrl,
 } from '../src/features/catalogue/character-correction-visit';
-import {
-  isCurrentCharacterRead,
-  readCharacterProfile,
-} from '../src/features/catalogue/character-profile';
+import { isCurrentCharacterRead, readCharacterProfile } from '../src/features/catalogue/character-profile';
 import { catalogueEntries } from '../src/features/catalogue/catalogue-entry';
 import { characterProfileFixture, characterProfileId } from '../src/kernel/fake/catalogue-character-profile';
 
@@ -131,6 +128,15 @@ test('Character correction address and native read retain exact Context and Real
   expect(publicReturn?.endsWith(`?realm=${realmA}`)).toBe(true);
 });
 
+test('performer returns distinguish separate credits for the same person and character', () => {
+  for (const statement of [realmA, realmB]) {
+    const performance = { person: characterProfileFixture().work.id, statement };
+    const fragment = characterFragment(characterProfileId, handoff, performance);
+    expect(characterReturn(fragment)).toEqual({ character: characterProfileId, statement: handoff, performance });
+    expect(characterReturn(fragment.slice(0, -1))).toBeUndefined();
+  }
+});
+
 test('Character correction carries one matching public appearance without selecting a Work to edit', () => {
   const work = characterProfileFixture().work.id;
   const list = `/en/subjects/${work}/harbour/characters?realm=${realmA}`;
@@ -148,7 +154,7 @@ test('Character correction carries one matching public appearance without select
     list + characterFragment(realmB, handoff),
     via.replace(realmA, realmB),
     via.replace('/en/', '/de/'),
-    via + '-voice-' + realmB,
+    list + characterFragment(characterProfileId, handoff, { person: realmB, statement: realmA }),
     'https://example.org' + via,
   ]) {
     expect(entry(foreign).searchParams.has('via')).toBe(false);

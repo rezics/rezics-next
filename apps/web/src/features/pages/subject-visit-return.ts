@@ -1136,7 +1136,7 @@ export function characterAppearanceOrigin(value: unknown, character: string, loc
   const position = characterReturn(url.hash);
   if (
     position?.character !== character ||
-    position.voice ||
+    position.performance ||
     subjectDestination.exec(url.pathname)?.[2] !== 'characters' ||
     url.pathname.split('/')[3] === character ||
     (url.searchParams.get('realm') ?? undefined) !== realm

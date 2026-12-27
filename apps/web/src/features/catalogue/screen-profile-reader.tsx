@@ -94,6 +94,7 @@ type ScreenOverviewDestinations = {
   detailsHref?: string | undefined;
   galleryHref?: string | undefined;
   charactersHref?: string | undefined;
+  characterPreview?: ReactNode;
   sourcesHref?: string | undefined;
   afterEpisodes?: ReactNode;
 };
@@ -456,6 +457,7 @@ export function ScreenProfileReader({
   detailsHref,
   galleryHref,
   charactersHref,
+  characterPreview,
   sourcesHref,
   afterEpisodes,
   release,
@@ -806,6 +808,7 @@ export function ScreenProfileReader({
           link={link}
         />
       ) : null}
+      {compact && characterPreview}
       {publicRead && release && visit.state === 'ready' ? (
         <>
           {compact ? (
@@ -966,6 +969,7 @@ export function ScreenProfileOverview({
   detailsHref,
   galleryHref,
   charactersHref,
+  characterPreview,
   sourcesHref,
   afterEpisodes,
   public: publicRead,
@@ -1268,6 +1272,7 @@ export function ScreenProfileOverview({
       detailsHref={detailsHref}
       galleryHref={galleryHref}
       charactersHref={charactersHref}
+      characterPreview={characterPreview}
       sourcesHref={sourcesHref}
       afterEpisodes={afterEpisodes}
       locale={locale}

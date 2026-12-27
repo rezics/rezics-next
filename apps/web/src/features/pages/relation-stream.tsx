@@ -53,8 +53,7 @@ import { CreditList, CreditOrder, orderedCredits } from './credit-directory';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
 import { WorkCharacters } from './work-characters';
-import { VisualNovelCharacters } from './visual-novel-characters/view';
-import { characterProperty, visualNovelCharacterRows, visualNovelType } from './visual-novel-characters/model';
+import { characterProperty } from './character-directory/model';
 
 let nextRelationIncarnation = 0;
 let nextSectionIncarnation = 0;
@@ -129,7 +128,10 @@ function privateReadingObjects(section: Section): object[] {
   const objects: object[] = [section];
   if (!section.ok) return objects;
   objects.push(section.body);
-  if (isRecord(section.body.workReleaseCards)) objects.push(section.body.workReleaseCards);
+  for (const key of ['workReleaseCards', 'characterProfiles', 'characterPerformances']) {
+    const projection = section.body[key];
+    if (isRecord(projection)) objects.push(projection);
+  }
   for (const key of ['links', 'relations']) {
     const rows = section.body[key];
     if (!Array.isArray(rows)) continue;
@@ -419,6 +421,7 @@ function StreamState({
   const [, refreshOwner] = useState(0);
   const { page, progress, pageCursor, addressCursors, addressIndex, returnState, pending, error, completion } = state;
   const end = useRef<HTMLParagraphElement>(null);
+  const characterTitle = useRef<HTMLHeadingElement>(null);
   const active = useRef(false);
   const incarnation = useRelationIncarnation();
   const ownerRef = useRef<StreamOwner | null>(null);
@@ -504,6 +507,14 @@ function StreamState({
   const visiblePending = currentSession && pending;
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
   const visibleCompletion = currentSession ? completion : undefined;
+  const characterPage =
+    view === 'characters' &&
+    visiblePage?.ok &&
+    visiblePage.read.kind === 'relations' &&
+    visiblePage.read.property === characterProperty &&
+    !malformedPage
+      ? visiblePage
+      : undefined;
   const retryWait = useRetryWait(currentSession ? error?.retryAt : undefined);
   const order = useContext(CreditOrder);
   const currentCreditVisit = visiblePage ? creditVisit(value, node, visiblePage, view) : undefined;
@@ -581,16 +592,15 @@ function StreamState({
 
   useLayoutEffect(() => {
     const trigger = visibleCompletion?.trigger;
-    // Only replace focus lost with the activated anchor. A reader may have moved to another stream.
-    if (
-      owner.current(readingGeneration) &&
-      visibleCompletion?.terminal &&
-      trigger &&
-      (trigger.ownerDocument.activeElement === trigger ||
-        trigger.ownerDocument.activeElement === trigger.ownerDocument.body)
-    )
-      end.current?.focus({ preventScroll: true });
-  }, [owner, readingGeneration, visibleCompletion]);
+    // Leave a reader who moved elsewhere alone. A new directory page starts at its heading.
+    if (!trigger || !owner.current(readingGeneration)) return;
+    const doc = trigger.ownerDocument;
+    if (doc.activeElement !== trigger && doc.activeElement !== doc.body) return;
+    if (characterPage) {
+      characterTitle.current?.focus({ preventScroll: true });
+      characterTitle.current?.scrollIntoView?.({ block: 'start' });
+    } else if (visibleCompletion?.terminal) end.current?.focus({ preventScroll: true });
+  }, [owner, readingGeneration, visibleCompletion, characterPage]);
 
   const cursor = !stopped && !malformedPage && visiblePage?.ok ? relationCursor(visiblePage.body) : undefined;
   const items = decodedItems ?? [];
@@ -834,7 +844,7 @@ function StreamState({
   const showContinuation = href && cursor && !retryWait;
   const showRestart =
     base &&
-    ((view === 'credits' && !!pageCursor && !hasPrevious) ||
+    (((view === 'credits' || !!characterPage) && !!pageCursor && !hasPrevious) ||
       stopped ||
       (visibleError && !retryWait) ||
       !section.ok ||
@@ -848,6 +858,8 @@ function StreamState({
   const sectionTitle = software ? m.subject_releases({}, options) : arcs ? m.arc_reader_title({}, options) : title;
   const heading = (
     <StreamHeading
+      ref={characterTitle}
+      tabIndex={characterPage ? -1 : undefined}
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
@@ -857,13 +869,13 @@ function StreamState({
           ? undefined
           : view === 'credits' || arcs
             ? 'text-base font-semibold'
-            : 'text-2xl font-semibold tracking-tight'
+            : cn('text-2xl font-semibold tracking-tight', characterPage && 'scroll-mt-32')
       }
     >
       {sectionTitle}
     </StreamHeading>
   );
-  const previousCreditPage = view === 'credits' && !castWindowReady ? previousHref : undefined;
+  const previousPage = (view === 'credits' && !castWindowReady) || characterPage ? previousHref : undefined;
   return (
     <section
       id={anchor}
@@ -879,7 +891,7 @@ function StreamState({
         view === 'credits' && !directory && 'border-t border-border py-4',
       )}
     >
-      {!directory && heading}
+      {!directory && !characterPage && heading}
       {readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
       ) : castWindowReady && (items.length > 0 || hasPrevious || returnState) ? (
@@ -891,45 +903,23 @@ function StreamState({
           navigation={castNavigation}
           {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
-      ) : view === 'characters' &&
-        value.subjectType === visualNovelType &&
-        visiblePage?.ok &&
-        visiblePage.read.kind === 'relations' &&
-        visiblePage.read.property === characterProperty &&
-        !visibleError ? (
-        <VisualNovelCharacters
-          characters={(level) => visualNovelCharacterRows(items, visiblePage, value, level, returnTo)}
-          locale={value.locale}
-          reader={value.reader}
-          link={value.link}
+      ) : characterPage ? (
+        <WorkCharacters
+          section={characterPage}
+          heading={heading}
+          routeHref={routeHref}
+          node={node}
+          cursor={pageCursor}
+          items={items}
+          value={value}
+          returnTo={returnTo}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
           empty={
             <p role="status">
               {cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}
             </p>
           }
         />
-      ) : view === 'characters' &&
-        visiblePage?.ok &&
-        visiblePage.read.kind === 'relations' &&
-        visiblePage.read.property === characterProperty &&
-        !visibleError ? (
-        <>
-          <WorkCharacters
-            routeHref={routeHref}
-            node={node}
-            cursor={pageCursor}
-            items={items}
-            value={value}
-            label={sectionTitle}
-            returnTo={returnTo}
-            {...(itemVisit ? { itemVisit } : {})}
-          />
-          {!items.length && (
-            <p role="status">
-              {cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}
-            </p>
-          )}
-        </>
       ) : items.length && (view === 'credits' || view === 'works') ? (
         <CreditList
           contributors={!!contributors}
@@ -998,15 +988,19 @@ function StreamState({
       >
         {visiblePending
           ? m.subject_relation_loading({}, options)
-          : visibleCompletion
-            ? stopped
-              ? m.relation_window_completed_stop({ label: title, count: visibleCompletion.count }, options)
-              : visibleCompletion.terminal
-                ? m.relation_window_completed_end({ label: title, count: visibleCompletion.count }, options)
-                : m.relation_window_completed_more({ label: title, count: visibleCompletion.count }, options)
-            : null}
+          : characterPage && visibleCompletion
+            ? visibleCompletion.terminal && !stopped
+              ? m.subject_relation_end({ label: title }, options)
+              : null
+            : visibleCompletion
+              ? stopped
+                ? m.relation_window_completed_stop({ label: title, count: visibleCompletion.count }, options)
+                : visibleCompletion.terminal
+                  ? m.relation_window_completed_end({ label: title, count: visibleCompletion.count }, options)
+                  : m.relation_window_completed_more({ label: title, count: visibleCompletion.count }, options)
+              : null}
       </p>
-      {visibleCompletion?.terminal && (
+      {visibleCompletion?.terminal && (!characterPage || stopped) && (
         <p
           ref={end}
           tabIndex={-1}
@@ -1031,10 +1025,10 @@ function StreamState({
           )}
         </p>
       )}
-      {(showContinuation || showRestart || previousCreditPage) && (
+      {(showContinuation || showRestart || previousPage) && (
         <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
-          {previousCreditPage && (
-            <a href={previousCreditPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
+          {previousPage && (
+            <a href={previousPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
               {m.subject_connections_previous({}, options)}
             </a>
           )}
@@ -1050,7 +1044,7 @@ function StreamState({
             >
               {visibleError
                 ? m.subject_section_retry({}, options)
-                : view === 'credits'
+                : view === 'credits' || !!characterPage
                   ? m.subject_connections_next({}, options)
                   : m.subject_section_more({ label: title }, options)}
             </a>

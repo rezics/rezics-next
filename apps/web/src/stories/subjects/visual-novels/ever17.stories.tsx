@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { WorkTagHierarchy } from '../../../features/catalogue/work-tag-reading/hierarchy';
 import { m } from '../../../paraglide/messages.js';
@@ -54,9 +54,38 @@ export const Ever17Characters: Story = {
       'aria-selected',
       'true',
     );
-    await expect(canvasElement.querySelectorAll('[data-slot=visual-novel-character]')).toHaveLength(
+    await expect(canvasElement.querySelectorAll('[data-slot=character-directory-row]')).toHaveLength(
       ever17CharacterCounts[0],
     );
+  },
+};
+
+export const CharacterSearch: Story = {
+  name: 'Search disclosed characters and traits',
+  tags: ['!dev', 'interaction'],
+  render: () => <Ever17 key="search" initial="characters" />,
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const rows = () => canvasElement.querySelectorAll<HTMLElement>('[data-slot=character-directory-row]');
+    const field = panel.getByRole('searchbox', { name: m.subject_character_find() });
+    await userEvent.click(panel.getByText(m.subject_character_compact()));
+    await userEvent.type(field, 'Brown');
+    await expect(rows()).toHaveLength(4);
+    await expect(within(rows()[0]!).getByText('Brown')).toBeVisible();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Blick Winkel');
+    await expect(rows()).toHaveLength(0);
+    await expect(panel.getByText(m.subject_character_no_match())).toBeVisible();
+    await userEvent.click(panel.getByText(m.settings_spoiler_1_title()));
+    await expect(field).toHaveValue('');
+    await expect(rows()).toHaveLength(ever17CharacterCounts[1]);
+    await userEvent.click(panel.getByText(m.settings_spoiler_2_title()));
+    await expect(rows()).toHaveLength(ever17CharacterCounts[2]);
+    await userEvent.type(field, 'Blick Winkel');
+    await expect(rows()).toHaveLength(1);
+    await userEvent.click(panel.getByText(m.settings_spoiler_0_title()));
+    await expect(rows()).toHaveLength(ever17CharacterCounts[0]);
+    await expect(panel.queryByText('Blick Winkel')).toBeNull();
   },
 };
 

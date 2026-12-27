@@ -1457,6 +1457,7 @@ export function PageData({
   readingView,
   reviewNode,
   reviewsHref,
+  charactersHref,
   software,
   detailsHref,
   detailLead,
@@ -1517,6 +1518,7 @@ export function PageData({
   readingView?: string;
   reviewNode?: string | undefined;
   reviewsHref?: string | undefined;
+  charactersHref?: string | undefined;
   software?: SoftwareOverviewReading | undefined;
   detailLead?: Options['detailLead'];
   detailsHref?: string | undefined;
@@ -1780,6 +1782,7 @@ export function PageData({
     ...(readingView ? { readingView } : {}),
     reviewNode,
     reviewsHref,
+    charactersHref,
     cover: resolved.cover,
     coverVia: resolved.coverVia,
     source: resolved.source,

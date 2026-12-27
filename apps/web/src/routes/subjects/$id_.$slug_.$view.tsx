@@ -638,7 +638,7 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       page={page}
       detailIdentity={detailIdentity}
       detailNavigation={
-        view === 'details'
+        view === 'details' || view === 'characters'
           ? {
               base: subjectHref({ id: frame.id, label: frame.title.text }, locale).href,
               locale,

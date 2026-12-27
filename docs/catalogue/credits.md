@@ -63,6 +63,10 @@ when following a destination and returning. Inverse Works retain their own bound
 
 ## Character appearances and relationships
 
+The [work directory](../../apps/web/src/features/pages/work-readers.md#work-characters) starts from a
+work's appearances. Its adjacent performances come from this work's admitted cast statements. The separate
+Credits directory owns the full credit windows, including credits without a linked character.
+
 The Character page composes adopted work appearances, Character-qualified performances and exact document
 previews. The visit retains at most two assertion windows of twenty rows each and 256 related-reference
 summaries, subject to tighter installed caps. The selected page and its evidence remain current; it does not
