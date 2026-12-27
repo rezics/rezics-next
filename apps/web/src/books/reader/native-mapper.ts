@@ -126,7 +126,7 @@ export function mapHostedBookOccurrence(
   selected: BookSelection | null,
   languagePreference?: BookLanguagePreference,
 ): BookOccurrence {
-  const base = { occurrenceId: row.occurrenceId, parentOccurrenceId: row.parentId };
+  const base = { occurrenceId: row.occurrenceId, parentOccurrenceId: row.parentId, position: row.position };
   if (row.availability === 'unavailable') return { ...base, kind: 'unavailable', title: '' };
   if (row.kind === 'part')
     return {
@@ -401,7 +401,12 @@ export async function readHostedBook(
             }),
           );
           requireCondition(sameRevision(response, frozen));
-          const step = mapHostedBookNavigation(response, publication, selection.occurrenceId, address.languagePreference);
+          const step = mapHostedBookNavigation(
+            response,
+            publication,
+            selection.occurrenceId,
+            address.languagePreference,
+          );
           if (direction === 'previous') order = previousChapterOrder(response);
           return step;
         } catch (error) {
@@ -542,8 +547,16 @@ export async function readHostedBook(
       return value;
     };
     await describe(
-      () => confirm(read(() => api.catalogue(publication.id, selectedQuery)), frozen),
-      () => confirm(read(() => api.catalogue(publication.id, { kind: 'publication' })), now),
+      () =>
+        confirm(
+          read(() => api.catalogue(publication.id, selectedQuery)),
+          frozen,
+        ),
+      () =>
+        confirm(
+          read(() => api.catalogue(publication.id, { kind: 'publication' })),
+          now,
+        ),
     );
     live();
     return result.state === 'ready' && bookPageMatches(request, result.page) ? result : { state: 'unavailable' };

@@ -3,13 +3,14 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
 import { GitBranch } from 'lucide-react';
 import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { languageName } from '../../subject/language';
 import { contentsCopy } from '../../narrata/contents/copy';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext, useSession } from '../../session/query';
 import { bookWorkReturn } from './address';
-import { BookPublicationsList } from './book-publications-list';
+import { BookPublicationsList, PublicationChoices } from './book-publications-list';
 import { withBookCatalogueReturn } from './catalogue-navigation';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
@@ -161,6 +162,7 @@ type Scope = {
   subjectId: string;
   locale: Locale;
   workReturn?: string | undefined;
+  otherThan?: string | undefined;
   discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 };
 type HostedLevel = Scope & {
@@ -170,13 +172,27 @@ type HostedLevel = Scope & {
   depth: number;
 };
 
-function HostedPart({ level, occurrenceId, title }: { level: HostedLevel; occurrenceId: string; title: string }) {
+function HostedPart({
+  level,
+  occurrenceId,
+  title,
+  position,
+}: {
+  position: number;
+  level: HostedLevel;
+  occurrenceId: string;
+  title: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   return (
     <ChapterContentsRow
       occurrenceId={occurrenceId}
       branch={{
         title,
+        ...(level.otherThan && {
+          label: m.literary_edition_chapters_entry({ number: position + 1 }, { locale: level.locale }),
+          showLabel: true,
+        }),
         expanded,
         disabled: level.depth >= depthLimit,
         indent: level.depth < 4,
@@ -200,7 +216,7 @@ function HostedBranch(props: HostedLevel) {
   const options = { locale };
   return (
     <div id={id} tabIndex={-1} className="min-w-0" aria-busy={contents.pending} data-slot="hosted-contents-branch">
-      {parentId === null && contents.hasStoryRoute && (
+      {!props.otherThan && parentId === null && contents.hasStoryRoute && (
         <a
           className={buttonVariants({ variant: 'secondary', className: 'ui-control my-2' })}
           href={withBookCatalogueReturn(hostedSubjectRouteHref(subjectId, catalogue, locale, workReturn), {
@@ -226,7 +242,13 @@ function HostedBranch(props: HostedLevel) {
             }
             if (row.kind === 'part') {
               return (
-                <HostedPart key={row.occurrenceId} level={props} occurrenceId={row.occurrenceId} title={row.title} />
+                <HostedPart
+                  key={row.occurrenceId}
+                  level={props}
+                  position={row.position}
+                  occurrenceId={row.occurrenceId}
+                  title={row.title}
+                />
               );
             }
             return (
@@ -242,7 +264,20 @@ function HostedBranch(props: HostedLevel) {
                     )}
                     className="ui-control-sm flex min-w-0 items-center rounded px-2 py-2 text-sm hover:bg-muted hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                   >
+                    {props.otherThan && (
+                      <span className="me-3 min-w-6 text-end text-muted-foreground tabular-nums">
+                        <span className="sr-only">
+                          {m.literary_edition_chapters_entry({ number: row.position + 1 }, options)}
+                        </span>
+                        <span aria-hidden>{row.position + 1}</span>
+                      </span>
+                    )}
                     <bdi className="min-w-0 wrap-anywhere">{row.title}</bdi>
+                    {props.otherThan && row.selectedLanguage && (
+                      <bdi className="ms-auto ps-3 text-xs text-muted-foreground wrap-anywhere">
+                        {languageName(row.selectedLanguage, locale) ?? row.selectedLanguage}
+                      </bdi>
+                    )}
                   </a>
                 }
               />
@@ -260,7 +295,7 @@ function HostedBranch(props: HostedLevel) {
   );
 }
 
-function ContentsSession({ source, subjectId, locale, workReturn, discovery }: Scope) {
+function ContentsSession({ source, subjectId, locale, workReturn, discovery, otherThan }: Scope) {
   const id = useId();
   const [resume, setResume] = useState(discovery?.visit);
   const from = resume?.publicationCursor ?? null;
@@ -280,7 +315,7 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery }: S
             item.revisionId === preferred.revisionId &&
             item.sourceRevisionId === preferred.sourceRevisionId,
         )
-      : publications.sole
+      : publications.sole && !otherThan
         ? publications.rows[0]
         : publications.rows.find(({ item }) => item === selection);
   const publicationCursor = chosen?.cursor ?? from;
@@ -299,29 +334,40 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery }: S
             {m.book_reader_catalogues_heading({}, options)}
           </Button>
         )}
-        {!publications.sole && publications.rows.length > 0 && (
-          <fieldset className="min-w-0 space-y-2 pb-2">
-            <legend className="text-sm font-medium">{m.book_reader_catalogues_heading({}, options)}</legend>
-            <BookPublicationsList
-              items={publications.rows.map(({ item }) => item)}
-              locale={locale}
-              actionFor={(item) => ({
-                kind: 'select',
-                selected: chosen?.item === item,
-                onClick: () => {
-                  setResume(undefined);
-                  setSelection(chosen?.item === item ? undefined : item);
-                },
-              })}
-            />
-          </fieldset>
+        {otherThan ? (
+          <PublicationChoices
+            items={publications.rows.map(({ item }) => item).filter((item) => item.catalogueId !== otherThan)}
+            locale={locale}
+            selected={selected}
+            choose={setSelection}
+            more={publications.phase !== 'ready' || !!publications.onMore}
+          />
+        ) : (
+          !publications.sole &&
+          publications.rows.length > 0 && (
+            <fieldset className="min-w-0 space-y-2 pb-2">
+              <legend className="text-sm font-medium">{m.book_reader_catalogues_heading({}, options)}</legend>
+              <BookPublicationsList
+                items={publications.rows.map(({ item }) => item)}
+                locale={locale}
+                actionFor={(item) => ({
+                  kind: 'select',
+                  selected: chosen?.item === item,
+                  onClick: () => {
+                    setResume(undefined);
+                    setSelection(chosen?.item === item ? undefined : item);
+                  },
+                })}
+              />
+            </fieldset>
+          )
         )}
-        {publications.empty && (
+        {!otherThan && publications.empty && (
           <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
             {m.book_contents_no_chapters({}, options)}
           </p>
         )}
-        <ContentsControls contents={publications} locale={locale} controls={id} />
+        {(!otherThan || !selected) && <ContentsControls contents={publications} locale={locale} controls={id} />}
       </div>
       {selected?.sourceRevisionId ? (
         <ChapterSearch
@@ -345,6 +391,7 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery }: S
             subjectId={subjectId}
             locale={locale}
             workReturn={workReturn}
+            otherThan={otherThan}
             catalogue={selected}
             catalogueCursor={publicationCursor}
             parentId={null}
@@ -358,7 +405,7 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery }: S
   );
 }
 
-function NativeContents({ subjectId, locale, workReturn, discovery }: Omit<Scope, 'source'>) {
+function NativeContents({ subjectId, locale, workReturn, discovery, otherThan }: Omit<Scope, 'source'>) {
   const browserSession = useSession();
   const anonymous = useContext(AnonymousSessionContext);
   const client = useContext(QueryClientContext);
@@ -410,6 +457,7 @@ function NativeContents({ subjectId, locale, workReturn, discovery }: Omit<Scope
       subjectId={subjectId}
       locale={locale}
       workReturn={workReturn}
+      otherThan={otherThan}
       discovery={discovery}
     />
   );
@@ -422,14 +470,17 @@ export function HostedSubjectContents({
   source,
   workReturn,
   discovery,
+  otherThan,
 }: {
   subjectId: string;
   locale: string;
   source?: HostedSubjectContentsSource;
   workReturn?: string | undefined;
+  otherThan?: string | undefined;
   discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 }) {
   const scope = {
+    otherThan,
     discovery,
     subjectId,
     locale: locale as Locale,
