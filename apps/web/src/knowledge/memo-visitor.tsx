@@ -14,6 +14,7 @@ import { visitorDocument } from './memo-text-file';
 import { CopyDelivery, type ReviewActions } from './memo-visitor-delivery';
 import { MemoComposer } from './memo-composer';
 import { prepareVisitorMemoExport, type VisitorMemoCopy, type VisitorMemoExport } from './memo-visitor-export';
+import { selectionFallbackFocus } from './public-selection';
 import { knowledgeControl } from './workspace';
 
 type Visit = { locale: string; current: () => boolean };
@@ -33,7 +34,7 @@ export function MemoVisitor(props: Visit) {
   }, []);
   if (departed) return null;
   return (
-    <AuthoringDepartureBoundary sessionBound={false}>
+    <AuthoringDepartureBoundary sessionBound={false} fallbackFocus={selectionFallbackFocus}>
       <VisitorDraft {...props} />
     </AuthoringDepartureBoundary>
   );
