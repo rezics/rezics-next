@@ -125,15 +125,23 @@ window for another attempt. Web owns the preview, bytes and import checks. In a 
 cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study-cards-to-another-device),
 retry it, save to a private folder and reopen the file under the same account.
 
-The first user request per launch for a browser-only Cite bibliography, memo template, research
-CSV or [reading report](../web/src/library/passage-notebook/report-view.tsx) gets specific recovery guidance.
-Memo templates are available from the Notes home, Templates and Journal entries. Reading reports
-belong to Library’s Continue page, including the direct Account bookmarks entry. The report notice
-points to **Select full report** in the preview so the reader can keep the draft before leaving.
-Each notice requires the matching product page, exact object URL, name and media type,
-a Chromium user gesture and the visible, focused main frame in the active window.
-The notice contains only fixed instructions. It never opens a browser or transfers data.
-Cancelling Save and unrelated blocked downloads stay silent.
+Four [plain text exports](../../docs/products/applications/desktop.md#save-a-text-file) use fixed names
+and `text/plain` on their own pages.
+
+- [Download labels](../web/src/knowledge/memo-templates.tsx) on Notes, Templates or Journal.
+- [Plain text](../web/src/features/catalogue/cite/workspace.tsx) in Cite, including a direct Subject start.
+- [Reading report](../web/src/library/passage-notebook/report-view.tsx) on Library’s Continue page,
+  including the direct Account bookmarks entry.
+- [Export ratings and reviews](../web/src/ratings/own-votes/review-copy-dialog.tsx) on My ratings,
+  including a filtered or paginated list.
+
+These files also require a Chromium user gesture on the loaded, visible, focused main frame
+of the active Web window. Library rechecks private records before delivery. If the gesture
+expires during that read, users can still select the reviewed text in Web.
+
+Cite BibLaTeX and research CSV stay browser-only. The first request for either per launch
+shows fixed recovery instructions under the same gesture, page and object URL restrictions.
+The notice never opens a browser or transfers data. Cancellation and unrelated blocks stay silent.
 
 ## Restore a window and pin Subjects
 
