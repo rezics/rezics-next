@@ -299,19 +299,17 @@ export function useOwnDraftVisit(
         : (['exposure', 'viewer', 'closed'] as const);
     let exposureWitness: ExposureWitness | undefined;
     let retired = false;
-    let revision = 0;
     const listeners = new Set<() => void>();
     let address: ReturnType<typeof addressLease>;
 
     const publish = () => {
-      revision++;
       for (const listener of [...listeners]) listener();
     };
     const retire = () => {
       if (retired) return;
       retired = true;
       address?.retire();
-      publish();
+      if (listeners.size) observation.publish(publish);
     };
     const inspectExposure = () => {
       if (exposureKey[2] === 'closed') return;
@@ -340,26 +338,30 @@ export function useOwnDraftVisit(
         retire();
       }
     };
-    const parentCurrent = () => {
+    const isActive = () => {
       const desired = latest.current;
       const actualSession = sessionSource.read();
       const browserCurrent = observation.getSnapshot();
-      const isCurrent =
+      return (
+        ready &&
         !retired &&
         desired.client === client &&
         desired.reader === capturedReader &&
         desired.localWritingReader === capturedLocalWritingReader &&
         desired.transport === capturedTransport &&
         desired.locale === capturedLocale &&
-        capturedNavigation.current() &&
+        capturedNavigation.isCurrent() &&
         browserCurrent === capturedObservation &&
         sessionSource.snapshot() === capturedSessionRevision &&
         actualSession?.state === 'signed-in' &&
         actualSession.subject === capturedAccountId &&
         actualSession.csrfToken === capturedCsrfToken &&
         capturedObservation.state === 'signed-in' &&
-        capturedObservation.observation.subject === capturedAccountId;
-      if (!isCurrent) return false;
+        capturedObservation.observation.subject === capturedAccountId
+      );
+    };
+    const parentCurrent = () => {
+      if (!isActive()) return false;
       inspectExposure();
       return !retired;
     };
@@ -371,7 +373,7 @@ export function useOwnDraftVisit(
         capturedObservation.state === 'signed-in' ? capturedObservation.observation.id : 0,
       ]),
       address,
-      () => ready && parentCurrent(),
+      parentCurrent,
     );
     const current = () => {
       const value = !retired && read.current();
@@ -387,9 +389,9 @@ export function useOwnDraftVisit(
       reader: boundReader,
       localWritingReader,
       ...(commands ? { commands } : {}),
-      active: ready && current(),
-      snapshot: () => revision,
-      serverSnapshot: () => 0,
+      // Rendering can observe a departure before the next read. Only guards and events retire leases.
+      snapshot: isActive,
+      serverSnapshot: () => false,
       subscribe(listener: () => void) {
         listeners.add(listener);
         const stopRetirement = observation.subscribeRetirement(retire);
@@ -423,6 +425,6 @@ export function useOwnDraftVisit(
     sourceName,
     addressName,
   ]);
-  useSyncExternalStore(visit.subscribe, visit.snapshot, visit.serverSnapshot);
-  return { ...visit, active: ready && visit.current() };
+  const active = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.serverSnapshot);
+  return { ...visit, active };
 }

@@ -75,6 +75,11 @@ discussion opening, and uses the existing Studio editor,
 revision history and comparison. The inventory is account scoped; it does not imply project membership. Each page
 contains at most 20 rows, keeps its opaque continuation, and retries the exact failed cursor.
 
+The inventory and editor belong to one reader visit. Replacing the session closes both, even for the same
+account. A page restored from browser history starts a fresh visit, rereads the inventory and resumes the
+requested discussion from its saved revision. Focus and unrelated cache updates keep the current edit.
+[Browser return story](../stories/content/studio/studio-entry.stories.tsx)
+
 Studio creates a private discussion with the selected board, nonempty body, title, licence, subjects and media IDs.
 The generated `thread.create` operation receives draft visibility and one stable idempotency key. Acknowledged drafts
 use the current exact-resume reader and the conditional revision writer for later edits. The editor retains one
