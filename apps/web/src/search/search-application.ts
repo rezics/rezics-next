@@ -355,13 +355,10 @@ async function assemblePage(
           };
           return readSearchOutcome(request, sendSearch, signal);
         }
-        if (filteredBookRequest) return readSearchOutcome({ ...filteredBookRequest, ...preview }, sendSearch, signal);
-        const request = {
-          ...body,
-          ...(!hasSearch || !properties.length ? {} : { properties }),
-          ...(!hasSearch ? { limit: 1 } : {}),
-        };
-        return readSearchOutcome({ ...request, ...preview }, sendSearch, signal);
+        // Discovery supplies each hit's current card facts. Sending the page's year hints as an
+        // explicit property list would opt out of holder counts, even for an ordinary title.
+        const request = filteredBookRequest ?? body;
+        return readSearchOutcome({ ...request, ...(!hasSearch ? { limit: 1 } : {}), ...preview }, sendSearch, signal);
       })()
     : Promise.resolve(undefined);
 

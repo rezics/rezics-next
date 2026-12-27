@@ -12,7 +12,9 @@ release for the full asset workflow. The [Shop](../economy/shop.md) requires pri
 
 In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers creative
 assets and their versions. Each result must match using its own information. A version
-may be the only entry that lists a format or licence.
+may be the only entry that lists a format or licence. Match the format as recorded.
+For example, **GLB (glTF) · model/gltf-binary** selects only `model/gltf-binary`.
+Entries recorded as `glTF` or `GLB` have their own choices.
 
 - Open **Model filters**. For a lantern with a budget of 35,000 triangles, enter 35000
   under **At most** and choose **glTF**. **Change search text** lets you add `lantern`
