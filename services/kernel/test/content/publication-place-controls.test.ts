@@ -50,6 +50,27 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     const policyId = await readPublicationPolicy(world.db.pool, { placeId, kind: 'discussion' }, Date.now() + 10_000);
     expect(policyId).toBeDefined();
 
+    const answers = '/v1/publication-places/' + GLOBAL_CONTEXT + '/answer-policy';
+    const enable = { expectedRevision: 0, mode: 'questions' };
+    await world.checked('PUT', answers, enable, 403, readerOptions);
+    await seedGovernanceAuthority(world.db.pool, 0, GLOBAL_CONTEXT, reader.accountId, ['moderation:takedown']);
+    const globalCommand = { ...readerOptions, key: crypto.randomUUID() };
+    await world.checked('PUT', answers, enable, 204, globalCommand);
+    await world.checked('PUT', answers, enable, 204, globalCommand);
+    expect(await world.checked('GET', answers, undefined, 200, readerOptions)).toEqual({
+      placeId: GLOBAL_CONTEXT,
+      mode: 'questions',
+      revision: 1,
+      canManage: true,
+    });
+    expect(await world.checked('GET', base + '/answer-policy', undefined, 200, readerOptions)).toEqual({
+      placeId,
+      mode: 'off',
+      revision: 0,
+      canManage: false,
+    });
+    await world.checked('PUT', base + '/answer-policy', enable, 403, readerOptions);
+
     const setWatching = { watching: true, expectedRevision: 0 };
     const initial = await world.call('GET', watch, undefined, readerOptions);
     expect(initial.response.headers.get('cache-control')).toBe('private, no-store');

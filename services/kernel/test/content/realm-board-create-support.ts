@@ -10,7 +10,7 @@ import { openGrowthDatabase } from '../support/growth.ts';
 import { registerTestClient, testKernel, testRouteKey, type TestKernelOptions } from '../support/test-kernel.ts';
 
 /** One ordinary Auth/Access/Realm world; no semantic projection runner is started. */
-export async function realmBoardWorld(features: { acceptedAnswers?: true } = {}) {
+export async function realmBoardWorld() {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
@@ -22,7 +22,7 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
     }),
   };
-  let kernel = testKernel(runtime);
+  const kernel = testKernel(runtime);
   const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any'])].filter(
     (scope) => scope !== 'media:complete',
   );
@@ -112,7 +112,6 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
       contextId: GLOBAL_CONTEXT,
     })
   ).realm;
-  if (features.acceptedAnswers) kernel = testKernel({ ...runtime, content: { acceptedAnswerPlaceId: realm.realmId } });
   db.pool.options.max = 1;
   return {
     person,

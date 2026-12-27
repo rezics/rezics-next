@@ -99,6 +99,7 @@ export function searchSubjectReplies(
   observe: Observe,
 ) {
   const { kind, sort = 'newest' } = input.selection;
+  if (sort === 'active' && kind === 'all') throw new ProblemError('invalid_request');
   const selection = { subjectId, kind, sort };
   return searchDiscussionSelection(
     deps,

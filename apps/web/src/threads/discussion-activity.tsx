@@ -29,11 +29,13 @@ export function DiscussionActivity({
   thread,
   activity,
   acceptedAnswer,
+  answerInPreview = false,
   placeReturn,
   subjectReturn,
 }: {
   thread: { id: string; title?: string | null };
   activity?: Activity | undefined;
+  answerInPreview?: boolean;
   acceptedAnswer?: { postId: string; revisionId: string } | undefined;
   placeReturn?: string | undefined;
   subjectReturn?: string | undefined;
@@ -50,7 +52,7 @@ export function DiscussionActivity({
   );
   return (
     <>
-      {replyStatus === 'answered' ? (
+      {answerInPreview ? null : replyStatus === 'answered' ? (
         acceptedAnswer ? (
           <a
             className={link}

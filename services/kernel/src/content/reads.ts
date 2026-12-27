@@ -300,6 +300,8 @@ type Row = {
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
+  answer_mode?: string;
+  answer_revision?: number;
   pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
   vote_citation: StoredReviewCitations;
   translations?: AvailablePayload['translations'] | null;
@@ -1340,7 +1342,12 @@ export async function readBoardPageCandidateSnapshot<T>(
   boardId: BoardId,
   context: ReadContext,
   decisions: ReadDecisions,
-  candidatePage: (client: AccessClient, partition: Partition, pinRevision: string) => Promise<T>,
+  candidatePage: (
+    client: AccessClient,
+    partition: Partition,
+    pinRevision: string,
+    answers: { mode: string; revision: number },
+  ) => Promise<T>,
   snapshotClient?: AccessClient,
 ): Promise<Readonly<{ board: BoardView; anchor: Anchored<BoardView>; candidate: T }> | null> {
   const observed = await batchSnapshot(
@@ -1357,7 +1364,12 @@ export async function readBoardPageCandidateSnapshot<T>(
       const realms = row.realm_id ? await batchRealms(client, [row.realm_id]) : [];
       // Candidate identities are inert. Read the range before evaluating the two
       // parent decisions, then discard it when either parent is hidden.
-      const candidate = await candidatePage(client, partition, row.pin_revision);
+      if (row.answer_mode === undefined || row.answer_revision === undefined)
+        throw new ProblemError('dependency_unavailable');
+      const candidate = await candidatePage(client, partition, row.pin_revision, {
+        mode: row.answer_mode,
+        revision: row.answer_revision,
+      });
       const checked = await decideBoardAndRealms(client, decisions, context.actor, [row], realms);
       const realmAllowed = !row.realm_id || checked.realms.get(row.realm_id) === true;
       if (!checked.boards.get(row.id) || !realmAllowed) return null;

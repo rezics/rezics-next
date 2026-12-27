@@ -85,7 +85,7 @@ export async function readRealmDiscussions(
           sort: boardRequestSort(search.sort),
           ...(search.query ? { query: search.query } : {}),
           ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
-          ...(search.questionsOnly || search.questionStatus ? { questionsOnly: 'yes' as const } : {}),
+          ...(search.questionsOnly ? { questionsOnly: search.questionsOnly } : {}),
           ...(search.cursor ? { cursor: search.cursor } : {}),
           limit,
         },
@@ -127,7 +127,7 @@ export async function readRealmDiscussions(
     function rows(entries: readonly NativeDiscussion[]) {
       return entries.flatMap((entry) => {
         const row = project(realmId, entry);
-        if ((search.questionsOnly || search.questionStatus) && row.question !== true)
+        if (search.questionsOnly === 'yes' && row.question !== true)
           throw new TypeError('Expected a disclosed Realm question');
         if (seen.has(row.id)) return [];
         seen.add(row.id);

@@ -38,10 +38,13 @@ const boardInput = v.strictObject({
 const subjectInput = v.strictObject({
   ...selectionSearchInput,
   subjectId: id,
-  selection: v.strictObject({
-    kind: v.picklist(['all', 'discussion', 'question']),
-    sort: v.picklist(['newest', 'oldest', 'active']),
-  }),
+  selection: v.pipe(
+    v.strictObject({
+      kind: v.picklist(['all', 'discussion', 'question']),
+      sort: v.picklist(['newest', 'oldest', 'active']),
+    }),
+    v.check(({ kind, sort }) => kind !== 'all' || sort !== 'active'),
+  ),
 });
 
 function terms(input: Input) {

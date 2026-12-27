@@ -424,6 +424,7 @@ function project(
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {
     threadId: thread.id,
+    ...(thread.kind === 'discussion' && thread.placeId === expected.place ? { discussionOpeningId: post.id } : {}),
     mediaIds,
     images: referencedMedia,
   });

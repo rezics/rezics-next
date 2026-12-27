@@ -8,7 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { QuestionStatus } from './question-status';
@@ -159,8 +159,6 @@ function QuestionFilters({
   locale,
 }: Pick<Props, 'value' | 'questionsEnabled' | 'locale'> & { id: string }) {
   const options = { locale: locale as Locale };
-  const [questionsOnly, setQuestionsOnly] = useState(value.questionsOnly === 'yes');
-  const [status, setStatus] = useState(value.questionStatus ?? '');
   return (
     <>
       <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
@@ -168,11 +166,7 @@ function QuestionFilters({
           id={`${id}-questions`}
           name="questionsOnly"
           value="yes"
-          checked={questionsOnly}
-          onCheckedChange={(checked) => {
-            setQuestionsOnly(checked);
-            if (!checked) setStatus('');
-          }}
+          defaultChecked={value.questionsOnly === 'yes'}
         />
         <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
           {m.board_discussion_questions_only({}, options)}
@@ -184,11 +178,7 @@ function QuestionFilters({
           <ChoiceField
             id={`${id}-status`}
             name="questionStatus"
-            value={status}
-            onValueChange={(next) => {
-              setStatus(next);
-              if (next) setQuestionsOnly(true);
-            }}
+            defaultValue={value.questionStatus ?? ''}
             items={[
               { value: '', label: m.board_discussion_any_status({}, options) },
               { value: 'no-public-replies', label: m.discussion_no_replies({}, options) },
@@ -197,7 +187,7 @@ function QuestionFilters({
             ]}
           />
         </Field>
-      ) : status && value.questionStatus ? (
+      ) : value.questionStatus ? (
         <div className="flex min-h-9 min-w-0 items-center">
           <input type="hidden" name="questionStatus" value={value.questionStatus} />
           <QuestionStatus status={value.questionStatus} />

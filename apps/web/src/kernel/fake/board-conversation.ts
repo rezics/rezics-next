@@ -1,3 +1,4 @@
+import { globalAnswersEnabled } from './answer-policy-state';
 import { savedDiscussionEntries } from './favorite-defaults';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
@@ -713,6 +714,7 @@ export function publicAcceptedAnswer(threadId: string) {
 }
 
 function selectedQuestionReply(value: Thread): AvailablePost | undefined {
+  if (!globalAnswersEnabled()) return;
   const answer = questionSelections.get(value.id)?.answer;
   if (!answer) return;
   return publicQuestionReplies(value).find(
@@ -934,8 +936,11 @@ export const routes: FakeRoute[] = [
     path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/discussion-search`,
     story: ({ request }) =>
       searchExampleDiscussions(request, [conversationDiscussion, ...questionThreads], (thread, selection) => {
+        if (selection.questionStatus && !globalAnswersEnabled()) return;
         if (thread.id === conversationDiscussion.id)
-          return selection.questionsOnly || selection.questionStatus ? undefined : conversationDiscussionReplies;
+          return selection.questionsOnly || (selection.questionStatus && selection.questionStatus !== 'unaccepted')
+            ? undefined
+            : conversationDiscussionReplies;
         const replies = publicQuestionReplies(thread);
         const status = publicAcceptedAnswer(thread.id)
           ? 'answered'

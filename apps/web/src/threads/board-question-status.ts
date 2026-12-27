@@ -2,7 +2,7 @@ import type { PublicationThreadsResponse } from '@rezics/client';
 import { isPublicationScopeId } from './publication-scope';
 
 export type BoardQuestion = NonNullable<PublicationThreadsResponse['questions']>[number];
-export type BoardQuestionStatus = BoardQuestion['status'];
+export type BoardQuestionStatus = Exclude<BoardQuestion['status'], 'incomplete'>;
 export const boardQuestionStatuses = [
   'no-public-replies',
   'unaccepted',
@@ -21,7 +21,8 @@ export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>)
   for (const item of value as unknown[]) {
     if (!item || typeof item !== 'object' || !('threadId' in item) || typeof item.threadId !== 'string') return;
     const threadId = item.threadId;
-    const status = 'status' in item ? boardQuestionStatus(item.status) : undefined;
+    const status =
+      'status' in item ? (item.status === 'incomplete' ? 'incomplete' : boardQuestionStatus(item.status)) : undefined;
     if (!status || !rows.has(threadId) || seen.has(threadId)) return;
     seen.add(threadId);
     const ref = status === 'answered' && 'answer' in item ? item.answer : null;

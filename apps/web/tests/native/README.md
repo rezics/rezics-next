@@ -124,13 +124,14 @@ this receipt separate from cold Back evidence.
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
-boundaries. The native stack enables answer selection for the fixture Realm. On desktop with keyboard and on
-a 390-pixel touch viewport, the browser actors join the same Realm, publish a question and two distinct replies,
-and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
-current Post. Subject Questions follows up to six visible continuations to the Thread and opens the immutable
-accepted revision. The mounted status announces acceptance. Controls have accessible names. The return preserves
-the Realm and cursor and visibly focuses the original question link. The receipt identifies the actor and failed
-operation, trusted input on the question row, status evidence for the exact Thread
+boundaries. The owner enables answers on questions through the fixture Realm's publication policy, without
+creating classification fields. On desktop with keyboard and on a 390-pixel touch viewport, the browser actors
+join the same Realm, publish a question and two distinct replies, and accept the first reply. Its author edits
+the Post after acceptance. The asker's reply notification reaches the current Post. Subject Questions follows
+up to six visible continuations and shows the originally selected excerpt and revision link. The Thread opens
+that same immutable revision. The mounted status announces acceptance. Controls have accessible names. The
+return preserves the Realm and cursor and visibly focuses the original question link. The receipt identifies
+the actor and failed operation, trusted input on the question row, status evidence for the exact Thread
 document, and visibility of the conversation's level-one heading after the exact URL is committed.
 A phone activation failure records the visibility, enabled-state or tap phase, fixed Playwright retry
 reasons, and before/after hit tests for the row midpoint and visible title. The tap uses the normal
@@ -162,9 +163,10 @@ reply in Web, and an independent anonymous reader opens it from Subject Question
 Content moderation command withdraws the exact selected reply under a grant scoped to that Post.
 
 The reader returns through the Thread to the original Subject Questions window and focused row.
-Fresh reads show a withheld Thread row and a neutral old revision. The copied link alone grants no
-return to Questions. The author clears the hidden selection and accepts the other reply
-in Web. The reader confirms the replacement points to the expected exact revision.
+The row no longer shows the withdrawn excerpt or link. Fresh reads show a withheld Thread row and a
+neutral old revision. The copied link alone grants no return to Questions. The author clears the hidden
+selection and accepts the other reply in Web. The reader confirms the replacement points to the
+expected exact revision.
 
 The author receipt separates native clear capability, the signed-in Thread reload and its private
 selection read, the enabled Clear control, and the exact native PUT. After the 204, a separate native

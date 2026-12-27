@@ -181,7 +181,8 @@ Subject and `emptyFieldId` identifies a fully disclosed field. Both remain requi
 a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
 The sort menu offers publication order in either direction and latest visible activity with `sort=active`.
 The Reply status control can select no visible replies, visible replies without a visible answer or an exact
-accepted answer. Choose Questions only separately. A fieldless Realm can still use these controls.
+accepted answer. Choose Questions only separately. A Realm can enable
+[answer selection](realm-management/README.md#accepted-answers) and use these controls without any fields.
 [Content resolves activity and incomplete observations](../../../../services/kernel/src/content/discussions-contract.md#visible-discussion-activity).
 
 A row's latest reply time links to that visitor's current reply. The answered marker opens the selected

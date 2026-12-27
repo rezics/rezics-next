@@ -53,6 +53,7 @@ import {
   ownReviewRoute,
 } from './book-review-fixtures';
 import { storyAccountId } from './identities';
+import { prepareDiscussionControls } from './thread-reading-page';
 import { QUESTION, standardRatingQuestion } from './ratings';
 import { validRatingUnits } from '../../features/pages/subject-ratings';
 import { recordedBookState } from './library-entry-states';
@@ -303,6 +304,16 @@ export const chamberRealm = {
   official: true,
   includeInFeed: true,
 };
+const poetryAnswer = {
+  postId: classicFixtureId(chamber.id, 7013),
+  revisionId: classicFixtureId(chamber.id, 7014),
+  excerpt: 'My edition translates the names. I keep a bookmark with each poet’s everyday name beside their pen name.',
+};
+const poetryActivity = {
+  ...comments,
+  count: { ...comments.count, value: 1 },
+  lastActivityAt: '2026-10-27T10:00:00.000Z',
+};
 const chamberQuestions = [
   {
     suffix: 7001,
@@ -353,7 +364,11 @@ const chamberQuestions = [
     viewerReaction: null,
     ...(thread.card?.state === 'current'
       ? {
-          card: { ...thread.card, comments, currentness: { ...thread.card.currentness, comments: 'current' as const } },
+          card: {
+            ...thread.card,
+            ...(suffix === 7010 ? { acceptedAnswer: poetryAnswer, comments: poetryActivity } : { comments }),
+            currentness: { ...thread.card.currentness, comments: 'current' as const },
+          },
         }
       : {}),
     firstPost: {
@@ -367,6 +382,23 @@ const chamberQuestions = [
     },
   };
 });
+const poetryQuestion = chamberQuestions.find((row) => row.id === classicFixtureId(chamber.id, 7010))!;
+const poetryReply = {
+  ...poetryQuestion.firstPost,
+  id: poetryAnswer.postId,
+  authorId: harbourShowcaseReviewer.id,
+  revisionId: poetryAnswer.revisionId,
+  createdAt: poetryActivity.lastActivityAt,
+  subjectIds: [],
+  body: fromPlainText(poetryAnswer.excerpt, 'blocks'),
+};
+// The exact answer reader and preview keep the earlier reply when its author edits the list entry.
+const revisedPoetryReply = {
+  ...poetryReply,
+  revisionId: classicFixtureId(chamber.id, 7015),
+  revisedAt: '2026-10-28T08:00:00.000Z',
+  body: fromPlainText('I added a third column to the bookmark for the poems each person wrote.', 'blocks'),
+};
 const featuredReview = openingThreads.find((row) => row.id === classicFixtureId(chamber.id, 500))!;
 const replyPageSize = 20;
 const featuredReplies = [
@@ -507,7 +539,17 @@ function classicCommunityVisit(id: string, request: Request) {
         thread: withReplyCount(thread),
         context,
         publishedAt: thread.createdAt,
-        ...(thread.kind === 'discussion' ? { activity: { replyStatus: 'no-replies' } } : {}),
+        ...(thread.kind === 'discussion'
+          ? {
+              activity:
+                thread.id === poetryQuestion.id
+                  ? {
+                      replyStatus: 'answered',
+                      latestReply: { postId: poetryReply.id, at: poetryActivity.lastActivityAt },
+                    }
+                  : { replyStatus: 'no-replies' },
+            }
+          : {}),
       },
     ];
   });
@@ -1067,8 +1109,19 @@ export const routes: FakeRoute[] = [
   })),
   {
     method: 'GET',
+    path: `/v1/threads/${poetryQuestion.id}/reply-lock`,
+    story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
+  },
+  {
+    method: 'GET',
+    path: `/v1/posts/${poetryAnswer.postId}/revisions/${poetryAnswer.revisionId}`,
+    story: () => ({ status: 200, post: poetryReply }),
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match }) => {
+      if (match?.[1] === poetryQuestion.id && match[2] === poetryReply.id) return { status: 200, cursor: null };
       if (match?.[1] !== featuredReview.id) return;
       if (match[2] === featuredReview.firstPost.id) return { status: 200, cursor: null };
       const index = selectedVisit.replies.findIndex((post) => post.id === match[2]);
@@ -1115,11 +1168,18 @@ export const routes: FakeRoute[] = [
       const thread = communityThreads.find((row) => row.id === match?.[1]);
       if (!thread) return;
       const featured = thread.id === featuredReview.id;
-      const replies = featured ? selectedVisit.replies : [];
+      const poetry = thread.id === poetryQuestion.id;
+      const replies = featured ? selectedVisit.replies : poetry ? [revisedPoetryReply] : [];
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
       if (!match?.[2]) return { status: 200, thread };
       const page = workThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
-      page.conversationActivity = featured ? reviewActivity() : comments;
+      page.conversationActivity = featured ? reviewActivity() : poetry ? poetryActivity : comments;
+      if (poetry) {
+        page.acceptedAnswer = poetryAnswer;
+        page.replies.items = [revisedPoetryReply];
+        page.authors.items.push(...bookReviewReaderAuthor(poetryReply.authorId));
+        prepareDiscussionControls(page, request.headers.has('authorization') ? storyAccountId() : undefined);
+      }
       if (featured) {
         const cursor = new URL(request.url).searchParams.get('cursor');
         const start = Number(cursor);

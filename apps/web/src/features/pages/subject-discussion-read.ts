@@ -2,8 +2,6 @@ import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { receiveBoardActivity } from '../../threads/board-question-status';
-import { isPublicationScopeId } from '../../threads/publication-scope';
-import { isRecord } from './shared';
 import {
   COMMUNITY_CURSOR_LIMIT,
   COMMUNITY_PAGE_LIMIT,
@@ -33,7 +31,6 @@ export type DiscussionThread = {
   kind: 'discussion' | 'review' | 'question';
   thread: CommunityThread;
   activity?: ReturnType<typeof receiveBoardActivity>;
-  acceptedAnswer?: { postId: string; revisionId: string };
   place: CommunityDisplayContext['place'];
 };
 export type DiscussionQuotation = {
@@ -130,21 +127,7 @@ export async function readSubjectDiscussion(
         if (projected.thread.nativeCard) projected.thread.nativeCard.comments = null;
         if (projected.thread.card) projected.thread.card.activity = null;
         const activity = row.activity ? receiveBoardActivity(row.activity) : { replyStatus: 'unknown' as const };
-        const answer =
-          activity.replyStatus === 'answered' && projected.thread.nativeCard && 'acceptedAnswer' in row.thread.card
-            ? row.thread.card.acceptedAnswer
-            : undefined;
-        items.push({
-          kind: row.kind,
-          ...projected,
-          activity,
-          ...(isRecord(answer) &&
-          isPublicationScopeId(answer.postId) &&
-          answer.postId !== row.thread.firstPost.id &&
-          isPublicationScopeId(answer.revisionId)
-            ? { acceptedAnswer: { postId: answer.postId, revisionId: answer.revisionId } }
-            : {}),
-        });
+        items.push({ kind: row.kind, ...projected, activity });
       }
       return { state: 'ready', items, next, authoring: subjectFeedCanPublish(entry, id) };
     } catch {

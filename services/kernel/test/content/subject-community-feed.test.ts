@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
+import type { SelectionSearchPage } from '../../src/content/selection-search-schema.ts';
 import type { listSubjectCommunity } from '../../src/content/subject-community-feed.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
@@ -43,10 +45,15 @@ async function project(pool: Pool, postId: string, type = openingEvent) {
   await createBoardEffect(pool).run(envelope);
 }
 
-test('Subject community merges direct and Realm openings once and orders activity for the current reader', async () => {
+test('Subject community merges direct and Realm activity and keeps each reading club’s answers separate', async () => {
   const world = await realmBoardWorld();
   try {
-    const subjectId = await world.subject('wd:Q95074');
+    const subjectId = await world.subject('schema:Book');
+    const { realm: club } = await world.checked('POST', '/v1/realms', {
+      title: 'A second reading group',
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT,
+    });
     const realmId = world.realm.realmId as string;
     const feed = `/v1/subjects/${subjectId}/community`;
     const config = `${feed}-realms/config`;
@@ -58,12 +65,30 @@ test('Subject community merges direct and Realm openings once and orders activit
       200,
     );
 
+    await world.checked('POST', '/v1/grants', {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: world.owner.accountId },
+      actions: ['gate:realm_discussion_classification'],
+      valid: '(,)',
+    });
+    const section = {
+      id: crypto.randomUUID(),
+      name: 'Section',
+      source: 'assignment',
+      required: false,
+      maximum: 1,
+      options: [{ id: crypto.randomUUID(), label: 'Editions', managerOnly: false }],
+    };
+    await world.checked('PUT', `/v1/realms/${realmId}/discussionFields`, { policyRevision: 0, fields: [section] }, 200);
+    const fields = (id: string) =>
+      world.checked('GET', `/v1/realms/${id}/discussionClassifications?fieldsOnly=yes`, undefined, 200);
+    const managed = await fields(realmId);
+    const editions = managed.fields[0].options[0].id as string;
+    expect((await fields(club.realmId)).fields).toEqual([]);
+
     const opening = { visibility: 'published', licence: 'MIT', body: fromPlainText('A published contribution.') };
-    async function replyTo(threadId: string) {
-      const { post } = await world.checked('POST', '/v1/threads/' + threadId + '/posts', {
-        ...opening,
-        body: fromPlainText('A follow-up.'),
-      });
+    async function replyTo(threadId: string, body = fromPlainText('A follow-up.')) {
+      const { post } = await world.checked('POST', '/v1/threads/' + threadId + '/posts', { ...opening, body });
       await project(world.db.pool, post.id, replyEvent);
       return post;
     }
@@ -72,6 +97,7 @@ test('Subject community merges direct and Realm openings once and orders activit
       subjectId,
       title: 'Direct discussion',
       placeId: realmId,
+      classification: { policyRevision: managed.policyRevision, choices: [editions] },
     });
     await project(world.db.pool, discussion.thread.firstPost.id);
     const prior = await replyTo(discussion.thread.id);
@@ -82,10 +108,10 @@ test('Subject community merges direct and Realm openings once and orders activit
       kind: 'review',
       placeId: GLOBAL_CONTEXT,
     });
-    const ask = (title: string) =>
-      world.checked('POST', '/v1/threads', { ...opening, subjectId, title, question: true, placeId: GLOBAL_CONTEXT });
-    const question = await ask('Direct question');
-    const newer = await ask('Newer question');
+    const ask = (title: string, placeId: string) =>
+      world.checked('POST', '/v1/threads', { ...opening, subjectId, title, question: true, placeId });
+    const question = await ask('Direct question', club.realmId);
+    const newer = await ask('Newer question', GLOBAL_CONTEXT);
     const inherited = await world.checked('POST', '/v1/threads', {
       ...opening,
       title: 'General Realm discussion',
@@ -93,8 +119,9 @@ test('Subject community merges direct and Realm openings once and orders activit
     });
     for (const contribution of [review, question, newer, inherited])
       await project(world.db.pool, contribution.thread.firstPost.id);
-    const reply = await replyTo(discussion.thread.id);
-    const clarification = await replyTo(question.thread.id);
+    const excerpt = 'The map is printed on the foldout.';
+    const reply = await replyTo(discussion.thread.id, fromMarkdown('The map >!reveals the ending!<'));
+    const clarification = await replyTo(question.thread.id, fromPlainText(excerpt));
 
     // Both older contributions now have newer replies. The mixed feed still uses first publication.
     const expected = [inherited, newer, question, review, discussion].map((item) => item.thread.id);
@@ -108,7 +135,11 @@ test('Subject community merges direct and Realm openings once and orders activit
       activity: { replyStatus: 'no-replies' },
       context: { subject: { id: subjectId }, place: { id: realmId, kind: 'realm' } },
     });
-    expect(first.entries[1]).toMatchObject({ kind: 'question', thread: { question: true } });
+    expect(first.entries[1]).toMatchObject({
+      kind: 'question',
+      context: { place: { kind: 'global', id: GLOBAL_CONTEXT } },
+      thread: { question: true },
+    });
     expect(first.next).toBeString();
     const cursor = encodeURIComponent(first.next);
     const second = await world.checked('GET', `${feed}?limit=3&sort=newest&cursor=${cursor}`, undefined, 200);
@@ -121,8 +152,6 @@ test('Subject community merges direct and Realm openings once and orders activit
     expect(Date.parse(second.entries[1].activity.latestReply.at)).toBe(Date.parse(reply.createdAt));
     expect(second.next).toBeNull();
     await world.checked('GET', `${feed}?limit=3&kind=question&cursor=${cursor}`, undefined, 400);
-    const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
-    expect(ids(questions.entries)).toEqual([newer.thread.id, question.thread.id]);
     for (const kind of ['', '&kind=all', '&kind=quotation', '&kind=review'])
       await world.checked('GET', `${feed}?sort=active${kind}`, undefined, 400);
 
@@ -154,6 +183,73 @@ test('Subject community merges direct and Realm openings once and orders activit
       activity: { replyStatus: 'unaccepted', latestReply: { postId: clarification.id } },
     });
 
+    // Select the projected replies so the activity and the selected versions refer to the same posts.
+    const accept = async (
+      thread: { id: string; placeId: string },
+      mode: 'questions' | 'discussions',
+      post: { id: string; revisionId: string },
+    ) => {
+      await world.checked(
+        'PUT',
+        `/v1/publication-places/${thread.placeId}/answer-policy`,
+        { expectedRevision: 0, mode },
+        204,
+      );
+      const path = `/v1/threads/${thread.id}`;
+      const answer = { postId: post.id, revisionId: post.revisionId };
+      await world.checked('PUT', path + '/accepted-answer', { expectedSelectionId: null, answer }, 204);
+      return answer;
+    };
+    const selected = await accept(question.thread, 'questions', clarification);
+    await world.checked(
+      'POST',
+      `/v1/posts/${selected.postId}/revisions`,
+      { body: fromPlainText('A different edition has no map.') },
+      200,
+      { headers: { 'if-match': JSON.stringify(selected.revisionId) } },
+    );
+    const concealed = await accept(discussion.thread, 'discussions', reply);
+    const answer = { ...selected, excerpt };
+    const answered = await world.checked('GET', `${feed}?limit=3`, undefined, 200);
+    expect(ids(answered.entries)).toEqual(expected.slice(0, 3));
+    expect(answered.entries[2]).toMatchObject({
+      kind: 'question',
+      context: { place: { id: club.realmId } },
+      thread: { question: true, card: { acceptedAnswer: answer } },
+      activity: { replyStatus: 'answered', latestReply: { postId: clarification.id } },
+    });
+    expect(answered.next).toBeString();
+    const next = encodeURIComponent(answered.next);
+    const tail = await world.checked('GET', `${feed}?limit=3&cursor=${next}`, undefined, 200);
+    expect(ids(tail.entries)).toEqual(expected.slice(3));
+    expect(tail.entries[1].thread.card.acceptedAnswer).toEqual({ ...concealed, excerpt: null });
+    expect(tail.entries[1].activity).toEqual({ ...second.entries[1].activity, replyStatus: 'answered' });
+    const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
+    expect(ids(questions.entries)).toEqual([newer.thread.id, question.thread.id]);
+    expect(questions.entries[1].thread.card.acceptedAnswer).toEqual(answer);
+    const scopedCard = async (place: string, threadId: string) => {
+      const path = `/v1/subjects/${subjectId}/threads?place=${place}&kind=discussion`;
+      const { threads } = await world.checked('GET', path, undefined, 200);
+      expect(threads.map(({ id }: { id: string }) => id)).toEqual([threadId]);
+      return threads[0].card;
+    };
+    expect((await scopedCard(club.realmId, question.thread.id)).acceptedAnswer).toEqual(answer);
+    const fieldless = `/v1/realms/${club.realmId}/discussionClassifications?answerStatus=accepted`;
+    expect((await world.checked('GET', fieldless, undefined, 200)).discussions).toEqual([
+      expect.objectContaining({ id: question.thread.id, hasAcceptedAnswer: true, acceptedAnswer: selected }),
+    ]);
+
+    const selection = `/v1/threads/${question.thread.id}/accepted-answer`;
+    const current = await world.checked('GET', selection, undefined, 200);
+    expect(current).toMatchObject({ selectionId: expect.any(String), answer: selected, canChange: true });
+    await world.checked('PUT', selection, { expectedSelectionId: current.selectionId, answer: null }, 204);
+    expect((await world.checked('GET', selection, undefined, 200)).answer).toBeNull();
+    expect(await scopedCard(club.realmId, question.thread.id)).not.toHaveProperty('acceptedAnswer');
+    const filtered = `/v1/realms/${realmId}/discussionClassifications?filters=${editions}&answerStatus=accepted`;
+    expect((await world.checked('GET', filtered, undefined, 200)).discussions).toEqual([
+      expect.objectContaining({ id: discussion.thread.id, hasAcceptedAnswer: true, acceptedAnswer: concealed }),
+    ]);
+
     // With only the older reply still readable, this candidate has to wait behind the Realm opening.
     const reader = await world.person();
     await seedResourceDenial(world.db.admin, routeOf(reply.id)!, reply.id, reader.accountId, ['post:read']);
@@ -172,29 +268,35 @@ test('Subject community merges direct and Realm openings once and orders activit
 
     // A discussion supplied by the community can match without an opening link. Questions still need one.
     const phrase = 'missing chapter in this printing';
-    const { post } = await world.checked('POST', `/v1/threads/${inherited.thread.id}/posts`, {
-      licence: 'MIT',
-      body: fromPlainText(phrase),
-    });
-    const search = (kind: 'all' | 'question') =>
-      world.checked('POST', `${feed}-search`, { selection: { kind }, phrase }, 200);
+    const post = await replyTo(inherited.thread.id, fromPlainText(phrase));
+    async function searchReplies(path: string, selection: { kind: 'all' | 'question' } | { query: string }) {
+      const matches: SelectionSearchPage['matches'] = [];
+      const cursors = new Set<string>();
+      let cursor: string | undefined;
+      for (;;) {
+        const input = { selection, phrase, ...(cursor ? { cursor } : {}) };
+        const page = await world.checked('POST', path, input, 200);
+        expect(page.coverage).toBe('current');
+        matches.push(...page.matches);
+        if (!page.nextCursor) return matches;
+        expect(cursors.has(page.nextCursor)).toBe(false);
+        cursors.add(page.nextCursor);
+        expect(cursors.size).toBeLessThan(2 * expected.length);
+        cursor = page.nextCursor;
+      }
+    }
+    const search = (kind: 'all' | 'question') => searchReplies(`${feed}-search`, { kind });
+    const board = (query: string) => searchReplies(`/v1/publication-places/${realmId}/discussion-search`, { query });
     const expectedReply = {
       threadId: inherited.thread.id,
       postId: post.id,
       revisionId: post.revisionId,
       kind: 'reply',
     };
-    expect((await search('all')).matches).toMatchObject([expectedReply]);
-    expect((await search('question')).matches).toEqual([]);
-    const board = (query: string) =>
-      world.checked(
-        'POST',
-        `/v1/publication-places/${realmId}/discussion-search`,
-        { selection: { query }, phrase },
-        200,
-      );
-    expect((await board('General Realm')).matches).toMatchObject([expectedReply]);
-    expect((await board('Direct')).matches).toEqual([]);
+    expect(await search('all')).toMatchObject([expectedReply]);
+    expect(await search('question')).toEqual([]);
+    expect(await board('General Realm')).toMatchObject([expectedReply]);
+    expect(await board('Direct')).toEqual([]);
 
     await world.checked('PUT', config, { revision, sourceRealmIds: [], officialRealmId: realmId }, 200);
     await world.checked('GET', `${feed}?limit=3&cursor=${cursor}`, undefined, 400);
@@ -202,8 +304,14 @@ test('Subject community merges direct and Realm openings once and orders activit
     const direct = await world.checked('GET', feed, undefined, 200);
     expect(ids(direct.entries)).toEqual(expected.slice(1));
     expect(ids((await walk(active)).entries)).toEqual([discussion.thread.id]);
-    expect((await search('all')).matches).toEqual([]);
-    expect((await board('General Realm')).matches).toMatchObject([expectedReply]);
+    expect(await search('all')).toEqual([]);
+    expect(await board('General Realm')).toMatchObject([expectedReply]);
+    expect(direct.entries[1].thread.id).toBe(question.thread.id);
+    expect(direct.entries[1].thread.card).not.toHaveProperty('acceptedAnswer');
+    expect(direct.entries[3].thread.card.acceptedAnswer).toEqual({ ...concealed, excerpt: null });
+
+    await world.checked('DELETE', `/v1/posts/${concealed.postId}`, undefined, 204);
+    expect(await scopedCard(realmId, discussion.thread.id)).not.toHaveProperty('acceptedAnswer');
   } finally {
     await world.close();
   }

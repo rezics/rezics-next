@@ -1,4 +1,8 @@
 import { projectPublicConversationActivity } from './community-projection/index.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { readAcceptedAnswerPreview } from './accepted-answer.ts';
+import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
+import answerCandidates from './subject-answer-candidates.sql';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { ConversationActivitySelection } from './conversation-activity.ts';
@@ -15,7 +19,12 @@ import {
   type SelectedReadingCardBatchResult,
   type SelectedReadingCardReference,
 } from './reading-page.ts';
-import type { ReactionCountFreshness, ThreadView, ViewerReactionKind } from './reads.ts';
+import {
+  ContentNotFoundError,
+  type ReactionCountFreshness,
+  type ThreadView,
+  type ViewerReactionKind,
+} from './reads.ts';
 import {
   staleSubjectThreadActivity,
   type SubjectThreadConversationActivity,
@@ -63,6 +72,7 @@ export type SubjectThreadCard = Readonly<{
     | Readonly<{ state: 'unavailable'; retryable: true }>
     | Readonly<{ state: 'withheld' }>;
   parentContext?: FeedParentContext;
+  acceptedAnswer?: Readonly<{ postId: string; revisionId: string; excerpt: string | null }>;
   currentness: Readonly<{
     source: 'current';
     place: 'current';
@@ -218,6 +228,38 @@ function equalNativeThread(selected: ThreadView, current: ThreadView | null): bo
   return JSON.stringify(selected) === JSON.stringify(current);
 }
 
+/** Probe only retained cards together. Release the checkout before preparing exact reply disclosure. */
+async function readAnswers(
+  dependencies: SubjectThreadCardDependencies,
+  discussions: readonly ThreadView[],
+  context: ReadContext,
+) {
+  const answers = new Map<string, NonNullable<Awaited<ReturnType<typeof readAcceptedAnswerPreview>>>>();
+  if (!discussions.length) return answers;
+  const candidates = await withSubjectDiscussionReadSnapshot(dependencies.pool, context.deadline, (client) =>
+    nativeSourceQuery(client, answerCandidates, {
+      ids: discussions.map((thread) => thread.id),
+      routes: discussions.map((thread) => thread.route),
+    }),
+  );
+  const selected = new Set(candidates.map((row) => row.thread_id));
+  for (const thread of discussions) {
+    if (!selected.has(thread.id)) continue;
+    const answer = await readAcceptedAnswerPreview(dependencies, thread, context.actor, context.deadline).catch(
+      (error: unknown) => {
+        if (
+          error instanceof ContentNotFoundError ||
+          (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden'))
+        )
+          return null;
+        throw error;
+      },
+    );
+    if (answer) answers.set(thread.id, answer);
+  }
+  return answers;
+}
+
 /** Adds bounded card fields around Subject's selected native threads and retains every final source check. */
 export async function projectSubjectThreadCards(
   dependencies: SubjectThreadCardDependencies,
@@ -288,6 +330,13 @@ export async function projectSubjectThreadCards(
   }
 
   const images = await readMedia(dependencies, context, mediaPosts);
+  const answers = await readAnswers(
+    dependencies,
+    ready.flatMap(({ thread, selected }) =>
+      selected.state === 'current' && thread.kind === 'discussion' ? [thread] : [],
+    ),
+    context,
+  );
   await finalDisclosure();
   const finalActivity = await activitySnapshot.confirm(context.deadline);
   if (staleSubjectThreadActivity(finalActivity)) throw new ProblemError('dependency_unavailable');
@@ -333,7 +382,9 @@ export async function projectSubjectThreadCards(
       authorView.thread.state !== 'unavailable' &&
       authorView.openingPost.state !== 'unavailable';
     const watchView = watch(cardResult, item.thread.id, item.selected.state);
+    const answer = answers.get(item.thread.id);
     const card: SubjectThreadCard = {
+      ...(answer ? { acceptedAnswer: answer.value } : {}),
       state: item.selected.state,
       authors: authorView,
       presentation,
@@ -395,6 +446,7 @@ export async function projectSubjectThreadCards(
 
   const anchors: AnchoredPosition[] = [
     ...cardResult.anchors,
+    ...Array.from(answers.values(), (answer) => answer.anchor),
     ...contentResult.anchors,
     ...initialActivity.flatMap((item) => (item.status === 'current' ? [item.witness.source] : [])),
     ...finalActivity.flatMap((item) => (item.status === 'current' ? [item.witness.source] : [])),

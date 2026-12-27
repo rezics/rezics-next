@@ -69,7 +69,17 @@ test('mixed Subject community deduplicates cards, carries independent continuati
         resultRow('discussion', direct),
         resultRow('discussion', direct),
         resultRow('review', review),
-        resultRow('question', question),
+        resultRow('question', {
+          ...question,
+          card: {
+            ...question.card,
+            acceptedAnswer: {
+              postId: question.firstPost.id,
+              revisionId: question.firstPost.revisionId,
+              excerpt: 'An opening cannot answer itself.',
+            },
+          },
+        }),
         { kind: 'quotation', id: quoteId, publishedAt: publicationDate, label: 'The fox speaks' },
       ],
       entry,
@@ -106,6 +116,11 @@ test('mixed Subject community deduplicates cards, carries independent continuati
   );
   expect(html).toMatch(/<h1[^>]*>Discussion<\/h1>/);
   expect(html).not.toContain(`href="${visitHref.replaceAll('&', '&amp;')}"`);
+  const answer = direct.card.acceptedAnswer!;
+  expect(html).toContain(`href="/en/posts/${answer.postId}/revisions/${answer.revisionId}"`);
+  expect(html).toContain(answer.excerpt!);
+  expect(html).not.toContain('An opening cannot answer itself.');
+  expect(requests.some((url) => /\/(?:posts|threads)\//.test(url.pathname))).toBe(false);
   expect(html).toContain('href="#subject-community-realms"');
   expect(html.indexOf('data-feed-kind="discussion"')).toBeLessThan(html.indexOf('id="subject-community-realms"'));
   expect(html).toContain(`href="${address}/questions"`);

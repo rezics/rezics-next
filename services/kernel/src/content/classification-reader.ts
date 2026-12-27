@@ -281,7 +281,7 @@ async function readClassificationWindow(
   const filter = selection(fields, query, labels.eligible, directory);
   const active = query.sort === 'active';
   if (query.answerStatus && query.replyStatus) invalid();
-  const supportsAnswerStatus = !fieldsOnly && !query.threadId && deps.acceptedAnswerPlaceId === realmId;
+  const supportsAnswerStatus = !fieldsOnly && !query.threadId && initial.value.answerMode !== 'off';
   if (query.answerStatus && !supportsAnswerStatus) invalid();
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
@@ -302,6 +302,7 @@ async function readClassificationWindow(
       subjectId: query.subjectId ?? null,
       questionsOnly: query.questionsOnly ?? null,
       answerStatus: query.answerStatus ?? null,
+      answerRevision: initial.value.answerRevision,
       replyStatus: query.replyStatus ?? null,
       sort: query.sort ?? 'newest',
     },
@@ -346,7 +347,7 @@ async function readClassificationWindow(
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
-    query.subjectId && !active
+    query.subjectId && !active && !fieldsOnly
       ? { route: realm.route, realm_id: realmId, board_id: boardId, subject_id: query.subjectId, ...through }
       : null;
   const linkedState = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline, previousLink) : null;
@@ -418,12 +419,7 @@ async function readClassificationWindow(
     // The native selection bit never establishes that this reader can see the selected revision.
     const answer =
       supportsAnswerStatus && (query.answerStatus || assignment.has_selection)
-        ? await readManagedAnswerStatus(
-            deps,
-            boardId,
-            { ...observed, protectedRealm: initial.value.visibility === 'protected' },
-            context,
-          )
+        ? await readManagedAnswerStatus(deps, boardId, observed, context, initial.value.answerMode)
         : undefined;
     if (query.answerStatus && answer !== query.answerStatus) continue;
     const evidence = replies.get(id) ?? {};
@@ -529,6 +525,7 @@ async function readClassificationWindow(
     end.value.boardId !== boardId ||
     end.value.visibility !== initial.value.visibility ||
     end.value.revision !== revision ||
+    end.value.answerRevision !== initial.value.answerRevision ||
     end.value.continuation !== initial.value.continuation ||
     (end.value.generation !== initial.value.generation && !extended) ||
     end.value.ready !== initial.value.ready ||

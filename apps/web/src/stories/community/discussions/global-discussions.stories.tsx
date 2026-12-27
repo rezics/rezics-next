@@ -1,3 +1,4 @@
+import { answerPolicyFixture, globalAnswerModerator, globalAnswersEnabled } from '../../../kernel/fake/answer-policy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -59,6 +60,7 @@ function directory(scenario: Scenario) {
     if (scenario === 'withdrawn') concealQuestionAnswerOnExactRead();
     const previous = globalThis.fetch;
     let failed = false;
+    let memberReplyVisible = true;
     const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const { origin, pathname, searchParams } = new URL(request.url);
@@ -73,8 +75,12 @@ function directory(scenario: Scenario) {
       if (pathname !== `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) return previous(input, init);
       const rank = searchParams.get('sort') === 'hot';
       const active = searchParams.get('sort') === 'recent';
-      const visibleReply = scenario !== 'activity' || request.headers.has('authorization');
-      if (!visibleReply) seedAcceptedQuestionAnswer(1, { concealed: true });
+      if (scenario === 'activity' && memberReplyVisible !== request.headers.has('authorization')) {
+        memberReplyVisible = request.headers.has('authorization');
+        resetQuestionExamples();
+        seedAcceptedQuestionAnswer(1, { concealed: !memberReplyVisible });
+      }
+      const visibleReply = scenario === 'withdrawn' ? !!publicAcceptedAnswer(questionThread.id) : memberReplyVisible;
       const next = rank ? hotCursor : active ? activeCursor : newCursor;
       const cursor = searchParams.get('cursor');
       const last = next + 'last';
@@ -93,9 +99,10 @@ function directory(scenario: Scenario) {
       const status = searchParams.get('questionStatus');
       const query = searchParams.get('query')?.toLowerCase() ?? '';
       const questionsOnly = searchParams.get('questionsOnly') === 'yes';
-      if (status && !questionsOnly) return Response.json({ code: 'invalid_request' }, { status: 400 });
+      const answersEnabled = globalAnswersEnabled();
+      if (status && !answersEnabled) return Response.json({ code: 'invalid_request' }, { status: 400 });
       const selected = (id: string) =>
-        id === questionThread.id && !visibleReply ? undefined : publicAcceptedAnswer(id);
+        !answersEnabled || (id === questionThread.id && !visibleReply) ? undefined : publicAcceptedAnswer(id);
       const matches = (row: typeof questionThread) =>
         ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
       const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
@@ -106,9 +113,7 @@ function directory(scenario: Scenario) {
           : status === 'no-public-replies'
             ? [unansweredQuestionThread]
             : status
-              ? visibleReply
-                ? []
-                : [questionThread]
+              ? [otherAuthorsQuestionThread, questionThread].filter((row) => !selected(row.id))
               : ordinary;
       const found =
         scenario === 'empty'
@@ -125,7 +130,7 @@ function directory(scenario: Scenario) {
       const threads = blank ? [] : found.slice(start, end);
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: questionsOnly || blank || cursor ? [] : [conversationDiscussion].filter(matches),
+        pinnedThreads: questionsOnly || status || blank || cursor ? [] : [conversationDiscussion].filter(matches),
         threads: threads.map((row) => {
           if (row.id === unansweredQuestionThread.id) return { ...row, activity: { replyStatus: 'no-replies' } };
           if (row.id !== questionThread.id) return row;
@@ -138,14 +143,16 @@ function directory(scenario: Scenario) {
             },
           };
         }),
-        questions: threads.flatMap(({ id }) => {
-          if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
-          const answer = selected(id);
-          if (answer) return [{ threadId: id, status: 'answered', answer }];
-          if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
-            return [{ threadId: id, status: 'unaccepted' }];
-          return [];
-        }),
+        questions: !globalAnswersEnabled()
+          ? undefined
+          : threads.flatMap(({ id }) => {
+              if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
+              const answer = selected(id);
+              if (answer) return [{ threadId: id, status: 'answered', answer }];
+              if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
+                return [{ threadId: id, status: 'unaccepted' }];
+              return [];
+            }),
         next: found.length > end ? (cursor ? last : next) : null,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
@@ -183,13 +190,34 @@ export const NewDiscussions: Story = {
     await expect(within(pins).getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
     await expect(canvas.getByRole('link', { name: conversationLong.title! })).toBeVisible();
     const rows = within(canvas.getByRole('list', { name: m.board_directory_discussion() }));
-    await expect(rows.getByText(m.board_question_answered())).toBeVisible();
+    const answer = rows.getByText(m.board_question_answered()).closest('a');
+    await expect(answer).toBeVisible();
+    await expect(answer).toHaveAttribute(
+      'href',
+      exactRevisionHref(publicAcceptedAnswer(otherAuthorsQuestionThread.id)!, getLocale()),
+    );
     await expect(rows.getByText(m.discussion_no_replies())).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira`,
     );
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+export const GlobalAnswers: Story = {
+  name: 'Global moderator sets the answer policy',
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    accountId: globalAnswerModerator,
+    prepareFixture() {
+      const release = directory('normal')();
+      const reset = answerPolicyFixture();
+      return () => {
+        reset();
+        release();
+      };
+    },
   },
 };
 export const HotDiscussions: Story = {
@@ -298,9 +326,10 @@ export const AnsweredQuestions: Story = {
     const check = canvas.getByRole('checkbox', { name: m.board_discussion_questions_only() });
     await expect(check).toBeChecked();
     await userEvent.click(check);
-    await expect(status).toHaveTextContent(m.board_discussion_any_status());
+    await expect(status).toHaveTextContent(m.board_question_answered());
+    await chooseSelectOptionByName(status, m.board_discussion_any_status());
     await chooseSelectOptionByName(status, m.board_question_answered());
-    await expect(check).toBeChecked();
+    await expect(check).not.toBeChecked();
     await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await userEvent.click(filter);
   },
@@ -310,7 +339,7 @@ const replyPhrase = 'restores the pause';
 
 function matchedAnswer() {
   const reply = questionReplies[1]!;
-  const place = discussionWindowHref(getLocale(), { sort: 'hot', questionStatus: 'answered' });
+  const place = discussionWindowHref(getLocale(), { sort: 'hot', questionStatus: 'answered', questionsOnly: 'yes' });
   return {
     context: threadLocation(getLocale(), questionThread, undefined, reply.id, undefined, place),
     version: exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),

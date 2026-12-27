@@ -104,14 +104,15 @@ unconfirmed changes in the picker. Refresh reads the owner record before another
 ### Read a question and its status
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
-A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the accepted answer and filter. Select **Questions only** to restrict results and pins
-to explicit questions at any place. Choosing a question status also selects Questions only. Clearing
-Questions only clears that status. Both conditions go to Content before paging.
+A question can belong to a place without answer selection. An enabled place's status
+observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
+to explicit questions at any place, with or without text or an answer status. The native reader applies
+this before paging. Selecting an answer status alone retains all qualifying discussions.
 
-Mixed results distinguish no visible replies, replies without an accepted answer and an accepted answer.
-An unresolved reply window stays unknown. When Content supplies a readable exact answer revision, link to it separately.
-Keep the title link to the discussion. The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
+Mixed and answered results link to the selected revision when it remains visible to this reader.
+An unfinished reply scan displays an incomplete status. Follow the filtered queue's continuation
+even across empty pages. Both presence and absence queues keep pins in ordinary order. Keep the title link to the discussion.
+The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
 If access changes before arrival, the exact reader can withhold that version without exposing a replacement.
 
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title

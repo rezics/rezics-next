@@ -56,7 +56,7 @@ export function discussionWindowHref(locale: string, search: DiscussionSearch): 
   if (search.sort) params.set('sort', search.sort);
   if (search.query) params.set('query', search.query);
   if (search.questionStatus) params.set('questionStatus', search.questionStatus);
-  if (search.questionsOnly === 'yes' || search.questionStatus) params.set('questionsOnly', 'yes');
+  if (search.questionsOnly === 'yes') params.set('questionsOnly', 'yes');
   if (search.cursor) params.set('cursor', search.cursor);
   return `/${locale}/discussions${params.size ? `?${params}` : ''}`;
 }

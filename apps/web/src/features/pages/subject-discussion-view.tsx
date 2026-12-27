@@ -439,7 +439,7 @@ function DiscussionRow({
           {source}
           <DiscussionActivity
             activity={item.activity}
-            acceptedAnswer={item.acceptedAnswer}
+            answerInPreview={!!thread.nativeCard?.acceptedAnswer}
             thread={thread}
             subjectReturn={replyReturn}
           />
@@ -715,7 +715,7 @@ export function SubjectDiscussionView({
             const link =
               event.target instanceof Element
                 ? event.target.closest<HTMLAnchorElement>(
-                    'a[data-slot="community-activity"][href], a[data-history-return-key][href]',
+                    'a[data-slot="community-activity"][href], a[data-slot="subject-accepted-answer"][href], a[data-history-return-key][href]',
                   )
                 : null;
             if (router && link)

@@ -20,7 +20,7 @@ export function discussionFilters(input: Record<string, unknown>): DiscussionFil
   const questionStatus = boardQuestionStatus(input.questionStatus);
   return {
     ...(query ? { query } : {}),
-    ...(input.questionsOnly === 'yes' || questionStatus ? { questionsOnly: 'yes' as const } : {}),
+    ...(input.questionsOnly === 'yes' ? { questionsOnly: 'yes' as const } : {}),
     ...(questionStatus ? { questionStatus } : {}),
   };
 }

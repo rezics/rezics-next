@@ -1273,7 +1273,7 @@ const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('
 const boardQuestion = t.Object(
   {
     threadId: ContentIdSchema,
-    status: boardQuestionStatus,
+    status: t.Union([boardQuestionStatus, t.Literal('incomplete')]),
     answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
   },
   closed,
@@ -1595,6 +1595,16 @@ function subjectThreadCardImage() {
     ),
   );
 }
+
+export const AcceptedAnswerPreviewSchema = t.Object(
+  {
+    postId: t.String({ format: 'uuid' }),
+    revisionId: t.String({ format: 'uuid' }),
+    excerpt: t.Union([t.String({ maxLength: 320 }), t.Null()]),
+  },
+  closed,
+);
+
 export function SubjectThreadCardSchema() {
   return memoizedValue(SubjectThreadCardSchema, () =>
     t.Unsafe<SubjectThreadCard>(
@@ -1667,6 +1677,7 @@ export function SubjectThreadCardSchema() {
             t.Object({ state: t.Literal('withheld') }, closed),
           ]),
           parentContext: t.Optional(FeedParentContextSchema),
+          acceptedAnswer: t.Optional(AcceptedAnswerPreviewSchema),
           currentness: t.Object(
             {
               source: t.Literal('current'),

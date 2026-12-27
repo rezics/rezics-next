@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import replyKeys from '../../src/content/answer-reply-keys.sql';
+import activityWindow from '../../src/content/discussion-reply-window.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { capture } from '../support/growth.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 
 test('managed filters distinguish visible replies from an exact accepted revision and the question flag', async () => {
-  const w = await realmBoardWorld({ acceptedAnswers: true });
+  const w = await realmBoardWorld();
   try {
     const grant = {
       resource: PLATFORM_RESOURCE,
@@ -17,6 +20,15 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     };
     await w.checked('POST', '/v1/grants', grant);
     const realmId = w.realm.realmId as string;
+    await w.checked(
+      'PUT',
+      '/v1/publication-places/' + realmId + '/answer-policy',
+      {
+        expectedRevision: 0,
+        mode: 'discussions',
+      },
+      204,
+    );
     const base = (id: string) => '/v1/realms/' + id;
     const list = (id: string, query = '', status = 200, bearer = w.owner.bearer) =>
       w.checked('GET', base(id) + '/discussionClassifications?' + query, undefined, status, { bearer });
@@ -83,7 +95,11 @@ test('managed filters distinguish visible replies from an exact accepted revisio
       licence: 'MIT',
       visibility: 'published',
     });
-    expect((await ids(both + '&' + open)).sort()).toEqual([ordinary.id, question.id].sort());
+    const measured = await capture(w.db, () => ids(both + '&' + open));
+    expect(measured.value.sort()).toEqual([ordinary.id, question.id].sort());
+    // Activity reads a bounded reply window. The answer predicate must not start a second reply scan.
+    expect(measured.capture.statements).toContain(activityWindow.sql);
+    expect(measured.capture.statements).not.toContain(replyKeys.sql);
     expect(await ids(both + '&replyStatus=no-replies')).toEqual([question.id]);
     expect(await ids(both + '&replyStatus=unaccepted&questionsOnly=yes')).toEqual([]);
     const replied = await list(realmId, both + '&replyStatus=unaccepted');
@@ -123,8 +139,8 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([answered]);
     expect((await list(realmId, both)).discussions).toContainEqual(answered);
     await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
-    const shared = (bearer: string) =>
-      w.checked('GET', base(realmId) + '/publicDiscussionClassifications?filters=' + general, undefined, 200, {
+    const shared = (bearer: string, status = 200) =>
+      w.checked('GET', base(realmId) + '/publicDiscussionClassifications?filters=' + general, undefined, status, {
         bearer,
       });
     expect((await shared(w.owner.bearer)).discussions).toEqual([answered]);
@@ -136,6 +152,7 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     const changeVisibility = (visibility: string, head: string) =>
       w.checked('PATCH', base(realmId), { visibility }, 200, { headers: { 'if-match': JSON.stringify(head) } });
     const hidden = await changeVisibility('protected', w.realm.headRevisionId);
+    await shared(w.owner.bearer, 404);
     expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([answered]);
     expect(await ids(both + '&' + open)).toEqual([question.id]);
     await changeVisibility('public', hidden.realm.headRevisionId);
@@ -159,7 +176,10 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     expect(await ids('filters=' + general + '&' + open, reader.bearer)).toEqual([ordinary.id]);
     expect(await ids(accepted)).toEqual([ordinary.id]);
 
-    // In the other direction, an explicit grant cannot make a publicly restricted revision count.
+    // Use a reader without the earlier denial to isolate the effect of restricting the selected revision.
+    const visitor = await w.person();
+    await w.checked('POST', '/v1/grants', { ...grant, subject: { kind: 'account', id: visitor.accountId } });
+    expect((await shared(visitor.bearer)).discussions).toEqual([answered]);
     await w.checked('POST', '/v1/grants', {
       ...grant,
       resource: { route: routeOf(post.id), id: post.id },
@@ -176,12 +196,28 @@ test('managed filters distinguish visible replies from an exact accepted revisio
       200,
     );
     await w.checked('GET', '/v1/posts/' + post.id + '/revisions/' + post.revisionId, undefined, 200);
-    expect(await ids(accepted)).toEqual([]);
-    const withdrawn = (await shared(w.owner.bearer)).discussions[0];
+    expect(await ids(accepted)).toEqual([ordinary.id]);
+    expect((await shared(w.owner.bearer)).discussions).toEqual([answered]);
+    await w.checked('GET', '/v1/posts/' + post.id + '/revisions/' + post.revisionId, undefined, 404, {
+      bearer: visitor.bearer,
+    });
+    expect(await ids(accepted, visitor.bearer)).toEqual([]);
+    expect(await ids('filters=' + general + '&' + open, visitor.bearer)).toEqual([ordinary.id]);
+    const restricted = await shared(visitor.bearer);
+    expect(restricted.discussions).toEqual([expect.objectContaining({ id: ordinary.id })]);
+    const withdrawn = restricted.discussions[0];
     expect(withdrawn).not.toHaveProperty('hasAcceptedAnswer');
     expect(withdrawn).not.toHaveProperty('acceptedAnswer');
     expect(withdrawn.activity).toEqual({ replyStatus: 'unaccepted', latestReply });
-    expect(await ids('filters=' + general + '&' + open)).toEqual([ordinary.id]);
+
+    // Granting this reader access to the historical revision restores the same selection.
+    await w.checked('POST', '/v1/grants', {
+      ...grant,
+      subject: { kind: 'account', id: visitor.accountId },
+      resource: { route: routeOf(post.id), id: post.id },
+      actions: ['post:read'],
+    });
+    expect((await shared(visitor.bearer)).discussions).toEqual([answered]);
 
     // Together with the ordinary Thread, these publish a full rejected window on
     // both indexes. A shorter linked-Subject path would otherwise skip the prefix.

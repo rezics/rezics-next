@@ -1,3 +1,4 @@
+import { answerPolicyFixture } from '../../../kernel/fake/answer-policy';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -130,13 +131,34 @@ export const SectionMenu: Story = {
 };
 
 export const Community: Story = {
-  render: render(`${manage}?section=community`, realmSettingsOwnerId),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={realmSettingsOwnerId}
+      credentialMode="session"
+      prepareFixture={answerPolicyFixture}
+      path={`${manage}?section=community`}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const view = await workspace(canvasElement, m.rw_realm_community());
     await expect(view.getByRole('link', { name: m.realm_members_heading() })).toBeVisible();
     await expect(await view.findByRole('link', { name: m.access_heading() })).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
   },
+};
+
+export const AnswerConflict: Story = {
+  name: 'Answer policy changed by a second manager',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={realmSettingsOwnerId}
+      credentialMode="session"
+      prepareFixture={() => answerPolicyFixture(true)}
+      path={`${manage}?section=community`}
+    />
+  ),
 };
 
 export const ReportsOnly: Story = {

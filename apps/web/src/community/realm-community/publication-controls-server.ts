@@ -1,6 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import {
+  isAnswerMode,
+  policyRevision,
+  type AnswerMode,
+  type AnswerPolicyRead,
+  type AnswerPolicyChange,
+} from './answer-policy';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
@@ -32,6 +39,8 @@ import {
 type Target = { placeId: string; viewerId: string; kind?: 'discussion' | 'review' };
 type Request = Target &
   (
+    | { operation: 'read-answer-policy' }
+    | { operation: 'set-answer-policy'; mode: AnswerMode; expectedRevision: number; key: string }
     | { operation: 'read-watch' | 'read-slow-mode' }
     | {
         operation: 'set-watch';
@@ -47,6 +56,8 @@ type Request = Target &
   );
 
 type Result =
+  | { operation: 'read-answer-policy'; value: AnswerPolicyRead }
+  | { operation: 'set-answer-policy'; value: AnswerPolicyChange }
   | { operation: 'read-watch'; value: BoardWatchReadResult }
   | { operation: 'set-watch'; value: BoardWatchCommandResult }
   | { operation: 'read-slow-mode'; value: SlowModeRead }
@@ -69,6 +80,15 @@ function validateRequest(value: unknown): Request {
     ...(value.kind === undefined ? {} : { kind: value.kind }),
   };
   const operation = value.operation;
+  if (operation === 'read-answer-policy' || operation === 'set-answer-policy') {
+    const fields = ['operation', 'placeId', 'viewerId'];
+    if (operation === 'set-answer-policy') fields.push('key', 'mode', 'expectedRevision');
+    if (Object.keys(value).some((field) => !fields.includes(field))) throw new Error('Invalid answer policy target');
+    if (operation === 'read-answer-policy') return { ...target, operation };
+    if (isAnswerMode(value.mode) && policyRevision(value.expectedRevision) && validBoardPinId(value.key))
+      return { ...target, operation, mode: value.mode, expectedRevision: value.expectedRevision, key: value.key };
+    throw new Error('Invalid answer policy change');
+  }
   if (operation === 'read-watch' || operation === 'read-slow-mode') return { ...target, operation };
   if (operation === 'pin-advice') {
     const selection = boardPinAdviceInput(target.placeId, value.selection);
@@ -124,6 +144,13 @@ type Options = {
 function failure(operation: Request['operation'], status: number): Result {
   const denied = [401, 403, 404, 410].includes(status);
   switch (operation) {
+    case 'read-answer-policy':
+      return { operation, value: { kind: denied ? 'denied' : 'unavailable' } };
+    case 'set-answer-policy':
+      return {
+        operation,
+        value: { kind: denied ? 'denied' : status === 412 || status === 409 ? 'conflict' : 'unknown' },
+      };
     case 'read-watch':
       return { operation, value: { kind: denied ? 'access-lost' : status === 409 ? 'conflict' : 'unavailable' } };
     case 'set-watch':
@@ -156,6 +183,35 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
     'key' in data ? { ...options, headers: { authorization, 'idempotency-key': JSON.stringify(data.key) } } : undefined;
   const operation = data.operation;
   switch (operation) {
+    case 'read-answer-policy': {
+      const result = await place['answer-policy'].get({ headers: { authorization }, fetch: options.fetch });
+      const body = result.data;
+      if (
+        result.status !== 200 ||
+        result.error ||
+        !record(body) ||
+        body.placeId !== data.placeId ||
+        !policyRevision(body.revision) ||
+        !isAnswerMode(body.mode) ||
+        typeof body.canManage !== 'boolean'
+      )
+        return failure(operation, result.status);
+      return {
+        operation,
+        value: body.canManage
+          ? { kind: 'available', policy: { mode: body.mode, revision: body.revision } }
+          : { kind: 'denied' },
+      };
+    }
+    case 'set-answer-policy': {
+      const result = await place['answer-policy'].put(
+        { mode: data.mode, expectedRevision: data.expectedRevision },
+        { headers: commandOptions!.headers, fetch: options.fetch },
+      );
+      return result.status === 204 && !result.error
+        ? { operation, value: { kind: 'applied' } }
+        : failure(operation, result.status);
+    }
     case 'read-watch': {
       const result = await place.watch.get(options);
       const body = result.data;

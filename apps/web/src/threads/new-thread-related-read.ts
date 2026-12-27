@@ -6,7 +6,7 @@ import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
+import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
 import { isPublicationScopeId } from './publication-scope';
 
 export type RelatedDiscussion = {
@@ -14,7 +14,7 @@ export type RelatedDiscussion = {
   title: string;
   subjectIds: string[];
   question: boolean;
-  status: BoardQuestionStatus | null;
+  status: BoardQuestion['status'] | null;
 };
 
 const limit = 20;
@@ -93,10 +93,12 @@ export const readRelatedDiscussions = createServerFn({ method: 'GET' })
           const authorization = viewerCredential(request);
           if (!authorization || sessionSubject(request) !== writer) return null;
           signal.throwIfAborted();
-          const result = await kernelClient(undefined, authorization)['publication-places']({ placeId }).threads.get({
-            query: { kind: 'discussion', sort: 'active', limit },
-            fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
-          });
+          const result = await kernelClient(undefined, authorization)
+            ['publication-places']({ placeId })
+            .threads.get({
+              query: { kind: 'discussion', sort: 'active', limit },
+              fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
+            });
           if (result.error || result.status !== 200 || !result.data) return null;
           return publicOpenings(result.data, placeId);
         },

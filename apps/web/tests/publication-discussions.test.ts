@@ -162,7 +162,7 @@ test('question status belongs only to this window and ranking time only to the h
   expect(await readGlobalDiscussions(client, {})).toEqual({ state: 'unavailable' });
 });
 
-test('a question status requires a question, and an active read carries only the admitted reply locator', async () => {
+test('answer status keeps ordinary discussions unless explicitly limited to questions and discloses only the locator', async () => {
   const requests: Request[] = [];
   const latestReply = { postId: id(4), at: '2026-12-02T14:02:01.000001Z' };
   const activity = { replyStatus: 'unaccepted', latestReply };
@@ -186,17 +186,20 @@ test('a question status requires a question, and an active read carries only the
     }) as typeof fetch,
   });
   const search = discussionSearch({ sort: 'active', questionStatus: 'unaccepted', cursor: 'sparse' });
-  expect(discussionWindowHref('en', search)).toContain('questionsOnly=yes');
-  expect(await readGlobalDiscussions(client, search)).toEqual({ state: 'unavailable' });
+  expect(discussionWindowHref('en', search)).not.toContain('questionsOnly=');
+  expect(await readGlobalDiscussions(client, search)).toMatchObject({ state: 'ready' });
+  expect(new URL(requests[0]!.url).searchParams.has('questionsOnly')).toBe(false);
+  const restricted = { ...search, questionsOnly: 'yes' as const };
+  expect(await readGlobalDiscussions(client, restricted)).toEqual({ state: 'unavailable' });
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer reading-account');
-  expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toMatchObject({
+  expect(Object.fromEntries(new URL(requests[1]!.url).searchParams)).toMatchObject({
     sort: 'recent',
     questionsOnly: 'yes',
     questionStatus: 'unaccepted',
     cursor: 'sparse',
   });
   question = true;
-  const page = await readGlobalDiscussions(client, search);
+  const page = await readGlobalDiscussions(client, restricted);
   if (page.state !== 'ready') throw new Error('Missing question window');
   expect(page.rankRefreshedAt).toBeNull();
   expect(page.threads[0]!.activity).toEqual(activity);

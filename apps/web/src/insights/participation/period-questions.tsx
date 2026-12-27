@@ -92,7 +92,13 @@ export function usePeriodQuestions(
     replyFor: (threadId: string) => {
       if (status || !hasReplyFilter) return undefined;
       const response = replies.get(threadId) ?? 'unavailable';
-      return questions.has(threadId) && response !== 'unavailable' ? undefined : response;
+      const question = questions.get(threadId);
+      const samePresence =
+        question &&
+        question !== 'incomplete' &&
+        response !== 'unavailable' &&
+        (question === 'no-public-replies') === (response === 'none');
+      return samePresence ? undefined : response;
     },
     rows: status ? selected.rows.filter((row) => matches(row.id, status)) : selected.rows,
     control: available.length > 0 && (

@@ -8,6 +8,7 @@ import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { websiteSignInHref } from '../../session/return-target';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
 import { FeedCardHeader } from '../feed/thread-card-menu';
@@ -195,7 +196,27 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
     state,
     section,
     heading,
+    router,
+    community,
   } = visit;
+  const reader = community?.reader ?? undefined;
+  useLayoutEffect(() => {
+    const root = section.current;
+    if (review || !router || !root || updatingReading || !reading.available || region.state !== 'ready') return;
+    restoreHistoryReturnFocus(router, 'subject-conversation', root, reader, (key) => {
+      // An overview can repeat the same discussion in different regions.
+      const [anchor, href] = key.split('#');
+      const origin = anchor && root.ownerDocument.getElementById(anchor);
+      if (!origin || origin.dataset.slot !== 'thread-list') return;
+      const links = origin.querySelectorAll<HTMLAnchorElement>('a[data-slot="subject-accepted-answer"][href]');
+      const title = origin.getAttribute('aria-labelledby');
+      return (
+        Array.from(links).find((link) => link.getAttribute('href') === href) ??
+        (title ? origin.ownerDocument.getElementById(title) : undefined) ??
+        undefined
+      );
+    });
+  }, [review, router, section, updatingReading, reading.available, reading.key, region.state, reader]);
   const focused = useRef<EventTarget | null>(null);
   useLayoutEffect(() => {
     // Prefer the matching control after a filter change. A removed card returns to the heading.
@@ -244,6 +265,14 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
           event.preventDefault();
           event.stopPropagation();
           return;
+        }
+        if (!review && router && event.currentTarget.id) {
+          const link = element?.closest<HTMLAnchorElement>('a[data-slot="subject-accepted-answer"][href]');
+          if (link)
+            rememberHistoryReturnFocus(router, 'subject-conversation', event, reader, {
+              link,
+              key: `${event.currentTarget.id}#${link.getAttribute('href')}`,
+            });
         }
         if (subjectReviews && currentHref && isDomElement(target)) {
           const link = target.closest<HTMLAnchorElement>(
