@@ -47,35 +47,9 @@ uses independent protection and its own OpenID Connect provider.
 
 ## Trusted host status
 
-An authorized host can call [`vaultStatus(client.snapshot())`](../packages/vault/README.md#observe-an-existing-session)
-from `@rezics/vault/view` without opening the manager. Keep the [client](../packages/vault/src/client.ts)
-and its snapshot inside that host. A snapshot can include account identities, entry
-summaries, recovery requests and error text even when no item is open. Pass only the
-four fields below to a local status consumer.
-
-- `local` identifies startup, setup, a locked profile, an open profile or a delegated session.
-- `canBrowse` means the current session already has at least one visible local vault.
-  A delegated session stays within its existing scope. With no visible vaults, a pending
-  first download calls for `wait`. Once the download finishes, an empty profile calls for `review-vaults`.
-- `sync` reports the client's last sync state, or `unknown` before startup or for an
-  unrecognized state. A locked device can receive ciphertext. After an account change,
-  explicit local unlock can restore browsing while sync stays paused.
-- `next` gives one suggested step. Read status again after it. For example, a locked
-  independent profile with a local password can report `locked`, `false`, `synced` and `unlock`.
-
-| `next` | Host response |
-| --- | --- |
-| `wait` | Observe the next client notification. Allow cancellation. If progress stops, review Sync in Vault. |
-| `setup`, `sign-in`, `check-account` | Let the person [choose protection or check the paired account](../apps/vault/profiles.md). Keep edits with the original profile. |
-| `unlock`, `recover`, `device-approval` | Return to [Vault's unlock or recovery flow](../apps/vault/recovery.md). Leave verification and code comparison there. |
-| `reconnect`, `review-sync` | Wait for connectivity or inspect Sync in Vault. Local browsing can continue where available. |
-| `review-unsent`, `review-password` | Let the person review isolated edits or [competing password changes](#master-passwords-across-devices) in Vault. |
-| `review-vaults` | No local vault is visible. Review the profile and its vaults before choosing what to create or connect. |
-| `none` | No follow-up is indicated by this snapshot. |
-
-Status conveys no authority over an item, site or destination. Recheck the current session
-and grants for each operation. Keep [provider verification](../apps/vault/PROVIDERS.md),
-[site consent](../apps/vault/AUTOFILL.md) and recovery decisions in their original flows.
+Keep the client and snapshot in the authorized host. The suggestions from
+[`vaultStatus`](../packages/vault/README.md#trusted-host-status) grant no access.
+Recheck the session and permissions for each operation.
 
 ## Storage and delivery
 
