@@ -51,6 +51,10 @@ const PublishedBody = memo(
   (previous, next) => previous.visitKey === next.visitKey && previous.locale === next.locale,
 );
 
+// Registering the draft's page search updates the shell on mount. Retain
+// selected text across that render while still refreshing on every edit.
+const LocalBody = memo(DocumentBody);
+
 function focusMessage(id: string) {
   const article = document.getElementById('message-' + id);
   article?.focus({ preventScroll: true });
@@ -159,7 +163,7 @@ export function Transcript({
     return Math.floor(Math.max(0, i) / windowSize) * windowSize;
   });
   const TurnTitle = source ? 'h2' : heading ? 'h4' : 'h3';
-  const TurnBody = source ? PublishedBody : DocumentBody;
+  const TurnBody = source ? PublishedBody : LocalBody;
   const [comparison, compare] = useState<{ id: string; answer: string | undefined; trigger: HTMLButtonElement }>();
   const [target, setTarget] = useState(author?.focus ?? '');
   const [reference, setReference] = useState<Reference | 'missing'>();

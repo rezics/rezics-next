@@ -17,7 +17,8 @@ export function focusArchivePassage(body: HTMLElement, visible: string, passage:
   for (const paragraph of paragraphs) {
     let offset: number | undefined;
     const words = /\S+/g;
-    for (let word = words.exec(paragraph.textContent); word; word = words.exec(paragraph.textContent)) {
+    const value = paragraph.textContent;
+    for (let word = words.exec(value); word; word = words.exec(value)) {
       const next = cursor + word[0].length;
       if (cursor <= passage.start && passage.start < next) offset = word.index + passage.start - cursor;
       if (end <= next) {

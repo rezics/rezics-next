@@ -344,6 +344,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                         type="button"
                         variant="outline"
                         size="icon"
+                        className="ui-touch-target"
                         aria-label={m.editor_workbench_previous_match()}
                         onClick={() => step((occurrence + matches.offsets.length - 1) % matches.offsets.length)}
                       >
@@ -359,6 +360,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                         type="button"
                         variant="outline"
                         size="icon"
+                        className="ui-touch-target"
                         aria-label={m.editor_workbench_next_match()}
                         onClick={() => step((occurrence + 1) % matches.offsets.length)}
                       >
