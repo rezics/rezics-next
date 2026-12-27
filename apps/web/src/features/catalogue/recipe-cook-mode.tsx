@@ -11,11 +11,12 @@ import { readSteps, rememberStep, savedStep, type Method, type ReadMethod } from
 type Props = {
   method: Method;
   read?: ReadMethod | undefined;
-  position: string | undefined;
+  // null is a deliberate restart for this visit. Only an untouched visit can use the stored place.
+  position: string | null | undefined;
   move: (locator: string | undefined) => void;
   title: string;
   invalid: boolean;
-  children: ReactNode;
+  children: () => ReactNode;
 };
 
 export function RecipeCookMode({ method, read, position, move, title, invalid, children }: Props) {
@@ -46,11 +47,15 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
   const steps = query.data ?? [];
   const marked = steps.findIndex((step) => step.locator === mark);
   const stale = mark === null || (!!mark && !!steps.length && marked < 0);
-  const index = Math.max(0, position ? steps.findIndex((step) => step.locator === position) : marked);
+  const index = Math.max(
+    0,
+    position ? steps.findIndex((step) => step.locator === position) : position === null ? 0 : marked,
+  );
   const step = steps[index];
   function save(locator?: string) {
     if (!owner) return;
     try {
+      if (step) move(step.locator);
       rememberStep(owner, method, locator);
       setMark(locator);
     } catch {
@@ -75,7 +80,9 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
     <Dialog open={open} onOpenChange={pause}>
       <DialogTrigger render={<Button type="button" className="min-h-11 w-full sm:w-auto" disabled={invalid} />}>
         <ChefHat aria-hidden />
-        {position || (mark && !stale) ? m.recipe_guide_resume({}, o) : m.recipe_guide_start({}, o)}
+        {position || (position === undefined && mark && !stale)
+          ? m.recipe_guide_resume({}, o)
+          : m.recipe_guide_start({}, o)}
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
@@ -179,7 +186,7 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
                   </>
                 )}
               </section>
-              <section className="min-w-0 space-y-2 text-base">{children}</section>
+              <section className="min-w-0 space-y-2 text-base">{children()}</section>
             </div>
           )}
         </div>

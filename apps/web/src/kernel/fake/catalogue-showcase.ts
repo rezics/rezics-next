@@ -347,6 +347,23 @@ function catalogueRoutes(
   }
 
   return [
+    // Cooking requests the same public method separately after the overview is gone.
+    ...items.flatMap((subject) =>
+      (subject.statements['schema:recipeInstructions'] ?? []).flatMap(({ id }): FakeRoute[] => {
+        const document = synopses.get(id);
+        if (!document) return [];
+        return [
+          {
+            method: 'GET',
+            path: `/v1/documents/${document.id}`,
+            story: () => {
+              if (active && !active()) return;
+              return { status: 200, document: { ...document, subjectId: subject.id } };
+            },
+          },
+        ];
+      }),
+    ),
     {
       method: 'GET',
       path: '/v1/subjects/previews',
