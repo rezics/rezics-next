@@ -26,9 +26,12 @@ find its entry. To correct a credit in that entry, use the [Wiki](../knowledge/w
 ## Revise a passage
 
 In Studio or Knowledge, select a supported paragraph, heading or code block and choose
-**More tools → Edit block Markdown**. **Apply** changes just that block. If Markdown
-cannot preserve the formatting, use the regular controls. You can still undo before
-saving.
+**More tools → Edit block Markdown**. If the block needs superscript or subscript syntax
+to keep its formatting, the editor selects that option for you. If you clear it and the
+source disappears, select it again to continue or choose **Cancel**.
+
+**Apply** changes just that block. You can still undo before saving. If Markdown cannot
+preserve the formatting, use the regular controls.
 
 Check the save result before leaving. If another writer changed the draft, compare
 versions before replacing their work. Publishing has its own review. The first public

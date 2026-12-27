@@ -2,89 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { titleTransport } from '../../../routes/-studio-title';
-import type { TitleCandidate, TitleRecipient, TitleTransport } from '../../../studio/manuscript-title-contract';
+import { HandoffPage } from './studio-manuscript-handoff-fixture';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { titleCopy } from '../../../studio/manuscript-title-copy';
-import { PageStory } from '../../page';
 import { chooseSelectOptionByName } from '../../support/select-option';
-import { author, catalogueId, opening, prepareManuscript } from './studio-manuscript-fixture';
-
-const team: TitleCandidate = {
-  id: '0192f3a0-6c1e-7b2a-9d4e-000000000081',
-  kind: 'organization',
-  displayName: 'Harbor Editions',
-  handle: 'harbor',
-};
-const person: TitleCandidate = {
-  id: '0192f3a0-6c1e-7b2a-9d4e-000000000082',
-  kind: 'actor',
-  displayName: 'Mara Lee',
-  handle: 'mara',
-};
-const editor = { accountId: person.id, authnEpoch: 1 };
-type Scene = 'books' | 'choose' | 'assigned' | 'unavailable' | 'edit' | 'revoked';
-
-// The editor fixture receives only the private title. No author inventory or document port is installed.
-function prepare(scene: Scene, manage: boolean) {
-  return () => {
-    const release = manage ? prepareManuscript('returning-author')() : null;
-    const viewer = manage ? author : editor;
-    let recipient: TitleRecipient =
-      scene === 'assigned' || scene === 'unavailable' ? { kind: 'organization', id: team.id, role: 'member' } : null;
-    let title = opening.title;
-    let version = 1;
-    let revoked = false;
-    const original = titleTransport.send;
-    const send: TitleTransport['send'] = async (data) => {
-      if (revoked || data.catalogueId !== catalogueId) return { state: 'denied' };
-      const etag = JSON.stringify('title-' + version);
-      if (data.op === 'open') {
-        if (data.accountId !== viewer.accountId || data.manage !== manage) return { state: 'denied' };
-        const identity = scene !== 'unavailable' && [person, team].find((entry) => entry.id === recipient?.id);
-        return { state: 'ready', title, viewer, recipient, etag, ...(identity ? { identity } : {}) };
-      }
-      if (data.expectedViewer.accountId !== viewer.accountId || data.expectedViewer.authnEpoch !== viewer.authnEpoch)
-        return { state: 'denied' };
-      if (data.etag !== etag) return { state: 'stale' };
-      if (data.op === 'lookup' && manage) {
-        const query = data.query.replace(/^@/, '').toLowerCase();
-        const candidate = [team, person].find((entry) => entry.handle === query || entry.id === query);
-        return candidate ? { state: 'found', candidate } : { state: 'missing' };
-      }
-      if (data.op === 'assign' && manage) {
-        recipient = data.recipient;
-      } else if (data.op === 'rename' && !manage) {
-        if (scene === 'revoked') {
-          revoked = true;
-          return { state: 'denied' };
-        }
-        title = data.title;
-      } else return { state: 'denied' };
-      version++;
-      return { state: 'saved' };
-    };
-    titleTransport.send = send;
-    return () => {
-      if (titleTransport.send === send) titleTransport.send = original;
-      release?.();
-    };
-  };
-}
-
-function Handoff({ scene }: { scene: Scene }) {
-  const manage = scene !== 'edit' && scene !== 'revoked';
-  const path = scene === 'books' ? '/studio?books=1' : '/studio?' + (manage ? 'titleEditor=' : 'title=') + catalogueId;
-  return (
-    <PageStory
-      path={path}
-      visitor="Signed In"
-      accountId={manage ? author.accountId : editor.accountId}
-      credentialMode="session"
-      prepareFixture={prepare(scene, manage)}
-    />
-  );
-}
+import { opening } from './studio-manuscript-fixture';
 
 const meta = {
   title: 'Content/Studio/Manuscript title',
@@ -102,14 +24,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const FromBooks: Story = { render: () => <Handoff scene="books" /> };
-export const ReadyToShare: Story = { render: () => <Handoff scene="assigned" /> };
-export const RecipientDraft: Story = { render: () => <Handoff scene="edit" /> };
-export const MissingIdentity: Story = { render: () => <Handoff scene="unavailable" /> };
+export const FromBooks: Story = { render: () => <HandoffPage scope="title" scene="books" /> };
+export const ReadyToShare: Story = { render: () => <HandoffPage scope="title" scene="assigned" /> };
+export const RecipientDraft: Story = { render: () => <HandoffPage scope="title" scene="edit" /> };
+export const MissingIdentity: Story = { render: () => <HandoffPage scope="title" scene="unavailable" /> };
 
 export const AssignThenRemove: Story = {
   tags: ['interaction'],
-  render: () => <Handoff scene="choose" />,
+  render: () => <HandoffPage scope="title" scene="choose" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const copy = titleCopy[getLocale()];
@@ -133,7 +55,7 @@ export const AssignThenRemove: Story = {
 
 export const RemovedBeforeSave: Story = {
   tags: ['interaction'],
-  render: () => <Handoff scene="revoked" />,
+  render: () => <HandoffPage scope="title" scene="revoked" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const copy = titleCopy[getLocale()];

@@ -2,7 +2,7 @@ import { cn } from '@rezics/ui/utils';
 import { ChevronDown } from 'lucide-react';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { type MouseEvent, type ReactNode } from 'react';
+import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PlayRecording } from './music-playback';
 import { MusicEvidenceValue, MusicFact, MusicQualifierLabel } from './music-overview';
@@ -63,10 +63,11 @@ export function MusicListingRow({
   busy: boolean;
   href: string | undefined;
   onInspect: (event: MouseEvent<HTMLButtonElement>) => void;
-  onClose: () => void;
+  onClose: (opener: HTMLButtonElement | null) => void;
   children: ReactNode;
 }) {
   const o = { locale: locale as never };
+  const opener = useRef<HTMLButtonElement>(null);
   const summary = row.summary;
   const type = summary && page.types[summary.type];
   const title = summary?.label?.value || m.work_parts_unresolved({}, o);
@@ -89,7 +90,7 @@ export function MusicListingRow({
           if (!expanded || event.key !== 'Escape' || event.defaultPrevented) return;
           event.preventDefault();
           event.stopPropagation();
-          onClose();
+          onClose(opener.current);
         }}
       >
         <div
@@ -150,6 +151,7 @@ export function MusicListingRow({
             <PlayRecording occurrence={row.statementId} />
             <Button
               type="button"
+              ref={opener}
               data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
               variant={expanded ? 'secondary' : 'ghost'}
               className="ui-control min-w-10 justify-self-start gap-1 px-1 text-start text-sm text-muted-foreground sm:justify-self-end sm:px-2"
@@ -157,7 +159,7 @@ export function MusicListingRow({
               aria-label={`${expanded ? m.music_listing_hide({}, o) : inspect} · ${identity} · ${title}`}
               aria-expanded={expanded}
               aria-controls={expanded ? inspectionId : undefined}
-              onClick={(event) => (expanded ? onClose() : onInspect(event))}
+              onClick={(event) => (expanded ? onClose(event.currentTarget) : onInspect(event))}
             >
               <span className="hidden sm:inline">{expanded ? m.music_listing_hide({}, o) : inspect}</span>
               <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />

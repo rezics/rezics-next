@@ -84,11 +84,13 @@ function EvidencePart({
 
 function MembershipEvidence({
   entry,
+  label,
   release,
   locale,
   link,
 }: {
   entry: ScreenEpisodeEntry;
+  label: string;
   release?: Release | undefined;
   locale: string;
   link: PageLink;
@@ -98,10 +100,25 @@ function MembershipEvidence({
   const allowed = new Set(release?.properties[statement.property.id]?.qualifiers ?? []);
   const qualifiers = statement.qualifiers.filter((part) => allowed.has(part.property.id));
   const o = options(locale);
-  const label = entry.label || entry.typeLabel.text || m.screen_episode_reader_episode({}, o);
   return (
     <div className="mt-3 space-y-3 border-t border-border pt-3" id={`screen-episode-evidence-${entry.membershipId}`}>
-      <h4 className="font-medium">{m.screen_episode_reader_evidence({}, o)}</h4>
+      <h4 className="font-medium wrap-anywhere">
+        {entry.type === 'schema:TVSeason'
+          ? m.screen_episode_reader_season_evidence({}, o)
+          : m.screen_episode_reader_evidence({}, o)}
+        {entry.position && (
+          <>
+            {' · '}
+            <bdi className="tabular-nums">{entry.position}</bdi>
+          </>
+        )}
+        {entry.label && (
+          <>
+            {' · '}
+            <bdi lang={entry.language}>{entry.label}</bdi>
+          </>
+        )}
+      </h4>
       {qualifiers.map((part, index) => (
         <EvidencePart
           key={`qualifier-${part.property.id}-${index}`}
@@ -443,7 +460,7 @@ export function ScreenEpisodeList({
                         </div>
                       </ContentItemFrame>
                       {expanded ? (
-                        <MembershipEvidence entry={entry} release={release} locale={locale} link={Link} />
+                        <MembershipEvidence entry={entry} label={label} release={release} locale={locale} link={Link} />
                       ) : null}
                     </>
                   );

@@ -9,7 +9,7 @@ recovery after a lost reply.
 
 ## Private discussion position
 
-A signed-in reader can save a currently readable post from Post details or the numbered reply path.
+A signed-in reader can save a currently readable post from Post details or the numbered reply chain.
 The saved place is marked on the post, with Resume reading by the discussion title. The title stays quiet
 until a current account read confirms a destination. Resume rechecks the position before navigating through
 the usual draft departure decision. A changed or missing destination requires another choice. Clear is in

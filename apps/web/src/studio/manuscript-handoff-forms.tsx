@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +11,8 @@ import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { manuscriptInput } from './manuscript-contract';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import type { TitleCandidate, TitleRead, TitleRecipient } from './manuscript-title-contract';
+import type { HandoffCandidate, HandoffRead, HandoffRecipient, HandoffScope } from './manuscript-handoff-contract';
+import { orderCopy } from './manuscript-order-copy';
 import { titleCopy } from './manuscript-title-copy';
 import { workbenchCopy } from './workbench-copy';
 import { WritingTitle } from './writing-title';
@@ -93,12 +94,19 @@ export function TitleEditor({
   );
 }
 
-function EditLink({ catalogueId, locale, busy, current, saved }: Shared & { catalogueId: string; saved: boolean }) {
+function EditLink({
+  scope,
+  catalogueId,
+  locale,
+  busy,
+  current,
+  saved,
+}: Shared & { scope: HandoffScope; catalogueId: string; saved: boolean }) {
   const options = { locale };
-  const copy = titleCopy[locale];
+  const copy = scope === 'order' ? orderCopy[locale] : titleCopy[locale];
   const copyAction = useReceiptFocus<HTMLButtonElement>(saved);
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const address = new URL(localizeHref('/studio?title=' + catalogueId, options), window.location.origin).href;
+  const address = new URL(localizeHref('/studio?' + scope + '=' + catalogueId, options), window.location.origin).href;
   async function copyLink() {
     if (busy || !current()) return;
     try {
@@ -110,7 +118,7 @@ function EditLink({ catalogueId, locale, busy, current, saved }: Shared & { cata
   }
   return (
     <div className="studio-stack">
-      <p className="studio-help">{copy.plainLink}</p>
+      <p className="studio-help">{titleCopy[locale].plainLink}</p>
       <Button type="button" className="ui-control" ref={copyAction} disabled={busy} onClick={() => void copyLink()}>
         {copy.link}
       </Button>
@@ -125,9 +133,9 @@ function EditLink({ catalogueId, locale, busy, current, saved }: Shared & { cata
   );
 }
 
-type Lookup = (query: string, signal: AbortSignal) => Promise<TitleCandidate | null>;
+type Lookup = (query: string, signal: AbortSignal) => Promise<HandoffCandidate | null>;
 
-export type TitlePeople = {
+export type HandoffPeople = {
   Picker: ComponentType<{
     viewer: string;
     name: string;
@@ -136,22 +144,24 @@ export type TitlePeople = {
     autoFocus: boolean;
     lookup: Lookup;
     missing: string;
-    onChange(account: TitleCandidate | null): void;
+    onChange(account: HandoffCandidate | null): void;
   }>;
-  Label: ComponentType<{ account: TitleCandidate; peers: string[] }>;
+  Label: ComponentType<{ account: HandoffCandidate; peers: string[] }>;
 };
 
 type Management = Shared & {
   catalogueId: string;
-  view: TitleRead;
+  view: HandoffRead;
+  outline: ReactNode;
   saved: boolean;
-  people: TitlePeople;
+  people: HandoffPeople;
   lookup: Lookup;
-  assign(recipient: TitleRecipient): void;
+  assign(recipient: HandoffRecipient): void;
 };
 
-export function TitleManagement({
+export function HandoffManagement({
   view,
+  outline,
   saved,
   locale,
   catalogueId,
@@ -161,14 +171,16 @@ export function TitleManagement({
   assign,
   people,
 }: Management) {
-  const { title, recipient, viewer, identity } = view;
+  const { scope, recipient, viewer, identity } = view;
+  const available = view.scope === 'order' || !!view.title;
   const { Picker, Label } = people;
   const options = { locale };
-  const copy = titleCopy[locale];
-  const [candidate, setCandidate] = useState<TitleCandidate | null>(null);
+  const common = titleCopy[locale];
+  const copy = scope === 'order' ? orderCopy[locale] : common;
+  const [candidate, setCandidate] = useState<HandoffCandidate | null>(null);
   const [role, setRole] = useState<'' | 'owner' | 'member'>('');
   const [mode, setMode] = useState<'current' | 'replace' | 'remove'>('current');
-  const proposed: TitleRecipient =
+  const proposed: HandoffRecipient =
     candidate?.kind === 'actor'
       ? { kind: 'account', id: candidate.id }
       : candidate && role
@@ -190,23 +202,23 @@ export function TitleManagement({
   const reviewing = mode === 'remove' || !!candidate;
   const peers = [recipient?.id, candidate?.id].filter((id): id is string => !!id);
 
-  function select(account: TitleCandidate | null) {
+  function select(account: HandoffCandidate | null) {
     setCandidate(account);
     setRole('');
   }
   return (
     <>
-      {title ? (
+      {view.scope === 'order' ? null : view.title ? (
         <section className="grid min-w-0 gap-1">
-          <h2 className="text-sm font-medium">{copy.preview}</h2>
+          <h2 className="text-sm font-medium">{common.preview}</h2>
           <p dir="auto" className="studio-break text-xl font-semibold">
-            {title}
+            {view.title}
           </p>
-          <p className="studio-help">{copy.scope}</p>
+          <p className="studio-help">{common.scope}</p>
         </section>
       ) : (
         <div>
-          <p>{copy.withheld}</p>
+          <p>{common.withheld}</p>
           <a className="studio-skip min-h-10 w-fit" href={localizeHref('/studio?' + owner, options)}>
             {manuscriptCopy[locale].openBook}
           </a>
@@ -226,11 +238,18 @@ export function TitleManagement({
           {recipient.kind === 'organization' && <p>{recipient.role === 'owner' ? owners : members}</p>}
           {mode === 'current' && (
             <>
-              {title && (
-                <EditLink catalogueId={catalogueId} saved={saved} locale={locale} current={current} busy={busy} />
+              {available && (
+                <EditLink
+                  scope={scope}
+                  catalogueId={catalogueId}
+                  saved={saved}
+                  locale={locale}
+                  current={current}
+                  busy={busy}
+                />
               )}
               <div className="studio-action-row">
-                {title && (
+                {available && (
                   <Button
                     type="button"
                     variant="outline"
@@ -254,13 +273,13 @@ export function TitleManagement({
             </>
           )}
         </section>
-      ) : (
-        <p className="text-sm">{copy.none}</p>
-      )}
-      {title && (!recipient || mode === 'replace') && (
+      ) : null}
+      {mode !== 'remove' && outline}
+      {!recipient ? <p className="text-sm">{copy.none}</p> : null}
+      {available && (!recipient || mode === 'replace') && (
         <section className="grid min-w-0 gap-3 border-t pt-4">
           <Picker
-            name="titleRecipient"
+            name={scope + 'Recipient'}
             autoFocus={mode === 'replace'}
             viewer={viewer.accountId}
             label={m.staff_accounts_query({}, options)}
@@ -289,7 +308,7 @@ export function TitleManagement({
       )}
       {reviewing || mode === 'replace' ? (
         <div className="studio-stack">
-          {recipient && reviewing ? <p>{mode === 'remove' ? copy.remove : copy.replace}</p> : null}
+          {recipient && reviewing ? <p>{mode === 'remove' ? common.remove : common.replace}</p> : null}
           <div className="studio-action-row">
             {reviewing && (
               <Button
@@ -323,7 +342,7 @@ export function TitleManagement({
       ) : null}
       <NativeDisclosure label={m.access_identity_details({}, options)}>
         <dl className="grid min-w-0 gap-2 text-sm">
-          <IdentifierDetail value={catalogueId} label={copy.bookId} locale={locale} />
+          <IdentifierDetail value={catalogueId} label={common.bookId} locale={locale} />
           {recipient && <IdentifierDetail value={recipient.id} label={subject} locale={locale} />}
           {candidate && (
             <IdentifierDetail value={candidate.id} label={m.access_review_proposed({}, options)} locale={locale} />
