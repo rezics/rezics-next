@@ -135,6 +135,35 @@ Otherwise the ID is empty. Invalid selections and missing or non-boolean options
 before delivery. The function grants no page, library, file, clipboard or share access.
 The host decides whether to deliver the reviewed result.
 
+## Find text
+
+Open **Web clipper → Saved → Find text**. The current library phrase carries
+over. Search runs across all local copies regardless of the library's filters
+or checked clips. Choose **Saved text** for the retained quotation or Markdown
+and **My notes** for saved clip annotations and highlight notes. **All** covers
+both. Drafts stay private to the reader. Use the library for metadata.
+
+The [search functions](src/capture/find.ts) take the host's existing local
+reads. Call `findCopies(port, search, after, signal)` with a literal phrase,
+scope (`all`, `text` or `notes`) and optional research set. Start with
+`undefined` and pass the returned `next` cursor while present. Each page uses
+the [library scan](#local-clip-library) and retains one excerpt per matching
+copy. A set reads up to 32 IDs in saved order and reports missing positions.
+A rare phrase can require reading every clip. Changing the phrase cancels the
+previous scan. There is no persistent text index.
+
+Call `openMatch(port, search, row)` with the same search to verify the copy
+and set revisions. Refresh changed results or choose the set again. Only the
+open copy retains offsets for each occurrence. Its `at(index)` returns the
+field and zero-based UTF-16 range with an exclusive end. Matching trims the
+query, preserves internal whitespace and uses Unicode case-insensitive,
+non-overlapping matches up to 4,096 UTF-16 units per query. Text and notes
+remain separate fields. Opening a match and reading nearby parts leave the
+queue, highlights, drafts, picker and backups unchanged.
+
+See [Finding one sentence across offline copies](../../docs/research/product-visits/clipfind.md)
+for the comparison and limits.
+
 ## Highlights
 
 In **Web clipper → Saved**, open a passage, article or site template and

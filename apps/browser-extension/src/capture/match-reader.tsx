@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ArrowDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { type Hit, type openMatch, sample } from './find';
@@ -70,7 +70,13 @@ function MatchText({ hit }: { hit: Hit }) {
 
 export function MatchReader({ copy, initial, back }: { copy: Copy; initial: number; back: (index: number) => void }) {
   const { item, row, at } = copy;
-  const [index, go] = useState(initial);
+  const [{ index, visit }, setMatch] = useState({ index: initial, visit: 0 });
+  const [showSource, show] = useState(false);
+  const list = useRef<HTMLElement>(null);
+  function go(next: number) {
+    setMatch({ index: next, visit: visit + 1 });
+    show(false);
+  }
   const hit = at(index);
   const size = useReadingSize();
   const body = savedText(item);
@@ -80,7 +86,10 @@ export function MatchReader({ copy, initial, back }: { copy: Copy; initial: numb
     <div
       className="stack clip-matches"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !size.options) back(index);
+        if (event.key === 'Escape' && !size.options) {
+          if (showSource) show(false);
+          else back(index);
+        }
       }}
     >
       <header className="clip-status">
@@ -120,23 +129,55 @@ export function MatchReader({ copy, initial, back }: { copy: Copy; initial: numb
         {size.options}
       </header>
       <ClipSource item={item} />
-      <small>Saved {new Date(item.captured).toLocaleString()} · Reading place unchanged</small>
+      <div className="row justify-between">
+        <small>Saved {new Date(item.captured).toLocaleString()} · Reading place unchanged</small>
+        {row.count > 1 && (
+          <Button
+            className="ui-control-sm clip-jump"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              list.current?.focus({ preventScroll: true });
+              list.current?.scrollIntoView({ block: 'start' });
+            }}
+          >
+            Matches in this copy <ArrowDown aria-hidden />
+          </Button>
+        )}
+      </div>
       <div className="clip-desk">
-        <article className="stack" style={{ '--match-size': size.size } as React.CSSProperties}>
-          <MatchText hit={hit} key={index} />
-          {anchor && (
+        <article className="stack" style={{ '--match-size': size.size } as CSSProperties}>
+          {showSource && anchor ? (
+            <>
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => show(false)}>
+                Back to note
+              </Button>
+              <MatchText
+                key={'source-' + index}
+                hit={{ label: 'Highlighted in saved text', text: body, start: anchor.start, end: anchor.end }}
+              />
+            </>
+          ) : (
+            <MatchText hit={hit} key={visit} />
+          )}
+          {anchor && !showSource && (
             <div className="stack">
               <small>Highlighted in saved text · {location(readingParts(body), anchor.start).label}</small>
               <blockquote className="clip-passage" dir="auto">
+                {anchor.start > 90 && '…'}
                 {body.slice(Math.max(0, anchor.start - 90), anchor.start)}
                 <mark>{body.slice(anchor.start, anchor.end)}</mark>
                 {body.slice(anchor.end, anchor.end + 90)}
+                {body.length > anchor.end + 90 && '…'}
               </blockquote>
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => show(true)}>
+                Read in context
+              </Button>
             </div>
           )}
         </article>
         {row.count > 1 && (
-          <aside className="clip-marks" aria-label="Matches in this copy">
+          <aside tabIndex={-1} ref={list} className="clip-marks" aria-label="Matches in this copy">
             <h2>Matches in this copy</h2>
             {row.count > 5 && (
               <form
