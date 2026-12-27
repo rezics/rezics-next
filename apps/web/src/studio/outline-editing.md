@@ -7,6 +7,28 @@ append one saved chapter or move a single occurrence. A stale page cannot author
 a change to a new structure. The [full organizer](book-structure.md) and
 [release selection](release.md) have separate responsibilities.
 
+## Hand off chapter order
+
+In **Works**, expand **Organize** on the original Book and choose a chapter order editor.
+Read the labels and position numbers that the editor will see. Numbers refer to the full outline.
+An arrow joins two neighbors that can trade places. A gap may hide a whole section or a chapter the
+editor cannot see. Continue through later pages even when the current page has no eligible pair.
+
+Look up a person or organization by exact handle. For an organization choose its members or owners.
+This includes anyone who takes on that role later. Confirm the assignment, copy the link and
+send it to the editor. Each person signs in with their own account. The link grants no access.
+
+The editor chooses a marked pair, compares the proposed order and saves it to the draft. Use the
+location numbers and placement identifiers to tell identical labels apart. Studio reads the two
+positions again before confirming the new order. If the author has reorganized that section,
+read the current outline and review the choice again. A lost response can be retried using the
+original request while the same assignment is active.
+
+Return to the same Book to review the change, replace the editor or revoke the grant. Revoking
+keeps saved changes and stops later edits. The [order assignment](../../../../services/kernel/src/content/manuscript.md#hand-off-chapter-order)
+is separate from [title editing](../../../../services/kernel/src/content/manuscript.md#hand-off-the-draft-title).
+The author still decides when to publish.
+
 ## Native author outline window
 
 Keep a separate exact-revision, one-page author outline reader, now consumed by read-only Book history;

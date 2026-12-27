@@ -83,6 +83,43 @@ After an uncertain result retry only the identical operation. After 412 read the
 the change. A lost membership or grant closes the old edit even if the author reassigns the same role
 without changing the draft. The editor never receives the document, digest, other revisions or inventory.
 
+## Hand off chapter order
+
+From **Organize** on an original Book, preview the chapter labels the other person can see.
+Choose one person or an exact organization role as for [title editing](#hand-off-the-draft-title).
+The two assignments are independent. A new Book has neither assignment. Only the author can
+replace or remove an editor. The order assignment covers eligible pairs in this Book's working
+outline, including pairs added later. A Book can still be unpublished. The public selection
+and any linked catalogue entries remain unchanged.
+
+Use the same private bearer, no-store, conditional write and retry rules on these resources under
+`/v1/manuscripts/{catalogueId}`.
+
+| Path | Admission | GET | PUT | Receipt |
+| --- | --- | --- | --- | --- |
+| `order-editor` | Original author with author access and `manuscript:manage_editors` | Page and `recipient` | `{ recipient }` or `{ "recipient": null }` | `catalogueId` |
+| `order` | Assigned person with `manuscript:reorder_chapters` | Page | `{ firstOccurrenceId, secondOccurrenceId }` in their current order | `catalogueId`, `revisionId` |
+
+Each page gives the Book ID, working structure revision ID, `items` and nullable `nextCursor`.
+Each item has `occurrenceId`, zero-based outline `ordinal`, placement `title` and `canSwapNext`.
+Only a pair of adjacent chapters with the same parent and available exact sources in this original
+can appear. Root chapters can be siblings. A Part, reused Post, restricted or missing chapter breaks
+a run. The [private chapter title](manuscript-protection.md), text, pin, languages, opening,
+document inventory and revisions are outside this read.
+
+Read at most 20 raw slots per request. Pass only `cursor` to continue, including after an empty
+page. The next window repeats the last raw slot so every pair can appear together. A cursor binds
+the current viewer, duty, grant or management version, structure and partition epoch. After a swap
+use `focus` with the formerly second occurrence to begin a new window there. A missing or
+ineligible starting pair requires a fresh read. Compare both positions and the acknowledged
+revision before reporting the new order.
+
+Only an item marked `canSwapNext` can move behind the next displayed item. The writer resolves
+both original occurrences, locks and rechecks their document pins, and derives the [single move](hosted-authoring.md#canonical-draft-initialization)
+itself. An old page never selects a later structure. A still-authorized identical retry can confirm
+the original receipt. Removal, reassignment or a new membership term blocks the old editor request
+before receipt lookup. See [assignment cleanup](manuscript-protection.md#order-editors).
+
 ## Author operations
 
 All paths below start with `/v1/manuscripts`. Each requires an account bearer token. Creating a Book requires

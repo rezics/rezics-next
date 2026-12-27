@@ -102,7 +102,7 @@ import { WorkAudienceStatus } from './work-audience';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookRelatedWorks } from './book-related-works';
-import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
+import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
@@ -701,6 +701,8 @@ export function SubjectPage({
       : undefined;
   // A rejected shelf row cannot reappear through the generic return action.
   const visitReturn = !framed && isShelfRow(requestedReturn) ? shelf : requestedReturn;
+  const volumeReturn = visitReturn && isSeriesReturn(visitReturn);
+  const returnToSeries = useSeriesReturn();
   const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
@@ -2785,8 +2787,9 @@ export function SubjectPage({
               <a
                 className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
                 href={visitReturn}
+                onClick={volumeReturn ? returnToSeries : undefined}
               >
-                {isSeriesReturn(visitReturn)
+                {volumeReturn
                   ? m.literary_series_return({}, { locale: locale as never })
                   : visitReturn.endsWith('/library/import-vndb#vndb-current-library')
                     ? m.library_vndb_browse_back({}, { locale: locale as never })

@@ -75,7 +75,7 @@ export function hasNativeRealmGrantCommands(value: unknown, pool: Pool, access: 
   return native?.pool === pool && native.access === accessRoot(access);
 }
 
-/** Notebooks have a fenced sharing command. A manuscript has only its original author. */
+/** Notebook sharing and manuscript editor assignments use their own fenced commands. */
 function validDelegableActions(actions: readonly string[]): boolean {
   return (
     validActions(actions) &&

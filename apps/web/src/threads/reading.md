@@ -17,8 +17,10 @@ entry groups mute, thread saves, unread markers and saved discussions.
 The opening `FeedActionBar` owns the reply count and link, votes, share, save and overflow.
 Offer erasure of the viewer's contributions in that overflow. Keep confirmation and uncertain intent
 with the discussion when the menu closes. Each reply has its own actions and target.
-Open Reply navigation from the opening’s More menu and Reply path from the reply’s More menu. Keep a reply's
-position inside its path disclosure. The opening and replies need no separate action footer.
+The opening’s More menu offers Reply navigation. On a reply, Show reply chain reveals earlier posts in
+place and keeps the reading position inside the disclosure. Open path manager takes the reader to their
+Paths workspace with that post selected. Namespace access determines what they can change there.
+The opening and replies need no separate action footer.
 
 On wide screens place the writing entry under the opening beside the sort selector. Expand writing
 in place. On phones keep sorting directly below the opening reactions. Use the shell’s bottom slot

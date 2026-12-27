@@ -13,6 +13,16 @@ compute Bayesian scores, or reorder a loaded preview. A sparse or empty native p
 the continuation stays opaque and generation-bound. Changing order or population starts a fresh traversal. Browser
 history restores the exact prior query, population and continuation.
 
+## Collection search in Web
+
+After validating the address and matching the reader, [Web](search-application.ts) treats a Collection
+filter with Top rated and a selected Realm as an unsupported combination. This includes previews and
+continued pages. Production Search cannot yet rank the complete filtered membership. No hits, refusal,
+temporary outage or question choice can be inferred. Keep the search intact and offer the
+[original Collection](discovery-public-links.ts) with its own access check, order and no search terms
+or filters. The reader can inspect available Realm figures for individual works or editions there by
+following the original entries. Back restores the search. Keep transient read recovery separate.
+
 ## Native outcomes
 
 The control preserves the selected population and explains each native outcome:

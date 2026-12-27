@@ -7,15 +7,16 @@ import {
   type HistoryRegistry,
 } from '../contract/index.ts';
 
-const manage = 'content.manuscript.set_title_editor';
-const titleChanges = [
-  [manage, 'com.rezics.content.manuscript.title-editor.changed.v1'],
-  ['content.manuscript.edit_title', 'com.rezics.content.manuscript.title-edited.v1'],
+const editorChanges = [
+  ['content.manuscript.set_title_editor', 'com.rezics.content.manuscript.title-editor.changed.v1', 'author'],
+  ['content.manuscript.edit_title', 'com.rezics.content.manuscript.title-edited.v1', 'editor'],
+  ['content.manuscript.set_order_editor', 'com.rezics.content.manuscript.order-editor.changed.v1', 'author'],
+  ['content.manuscript.reorder_chapters', 'com.rezics.content.manuscript.chapters-reordered.v1', 'editor'],
 ] as const;
-const unavailable = { ready: false, gap: 'manuscript-title-history-association-unavailable' } as const;
+const unavailable = { ready: false, gap: 'manuscript-editor-history-association-unavailable' } as const;
 
 /** The author owns the command home. Either enrolled account can reach its own erasure barrier. */
-function titleActor(artifact: HistoryArtifact, barrier: HistoryBarrier, management: boolean) {
+function manuscriptActor(artifact: HistoryArtifact, barrier: HistoryBarrier, management: boolean) {
   const { accounts, locator, partition } = artifact;
   if (
     locator.artifactType === 'durable-work/v1' ||
@@ -35,8 +36,9 @@ function titleActor(artifact: HistoryArtifact, barrier: HistoryBarrier, manageme
 }
 
 /** No workflow consumes these responses. Outbox dispatch and open consumers are checked by the minimizer. */
-export function registerManuscriptTitleHistoryConsumers(history: HistoryRegistry): void {
-  for (const [command, event] of titleChanges) {
+export function registerManuscriptEditorHistoryConsumers(history: HistoryRegistry): void {
+  for (const [command, event, writer] of editorChanges) {
+    const management = writer === 'author';
     history.registerOwner({
       name: command,
       artifactType: 'command-receipt/v1',
@@ -46,7 +48,7 @@ export function registerManuscriptTitleHistoryConsumers(history: HistoryRegistry
         return locator.artifactType === 'command-receipt/v1' &&
           locator.commandKindId === COMMAND_HISTORY_KINDS[command] &&
           locator.principalKind === 'account' &&
-          locator.principalId === titleActor(artifact, barrier, command === manage)?.accountId
+          locator.principalId === manuscriptActor(artifact, barrier, management)?.accountId
           ? { ready: true }
           : unavailable;
       },
@@ -56,7 +58,7 @@ export function registerManuscriptTitleHistoryConsumers(history: HistoryRegistry
       artifactType: 'outbox-event/v1',
       version: 1,
       async readiness(_tx, artifact, barrier) {
-        return artifact.locator.artifactType === 'outbox-event/v1' && titleActor(artifact, barrier, command === manage)
+        return artifact.locator.artifactType === 'outbox-event/v1' && manuscriptActor(artifact, barrier, management)
           ? { ready: true }
           : unavailable;
       },

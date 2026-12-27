@@ -396,10 +396,6 @@ function ReviewPageViewContent({
   );
 }
 
-function EntryId({ id, other }: { id: string; other: string }) {
-  return <ResourceIdentifier value={id} peers={[other]} />;
-}
-
 function subjectKind(type?: string | null) {
   if (type === 'schema:Person') return m.settings_verification_person();
   if (type === 'schema:Organization') return m.settings_verification_organization();
@@ -453,7 +449,9 @@ function AccountVerificationPageViewContent({
   const requestedKind = subjectKind(value?.requestedType) ?? subjectKind(publishedSubject?.type);
   const ambiguous =
     different && (!requestedLabel || (requestedLabel === publicSubject.label && requestedKind === publicKind));
-  const currentId = ambiguous ? <EntryId id={publicSubject.id} other={request.catalogueSubjectId} /> : null;
+  const currentId = ambiguous ? (
+    <ResourceIdentifier value={publicSubject.id} peers={[request.catalogueSubjectId]} />
+  ) : null;
   const detailedState = request?.state === 'approving' || request?.state === 'failed';
   const authorized = !!viewerId && actions.length > 0;
   const operation = useOperationAttempt(
@@ -566,8 +564,13 @@ function AccountVerificationPageViewContent({
                       {requestedLabel ?? m.av_requested_subject()}
                     </VerificationLink>
                     {requestedKind && <span className="text-sm text-muted-foreground">{requestedKind}</span>}
+                    {(!requestedLabel || ambiguous) && (
+                      <ResourceIdentifier
+                        value={request.catalogueSubjectId}
+                        peers={ambiguous ? [publicSubject.id] : undefined}
+                      />
+                    )}
                   </div>
-                  {ambiguous && <EntryId id={request.catalogueSubjectId} other={publicSubject.id} />}
                   <RequestDetails request={request} />
                   <ApplicationEvidence request={request} />
                 </>

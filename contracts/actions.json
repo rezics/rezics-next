@@ -84,6 +84,7 @@
   ["manuscript:erase",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:manage_editors",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:read",{"anonymous":true,"x-resource-types":["content.manuscript"]}],
+  ["manuscript:reorder_chapters",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:revise",{"anonymous":false,"x-resource-types":["content.manuscript","content.media"]}],
   ["market:buy",{"anonymous":false,"authority":"own-account"}],
   ["market:cancel",{"anonymous":false,"authority":"own-account"}],
