@@ -4,6 +4,7 @@ import { Slider } from '@rezics/ui/shadcn/slider';
 import { Bone, Camera, Focus, Grid2X2, Pause, Play, Rotate3D, SunMoon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import type { PreviewReference } from '../catalogue';
 import { ModelIssue, type ModelError } from './admission';
 import { lantern } from './lantern';
 import { disposeModel, inspectModel, readModel, type Model } from './read';
@@ -46,46 +47,101 @@ function LabeledSlider({
   );
 }
 
-function Measurements({ stats, locale }: { stats: Stats; locale: string }) {
+type ModelProps = { file: File | null; locale: string; reference?: PreviewReference | undefined };
+
+function Measurements({ stats, locale, file, reference }: ModelProps & { stats: Stats }) {
   const o = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 5 });
   const basis = useId();
+  const comparison =
+    file && stats.gltfScene && reference?.tool === 'model'
+      ? [
+          {
+            label: m.asset_search_triangles({}, o),
+            prefix: reference.versionLabel,
+            source: reference.version,
+            count: reference.triangles,
+          },
+          {
+            label: m.asset_model_scene_triangles({}, o),
+            source: file.name,
+            count: stats.triangles.toLocaleString(locale),
+          },
+        ]
+      : undefined;
   const metrics = [
     [m.asset_model_meshes({}, o), stats.meshes],
     [m.asset_model_vertices({}, o), stats.vertices],
-    [m.asset_model_triangles({}, o), stats.triangles],
+    [m.asset_model_triangles({}, o), comparison ? undefined : stats.triangles],
     [m.asset_model_materials({}, o), stats.materials],
     [m.asset_model_textures({}, o), stats.textures],
     [m.asset_model_bones({}, o), stats.bones],
     [m.asset_model_clips({}, o), stats.clips.length],
   ] as const;
   return (
-    <>
+    <section className="min-w-0 space-y-2">
+      {comparison && (
+        <>
+          <dl
+            aria-describedby={basis}
+            className="@container/counts flex flex-wrap gap-x-8 gap-y-3 border-y py-3 text-sm"
+          >
+            {comparison.map(({ label, prefix, source, count }) => (
+              <div
+                key={label}
+                className="flex min-w-0 flex-1 basis-64 items-center gap-4 @max-[34rem]/counts:justify-between"
+              >
+                <dt className="min-w-0 wrap-anywhere">
+                  <span className="block text-xs text-muted-foreground">{label}</span>
+                  {prefix && <span lang={prefix.lang}>{prefix.text} </span>}
+                  <bdi>{source}</bdi>
+                </dt>
+                <dd className="text-lg font-semibold tabular-nums wrap-anywhere">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <p id={basis} className="text-sm text-muted-foreground">
+            {m.asset_model_scene_reference({}, o)}
+          </p>
+        </>
+      )}
+      <h3 className="text-sm font-medium wrap-anywhere">
+        {file ? m.asset_model_measured({}, o) : m.asset_tool_sample({}, o)}
+        {file && !comparison && (
+          <>
+            {' '}
+            · <bdi>{file.name}</bdi>
+          </>
+        )}
+      </h3>
       <dl
         aria-describedby={stats.gltfScene ? basis : undefined}
         className="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm tabular-nums"
       >
-        {metrics.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd>{value.toLocaleString(locale)}</dd>
-          </div>
-        ))}
+        {metrics.map(
+          ([label, value]) =>
+            value !== undefined && (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd>{value.toLocaleString(locale)}</dd>
+              </div>
+            ),
+        )}
         <div>
           <dt className="text-xs text-muted-foreground">{m.asset_model_dimensions({}, o)}</dt>
           <dd dir="ltr">{stats.dimensions.map((n) => number.format(n)).join(' × ')}</dd>
         </div>
       </dl>
-      {stats.gltfScene && (
+      {stats.gltfScene && !comparison && (
         <p id={basis} className="text-sm text-muted-foreground">
           {m.asset_model_scene_counts({}, o)}
         </p>
       )}
-    </>
+    </section>
   );
 }
 
-export default function ModelViewer({ file, locale }: { file: File | null; locale: string }) {
+export default function ModelViewer({ file, locale, reference }: ModelProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [error, setError] = useState<ModelError>();
@@ -333,20 +389,7 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
           </p>
         </>
       )}
-      {stats && (
-        <section className="min-w-0 space-y-2">
-          <h3 className="text-sm font-medium wrap-anywhere">
-            {file ? (
-              <>
-                {m.asset_model_measured({}, o)} · <bdi>{file.name}</bdi>
-              </>
-            ) : (
-              m.asset_tool_sample({}, o)
-            )}
-          </h3>
-          <Measurements stats={stats} locale={locale} />
-        </section>
-      )}
+      {stats && <Measurements stats={stats} locale={locale} file={file} reference={reference} />}
     </section>
   );
 }

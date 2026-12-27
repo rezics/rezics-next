@@ -12,6 +12,7 @@ import {
   gameDefinitions,
   gameDigest,
   gameId,
+  gameStatement,
   gameGallery,
   gameReleases,
   gameSubjects,
@@ -39,6 +40,9 @@ import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
 import { readGameReleaseRequirements } from '../src/features/catalogue/game-requirements/read';
 import { dependencyLevels } from '../src/features/pages/package-dependency-levels';
 import { assetTechnicalFields, measurementFilter, previewSettings } from '../src/features/pages/asset-technical';
+import { modelReference } from '../src/features/pages/asset-inspection';
+import { assetFields } from '../src/features/pages/asset-publication';
+import { defaultReader } from '../src/subject/reader';
 import { acceptsFile, selectedTool, suggestedTool } from '../src/features/asset-tools/catalogue';
 import { orderAssetFilters } from '../src/features/catalogue/asset-specifications';
 import { refinementProperties } from '../src/search/refinement/model';
@@ -323,6 +327,40 @@ test('the Subject passes only unambiguous, visible settings and preserves exact 
   expect(sorted).toHaveLength(roster.length);
   expect(sorted.slice(0, 10)).toContainEqual(expect.objectContaining({ property: key, mode: 'range' }));
   expect(orderAssetFilters(roster, ['vfx', 'model'])).toBe(roster);
+});
+
+test('a local model comparison takes one exact count from the visible version', () => {
+  const subject = structuredClone(lanternVersion);
+  const key = 'rezics:triangleCount';
+  const count = (amount: string) => gameStatement(key, { amount, unit: '1' });
+  const reference = () =>
+    modelReference({
+      subject,
+      definitions: gameDefinitions,
+      fields: assetFields(subject, {}, gameDefinitions, 'en', defaultReader),
+      technical: assetTechnicalFields(subject, gameDefinitions, 'en'),
+      locale: 'en',
+    });
+  subject.statements[key] = [count('+0')];
+  expect(reference()).toMatchObject({ version: '1.2', triangles: '0' });
+  subject.statements[key] = [count('+9007199254740993')];
+  expect(reference()?.triangles).toBe('9,007,199,254,740,993');
+  for (const rows of [
+    [],
+    [count('+1'), count('+2')],
+    [gameStatement(key, { amount: '+1', lowerBound: '+0', unit: '1' })],
+    [count('+1.5')],
+    [gameStatement(key, { amount: '+1', unit: 'px' })],
+  ]) {
+    subject.statements[key] = rows;
+    expect(reference()).toBeUndefined();
+  }
+  subject.statements[key] = [count('+30048')];
+  subject.statements[key]![0]!.rezics.release = 'old';
+  expect(reference()).toBeUndefined();
+  subject.statements[key] = [count('+30048')];
+  subject.statements['rezics:versionLabel']![0]!.rank = 'deprecated';
+  expect(reference()).toBeUndefined();
 });
 
 test('tool suggestions do not turn a download address into a preview input', () => {

@@ -1,11 +1,13 @@
 import { Reference } from './references';
 import { isTauri } from '@tauri-apps/api/core';
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import type { State } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
+import { browserClient, hostedSync } from './browser';
+import { PausedBrowserAccount } from './browser-account';
 import { ProtectionSwitch } from './protection';
 import { syncLabel, text } from './messages';
 import { Failure, Field, Prompt, useClient, useTask, Value } from './ui';
@@ -68,7 +70,9 @@ export function useProfileDestination(target: string) {
         {review && (
           <p role="status" className="text-sm">
             {paused
-              ? 'Sync paused after an account change. Edits can sync to the original account when it reconnects.'
+              ? state.pairedAccount
+                ? 'Sync paused after an account change. Edits can sync to the original account when it reconnects.'
+                : 'The paired account is unavailable. Edits can sync to the original account when it reconnects.'
               : 'The profile details changed while you were editing.'}
           </p>
         )}
@@ -96,6 +100,8 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
   const [original] = useState(state.profileName);
   const [value, change] = useState(original ?? '');
   const { run, pending, error, clearError } = useTask();
+  const paused = !state.delegation && state.status === 'account-paused';
+  const hostedAccount = !browserClient && hostedSync && state.signedIn && state.server === hostedSync;
   const stale = original !== state.profileName && !pending;
   function save(name: string) {
     run(async () => {
@@ -103,9 +109,48 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
       close();
     });
   }
+  const openSettings = (
+    <Button
+      variant={paused && !hostedAccount && !browserClient ? 'outline' : 'ghost'}
+      className="ui-touch-target"
+      disabled={pending}
+      onClick={() => {
+        close();
+        settings();
+      }}
+    >
+      {paused ? 'Open sync settings' : 'Open settings'}
+    </Button>
+  );
   return (
     <Prompt title="Vault profile" description={state.delegation ? 'Delegated access' : syncLabel(state)} close={close}>
       <div className="grid min-w-0 gap-5">
+        {paused && (
+          <div className="grid min-w-0 gap-3 border-b pb-4">
+            {state.pairedAccount && <Value label="Paired account" value={state.pairedAccount} />}
+            <p>
+              {state.pairedAccount
+                ? 'Check that you’re signed in with the paired account. Changes saved here can sync to it later.'
+                : 'Check which account this profile belongs to before saving. Local changes can sync later.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <PausedBrowserAccount state={state} disabled={pending} />
+              {hostedAccount && (
+                <a
+                  href={pending ? undefined : '/auth/account'}
+                  aria-disabled={pending || undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-touch-target inline-flex items-center gap-2 font-semibold text-primary"
+                >
+                  {text.hostedAccount}
+                  <ExternalLink aria-hidden className="size-4 shrink-0" />
+                </a>
+              )}
+              {openSettings}
+            </div>
+          </div>
+        )}
         {!state.delegation && (
           <form
             className="grid min-w-0 gap-3"
@@ -150,7 +195,7 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
         )}
         <div className="grid min-w-0 gap-3 border-t pt-4">
           <Value label={text.profile} value={state.profileId!} />
-          {state.pairedAccount && <Value label="Paired account" value={state.pairedAccount} />}
+          {!paused && state.pairedAccount && <Value label="Paired account" value={state.pairedAccount} />}
           {state.server && <Value label="Sync server" value={state.server} />}
         </div>
         <div className="grid gap-2 text-sm">
@@ -162,16 +207,7 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
             <Button variant="outline" disabled={pending} onClick={() => void client.lock('profile')}>
               Lock Vault
             </Button>
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                close();
-                settings();
-              }}
-            >
-              Open settings
-            </Button>
+            {!paused && openSettings}
           </div>
         </div>
       </div>
