@@ -424,9 +424,7 @@ export function StudioEditor({
           const selector = editingPeer.current
             ? '[data-studio="event"] input[aria-required]'
             : '[data-studio="chronology"]';
-          const target = fields.current?.querySelector<HTMLElement>(selector);
-          target?.scrollIntoView({ block: 'center' });
-          return target ?? false;
+          return fields.current?.querySelector<HTMLElement>(selector) ?? false;
         }}
         edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
       />

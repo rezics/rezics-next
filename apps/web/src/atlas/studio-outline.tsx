@@ -125,6 +125,9 @@ export function StudioOutline({
   const [open, show] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const jump = useRef(false);
+  const destination = () =>
+    (jump.current && fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]')) ||
+    trigger.current;
   const sheet = sheetOptions(definition.sheets).find((item) => item.value === active.sheet);
   const event = definition.events.find((item) => item.key === active.event);
   return (
@@ -160,15 +163,10 @@ export function StudioOutline({
         title={m.atlas_world_outline()}
         description={definition.calendar}
         closeLabel={m.post_sections_close()}
-        finalFocus={() => {
-          const input =
-            jump.current &&
-            fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
-          if (input) {
-            input.scrollIntoView({ block: 'center' });
-            return input;
-          }
-          return trigger.current ?? false;
+        finalFocus={() => destination() ?? false}
+        onOpenChangeComplete={(visible) => {
+          // The dialog also resolves finalFocus on subsequent pointer focus. Never scroll during that lookup.
+          if (!visible && jump.current) destination()?.scrollIntoView({ block: 'center' });
         }}
       >
         {open ? (
