@@ -274,7 +274,7 @@ function EditionHeading({ edition, locale, reveal }: { edition: Edition; locale:
               type="button"
               size="sm"
               variant="link"
-              className="ui-touch-target h-auto max-w-full px-0 whitespace-normal"
+              className="ui-touch-target flex h-auto max-w-full px-0 text-start whitespace-normal"
               onClick={() => {
                 reveal(id, 0);
                 first();

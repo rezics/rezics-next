@@ -36,7 +36,7 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
     context,
     locale,
     browserSessionOwner.getSnapshot().revision,
-    ...records.map(({ id }) => id),
+    ...records.map(({ id, edition }) => [id, edition?.release]),
   ]);
   useEffect(() => {
     if (!root.current || !router) return;
@@ -75,12 +75,12 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
             const first = matches[0];
             if (!first) return null;
             return (
-              <p key={property} className="text-sm font-normal">
+              <p key={property} className="flex flex-wrap items-baseline gap-x-2 text-sm font-normal">
                 <span lang={first.label.lang} className="text-muted-foreground">
                   {first.label.text}
                 </span>
                 {matches.map(({ statement, value }) => (
-                  <bdi key={statement} lang={value.lang} className="ms-2 inline-block max-w-full">
+                  <bdi key={statement} lang={value.lang} className="max-w-full">
                     {value.text}
                   </bdi>
                 ))}
@@ -105,10 +105,10 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TabsList aria-label={m.subject_compare_title({}, o)} className="group-data-horizontal/tabs:h-auto">
-          <TabsTrigger className="ui-control-sm" value="details">
+          <TabsTrigger className="ui-control-sm flex-none px-2" value="details">
             {m.subject_details({}, o)}
           </TabsTrigger>
-          <TabsTrigger className="ui-control-sm" value="chapters">
+          <TabsTrigger className="ui-control-sm flex-none px-2" value="chapters">
             {m.book_contents_chapters({}, o)}
           </TabsTrigger>
         </TabsList>

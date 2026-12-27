@@ -73,6 +73,7 @@ async function overviewReader(
     if (eligible) {
       if (kind === 'bf:Instance') {
         record.edition = {
+          release: body.subject.release,
           chapters: !!page.catalogue?.directions?.some(
             (direction) =>
               direction.property === 'rezics:chapter' &&

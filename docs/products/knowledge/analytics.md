@@ -57,6 +57,12 @@ different markets. Read the conditions under each one. **Unknown** means no valu
 here. If a requested value disappears from both entries, **Edit requirements** lets you choose
 again. Going back to the previous filter clears your choices.
 
+For two editions, open **Chapters**. Check the positions beside each chapter or choose
+**Contents order** to follow each edition’s sequence. **Show more** can reveal another
+match. A blank in the catalogue cannot prove that the book left out a chapter. Choose a
+position to visit that chapter, then use browser Back to resume the comparison. Return
+to **Details** for your requirements and export.
+
 For [software](../guides/games.md), compare applications for their licences and services.
 Choose the exact releases to check version numbers, components and release notes. A store
 listing tells you where to look. Check the release documentation and files for the feature
