@@ -21,9 +21,16 @@ several books still leads to the same conversation and the same community rules.
    and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
    saved account draft exist, compare them before choosing one to edit.
 
-To appear in [Linked subjects](realms.md#find-a-discussion-by-subject), include the
-Subject in the opening under **Subjects (optional)**. A text link or a reply cannot
-place the thread there. Check which references are selected before publishing.
+The starting Subject and the additional Subjects selected on the opening can place the thread in
+[Linked subjects](realms.md#find-a-discussion-by-subject). A link in the text or a reply cannot
+do that. If the Realm asks you to choose a section or topic, check the suggestions and complete
+any required fields. The group can let you discuss a model while reserving the **Confirmed**
+label for managers.
+
+A draft can outlive a group's settings. Check the destination and choices again when publishing
+it. If the group changes a rule, review the updated form before trying again. If you lost the
+response to an earlier attempt, look for the original discussion before starting another copy.
+A later rejection doesn't tell you whether the first attempt reached the forum.
 
 ## Reply to a specific point
 

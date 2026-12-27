@@ -58,15 +58,22 @@ Try again reruns the current route and its normal address checks. The missing st
 identity, membership decision or access command. The [public directory](#public-realm-discovery) receives
 no address, name or filters from the failed visit. Only an explicit selection opens another Realm.
 
-The named and UUID Realm routes share Home, Categories, Tags, Catalogue, Publications, About and permission-gated
-Settings. Home reads the Realm's discussion feed and links directly to its conversations. Categories shows the
-Realm's Subjects, currently Characters. An empty public discussion feed with an available discussion source links
-to Categories. Shelf continuation and publication returns retain their admitted address.
+The named and UUID Realm routes share Home, Catalogue types, Discussion filters, Catalogue,
+Publications, About and permission-gated Settings. Home links to the Realm's discussion feed.
+A configured encyclopedia groups published Subjects under Characters, Works and Concepts.
+Shelf continuations and publication returns retain their admitted address.
 
-Join and Follow sign-in links on a readable Realm view use the current same-site address, including its view, query
-and fragment. About and Home show the Realm description, member count and rules. Settings uses current authority
-for appearance, rules, schedule, members, questions, moderation, access and lifecycle. The Tags view requires a
-scoped Content observation. Storybook supplies illustrative tag data.
+Join and Follow sign-in links on a readable Realm view use the current same-site address.
+A discussion selection can survive sign-in. Its private cursor cannot move to the new
+reader. About and Home show the Realm description, member count and rules. Settings checks
+current authority for appearance, rules, schedule, members, questions, moderation, access,
+classification and lifecycle.
+
+[Discussion filters](../src/community/realm-catalogue-navigation.md#linked-discussion-subjects)
+can work without an encyclopedia. Visitors can browse public Realms while public discovery is
+open. The private directory needs explicit account admission. Selecting a model from an
+opening or choosing a Realm field keeps the same publication place. Management still needs
+a separate capability. Storybook supplies illustrative identities and decisions.
 
 ## Community page head
 

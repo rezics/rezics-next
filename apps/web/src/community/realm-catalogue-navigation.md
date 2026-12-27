@@ -7,14 +7,14 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 ## A community visit
 
 Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
-membership, Realm following, About, Classification and admitted Polls available under their own rules. Neither
-address mounts scoped Search, its header preset, the reading preview, Publications or Categories.
+membership, Realm following, About, Discussion filters and admitted Polls available under their own rules. Neither
+address mounts scoped Search, its header preset, the reading preview, Publications or Catalogue types.
 A direct catalogue link explains the missing configuration. Managers can open Settings with the
 same public return address. An empty shelf alone says nothing about configuration.
 
 Complete catalogue has one Browse all works link to Search. On Catalogue the shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
-[contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
+[contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Catalogue types and
 Publications. The embedded page retains in-page section links and independent shelf positions.
 The publication shelf retains its own editorial order and continuation. Search owns the full catalogue
 and available rating options. Its embedded view uses the current Realm identity, released facets and
@@ -44,10 +44,10 @@ allowlist and cursor.
 
 ## Realm discussions and categories
 
-On Home and Categories the heading of every current discussion preview links to
+On Home and Catalogue types the heading of every current discussion preview links to
 `/realms/{id}/discussions` in the same locale. The adjacent order menu opens that full list in the chosen
 order even when the preview fits. The preview keeps its recent snapshot and disclosed pins. A complete, empty public home
-can still suggest Categories when the Realm has a catalogue. An unavailable preview makes no claim about the list.
+can still suggest Catalogue types when the Realm has a catalogue. An unavailable preview makes no claim about the list.
 
 The discussion page waits for the browser reader. It reads the active Realm identity and
 `/v1/publication-places/{id}/threads?kind=discussion` with the same credential. A signed-in request must
@@ -64,7 +64,7 @@ retire the old result. The Thread breadcrumb can return to the same list window 
 focus to the admitted opener or the list heading if the opener has disappeared. A reader change or a new focus
 choice cancels restoration.
 
-A configured Realm offers **Categories** from Home and its discussions. The directory at
+A configured Realm offers **Catalogue types** from Home and its discussions. The directory at
 `?view=categories` gives each category a purpose and up to three different names from the current Home
 publication window. It makes no shelf reads. A missing example says nothing about how many entries
 the category holds. The [native category contract](../../../../services/kernel/src/community/docs/publications.md#realm-home-publication-shelf)
@@ -108,9 +108,12 @@ site visit without naming a community or asserting why access changed.
 
 ## Linked discussion Subjects
 
-**Classification** opens `?view=classification` on either localized Realm address, with or without
-a Realm catalogue. Signed-out visitors can sign in and return. The current reader needs
-`realm.discussion_subjects` and a fresh [Content read](../../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects).
+**Discussion filters** opens `?view=classification` on either localized Realm address, with or
+without a Realm catalogue. [Choose one audience](realm-community/classification-visit.ts) for
+the entire visit. Prefer the admitted private operation. The independent
+[public opening](../../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
+admits read-only browsing for a guest or a signed-in reader without the private grant.
+Keep that visitor's actual credential. A refused read never falls back to another audience.
 Reader replacement, locale changes, expired admission and denial retire the visible window.
 
 **Linked subjects** groups current opening references by their exact type. A link indicates
@@ -138,7 +141,33 @@ follow action or copy action in the discussion pane.
   A sparse selection can advance before a name is available. Incomplete coverage offers retry.
   Restart clears both cursors and preserves valid selection coordinates.
 - The separate Realm catalogue retains its own search and return address. A hidden catalogue
-  cannot take over the Classification page's search field.
+  cannot take over the discussion directory's search field.
+
+## Realm classifications
+
+Choose **Realm classifications** for fields the community manages. The
+[address](realm-community/managed-address.ts) sets `view=classification&source=managed`.
+Direct links select one option. The filter dialog combines options and offers a current
+Subject filter. `filters` contains option IDs. `match=any` switches their intersection to a
+union. `descendants=yes` includes child choices. `subject` carries one original opening
+Subject and `emptyFieldId` identifies a fully disclosed field. Both remain required across
+a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
+See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).
+
+The [list](realm-community/managed-discussions.tsx) shows the current filters above the
+results, with a field directory beside them on wide screens and below them on narrow screens.
+An option is a direct link. A dialog change stays local until applied. Changing criteria or
+order starts on the first page. Keep the private cursor only on an admitted return to the
+same scope. A shared address or sign-in destination carries the selection without a position.
+An invalid address cannot broaden to all discussions. When coverage is incomplete, offer a
+new observation. A sparse window can have another page.
+
+On a Thread, public labels require the same opening revision. They link back to a single
+filter without granting editorial access. The private view can additionally offer
+**Edit classification**. Replace a complete set only after a current authorized read. Reload
+on a revision conflict. The [field editor](realm-management/discussion-fields/README.md)
+manages the policy separately. Posting uses the destination's own form even when the private
+directory is unavailable.
 
 ## Rating meaning and unavailable seams
 

@@ -40,9 +40,9 @@ Use **Search opening posts** or choose **Questions only** in the filters. To sea
 choose up to four discussions on the page. The general **Discussions** page outside the
 Realm lists threads published in Global.
 
-### Find a book in Categories
+### Find a book by catalogue type
 
-If the Realm has an encyclopedia, **Categories** groups its entries into **Characters**,
+If the Realm has an encyclopedia, **Catalogue types** groups entries into **Characters**,
 **Works** and **Concepts**. Choose **Works** and select a book to read discussions about
 it in this Realm. **Open entry** takes you to the encyclopedia page instead.
 **Latest in this Realm** still covers the whole group.
@@ -53,15 +53,42 @@ in the Realm and select the book as a Subject.
 
 ### Find a discussion by subject
 
-In a public Realm, open **Classification** and choose the type of thing you have in mind.
-For example, choose **AI model** and pick a model to see discussions that link it in
-their opening Post. Open the model itself to check its identity. **Copy link** shares
-the selection. **Back** returns you to the list. You need a signed-in account and
-separate platform permission. The Realm can use this directory without an encyclopedia.
+In a public Realm, open **Discussion filters → Linked subjects**. Choose **AI model** and
+pick a model to see discussions whose opening links to it. Open the model to check its identity.
+The Realm can offer discussion filters without an encyclopedia. Some sites require sign-in
+and separate permission to browse. A shared address always uses your own access.
 
-Counts are minimums. Search and title order apply to the current page. Use **Find subjects
-across REZICS** to look beyond it. A suggestion still needs a matching discussion here.
+Counts are minimums. Search and title order here apply to the current page. **Find subjects
+across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
 Continue past empty pages when offered. If coverage is incomplete, retry later.
+
+### Combine a section and a subject
+
+Choose **Filter by Realm choices** from the model, or open **Realm classifications** directly.
+Pick a section such as **Bugs**. Add **Translation** and choose whether a report must match
+both choices or either one. An opening link to the selected model remains required in both
+cases. **Include child options** also matches reports filed below a selected parent. Where
+available, **Show discussions missing a field** finds reports that still need a choice.
+
+**Questions only** is independent of **Accepted answer**. A report with no visible accepted
+answer may have replies. A selected answer also doesn't tell you whether a fix shipped.
+Choose a discussion to read the replies. **Back** returns to the list. **Copy link** shares
+the selection. Recipients start at the first page they can read.
+
+### Set up sections and tags
+
+If you manage the Realm and have access, open **Manage Realm → Discussion classification**.
+Create a **Section** field with **Direct selection**, make it required and allow one choice.
+Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
+managers only. Create an optional **Topics** field with several choices for tags. Pick an
+existing Subject for a shared book, person or model, or use a local label for a workflow
+such as **Needs review**.
+
+Use **Manager approval** when you need to check what a writer actually linked. Editing the
+opening ends that approval. A direct selection survives. To move a report, open the
+discussion and choose **Edit classification** or **Classify discussion**. Review the
+whole selection before saving. The conversation and its replies stay together. Restricting
+who may choose a label leaves the discussion's readership unchanged.
 
 ## Start a Realm
 

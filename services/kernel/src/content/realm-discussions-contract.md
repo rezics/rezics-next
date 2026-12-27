@@ -5,6 +5,88 @@ selects a publication place. [Subject threads](discussions-contract.md#subject-t
 require a direct opening reference. The [mixed Subject feed](discussions-contract.md#subject-community-feed)
 can include a dedicated Realm's other discussions. Each list has its own query and continuation.
 
+## File and change a discussion
+
+A public Realm has one discussion Board. The [policy](classification-policy.sql) on its
+publication place owns one classification revision and one set of definitions. The Thread
+owns a revision, selected option IDs and the opening revision supporting any approvals.
+The [three sources](../../../../docs/realm-classification.md#choose-the-source) have different
+lifetimes. A catalogue and a Concept alias for each target are unnecessary.
+
+Under `/v1/realms/{realmId}` use the smallest operation that answers the question.
+[Routes](routes.ts) · [Schemas](classification-schemas.ts) · [Field editor](../../../../apps/web/src/community/realm-management/discussion-fields/README.md)
+
+| Operation | What it authorizes |
+| --- | --- |
+| GET `discussionForm` | A signed-in writer with `thread:create`, `realm:participate` and current access to a public Realm gets policy and visible choices. No Thread records or private directory grant required. |
+| GET `discussionClassifications?fieldsOnly=yes` | Inspect the policy under the explicit `realm_thread_tags` platform grant and `realm:read`. Unavailable Subject slots omit the Subject ID and name. |
+| PUT `discussionFields` | An authorized manager submits `policyRevision` and the full set of fields. Read back the new definition to obtain the assigned IDs. |
+| GET `discussionClassifications?threadId=…` | Inspect one current Thread, its opening revision, selection revision, visible choices, eligible approvals and editing capability. This read bypasses the directory projection. |
+| PUT `discussionClassifications/{threadId}` | Submit `policyRevision`, `revision`, `openingRevisionId`, `asManager` and the entire proposed `choices`. Require current participation and opening authorship, or act explicitly with `realm:manage`. |
+| GET `discussionClassifications` with list predicates | Traverse current disclosures for this Realm. Use the [public operations](#read-a-shared-discussion-link) for visitors admitted to public browsing. |
+
+Except for the posting form, the private routes require the explicit platform grant. Responses
+are private. Management also requires an owned Realm. The [command](classification-commands.ts)
+binds the actual account and capacity into the receipt, uses current grants before replay, and
+rejects a new stale change with 409. Use the same idempotency key and body after a lost response.
+A later refusal cannot prove the first request failed. Reconcile the observed publication or
+decision before issuing a replacement.
+
+### Which changes are valid?
+
+[Validation](discussion-classification.ts) admits up to eight fields, 64 options total,
+one to eight direct choices per field as its configured maximum, and at most 32 choices
+per Thread. Names are trimmed, single-line NFC text up to 80 code points. An option names
+one local label or one original public Subject. A Subject can occur in several fields.
+Every new key is rebound on the server, including references in rules. Keep an existing
+field's source and each retained option's Subject fixed. Changing meaning requires a new key.
+Retirement makes the old key ineligible immediately, without scanning the Realm's Threads.
+
+Parents stay in one field. Reject missing parents and cycles. A selected child implies its
+ancestors for inherited restrictions and optional descendant discovery. Count only explicit
+choices against the maximum. A `restrictedWith` rule names up to four options in other fields.
+Reject impossible combinations. Check the **transition** into or out of the intersection of
+the rule's own option and every listed option. Checking just the changed checkbox would allow
+an author to enter a protected combination by changing its other operand.
+
+An approval requires a manager and a direct Subject reference on the exact published opening.
+Opening edits retire approvals. Independent assignments survive. Check the Subjects on both
+the old and proposed paths under public and caller access. A partially disclosed set cannot
+replace a complete one. A manager can remove an obsolete option in the definition. Reducing a
+limit keeps existing selections until the next classification change, when the new limits apply.
+A required field must have an unrestricted direct path. An approval field cannot be required.
+
+### First publication
+
+`POST /v1/threads` and publishing the opening of an existing account draft take the same
+`classification: { policyRevision, choices }`. Check the current Realm and Board in the
+[publication transaction](classification-publication.ts). Fresh publication enforces required
+fields even when the caller omitted the selection. Empty public forms also carry the observed
+revision. A protected Realm suspends the public policy and rejects supplied public choices.
+The saved definition and previous decisions survive. A reply or subsequent text edit cannot
+file a selection. Use the classification command to move an existing report.
+
+A successful change records the operator, policy revision, Thread, opening and before/after
+choices in Content's event stream. A no-op produces no second event. The [source](classification-source.sql)
+and [conditional update](classification-update.sql) share the live head. A withdrawal also
+removes the option from the original publication evidence for [watches](../../../../apps/web/src/threads/board-watch.md#choose-the-scope).
+Re-adding it cannot manufacture a new publication.
+
+### Combine filters
+
+`filters` carries up to 32 distinct option IDs. Require all by default or `match=any` for a
+union. `descendants=yes` includes children recursively. `subjectId` always requires the
+original Subject on the current opening. `emptyFieldId` requires a fully disclosed field and
+no current choice there. Apply those predicates independently of the union. `questionsOnly=yes`
+requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` also requires
+`supportsAnswerStatus` on this place. An unselected or concealed answer gives no evidence
+of silence or of a product fix. `sort` accepts `newest` or `oldest`.
+
+Do not combine `fieldsOnly` or `threadId` with list predicates. The [reader](classification-reader.ts)
+binds the cursor to route, visitor, selection, order, policy, home and listing observation.
+A short page can still have a continuation. Reopen the selection when the cursor expires.
+A manager, a guest and an author each need a fresh observation.
+
 ## Repair managed discussion classifications
 
 When a filtered list misses a discussion, compare its direct classification with the

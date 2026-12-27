@@ -143,6 +143,7 @@ the club as a dedicated source. It won't appear in the book's discussion list sc
 | Where the reader starts | What the reader can find |
 | --- | --- |
 | [Realm discussions](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories) | Discussions published in this Realm, including those without a Subject. Choosing a catalogue category leaves this list unchanged. |
+| [Discussion filters](../realm-classification.md#choose-the-source) | Browse a current opening link, an independent assignment or an approval of an exact revision. A model can play all three roles. |
 | A book on the Realm's [Works shelf](../../apps/web/src/community/realm-community/category-row.tsx) | [Scoped Discussion](../../services/kernel/src/content/discussions-contract.md#subject-threads) requires both that publication place and a reference to the book in the current opening Post. |
 | [General Subject Discussion](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) | Readable openings referencing the Subject across places, discussions and reviews from dedicated Realms, and direct quotations. Each thread appears once and keeps its publication place. |
 | **Questions** | Each question must be marked as such and reference the Subject in the opening, including questions in a dedicated Realm. |
@@ -152,6 +153,8 @@ in the opening can qualify it for Subject Discussion and for
 [Linked subjects](../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
 in the Realm. Neither placement implies the Realm's endorsement of the book.
 The [Realm reading](context.md#realm-context) determines which facts the page presents.
+An explicit [Realm label](../../services/kernel/src/community/docs/book-labels.md) on a Book
+survives a change of reading and applies only to the club that endorsed it.
 
 ### Choose related Realms and sources
 

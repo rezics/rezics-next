@@ -2,15 +2,16 @@
 
 [Current contract](../../realm-classification.md)
 
-**Keep Discourse if visitors need public sections and tags.** A guest can read a public
-REZICS discussion but cannot follow a shared **Bugs × Model X** link to the other
-reports. One Realm is a plausible pilot for a new group whose readers have the
-required grants and whose staff can triage by hand.
+**One Realm can organize a public feedback pilot. A full Discourse replacement remains
+unproven.** Public discovery has its own switch, initially closed. With it open, a visitor
+can follow **Bugs × Model X** without a moderation grant. With it closed, a permitted author
+can still file a report. Keep a forum that depends on section-specific readership, merging
+duplicate topics or full reply search on its current service until those workflows are covered.
 
-This source review compares [Discourse at 0251c030a](https://github.com/discourse/discourse/tree/0251c030af58829c98771eb4434427f2b7f71fde)
+This review compares [Discourse at 0251c030a](https://github.com/discourse/discourse/tree/0251c030af58829c98771eb4434427f2b7f71fde)
 ([GPL-2.0-or-later](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/README.md#copyright--license))
-with [REZICS at 681462774f516](https://github.com/rezics/rezics-next/tree/681462774f516b2076dea59452de39336fdf4384)
-and the managed answer filters linked below.
+with the linked REZICS sources. Read the [live sample and source analysis](forum-classification.md)
+for the distinction between a section, a tag and their intersection.
 It traces Web callers, mounted routes and fixture definitions. Live availability and
 capacity remain unverified. Solved, Assign and Topic Voting are optional plugins.
 [First public scope](../../scope.md#public-systems) defers watches, pins, slow mode
@@ -18,15 +19,17 @@ and the moderator workbench.
 
 ## Follow one report
 
-**Find the section as a guest — unmet.** Discourse tests [anonymous intersections](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/tags_controller_spec.rb#L622-L653)
+**Find the section as a guest — conditional.** Discourse tests [anonymous intersections](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/tags_controller_spec.rb#L622-L653)
 and [counts excluding private children](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/categories_controller_spec.rb#L152-L180).
-REZICS offers [All discussions](../../../apps/web/src/community/realm-community/discussions.tsx)
-and [public Subject links](../../../services/kernel/test/content/realm-subject-discussion.test.ts).
-The linked Subject and managed field directories require a public Realm, read access and an
-[explicit Global account grant](../../../services/kernel/src/access/gates/catalogue.ts)
-for `gate:realm_thread_tags`. The [HTTP fixture](../../../services/kernel/test/content/discussion-classification-http.test.ts)
-shows a signed-in author obtaining the form and filing a report under a required choice
-while the directory returns `platform_closed`.
+An installation can open [shared read-only discovery](../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
+for public Realms. The [Web reader](../../../apps/web/src/community/realm-community/classification-visit.ts)
+uses the visitor's credential and rechecks the same filters. A denied account cannot retry
+as a guest. Sharing omits cursors. The public reader returns eligible choices and labels,
+omitting assignment rules and management metadata. Counts in the linked directory are
+minimums. There is no exact unread count per section. The private directory and field editor
+require a separate [account grant](../../../services/kernel/src/access/gates/catalogue.ts).
+A permitted writer can still obtain the [posting form](../../../services/kernel/test/content/discussion-classification-http.test.ts)
+when directory access is closed.
 
 **Post and reply — match.** An authorized participant can
 [start a Thread](../../../apps/web/src/threads/discussion-actions.tsx),
@@ -44,9 +47,13 @@ A moderator needs [`realm:manage`](../../../services/kernel/src/content/classifi
 for manager-only choices. A [club endorsement](../../relationships.md#who-speaks-for-a-group)
 concerns a Book, so it supplies no Thread classification.
 
-The [Content routes](../../../services/kernel/src/content/routes.ts) support combined
-filters, atomic filing and reassignment. Web integration of the managed directory,
-Thread controls and composer defaults was in progress at review.
+The [Content routes](../../../services/kernel/src/content/routes.ts) and
+[Web reader](../../../apps/web/src/community/realm-catalogue-navigation.md#realm-classifications)
+support combined filters, atomic filing and reassignment. A writer can start with writable
+defaults, review the real destination and publish. A manager can move the Thread and leave
+its replies together. The directory supports up to eight fields, 64 choices across all fields
+and 32 selections on one Thread. The [direct Subject directory](../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
+can follow original books, people and models without adding them to that controlled vocabulary.
 
 **Find a prior workaround — partial.** The [composer](../../../apps/web/src/threads/new-thread-related.tsx)
 compares titles and Subjects against
@@ -90,21 +97,21 @@ latest activity and reply counts. Intersecting two loaded pages can miss a repor
 
 ## What would change the decision?
 
-First decide whether to offer read-only public discovery. Open the same selection as
-a guest and an ordinary author. Recheck each label and opening without sharing private
-cursors or granting management rights.
-Then publish, refile, answer and conceal the answer. Verify the filtered queue and
-Inbox return with a second reader on the same installation.
+On a deployment that intends to open discovery, compare the same selection as a guest,
+an ordinary author and a manager. Recheck each label and opening. Publish, refile, answer
+and conceal an answer. Verify the filtered queue and Inbox return with a second reader
+on the same installation. Repeat with public browsing closed. A private link or previously
+issued cursor cannot reopen it.
 
-A busy section can be expensive even within the [limit of eight fields and 64 options](../../../services/kernel/src/content/discussion-classification.ts).
-For intersections the [reader](../../../services/kernel/src/content/classification-reader.ts)
-starts with the filter covering the fewest option IDs. Suppose it starts with Bugs.
-If 1,200 newer bug reports precede the first one about Model X, twelve candidates
-per request put the first match on request 101 under stable conditions. The
-[managed answer filter](../../../services/kernel/src/content/board-question-status.ts)
-checks at most one selected revision per surviving candidate, first publicly and
-then for a signed-in account. The Board's three-way status can scan repeated
-batches of 24 hidden replies within one deadline.
+The [reader](../../../services/kernel/src/content/realm-discussions-contract.md#cost-of-intersecting-managed-choices-and-opening-links)
+seeks the selected groups and can use the ordered Subject path when coverage is complete.
+For **Bugs × Model X**, 1,200 newer Bugs before a single matching model link need not
+block discovery. The shorter index can locate that one report immediately. A rejected
+prefix of 1,200 candidates on **every** eligible path still puts the first match on
+request 101 with twelve candidates per request. These are work bounds and examples.
+The [answer filter](../../../services/kernel/src/content/board-question-status.ts) checks
+at most one selected revision per surviving candidate, under public and actual disclosure.
+The Board's separate three-way status can scan batches of 24 hidden replies within one deadline.
 [Measure](../../areas/content/classification.md#finish-a-sparse-read) time to the first
 match and exhaustion, work per request and backlog after moves. An empty page with a
 continuation or incomplete coverage cannot clear the queue.
