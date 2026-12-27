@@ -288,7 +288,11 @@ export function DraftEditor({
   turn,
   setTurn,
   disabled,
+  review,
+  initialFocus,
 }: {
+  initialFocus: string | undefined;
+  review: ((ids: string[]) => void) | undefined;
   conversation: Conversation;
   change: (next: Conversation) => void;
   branch: string | undefined;
@@ -298,23 +302,17 @@ export function DraftEditor({
   disabled: boolean;
 }) {
   const [speakerId, chooseSpeaker] = useState('');
-  const [resume, setResume] = useState<string>();
+  const [resume, setResume] = useState(branch ?? initialFocus);
   const { messages, participants } = conversation;
   const speaker = participants.find((p) => p.id === speakerId) ?? participants[0];
   const canAdd = !disabled && messages.length < 2000;
   const leaf = branch ? messages.findIndex((item) => item.id === branch) : -1;
-  const branchHeader = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!branch || turn !== null) return;
-    branchHeader.current?.focus({ preventScroll: true });
-    branchHeader.current?.scrollIntoView({ block: 'start' });
-  }, [branch, turn]);
   function edit(index: number, origin?: string) {
     setResume(origin);
     setTurn(index);
   }
   function inspect(id: string | undefined) {
-    setResume(branch);
+    setResume(id ?? branch);
     setBranch(id);
   }
   if (turn !== null)
@@ -335,7 +333,7 @@ export function DraftEditor({
   return (
     <>
       {branch ? (
-        <div ref={branchHeader} tabIndex={-1} className={row + ' scroll-mt-44 border-y py-2 focus:outline-none'}>
+        <div className={row + ' border-y py-2'}>
           <Button type="button" variant="ghost" onClick={() => inspect(undefined)}>
             <ArrowLeft aria-hidden />
             {m.library_annotation_back()}
@@ -412,7 +410,15 @@ export function DraftEditor({
           key={branch ?? ''}
           conversation={conversation}
           heading={false}
-          author={{ branch, focus: resume }}
+          author={{
+            branch,
+            focus: resume,
+            showInDraft(id) {
+              setResume(id);
+              setBranch(undefined);
+            },
+          }}
+          selection={review && { kind: 'review', choose: review }}
           actions={(message, index) => (
             <div className={row}>
               <Button

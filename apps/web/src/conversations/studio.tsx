@@ -1,4 +1,5 @@
 import {
+  branchIds,
   parseConversation,
   forkConversation,
   type Conversation,
@@ -43,6 +44,8 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
   const [saved, setSaved] = useState(draft);
   const [conversation, change] = useState(() => draft?.conversation ?? initial!);
   const [mode, setMode] = useState<Mode>('edit');
+  // Keep the shared prompt as the return destination if a comparison review is cancelled.
+  const [excerpt, setExcerpt] = useState<string[]>();
   const [branch, setBranch] = useState<string>();
   const [turn, setTurn] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview>();
@@ -80,6 +83,13 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
     setPreview(undefined);
     report(undefined);
     announce('');
+  }
+  const canReview = !stale && !locked && ready && !(saved && dirty);
+  function review(ids?: string[]) {
+    if (!canReview) return;
+    reset();
+    setExcerpt(ids);
+    setMode('publication');
   }
   function send(action: Command) {
     if (!locked) void run({ action, key: crypto.randomUUID() });
@@ -121,6 +131,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
       return;
     }
     reset();
+    setExcerpt(undefined);
     if ('conversation' in value) {
       if (intent.action.kind === 'create') setBranch(undefined);
       setSaved(value);
@@ -239,12 +250,9 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                   {!stale && (
                     <Button
                       type="button"
-                      disabled={locked || !ready || (!!saved && dirty)}
+                      disabled={!canReview}
                       variant={saved && !dirty ? 'default' : 'outline'}
-                      onClick={() => {
-                        reset();
-                        setMode('publication');
-                      }}
+                      onClick={() => review()}
                     >
                       {saved ? m.conversation_select() : m.conversation_prepare()}
                     </Button>
@@ -297,6 +305,8 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
             )}
             <DraftEditor
               branch={branch}
+              initialFocus={excerpt?.[0]}
+              review={canReview ? review : undefined}
               setBranch={setBranch}
               conversation={conversation}
               turn={turn}
@@ -311,7 +321,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
         )}
         {mode === 'publication' && (
           <Publication
-            initialBranchId={branch}
+            initialSelection={excerpt ?? (branch ? branchIds(conversation.messages, branch) : undefined)}
             source={saved ? { draft: saved, preview, clear: () => setPreview(undefined) } : { local: conversation }}
             disabled={locked}
             send={send}
