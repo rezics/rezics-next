@@ -8,13 +8,20 @@ import { Download, Pause, Play } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
-import { cellRect, previewSettings, type ImageSettings } from './sheet';
+import type { PreviewReference } from '../catalogue';
+import { SheetDetails } from './sheet-details';
+import { cellRect, previewSettings, sheetComparison, type ImageSettings } from './sheet';
 import { demoSettings, readRaster, releaseRaster, type Raster } from './source';
 import { checker, isolateChannel, Viewport, type Channel } from './viewport';
 
-type Props = { locale: string; file: File | null; settings?: ImageSettings | undefined };
+type Props = {
+  locale: string;
+  file: File | null;
+  settings?: ImageSettings | undefined;
+  reference?: PreviewReference | undefined;
+};
 
-export default function ImageTool({ locale, file, settings }: Props) {
+export default function ImageTool({ locale, file, settings, reference }: Props) {
   const o = { locale: locale as never };
   const [result, setResult] = useState<Raster | 'error' | null>(null);
   useEffect(() => {
@@ -51,7 +58,15 @@ export default function ImageTool({ locale, file, settings }: Props) {
         <Skeleton className="h-64 w-full motion-reduce:animate-none" />
       </div>
     );
-  return <Editor locale={locale} source={result} file={file} settings={file ? settings : demoSettings} />;
+  return (
+    <Editor
+      locale={locale}
+      source={result}
+      file={file}
+      settings={file ? settings : demoSettings}
+      reference={file ? reference : undefined}
+    />
+  );
 }
 
 function Picker<T extends string>({
@@ -133,16 +148,20 @@ function NumberControl({
   );
 }
 
-function Editor({ locale, source, settings, file }: Props & { source: Raster }) {
+function Editor({ locale, source, settings, file, reference }: Props & { source: Raster }) {
+  const record = reference?.tool === 'image' ? reference : undefined;
   const o = { locale: locale as never };
-  const [grid, setGrid] = useState(() => previewSettings(source, settings));
-  const [mode, setMode] = useState<'image' | 'tile' | 'sprite'>(grid.columns * grid.rows > 1 ? 'sprite' : 'image');
+  const [grid, setGrid] = useState(() => previewSettings(source, settings, record));
+  const cells = grid.columns * grid.rows;
+  const comparison = sheetComparison(source, grid, record);
+  const [loopLength, setLoopLength] = useState(cells);
+  const preset = comparison.suggestion && loopLength !== comparison.suggestion ? comparison.suggestion : cells;
+  const [mode, setMode] = useState<'image' | 'tile' | 'sprite'>(record || cells > 1 ? 'sprite' : 'image');
   const [channel, setChannel] = useState<Channel>('rgba');
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState(0);
   const [download, setDownload] = useState<'ready' | 'saving' | 'error'>('ready');
   const cell = cellRect(source, grid, frame);
-  const frames = grid.columns * grid.rows;
   const preview = useRef<HTMLCanvasElement>(null);
   const frameLabel = useId();
   const generation = useRef(0);
@@ -160,13 +179,13 @@ function Editor({ locale, source, settings, file }: Props & { source: Raster }) 
       const elapsed = Math.floor(((now - last) * grid.fps) / 1000);
       if (elapsed > 0) {
         last += (elapsed * 1000) / grid.fps;
-        setFrame((previous) => (previous + elapsed) % frames);
+        setFrame((previous) => (previous + elapsed) % loopLength);
       }
       id = requestAnimationFrame(advance);
     }
     id = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(id);
-  }, [playing, grid.fps, frames]);
+  }, [playing, grid.fps, loopLength]);
   useEffect(() => {
     const canvas = preview.current;
     if (!canvas || mode !== 'sprite') return;
@@ -182,6 +201,20 @@ function Editor({ locale, source, settings, file }: Props & { source: Raster }) 
   function select(index: number) {
     setPlaying(false);
     setFrame(index);
+  }
+  function resize(columns: number, rows: number) {
+    if (grid.columns === columns && grid.rows === rows) return;
+    select(0);
+    setLoopLength(columns * rows);
+    setGrid({ ...grid, columns, rows });
+  }
+  function loop(count: number) {
+    select(0);
+    setLoopLength(count);
+  }
+  function toggle() {
+    if (frame >= loopLength) setFrame(0);
+    setPlaying(!playing && loopLength > 1);
   }
   function saveFrame() {
     const canvas = document.createElement('canvas');
@@ -214,38 +247,47 @@ function Editor({ locale, source, settings, file }: Props & { source: Raster }) 
   }
   return (
     <div className="@container space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <Picker<typeof mode>
-          label={m.asset_media_view({}, o)}
-          value={mode}
-          change={(value) => {
-            setMode(value);
-            setPlaying(false);
-          }}
-          items={[
-            { value: 'image', label: m.asset_media_image({}, o) },
-            { value: 'tile', label: m.asset_media_tiles({}, o) },
-            { value: 'sprite', label: m.asset_media_sheet({}, o) },
-          ]}
-        />
-        <Picker<Channel>
-          label={m.asset_media_channel({}, o)}
-          value={channel}
-          change={setChannel}
-          items={[
-            { value: 'rgba', label: 'RGBA' },
-            { value: 'r', label: m.asset_media_red({}, o) },
-            { value: 'g', label: m.asset_media_green({}, o) },
-            { value: 'b', label: m.asset_media_blue({}, o) },
-            { value: 'a', label: m.asset_media_alpha({}, o) },
-          ]}
-        />
-        <div className="flex min-h-9 flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {!file && <span>{m.asset_media_moth({}, o)}</span>}
-          <span dir="ltr">
-            {source.width} × {source.height} px
-          </span>
+      <div className={mode === 'sprite' ? 'grid gap-3 @5xl:grid-cols-[2fr_3fr] @5xl:items-start' : ''}>
+        <div className="flex flex-wrap items-end gap-3">
+          <Picker<typeof mode>
+            label={m.asset_media_view({}, o)}
+            value={mode}
+            change={(value) => {
+              setMode(value);
+              setPlaying(false);
+            }}
+            items={[
+              { value: 'image', label: m.asset_media_image({}, o) },
+              { value: 'tile', label: m.asset_media_tiles({}, o) },
+              { value: 'sprite', label: m.asset_media_sheet({}, o) },
+            ]}
+          />
+          <Picker<Channel>
+            label={m.asset_media_channel({}, o)}
+            value={channel}
+            change={setChannel}
+            items={[
+              { value: 'rgba', label: 'RGBA' },
+              { value: 'r', label: m.asset_media_red({}, o) },
+              { value: 'g', label: m.asset_media_green({}, o) },
+              { value: 'b', label: m.asset_media_blue({}, o) },
+              { value: 'a', label: m.asset_media_alpha({}, o) },
+            ]}
+          />
+          {(!file || mode !== 'sprite') && (
+            <div className="flex min-h-9 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {!file && <span>{m.asset_media_moth({}, o)}</span>}
+              {mode !== 'sprite' && (
+                <span dir="ltr">
+                  {source.width} × {source.height} px
+                </span>
+              )}
+            </div>
+          )}
         </div>
+        {mode === 'sprite' && (
+          <SheetDetails locale={locale} source={source} grid={grid} record={record} comparison={comparison} />
+        )}
       </div>
       <div className={mode === 'sprite' ? 'grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_17rem]' : ''}>
         <Viewport
@@ -259,10 +301,10 @@ function Editor({ locale, source, settings, file }: Props & { source: Raster }) 
           select={select}
         />
         {mode === 'sprite' && (
-          <div className="grid min-w-0 gap-3">
-            <div className="grid h-52 place-items-center overflow-hidden rounded-xl" style={checker}>
+          <div className="grid min-w-0 gap-2">
+            <div className="grid h-44 place-items-center overflow-hidden rounded-xl" style={checker}>
               <canvas
-                aria-label={m.asset_media_frame({}, o)}
+                aria-label={m.asset_media_cell({}, o)}
                 role="img"
                 ref={preview}
                 className="size-full min-h-0 min-w-0 object-contain [image-rendering:pixelated]"
@@ -273,54 +315,71 @@ function Editor({ locale, source, settings, file }: Props & { source: Raster }) 
                 label={m.asset_media_cols({}, o)}
                 value={grid.columns}
                 max={Math.min(128, source.width)}
-                change={(columns) => {
-                  select(0);
-                  setGrid({ ...grid, columns });
-                }}
+                change={(columns) => resize(columns, grid.rows)}
               />
               <NumberControl
                 label={m.asset_media_rows({}, o)}
                 value={grid.rows}
                 max={Math.min(128, source.height)}
-                change={(rows) => {
-                  select(0);
-                  setGrid({ ...grid, rows });
-                }}
+                change={(rows) => resize(grid.columns, rows)}
               />
-              <NumberControl label="FPS" value={grid.fps} max={60} change={(fps) => setGrid({ ...grid, fps })} />
+              <NumberControl
+                label={m.asset_media_fps({}, o)}
+                value={grid.fps}
+                max={60}
+                change={(fps) => setGrid({ ...grid, fps })}
+              />
             </div>
             <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
               <span id={frameLabel}>
-                {m.asset_media_frame({}, o)} {frame + 1}/{frames}
+                {m.asset_media_cell({}, o)} {frame + 1}/{cells}
               </span>
+              {frame >= loopLength && <span>{m.asset_media_outside({}, o)}</span>}
               <span dir="ltr">
                 {cell.width} × {cell.height} px
               </span>
             </div>
-            {frames > 1 && (
+            {cells > 1 && (
               <Slider
                 value={[frame + 1]}
                 min={1}
-                max={frames}
+                max={cells}
                 locale={locale}
                 thumbProps={{ 'aria-labelledby': frameLabel }}
                 onValueChange={(v) => select((Array.isArray(v) ? v[0]! : v) - 1)}
               />
             )}
+            <div className="flex flex-wrap items-end gap-2">
+              <NumberControl label={m.asset_media_length({}, o)} value={loopLength} max={cells} change={loop} />
+              {preset !== loopLength && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 whitespace-normal"
+                  onClick={() => loop(preset)}
+                >
+                  {preset === cells
+                    ? m.asset_media_all({ count: cells }, o)
+                    : m.asset_media_first({ count: preset }, o)}
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">{m.asset_media_order({}, o)}</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={frames < 2} onClick={() => setPlaying(!playing)}>
+              <Button type="button" className="min-h-11" disabled={loopLength === 1 && frame === 0} onClick={toggle}>
                 {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
                 {playing ? m.asset_media_pause({}, o) : m.asset_media_play({}, o)}
+                {!playing && (loopLength === 1 ? ' 1' : ' 1–' + loopLength)}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 onClick={saveFrame}
                 disabled={download === 'saving'}
-                className="h-auto min-h-9 max-w-full whitespace-normal"
+                className="h-auto min-h-11 max-w-full whitespace-normal"
               >
                 <Download aria-hidden />
-                {m.asset_media_frame_png({}, o)}
+                {m.asset_media_cell_png({}, o)}
               </Button>
             </div>
             {download === 'error' && <p role="alert">{m.asset_media_save_error({}, o)}</p>}

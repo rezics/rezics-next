@@ -5,6 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { SubjectFacts } from '../../../features/catalogue/subject-facts-view';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import {
+  archiveEdition,
+  prepareSerialCheck,
+  changeSerialCheck,
+  serialEditionTitle,
+} from '../../../kernel/fake/book-count-comparison';
 import { subjectFactsFixture } from '../../../kernel/fake/subject-facts';
 import type { StatementScenario } from '../../../kernel/fake/catalogue-statements';
 import { getLocale } from '../../../paraglide/runtime';
@@ -499,5 +506,109 @@ export const LongSelectedEvidence: Story = {
     await expect(current).toHaveTextContent(longSelectedValue);
     await expect(current).not.toHaveTextContent('https://catalogue.example/explicit-private-draft');
     await phoneTargets([region]);
+  },
+};
+
+export const CheckSerialChapters: Story = {
+  name: 'Check an edition against a public serial',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The edition says 40. You typed 41. Look beyond the empty first page and explicitly check a linked original with 39 publicly readable chapters. Try using the number, restoring your draft or reviewing the change before saving. Only this simulated visit changes.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      credentialMode="session"
+      prepareSessionOnEntry
+      path={`${subjectHref({ id: archiveEdition, label: serialEditionTitle }, getLocale()).href}/edit?property=rezics%3AchapterCount`}
+      prepareFixture={prepareSerialCheck}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.facts_edit_field() }, { timeout: 15_000 }));
+    const amount = canvas.getByRole('textbox', { name: m.correction_amount() });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '41');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_check() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    const inspect = await canvas.findByRole('button', { name: m.book_count_serial_inspect() });
+    await expect(canvas.queryByRole('button', { name: m.book_count_serial_use({ count: '39' }) })).toBeNull();
+    await userEvent.click(inspect);
+    await expect(await canvas.findByRole('button', { name: m.book_count_serial_use({ count: '39' }) })).toBeVisible();
+    await expect(amount).toHaveValue('41');
+  },
+};
+
+export const RestrictedDuringSerialReview: Story = {
+  ...CheckSerialChapters,
+  name: 'A chapter disappears from the same publication during review',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'One chapter becomes unavailable after review. The release and opening do not change. Try checking again for 38 readable chapters or restoring your draft of 41.',
+      },
+    },
+  },
+  play: async (context) => {
+    await CheckSerialChapters.play!(context);
+    const { canvas, userEvent } = context;
+    const citation = 'https://example.org/harbour';
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), citation);
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_use({ count: '39' }) }));
+    const save = canvas.getByRole('button', { name: m.book_count_save() });
+    await expect(save).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    const attempts = changeSerialCheck('restricted');
+    await userEvent.click(save);
+    await expect(await canvas.findByText(m.book_count_serial_stale())).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
+    await expect(save).toBeDisabled();
+    await expect(attempts()).toBe(0);
+  },
+};
+
+export const SerialCheckRecovery: Story = {
+  ...CheckSerialChapters,
+  name: 'Keep an edition draft when the page expires and editing closes',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A fresh check loses its page. After choosing the book again, the editor loses permission to save. The original draft and independently entered citation stay in the form.',
+      },
+    },
+  },
+  play: async (context) => {
+    await CheckSerialChapters.play!(context);
+    const { canvas, userEvent } = context;
+    const url = 'https://example.org/edition';
+    const use = { name: m.book_count_serial_use({ count: '39' }) };
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), url);
+    await userEvent.click(canvas.getByRole('button', use));
+    const attempts = changeSerialCheck('expired-page');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_refresh() }));
+    await expect(await canvas.findByText(m.book_count_serial_missing())).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('41');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_catalogues_first() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_count_serial_inspect() }));
+    await userEvent.click(await canvas.findByRole('button', use));
+    changeSerialCheck('read-only');
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
+    await waitFor(() => expect(canvas.queryByRole('button', { name: m.book_count_serial_refresh() })).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_restore() + ' · 41' }));
+    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('41');
+    await expect(canvas.getByRole('heading', { name: m.book_count_draft() })).toHaveFocus();
+    await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(url);
+    await expect(canvas.getByRole('button', { name: m.book_count_save() })).toBeDisabled();
+    await expect(attempts()).toBe(0);
   },
 };

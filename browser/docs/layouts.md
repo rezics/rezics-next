@@ -29,6 +29,17 @@ note text, references, live tab addresses or titles, file handles, server detail
 Save an open site as a workspace link first. Layouts use the [eligible HTTPS addresses](../../apps/browser/src/agent/page.ts)
 without queries, fragments or sign-in details. Followed lists are outside the layout.
 
-If a note or link is removed, replaced or becomes ineligible, open the marked layout to edit its selection.
+## Replace a missing tab
+
+Open the marked layout. **Opening order** shows the tabs that would open after saving. An unavailable
+tab keeps its original number in the message below the list. The remaining tabs move up. For example,
+if tab 2 is missing, tabs 1 and 3 become the split pair on a supported desktop.
+
+- **Add to end** puts a new selection after the remaining tabs. **Skip gaps and save** keeps the order shown.
+- Under **Next selection**, choose **Replace saved tab 2**. Check a link or note to put it between the original tabs 1 and 3.
+  Review the new order before saving. Clear the replacement to choose again.
+- **Cancel** keeps the original layout. Saving leaves open tabs alone. Select the saved layout to review it
+  before opening new tabs.
+
 A change during review can interrupt opening. Already opened tabs stay in place. Check them before opening
 the layout again. Removing a layout leaves notes, links and tabs intact.

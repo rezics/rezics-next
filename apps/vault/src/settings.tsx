@@ -14,7 +14,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { DeviceIdentity, Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
-import { browserClient, syncEntry } from './browser';
+import { browserClient, browserSync, syncEntry } from './browser';
+import { PausedBrowserAccount } from './browser-account';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
@@ -243,6 +244,17 @@ export function Settings({
   const [connect, setConnect] = useState(syncEntry && !state.signedIn && !state.managed);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
+  // Keep the layout stable if a check completes while the reader is using Settings.
+  const [syncFirst] = useState(state.status === 'account-paused');
+  const protection = (
+    <>
+      <ProtectionSwitch state={state} />
+      {state.managed && <ManagedProtection state={state} />}
+      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings state={state} />}
+      {siteControls && <SiteExceptions state={state} />}
+      {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
+    </>
+  );
   const deviceLabels = choiceLabels(
     state.devices,
     (device) => device.id,
@@ -265,11 +277,7 @@ export function Settings({
           Backups
         </Button>
       </div>
-      <ProtectionSwitch state={state} />
-      {state.managed && <ManagedProtection state={state} />}
-      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings state={state} />}
-      {siteControls && <SiteExceptions state={state} />}
-      {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
+      {!syncFirst && protection}
       <FormSection
         title={browserClient ? text.browserAccount : text.syncSettings}
         description={state.managed ? undefined : text.syncCodes}
@@ -285,6 +293,11 @@ export function Settings({
           <>
             <div className="grid gap-1 rounded-xl bg-muted p-4">
               <strong role="status">{syncLabel(state)}</strong>
+              {state.status === 'account-paused' && state.pairedAccount && (
+                <p>
+                  Paired account · <bdi>{state.pairedAccount}</bdi>
+                </p>
+              )}
               <p>{state.server}</p>
               {state.lastSync && (
                 <p>
@@ -301,16 +314,7 @@ export function Settings({
             <div className="flex flex-wrap gap-2">
               {state.signedIn ? (
                 <>
-                  {browserClient && state.status === 'account-paused' && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        window.open(chrome.runtime.getURL('index.html#account'), '_blank', 'noopener,noreferrer')
-                      }
-                    >
-                      Open REZICS Account
-                    </Button>
-                  )}
+                  <PausedBrowserAccount state={state} />
                   <Button
                     disabled={sync.pending || state.status === 'syncing'}
                     onClick={() => sync.run(() => client.sync())}
@@ -355,6 +359,7 @@ export function Settings({
           </NativeDisclosure>
         )}
       </FormSection>
+      {syncFirst && protection}
       {state.signedIn && (
         <FormSection title={text.devices}>
           <p className="text-sm text-muted-foreground">

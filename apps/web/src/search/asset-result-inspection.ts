@@ -1,15 +1,11 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { visibleStatement } from '@rezics/distribution/catalogue';
-import { canonicalQuantityDecimal } from '@rezics/filter';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { sheetUnits } from '../features/catalogue/asset-grid';
-import { publicPublicationStatements } from '../features/pages/subject-metadata';
+import { inspectionMeasurement, inspectionValue } from '../features/pages/asset-inspection';
 import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
-import type { Subject } from '../subject/read-contract';
-import { quantityPresentation } from '../subject/quantity-presentation';
 
 const address = v.strictObject({
   id: v.pipe(v.string(), v.uuid()),
@@ -21,37 +17,6 @@ const address = v.strictObject({
   locale: v.picklist(locales),
 });
 export type AssetInspectionAddress = v.InferOutput<typeof address>;
-
-type Measurement = { text: string; exact?: string };
-
-function selected(subject: Subject, property: string, datatype: 'string' | 'quantity') {
-  if (subject.resolution?.[property] === 'unresolved') return;
-  const rows = publicPublicationStatements(subject, property);
-  // Publication selects the public rank. Check that same native statement against its release.
-  const row = rows.length === 1 ? subject.statements[property]?.find((statement) => statement === rows[0]) : undefined;
-  if (
-    !row ||
-    row.property.id !== property ||
-    row.property.data_type !== datatype ||
-    row.rezics?.release !== subject.release ||
-    row.value.type !== 'value' ||
-    !visibleStatement(row) ||
-    row.qualifiers.some((part) => part.property.id !== 'rezics:spoilerLevel')
-  )
-    return;
-  return row.value.content;
-}
-
-function measurement(subject: Subject, property: string, unit: string, locale: string): Measurement | undefined {
-  const value = selected(subject, property, 'quantity');
-  if (!value || typeof value !== 'object' || !('unit' in value) || value.unit !== unit || !('amount' in value)) return;
-  const presentation = quantityPresentation(value, {}, locale);
-  if (!presentation) return;
-  const amount = canonicalQuantityDecimal(value.amount);
-  if (!amount || !/^\d+$/.test(amount) || (amount === '0' && property !== 'rezics:triangleCount')) return;
-  if ('lowerBound' in value || 'upperBound' in value) return { text: presentation.numbers.replace(/^\+/, '') };
-  return { text: new Intl.NumberFormat(locale).format(BigInt(amount)), exact: amount };
-}
 
 /** A fresh, anonymous Global read of the selected holder. Never join other rows or follow redirects. */
 export const inspectAssetResult = createServerFn({ method: 'POST' })
@@ -74,9 +39,9 @@ export const inspectAssetResult = createServerFn({ method: 'POST' })
       subject.release !== release ||
       !Number.isSafeInteger(subject.revision) ||
       subject.revision < 0 ||
-      selected(subject, 'rezics:assetKind', 'string') !== kind ||
-      (version !== null && selected(subject, 'rezics:versionLabel', 'string') !== version) ||
-      (format !== null && selected(subject, 'schema:encodingFormat', 'string') !== format)
+      inspectionValue(subject, 'rezics:assetKind', 'string') !== kind ||
+      (version !== null && inspectionValue(subject, 'rezics:versionLabel', 'string') !== version) ||
+      (format !== null && inspectionValue(subject, 'schema:encodingFormat', 'string') !== format)
     )
       return { status: 'changed' as const };
     const revision = subject.revision;
@@ -84,9 +49,10 @@ export const inspectAssetResult = createServerFn({ method: 'POST' })
       return {
         status: 'model' as const,
         revision,
-        triangles: measurement(subject, 'rezics:triangleCount', '1', locale),
+        triangles: inspectionMeasurement(subject, 'rezics:triangleCount', '1', locale),
       };
-    const sheet = (property: keyof typeof sheetUnits) => measurement(subject, property, sheetUnits[property], locale);
+    const sheet = (property: keyof typeof sheetUnits) =>
+      inspectionMeasurement(subject, property, sheetUnits[property], locale);
     return {
       status: 'sprite' as const,
       revision,

@@ -14,7 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { acceptsFile, comparisonTools, tools, type Settings, type Tool } from './catalogue';
+import { acceptsFile, comparisonTools, tools, type PreviewReference, type Settings, type Tool } from './catalogue';
 
 // Browser-only engines are independent chunks. The surrounding Subject and file controls survive an engine failure.
 const engines = {
@@ -23,7 +23,13 @@ const engines = {
   audio: lazy(() => import('./audio')),
   particles: lazy(() => import('./particles')),
 };
-type Workspace = { tool: Tool; locale: string; settings?: Settings | undefined; startEmpty?: boolean };
+type Workspace = {
+  tool: Tool;
+  locale: string;
+  settings?: Settings | undefined;
+  reference?: PreviewReference | undefined;
+  startEmpty?: boolean;
+};
 
 // Only the built-in sample passes null to an engine. An empty picker has no engine.
 type Source = File | 'sample' | undefined;
@@ -51,6 +57,7 @@ function Preview({
   tool,
   locale,
   settings,
+  reference,
   side,
   trigger,
   other,
@@ -239,7 +246,12 @@ function Preview({
         <EngineBoundary key={source.revision} locale={locale}>
           <Suspense fallback={loading}>
             {mounted ? (
-              <Engine locale={locale} file={input === 'sample' ? null : input} settings={settings} />
+              <Engine
+                locale={locale}
+                file={input === 'sample' ? null : input}
+                settings={settings}
+                reference={input !== 'sample' && reference?.tool === source.tool ? reference : undefined}
+              />
             ) : (
               loading
             )}

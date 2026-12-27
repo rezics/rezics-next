@@ -170,6 +170,16 @@ export function armInboxReturn(
       return;
     }
     if (current.phase === 'departed') {
+      // The route retry reloads the same post entry. A second visit to its URL still retires the receipt.
+      if (
+        current.postEntry &&
+        fromLocation?.href &&
+        fromLocation.href === toLocation.href &&
+        entryKey(fromLocation) === current.postEntry &&
+        entryKey(toLocation) === current.postEntry &&
+        current.owner.isCurrent()
+      )
+        return;
       // A reader can open the inventory from a proof and come back to that same proof.
       if (
         current.source === 'achievements' &&
