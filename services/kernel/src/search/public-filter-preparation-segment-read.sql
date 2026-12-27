@@ -6,6 +6,7 @@ WITH input AS MATERIALIZED (
   FROM search.public_filter_prepared p JOIN input i
     ON (p.partition_no,p.registration,p.build,p.generation)=
        (i.partition_no,i.registration,i.build,i.generation)
+  WHERE NOT p.literal_rank
 ), output_window AS (
   SELECT s.raw_ordinal,s.output_ordinal,s.payload
   FROM search.public_filter_preparation_segment s JOIN input i

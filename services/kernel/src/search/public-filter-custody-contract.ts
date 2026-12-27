@@ -109,9 +109,10 @@ export type CustodyRetained = Readonly<{
   cost: CustodyCost;
 }>;
 export type CustodyRead = Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>;
-export type CustodyPreparationFrontier = PublicFilterPreparationSegmentFrontier;
+export type CustodyPreparationFrontier = PublicFilterPreparationSegmentFrontier & Readonly<{ literal?: true }>;
 export type CustodyPreparationWindow = Readonly<{
   status: 'ready';
+  literalRank?: true;
   hits: readonly unknown[];
   rawCount: number;
   outputCount: number;
@@ -285,10 +286,40 @@ export interface PublicFilterCustody {
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ status: 'found'; frontier: CustodyPreparationFrontier; cost: CustodyCost }> | CustodyFailure>;
+  /** Lease the original PIT and read one signed posting frontier on the current work binding. */
+  openLiteralStep?(
+    request: Readonly<{
+      registration: CustodyRegistration;
+      build: string;
+      generation: bigint;
+      queried: PublicFilterQueriedObservation;
+      work: string;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<
+    | Readonly<{
+        status: 'acquired';
+        use: CustodyUse;
+        frontier: CustodyPreparationFrontier;
+        /** The original prepared observation, only after a concurrent EOF. */
+        queried?: PublicFilterQueriedObservation;
+        cost: CustodyCost;
+      }>
+    | CustodyFailure
+  >;
   /** Atomically append one bounded step and advance its indexed raw/output frontier. */
   appendPreparationSegment(
     request: Readonly<{
       populationJob?: string;
+      /** Verified receiver binding and receipt. A successful literal append consumes the PIT use. */
+      literal?: Readonly<{
+        queried: PublicFilterQueriedObservation;
+        use: CustodyUse;
+        work: string;
+        plan: string;
+        receipt: string;
+        examined: number;
+      }>;
       registration: CustodyRegistration;
       consumer: PublicFilterConsumer;
       build: string;
@@ -333,12 +364,14 @@ export interface PublicFilterCustody {
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ status: 'complete' | 'verifying'; cost: CustodyCost }> | CustodyFailure>;
-  /** One indexed output-ordinal window. It never includes the stored owner witness. */
+  /** One indexed window. It never includes the stored owner witness. */
   readPreparedWindow(
     request: Readonly<{
       queried: PublicFilterQueriedObservation;
       use: CustodyUse;
       afterOutputOrdinal: number;
+      /** Scored order only. Null starts the ranking, otherwise seek after the last consumed [score,id]. */
+      literalAfter?: readonly (string | number | null)[] | null;
       size: number;
       /** Optional membership lookup within this same complete, bounded preparation. */
       titleWorks?: readonly string[];
