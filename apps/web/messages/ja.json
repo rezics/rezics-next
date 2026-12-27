@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "フィルター {number}：{label}",
   "search_constraint_identity_kind_unavailable": "タイプ名を取得できません",
   "search_constraint_identity_property_unavailable": "プロパティ名を取得できません",
+  "search_constraint_identity_value_preparing": "名前を準備中",
   "search_constraint_identity_value_unavailable": "値の名前を取得できません",
   "search_context_about": "検索オプション",
   "search_context_catalogue_type": "カタログの Type（このリリースの下位 Type を含む）：",

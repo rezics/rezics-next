@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "Filter {number}: {label}",
   "search_constraint_identity_kind_unavailable": "Type name unavailable",
   "search_constraint_identity_property_unavailable": "Property name unavailable",
+  "search_constraint_identity_value_preparing": "Name not ready yet",
   "search_constraint_identity_value_unavailable": "Value name unavailable",
   "search_context_about": "Search options",
   "search_context_catalogue_type": "Catalogue Type (including subtypes in this release):",

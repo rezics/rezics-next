@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "Filter {number}: {label}",
   "search_constraint_identity_kind_unavailable": "Name des Ergebnistyps nicht verfügbar",
   "search_constraint_identity_property_unavailable": "Eigenschaftsname nicht verfügbar",
+  "search_constraint_identity_value_preparing": "Name wird vorbereitet",
   "search_constraint_identity_value_unavailable": "Wertname nicht verfügbar",
   "search_context_about": "Suchoptionen",
   "search_context_catalogue_type": "Katalogtyp (einschließlich Untertypen in dieser Veröffentlichung):",

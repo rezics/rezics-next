@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "筛选条件 {number}：{label}",
   "search_constraint_identity_kind_unavailable": "类型名称暂不可用",
   "search_constraint_identity_property_unavailable": "属性名称暂不可用",
+  "search_constraint_identity_value_preparing": "名称准备中",
   "search_constraint_identity_value_unavailable": "值名称暂不可用",
   "search_context_about": "搜索选项",
   "search_context_catalogue_type": "目录 Type（包含此版本中的子类型）：",

@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "필터 {number}: {label}",
   "search_constraint_identity_kind_unavailable": "유형 이름을 확인할 수 없음",
   "search_constraint_identity_property_unavailable": "속성 이름을 확인할 수 없음",
+  "search_constraint_identity_value_preparing": "이름 준비 중",
   "search_constraint_identity_value_unavailable": "값 이름을 확인할 수 없음",
   "search_context_about": "검색 옵션",
   "search_context_catalogue_type": "카탈로그 Type(이 릴리스의 하위 Type 포함):",

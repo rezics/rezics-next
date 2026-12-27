@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "篩選條件 {number}：{label}",
   "search_constraint_identity_kind_unavailable": "類型名稱暫時無法取得",
   "search_constraint_identity_property_unavailable": "屬性名稱暫時無法取得",
+  "search_constraint_identity_value_preparing": "名稱準備中",
   "search_constraint_identity_value_unavailable": "值名稱暫時無法取得",
   "search_context_about": "搜尋選項",
   "search_context_catalogue_type": "目錄類型（包含此版本中的子類型）：",

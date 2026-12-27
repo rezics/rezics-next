@@ -14631,6 +14631,7 @@
   "search_constraint_identity_filter": "Filtre {number} : {label}",
   "search_constraint_identity_kind_unavailable": "Nom du type indisponible",
   "search_constraint_identity_property_unavailable": "Nom de la propriété indisponible",
+  "search_constraint_identity_value_preparing": "Nom en préparation",
   "search_constraint_identity_value_unavailable": "Nom de la valeur indisponible",
   "search_context_about": "Options de recherche",
   "search_context_catalogue_type": "Type du catalogue (y compris les sous-types dans cette version) :",
