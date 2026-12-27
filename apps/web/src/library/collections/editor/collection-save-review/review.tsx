@@ -1,4 +1,6 @@
 import { ResourceIdentifier } from '../../../../resource-identifier';
+import { getLocale } from '../../../../paraglide/runtime.js';
+import { readingDate, readingTarget } from '../../reading-schedule';
 import { memberTitle } from '../../collection-resource';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { m } from '../../../../paraglide/messages.js';
@@ -56,7 +58,11 @@ function occurrence(memberId: string, position: number | null, members: readonly
 }
 
 function formatNote(value: string | null): string {
-  return value === null || value === '' ? m.collection_review_empty_value() : value;
+  if (!value) return m.collection_review_empty_value();
+  const target = readingTarget(value);
+  if (!target) return value;
+  const deadline = m.collection_lists_reading_by({ date: readingDate(target.day, getLocale()) });
+  return [target.chapter, deadline, target.prompt].filter(Boolean).join('\n');
 }
 
 function metadataLabel(change: CollectionMetadataChange): string {

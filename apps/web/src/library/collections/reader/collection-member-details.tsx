@@ -1,3 +1,5 @@
+import { notePreview, readingTarget } from '../reading-schedule';
+import { ReadingAssignment } from './reading-schedule';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -100,7 +102,7 @@ export function CollectionMemberSummary({
           className="line-clamp-3 sm:line-clamp-2 border-s-2 ps-2 whitespace-normal text-foreground wrap-anywhere"
         >
           <span className="sr-only">{m.collection_reading_note()} </span>
-          {note}
+          {notePreview(note)}
         </p>
       ) : null}
     </div>
@@ -108,6 +110,8 @@ export function CollectionMemberSummary({
 }
 
 export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: string; heading?: 'h3' | 'h4' }) {
+  const target = readingTarget(note);
+  if (target) return <ReadingAssignment target={target} />;
   return (
     <section className="min-w-0 max-w-prose space-y-1 border-s-2 ps-3">
       <Heading className="text-sm font-medium text-muted-foreground">{m.collection_reading_note()}</Heading>
