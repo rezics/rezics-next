@@ -18774,7 +18774,7 @@
   "tlink_choose": "Wie hängen diese Diskussionen zusammen?",
   "tlink_denied": "Diese Änderung ist nicht möglich. Prüfe, ob du auf beide Diskussionen zugreifen kannst.",
   "tlink_duplicate": "Doppelte Meldung",
-  "tlink_failed": "Die Diskussionen oder ihre Verknüpfungen haben sich geändert. Lade die Seite neu und prüfe die ursprüngliche Diskussion, bevor du sie erneut verknüpfst.",
+  "tlink_failed": "Die Diskussionen oder ihre Verknüpfungen haben sich geändert. Prüfe sie vor dem Bestätigen erneut.",
   "tlink_help": "Beide Diskussionsverläufe bleiben erhalten. Antwortsperre, Status und Beobachtung bleiben für jede Diskussion getrennt.",
   "tlink_leave": "Bearbeitung der Verknüpfungen verlassen?",
   "tlink_list": "Verknüpfte Diskussionen",

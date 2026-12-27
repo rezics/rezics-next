@@ -18774,7 +18774,7 @@
   "tlink_choose": "Quel est le lien entre ces discussions ?",
   "tlink_denied": "Cette modification est impossible. Vérifiez que vous avez accès aux deux discussions.",
   "tlink_duplicate": "Rapport en double",
-  "tlink_failed": "Les discussions ou leurs liens ont changé. Rechargez la page et vérifiez la discussion d’origine avant de les lier à nouveau.",
+  "tlink_failed": "Les discussions ou leurs liens ont changé. Vérifiez-les à nouveau avant de confirmer.",
   "tlink_help": "Chaque discussion conserve son historique. Le verrouillage des réponses, le statut et le suivi restent propres à chaque discussion.",
   "tlink_leave": "Quitter la gestion des liens entre les discussions ?",
   "tlink_list": "Discussions liées",

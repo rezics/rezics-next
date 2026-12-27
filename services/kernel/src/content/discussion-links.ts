@@ -26,6 +26,7 @@ import {
 } from './classification-evidence.ts';
 import ceiling from './discussion-link-ceiling.sql';
 import create from './discussion-link-create.sql';
+import lock from './discussion-link-lock.sql';
 import page from './discussion-link-page.sql';
 import pair from './discussion-link-pair.sql';
 import remove from './discussion-link-remove.sql';
@@ -211,6 +212,18 @@ export async function setDiscussionLink(
         throw new ProblemError('conflict');
       if (removeLinkId && current?.link_id !== removeLinkId) throw new ProblemError('conflict');
       if (!removeLinkId && current) return noEffect({ linked: true });
+      // A purge must never finish before an already admitted insert arrives.
+      // Both Posts were disclosed on this snapshot. An intervening update
+      // causes a serialization retry, which repeats that disclosure.
+      if (!removeLinkId) {
+        const openings = await nativeSourceQuery(tx, lock, {
+          lower_route: routeOf(lower)!,
+          lower_id: lower,
+          upper_route: routeOf(upper)!,
+          upper_id: upper,
+        });
+        if (openings.length !== 2) throw new ContentNotFoundError();
+      }
       const linkId = removeLinkId ?? newId(realm.route);
       const key = { ...home, source_id: source, target_id: target, link_id: linkId };
       const result = removeLinkId
