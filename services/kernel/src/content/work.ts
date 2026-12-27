@@ -32,6 +32,7 @@ import {
   type RetentionPartition,
 } from './retention-routes.ts';
 import { clearErasedPostRevisions } from './erased-post-cleanup.ts';
+import readErasureProgress from './author-erasure-progress.sql';
 import readOperationEnqueue from './read-operation-enqueue.sql';
 import readOperationEnqueueReceipt from './read-operation-enqueue-receipt.sql';
 import { CONTENT_EVENTS } from './events.ts';
@@ -310,18 +311,20 @@ async function registerWork(
   if (!context.addNativeEffects) throw new Error('Content URL import requires native effects admission');
   context.addNativeEffects([createUrlImportEffect(context.pool, context.client)]);
 
-  // Register one retrying SDK step. The production orchestrator supplies its
-  // deterministic bounded actions; DBOS records each invocation in native order.
+  // The registered drivers retry stalled Content turns independently.
+  // Never multiply that allowance or reserve durable retry/sleep outputs.
   const authorStep = DBOS.registerStep(async (_name: string, action: () => Promise<unknown>) => action(), {
     name: 'content.authorErase.step',
-    ...retry,
-    shouldRetry: (error) => !(error instanceof Error && error.name === 'ErasurePermissionDenied'),
+    retriesAllowed: false,
   });
   const durableStep: NativeDurableStep = <T>(name: string, action: () => Promise<T>) =>
     authorStep(name, action) as Promise<T>;
   DBOS.registerWorkflow(
     async (input: AuthorEraseWorkInput) => {
       validateInput({ mediaId: input.operationId, source: input.source });
+      const source = { ...input.source, position: BigInt(input.source.position) };
+      if (contentWorkWorkflowId(source, source.eventIndex, 'authorErase', input.operationId) !== DBOS.workflowID)
+        throw new Error('Author erasure does not match its bound source');
       return runAuthorErasure(
         {
           pool: context.pool,
@@ -329,11 +332,9 @@ async function registerWork(
           readConsent: options.readConsent,
           currentTime: context.clock,
           durableStep,
+          retry,
           erasureJob: createErasureJob(context.pool, storage),
           checkpoint: {
-            // A zero timeout reads again whenever the first read returns within the same millisecond, so the statement
-            // count varies from run to run. A deadline already past makes the read exactly once.
-            read: () => DBOS.getEvent<OperationProgress>(DBOS.workflowID!, CONTENT_OPERATION_PROGRESS, -1),
             write: (_id, progress) => DBOS.setEvent(CONTENT_OPERATION_PROGRESS, progress),
           },
         },
@@ -872,7 +873,34 @@ export function createContentOperationClient({
         // A zero timeout reads again whenever the first read returns within the same millisecond, so the statement
         // count varies from run to run. A deadline already past makes the read exactly once.
         const event = await client.getEvent<OperationProgress>(workflowID, CONTENT_OPERATION_PROGRESS, -1);
-        const progress = event === null ? { processedPosts: 0, erasedRevisions: 0, steps: 0 } : counters(event, true);
+        // One event freezes final logical counters. Until then the committed
+        // cursor is usable only for this existing SDK execution and domain.
+        let observed: unknown = event;
+        if (event === null) {
+          const operationId = workflowID.slice(-36);
+          const route = routeOf(operationId);
+          if (route !== null)
+            observed = await withConnection(pool, async (connection) => {
+              const tx = deadlineClient(connection, context.deadline);
+              await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+              try {
+                const home = await readPartition(tx, partitionOf(route));
+                if (!home || home.writeState === 'moved') throw new Error('Content partition unavailable');
+                const row = await readErasureProgress.run(tx, {
+                  route,
+                  operation_id: operationId,
+                  workflow_id: workflowID,
+                });
+                await tx.query('COMMIT');
+                return row?.progress ?? null;
+              } catch (error) {
+                await connection.query('ROLLBACK');
+                throw error;
+              }
+            });
+        }
+        const progress =
+          observed === null ? { processedPosts: 0, erasedRevisions: 0, steps: 0 } : counters(observed, true);
         if (workflow.status === 'SUCCESS') {
           const { processedPosts, erasedRevisions } = counters(workflow.output, false);
           const response: OperationResponse = { processedPosts, erasedRevisions };

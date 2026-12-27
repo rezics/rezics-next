@@ -150,6 +150,7 @@ The full-batch growth series includes all steps of `workflow retention batch`.
   closure also pays the [retire dispatch](../contract/bounds.ts) allowance of 8 rows, 5 points, 9 statements
   and 32 KiB. A retry charges the same probes and only closes still-unproved IDs. A failed group costs up to
   its full envelope. One fixed receipt per affected operation adds no SDK payload copy or durable step output.
+  Installing the receipt also deletes at most one [private checkpoint](../../content/erasure-contract.md#account-erasure) by operation key.
   These are additional derived costs. The ordinary growth series does not measure these locks and writes.
 - Growth check: `test/work/growth-retention.test.ts` empty, short, full, eligible-backlog, operations fanout,
   per-family cascade, payload-byte, mixed-maximum, unrelated-payload, sparse/deep and two-batch sweep titles.

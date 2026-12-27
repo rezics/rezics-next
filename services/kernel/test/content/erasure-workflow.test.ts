@@ -13,6 +13,7 @@ import {
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { erasePostLogical } from '../../src/content/erase-post.ts';
 import { runAuthorErasure } from '../../src/content/erasure-workflow.ts';
+import advanceCheckpoint from '../../src/content/author-erasure-advance.sql';
 import nullErasedPage from '../../src/content/null-erased-revisions.sql';
 import { bindAuthorErasureWorkflow } from '../../src/content/erasure-workflow-identity.ts';
 import { beginAuthorErasure } from '../../src/content/operations.ts';
@@ -78,7 +79,7 @@ beforeAll(async () => {
                   readConsent: fixture.readConsent,
                   currentTime: () => new Date(),
                   durableStep: async (name, action) => {
-                    if (name === pauseAfter && name.includes(':revisions:')) {
+                    if (name === pauseAfter && name.endsWith(':cleanup')) {
                       await DBOS.setEvent('barrier', name);
                       expect(await DBOS.recv('continue', 30)).toBe(true);
                     }
@@ -98,16 +99,14 @@ beforeAll(async () => {
                       },
                       { name, retriesAllowed: true, maxAttempts: 2, intervalSeconds: 0.001 },
                     );
-                    if (name === pauseAfter && !name.includes(':revisions:')) {
+                    if (name === pauseAfter && !name.endsWith(':cleanup')) {
                       await DBOS.setEvent('barrier', name);
                       expect(await DBOS.recv('continue', 30)).toBe(true);
                     }
                     return value;
                   },
+                  retry: { maxAttempts: 2, intervalSeconds: 0.001, backoffRate: 2 },
                   checkpoint: {
-                    // A zero timeout reads again whenever the first read returns within the same millisecond, so the
-                    // statement count varies from run to run. A deadline already past makes the read exactly once.
-                    read: (id) => DBOS.getEvent<OperationProgress>(id, 'progress', -1),
                     write: (_id, progress) => DBOS.setEvent('progress', progress),
                   },
                 },
@@ -501,7 +500,7 @@ test('native workflow resolves persisted initiating identity and physically comp
 async function launchSelection(
   selected: Awaited<ReturnType<typeof scope>>,
   pause: false | 'logical' | 'cleanup' = false,
-  crash: boolean | 'cleanup' = false,
+  crash = false,
 ) {
   // Each launch is a new authenticated request, including growth runs after seeding.
   const actor = (await fixture.context(selected.actor.accountId)).actor;
@@ -547,14 +546,8 @@ async function launchSelection(
   }
   const workflowId = contentWorkWorkflowId(source, 0, 'authorErase', source.value.operationId);
   const logical = `wf:${source.value.operationId}:erase:-infinity:${source.value.operationId}`;
-  const barrier =
-    pause === 'cleanup'
-      ? `wf:${source.value.operationId}:revisions:${selected.ids[0]}:-infinity:${selected.ids[0]}`
-      : logical;
-  if (crash === 'cleanup') {
-    const first = selected.ids[0]!;
-    crashes.set(`wf:${source.value.operationId}:revisions:${first}:-infinity:${first}`, selected.ids);
-  } else if (crash) crashes.set(logical, selected.ids.slice(0, 100));
+  const barrier = pause === 'cleanup' ? `wf:${source.value.operationId}:cleanup` : logical;
+  if (crash) crashes.set(logical, selected.ids.slice(0, 100));
   // Initiation has its own T; observe only the workflow's logical commands.
   pagePrepares.length = 0;
   pageChecks.length = 0;
@@ -793,8 +786,8 @@ test('a recovered prefix gets a checkpoint before a second independent failure',
   const selected = await scope(4);
   const observer = observeSql(systemPool);
   try {
-    // This worker grants two attempts per step. Post one has already committed.
-    // Its replay uses receipts. Post two then succeeds on execution three.
+    // Each stalled turn gets two attempts. The first post is checkpointed
+    // after the first fault. Post two then succeeds on execution three.
     // Execution four belongs to post three and must get its own retry.
     for (const occurrence of [2, 4])
       observer.armFault({
@@ -812,10 +805,21 @@ test('a recovered prefix gets a checkpoint before a second independent failure',
 
 test('a lost first cleanup checkpoint replays the same 32 receipts before continuing', async () => {
   const selected = await scope(31);
-  const started = await launchSelection(selected, false, 'cleanup');
-  expect(await started.handle.getResult()).toEqual({ processedPosts: 31, erasedRevisions: 31 });
-  const first = selected.ids[0]!;
-  expect(crashes.has(`wf:${started.operationId}:revisions:${first}:-infinity:${first}`)).toBe(false);
+  const observer = observeSql(systemPool);
+  observer.armFault({
+    match: { statement: advanceCheckpoint.sql, occurrence: 2 },
+    boundary: 'after',
+    error: new Error('Lost block checkpoint after 32 committed commands'),
+  });
+  const started = await launchSelection(selected);
+  try {
+    expect(await started.handle.getResult()).toEqual({ processedPosts: 31, erasedRevisions: 31 });
+    expect(
+      observer.records.filter((record) => record.statement === advanceCheckpoint.sql).length,
+    ).toBeGreaterThanOrEqual(4);
+  } finally {
+    await observer.close();
+  }
   const events = await fixture.reader.query(
     `SELECT count(*)::int AS events, count(DISTINCT r.idempotency_key)::int AS receipts
        FROM core.outbox e JOIN core.receipt r USING (partition_no,epoch,position)
@@ -1133,8 +1137,10 @@ test('checkGrowth fixes a 205-post author while other authors grow in the same p
       // anchor validation; 100 post validations, revision-prefix counts and
       // tombstones; Access P/Q adds account/inverse preparation and, per post,
       // direct/active-account grants, active-account roles and identity denial,
-      // plus seven Global formula descents shared by the page.
-      indexProbes: 2 + 1 + 1 + 100 * (1 + 1 + 1 + 5) + 7 + 3,
+      // plus seven Global formula descents shared by the page. Starting,
+      // loading and committing the cursor each add six keyed guard inputs.
+      // Price two extra maintenance anchors, the binding, insert and advance.
+      indexProbes: 2 + 1 + 1 + 100 * (1 + 1 + 1 + 5) + 7 + 3 + 3 * 6 + 2 + 3,
       scales: [256, 1024, 4096],
       repetitions: 1,
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },

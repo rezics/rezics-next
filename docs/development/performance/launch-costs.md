@@ -77,31 +77,49 @@ edges cannot bound the underlying scans.
 
 ## An author removes their own posts
 
-The [workflow](../../../services/kernel/src/content/erasure-workflow.ts) records independent
-command receipts even when commands share a checkpoint. Compare the complete execution
-with the [Work retention limits](../../../services/kernel/src/work/contract/bounds.ts),
-including 64 operation outputs and 10 MiB across the execution.
+One [author erasure](../../../services/kernel/src/content/erasure-workflow.ts) uses **at most five
+DBOS operation outputs** against [64 allowed](../../../services/kernel/src/work/contract/bounds.ts).
+Four registered step calls cover source binding, the first decision or skip, the remaining
+logical decisions and cleanup. Between decisions and cleanup a single progress event uses
+the fifth slot, one key and one history row. An error can occupy the failing call's slot.
+Denial after cleanup and the workflow result use native terminal status. Restart reuses
+the same function IDs. No retry, timer, per-page event or Content command receipt allocates
+another ID. The 10 MiB execution limit still applies.
 
-For a successful, nonempty execution without retries and with stable ordering, count
-`P` nonempty 100-post pages, `E` the final empty seek after a full page and `M` actual
-media prefix purges. A post with `r` revisions needs `floor(r / 100) + 1` revision
-commands and `r` media commands, even if none owns media. Split those commands at
-post-page boundaries and before each purge. Sum `ceil(commands / 32)` across the runs
-to obtain `B` cleanup checkpoints.
+For a successful execution with stable ordering, let `P` count nonempty logical pages
+of up to 100 posts. Each post with `r` revisions costs `floor(r / 100) + 1` revision
+commands and `r` media commands. Sum these to get `C` independently receipted cleanup
+commands. Split at post-page boundaries and before each required storage purge. Summing
+`ceil(commands / 32)` over the runs gives `B` block advances. Count each acknowledged
+[prefix purge](../../../services/kernel/src/content/erasure-job.ts) separately as `M`.
+Only a confirmed purge of the same immutable media ID can suppress a repeated deletion.
 
-The output count is **`3 + 4P + E + B + M`**. The three fixed entries cover source,
-the workflow patch marker and final progress. Each page adds selection, the logical
-decision, progress and cleanup selection. A [31-post fixture](../../../services/kernel/test/content/author-erasure-native-operation-http.test.ts)
-with one revision each and no media has 62 command receipts, two cleanup checkpoints
-and nine outputs. At 533 such posts the first five pages require
-seven checkpoints each and the last 33 posts require three. Six pages and 38 cleanup
-checkpoints give `3 + 24 + 38 = 65` outputs, above the allowance.
+| Stable successful input | P | C | B | M | SDK outputs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [31 posts](../../../services/kernel/test/content/author-erasure-native-operation-http.test.ts), one revision each, no media | 1 | 62 | 2 | 0 | 5 |
+| 533 such posts | 6 | 1,066 | 38 | 0 | 5 |
+| One post, 29 revisions sharing one owned image | 1 | 30 | 2 | 1 | 5 |
 
-Count lost-checkpoint replay, status reads between commands and each
-[prefix cleanup](../../../services/kernel/src/content/r2-storage.ts) independently.
-A retry can shorten the block. A permission loss must stop new decisions and preserve
-completed work. Check the original receipt, surviving authors, current authority and
-terminal result after recovery. A missing workflow alone supplies no completion evidence.
+Five full pages of 200 commands take seven blocks each. The last 66 commands take
+three. For the shared image, two commands precede storage and 28 follow it. Both
+large examples previously used 65 outputs.
+
+Price [checkpoint work](../../../services/kernel/src/content/author-erasure-checkpoint.ts)
+in addition to the commands. After initialization there are `P + B + M + O(1)` loads,
+`P` atomic page advances and `B + M` separate saves without interruptions. Each load,
+fresh command and save checks the native status, writer, domain, absence of this
+step's output, original operation and cursor by key. Each advance writes one version.
+Charge partition anchoring, current Access on each logical page, the revision counts
+for all selected posts and every storage attempt. Before the event an authorized
+status read can add one anchored lookup of the current committed counters.
+
+On each interruption recovery reloads the [committed boundary](../../../services/kernel/src/content/revisions-contract.md#reads-and-author-erasure).
+A lost page reply needs no full replay. Cleanup can re-seek one page and revisit
+at most 32 command receipts or repeat one unacknowledged prefix. A short saved block,
+a failed save and a restart each cost additional work. Eleven attempts per stalled turn
+allow ten waits totaling 1,023 seconds at the default delay. A restart can renew that
+allowance. The callback occupies a governance slot throughout. Neither total elapsed
+time nor revision-count work is bounded independently of the author's history.
 
 ## Sitemap assembly
 

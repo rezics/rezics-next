@@ -214,8 +214,8 @@ test('31 one-revision posts keep all 62 cleanup receipts with two mechanical che
     const workflowId = await binding(f, started.id);
     const result = await f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
     expect(result).toEqual({ processedPosts: 31, erasedRevisions: 31 });
-    // Source, selection, logical command, two events, patch, cleanup selection, two blocks.
-    expect(await recordedWork(f, workflowId, scope)).toEqual({ outputs: 9, keys: 1, history: 2, cleanup: 62 });
+    // Source, first decision, remaining decisions, barrier event and cleanup driver.
+    expect(await recordedWork(f, workflowId, scope)).toEqual({ outputs: 5, keys: 1, history: 1, cleanup: 62 });
     expect((await status(f, started.id)).value).toEqual({
       name: started.initial.value!.name,
       done: true,
@@ -235,8 +235,15 @@ test('Posts: durable author erasure operation, current authority and bounded rec
   const f = await createAuthorErasureFixture();
   try {
     const scope = await f.scope(205, 3, true);
-    // One affected post also crosses the independent 100-revision cleanup page.
-    for (let index = 0; index < 97; index++) await f.revise(scope.posts[0]!, `Private author long history ${index}`);
+    // Cross the 100-revision boundary with one immutable media claim.
+    const purged: string[] = [];
+    const remove = f.objects.storage.deletePrefix.bind(f.objects.storage);
+    f.objects.storage.deletePrefix = async (prefix) => {
+      await remove(prefix);
+      purged.push(prefix);
+    };
+    for (let index = 0; index < 97; index++)
+      await f.revise(scope.posts[0]!, `Private author long history ${index}`, f.author, [scope.mediaId!]);
     scope.revisionCount += 97;
     const survivors = await otherRows(f, scope);
     expect(survivors).toHaveLength(scope.otherPosts.length * 2);
@@ -265,8 +272,8 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     const work = await recordedWork(f, workflowId, scope);
     // 205 first revision pages, one extra, and one media command per revision.
     expect(work.cleanup).toBe(206 + scope.revisionCount);
-    expect(work.outputs).toBeLessThanOrEqual(64);
-    expect(work.history).toBe(4);
+    expect(work.outputs).toBe(5);
+    expect(work.history).toBe(1);
     expect(work.keys).toBe(1);
     const done = await status(f, started.id);
     expect(done.response.status).toBe(200);
@@ -296,6 +303,7 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     ).rows;
     expect(media).toEqual([{ erased: true, claimed_item_id: scope.posts[0]!.id }]);
     expect(f.objects.inspect().filter(({ key }) => key.startsWith(`m/${scope.mediaId}/`))).toEqual([]);
+    expect(purged.filter((prefix) => prefix === `m/${scope.mediaId}/`)).toHaveLength(1);
     await tombstone(f, scope);
     const before = await effects(f, scope);
     expect(before.operations).toHaveLength(1);

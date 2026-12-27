@@ -18,7 +18,7 @@ import { contentWorkSource, contentWorkWorkflowId } from './work-contract.ts';
  * Use the native projection transaction/checkpoint pattern: bind before the
  * durable relay orchestration enqueues native work. The caller owns commit,
  * rollback and checkpointing; no checkout, enqueue or DBOS step occurs here.
- * This stores identity only. DBOS owns job/progress/status/retry and the workflow
+ * This stores identity only. DBOS owns scheduling, cancellation and status. The workflow
  * must still bind its final native author-erasure outcome. HTTP remains pending
  * before binding. One exact (route, operation_id) update costs O(log(Ut)), with
  * constant rows/statements; only the supplied event in a <=1000-event source is read.

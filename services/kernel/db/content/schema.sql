@@ -232,6 +232,23 @@ $$;
 
 
 --
+-- Name: discard_author_erasure_checkpoint(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.discard_author_erasure_checkpoint() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Operation identity admits these transitions only after native terminal proof.
+  IF NEW.terminal_proof IS NOT NULL OR NEW.initiator_account_id IS NULL OR NEW.author_account_id IS NULL THEN
+    DELETE FROM content.author_erasure_checkpoint WHERE route=OLD.route AND operation_id=OLD.operation_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: erase_community_poll_opening(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -2618,6 +2635,20 @@ CREATE TABLE content.account_upload (
     id uuid NOT NULL,
     CONSTRAINT account_upload_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_upload_phase_check CHECK ((phase = ANY (ARRAY['media'::text, 'fields'::text])))
+);
+
+
+--
+-- Name: author_erasure_checkpoint; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.author_erasure_checkpoint (
+    route integer NOT NULL,
+    operation_id uuid NOT NULL,
+    restore_generation uuid NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    state jsonb NOT NULL,
+    CONSTRAINT author_erasure_checkpoint_state_check CHECK ((octet_length((state)::text) <= 16384))
 );
 
 
@@ -6709,6 +6740,14 @@ ALTER TABLE ONLY content.account_upload
 
 
 --
+-- Name: author_erasure_checkpoint author_erasure_checkpoint_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.author_erasure_checkpoint
+    ADD CONSTRAINT author_erasure_checkpoint_pkey PRIMARY KEY (route, operation_id);
+
+
+--
 -- Name: author_item author_item_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -10305,6 +10344,13 @@ CREATE TRIGGER moderation_decision_publication_authority AFTER INSERT OR DELETE 
 --
 
 CREATE TRIGGER moderation_directory_registration AFTER INSERT OR DELETE OR UPDATE ON content.publication_policy FOR EACH ROW EXECUTE FUNCTION content.register_moderation_directory_reference();
+
+
+--
+-- Name: operation operation_discard_checkpoint; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER operation_discard_checkpoint AFTER UPDATE OF terminal_proof, initiator_account_id, author_account_id ON content.operation FOR EACH ROW EXECUTE FUNCTION content.discard_author_erasure_checkpoint();
 
 
 --

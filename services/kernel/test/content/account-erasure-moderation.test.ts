@@ -12,6 +12,7 @@ import { closeErasureFence } from '../../src/content/erasure-fence.ts';
 import { createPartyLocatorEffect } from '../../src/content/party-locator.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
+import { initialErasureCursor } from '../../src/content/author-erasure-turn.ts';
 import { bindAuthorErasureWorkflow } from '../../src/content/erasure-workflow-identity.ts';
 import type { Effect } from '../../src/events/effects.ts';
 import { projectBatch, readBatch, type Envelope } from '../../src/events/log.ts';
@@ -264,6 +265,13 @@ async function retainOperation(terminal: Awaited<ReturnType<typeof operation>>, 
      WHERE workflow_uuid=$1 AND status='CANCELLED'`,
     [terminal.workflow, now.getTime() - 31 * DAY],
   );
+  // A cancelled execution may leave a private continuation. Retirement
+  // must discard it even if the following SDK deletion loses its response.
+  await db.admin.query(
+    `INSERT INTO content.author_erasure_checkpoint(route,operation_id,restore_generation,state)
+       SELECT $1,$2,restore_generation,$3::jsonb FROM dbos.workflow_writer_fence_domain WHERE singleton`,
+    [routeOf(terminal.id), terminal.id, JSON.stringify(initialErasureCursor(terminal.id, false))],
+  );
   const native = createWorkflowRetentionSelector(db.pool);
   const select = Object.assign(async () => [terminal.workflow, pending], {
     preserveOperations: native.preserveOperations!,
@@ -291,6 +299,14 @@ async function retainOperation(terminal: Awaited<ReturnType<typeof operation>>, 
     ),
   ).rejects.toThrow('Deletion interrupted');
   const stored = await read();
+  expect(
+    (
+      await db.admin.query('SELECT 1 FROM content.author_erasure_checkpoint WHERE route=$1 AND operation_id=$2', [
+        routeOf(terminal.id),
+        terminal.id,
+      ])
+    ).rowCount,
+  ).toBe(0);
   expect(stored).toMatchObject({ terminal_proof: { status: 'CANCELLED' }, foreign_domain: false });
   expect((await work.getWorkflow(terminal.workflow))?.status).toBe('CANCELLED');
   await expect(
