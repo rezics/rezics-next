@@ -141,6 +141,19 @@ view (`shared`, `different` or `single`). A Realm reading supplies no public sha
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
 
+**Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/presentation.ts)
+use the same ordered rows, localized labels and per-statement explanation destinations. The
+[plain text](subject-comparison/text.ts) identifies both entries, the active view and when the reader
+prepared it. Each occurrence keeps its side, language and displayed notes, including distinct roles for
+the same linked entry. A missing side or empty view preserves the table’s uncertainty. Numbered links
+open current explanations. They carry the statement address alone, with no source payload or viewer data.
+
+Opening the [preview](subject-comparison/export.tsx) formats the admitted reading in memory. It needs
+no additional read and keeps no server or browser history. The work stays within the two existing
+projection bounds, with at most one explanation link per displayed occurrence. Copy and download use the
+same text. If either fails the text stays available for manual selection. Closing the preview, leaving
+the reading or changing the pair or view retires it. The downloaded file is under the reader’s control.
+
 Entry, Back, retry, resuming the document and returning from **Why this value** each request the two
 current overviews in parallel. Global rows use anonymous admission even for members. Suggestions and
 value inspections retain their own reader checks. **Change** keeps the opposite column and view,

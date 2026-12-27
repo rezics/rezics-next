@@ -53,6 +53,17 @@ entry is unavailable, retry or change a side. **Swap** reverses the order. Brows
 returns to the previous pair. **Copy link** shares the order and view. Each visit reads the
 current public facts, so the result can change.
 
+To keep the values you reviewed, choose **Export** beside **Copy link**. Check the view
+and the order of the two entries in the preview. A and B follow the order on screen.
+For example, exporting **Different values** keeps the two page counts and leaves out
+a shared translator. A number beside a value points to its **Why this value** link at
+the end. Each link repeats the entry letter and field name. These links open current
+explanations, which can change or become unavailable.
+
+Choose **Copy text** or **Download .txt**. If copying fails or the file does not appear
+in your downloads, select the preview and copy it manually. Keep the file if you need
+to refer to this reading later.
+
 From a Catalogue overview, **Compare with another entry** can also start a comparison.
 Choose **Open comparison** to continue with a site-wide pair. Realm comparisons stay on
 the original overview.
