@@ -1031,7 +1031,13 @@ export function searchRoutes<App>(
               context: {
                 emptyRecovery: !collection && body.geo === undefined,
                 ...(collection && actor.kind === 'account' && collectionWorkClient
-                  ? { collectionPreparation: { workClient: collectionWorkClient, authorize: authorizeCollection } }
+                  ? {
+                      collectionPreparation: {
+                        workClient: collectionWorkClient,
+                        authorize: authorizeCollection,
+                        ...(!body.prepareShare && body.cursor === undefined && { wakeSource: true as const }),
+                      },
+                    }
                   : {}),
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),

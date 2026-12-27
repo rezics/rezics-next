@@ -14,6 +14,7 @@ import { identityScopeAddress } from '../semantic/identity-scoped-observations.t
 import { observePrivateSubjectDisclosure } from '../semantic/private-subject-disclosure.ts';
 import { accessRoot } from './access-port.ts';
 import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
+import { unbuiltCollectionSource, type UnbuiltCollectionSource } from './canonical-source-wake.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { authorizeNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
@@ -89,13 +90,14 @@ async function readHead(
     identity: jsonParameter(identity),
   });
   const row = (await client.query<Head>(lock ? lockCut : cut.sql, values)).rows[0];
-  if (!row || !row.captureId || !row.committedRevision || !row.generation) unavailable();
+  if (!row) return null;
+  if (!row.captureId || !row.committedRevision || !row.generation) unavailable();
   const basis = observedBasis(metadata, {
     key,
     captureId: row.captureId,
     committedRevision: BigInt(row.committedRevision),
   });
-  if (!isDeepStrictEqual(row.basis, basis)) unavailable();
+  if (!isDeepStrictEqual(row.basis, basis)) return null;
   return {
     generation: row.generation,
     emptyInverse: row.emptyInverse,
@@ -148,7 +150,7 @@ export async function openOrderedSource(
   input: Owner,
   metadata: NativeCollectionMetadata,
   opening: CollectionSourceLedger,
-): Promise<OrderedCollectionSource> {
+): Promise<OrderedCollectionSource | UnbuiltCollectionSource> {
   const { pool, actor, collectionId, deadline } = input;
   const route = metadata.route;
   if (
@@ -164,9 +166,11 @@ export async function openOrderedSource(
   const head = (ledger: CollectionSourceLedger) =>
     ledger.bounded(cutCost, () => connection((client) => readHead(client, metadata, actor, false)));
   const pinned = await head(opening);
+  if (!pinned) return unbuiltCollectionSource(input, metadata, opening.receipt(), () => requireReader(input));
   const ref = { route, collection_id: collectionId, generation: pinned.generation };
-  const current = (observed: typeof pinned) => {
+  const current = (observed: typeof pinned | null) => {
     requireReader(input);
+    if (!observed) unavailable();
     if (observed.digest !== pinned.digest) throw new ProblemError('stale_cursor');
   };
 

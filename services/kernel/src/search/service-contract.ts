@@ -128,6 +128,7 @@ export type PublicSearchReadContext = Readonly<{
   realmAuthority?: RealmRatingQuery['authority'];
   /** Request-only execution and current route checks for an authenticated owner's derived work. */
   collectionPreparation?: Readonly<{
+    wakeSource?: true;
     workClient(): Promise<WorkClient>;
     authorize(requireLive: () => void): Promise<void>;
   }>;

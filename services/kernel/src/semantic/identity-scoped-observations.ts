@@ -13,6 +13,7 @@ import {
   withSingleCommandAttempt,
   type CommandTransaction,
   type CommandEvent,
+  type CommandOutcome,
   type AuthoritativeTime,
 } from '../command/command.ts';
 import {
@@ -1208,6 +1209,17 @@ function retirementEvent(
   };
 }
 
+// A no-effect command also has a transaction ID. Only a committed mutation
+// can hand off work to another canonical Source segment.
+function committedStep<T>(
+  outcome: CommandOutcome<T>,
+  changed: (value: T) => boolean,
+  onProgress?: (transaction: string) => void,
+): T {
+  if (changed(outcome.value)) onProgress?.(outcome.transactionId);
+  return outcome.value;
+}
+
 /** Release one directory obligation only while the SAME bridge is open. A tombstone fences late sends. */
 async function releaseDirectory(
   pool: Pool,
@@ -1216,6 +1228,7 @@ async function releaseDirectory(
   dep: Dependency,
   deadline: number,
   measured: Work,
+  onProgress?: (transaction: string) => void,
 ): Promise<boolean> {
   if (dep.directory_home === null) return dep.sending_known; // Only a known unsent row proves no remote obligation.
   const home = dep.directory_home;
@@ -1231,7 +1244,8 @@ async function releaseDirectory(
     row.registration,
     row.capture_id,
   ];
-  const issued = await runCommand(pool, { maintenance: true, partition: home, deadline }, async (tx) => {
+  const options = { maintenance: true, partition: home, deadline } as const;
+  const issued = await runCommand<boolean | 'released'>(pool, options, async (tx) => {
     const prior = await query(
       tx,
       measured,
@@ -1309,9 +1323,10 @@ async function releaseDirectory(
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [...values, currentCommand(tx).transactionId],
     );
-    return { value: true, events: [retirementEvent(tx, key, row, 'directory-released')] };
+    return { value: 'released', events: [retirementEvent(tx, key, row, 'directory-released')] };
   });
   if (!issued.value) return false;
+  if (issued.value === 'released') onProgress?.(issued.transactionId);
   // Release directory home before taking the native receipt into Source-local custody.
   return withReadTransaction(
     pool,
@@ -1733,6 +1748,7 @@ export function createIdentityScopedObservations(
   async function finishScope(
     input: S.IdentityScopeFinishInput,
     advanceLogicalPlan = false,
+    onProgress?: (transaction: string) => void,
   ): Promise<S.IdentityScopeFinishResult> {
     const measured = work();
     if (input.key.source.kind === 'library' && input.key.source.identity.scope === 'public_output')
@@ -1926,7 +1942,7 @@ export function createIdentityScopedObservations(
     if (foreignClaim && (sealChanged || (after !== null && !progress?.foreign_driver_manifest))) return pending();
     if (sealChanged) {
       const nativeAssociation7 = prepayIdentityScopeNativeAssociation(pool, input.deadline);
-      await withSingleCommandAttempt(() =>
+      const reset = await withSingleCommandAttempt(() =>
         runCommand(
           pool,
           {
@@ -1939,7 +1955,7 @@ export function createIdentityScopedObservations(
             const locked = await head(tx, input.key, measured, true);
             if (!(locked?.registration === row.registration && same(locked.source, input.key.source)))
               return noEffect(null);
-            const reset = await query(
+            const changed = await query(
               tx,
               measured,
               `UPDATE semantic.identity_scope_completion SET seal=NULL,after_key=NULL,complete=false,version=version+1,
@@ -1953,9 +1969,9 @@ export function createIdentityScopedObservations(
                 progress!.version,
               ],
             );
-            if (reset.rowCount === 0) return noEffect(null);
+            if (changed.rowCount === 0) return noEffect(null);
             return {
-              value: null,
+              value: true,
               events: [
                 recordIdentityScopeNativeAssociation(tx, nativeAssociation7, input.key, 'progress', { job: input.job }),
               ],
@@ -1963,6 +1979,7 @@ export function createIdentityScopedObservations(
           },
         ),
       );
+      if (reset.value) onProgress?.(reset.transactionId);
       return pending();
     }
     const foreignSealDigest = foreignClaim ? digest(page.seal) : undefined;
@@ -2031,7 +2048,8 @@ export function createIdentityScopedObservations(
     }
     if (Date.now() >= input.deadline) return fail('deadline', measured);
     const nativeAssociation8 = prepayIdentityScopeNativeAssociation(pool, input.deadline);
-    return (
+    let advanced = false;
+    return committedStep(
       await withSingleCommandAttempt(() =>
         runCommand<S.IdentityScopeFinishResult>(
           pool,
@@ -2139,6 +2157,7 @@ export function createIdentityScopedObservations(
               ],
             );
             if (stored.rowCount !== 1) return noEffect(pending());
+            advanced = true;
             if (!page.exhausted)
               return {
                 value: pending(),
@@ -2172,8 +2191,10 @@ export function createIdentityScopedObservations(
             };
           },
         ),
-      )
-    ).value;
+      ),
+      () => advanced,
+      onProgress,
+    );
   }
 
   async function replacementCurrent(
@@ -2196,7 +2217,7 @@ export function createIdentityScopedObservations(
 
   async function retireScope(
     input: S.IdentityScopeRetireInput & { expectedCaptureId?: string },
-    onProgress?: () => void,
+    onProgress?: (transaction: string) => void,
   ): Promise<S.IdentityScopeRetireResult> {
     const measured = work();
     const budget = new NativeCollectionWork(input.allowance, input.deadline);
@@ -2252,23 +2273,26 @@ export function createIdentityScopedObservations(
     });
     if (!snapshot.value) return fail('summary_missing', measured);
     const { row, active, dependency, changed } = snapshot.value;
-    if (changed) onProgress?.();
+    if (changed) onProgress?.(snapshot.transactionId);
     if (row.state === 'retired') return { status: 'retired', work: measured };
     if (active) {
-      const result = await finishScope({
-        key: input.key,
-        job: { jobId: active.job_id, epoch: BigInt(active.job_epoch) },
-        attempt: active.attempt,
-        ...(input.receiving ? { records: input.receiving } : {}),
-        allowance: input.allowance,
-        deadline: input.deadline,
-      });
+      const result = await finishScope(
+        {
+          key: input.key,
+          job: { jobId: active.job_id, epoch: BigInt(active.job_epoch) },
+          attempt: active.attempt,
+          ...(input.receiving ? { records: input.receiving } : {}),
+          allowance: input.allowance,
+          deadline: input.deadline,
+        },
+        false,
+        onProgress,
+      );
       for (const axis of ['rows', 'points', 'statements', 'bytes'] as const) measured[axis] += result.work[axis];
-      if (result.status === 'finished') onProgress?.();
       return { status: 'pending', work: measured };
     }
     if (dependency) {
-      const released = await releaseDirectory(pool, input.key, row, dependency, input.deadline, measured);
+      const released = await releaseDirectory(pool, input.key, row, dependency, input.deadline, measured, onProgress);
       if (!released) return { status: 'pending', work: measured };
       const removedDependency = await runCommand(
         pool,
@@ -2288,10 +2312,10 @@ export function createIdentityScopedObservations(
             : noEffect(false);
         },
       );
-      if (removedDependency.value) onProgress?.();
+      if (removedDependency.value) onProgress?.(removedDependency.transactionId);
       return { status: 'pending', work: measured };
     }
-    return (
+    return committedStep(
       await runCommand<S.IdentityScopeRetireResult>(
         pool,
         { maintenance: true, partition, deadline: input.deadline },
@@ -2345,8 +2369,10 @@ export function createIdentityScopedObservations(
             events: [retirementEvent(tx, input.key, locked, 'retired')],
           };
         },
-      )
-    ).value;
+      ),
+      (value) => value.status === 'retired',
+      onProgress,
+    );
   }
 
   return {
@@ -2524,17 +2550,23 @@ export function createIdentityScopedObservations(
             (input.replaces.captureId !== null && prior.capture_id !== input.replaces.captureId)
           )
             return fail('source_unready', measured, 'stale');
-          const retired = await retireScope({
-            key: input.replaces.key,
-            expectedRegistration: prior.registration,
-            replacement: { identity: input.key.source.identity, captureId },
-            allowance: input.capture.allowance,
-            deadline: input.deadline,
-          });
+          let progressTransaction: string | undefined;
+          const retired = await retireScope(
+            {
+              key: input.replaces.key,
+              expectedRegistration: prior.registration,
+              replacement: { identity: input.key.source.identity, captureId },
+              allowance: input.capture.allowance,
+              deadline: input.deadline,
+            },
+            (id) => {
+              progressTransaction = id;
+            },
+          );
           for (const axis of ['rows', 'points', 'statements', 'bytes'] as const) measured[axis] += retired.work[axis];
           if (retired.status === 'unavailable' || retired.status === 'stale')
             return { status: retired.status, reason: retired.reason, work: measured };
-          return { status: 'pending', work: measured };
+          return { status: 'pending', ...(progressTransaction && { progressTransaction }), work: measured };
         }
       }
       let registrationAllowance = input.capture.kind === 'library' ? input.capture.allowance : undefined;
