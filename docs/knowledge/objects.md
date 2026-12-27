@@ -119,6 +119,14 @@ original intent, key and sealed credential. Session, CSRF, exposure, locale, doc
 history, selections, callbacks and late work. No history/body enters public SSR, shared caches, URLs or persistence.
 An explicitly compared revision can be copied into a clean working draft with its body and references. The current
 head and publication stay selected until a separate conditional save or publication command.
+
+An owner can also [recover one paragraph](../research/product-visits/revisiondesk.md) from a compared
+revision into a draft with unrelated edits. The history summary distinguishes owner and collaborator saves.
+A missing author stays unknown. These roles describe the save, never authorship of individual words.
+Compare against the editing base, match one unchanged draft target by block ID and recheck the current
+head on application. Return to the passage in preview. A different head requires review with the draft
+intact. An explicit conditional save appends a private revision and reads it back.
+
 Consumer work is O(P + B + R), for P ≤ 20 metadata rows, two bodies of at most 2 MiB each and at most 64 supplied
 references per body; block comparison uses a linear identity map, not edit-distance alignment. Content owns native
 query and authorization cost. History stories illustrate these states. Native two-editor/history, accessibility and visual proof remain required.

@@ -34,6 +34,30 @@ cannot redisclose a retired page or move focus. Pointer navigation does not requ
 cancelled by pointer use, focus movement, unrelated keys, departure or a superseding action, and land on the visibly
 focused heading or returning control only while their action remains current.
 
+### Recover one paragraph
+
+In **Saved revisions**, use **Compare with current** on a different save. The shorthand pairs that row
+with the open editor’s saved base. Keep the base label across pages. Check both revision IDs and
+metadata digests against the admitted comparison. Saver labels describe the whole revision. No author
+identifiers or profile lookups are needed.
+
+In **Show both sides**, choose a changed top-level paragraph. The earlier block can move, but its
+identity must still exist in the current version and the untouched draft paragraph. The [review](history-paragraph.tsx)
+distinguishes saved and draft positions. Keep extension content, footnotes, managed source anchors and
+locally edited targets out of this operation. Only the owner with admitted history, comparison, private
+read and revision access can use it. Pending snapshots, unresolved commands and conflicts prevent application.
+
+**Use in draft** validates the resulting document and current reference manifest, rereads one private
+head and compares the base ID and digest. A changed head opens current-version review. A temporary
+failure keeps the choice for retry. Cancellation, replacement or a concurrent edit retires the pending
+application. On success, check the focused paragraph in Preview, then **Save revision**. The conditional
+write and readback belong to the [existing editor](private-page.tsx). Reopen history to compare again.
+
+In [Paragraph recovery](../stories/content/knowledge/knowledge-history.stories.tsx) edit the title and
+last line, then choose the older page and the second bell instruction. Confirm that the flag, ramp,
+reference and publication choice remain. **Changed head** changes only the title in another save.
+Even the same body digest must fail that check. **Interrupted recovery** fails the first fresh read.
+
 ### Exact revision backlinks
 
 A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with

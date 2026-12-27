@@ -42,6 +42,7 @@ export function paragraphFixture(
     const source = serializeDocument(head.body);
     return {
       ...head,
+      body: parseDocument(JSON.parse(source)),
       references: head.references ?? [],
       provenance: null,
       source,
@@ -58,9 +59,8 @@ export function paragraphFixture(
       }
       const session = await fixture.read(address, expected);
       const head = saves[0]!;
-      return session.state === 'ready'
-        ? { ...session, head: { ...head, sha256: (await exact(head)).sha256 } }
-        : session;
+      const { body, sha256 } = await exact(head);
+      return session.state === 'ready' ? { ...session, head: { ...head, body, sha256 } } : session;
     },
     history: {
       read: async (_address, cursor) => {
