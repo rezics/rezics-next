@@ -13,7 +13,7 @@ owned item; it never advances the bulk marker. The inbox is private to its accou
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
-`kind=mention` or `kind=moderation_decision` seeks the matching ordered recipient index before the candidate cap.
+`kind=reply`, `kind=mention` or `kind=moderation_decision` seeks the matching ordered recipient index before the candidate cap.
 Moderation includes the recipient's report outcomes, author decisions and appeal outcomes. Access to a receipt
 is independent of access to its original target. Both selections still apply current disclosure to every result.
 The opaque list cursor ([`src/tokens/list-cursor.ts`](../tokens/list-cursor.ts)) binds the account,
@@ -51,7 +51,11 @@ Each item contains its installed kind, a current actor projection, current board
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
 the `Moderation team` actor. Reply, mention, thread-watch and board-watch candidates prove the exact source id, target,
-full bounded post ancestry, thread, board and Realm using header/reference reads without reading post bodies. The final
+full bounded post ancestry, thread, board and Realm using header/reference reads without reading post bodies.
+For replies, `target.place` names Global or the currently admitted Realm (ID, title and nullable address). The
+existing Realm head join reads the label and address in the same rounds as the visibility decision. These fields
+add the size of the current Realm title and address to that row and each disclosed reply, with no per-item lookup.
+No notice stores a copy. The final
 target and Access witnesses are checked again before an item is returned. Moderation-decision notices require current
 author ownership; moderator inspection does not grant an Inbox notice. Report outcomes require the recipient's current
 reporter-owned record and never include its reason or evidence. A reporter's retained record can remain visible while

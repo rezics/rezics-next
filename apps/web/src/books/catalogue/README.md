@@ -16,6 +16,13 @@ unavailable descriptors remain visible without an actionable catalogue or shelf 
 reload the same three choices. Supplied labels retain their language. Short localized cues distinguish a work from its series and editions. A missing or technical label
 falls back to the localized display name for the type.
 
+An ordinary first-page Book title search also offers **Find originals by full title**.
+The reader can choose it even when a catalogue work has the same name. The
+[separate lookup](../../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
+uses only the full title, its own continuation and anonymous access. It never runs per result.
+Compare the Book IDs before opening a namesake. Closing the dialog keeps the catalogue selection.
+Scoped queries, tags, length conditions and exact Edition lookups retain their own semantics.
+
 A visitor can open a work directly from the cover, title or author area. Back restores focus to that same
 link if it is still present. Each ready type has one Browse link spanning the row. The supplied name
 keeps its own language inside the localized action.

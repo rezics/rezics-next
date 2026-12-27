@@ -682,7 +682,10 @@ export function ChapterOverview({
   origin?: string | undefined;
   workReturn: string | undefined;
   preferencesPending: boolean;
-  editor: (parent: ParentChoice | undefined, allowUnqualified: boolean) => ReactNode;
+  editor: (
+    parent: (ParentChoice & { recordHref: string | undefined }) | undefined,
+    allowUnqualified: boolean,
+  ) => ReactNode;
 }) {
   const locale = scope.locale as Locale;
   const record = useChapterReturnFocus<HTMLElement>(
@@ -736,7 +739,7 @@ export function ChapterOverview({
               {[...readings].map((href) => (
                 <LinkedChapter key={href} href={href} locale={locale} workReturn={back} recordTitle={title} />
               ))}
-              {editor(ready ? parent : undefined, ready && (!parent || unique))}
+              {editor(ready && parent ? { ...parent, recordHref: back } : undefined, ready && (!parent || unique))}
             </div>
           );
         }}

@@ -539,6 +539,50 @@ export const Characters: Story = { render: () => <AnimeStory view="characters" /
 export const Credits: Story = { render: () => <AnimeStory view="credits" /> };
 export const Relations: Story = { render: () => <AnimeStory view="relations" /> };
 export const Reviews: Story = { render: () => <AnimeStory view="reviews" /> };
+export const ReviewScoreRanges: Story = {
+  name: 'Interaction · inspect scores and read matching reviews',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <AnimeStory view="reviews" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const band = (upper: number) => canvasElement.querySelector<HTMLAnchorElement>(`[data-star-band="${upper}"]`)!;
+    const summary = () => canvasElement.querySelector<HTMLElement>('[data-slot="score-ranges"] summary')!;
+    const jump = { name: m.work_read_reviews() };
+    await page.findByRole('button', jump, { timeout: 15_000 });
+    await expect(await page.findByText('Showing 1–6 of 7 reviews')).toBeVisible();
+    await waitFor(() => expect(band(9)).toHaveAccessibleName(/8\.5–9.*860.*71%/));
+    await toggleSubjectDisclosure(summary(), true);
+    const table = within(page.getByRole('table', { name: m.work_rating_ranges() }));
+    const row = (range: string) => within(table.getByText(range).closest('tr')!);
+    await expect(row('0–1').getByText('0 × 0')).toBeVisible();
+    await expect(row('0–1').getByText('0.5 × 0')).toBeVisible();
+    await expect(row('0–1').getByText('1 × 0')).toBeVisible();
+    await expect(row('8.5–9').getByText('8.5 × 700')).toBeVisible();
+    await expect(row('8.5–9').getByText('9 × 160')).toBeVisible();
+    await expect(row('9.5–10').getByText('43')).toBeVisible();
+    await expect(row('9.5–10').getByText('10 × 13')).toBeVisible();
+    await toggleSubjectDisclosure(summary(), false);
+
+    await userEvent.click(band(1));
+    await expect(await page.findByText(m.search_no_results())).toBeVisible();
+    await expect(page.queryByRole('button', jump)).toBeNull();
+    await expect(band(1)).toHaveAccessibleName(/0–1.*Clear score range/);
+    await userEvent.click(band(1));
+    await page.findByText('Showing 1–6 of 7 reviews');
+    await userEvent.click(band(9));
+    await expect(await page.findByText(m.work_reviews_citing({ range: '8.5–9' }))).toBeVisible();
+    await expect(await page.findByText('2 reviews')).toBeVisible();
+    await expect(page.getByText('1,203 ratings')).toBeVisible();
+    await expect(summary()).toHaveTextContent('8.5–9 · 860 ratings');
+    const scores = canvasElement.querySelectorAll('[data-slot="subject-review"] [data-slot="review-score"]');
+    await expect(scores).toHaveLength(2);
+    await expect(scores[0]).toHaveTextContent('8.5 / 10');
+    await expect(scores[1]).toHaveTextContent('9 / 10');
+    await userEvent.click(page.getByRole('button', jump));
+    await expect(page.getByRole('link', { name: 'The music between the conversations' })).toHaveFocus();
+  },
+};
 export const Discussion: Story = { render: () => <AnimeStory view="discussion" /> };
 export const Lists: Story = { render: () => <AnimeStory view="lists" /> };
 export const Details: Story = { render: () => <AnimeStory view="details" /> };

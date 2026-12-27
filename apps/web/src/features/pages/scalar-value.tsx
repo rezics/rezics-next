@@ -8,7 +8,7 @@ import { ReadingDate } from './reading-date';
 import type { StatementReadingValueProps } from '../catalogue/statement-reading';
 import { m } from '../../paraglide/messages.js';
 import { LANGUAGE_PROPERTY, languageName } from '../../subject/language';
-import { quantityPresentation } from '../../subject/quantity-presentation';
+import { quantityText } from '../../subject/quantity-presentation';
 import { timePresentation } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { statementDocument } from './documents';
@@ -67,15 +67,8 @@ export function inlineValue(
     return itemLink(entry?.redirect ?? content, entry?.labels, options);
   }
   if (property.data_type === 'quantity') {
-    const quantity = quantityPresentation(content, related, options.locale);
-    if (!quantity) return null;
-    const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: options.locale as never });
-    return (
-      <span>
-        {options.naturalDates ? quantity.numbers.replace(/^\+/u, '') : quantity.numbers}
-        {unit ? ` ${unit}` : ''}
-      </span>
-    );
+    const text = quantityText(property.id, content, related, options.locale, options.naturalDates);
+    return text === null ? null : <bdi className="tabular-nums">{text}</bdi>;
   }
   if (property.data_type === 'time')
     return options.naturalDates ? (
@@ -172,17 +165,6 @@ export function CandidateValue({
   }
   if (snak.property.data_type === 'media')
     return <span>{m.candidate_value_unavailable({}, { locale: locale as never })}</span>;
-  if (snak.property.data_type === 'quantity') {
-    const quantity = quantityPresentation(content, related, locale);
-    if (!quantity) return <span>{m.candidate_value_unavailable({}, { locale: locale as never })}</span>;
-    const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: locale as never });
-    return (
-      <span>
-        {naturalDates ? quantity.numbers.replace(/^\+/u, '') : quantity.numbers}
-        {unit ? ` ${unit}` : ''}
-      </span>
-    );
-  }
   return (
     inlineValue(snak, related, {
       locale,

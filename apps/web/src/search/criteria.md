@@ -70,10 +70,14 @@ words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A cha
 unavailable for reading here. Each total can be an estimate. Never borrow a translation's
 count, sum Editions or convert between characters, words, chapters and pages.
 
-Both bounds are inclusive whole counts in unit `1`. In the character row, entering `1000000`
-or pasting `100 万字` as the minimum sends the same exact lower bound. Only the character
-row accepts that abbreviation. Zero is a value. An unknown count fails its bound. Every
-selected range must match on the same record. Clearing one row keeps all other criteria.
+Both bounds are inclusive whole counts in unit `1`. In a Chinese interface the character
+row starts in 字. Select 万字 or 萬字 and enter `80` to `120.5` for 800,000 to 1,205,000
+characters. A pasted `120.5 万字` has the same value in either mode. Switching converts
+both bounds exactly, down to `0.0001` 万字 for one character. Finish a partial decimal
+before switching or applying. Correct a reversed pair or choose to swap it.
+The draft keeps the display scale. URLs and requests keep only the absolute integers.
+Zero is a value. An unknown count fails its bound. Every selected range must match on
+the same record. Clearing one row keeps all other criteria.
 
 For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
 `schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.

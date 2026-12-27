@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEventHandler } from 'react';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { RatingBands } from '@rezics/ui/rating-bands';
+import { ScoreRanges } from './score-ranges';
 import { m } from '../../paraglide/messages.js';
 import {
   GLOBAL,
@@ -100,35 +101,48 @@ export function WorkRatingDistribution({
   if (!bands || (question.id === QUESTION && bands.length !== BOOK_REVIEW_STAR_BANDS.length)) return null;
   const options = { locale: locale as never };
   return (
-    <RatingBands
-      ref={chart}
-      key={population}
-      bands={bands}
-      locale={locale}
-      slot="work-rating-distribution"
-      className="flex-[1_1_32rem]"
-      label={m.subject_ratings_distribution({}, options)}
-      actionLabel={m.review_rating_find_links({}, options)}
-      countLabel={m.subject_ratings_bucket_count({}, options)}
-      linkFor={
-        question.id === QUESTION && starFilter
-          ? (index) => {
-              const band = BOOK_REVIEW_STAR_BANDS[bands.length - 1 - index]!;
-              return {
-                band,
-                href: starFilter.href(band),
-                active: starFilter.selected === band,
-                onClick: (event) => {
-                  const link = event.currentTarget;
-                  const key = link.getAttribute('href');
-                  if (onOverview && router && key)
-                    rememberHistoryReturnFocus(router, 'work-rating-band', event, population, { link, key });
-                  starFilter.onClick?.(event);
-                },
-              };
-            }
-          : undefined
-      }
-    />
+    <>
+      <RatingBands
+        ref={chart}
+        key={population}
+        bands={bands}
+        locale={locale}
+        slot="work-rating-distribution"
+        className="flex-[1_1_32rem]"
+        label={m.subject_ratings_distribution({}, options)}
+        actionLabel={m.review_rating_find_links({}, options)}
+        countLabel={m.subject_ratings_bucket_count({}, options)}
+        linkFor={
+          question.id === QUESTION && starFilter
+            ? (index) => {
+                const band = BOOK_REVIEW_STAR_BANDS[bands.length - 1 - index]!;
+                return {
+                  band,
+                  href: starFilter.href(band),
+                  active: starFilter.selected === band,
+                  actionLabel: starFilter.selected === band ? m.work_rating_clear_range({}, options) : undefined,
+                  onClick: (event) => {
+                    const link = event.currentTarget;
+                    const key = link.getAttribute('href');
+                    if (onOverview && router && key)
+                      rememberHistoryReturnFocus(router, 'work-rating-band', event, population, { link, key });
+                    starFilter.onClick?.(event);
+                  },
+                };
+              }
+            : undefined
+        }
+      />
+      {question.id === QUESTION && figure.histogram && (
+        <ScoreRanges
+          key={population + '-ranges'}
+          bands={bands}
+          histogram={figure.histogram}
+          scale={question.scale}
+          selected={starFilter?.selected}
+          locale={locale}
+        />
+      )}
+    </>
   );
 }

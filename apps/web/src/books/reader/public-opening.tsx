@@ -56,6 +56,7 @@ function OpeningRead({
 
   if (!isCurrent()) return null;
   if (!result) return <p role="status">{m.book_reader_loading({}, options)}</p>;
+  const guestEntry = viewer.kind === 'anonymous' && !origin && !expectedRevisionId;
   if (result.state !== 'ready') {
     const replaced = expectedRevisionId && result.state === 'changed';
     return (
@@ -66,9 +67,11 @@ function OpeningRead({
             ? m.arc_opening_changed({}, options)
             : result.state === 'unavailable'
               ? m.book_reader_unavailable({}, options)
-              : result.state === 'changed'
-                ? m.book_reader_changed({}, options)
-                : m.book_reader_denied({}, options)}
+              : guestEntry && result.state === 'not-found'
+                ? m.arc_opening_unavailable({}, options)
+                : result.state === 'changed'
+                  ? m.book_reader_changed({}, options)
+                  : m.book_reader_denied({}, options)}
         </p>
         {replaced ? (
           <a
@@ -136,6 +139,7 @@ function OpeningRead({
         )}
       />
       <OpeningContents
+        guestEntry={guestEntry}
         hrefForRelease={origin?.contentsHref}
         title={opening.title}
         subjectIds={opening.subjectIds}
