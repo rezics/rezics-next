@@ -191,6 +191,48 @@ async function hydrate(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
 
+// An authorization refusal, a missing page bridge and a broken module used to produce
+// the same hydration timeout. Keep only response classes, never redirect queries or credentials.
+function observeLoginDocuments(page: Page) {
+  const trace: string[] = [];
+  const paths = new Set([
+    '/auth/sign-in',
+    '/authorize',
+    '/login',
+    '/signup',
+    '/signin',
+    '/step-up',
+    '/consent',
+    '/auth/callback',
+  ]);
+  let modules = 0;
+  const add = (entry: string) => {
+    if (trace.length < 16) trace.push(entry);
+  };
+  const observe = (response: PlaywrightResponse) => {
+    const type = response.request().resourceType();
+    if (type !== 'document' && type !== 'script') return;
+    const url = new URL(response.url());
+    const mime = moduleContentType(response.headers()['content-type']);
+    if (type === 'document') {
+      add([paths.has(url.pathname) ? url.pathname : 'other', url.search.length, response.status(), mime].join(' '));
+    } else {
+      modules++;
+      if (response.status() >= 400 || mime !== 'javascript')
+        add([authPageModuleCategory(url.pathname), response.status(), mime].join(' '));
+    }
+  };
+  const failed = (request: import('playwright').Request) => {
+    if (request.resourceType() === 'script') add(authPageModuleCategory(new URL(request.url()).pathname) + ' failed');
+  };
+  const error = ({ name }: Error) => add(/^(Syntax|Type|Reference|Range)Error$/.test(name) ? name : 'page error');
+  page.on('response', observe).on('requestfailed', failed).on('pageerror', error);
+  return {
+    report: () => JSON.stringify({ trace, modules }),
+    close: () => page.off('response', observe).off('requestfailed', failed).off('pageerror', error),
+  };
+}
+
 export async function startAuthStack(
   stack: NativeWebStack,
   options: {
@@ -534,14 +576,23 @@ export async function startAuthStack(
       const formPassword = signup ? `newcomer-${crypto.randomUUID()}` : password;
       options.onStage?.('open-sign-in');
       assertActive('open native Auth sign-in page');
-      if (options.openSignIn) await options.openSignIn(page);
-      else {
-        const signInUrl = new URL('/auth/sign-in', stack.web);
-        if (options.returnTo !== undefined) signInUrl.searchParams.set('return_to', options.returnTo);
-        await page.goto(signInUrl.href, { waitUntil: 'domcontentloaded' });
+      const login = observeLoginDocuments(page);
+      try {
+        if (options.openSignIn) await options.openSignIn(page);
+        else {
+          const signInUrl = new URL('/auth/sign-in', stack.web);
+          if (options.returnTo !== undefined) signInUrl.searchParams.set('return_to', options.returnTo);
+          await page.goto(signInUrl.href, { waitUntil: 'domcontentloaded' });
+        }
+        options.onStage?.('hydrate-sign-in');
+        try {
+          await hydrate(page);
+        } catch (cause) {
+          throw new Error('Native Auth page did not hydrate ' + login.report(), { cause });
+        }
+      } finally {
+        login.close();
       }
-      options.onStage?.('hydrate-sign-in');
-      await hydrate(page);
       let callbackResponse: Promise<PlaywrightResponse> | undefined;
       let registration: NativeSignup | undefined;
       if (signup) {

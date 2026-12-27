@@ -97,6 +97,7 @@ function EvidenceVisit({
               <CatalogueFileDetail
                 key={returning ? 'returned' : 'source'}
                 visit={visit}
+                readerSpoiler={0}
                 currentHref={href}
                 link={Link}
               />

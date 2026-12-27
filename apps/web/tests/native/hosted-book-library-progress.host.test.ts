@@ -4,7 +4,8 @@ import { hostedBookHref } from '../../src/books/reader/address.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('Hosted Book private Library Progress');
 let stack: NativeWebStack;
@@ -21,7 +22,7 @@ function admitted<T>(response: { status: number; data: T | null; error: unknown 
 }
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
+  stack = await startNativeBookStack({ localShowcaseBoardCreation: true, bundledClient: true });
   for (const group of ['personal_library', 'reading_progress']) {
     const opened = await stack.kernel(
       `/v1/platform/exposure/${group}:open`,

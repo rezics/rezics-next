@@ -5,13 +5,15 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
+import { quantityPresentation } from '../../subject/quantity-presentation';
+import { defaultReader } from '../../subject/reader';
 import { correctionInspectionAvailability, type EditorRead } from './statement-editor';
 import { EditorFailure, PartValue } from './statement-editor-view';
 import type { FactsCurrent } from './subject-facts';
 import { literaryFields } from './literary-profile';
 import type { LiteraryCurrentVisit } from './literary-current-visit';
 import { StatementReferenceGroups } from './statement-reference-groups';
-import { pageText } from '../pages/shared';
+import { pageText, spoilerLevel } from '../pages/shared';
 
 type Assertion = FactsCurrent['public']['subject']['statements'][string][number];
 type Locator = { property: string; statement: string };
@@ -34,6 +36,27 @@ function assertionEvidence(statement: Assertion): string {
     qualifiers: statement.qualifiers,
     references: statement.references.map((reference) => reference.parts),
   });
+}
+
+/** Only the admitted quantity belongs in the picker. The reference groups still need the exact read. */
+function quantityLabel(statement: Assertion, property: string, read: FactsCurrent, locale: string) {
+  const definition = read.release.properties[property];
+  if (
+    definition?.datatype !== 'quantity' ||
+    definition.disclosure ||
+    statement.property.id !== property ||
+    statement.property.data_type !== 'quantity' ||
+    spoilerLevel(statement) > defaultReader.spoilerLevel
+  )
+    return;
+  const o = { locale: locale as never };
+  if (statement.value.type === 'novalue') return m.subject_value_none({}, o);
+  if (statement.value.type === 'somevalue') return m.subject_value_unknown({}, o);
+  if (statement.value.type !== 'value') return;
+  const quantity = quantityPresentation(statement.value.content, read.public.related, locale);
+  if (!quantity) return;
+  const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, o);
+  return unit ? quantity.numbers + ' ' + unit : quantity.numbers;
 }
 
 /** A deliberate, exact assertion choice is re-read under the current reader before its evidence is revealed. */
@@ -247,14 +270,22 @@ export function LiteraryCurrentAssertionInspection({
     );
 
   if (!statements.length) return null;
-  const items = statements.map(({ locator, label, index }) => ({
-    value: locatorKey(locator),
-    label: (label || locator.property) + ' · ' + m.facts_selected_value({ number: index + 1 }, o),
+  const occurrences = new Map<string, number>();
+  const choices = statements.map(({ locator, label, index, statement }) => {
+    const amount = quantityLabel(statement, locator.property, read, locale);
+    const name = (label || locator.property) + (amount ? ' · ' + amount : '');
+    occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+    return { value: locatorKey(locator), name, index, amount };
+  });
+  const items = choices.map(({ value, name, index, amount }) => ({
+    value,
+    label:
+      amount && occurrences.get(name) === 1 ? name : name + ' · ' + m.facts_selected_value({ number: index + 1 }, o),
   }));
   return (
     <details open={!!visit} data-literary-assertion-inspection="" className="min-w-0 open:w-full open:pb-3">
       <NativeDisclosureSummary className="flex min-h-8 w-fit items-center text-sm font-medium">
-        {m.literary_visit_inspect({}, o)}
+        {m.literary_visit_sources({}, o)}
       </NativeDisclosureSummary>
       <div className="mb-3 flex min-w-0 flex-wrap items-end gap-3">
         <Field className="min-w-0 flex-1 basis-56">
@@ -272,7 +303,7 @@ export function LiteraryCurrentAssertionInspection({
               <SelectGroup>
                 <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
                 {items.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
+                  <SelectItem key={value} value={value} className="whitespace-normal wrap-anywhere">
                     {label}
                   </SelectItem>
                 ))}
@@ -317,18 +348,15 @@ export function LiteraryCurrentAssertionInspection({
               ))}
             </dl>
           )}
-          {!!revealed.statement.references.length && (
-            <details>
-              <NativeDisclosureSummary className="cursor-pointer">
-                {m.correction_references({}, o)}
-              </NativeDisclosureSummary>
-              <StatementReferenceGroups
-                references={revealed.statement.references}
-                locale={locale}
-                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
-                value={(part) => <PartValue part={part} read={read} locale={locale} />}
-              />
-            </details>
+          {revealed.statement.references.length ? (
+            <StatementReferenceGroups
+              references={revealed.statement.references}
+              locale={locale}
+              label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+              value={(part) => <PartValue part={part} read={read} locale={locale} />}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
           )}
         </article>
       )}

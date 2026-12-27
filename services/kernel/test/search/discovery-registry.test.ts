@@ -136,7 +136,7 @@ test('one worker enrollment covers intrinsic order while visitor requests keep e
   assert.ok(book && home);
   const title = '海風航誌';
   const { populationCoverage, ...request } = book;
-  assert.equal(populationCoverage, 'intrinsic-v1');
+  assert.equal(populationCoverage, 'intrinsic-v2');
   const visitor = {
     ...request,
     filterDocument: {
@@ -191,7 +191,25 @@ test('one worker enrollment covers intrinsic order while visitor requests keep e
     expect(filtered).not.toContainEqual({ kind: 'field', field: 'descriptions' });
   }
   expect(visitorKeys).not.toContainEqual(placement);
-  expect(bookKeys.length).toBe(visitorKeys.length + 3);
+  const genre = { kind: 'property', property: 'schema:genre' };
+  expect(visitorKeys).not.toContainEqual(genre);
+  expect(homeKeys).not.toContainEqual(genre);
+  for (const property of ['schema:keywords', 'schema:genre']) {
+    const shelf = {
+      ...request,
+      text: undefined,
+      sort: 'name',
+      size: 21,
+      pageSize: 10,
+      filterDocument: { and: [{ type: { in: ['schema:Book'] } }, { statement: { property, in: [nativeId] } }] },
+    } satisfies typeof book;
+    const shelfKeys = dependencies(shelf);
+    expect(shelfKeys).toContainEqual({ kind: 'property', property });
+    expect(shelfKeys).not.toContainEqual(placement);
+    expect(shelfKeys).not.toContainEqual(bookOrder);
+    expect(matchesBook(shelf)).toBe(false);
+    for (const key of shelfKeys) expect(bookKeys).toContainEqual(key);
+  }
   const { descendingId, ...catalogue } = home;
   expect(descendingId).toBe(true);
   expect(home.sort).toBe('id');
@@ -573,8 +591,7 @@ test('canonical Discovery preserves Subject projection and owner identity on the
 test('a mounted Book first page owns its combined grant through refusal and response loss', async () => {
   const book = bookFilterPopulationPlan(registry, bundledRelease);
   assert.ok(book);
-  const { populationCoverage, ...request } = book;
-  assert.equal(populationCoverage, 'intrinsic-v1');
+  const { populationCoverage: _populationCoverage, ...request } = book;
   const visitor = {
     ...request,
     filterDocument: {

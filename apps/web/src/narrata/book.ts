@@ -2,6 +2,10 @@ import type { HostedBookSearch } from '../books/reader/address';
 import { stringifySearch } from '../router-search';
 import type { Locale } from '../paraglide/runtime';
 
+export function storySavesHref(locale: Locale) {
+  return '/' + locale + '/library/continue#interactive-reading';
+}
+
 export function narrataPlayHref(catalogueId: string, release: string, locale: Locale, reading: HostedBookSearch = {}) {
   return `/${locale}/books/${encodeURIComponent(catalogueId)}/play${stringifySearch({ ...reading, release })}`;
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions';
 import { publishedCatalogueProperties } from '../../src/search/catalogue-properties.ts';
 import { compilePublicFilterConsumerCapture } from '../../src/search/public-filter-consumer.ts';
+import { bookFacetOperand, bookFacetPlan, preparedBookFacet } from '../../src/search/facet-discovery-native.ts';
 import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -140,6 +141,17 @@ test('a prepared statement population is tied to the requested released operand 
     facetPopulation: 'schema:keywords',
   };
   const compiled = compilePublicFilterConsumerCapture(input, meaning);
+  const catalogue = { ...input, text: undefined, generation: 1 };
+  for (const property of ['schema:keywords', 'schema:genre'] as const) {
+    const plan = bookFacetPlan(property, meaning);
+    const operand = { ...catalogue, facetPopulation: property, overflowProperties: [property] };
+    expect(preparedBookFacet(plan)).toBe(property);
+    expect(bookFacetOperand(compilePublicFilterConsumerCapture(operand, meaning).capture)).toBe(property);
+    expect(preparedBookFacet({ ...plan, kinds: ['schema:Book'] })).toBeUndefined();
+    expect(bookFacetOperand({ ...operand, text: input.text })).toBeUndefined();
+    expect(bookFacetOperand({ ...operand, filterDocument: { type: { in: ['schema:MusicAlbum'] } } })).toBeUndefined();
+    expect(bookFacetOperand({ ...operand, overflowProperties: [property, 'schema:genre'] })).toBeUndefined();
+  }
   const binding = createSearchSourceBindingAdapter();
   const keys = binding.deriveDependencyKeys(meaning, compiled.capture);
   expect(compiled.capture.facetPopulation).toBe(input.facetPopulation);

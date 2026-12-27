@@ -341,6 +341,7 @@ export function OwnVotesWorkspace({
   }
   const observation = selection.current;
   const unresolved = feedback?.kind === 'uncertain';
+  const conflict = feedback?.kind === 'conflict';
   const draftUnits =
     activeEntry && draft !== '' ? voteDisplayScale(activeEntry.question).units(Number(draft)) : Number.NaN;
   const dirty =
@@ -503,6 +504,11 @@ export function OwnVotesWorkspace({
         setFeedback({ kind: 'readback-unavailable' });
         return;
       }
+      if (result.kind === 'conflict' && !unresolved) {
+        // Keep the pair for an explicit read, never for replay of a refused clear.
+        setFeedback({ kind: 'conflict' });
+        return;
+      }
       if (result.kind === 'rejected') {
         clearIntent();
         setEditing(active.method === 'PUT');
@@ -518,7 +524,7 @@ export function OwnVotesWorkspace({
   }
 
   function startIntent(method: 'PUT' | 'DELETE', units?: number, clearTrigger?: HTMLElement) {
-    if (!activeEntry || !selectedCurrent() || locked || !originPageContains(activeEntry)) return;
+    if (!activeEntry || !selectedCurrent() || locked || conflict || !originPageContains(activeEntry)) return;
     try {
       const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units, undefined, draftAudience);
       intentRef.current = next;
@@ -547,7 +553,12 @@ export function OwnVotesWorkspace({
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
     const beforeRemoval = selectedFocus();
     setBusy(true);
-    setFeedback(unresolved ? { ...feedback, reading: { kind: 'loading' } } : { kind: 'reviewing' });
+    if (!conflict) setFeedback(unresolved ? { ...feedback, reading: { kind: 'loading' } } : { kind: 'reviewing' });
+    const failed = () => {
+      if (conflict) setFeedback({ kind: 'conflict', failed: true });
+      else
+        setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
+    };
     try {
       const result = await review({ data: { intent: active, after: 'REVIEW' } });
       if (!ownsResult()) return;
@@ -573,14 +584,14 @@ export function OwnVotesWorkspace({
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
         if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
-        else removeAfterAcknowledgement(active, beforeRemoval);
+        else removeAfterAcknowledgement(active, beforeRemoval, conflict ? { kind: 'review-missing' } : undefined);
         return;
       }
-      setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
+      failed();
     } catch {
       if (!ownsResult()) return;
       setBusy(false);
-      setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
+      failed();
     }
   }
 

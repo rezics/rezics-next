@@ -14,7 +14,7 @@ import { codeFacet, typeFacetLabels, type Facet } from './facets.ts';
 import { chooseTexts } from './hits.ts';
 import type { TextNode } from './text.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
-import { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
+import { boundedFacetPreparation, FACET_PREPARATION_STEPS } from './facet-discovery-native.ts';
 import { scopedFacetIdentityKey, type ScopedFacetAdmission } from './scoped-facet-source.ts';
 
 const operation = 'POST /v1/subjects:facets';
@@ -71,7 +71,10 @@ export function admitFacetPage(facets: readonly Facet[]) {
     rows: 64 * facets.length + 16 * candidates,
     // Capture plus each of the 256 bounded preparation steps (index anchor, text membership,
     // and credited witness confirmation) and current page/lookahead witnesses share one ledger.
-    engineReads: 4 * facets.length + 3 * 256 * facets.length + facets.reduce((sum, facet) => sum + facet.size + 1, 0),
+    engineReads:
+      4 * facets.length +
+      3 * FACET_PREPARATION_STEPS * facets.length +
+      facets.reduce((sum, facet) => sum + facet.size + 1, 0),
     statements: 8 + 4 * facets.length,
   };
 }
@@ -217,17 +220,9 @@ function ledger(facets: readonly Facet[]) {
     // step has its own input ceiling. Only that exact work can be deducted
     // from the common page. Sibling checks and final disclosure stay shared.
     if (preparation) {
-      if (preparation.length > 3 + 2 * 256) throw ready();
+      if (preparation.length > 3 + 2 * FACET_PREPARATION_STEPS) throw ready();
       for (const step of preparation) {
-        if (
-          step.inputKeys > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT ||
-          step.accessPoints + step.dependencyPoints > 8 * step.inputKeys ||
-          step.candidates > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT ||
-          step.resultWrites > 1000 ||
-          step.frontierWrites > 1 ||
-          step.engineSearches > 4
-        )
-          throw ready();
+        if (!boundedFacetPreparation(step)) throw ready();
         for (const key of units) {
           if (!Number.isSafeInteger(step[key]) || step[key] < 0 || step[key] > serving[key]) throw ready();
           serving[key] -= step[key];

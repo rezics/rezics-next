@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { readCalendarDate, type CalendarDate } from '@rezics/filter';
 import { languageName } from '../../../subject/language';
 import { spoilerLevel, type Stmt } from '../../pages/shared';
 import { encodedBytes } from '../release-fidelity/encoding';
@@ -62,11 +63,12 @@ export type SoftwareCurrent =
       version?: SoftwareFact;
       date?: SoftwareFact;
     };
+type HistoryDetails = { version?: string; date?: { dateTime: string; calendar: CalendarDate } };
 export type SoftwareHistory =
   | { state: 'unsupported' | 'withheld' | 'unavailable' | 'preparing' | 'restart' }
   | {
       state: 'ready';
-      rows: { statement: string; release: SoftwareDestination; description?: Text }[];
+      rows: ({ statement: string; release: SoftwareDestination; description?: Text } & HistoryDetails)[];
       next: string | null;
       partial: boolean;
     };
@@ -375,6 +377,36 @@ export async function readSoftwareReleaseHistory(
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** Optional facts belong only to the exact Global page that admitted this membership. */
+function historyDetails(value: unknown, definitions: Definitions, digest: string): HistoryDetails {
+  if (!record(value) || value.definitions !== digest) return {};
+  const supports = (property: string, datatype: string) => {
+    const field = definitions.properties[property];
+    return (
+      definitions.types[softwareReleaseType]?.properties.includes(property) &&
+      field?.datatype === datatype &&
+      !field.multivalued &&
+      !field.disclosure &&
+      !field.relation
+    );
+  };
+  const details: HistoryDetails = {};
+  const { version, date } = value;
+  if (
+    supports(softwareVersion, 'string') &&
+    typeof version === 'string' &&
+    version &&
+    version.trim() === version &&
+    !/[\u0000-\u001f\u007f-\u009f]/u.test(version)
+  )
+    details.version = version;
+  if (supports(softwareReleaseDate, 'time') && typeof date === 'string' && /^[0-9]/u.test(date)) {
+    const calendar = readCalendarDate(date);
+    if (calendar && calendar.year > 0) details.date = { dateTime: date, calendar };
+  }
+  return details;
+}
+
 /** Read the native window carried by a Subject View or the direct Semantic endpoint. */
 export function projectSoftwareReleaseHistory(
   body: unknown,
@@ -384,6 +416,7 @@ export function projectSoftwareReleaseHistory(
     status = 200,
     cursor,
     withheldSelection,
+    globalDigest,
     limit = softwareHistoryLimit,
   }: {
     definitions: Definitions;
@@ -391,6 +424,7 @@ export function projectSoftwareReleaseHistory(
     status?: number | undefined;
     cursor?: string | undefined;
     withheldSelection?: Subject | undefined;
+    globalDigest?: string | undefined;
     limit?: number | undefined;
   },
 ): SoftwareHistory {
@@ -461,7 +495,11 @@ export function projectSoftwareReleaseHistory(
       detail.value.trim() !== release.label.trim()
         ? { text: detail.value.trim(), lang: detail.language }
         : undefined;
-    rows.push({ statement, release, ...(description ? { description } : {}) });
+    const details =
+      globalDigest && limit <= 12 && summary.type === softwareReleaseType
+        ? historyDetails(row.softwareRelease, definitions, globalDigest)
+        : {};
+    rows.push({ statement, release, ...(description ? { description } : {}), ...details });
   }
   return { state: 'ready', rows, next: data.next, partial: data.partial === true || rows.length < data.links.length };
 }

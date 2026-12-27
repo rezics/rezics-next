@@ -21,6 +21,46 @@ of the first public release plan.
 Use **Organize** to arrange the outline. When you are ready for readers, go to
 [Book publishing](publishing.md). Saving and organizing leave the current release alone.
 
+## Write and try a Gamebook
+
+In a new book, open the first chapter from the table of contents. Write a scene in which a
+ferryman asks to borrow your lamp.
+
+1. Start a new paragraph after the ferryman’s question. Choose **Reader choice** or type
+   `/choice`. Write “Lend him the lamp” and “Keep it”. Leave both on **Keep reading**.
+   Expand **Keep reading** under “Lend him the lamp”, open **Reply and rules**, turn on
+   **Remember this option** and choose **Apply**.
+2. After the choice, insert a **Conditional passage**. Write a default line about the lamp
+   in your hand. Add an alternative about a light moving across the water. Under **Read when**,
+   choose **Previous choice**, **This chapter** and “Lend him the lamp”. Leave **Chosen**
+   selected. Each alternative needs at least one condition. Readers see the first one
+   whose conditions all hold. If none match, they see the default. Apply the passage.
+3. Choose **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
+   water. Expand **Story state** on a phone. Choose **Rewind here** beside the decision. Keep the lamp and
+   check for the default line. **Back to editing** returns to the chapter. Choose **Replay after
+   edits** to check a changed rule.
+
+For a path to another chapter, set an option to **Go to a chapter** and search by title or
+number. **Create a chapter** lets you write a new destination. **Add to Book** puts it in
+the private outline immediately, even if you later cancel the choice.
+
+A trial includes unsaved edits in this chapter. Other chapters use the versions in the outline.
+Choose **Record this route** to keep your sequence of decisions and continue playing.
+**Record and open inspector** also opens the list for replay or removal. Trials and recorded
+routes last while the chapter editor stays open. When you finish, **Save draft**,
+choose **Review outline change** and **Use this version in the outline**.
+
+## Translate a scene
+
+Open or start a chapter draft for the new language. Choose **Translate**, then the source
+chapter and language. Studio brings over the decisions and rules and keeps the lines you
+already translated. If two destinations have the same title, compare their chapter numbers.
+Moving a choice from chapter 4 to chapter 3 changes where readers go, even if both chapters
+use the same draft. Fill in each line marked **Needs translation**, review any removals,
+apply and save. In the original chapter’s outline menu, open **Chapter body languages**
+and attach the saved translation. Check both languages before
+[releasing the Gamebook](publishing.md#release-a-gamebook).
+
 ## Return to a chapter
 
 Choose **Chapter drafts** beside the book. If two chapters have the same title, preview

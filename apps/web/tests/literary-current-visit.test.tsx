@@ -359,12 +359,14 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     await act(async () => bibliography.click());
     expect(window.document.activeElement?.id).toBe(bibliography.getAttribute('aria-controls'));
     expect(profileRequests).toHaveLength(requests);
-    await chooseSelect(selectTrigger(inspection()), `${wordCountLabel} · ${valueLabel(statements.length)}`);
+    const beforeChoice = correctionRequests.length;
+    await chooseSelect(selectTrigger(inspection()), `${wordCountLabel} · +12000 · ${valueLabel(statements.length)}`);
+    expect(correctionRequests).toHaveLength(beforeChoice);
+    expect(inspection().querySelector('article, a')).toBeNull();
     await inspect();
     await until(() => expect(inspection().querySelector('article')).not.toBeNull());
     expect(correctionRequests.at(-1)?.expectedReader).toBe(reader);
-    const evidence = inspection().querySelector('article details') as HTMLDetailsElement;
-    evidence.open = true;
+    const evidence = inspection().querySelector('article')!;
     expect(evidence.querySelector('a[href="https://selected.example/work"]')).not.toBeNull();
 
     const keyboardRead = deferred<EditorRead>();

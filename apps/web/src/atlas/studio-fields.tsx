@@ -20,6 +20,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
+import { AtlasChoiceField } from './studio-choice';
 import { branchTaken, dateInRange, maxDate, renameBranch, usedBranches } from './studio-model';
 
 export const actionSize = 'ui-control';
@@ -326,15 +327,7 @@ export function WindowFields<T extends AtlasWindow>({
             value={item.chapter}
             change={(value) => set('chapter', value)}
           />
-          <label className={fieldStyle}>
-            {m.atlas_studio_choice()}
-            <Input
-              dir="auto"
-              maxLength={128}
-              value={item.choice ?? ''}
-              onChange={(e) => set('choice', e.currentTarget.value)}
-            />
-          </label>
+          <AtlasChoiceField value={item.choice} change={(key) => set('choice', key)} />
         </FormFields>
         <p className="text-muted-foreground">{m.atlas_studio_disclosure()}</p>
       </div>

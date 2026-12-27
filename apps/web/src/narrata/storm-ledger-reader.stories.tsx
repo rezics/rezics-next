@@ -1,176 +1,10 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-  useRouter,
-} from '@tanstack/react-router';
-import {
-  hostedBookAddressHref,
-  hostedBookSearch,
-  parseHostedBookSearch,
-  pinnedBookSelection,
-} from '../books/reader/address';
-import { HostedBookReader } from '../books/reader/hosted-book-reader';
-import { illustrativeBookIds as ids } from '../books/reader/illustrative-source';
-import { parseSearch, stringifySearch } from '../router-search';
-import { bindPreviewNavigation } from '../stories/support/preview-navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { narrataPlayHref, narrataPlayLabel } from './book';
-import { GamebookContents } from './contents/tabs';
-import { ContentsRoute } from './route-panel';
-import { NarrataReaderView } from './reader-view';
 import { narrataReaderCopy } from './reader-copy';
-import { PlaybackFrame } from './playback-frame';
-import { parsePlaySearch, playReadingLinks } from './reading-address';
-import { getLocale, deLocalizeUrl, localizeUrl } from '../paraglide/runtime.js';
+import { narrataPlayLabel } from './book';
 import { m } from '../paraglide/messages.js';
-import { AppShell } from '../shell/app-shell';
-import { sessionQuery } from '../session/query';
-import { PatternStory } from '../stories/page';
-import { openStormLedger, type Interruption } from './storm-ledger-reader-fixture';
-import { GamebookSession } from './session';
-
-const { catalogue: catalogueId, release } = ids;
-type Preview = { fromChapter?: boolean; interruption?: Interruption; fromContents?: boolean };
-type PreviewVisit = { entry: string; reader: Awaited<ReturnType<typeof openStormLedger>> };
-
-// Navigation creates a fresh controller as it does on the Website. Only the save transport survives.
-function PreviewSession({
-  reader,
-  mode,
-  children,
-}: {
-  reader: PreviewVisit['reader'];
-  mode: 'contents' | 'play';
-  children: (session: GamebookSession) => ReactElement;
-}) {
-  const [session, setSession] = useState<GamebookSession>();
-  useEffect(() => {
-    const next = new GamebookSession(reader.scope, reader.source, mode);
-    setSession(next);
-    void next.open();
-    return () => next.dispose();
-  }, [reader, mode]);
-  return session ? children(session) : null;
-}
-
-function StormLedgerPreview({ fromChapter = false, interruption, fromContents = false }: Preview) {
-  const locale = getLocale();
-  const [visit, setVisit] = useState<PreviewVisit>();
-  useEffect(() => {
-    let active = true;
-    void openStormLedger(locale, interruption).then((reader) => {
-      if (!active) return;
-      const source = fromChapter ? hostedBookSearch(reader.origin, reader.contents) : {};
-      const entry = fromContents
-        ? hostedBookAddressHref(reader.contents, locale)
-        : narrataPlayHref(catalogueId, release, locale, source);
-      setVisit({ entry, reader });
-    });
-    return () => {
-      active = false;
-    };
-  }, [locale, fromChapter, interruption, fromContents]);
-  const router = useMemo(() => {
-    if (!visit) return;
-    const { entry, reader } = visit;
-    const root = createRootRoute({
-      component: () => (
-        <AppShell communities={null}>
-          <Outlet />
-        </AppShell>
-      ),
-    });
-    const play = createRoute({
-      getParentRoute: () => root,
-      path: '/books/$id/play',
-      validateSearch: parsePlaySearch,
-      component: function Play(): ReactElement {
-        const search = play.useSearch();
-        return (
-          <PlaybackFrame locale={locale} links={playReadingLinks(catalogueId, locale, search)}>
-            <PreviewSession reader={reader} mode="play">
-              {(session) => <NarrataReaderView session={session} preview />}
-            </PreviewSession>
-          </PlaybackFrame>
-        );
-      },
-    });
-    const read = createRoute({
-      getParentRoute: () => root,
-      path: '/books/$id/read',
-      validateSearch: parseHostedBookSearch,
-      component: function Read(): ReactElement {
-        // This memory route has no shell loader to reopen a read on the first session observation.
-        useSuspenseQuery(sessionQuery);
-        const navigation = useRouter();
-        const search = read.useSearch();
-        const contents = reader.contents;
-        const playHref = narrataPlayHref(catalogueId, release, locale, search);
-        const selection = pinnedBookSelection(search);
-        return (
-          <HostedBookReader
-            address={
-              selection && search.view === 'chapter'
-                ? { kind: 'chapter', publication: contents.publication, selection }
-                : { ...contents, selection: selection ?? null }
-            }
-            source={reader.book}
-            interactiveReading={{ href: playHref, label: narrataPlayLabel(locale) }}
-            renderContents={(address, chapters) => (
-              <GamebookContents
-                address={address}
-                locale={locale}
-                route={
-                  <PreviewSession reader={reader} mode="contents">
-                    {(session) => (
-                      <ContentsRoute
-                        session={session}
-                        playHref={playHref}
-                        enter={() => void navigation.navigate({ href: playHref })}
-                      />
-                    )}
-                  </PreviewSession>
-                }
-              >
-                {chapters}
-              </GamebookContents>
-            )}
-            readingIdentity={reader.book}
-            locale={locale}
-            contentsReturn={{ ...contents, selection: selection ?? null }}
-            onNavigate={(address, back) =>
-              void navigation.navigate({ href: hostedBookAddressHref(address, locale, back) })
-            }
-            hrefForAddress={(target, back) => hostedBookAddressHref(target, locale, back ?? contents)}
-          />
-        );
-      },
-    });
-    return createRouter({
-      routeTree: root.addChildren([play, read]),
-      history: createMemoryHistory({ initialEntries: [entry] }),
-      parseSearch,
-      stringifySearch,
-      rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
-    });
-  }, [visit, locale]);
-  useEffect(() => {
-    if (!router) return;
-    return bindPreviewNavigation({ router, document, deLocalizeUrl, onLocation: () => {}, onLimitation: () => {} });
-  }, [router]);
-  return router && visit ? (
-    <PatternStory visitor="Signed In" path={visit.entry}>
-      <RouterProvider router={router} />
-    </PatternStory>
-  ) : null;
-}
+import { getLocale } from '../paraglide/runtime.js';
+import { StormLedgerPreview } from './storm-ledger-preview';
 
 const meta = {
   title: 'Book/Reader/Interactive Reading',
@@ -183,6 +17,47 @@ type Story = StoryObj<typeof meta>;
 export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
+
+export const ChangingPreview: Story = {
+  args: { interruption: 'changing-preview', fromContents: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('switch', { name: copy.show }));
+    await expect(await canvas.findByText(copy.unavailable)).toBeVisible();
+  },
+};
+
+export const DelayedChoice: Story = {
+  args: { interruption: 'late-choice' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    const choice = /Read the storm ledger|阅读风暴日志/;
+    await userEvent.click(await canvas.findByRole('button', { name: choice }));
+    const retry = await canvas.findByRole('button', { name: copy.retryChoice });
+    await expect(retry).toBeVisible();
+    await expect(retry).toHaveAccessibleDescription(choice);
+    await expect(canvas.getByText(copy.visit + ' 01')).toBeVisible();
+  },
+};
+
+export const DelayedReply: Story = {
+  args: { interruption: 'late-reply' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Return to the signal desk|返回信号台/ }));
+    await expect(await canvas.findByText(copy.replyUnavailable)).toBeVisible();
+    await expect(canvas.getByText(copy.visit + ' 03')).toBeVisible();
+    canvas.getByRole('button', { name: copy.reload }).focus();
+    await userEvent.keyboard('{Enter}');
+    const reply = await canvas.findByText(/You mark the deep channel|你用蓝铅笔/);
+    await waitFor(() => expect(reply.closest('[data-slot="choice-reply"]')).toHaveFocus());
+    await expect(canvas.getByText(copy.visit + ' 03')).toBeVisible();
+  },
+};
 
 export const WithdrawnDetour: Story = {
   args: { interruption: 'withdrawn-detour', fromContents: true },
@@ -228,7 +103,9 @@ export const IndependentReading: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: narrataPlayLabel(locale) }));
     await expect(await canvas.findByRole('heading', { name: detour })).toBeVisible();
     await expect(canvas.getByText(copy.visit + ' 02')).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', { name: m.book_reader_return_chapter({}, { locale }) }));
+    const back = canvas.getByRole('link', { name: ending });
+    await expect(back).toHaveTextContent(m.book_reader_return_chapter({}, { locale }));
+    await userEvent.click(back);
     await expect(await canvas.findByRole('heading', { name: ending })).toBeVisible();
   },
 };
@@ -245,7 +122,7 @@ export const ReturnToEnding: Story = {
     await press('Read the storm ledger', '阅读风暴日志');
     await press('Return to the signal desk', '返回信号台');
     await press('Relay the corrected course', '发出订正后的航向');
-    await press(copy.previous, copy.previous);
+    await press(copy.lastFork, copy.lastFork);
     await press('Close the causeway for the night', '封闭堤道至天亮');
     await userEvent.click(await canvas.findByText(copy.history));
     const visits = within(await page.findByRole('dialog', { name: copy.history }));

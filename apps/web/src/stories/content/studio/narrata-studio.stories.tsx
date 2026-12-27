@@ -4,7 +4,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { choiceCopy } from '../../../studio/narrata-choice-copy';
 import { NarrataStudioReview } from './narrata-studio-review';
 import { PageStory } from '../../page';
-import { author, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
+import { manuscriptPreview, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const meta = {
   title: 'Content/Studio/Interactive Choices',
@@ -22,15 +22,7 @@ const prepareChoices = prepareManuscript('branching');
 
 export const OriginalChapter: Story = {
   name: 'An original chapter with two crossings',
-  render: () => (
-    <PageStory
-      path={placedChapterPath}
-      visitor="Signed In"
-      accountId={author.accountId}
-      credentialMode="session"
-      prepareFixture={prepareChoices}
-    />
-  ),
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareChoices} />,
 };
 
 export const LargeInteractiveBook: Story = {

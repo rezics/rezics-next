@@ -187,6 +187,7 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
+    clearedRevisions: new Map<string, number>(),
     ratingTrace: null as { pair: string; writes: { key: string | null; revision: number | null | undefined }[] } | null,
     narration: scenario === 'narration' || scenario === 'narration-uncertain',
     narrationScale: { ...narrationQuestion.scale } as { min: number; max: number; displayStep: number },
@@ -219,7 +220,7 @@ export function bookStoryEntry(id: string) {
 export function changeBookRatingElsewhere(questionId: string, units: number) {
   const visit = selected;
   const pair = votePairKey({ targetId: book.id, questionId });
-  const revision = (visit.votes.get(pair)?.revision ?? 0) + 1;
+  const revision = (visit.votes.get(pair)?.revision ?? visit.clearedRevisions.get(pair) ?? 0) + 1;
   visit.votes.set(pair, { units, audience: 'public', revision });
   visit.ratingTrace = { pair, writes: [] };
   return { current: () => visit.votes.get(pair), writes: visit.ratingTrace.writes };
@@ -875,7 +876,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     votes.set(pair, {
       units,
       audience: audience ?? previous?.audience ?? 'private',
-      revision: (previous?.revision ?? 0) + 1,
+      revision: (previous?.revision ?? visit.clearedRevisions.get(pair) ?? 0) + 1,
     });
     if (questionId === narrationQuestion.id && visit.scenario === 'narration-uncertain' && !visit.interrupted && key) {
       visit.interrupted = { key, body };
@@ -884,11 +885,17 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   }
   if (request.method === 'DELETE') {
     const observation = request.headers.get('x-rating-observation');
-    const revision = observation ? JSON.parse(observation).ownVoteRevision : undefined;
+    const expected = new URL(request.url).searchParams.get('expectedRevision');
+    if (questionId === narrationQuestion.id && (expected === null || observation || !visit.narration))
+      return { status: 400, code: 'invalid_request' };
+    const revision =
+      expected !== null ? Number(expected) : observation ? JSON.parse(observation).ownVoteRevision : undefined;
     if (visit.ratingTrace?.pair === pair)
       visit.ratingTrace.writes.push({ key: request.headers.get('idempotency-key'), revision });
-    if (revision !== undefined && revision !== (votes.get(pair)?.revision ?? null))
+    const current = votes.get(pair);
+    if (revision !== undefined && revision !== (current?.revision ?? null))
       return { status: 409, code: 'vote_review_stale' };
+    if (current) visit.clearedRevisions.set(pair, current.revision + 1);
     votes.delete(pair);
     return { status: 204 };
   }

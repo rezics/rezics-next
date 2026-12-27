@@ -12,6 +12,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import { languageName } from '../../../subject/language';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory, pagePaths, PatternStory } from '../../page';
 import definitions from '../../../kernel/recorded/definitions-release.json';
@@ -92,10 +93,7 @@ async function editFields(canvasElement: HTMLElement) {
   await userEvent.clear(year);
   await userEvent.type(year, '1946');
   const language = within(canvas.getByRole('region', { name: name('schema:inLanguage') }));
-  await chooseSelectOptionByName(
-    language.getByRole('combobox', { name: m.facts_choose_value() }),
-    m.facts_selected_value({ number: 1 }),
-  );
+  await chooseSelectOptionByName(language.getByRole('combobox', { name: m.facts_choose_value() }), /\(en\)/);
   await userEvent.click(language.getByRole('button', { name: m.facts_edit_field() }));
   // Value language is authored data; changing the UI locale never changes this field.
   const value = language.getAllByRole('textbox', { name: m.correction_value() })[0]!;
@@ -168,7 +166,8 @@ export const ExactCurrentValue: Story = {
     const select = field.getByRole('combobox', { name: m.facts_choose_value() });
     await expect(select).toHaveAccessibleName(m.facts_choose_value());
     await expect(field.getByRole('button', { name: m.facts_edit_field() })).toBeDisabled();
-    await chooseSelectOptionByName(select, m.facts_selected_value({ number: 2 }));
+    await chooseSelectOptionByName(select, /\(fr\)/);
+    await expect(select).toHaveTextContent('(fr)');
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
     await expect(field.getAllByRole('textbox', { name: m.correction_value() })[0]!).toHaveValue('fr');
   },
@@ -257,7 +256,7 @@ export const Conflict: Story = {
     await userEvent.clear(year);
     await userEvent.type(year, '1947');
     const next = dateField.getByRole('button', {
-      name: m.rwfactboard_next({ field: `${language} · ${m.facts_selected_value({ number: 1 })}` }),
+      name: m.rwfactboard_next({ field: `${language} · ${languageName('en', getLocale())} (en)` }),
     });
     next.focus();
     await userEvent.keyboard('{Enter}');
@@ -318,10 +317,10 @@ async function independentKeyboard(canvasElement: HTMLElement) {
   const firstSelect = first.getByRole('combobox', { name: m.facts_choose_value() });
   const secondSelect = second.getByRole('combobox', { name: m.facts_choose_value() });
   await expect(firstSelect.id).not.toBe(secondSelect.id);
-  await chooseSelectOptionByName(secondSelect, m.facts_selected_value({ number: 2 }));
+  await chooseSelectOptionByName(secondSelect, /\(fr\)/);
   await expect(first.getByRole('button', { name: m.facts_edit_field() })).toBeDisabled();
   await expectSelectValue(firstSelect, '');
-  await chooseSelectOptionByName(firstSelect, m.facts_selected_value({ number: 1 }));
+  await chooseSelectOptionByName(firstSelect, /\(en\)/);
   const firstEdit = first.getByRole('button', { name: m.facts_edit_field() });
   firstEdit.focus();
   await expect(firstEdit).toHaveFocus();
@@ -360,6 +359,7 @@ async function independentKeyboard(canvasElement: HTMLElement) {
   await expect(secondWorkspace.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   secondInclude.focus();
   await userEvent.keyboard('[Space]');
+  await userEvent.click(secondWorkspace.getByRole('button', { name: m.facts_review() }));
   await expect(secondWorkspace.getByRole('button', { name: m.facts_submit() })).toBeEnabled();
   await expect(firstWorkspace.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   return [firstRegion, secondRegion];
@@ -474,8 +474,6 @@ export const LongSelectedEvidence: Story = {
     const current = field.getByRole('heading', { name: m.candidate_current() }).closest('section')!;
     const evidence = [...current.querySelectorAll(':scope > ol > li')];
     await expect(evidence).toHaveLength(2);
-    await expect(evidence[0]!).toHaveTextContent(m.facts_selected_value({ number: 1 }));
-    await expect(evidence[1]!).toHaveTextContent(m.facts_selected_value({ number: 2 }));
     await expect(evidence[1]!).toHaveTextContent(longSelectedValue);
     await expect(evidence[1]!.querySelector('[lang="fr"]')).toHaveTextContent('Édition originale intégrale');
     await expect(evidence[1]!.querySelector('[lang="ja"]')).toHaveTextContent('原本の書誌');
@@ -484,16 +482,17 @@ export const LongSelectedEvidence: Story = {
     ).toEqual([longSelectedValue, longCitation]);
     await expect(evidence[0]!.querySelector('a')).toHaveAttribute('href', identifiersCitation);
     await phoneTargets([region]);
+    await userEvent.click(evidence[1]!.querySelector('summary')!);
     const citation = within(evidence[1] as HTMLElement).getByRole('link', { name: longCitation });
     await userEvent.keyboard('{Tab}');
     citation.focus();
     await expect(citation).toHaveFocus();
     await waitFor(() => expect(getComputedStyle(citation).outlineStyle).not.toBe('none'));
     const source = field.getByRole('combobox', { name: m.facts_choose_value() });
-    await chooseSelectOptionByName(source, m.facts_selected_value({ number: 2 }));
+    await chooseSelectOptionByName(source, /record=A%2Fb&language=ja#original/);
     await expectSelectValue(source, chosenStatement);
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
-    const value = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
+    const value = field.getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await expect(value).toHaveValue(longSelectedValue);
     await userEvent.clear(value);
     await userEvent.type(value, 'https://catalogue.example/explicit-private-draft');

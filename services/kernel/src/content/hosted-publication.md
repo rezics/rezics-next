@@ -67,6 +67,18 @@ changes the expected public pointer for a [prepared release](hosted-preparation.
 
 ## Gamebook releases
 
+Studio sends the direct selection with a required `gamebookEntryId` to
+`POST /v1/hostedCatalogues/{id}:reviewGamebook` (`hosted_catalogue.review_gamebook`).
+This private author read needs no idempotency key. It compares the draft and publication
+pointers before returning the catalogue and draft revision IDs or a source diagnostic.
+Review keeps the original opening and partition epoch. Chapter work can outlast the
+[permission evidence](../access/authorization-contract.md). Prepare fresh owner or Post
+revision checks immediately before the closing snapshot, under the same request deadline.
+An intervening authority or opening change can still withhold the result.
+It creates no stage, receipt or public edition. Review and direct publication each
+[resolve and check the pins](hosted-direct-publication.ts) under the same 512-item budget.
+Publication independently checks authority, eligibility and both heads at write time.
+
 Supply `gamebookEntryId` on `:publish` or `:prepareRelease` to choose the starting chapter.
 Omit it for a reading-only release or withdrawal. The entry binds the command, stage and
 published descriptor. Changing a staged entry needs a new preparation. Only the selected
@@ -74,10 +86,14 @@ publication description returns the entry among reader operations, including on 
 
 [Gamebook validation](hosted-gamebook.ts) opens exact canonical Documents with the author’s
 current access. [Narrata](../../../../packages/narrata/src/choice.ts) checks choice placement,
-rules and unique choice and option identities within each chapter. The entry needs a choice.
+rules and unique choice and option identities within each chapter. With every counter at zero,
+the entry must have enough visible, enabled options to meet the first decision’s minimum.
+An `empty_entry` with a decision ID points to a blocked opening. Later choices can depend on the path.
 Each jump or call must resolve to a chapter occurrence in this release. Resolve distinct
 destinations in batches of up to 512. Every translation must reproduce the executable choices
-in order. Text and choice block positions may differ. Keep one canonical program and one
+in order. A conditional passage keeps its identity, position between decisions, alternative IDs
+and ordered conditions. Text and placement among ordinary paragraphs may differ. Reusing a source
+preserves option IDs. Each occurrence can remember its own answer. Keep one canonical program and one
 alternative in memory.
 
 Direct validation checks only selected chapters. [Staging](hosted-gamebook-staging.ts)
@@ -86,6 +102,9 @@ the language pass before sealing. A point operation retains the existing entry a
 the changed chapter against itself and the prior public snapshot. It cannot remove a destination.
 
 A private 400 `invalid_request` identifies the `gamebook` reason, occurrence and applicable
-destination or language. An unreadable source fails under its own admission. Neither failure
+destination or language. A mismatch points to a decision or variant and its option or alternative.
+For a rule it includes the list (`ruleGroup`), zero-based row (`ruleRow`) and the first different
+field (`rulePart`). A missing row points to its insertion position. Studio opens that field
+in the authorized source. An unreadable source fails under its own admission. Neither failure
 replaces the current release. Reading-only publication skips these body reads.
 [Gamebook cases](../../test/content/hosted-gamebook.test.ts)

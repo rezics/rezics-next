@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { previewBookAtlas } from '../books/reader/atlas';
+import { previewStudioExtension } from './draft-preview';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -115,7 +115,7 @@ export function HostedDraftPointConsent({
         <>
           <time dateTime={read.version.savedAt}>{read.version.savedAt}</time>
           <DocumentBody
-            renderExtension={previewBookAtlas}
+            renderExtension={previewStudioExtension}
             document={read.version.body}
             locale={locale}
             visitKey={read.version.exact.revisionId}

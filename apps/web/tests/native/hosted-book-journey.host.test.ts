@@ -25,7 +25,8 @@ import {
 } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { prepareNativeWebSearch } from './search-fixture.ts';
-import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { type NativeWebStack } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
@@ -35,7 +36,7 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeWebSearch('hosted-book-journey');
-  stack = await startNativeWebStack({
+  stack = await startNativeBookStack({
     bookCatalogue: true,
     localShowcaseBoardCreation: true,
     observePersonalAccess: true,
