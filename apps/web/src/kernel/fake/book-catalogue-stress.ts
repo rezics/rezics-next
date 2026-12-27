@@ -524,6 +524,36 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
     return { status: 200, subjectId, items, nextCursor: null };
   }
   const catalogue = storyCatalogue(subjectId);
+  if (
+    catalogue &&
+    subjectId === serialSubject &&
+    serialVisit &&
+    new URL(request.url).searchParams.has('includeLatestChapter')
+  ) {
+    const number = serialVisit.mode === 'waiting' || serialVisit.mode === 'withdrawn' ? 4 : 5;
+    const chapter = cataloguePlacements(catalogue).chapters[number - 1]!;
+    const row = await occurrence(catalogue, chapter, request);
+    if (row.kind !== 'chapter' || row.availability !== 'available' || !('postId' in row.target)) return;
+    const { threadId, ...body } = row.target;
+    return {
+      status: 200,
+      subjectId,
+      items: [
+        {
+          ...catalogue.revision,
+          threadId,
+          latestChapter: {
+            title: row.title,
+            occurrenceId: row.occurrenceId,
+            language: null,
+            body,
+            releasedAt: number === 4 ? '2026-11-11T17:00:00Z' : '2026-11-18T17:00:00Z',
+          },
+        },
+      ],
+      nextCursor: null,
+    };
+  }
   const items: HostedDiscoveryPage['items'] =
     catalogue &&
     (catalogue.series.kind !== 'tide' || tideVisit) &&
