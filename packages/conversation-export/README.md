@@ -39,3 +39,11 @@ A corrupt member, wrong checksum, encrypted entry, unsafe path or duplicate path
 Native JSON preserves the exact record. JSON Lines starts with the record fields other than messages and continues with one native message per line. In a batch ZIP, each conversation folder may hold conversation.json or conversation.jsonl plus a media.json array of messageId, name and type entries up to 64 KiB. Each must match a retained message and a direct sibling named media-1.png through media-128 with a matching file signature and MIME type. Recognized extensions are png, jpg, gif, webp, wav, ogg, mp3 and mp4. File signatures identify types only. Retained media can contain personal metadata.
 
 HTML, Word, Markdown and plain text are reading copies. They show message IDs, parent and reply edges, generation details and citations. HTML uses inert text, explicit HTTP(S) links and print styles. The Word package stores URLs as text without external relationships. Code, lists and tables use the target format's available structure. Formulas retain TeX source. Complex cell spans, text styles, footnotes and spoiler visibility may differ. Use JSON or JSON Lines to reopen a selection without losing structure.
+
+### Reading the standalone HTML
+
+Open the file offline. It follows the system light or dark setting and uses installed Manrope and Geist Mono faces when available, with system fallbacks. The embedded stylesheet mirrors [REZICS colors and fonts](../ui/src/styles.css) and [reading typography](../editor/src/prose.css) without loading scripts, web fonts or images. Code wraps visually. Scroll wide tables sideways to compare the remaining columns.
+
+Hover or focus a spoiler to read it. Its text remains in the file, in copied text and in print. Remove sensitive text before export. Printing uses a light page and gives tables the full printable width.
+
+[Pandoc 3.6.4’s HTML stylesheet](https://github.com/jgm/pandoc/blob/3.6.4/data/templates/styles.html) ([GPL v2 or later](https://github.com/jgm/pandoc/blob/3.6.4/README.md#license)) scrolls tables horizontally, reduces body type on narrow screens and sets separate print rules. Keep scrolling local to each table on screen. Retain the REZICS reading size on phones and narrow the margins instead.
