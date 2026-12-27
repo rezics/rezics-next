@@ -4,7 +4,13 @@ import type { DiscussionViewSelection } from './discussion-view-schemas.ts';
 export type ViewSignal = 'opening' | 'approval' | 'reply' | 'answer';
 
 /** Only seek events that can complete a positive predicate. Absence is checked at the same time. */
-export function viewSignals(fields: ClassificationField[], query: DiscussionViewSelection): ViewSignal[] {
+export function viewSignals(
+  fields: ClassificationField[],
+  query: DiscussionViewSelection,
+  answerMode: string,
+): ViewSignal[] {
+  if (query.answerStatus && query.replyStatus) return [];
+  if ((query.answerStatus || query.replyStatus === 'answered') && answerMode === 'off') return [];
   if (query.emptyFieldId && !fields.some((field) => field.id === query.emptyFieldId)) return [];
   const sources = new Map(fields.flatMap((field) => field.options.map((option) => [option.id, field.source] as const)));
   const selected = query.filters?.split(',').map((id) => sources.get(id)) ?? [];

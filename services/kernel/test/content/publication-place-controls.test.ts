@@ -632,11 +632,11 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const accept = ({ threadId }: Question, answer: Awaited<ReturnType<typeof reply>>) =>
       w.checked('PUT', '/v1/threads/' + threadId + '/accepted-answer', { expectedSelectionId: null, answer }, 204);
     const approved = verified.options[0].id as string;
-    async function approve({ threadId, post }: Question) {
+    async function approve({ threadId, post }: Question, revision = 0, filing = [approved]) {
       await w.checked(
         'PUT',
         directory + '/' + threadId,
-        { policyRevision, revision: 0, openingRevisionId: post.revisionId, filingAs: 'manager', choices: [approved] },
+        { policyRevision, revision, openingRevisionId: post.revisionId, filingAs: 'manager', choices: filing },
         200,
       );
     }
@@ -695,7 +695,19 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const verifiedQuestion = await ask();
     expect(await verifiedQuestion.deliver()).toEqual([]);
     await approve(verifiedQuestion);
-    expect(await destinations(verifiedQuestion, classified)).toEqual([verifiedQuestion.post.id]);
+    const [approval] = await recordedEvents(w, verifiedQuestion.threadId, classified);
+    await approve(verifiedQuestion, 1, [approved, choices[0]!]);
+    await effect.run(approval!);
+    expect(await verifiedQuestion.deliver()).toEqual([{ kind: 'discussion_view' }]);
+
+    // Removing and approving again on the same opening cannot revive the first event.
+    const changed = await ask();
+    await approve(changed);
+    const [obsolete] = await recordedEvents(w, changed.threadId, classified);
+    await approve(changed, 1, []);
+    await approve(changed, 2);
+    await effect.run(obsolete!);
+    expect(await changed.deliver()).toEqual([]);
     const waiting = await ask();
     expect(await waiting.deliver()).toEqual([]);
     const candidate = await reply(waiting);
@@ -869,6 +881,20 @@ test('a private saved intersection enrolls separately and all overlapping views 
     expect(await list()).toHaveLength(VIEW_ENROLLMENT_BUDGET);
     await w.checked('POST', '/v1/grants', grant(reader.accountId));
     expect(await revoked.deliver()).toEqual([]);
+
+    // A place can turn off acceptance without turning off visibility of ordinary replies.
+    await w.checked(
+      'PUT',
+      '/v1/publication-places/' + realmId + '/answer-policy',
+      { expectedRevision: 1, mode: 'off' },
+      204,
+    );
+    const stopOrdinary = await subscribe('Edition discussion', { subjectId: edition, replyStatus: 'unaccepted' });
+    const ordinary = await publish({ subject: edition });
+    expect(await ordinary.deliver()).toEqual([]);
+    const ordinaryReply = await reply(ordinary);
+    expect(await destinations(ordinary, published, ordinaryReply.postId)).toEqual([ordinary.post.id]);
+    await stopOrdinary();
   } finally {
     await w.close();
   }
