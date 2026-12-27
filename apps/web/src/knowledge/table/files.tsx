@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { getLocale } from '../../paraglide/runtime.js';
+import { exportCopy } from './csv-export-copy';
 import { csvCopy } from './csv-copy';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
@@ -18,12 +19,14 @@ type Review =
 
 export function TableFiles({
   csv,
+  exportCsv,
   copy,
   table,
   dirty,
   replace,
   confirm,
 }: {
+  exportCsv: () => void;
   csv: (() => void) | undefined;
   copy: TableCopy;
   table: ResearchTable;
@@ -93,6 +96,18 @@ export function TableFiles({
         <Button className={knowledgeControl} variant="outline" disabled={reading} data-action="csv" onClick={csv}>
           <FileSpreadsheet aria-hidden />
           {csvCopy[getLocale()].action}
+        </Button>
+      )}
+      {populated && (
+        <Button
+          className={knowledgeControl}
+          variant="outline"
+          disabled={reading}
+          data-action="export"
+          onClick={exportCsv}
+        >
+          <FileSpreadsheet aria-hidden />
+          {exportCopy[getLocale()].action}
         </Button>
       )}
       {(populated || dirty) && (

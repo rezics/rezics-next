@@ -15,6 +15,7 @@ import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { tableCopy, type TableCopy } from './copy';
 import { RecordEditor, useTableDeparture } from './editor';
+import { CsvExport } from './csv-export';
 import { CsvImport } from './csv-import';
 import { csvCopy } from './csv-copy';
 import { TableFiles } from './files';
@@ -66,7 +67,11 @@ export function ResearchTablePage() {
 type Change =
   | { before: ResearchTable; row: Study; removed: boolean; outcome: string }
   | { before: ResearchTable; previous: View; message: string };
-type Panel = { kind: 'property'; initial: Property | undefined } | { kind: 'save' } | { kind: 'csv' };
+type Panel =
+  | { kind: 'property'; initial: Property | undefined }
+  | { kind: 'save' }
+  | { kind: 'csv' }
+  | { kind: 'export' };
 
 function TableVisit({ copy }: { copy: TableCopy }) {
   const [table, setTable] = useState(emptyTable);
@@ -84,7 +89,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const [change, setChange] = useState<Change>();
   const results = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
-  const focus = useRef<number | 'add' | 'results' | 'property' | 'save' | 'csv' | null>(null);
+  const focus = useRef<number | 'add' | 'results' | 'property' | 'save' | 'csv' | 'export' | null>(null);
   const dirty = table !== kept;
   useTableDeparture(dirty, copy);
 
@@ -101,7 +106,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     const button =
       target === 'add'
         ? add.current
-        : target === 'property' || target === 'save' || target === 'csv'
+        : target === 'property' || target === 'save' || target === 'csv' || target === 'export'
           ? workspace.current?.querySelector<HTMLButtonElement>(`[data-action="${target}"]`)
           : typeof target === 'number'
             ? results.current?.querySelector<HTMLButtonElement>(`[data-study="${target}"]`)
@@ -174,6 +179,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           {!editing && !panel && (
             <div className="flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden">
               <TableFiles
+                exportCsv={() => setPanel({ kind: 'export' })}
                 csv={full ? undefined : () => setPanel({ kind: 'csv' })}
                 copy={copy}
                 table={table}
@@ -190,7 +196,9 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         </p>
       </header>
 
-      {panel?.kind === 'csv' ? (
+      {panel?.kind === 'export' ? (
+        <CsvExport table={table} matches={matches} view={view} copy={copy} close={closePanel} />
+      ) : panel?.kind === 'csv' ? (
         <CsvImport
           table={table}
           copy={copy}

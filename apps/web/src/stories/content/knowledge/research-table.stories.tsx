@@ -252,3 +252,49 @@ export const Spreadsheet: Story = {
     await canvas.findByRole('heading', { name: words.map });
   },
 };
+
+export const TableHandoff: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Export the 13 field records in date order. Put Source before Title and include Finding. Check both crossings and the final formula-like entry. Leave Private contact and the notebook reference out. Import the download in Start.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const table: ResearchTable = {
+      ...crossings,
+      properties: [
+        ...crossings.properties!,
+        { key: 'p3', name: 'Register', type: 'text' },
+        { key: 'p4', name: 'Private contact', type: 'text' },
+      ],
+      views: [
+        { name: 'Field notes', view: { ...defaultView, where: { p3: 'Field' }, sort: 'year', descending: true } },
+      ],
+      rows: crossings.rows.map((row) => ({
+        ...row,
+        answers: { ...row.answers, p3: row.id === 3 ? 'Desk' : 'Field', p4: '@field-editor' },
+        ...(row.id === 13 && {
+          source: '00017',
+          finding: 'Fog, then sun.\nSee "Pier B", page 4.',
+          reference: {
+            notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
+            target: { kind: 'document' as const, documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000711' },
+          },
+        }),
+        ...(row.id === 14 && { source: '00018' }),
+        ...(row.id === 8 && { finding: '=2+3' }),
+      })),
+    };
+    const copy = tableCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    const picker = canvas.getByLabelText(copy.open, { selector: 'input' });
+    await userEvent.upload(picker, new File([JSON.stringify(table)], 'Research.json', { type: 'application/json' }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('00017');
+  },
+};
