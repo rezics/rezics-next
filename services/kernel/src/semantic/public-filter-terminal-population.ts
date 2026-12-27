@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { ProblemError } from '../http/problem-error.ts';
+import { positionedOriginalCopy } from './public-filter-original-copy.ts';
+import { publicStoreLineageSql } from './book-detail-proof.ts';
 import { routeOf } from '../route/route.ts';
 import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
@@ -78,34 +80,9 @@ const bookWithdrawal = (keyword: boolean) => `, dirty AS MATERIALIZED (
       'kind','subject','route',s.route,'subject',s.subject_id))
 )`;
 
-// A fresh relevance search has no retained reader. The original keys are known only after
-// the search. A newer own row needs a full, refresh-visible replacement of that same raw
-// original before START. The last own position includes every key, even outside the query.
-// Its home serializes the reduction with the command, so one positioned writer covers the
-// earlier commands too. A birth seeded at someone else's position cannot use this proof.
 const replacedOriginal = `AND NOT EXISTS (
-        SELECT FROM semantic.public_filter_privacy_log l
-        JOIN editorial.write_basis c ON (c.partition_no,c.epoch,c.transaction_id)=(l.partition_no,l.owner_epoch,l.transaction_id)
-        JOIN core.partition n ON n.partition_no=l.partition_no AND n.epoch=l.owner_epoch
-          AND n.write_state='active' AND n.moved_to IS NULL AND pg_visible_in_snapshot(n.relay_head_xid,i.opened)
-        JOIN semantic.subject t ON (t.route,t.subject_id)=(s.route,k.id)
-          AND t.visibility='visible' AND t.current_release=i.digest AND NOT t.projection_pending
-          AND NOT EXISTS (SELECT FROM semantic.redirect WHERE (route,subject_id)=(t.route,t.subject_id))
-        JOIN search.identity_writer_gate g ON (g.partition_no,g.physical_target)=(k.home,i.target)
-          AND g.incarnation=i.incarnation AND g.owner_epoch=n.epoch AND g.closed_token IS NULL AND g.publication_fence IS NULL
-        JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(k.home,i.target,k.id)
-          AND w.incarnation=i.incarnation AND w.owner_epoch=n.epoch AND w.writer_token IS NULL AND w.closed_job IS NULL
-          AND w.dispatch_state='settled' AND NOT w.visible_as_observation AND w.catalogue_delete_token IS NULL
-          AND w.visible_transaction_id=w.settled_transaction_id AND w.visible_position=w.settled_position
-          AND w.writer_position<w.settled_position AND w.source_position>=c.position
-          AND w.settled_position>w.source_position AND w.settled_position<=n.position
-        WHERE withdrawal.proof IS NULL AND k.id=ANY(i.raw_ids) AND h.position>=s.position
-          AND (l.partition_no,l.owner_epoch,l.position)=(k.home,s.owner_epoch,s.position)
-          AND l.cause='selection' AND jsonb_array_length(l.affected)=1
-          AND l.affected->0 @> jsonb_build_object('kind','selection','route',s.route,'subject',k.id)
-          AND l.impacts=jsonb_build_array(jsonb_build_object('kind','keys','route',s.route,'subject',k.id,
-            'keys',jsonb_build_array(jsonb_build_object('kind','property','property',l.impacts#>>'{0,keys,0,property}'))))
-          AND l.impacts#>>'{0,keys,0,property}' IS NOT NULL
+        ${positionedOriginalCopy}
+          AND withdrawal.proof IS NULL AND k.id=ANY(i.raw_ids)
       )`;
 
 /** The publication proves all homes. Each terminal request still observes the enrolled native reduction
@@ -150,8 +127,7 @@ SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation:
     intrinsic
       ? `, CASE WHEN i.since IS NOT NULL THEN i.opened::text
       WHEN octet_length(pg_current_snapshot()::text)<=8192 THEN pg_current_snapshot()::text END AS opened,
-    (SELECT core.subject_retention_store_v1()||'/'||restore_generation::text
-      FROM dbos.workflow_writer_fence_domain WHERE singleton) AS store`
+    (${publicStoreLineageSql}) AS store`
       : ''
   }
   ${
