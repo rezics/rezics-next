@@ -10,7 +10,14 @@ import { SearchSort } from '../sort.tsx';
 import { type CatalogueSearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
-import { BookFamilyAction, bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
+import { OriginalOpeningDialog } from '../original-opening-dialog';
+import {
+  BookFamilyAction,
+  originalOpeningTitle,
+  bookClosedSearchHref,
+  bookIsbnLookupHref,
+  bookZeroResultsHref,
+} from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
 import { DiscoveryResults, discoverySubjects } from '../discovery-results';
@@ -137,6 +144,10 @@ export function SearchResultsRegion({
     ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
     : result?.subjects.length === 0 && result.next === null;
   const missed = !invalid && terminalMiss && data?.recovery?.status === 'ready';
+  const originalTitle =
+    standalone && !fixedSearch && !invalid && !pendingWindow && executedState
+      ? originalOpeningTitle(executedState)
+      : undefined;
   const isbnHref =
     standalone && !invalid && executedState && (missed || data?.recovery?.status === 'closed')
       ? bookIsbnLookupHref(executedState, locale)
@@ -237,6 +248,13 @@ export function SearchResultsRegion({
       ) : (
         <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
           {criteriaToolbar?.filters}
+          {originalTitle ? (
+            <OriginalOpeningDialog
+              key={JSON.stringify([locale, originalTitle])}
+              title={originalTitle}
+              locale={options.locale}
+            />
+          ) : null}
           {!coverage && criteriaToolbar?.edit}
           {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
           {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (

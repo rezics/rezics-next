@@ -150,6 +150,12 @@ Choose **Share opening** after publication or when reopening the Book in Works. 
 and Book ID, then copy the link. Readers reach the current introduction and any available contents
 at that address, even before a catalogue entry exists. The separate chapter links retain their release.
 
+**Full title lookup settings** loads the author's [discovery decision](../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
+on demand. Compare the exact published revision and title before offering consent. A changed
+decision requires a fresh read. Withdrawal of consent leaves the public opening link intact.
+**Check this title in Books** opens a separate catalogue search with only the published title
+and the Book type. Review the [reference](#link-a-public-work-to-the-opening) independently.
+
 Opening the dialog and choosing **Copy link** each check the same public opening revision anonymously.
 Use publication metadata when there is a release. Before the first release only the public opening
 point read is available. Return just the title to Studio. A changed or withheld opening retires the
@@ -177,8 +183,13 @@ receipt it can retry reading the result without repeating the write. If another 
 version, keep a copy of unsaved writing and reopen the Book to review its current state. Reopen after a
 publication change to refresh the chapter release controls.
 
-Open the Book by title. For a Book with a release, **Prepare and publish** opens with the working
-table of contents. Its numbered chapters refer to placements, even when two titles match. Choose
+Open the Book by title. For an original Book with a current release, **Prepare and publish**
+offers **Review one chapter for publication** above the complete selection. A saved outline
+change also offers that review. Reopen the Book to replace the whole table of contents from
+the new outline. The previous checklist cannot include the new chapter.
+
+For a complete release, check the working table of contents. Its numbered chapters refer to
+placements, even when two titles match. Choose
 **Inspect version** to read the saved version used here. When an original chapter differs from the
 current release, **Compare versions** shows both texts at that placement. The latest private draft
 may differ from both. **Pinned version** shows the exact revision and digest. Inspection leaves
@@ -225,16 +236,22 @@ If you leave after preparing a release, reopen the same Book on this device. **R
 checks the saved stage again under your current account. You can also reopen the private preparation
 link. Publication still requires your confirmation.
 
-For a Book with a current release, select a draft chapter in publication review and choose
-**Compare with the current public chapter**. Studio compares that exact placement with the version
+For a single chapter, choose **Add a public chapter** or **Replace a public revision**.
+Find the placement in **Book outline**, using **Next outline page** as needed. Select it
+and choose **Reread this exact saved version**. A top-level addition starts at the end.
+Choose another public position if needed. Review every parent part of a nested chapter.
+A correction requires the matching public placement and retains its title, part and position.
+
+Choose **Compare published chapter**. Studio compares that exact placement with the version
 a signed-out reader could open at the time of the check. The same chapter can appear twice with
 different versions. If Studio cannot confirm the public version, refresh the outlines before deciding.
 
-In the single-chapter review, check the Book, public placement and saved text. **Pinned version**
+Choose **Review edit** and check the Book, public placement and saved text. **Pinned version**
 shows the exact source and digest. A newer private draft does not replace these words. Choose
 **Edit review** to return to the selection. If the reply is lost, stay here and retry the same
 operation. Once Studio confirms a snapshot, a failed outline read can be retried separately.
-Use the confirmed reader links to check the release in another tab. Expand **Reviewed public placement**
+After **Confirm this exact publication**, use **Read** with the chapter title to check that
+placement in another tab. Expand **Reviewed public placement**
 for the published snapshot ID and the previous public outline. The Book heading returns
 to Studio after publication.
 

@@ -27,7 +27,7 @@ import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { followReviewLink, placedReviewsHref, subjectPublicationHref } from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
 import { SelectedReviewQuestion, useSelectedReviewQuestion } from './subject-review-criteria';
-import { restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
+import { focusFirstReview, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { reviewThemesForWindow } from './subject-review-themes';
 import { StreamHeading } from './view-heading';
 import type { BookReviewStarFilter } from './work-rating-distribution';
@@ -40,7 +40,8 @@ export type ReviewSectionProps = CommunityWindowProps & { placement: 'overview' 
  * The caller supplies the native window and destination. Placement never changes the request or grants access.
  */
 export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
-  const owner = useContext(OverviewContext)?.reviewNode;
+  const overview = useContext(OverviewContext);
+  const owner = overview?.reviewNode;
   const primary = !owner || owner === props.id;
   const literary = useLiteraryReviews();
   const limit =
@@ -119,7 +120,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
   }, [region.state, updatingReading, currentHref, reading.key, reading.available, router, summary]);
 
   const entry = reviewEntry(publicRegion, community?.reader, signedIn);
-  const population = useContext(OverviewContext)?.context?.population;
+  const population = overview?.context?.population;
   const reviewPlaceName =
     publicRegion.state === 'ready' && publicRegion.context?.place.kind === 'realm'
       ? publicRegion.context.place.title
@@ -186,6 +187,9 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
     />
   );
   const themes = reviewThemesForWindow(visit);
+  function readReviews() {
+    if (section.current) focusFirstReview(section.current);
+  }
   const hasList =
     following.active ||
     (publicRegion.state === 'ready' &&
@@ -251,6 +255,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
           key={JSON.stringify([locale, region.request?.reviewQuery?.q])}
           href={href}
           region={publicRegion}
+          readReviews={rows.length && region.state === 'ready' && !updatingReading ? readReviews : undefined}
           summary={article}
           themes={themes}
           question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
@@ -279,7 +284,14 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
               )}
         </p>
       )}
-      <CommunityFeed visit={visit} literary={literary} hasInvitation={!!entry} />
+      <CommunityFeed
+        key={
+          paged && overview ? JSON.stringify([overview.reader.spoilerLevel, overview.reader.suitability]) : undefined
+        }
+        visit={visit}
+        literary={literary}
+        hasInvitation={!!entry}
+      />
     </CommunityFrame>
   );
   if (paged || !primary)

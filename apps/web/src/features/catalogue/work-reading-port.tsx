@@ -1,7 +1,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import { catalogueWebUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
-import { quantityPresentation } from '../../subject/quantity-presentation';
+import { quantityText } from '../../subject/quantity-presentation';
 import { timePresentation } from '../../subject/time-presentation';
 import { subjectHref } from '../../subject/load-subject';
 import { m } from '../../paraglide/messages.js';
@@ -78,14 +78,11 @@ function IsolatedWorkValue({ snak, related, locale, link: Link }: WorkReadingVal
     );
   }
   if (snak.property.data_type === 'quantity') {
-    const quantity = quantityPresentation(content, related, locale);
-    if (!quantity) return <span>{m.candidate_value_unavailable({}, o)}</span>;
-    const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, o);
-    return (
-      <span>
-        {quantity.numbers}
-        {unit ? ` ${unit}` : ''}
-      </span>
+    const text = quantityText(snak.property.id, content, related, locale);
+    return text === null ? (
+      <span>{m.candidate_value_unavailable({}, o)}</span>
+    ) : (
+      <bdi className="tabular-nums">{text}</bdi>
     );
   }
   if (snak.property.data_type === 'time') {

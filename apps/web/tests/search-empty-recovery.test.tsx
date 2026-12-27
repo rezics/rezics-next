@@ -11,7 +11,12 @@ import {
   emptyRecoveryAlternativeHref,
 } from '../src/search/empty-recovery';
 import type { EmptyRecovery } from '../src/search/discovery';
-import { bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../src/search/book-zero-results';
+import {
+  originalOpeningTitle,
+  bookClosedSearchHref,
+  bookIsbnLookupHref,
+  bookZeroResultsHref,
+} from '../src/search/book-zero-results';
 import { bookCatalogueSearchRequest } from '../src/search/search-request';
 import { discoverySearchHref, searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/search/search-regions/results';
@@ -127,6 +132,22 @@ test('a closed plain search can opt into the public Book family without dropping
     { ...initial, condition: { type: { in: ['schema:Book'] } } },
   ])
     expect(link(restricted)).toBeUndefined();
+});
+
+test('an independent opening can be requested for a complete title without stripping an active search constraint', () => {
+  const initial = searchLoaderDeps({ q: 'The Lantern Ferry', syntax: 'advanced', type: 'schema:Book' });
+  expect(originalOpeningTitle(initial)).toBe(initial.query);
+  expect(originalOpeningTitle({ ...initial, type: undefined })).toBe(initial.query);
+  for (const restricted of [
+    { ...initial, cursor: 'book-page' },
+    { ...initial, query: 'Ferry -island' },
+    { ...initial, type: 'bf:Instance' },
+    { ...initial, facets: { 'schema:keywords': [realm] } },
+    { ...initial, ranges: { 'rezics:characterCount': { gte: 100000 } } },
+    { ...initial, resourceScope: { kind: 'realm' as const, id: realm } },
+    { ...initial, query: '978-0-306-40615-7' },
+  ])
+    expect(originalOpeningTitle(restricted)).toBeUndefined();
 });
 
 test('the Edition lookup accepts a whole public ISBN without exporting scoped or advanced text', () => {

@@ -46,6 +46,7 @@ import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { SoftwareHistoryReturn } from '../catalogue/software-releases/navigation';
+import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
@@ -1066,19 +1067,7 @@ export function SubjectPage({
       <>
         <SoftwareReleaseFacts
           fields={softwareFacts}
-          fileScope={
-            ratingTarget && read && page.context && page.catalogue?.digest === read.subject.release
-              ? {
-                  id: read.subject.id,
-                  revision: read.subject.revision,
-                  release: read.subject.release,
-                  context: page.context,
-                  reader: publicationReader,
-                  requestedReader: page.requestedReader ?? null,
-                  board: page.requestedBoard,
-                }
-              : undefined
-          }
+          fileScope={releaseFileScope(page, read, publicationReader)}
           locale={locale}
           realm={realm}
           returnTo={readingOrigin}
@@ -1776,16 +1765,31 @@ export function SubjectPage({
         readingAdmission,
       ])
     : '';
-  // The contents readers bind the first prepared preferences and retire their own disclosures.
-  // Remounting their parent on that first read closes a volume someone has just opened.
+  // These readers retire their own disclosures. The first preference read must not close
+  // an open volume, score breakdown or question picker. Mixed documents keep the full reset.
+  const reviewDirectory =
+    view === 'reviews' &&
+    !page.account &&
+    typeof reviewNode === 'string' &&
+    page.document.content.every((entry) => entry.type === 'RatingSummary' || entry.type === 'ReviewList');
   const panelScope =
     view === 'contents' && (literarySubject || mangaSubject)
       ? JSON.stringify([bookRead?.subject.id, locale, page.context?.id, realm, readingAdmission])
-      : JSON.stringify([
-          detailScope,
-          reader?.spoilerLevel ?? defaultReader.spoilerLevel,
-          reader?.suitability ?? defaultReader.suitability,
-        ]);
+      : reviewDirectory
+        ? JSON.stringify([
+            page.subject,
+            locale,
+            page.context?.id,
+            realm,
+            page.requestedReader,
+            page.requestedBoard,
+            readingAdmission,
+          ])
+        : JSON.stringify([
+            detailScope,
+            reader?.spoilerLevel ?? defaultReader.spoilerLevel,
+            reader?.suitability ?? defaultReader.suitability,
+          ]);
   const [selection, setSelection] = useState<{ scope: string; value: DetailSelection; request: number }>();
   if (selection && selection.scope !== detailScope) setSelection(undefined);
   const selected =

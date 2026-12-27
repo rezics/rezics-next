@@ -43,7 +43,8 @@ export function inboxNoticeActorPresentation(
     return anonymous(m.inbox_actor_moderation());
 
   const handle = actor && isMentionHandle(actor.handle) ? actor.handle : null;
-  const label = (actor ? actor.displayName : input.actorName)?.trim() || (handle && `@${handle}`);
+  const name = (actor ? actor.displayName : input.actorName)?.trim();
+  const label = handle && (!name || name === handle) ? `@${handle}` : name;
   if (!label) return anonymous(m.inbox_actor_unknown());
   return {
     label,

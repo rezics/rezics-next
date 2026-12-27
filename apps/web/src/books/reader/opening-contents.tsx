@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { BookSubjects } from './book-subjects';
 import { contentsEstimate } from './estimates';
 import { hostedBookHref } from './address';
+import { followOpeningReturn } from './chapter-return';
 import type { HostedBookViewer } from './native-read';
 import { readOpeningContents, type OpeningContentsResult } from './opening-contents-read';
 
@@ -17,8 +19,10 @@ export function OpeningContents({
   locale,
   isCurrent,
   hrefForRelease,
+  guestEntry,
 }: {
   hrefForRelease?: ((release: string) => string) | undefined;
+  guestEntry: boolean;
   catalogueId: string;
   title: string;
   subjectIds: readonly string[];
@@ -27,6 +31,7 @@ export function OpeningContents({
   locale: Locale;
   isCurrent: () => boolean;
 }) {
+  const router = useRouter({ warn: false });
   const request = useMemo(
     () => ({ data: { catalogueId, revisionId, viewer, locale }, isCurrent }),
     [catalogueId, revisionId, viewer, locale, isCurrent],
@@ -50,6 +55,12 @@ export function OpeningContents({
 
   if (!isCurrent()) return null;
   const link = observation?.request === request ? observation.result : null;
+  const independent = guestEntry && subjectIds.length === 0;
+  const first = independent && link && 'release' in link ? link.firstChapter : undefined;
+  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!isCurrent()) event.preventDefault();
+    else if (independent) followOpeningReturn(router, event);
+  };
   const related =
     link && 'release' in link && link.observation
       ? viewer.kind === 'session'
@@ -77,16 +88,28 @@ export function OpeningContents({
             </Button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            {first && (
+              <a
+                href={first.href}
+                className={buttonVariants({
+                  className:
+                    'ui-control h-auto min-w-0 max-w-full gap-1 py-2 text-start whitespace-normal wrap-anywhere',
+                })}
+                onClick={follow}
+              >
+                <span>
+                  {m.book_reader_open_chapter({}, { locale })} · <bdi>{first.title}</bdi>
+                </span>
+              </a>
+            )}
             <a
               href={
                 hrefForRelease?.(link.release) ??
                 hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })
               }
               className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-              onClick={(event) => {
-                if (!isCurrent()) event.preventDefault();
-              }}
+              onClick={follow}
             >
               {m.book_reader_contents({}, { locale })}
             </a>
