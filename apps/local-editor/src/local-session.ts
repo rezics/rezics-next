@@ -97,6 +97,14 @@ export class LocalSession {
     );
   }
 
+  // A read-only host can check the opened revision without attempting an in-place save.
+  observeOriginal(source: string | null) {
+    const conflict = source === this.#savedSource ? null : { status: 'conflict' as const, externalSource: source };
+    if (conflict?.externalSource === this.#conflict?.externalSource) return false;
+    this.#conflict = conflict;
+    return true;
+  }
+
   keepBuffer() {
     this.#conflict = null;
   }

@@ -17,7 +17,7 @@ import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.ts
 import type { PreviewTarget } from './manuscript-preview.tsx';
 import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
 import { FindDialog } from './find-dialog.tsx';
-import type { ManuscriptNavigation, Place, PreviewPosition } from './manuscript-navigation.ts';
+import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
 
@@ -171,10 +171,7 @@ export function SourceEditor({
 
   function revealLine(number: number, heading?: PreviewTarget) {
     if (!view) return;
-    const doc = view.state.doc;
-    const line = doc.line(Math.min(number, doc.lines));
-    const anchor = number > doc.lines ? doc.length : line.from + Number(number === 1 && line.text.startsWith('\uFEFF'));
-    jump(EditorSelection.single(anchor), heading);
+    jump(EditorSelection.single(lineAnchor(view.state.doc, number)), heading);
   }
 
   function go(direction: 'back' | 'forward') {
