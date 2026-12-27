@@ -28,6 +28,11 @@ export function preparePaperLookup(interrupt: boolean) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/knowledge/documents/' + id(599),
+    story: () => (visit ? { status: 404, code: 'not_found', headers } : undefined),
+  },
+  {
+    method: 'GET',
     path: '/v1/subjects/previews',
     story: ({ request }) => {
       if (!visit || new URL(request.url).searchParams.get('ids') !== subjectId) return;

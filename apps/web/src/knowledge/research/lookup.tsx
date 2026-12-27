@@ -13,7 +13,6 @@ import { readKnowledgeDiscoveryPage } from '../discovery-read';
 import { KnowledgeDiscoveryCaller } from '../discovery-panel';
 import { publicPasteOrigin, referenceAddressLimit } from '../reference-paste';
 import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from '../workspace';
-
 import { knowledgeId, type KnowledgeReadRequest } from '../public-read';
 import { publicSource, type Source } from './evidence';
 import { externalPaper } from './paper-address';
@@ -53,6 +52,10 @@ export function SourceLookup({
     if (busy || !current()) return;
     const raw = text.trim();
     if (comparison) {
+      if (text.length > referenceAddressLimit) {
+        setError(m.research_lookup_invalid());
+        return;
+      }
       const link = externalPaper(raw);
       if (link) {
         setExternal(link);
@@ -83,12 +86,20 @@ export function SourceLookup({
           {comparison ? m.research_lookup_input() : m.research_paste()}
           <Input
             ref={input}
-            aria-invalid={!!error}
+            aria-invalid={!!error && !documentId}
             aria-describedby={error ? errorId : undefined}
             dir="ltr"
             spellCheck={false}
             autoComplete="off"
             maxLength={referenceAddressLimit + (comparison ? 1 : 0)}
+            onPaste={(event) => {
+              if (!comparison) return;
+              const pasted = event.clipboardData.getData('text');
+              if (pasted.length <= referenceAddressLimit && !/[\r\n]/.test(pasted.trim())) return;
+              event.preventDefault();
+              setExternal(null);
+              setError(m.research_lookup_invalid());
+            }}
             value={text}
             onChange={(e) => {
               setError('');
@@ -116,7 +127,7 @@ export function SourceLookup({
             />
           </label>
         )}
-        <Button className={knowledgeControl} type="submit" disabled={busy || !text.trim()}>
+        <Button className={knowledgeControl} type="submit" disabled={busy || !text.trim() || !!(comparison && error)}>
           {action}
         </Button>
       </form>
@@ -159,6 +170,7 @@ export function SourceLookup({
                 type="button"
                 disabled={busy}
                 variant="outline"
+                aria-haspopup={comparison ? 'dialog' : undefined}
                 className={knowledgeControl}
                 onClick={(event) => {
                   if (!current()) return;
@@ -169,6 +181,7 @@ export function SourceLookup({
                 }}
               >
                 {action}
+                {comparison && <span className="sr-only"> · {row.title}</span>}
               </Button>
             )}
           />
