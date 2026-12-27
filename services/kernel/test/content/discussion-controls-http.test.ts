@@ -54,6 +54,37 @@ test('private unread markers follow the chosen edge and conceal a withdrawn targ
   }
 }, 120_000);
 
+test('an unread continuation crosses a full hidden range for this reader alone', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { recipient: reader, actor: peer } = fixture.accounts;
+    const thread = await fixture.thread();
+    const path = `/v1/threads/${thread.id}`;
+    const marker = path + '/read-frontier';
+    const mark = { edge: 'through', postId: thread.firstPost.id };
+    expect((await fixture.call(reader, 'PUT', marker, { expectedVersion: null, mark })).status).toBe(204);
+    for (let index = 0; index < 20; index++) {
+      const hidden = await fixture.post(thread.id);
+      await seedResourceDenial(fixture.db.pool, routeOf(hidden.id)!, hidden.id, reader, ['post:read']);
+    }
+    const exhausted = (await fixture.call(reader, 'GET', marker)).value;
+    expect(exhausted.next).toEqual({ state: 'caught_up' });
+    const visible = await fixture.post(thread.id);
+    const sparse = (await fixture.call(reader, 'GET', marker)).value;
+    expect(sparse.next).toEqual({ state: 'more', cursor: expect.any(String) });
+    const destination = path + '/reading-page?cursor=' + encodeURIComponent(sparse.next.cursor);
+    expect((await fixture.call(peer, 'GET', destination)).value.code).toBe('invalid_cursor');
+    expect((await fixture.call(reader, 'GET', destination)).value.replies.items).toMatchObject([{ id: visible.id }]);
+    expect((await fixture.call(reader, 'GET', marker)).value).toMatchObject({
+      version: exhausted.version,
+      mark,
+      next: { state: 'more' },
+    });
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
 test('a private discussion list rechecks a Realm on selection and permits deletion after loss of access', async () => {
   const fixture = await replyNoticeFixture();
   try {

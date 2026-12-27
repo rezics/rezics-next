@@ -40,6 +40,13 @@ post itself as the point to read next. Open Discussion controls from the opening
 recheck, jump to the first readable unread post or clear the marker. These are explicit account actions. Scrolling, loading and visiting a post leave the marker,
 saved place, watches, notifications and Library progress alone.
 
+On a Realm selection, a Subject or a discussion Board, choose **Unread posts** on a result.
+The [row](discussion-unread.tsx) reads only that discussion’s marker on demand. It offers the first
+readable unread post, a continuation after a sparse window or a restart for a lost marker. Confirmed
+exhaustion and a missing marker have separate messages. The jump rechecks the marker and destination
+before navigating and keeps the original listing, filters and cursor. Dismissing the control discards
+the private result. Only the discussion itself offers marker changes.
+
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
 saved place. A page examines four markers. Discussions with a confirmed next post come first on this
 page, and the filter affects only these four candidates. A hidden opening drops the entry. A lost

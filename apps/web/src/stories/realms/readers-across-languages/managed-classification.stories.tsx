@@ -263,3 +263,35 @@ export const CombineAndReturn: Story = {
     );
   },
 };
+
+export const UnreadAfterSparsePage: Story = {
+  tags: ['interaction', '!dev'],
+  render: render({ filters: comparingEditions }, 'sparse'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await view.findByRole('link', { name: m.threads_next_page() }));
+    const result = await view.findByRole('link', { name: first.title! });
+    const origin = new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn')!;
+    await expect(origin).toContain('cursor=past_hidden_rows');
+    const row = within(result.closest('li')!);
+    await userEvent.click(await row.findByRole('button', { name: (name) => name.includes(m.thread_unread_title()) }));
+    const jump = await body.findByRole('button', { name: m.thread_unread_jump() });
+    await expect(body.queryByRole('button', { name: m.thread_unread_clear() })).toBeNull();
+    await userEvent.click(jump);
+    await waitFor(() => {
+      const reply = view.getByText('I liked the one that kept the fox’s lines short.');
+      expect(reply.closest('[data-slot="post-reading-frame"]')).toHaveFocus();
+    });
+    const breadcrumb = (await view.findAllByRole('link', { name: /Readers Across Languages/ })).find((link) =>
+      link.getAttribute('href')?.startsWith(origin),
+    );
+    await expect(breadcrumb).toBeDefined();
+    await userEvent.click(breadcrumb!);
+    await expect(await view.findByRole('link', { name: first.title! })).toHaveAttribute(
+      'href',
+      result.getAttribute('href')!,
+    );
+  },
+};
