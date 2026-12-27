@@ -10,10 +10,12 @@ export function TransferBatch({
   outcomes,
   busy,
   onLocate,
+  onReopen,
 }: {
   items: Reviewed[];
   outcomes?: GoodreadsOutcome[];
   busy: boolean;
+  onReopen?: (ordinal: number) => void;
   onLocate: ((ordinal: number) => void) | null;
 }) {
   return (
@@ -36,6 +38,11 @@ export function TransferBatch({
                 {onLocate && (
                   <Button type="button" variant="outline" disabled={busy} onClick={() => onLocate(item.ordinal)}>
                     {m.library_goodreads_undo_choice()}
+                  </Button>
+                )}
+                {outcome?.outcome === 'applied' && onReopen && (
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => onReopen(item.ordinal)}>
+                    {m.library_goodreads_reopen_result()}
                   </Button>
                 )}
                 {outcome && (

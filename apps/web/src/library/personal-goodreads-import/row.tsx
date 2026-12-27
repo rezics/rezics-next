@@ -11,6 +11,8 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
 import type { Decision, Draft, Evidence } from './decisions';
+import { savedIntent } from './resume';
+import type { SavedChoice } from './progress-file';
 import type { GoodreadsCandidate, GoodreadsRow } from './native';
 
 type EditionName = { label: string; preview?: ReturnType<typeof identifierPreview> };
@@ -148,6 +150,7 @@ export function GoodreadsReviewRow({
   row,
   busy,
   decision,
+  saved,
   full,
   onLocate,
   feedback,
@@ -158,6 +161,7 @@ export function GoodreadsReviewRow({
   row: GoodreadsRow;
   busy: boolean;
   decision: Decision | undefined;
+  saved: SavedChoice | undefined;
   full: boolean;
   onLocate: (ordinal: number) => void;
   feedback: ReactNode;
@@ -168,7 +172,7 @@ export function GoodreadsReviewRow({
   const reviewed = decision?.kind === 'reviewed';
   const draft = decision?.kind === 'draft' || decision?.kind === 'reviewed' ? decision : undefined;
   const disposition = decision && decision.kind !== 'reviewed' && decision.kind !== 'draft' ? decision : undefined;
-  const targetId = draft?.targetId ?? '';
+  const targetId = draft?.targetId ?? (decision?.kind === 'applied' ? decision.targetId : '');
   const stateId = draft?.stateId ?? '';
   const id = useId();
   const rowToken = row.rowToken;
@@ -188,6 +192,16 @@ export function GoodreadsReviewRow({
       ? { label, preview: identifierPreview(item.id, peers ?? []) }
       : { label };
   }
+  const action = saved?.action;
+  const previous =
+    action && action.kind !== 'skip' ? row.candidates.find((item) => item.id === action.targetId) : undefined;
+  const reusable =
+    action?.kind === 'match' &&
+    previous &&
+    rowToken &&
+    previous.existingState === null &&
+    (!action.stateId || previous.states.some((item) => item.id === action.stateId));
+  const canKeep = action?.kind === 'keep' && previous && previous.existingState === action.stateId;
   const matchNotice = {
     exact: null,
     multiple: m.library_goodreads_multiple(),
@@ -209,6 +223,58 @@ export function GoodreadsReviewRow({
           {row.title || m.library_goodreads_untitled()}
         </h3>
         <SourceEvidence item={row} />
+        {saved && action && !decision && (
+          <div className="mt-3 space-y-1 border-l-2 border-primary pl-3 text-sm">
+            <p className="text-muted-foreground">{m.library_goodreads_previous({ position: saved.ordinal + 1 })}</p>
+            <p className="font-medium">{savedIntent(saved)}</p>
+            {action.kind !== 'skip' && (
+              <>
+                {previous && <bdi>{editionTitle(previous)}</bdi>}
+                <ResourceIdentifier
+                  value={action.targetId}
+                  label={m.content_edition_id()}
+                  peers={row.candidates.map((item) => item.id)}
+                />
+                {reusable ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      onEdit({
+                        kind: 'draft',
+                        targetId: action.targetId,
+                        stateId: action.stateId,
+                        recheck: false,
+                      })
+                    }
+                  >
+                    {m.library_goodreads_use_draft()}
+                  </Button>
+                ) : canKeep && previous ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      onDisposition({
+                        kind: 'retained',
+                        targetId: previous.id,
+                        edition: editionName(previous),
+                        stateId: action.stateId,
+                        state: existingStateLabel(previous)!,
+                      })
+                    }
+                  >
+                    {m.library_goodreads_keep_existing()}
+                  </Button>
+                ) : (
+                  <p>{m.library_goodreads_changed()}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
         {row.duplicateOf !== null && (
           <Button
             type="button"
@@ -232,6 +298,11 @@ export function GoodreadsReviewRow({
           <div className="space-y-2">
             {disposition.kind !== 'skipped' ? <ReviewedEdition item={disposition} /> : null}
             <p role="status">{dispositionLabel(disposition)}</p>
+            {disposition.kind === 'applied' && (
+              <p className="text-sm font-medium">
+                {existingLabel ? m.library_goodreads_existing({ state: existingLabel }) : m.library_goodreads_changed()}
+              </p>
+            )}
             {disposition.kind !== 'applied' ? (
               <Button type="button" variant="outline" disabled={busy} onClick={() => onDisposition(null)}>
                 {m.library_goodreads_undo_choice()}
@@ -326,7 +397,7 @@ export function GoodreadsReviewRow({
                 </Button>
               )}
               <Button type="button" variant="ghost" disabled={busy} onClick={() => onDisposition({ kind: 'skipped' })}>
-                {m.library_goodreads_skip()}
+                {!decision && action?.kind === 'skip' ? m.library_goodreads_skip_again() : m.library_goodreads_skip()}
               </Button>
             </div>
           </>

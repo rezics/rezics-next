@@ -43,12 +43,24 @@ function source(ordinal: number) {
 }
 
 const rows = Array.from({ length: 163 }, (_, ordinal) => source(ordinal));
-export const transferCsv = [
-  'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Review',
-  ...rows.map((fields) =>
-    [...fields, 'Private note\nnot imported'].map((field) => '"' + field.replaceAll('"', '""') + '"').join(','),
-  ),
-].join('\r\n');
+function csv(data: string[][]) {
+  return [
+    'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Review',
+    ...data.map((fields) =>
+      [...fields, 'Private note\nnot imported'].map((field) => '"' + field.replaceAll('"', '""') + '"').join(','),
+    ),
+  ].join('\r\n');
+}
+export const transferCsv = csv(rows);
+// Move the tied printings beyond the first twenty pages. Keep catalogue IDs stable across sorting.
+const order = rows.map((_, index) => index);
+[order[0], order[159]] = [159, 0];
+[order[3], order[8]] = [8, 3];
+const revised = order.map((index) => rows[index]!);
+revised[4] = [...revised[4]!];
+revised[4]![1] = 'Rosa Lee and Jules Kim';
+revised[6] = revised[5]!;
+export const revisedCsv = csv(revised);
 
 export function transferFixture(interrupt: boolean): GoodreadsPort {
   const entries = new Map<string, string>();
@@ -57,16 +69,26 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
   let lostPage = interrupt;
   let lostReply = interrupt;
   let retry: Parameters<GoodreadsPort['apply']>[0] | null = null;
+  let corrected = false;
   function previewRow(ordinal: number): GoodreadsRow {
-    const [title, author, isbn, isbn13, shelf] = rows[ordinal]!;
-    const duplicateOf = ordinal === 160 ? 9 : ordinal === 161 ? 0 : null;
-    const id = '0192f3a0-6c1e-7b2a-9d4e-' + String(ordinal).padStart(12, '0');
-    const ids = duplicateOf !== null || ordinal === 2 ? [] : ordinal === 0 || ordinal === 9 ? [print, reprint] : [id];
+    const original = corrected ? order[ordinal]! : ordinal;
+    const [title, author, isbn, isbn13, shelf] = (corrected ? revised : rows)[ordinal]!;
+    const duplicateOf =
+      ordinal === 160 ? 9 : ordinal === 161 ? (corrected ? 159 : 0) : corrected && ordinal === 6 ? 5 : null;
+    const id = '0192f3a0-6c1e-7b2a-9d4e-' + String(original).padStart(12, '0');
+    const ids =
+      duplicateOf !== null || ordinal === 2
+        ? []
+        : original === 0 || original === 9
+          ? corrected
+            ? [reprint, print]
+            : [print, reprint]
+          : [id];
     const candidates = ids.map((target) => ({
       id: target,
       label: title!,
       states,
-      existingState: ordinal === 1 ? 'reading' : (entries.get(target) ?? null),
+      existingState: ordinal === 1 || (corrected && original === 3) ? 'reading' : (entries.get(target) ?? null),
     }));
     return {
       ordinal,
@@ -75,10 +97,10 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
       isbn: isbn || null,
       isbn13: isbn13 || null,
       exclusiveShelf: shelf!,
-      basis: duplicateOf !== null ? 'duplicate' : ordinal === 0 ? 'isbn' : 'title',
+      basis: duplicateOf !== null ? 'duplicate' : original === 0 ? 'isbn' : 'title',
       duplicateOf,
       candidates,
-      rowToken: ids.length ? String(ordinal) : null,
+      rowToken: ids.length ? (corrected ? 'revised-' : '') + ordinal : null,
       match:
         duplicateOf !== null
           ? 'duplicate'
@@ -94,7 +116,11 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
   return {
     async preview({ csv, after = -1 }) {
       if (csv.trim() === 'Title') return { kind: 'ok', value: { after, next: null, total: 0, rows: [] } };
-      if (csv !== transferCsv) return { kind: 'refused', status: 422 };
+      if (csv !== transferCsv && csv !== revisedCsv) return { kind: 'refused', status: 422 };
+      if (corrected !== (csv === revisedCsv)) {
+        corrected = !corrected;
+        choices.clear();
+      }
       if (after === 7 && lostPage) {
         lostPage = false;
         return { kind: 'uncertain' };
@@ -112,11 +138,13 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
       };
     },
     async review({ rowToken, targetId, state }) {
-      const ordinal = Number(rowToken);
+      const ordinal = Number(corrected ? rowToken.replace(/^revised-/u, '') : rowToken);
+      if (!Number.isInteger(ordinal) || previewRow(ordinal).rowToken !== rowToken)
+        return { kind: 'refused', status: 409 };
       const candidate = previewRow(ordinal).candidates.find((item) => item.id === targetId);
       if (!candidate || candidate.existingState !== null || !candidate.states.some((item) => item.id === state))
         return { kind: 'refused', status: 409 };
-      const reviewToken = String(choices.size);
+      const reviewToken = rowToken + '-' + choices.size;
       choices.set(reviewToken, { ordinal, targetId, state });
       return { kind: 'ok', value: { ordinal, targetId, state, reviewToken } };
     },

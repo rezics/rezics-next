@@ -9,7 +9,7 @@ import { AdmittedImportSources } from '../../../library/personal-list-import/adm
 import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { m } from '../../../paraglide/messages.js';
 import { reviewBooks, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
-import { transferCsv, transferFixture } from './goodreads-transfer';
+import { revisedCsv, transferCsv, transferFixture } from './goodreads-transfer';
 import { cataloguePreviews } from './catalogue';
 import { PageStory, PatternStory } from '../../page';
 
@@ -144,11 +144,13 @@ function GoodreadsStory({
   catalogue = false,
   matchingEditions = false,
   transfer = false,
+  resume = false,
 }: {
   uncertain?: boolean;
   catalogue?: boolean;
   matchingEditions?: boolean;
   transfer?: boolean;
+  resume?: boolean;
 }) {
   const [port] = useState(() => (transfer ? transferFixture(uncertain) : fixture(uncertain, matchingEditions)));
   const [visit] = useState<VndbVisit>(() => {
@@ -170,6 +172,16 @@ function GoodreadsStory({
           prepareSessionOnEntry
           prepareFixture={prepareCatalogue}
         />
+        {resume && (
+          <aside className="mx-auto flex max-w-4xl flex-wrap gap-4 px-4 pb-24 text-sm">
+            <a className="underline" download="original.csv" href={`data:text/csv,${encodeURIComponent(transferCsv)}`}>
+              Original CSV
+            </a>
+            <a className="underline" download="revised.csv" href={`data:text/csv,${encodeURIComponent(revisedCsv)}`}>
+              Revised CSV
+            </a>
+          </aside>
+        )}
       </GoodreadsPortContext.Provider>
     );
   return (
@@ -313,5 +325,10 @@ export const AcrossPages: Story = {
 
 export const InterruptedTransfer: Story = {
   args: { catalogue: true, transfer: true, uncertain: true },
+  play: async ({ canvasElement }) => upload(canvasElement, transferCsv),
+};
+
+export const ResumeTransfer: Story = {
+  args: { catalogue: true, transfer: true, resume: true },
   play: async ({ canvasElement }) => upload(canvasElement, transferCsv),
 };

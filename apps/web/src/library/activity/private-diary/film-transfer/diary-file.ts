@@ -1,3 +1,5 @@
+import { libraryCsvRecords } from '../../../csv-records';
+
 export type Ticket = {
   number: number;
   name: string;
@@ -12,55 +14,18 @@ export type Ticket = {
 
 const columns = ['Date', 'Name', 'Year', 'Letterboxd URI', 'Rating', 'Rewatch', 'Tags', 'Watched Date'];
 
-// Same record boundaries as Kernel's list-import-goodreads-parser. Keep the file in this tab.
-function* records(csv: string) {
-  let cursor = 0;
-  while (cursor < csv.length) {
-    if (csv[cursor] === '\n' || csv[cursor] === '\r') {
-      cursor++;
-      continue;
-    }
-    const cells: string[] = [];
-    while (true) {
-      if (cells.length === columns.length) throw new Error('Extra column');
-      if (csv[cursor] === '"') {
-        const start = ++cursor;
-        while (true) {
-          cursor = csv.indexOf('"', cursor);
-          if (cursor === -1) throw new Error('Unclosed quote');
-          if (csv[cursor + 1] !== '"') break;
-          cursor += 2;
-        }
-        cells.push(csv.slice(start, cursor++).replaceAll('""', '"'));
-      } else {
-        const start = cursor;
-        while (cursor < csv.length && !',\n\r'.includes(csv[cursor]!)) {
-          if (csv[cursor] === '"') throw new Error('Unexpected quote');
-          cursor++;
-        }
-        cells.push(csv.slice(start, cursor));
-      }
-      const separator = csv[cursor++];
-      if (separator === ',') continue;
-      if (separator !== undefined && separator !== '\r' && separator !== '\n') throw new Error('Invalid separator');
-      if (cells.length !== columns.length) throw new Error('Incomplete record');
-      yield cells;
-      break;
-    }
-  }
-}
-
 export async function readDiaryFile(file: File) {
   if (file.size > 2 * 1024 * 1024) throw new Error('File too large');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   if (text.includes('\0')) throw new Error('Invalid text');
-  const reader = records(text);
+  const reader = libraryCsvRecords(text, columns.length);
   const header = reader.next().value;
   if (!header || !columns.every((name) => header.includes(name))) throw new Error('Expected diary.csv');
   const rows: Ticket[] = [];
   const seen = new Map<string, number>();
   const days = new Map<string, number>();
   for (const cells of reader) {
+    if (cells.length !== columns.length) throw new Error('Incomplete record');
     const number = rows.length + 1;
     const field = (name: string) => cells[header.indexOf(name)]!.trim();
     const name = field('Name');

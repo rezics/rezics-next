@@ -1,0 +1,143 @@
+import * as v from 'valibot';
+import { libraryCsvRecords } from '../csv-records';
+import type { Decisions } from './decisions';
+import { GOODREADS_MAX_ROWS } from './limits';
+import type { GoodreadsRow } from './native';
+
+// Covers a 2 MiB source even after JSON escaping, plus 5,000 bounded choices.
+const maxBytes = 16 * 1024 * 1024;
+const format = 'rezics-goodreads-progress-v1';
+const cell = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
+const optionalCell = v.nullable(cell);
+const action = v.variant('kind', [
+  v.strictObject({ kind: v.literal('skip') }),
+  v.strictObject({
+    kind: v.picklist(['match', 'keep']),
+    targetId: v.pipe(v.string(), v.uuid()),
+    stateId: v.pipe(v.string(), v.regex(/^(?:[a-z][a-z0-9_.-]{0,63})?$/u)),
+  }),
+]);
+const choice = v.strictObject({
+  ordinal: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(GOODREADS_MAX_ROWS - 1)),
+  title: cell,
+  author: optionalCell,
+  isbn: optionalCell,
+  isbn13: optionalCell,
+  exclusiveShelf: optionalCell,
+  ambiguous: v.boolean(),
+  action,
+});
+const envelope = v.strictObject({
+  format: v.literal(format),
+  reader: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+  choices: v.pipe(v.array(choice), v.minLength(1), v.maxLength(GOODREADS_MAX_ROWS)),
+});
+
+export type SavedChoice = v.InferOutput<typeof choice>;
+type Fields = Pick<GoodreadsRow, 'title' | 'author' | 'isbn' | 'isbn13' | 'exclusiveShelf'>;
+
+function key(row: Fields) {
+  return JSON.stringify([row.title, row.author, row.isbn, row.isbn13, row.exclusiveShelf]);
+}
+
+// Only index an already admitted CSV. Mirror the native parser's spreadsheet ISBN wrapper.
+// This index locates evidence. Only a fresh native page can supply a candidate or state.
+function indexSource(csv: string, total: number) {
+  const records = libraryCsvRecords(csv.replace(/^\uFEFF/u, ''), 64);
+  const headers = records.next().value?.map((heading) => heading.trim().toLowerCase());
+  if (!headers) throw new Error('Missing headings');
+  const rows: Fields[] = [];
+  const positions = new Map<string, number | null>();
+  for (const fields of records) {
+    if (rows.length >= total || fields.length !== headers.length) throw new Error('Source changed');
+    const read = (name: string) => fields[headers.indexOf(name)]?.trim() || null;
+    const isbn = (name: string) =>
+      read(name)
+        ?.replace(/^="([0-9Xx \t-]*)"$/u, '$1')
+        .trim() || null;
+    const title = read('title');
+    if (!title) throw new Error('Missing title');
+    const row = {
+      title,
+      author: read('author'),
+      isbn: isbn('isbn'),
+      isbn13: isbn('isbn13'),
+      exclusiveShelf: read('exclusive shelf'),
+    };
+    const id = key(row);
+    positions.set(id, positions.has(id) ? null : rows.length);
+    rows.push(row);
+  }
+  if (rows.length !== total) throw new Error('Source changed');
+  return { rows, positions };
+}
+
+export async function compareProgress(file: File, reader: string, csv: string, total: number) {
+  if (!file.size || file.size > maxBytes) throw new Error('Invalid progress size');
+  const input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())) as unknown;
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('choices' in input) ||
+    !Array.isArray(input.choices) ||
+    input.choices.length > GOODREADS_MAX_ROWS
+  )
+    throw new Error('Invalid progress');
+  const data = v.parse(envelope, input, { abortEarly: true });
+  if (data.reader !== reader || new Set(data.choices.map((item) => item.ordinal)).size !== data.choices.length)
+    throw new Error('Incompatible progress');
+  const { positions } = indexSource(csv, total);
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const item of data.choices) {
+    const id = key(item);
+    if (seen.has(id)) repeated.add(id);
+    seen.add(id);
+  }
+  const mapped = new Map<number, SavedChoice>();
+  const items = data.choices.map((item) => {
+    const id = key(item);
+    const current = item.ambiguous || repeated.has(id) ? null : positions.get(id);
+    if (current != null) mapped.set(current, item);
+    return { item, current };
+  });
+  return { items, mapped };
+}
+
+export type Comparison = Awaited<ReturnType<typeof compareProgress>>;
+
+export function suggestion(row: GoodreadsRow, comparison: Comparison | null) {
+  const item = comparison?.mapped.get(row.ordinal);
+  return item && key(item) === key(row) && row.duplicateOf === null ? item : undefined;
+}
+
+export function progressFile(
+  reader: string,
+  csv: string,
+  total: number,
+  decisions: Decisions,
+  comparison: Comparison | null,
+) {
+  const { rows, positions } = indexSource(csv, total);
+  const choices: SavedChoice[] = [];
+  rows.forEach((row, ordinal) => {
+    const decision = decisions.get(ordinal);
+    const previous = comparison?.mapped.get(ordinal);
+    if (!decision && !previous) return;
+    // Explicit projection only. Never serialize a decision, preview or review response.
+    const action: SavedChoice['action'] = !decision
+      ? previous!.action
+      : decision.kind === 'skipped'
+        ? { kind: 'skip' }
+        : {
+            kind: decision.kind === 'retained' || decision.kind === 'applied' ? 'keep' : 'match',
+            targetId: decision.targetId,
+            stateId: decision.stateId,
+          };
+    choices.push({ ...row, ordinal, ambiguous: positions.get(key(row)) === null, action });
+  });
+  const data = v.parse(envelope, { format, reader, choices });
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  if (blob.size > maxBytes) throw new Error('Progress too large');
+  return blob;
+}
