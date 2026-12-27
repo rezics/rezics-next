@@ -1,5 +1,11 @@
-import { parseDocument, serializeDocument } from '@rezics/document';
-import { admitReferenceManifest, type KnowledgeReference } from '../../knowledge/reference-model';
+import { manualDigest } from '../../knowledge/manual-file';
+import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
+import {
+  admitReferenceManifest,
+  writeReference,
+  type KnowledgeReference,
+  type ReferenceDraft,
+} from '../../knowledge/reference-model';
 import type { KnowledgeDocumentReceipt } from '../../knowledge/private-knowledge';
 import type { FakeRoute } from '../fake-modules';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
@@ -22,14 +28,60 @@ type Saved = {
 type Fixture = {
   saved: Saved[];
   structureRevisionId: string;
-  scenario: 'lost' | 'shared' | 'normal' | 'changes';
+  scenario: 'lost' | 'shared' | 'normal' | 'changes' | 'export' | 'removed' | 'granted' | 'revised' | 'partial';
+  exports: number;
   changed?: boolean;
 };
 // The private editor and its media selections require routed document and revision IDs.
 const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).padStart(12, '0');
 let active: Fixture | undefined;
 export function prepareFolderExample(scenario: Fixture['scenario']) {
-  const fixture: Fixture = { saved: [], structureRevisionId: exampleId(0), scenario };
+  const fixture: Fixture = { saved: [], structureRevisionId: exampleId(0), scenario, exports: 0 };
+  if (['export', 'removed', 'granted', 'revised', 'partial'].includes(scenario)) {
+    const names = ['North / Quay', 'Index', 'Index', 'South: 夜', 'Index', 'Crew ledger'];
+    const parents = [null, 0, 0, null, 3, null];
+    const notes = [
+      'The flood tide starts after noon.',
+      'Lanterns go out at dawn.',
+      'The pier is closed.',
+      'Turn back at the bell.',
+      '雪 on the rails.',
+      'This page stays behind.',
+    ];
+    fixture.saved = names.map((title, i) => {
+      const body = structuredClone(fromPlainText(notes[i]!, 'blocks'));
+      let draft: ReferenceDraft = { body, references: [] };
+      if (i === 0) {
+        body.doc.content![0]!.content!.push({
+          type: 'text',
+          text: 'Concealed coordinates',
+          marks: [{ type: 'spoiler' }],
+        });
+        for (const target of [1, 2, 4, 5])
+          draft = writeReference(
+            draft,
+            { id: 'ref-' + target, role: 'cites', target: { kind: 'document', documentId: exampleId(10 + target) } },
+            ['', 'First index', 'Second index', '', 'Southern entry', 'Ledger reference'][target]!,
+          );
+      }
+      const parent = parents[i];
+      return {
+        title,
+        receipt: {
+          notebookId: folderNotebook,
+          placementId: exampleId(30 + i),
+          revisionId: exampleId(20 + i),
+          structureRevisionId: fixture.structureRevisionId,
+          documentId: exampleId(10 + i),
+        },
+        parentPlacementId: parent == null ? null : exampleId(30 + parent),
+        key: 'seed-' + i,
+        input: '',
+        canonical: serializeDocument(draft.body),
+        references: draft.references,
+      };
+    });
+  }
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -45,6 +97,61 @@ function allowed(request: Request) {
   );
 }
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/knowledge/notebooks/' + folderNotebook + '/collaboration',
+    story: ({ request }) => {
+      if (!active) return;
+      return allowed(request) ? { status: 200, headers, notebookId: folderNotebook, title, role: 'owner' } : denied;
+    },
+  },
+  {
+    method: 'GET',
+    path: read + '/collaborators',
+    story: ({ request }) => {
+      if (!active) return;
+      if (!allowed(request)) return denied;
+      const shared = active.scenario === 'shared' || (active.scenario === 'granted' && active.exports > 0);
+      return {
+        status: 200,
+        headers,
+        collaborators: [],
+        realms: shared ? [{ realmId: exampleId(100), role: 'reader' }] : [],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp('^' + read + '/documents/([a-f0-9-]+)/export$'),
+    story: async ({ request, match }) => {
+      if (!active) return;
+      if (!allowed(request)) return denied;
+      const row = active.saved.find((item) => item.receipt.documentId === match?.[1]);
+      if (!row || new URL(request.url).searchParams.get('revisionId') !== row.receipt.revisionId)
+        return { status: 404, code: 'not_found' };
+      const { documentId, revisionId } = row.receipt;
+      const snapshot = JSON.parse(row.canonical);
+      const payload = {
+        version: 'knowledge-document-export-v1',
+        representation: 'authoring',
+        selection: { representation: 'authoring', documentId, revisionId, sha256: manualDigest(snapshot) },
+        title: row.title,
+        language: null,
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [subjectId],
+        snapshot,
+        references: row.references,
+        provenance: null,
+      };
+      active.exports++;
+      if (active.scenario === 'partial' && active.exports === 2) return { status: 503, code: 'service_unavailable' };
+      if (active.scenario === 'revised') row.receipt = { ...row.receipt, revisionId: exampleId(1000 + active.exports) };
+      if (active.scenario === 'removed') active.saved = active.saved.filter((item) => item !== row);
+      if (active.scenario === 'export') await new Promise((resolve) => setTimeout(resolve, 250));
+      return { status: 200, headers, ...payload, sha256: manualDigest(payload) };
+    },
+  },
   {
     method: 'GET',
     path: read,

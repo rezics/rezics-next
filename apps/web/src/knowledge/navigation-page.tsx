@@ -301,8 +301,8 @@ function KnowledgeNavigationOwner({
       <KnowledgeOutlineOwner
         address={address}
         frontier={initial.current.frontier}
-        find={!embedded && operations.findTitles ? (query) => setSearch({mode:'title',query}) : undefined}
-        findBody={!embedded && operations.findBodies ? (query) => setSearch({mode:'body',query}) : undefined}
+        find={!embedded && operations.findTitles ? (query) => setSearch({ mode: 'title', query }) : undefined}
+        findBody={!embedded && operations.findBodies ? (query) => setSearch({ mode: 'body', query }) : undefined}
         focusFind={closedSearch}
         expired={initial.current.expired}
         locale={locale}
@@ -618,6 +618,7 @@ export function KnowledgeOutlineRows({
   findBody?: ((query: string) => void) | undefined;
   focusFind?: 'title' | 'body' | undefined;
   inspectNote?: InspectNote | undefined;
+  chooseNote?: ((placementId: string, label: string) => React.ReactNode) | undefined;
   canCreateChild: boolean;
   locale: string;
   binding: string;
@@ -728,6 +729,7 @@ function KnowledgeOutlineBranchRows({
   snapshot,
   filter,
   inspectNote,
+  chooseNote,
   parent,
   regionPrefix,
   locale,
@@ -740,6 +742,7 @@ function KnowledgeOutlineBranchRows({
 }: {
   reading: KnowledgeOutlineReading;
   inspectNote?: InspectNote | undefined;
+  chooseNote?: ((placementId: string, label: string) => React.ReactNode) | undefined;
   canCreateChild: boolean;
   snapshot: KnowledgeOutlineSnapshot;
   filter: ReturnType<typeof outlineFilter>;
@@ -848,7 +851,9 @@ function KnowledgeOutlineBranchRows({
                   <RowHeading
                     className={`min-w-0 flex-1 font-medium leading-snug ${match ? 'font-semibold' : filter ? 'text-muted-foreground' : ''}`}
                   >
-                    {inspectNote ? (
+                    {chooseNote ? (
+                      chooseNote(row.placementId, placementTitle(row))
+                    ) : inspectNote ? (
                       row.documentId === selectedDocumentId ? (
                         <span aria-current="page" className="ui-control flex items-center py-2 text-sm">
                           {placementTitle(row)}
@@ -935,6 +940,7 @@ function KnowledgeOutlineBranchRows({
                     <KnowledgeOutlineBranchRows
                       filter={filter}
                       inspectNote={inspectNote}
+                      chooseNote={chooseNote}
                       reading={reading}
                       snapshot={snapshot}
                       parent={row.placementId}

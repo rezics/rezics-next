@@ -34,6 +34,7 @@ import type { KnowledgeNavigationAddress } from './navigation-read';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { KnowledgeDetails, knowledgeControl } from './workspace';
+import { ExportNotebook } from './notebook-export-panel';
 import { ImportFolder } from './folder-import';
 import { KnowledgeRestorePanel } from './restore-panel';
 import type { KnowledgeRestoreAddress } from './restore-transfer';
@@ -70,6 +71,8 @@ export function KnowledgeNavigationRoute({
   const create = useOperationAdmission('knowledge_notebook.create');
   const createDocument = useOperationAdmission('knowledge_document.create');
   const readDocument = useOperationAdmission('knowledge_document.private_read');
+  const ownExport = useOperationAdmission('knowledge_document.own_export');
+  const collaboration = useOperationAdmission('knowledge_notebook.collaboration');
   const canCreateChild = createDocument === 'available' && readDocument === 'available';
   const metadata = useOperationAdmission('knowledge_notebook.metadata');
   const rename = useOperationAdmission('knowledge_notebook.rename');
@@ -339,6 +342,29 @@ export function KnowledgeNavigationRoute({
                 current={operations.current}
                 subscribeRetirement={operations.subscribeRetirement}
                 refresh={() => refreshOutline((visit) => visit + 1)}
+              />
+            )}
+          {!attached &&
+            access === 'available' &&
+            notebookId &&
+            notebookTitle &&
+            viewer &&
+            csrfToken &&
+            readDocument === 'available' &&
+            ownExport === 'available' &&
+            collaboration === 'available' &&
+            operations.current &&
+            operations.subscribeRetirement && (
+              <ExportNotebook
+                key={JSON.stringify([binding, notebookId, notebookTitle])}
+                notebookId={notebookId}
+                viewer={viewer}
+                csrfToken={csrfToken}
+                current={operations.current}
+                subscribeRetirement={operations.subscribeRetirement}
+                read={operations.read}
+                locale={locale}
+                binding={binding}
               />
             )}
           {collaborationActions}
