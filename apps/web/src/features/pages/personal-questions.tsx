@@ -1,0 +1,445 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ChevronRight, LockKeyhole, Plus } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useOperationAdmission } from '../../kernel/exposure';
+import { m } from '../../paraglide/messages.js';
+import { DefinitionTextField } from '../../ratings/question-management/definition';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { useSession } from '../../session/query';
+import { RatingControlView } from './rating-control';
+import type { SubjectPersonalLease } from './subject-personal-reader';
+import {
+  personalQuestionAction,
+  type PersonalQuestion,
+  type PersonalQuestionPage,
+  type QuestionAction,
+  type QuestionResult,
+} from './personal-question-actions';
+
+export type PersonalRetry = {
+  credential: string;
+  bindingKey: string;
+  action: Exclude<QuestionAction, { kind: 'read' }>;
+  question: PersonalQuestion | null;
+};
+type Props = {
+  binding: SubjectPersonalLease;
+  returnTo: string;
+  retry: RefObject<PersonalRetry | null>;
+  disabled: boolean;
+  children: ReactNode;
+};
+
+export function PersonalQuestions(props: Props) {
+  const session = useSession();
+  const available = useOperationAdmission('rating.personal_questions');
+  if (
+    available !== 'available' ||
+    session.state !== 'signed-in' ||
+    session.subject !== props.binding.reader ||
+    !session.csrfToken ||
+    !props.binding.isCurrent()
+  )
+    return props.children;
+  return <Visit {...props} key={props.binding.key} credential={session.csrfToken} />;
+}
+
+function Visit({ binding, returnTo, retry, disabled, children, credential }: Props & { credential: string }) {
+  const create = useOperationAdmission('rating.personal_question_create');
+  const edit = useOperationAdmission('rating.personal_answer_set');
+  const { locale, subjectId } = binding;
+  const options = { locale: locale as never };
+  const original =
+    retry.current?.credential === credential && retry.current.bindingKey === binding.key ? retry.current : null;
+  const [step, setStep] = useState<'overall' | 'list' | 'create' | 'answer'>(
+    original ? (original.question ? 'answer' : 'create') : 'overall',
+  );
+  const [page, setPage] = useState<PersonalQuestionPage>();
+  const [cursor, setCursor] = useState<string>();
+  const [question, setQuestion] = useState<PersonalQuestion | null>(original?.question ?? null);
+  const [label, setLabel] = useState(original?.action.kind === 'create' ? original.action.label : '');
+  const [meaning, setMeaning] = useState(original?.action.kind === 'create' ? original.action.meaning : '');
+  const [pending, setPending] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState<Extract<QuestionAction, { kind: 'read' }>>();
+  const [denied, setDenied] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const initial = useRef(true);
+  useLayoutEffect(() => () => active.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (initial.current) {
+      initial.current = false;
+      return;
+    }
+    if (step === 'overall') trigger.current?.focus();
+    else heading.current?.focus();
+  }, [step, cursor, question]);
+  useLayoutEffect(() => {
+    if (confirm) cancel.current?.focus();
+  }, [confirm]);
+
+  async function send(action: QuestionAction) {
+    if (!binding.isCurrent() || active.current || disabled) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(true);
+    setNotice('');
+    setConfirm(false);
+    setReload(undefined);
+    if (action.kind !== 'read') retry.current = { credential, bindingKey: binding.key, action, question };
+    let result: QuestionResult;
+    try {
+      result = await personalQuestionAction({
+        data: { expectedReader: binding.reader, expectedCredential: credential, targetId: subjectId, action },
+        signal: controller.signal,
+        headers: { 'X-CSRF-Token': credential },
+      });
+    } catch {
+      result = { kind: action.kind === 'read' ? 'unavailable' : 'uncertain' };
+    }
+    if (controller.signal.aborted || !binding.isCurrent()) return;
+    active.current = null;
+    setPending(false);
+    if (result.kind === 'uncertain') return;
+    retry.current = null;
+    if (result.kind === 'denied') {
+      setDenied(true);
+      setQuestion(null);
+      setPage(undefined);
+      return;
+    }
+    if (result.kind === 'saved') {
+      setQuestion(result.current);
+      setStep('answer');
+      if (!result.current) {
+        setNotice(m.rating_personal_saved({}, options));
+        setReload({ kind: 'read', questionId: result.questionId });
+      } else if (action.kind === 'answer') {
+        const current = result.current.answer;
+        const matches = current?.revision === (action.expectedRevision ?? 0) + 1 && current.units === action.units;
+        setNotice(
+          !matches
+            ? m.rating_personal_replaced({}, options)
+            : action.units === null
+              ? m.library_my_ratings_cleared({}, options)
+              : m.library_my_ratings_saved({}, options),
+        );
+      }
+      return;
+    }
+    if (result.kind === 'page' && action.kind === 'read') {
+      if (action.questionId) {
+        setQuestion(result.page.questions[0]!);
+        setStep('answer');
+      } else {
+        setPage(result.page);
+        setCursor(action.cursor);
+        setStep('list');
+        setQuestion(null);
+      }
+      return;
+    }
+    if (action.kind === 'read') {
+      setNotice(m.subject_rating_control_unavailable({}, options));
+      setReload(action);
+    } else if (action.kind === 'answer' && result.kind === 'conflict') {
+      setNotice(m.rating_conflict_notice({}, options));
+      setReload({ kind: 'read', questionId: action.questionId });
+    } else setNotice(m.rating_personal_failed({}, options));
+  }
+
+  function list(next?: string) {
+    setStep('list');
+    setQuestion(null);
+    setPage(undefined);
+    void send({ kind: 'read', ...(next && { cursor: next }) });
+  }
+  function save(units: number | null) {
+    if (!question) return;
+    void send({
+      kind: 'answer',
+      questionId: question.id,
+      expectedRevision: question.answer?.revision ?? null,
+      units,
+      key: crypto.randomUUID(),
+    });
+  }
+
+  const locked = pending || !!original;
+  const answer = question?.answer;
+  const sameName = page?.questions.filter((item) => item.label === question?.label).map((item) => item.id) ?? [];
+  return (
+    <>
+      <div hidden={step !== 'overall'}>
+        {children}
+        <Button
+          ref={trigger}
+          type="button"
+          variant="outline"
+          className="ui-control mt-3 min-h-11 w-full"
+          disabled={disabled}
+          onClick={() => list()}
+        >
+          <LockKeyhole aria-hidden />
+          {m.rating_personal_title({}, options)}
+          <ChevronRight aria-hidden className="ms-auto" />
+        </Button>
+      </div>
+      {step !== 'overall' && (
+        <div className="min-w-0 space-y-3 wrap-anywhere" aria-busy={pending}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="ui-control min-h-11"
+            disabled={locked}
+            onClick={() => {
+              if (step === 'list' || denied) {
+                setStep('overall');
+                setDenied(false);
+                setNotice('');
+                setReload(undefined);
+                setPage(undefined);
+                setCursor(undefined);
+              } else list(cursor);
+            }}
+          >
+            <ArrowLeft aria-hidden />
+            {step === 'list' || denied ? m.rating_personal_back({}, options) : m.rating_personal_title({}, options)}
+          </Button>
+          <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">
+            {step === 'create'
+              ? m.rating_personal_add({}, options)
+              : (question?.label ?? m.rating_personal_title({}, options))}
+          </h3>
+          <p className="text-sm text-muted-foreground">{m.rating_personal_privacy({}, options)}</p>
+          {denied ? (
+            <p role="alert">{m.subject_rating_control_unavailable({}, options)}</p>
+          ) : (
+            <>
+              {question && (
+                <div className="space-y-1">
+                  <p className="whitespace-pre-wrap text-sm" dir="auto">
+                    {question.meaning}
+                  </p>
+                  {sameName.length > 1 && (
+                    <ResourceIdentifier
+                      label={m.rating_population_source_question({}, options)}
+                      value={question.id}
+                      peers={sameName}
+                    />
+                  )}
+                </div>
+              )}
+              {notice && (
+                <p role="status" className="text-sm">
+                  {notice}
+                </p>
+              )}
+              {pending && (
+                <p role="status" className="text-sm">
+                  {original
+                    ? m.subject_rating_control_saving({}, options)
+                    : m.subject_rating_control_reading({}, options)}
+                </p>
+              )}
+              {original && !pending ? (
+                <div className="space-y-2">
+                  <p role="status">{m.realm_question_action_uncertain({}, options)}</p>
+                  <p>
+                    {original.action.kind === 'create'
+                      ? original.action.label
+                      : original.action.units === null
+                        ? m.subject_rating_control_original_clear({}, options)
+                        : m.subject_rating_control_original_save(
+                            { score: String(original.action.units), max: '10' },
+                            options,
+                          )}
+                  </p>
+                  {original.action.kind === 'create' && (
+                    <p className="whitespace-pre-wrap text-sm">{original.action.meaning}</p>
+                  )}
+                  <Button type="button" className="ui-control" onClick={() => void send(original.action)}>
+                    {m.subject_section_retry({}, options)}
+                  </Button>
+                </div>
+              ) : reload ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" className="ui-control" onClick={() => void send(reload)}>
+                    {reload.questionId
+                      ? m.library_my_ratings_review_original({}, options)
+                      : m.library_my_ratings_retry_page({}, options)}
+                  </Button>
+                  {reload.cursor && (
+                    <Button type="button" variant="outline" className="ui-control" onClick={() => list()}>
+                      {m.rating_population_restart({}, options)}
+                    </Button>
+                  )}
+                </div>
+              ) : step === 'list' && page ? (
+                <>
+                  {create === 'available' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      className="ui-control min-h-11 w-full"
+                      onClick={() => {
+                        setLabel('');
+                        setMeaning('');
+                        setQuestion(null);
+                        setStep('create');
+                      }}
+                    >
+                      <Plus aria-hidden />
+                      {m.rating_personal_add({}, options)}
+                    </Button>
+                  )}
+                  <ul className="divide-y">
+                    {page.questions.map((item) => {
+                      const peers = page.questions.filter((row) => row.label === item.label).map((row) => row.id);
+                      return (
+                        <li key={item.id} className="min-w-0 py-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={pending}
+                            className="h-auto min-h-11 w-full justify-between rounded-md px-1 py-2 text-start whitespace-normal"
+                            onClick={() => {
+                              setQuestion(item);
+                              setStep('answer');
+                            }}
+                          >
+                            <span className="min-w-0 space-y-1">
+                              <bdi className="block">{item.label}</bdi>
+                              <span className="line-clamp-2 text-sm font-normal text-muted-foreground" dir="auto">
+                                {item.meaning}
+                              </span>
+                            </span>
+                            <span className="shrink-0 tabular-nums">
+                              {item.answer?.units == null ? '—' : item.answer.units + ' / 10'}
+                            </span>
+                            <ChevronRight aria-hidden />
+                          </Button>
+                          {peers.length > 1 && (
+                            <ResourceIdentifier
+                              label={m.rating_population_source_question({}, options)}
+                              value={item.id}
+                              peers={peers}
+                            />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="flex flex-wrap gap-2">
+                    {cursor && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pending}
+                        className="ui-control"
+                        onClick={() => list()}
+                      >
+                        {m.rating_population_restart({}, options)}
+                      </Button>
+                    )}
+                    {page.next && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pending}
+                        className="ui-control"
+                        onClick={() => list(page.next!)}
+                      >
+                        {m.rating_population_next({}, options)}
+                      </Button>
+                    )}
+                  </div>
+                </>
+              ) : step === 'create' ? (
+                <>
+                  <DefinitionTextField field="label" personal value={label} disabled={pending} onChange={setLabel} />
+                  <DefinitionTextField
+                    field="meaning"
+                    personal
+                    value={meaning}
+                    disabled={pending}
+                    onChange={setMeaning}
+                  />
+                  <p className="text-sm tabular-nums">
+                    {m.rating_native_scale({ min: '0', max: '10', step: '1' }, options)}
+                  </p>
+                  <Button
+                    type="button"
+                    className="ui-control min-h-11 w-full"
+                    disabled={
+                      pending ||
+                      create !== 'available' ||
+                      !label.trim() ||
+                      !meaning.trim() ||
+                      [...label].length > 200 ||
+                      [...meaning].length > 2000
+                    }
+                    onClick={() => void send({ kind: 'create', label, meaning, key: crypto.randomUUID() })}
+                  >
+                    {m.rating_personal_add({}, options)}
+                  </Button>
+                </>
+              ) : (
+                step === 'answer' &&
+                question &&
+                (edit !== 'available' ? (
+                  <p role="status">
+                    {answer?.units == null ? m.subject_rating_control_unrated({}, options) : answer.units + ' / 10'} ·{' '}
+                    {m.subject_rating_control_unavailable({}, options)}
+                  </p>
+                ) : confirm ? (
+                  <>
+                    <p>
+                      {m.library_my_ratings_confirm_clear_title({}, options)} · {answer?.units} / 10
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        ref={cancel}
+                        type="button"
+                        variant="outline"
+                        className="ui-control"
+                        onClick={() => setConfirm(false)}
+                      >
+                        {m.action_cancel({}, options)}
+                      </Button>
+                      <Button type="button" className="ui-control" onClick={() => save(null)}>
+                        {m.library_my_ratings_confirm_clear({}, options)}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <RatingControlView
+                    key={question.id + '-' + answer?.revision}
+                    question={{ ...question, revision: 1 }}
+                    subjectId={subjectId}
+                    returnTo={returnTo}
+                    locale={locale}
+                    state={{ kind: 'ready', units: answer?.units ?? null, audience: 'private' }}
+                    nativeFallback={false}
+                    personalQuestion
+                    discrete
+                    inDialog
+                    pending={pending}
+                    failure={null}
+                    onSet={save}
+                    onClear={() => setConfirm(true)}
+                  />
+                ))
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

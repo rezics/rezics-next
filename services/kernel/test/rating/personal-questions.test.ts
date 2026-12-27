@@ -1,0 +1,130 @@
+import { expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import type { Account, Method } from '../../../../specs/community-driver.ts';
+import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { resolveRatingQuestionSelection } from '../../src/content/review-context-eligibility.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
+import {
+  closeCommunityDrivers,
+  communityFixtureRuntime,
+  createCommunityDriver,
+} from '../community/community-driver.ts';
+
+test('a personal criterion keeps its meaning and independent, uncounted answers across books and exact retries', async () => {
+  const driver = await createCommunityDriver();
+  try {
+    const { member, outsider, subject, subjectOwner } = await driver.provision();
+    const { system } = communityFixtureRuntime();
+    const pool = system.database.pool;
+    const call = (method: Method, path: string, actor: Account | null, body?: unknown, key = randomUUID()) =>
+      driver.request({ method, path, actor, body, key: JSON.stringify(key) });
+    const json = async (response: Response, status = 200) => {
+      if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
+      return response.json();
+    };
+    const path = '/v1/me/rating-questions';
+    const list = `${path}?targetId=${subject.id}`;
+    const definition = { label: 'Characterization', meaning: 'Do the characters change for believable reasons?' };
+    const createKey = randomUUID();
+    expect((await call('GET', list, null)).status).toBe(401);
+    const { id } = await json(await call('POST', path, member, definition, createKey), 201);
+    expect(await json(await call('POST', path, member, definition, createKey), 201)).toEqual({ id });
+    expect((await call('POST', path, member, { ...definition, meaning: 'Voice' }, createKey)).status).toBe(422);
+    const point = `${list}&questionId=${id}`;
+    const answer = `${path}/${id}/answers/${subject.id}`;
+    const shared = `/v1/subjects/${subject.id}/ratings`;
+    const overall = `${shared}/${STANDARD_QUESTION_ID}/vote`;
+    const standard = await json(await call('PUT', overall, member, { units: 17 }));
+    const read = async () => {
+      const response = await call('GET', point, member);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      const page = await json(response);
+      expect(page.questions).toMatchObject([
+        { id, ...definition, grain: 'work', scale: { min: 0, max: 10, displayStep: 1 } },
+      ]);
+      return page.questions[0].answer;
+    };
+    expect(await read()).toBeNull();
+    const zero = { units: 0, expectedRevision: null };
+    expect((await call('PUT', answer, outsider, zero)).status).toBe(404);
+    expect((await call('PUT', `${path}/${STANDARD_QUESTION_ID}/answers/${subject.id}`, member, zero)).status).toBe(404);
+    const key = randomUUID();
+    expect(await json(await call('PUT', answer, member, zero, key))).toEqual({ revision: 1 });
+    expect(await read()).toEqual({ units: 0, revision: 1 });
+    expect((await call('PUT', answer, member, zero)).status).toBe(409);
+    expect((await call('PUT', answer, member, { ...zero, units: 8 }, key)).status).toBe(422);
+    expect((await call('GET', point, outsider)).status).toBe(404);
+    expect((await json(await call('GET', list, outsider))).questions).toEqual([]);
+    for (const viewer of [null, member, outsider]) {
+      expect((await call('GET', `/v1/rating-questions/${id}`, viewer)).status).toBe(404);
+      expect((await call('GET', `${shared}?question=${id}&population=${GLOBAL_CONTEXT.id}`, viewer)).status).toBe(404);
+      expect(JSON.stringify(await json(await call('GET', '/v1/rating-questions', viewer)))).not.toContain(id);
+    }
+    expect((await call('PUT', `${shared}/${id}/vote`, member, { units: 10, audience: 'public' })).status).toBe(404);
+    expect((await call('GET', `${shared}/${id}/vote`, member)).status).toBe(404);
+    expect(JSON.stringify(await json(await call('GET', '/v1/me/rating-votes', member)))).not.toContain(id);
+    const actor = await system.access.authenticate(member.bearer, { pool, deadline: Date.now() + 30_000 });
+    await expect(
+      resolveRatingQuestionSelection(
+        { clock: () => new Date(), pool, access: system.access, tokens: system.tokenKeys },
+        id,
+        { actor, deadline: Date.now() + 30_000 },
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    const createSubject = async (type: string) =>
+      (
+        await json(
+          await call('POST', '/v1/subjects', subjectOwner, { type, labels: { en: 'Another book or release' } }),
+          201,
+        )
+      ).subject.id;
+    const second = await createSubject('schema:Book');
+    const edition = await createSubject('bf:Instance');
+    expect((await call('PUT', `${path}/${id}/answers/${edition}`, member, zero)).status).toBe(400);
+    expect(
+      (await json(await call('GET', `${path}?targetId=${second}&questionId=${id}`, member))).questions,
+    ).toMatchObject([{ ...definition, answer: null }]);
+    expect(await json(await call('PUT', answer, member, { units: 8, expectedRevision: 1 }))).toEqual({ revision: 2 });
+    expect((await call('PUT', answer, member, { units: null, expectedRevision: 1 })).status).toBe(409);
+    const clearKey = randomUUID();
+    const clear = () => call('PUT', answer, member, { units: null, expectedRevision: 2 }, clearKey);
+    expect(await json(await clear())).toEqual({ revision: 3 });
+    expect(await read()).toEqual({ units: null, revision: 3 });
+    expect(await json(await call('PUT', answer, member, { units: 5, expectedRevision: 3 }))).toEqual({ revision: 4 });
+    expect(await json(await clear())).toEqual({ revision: 3 });
+    expect(await json(await call('PUT', answer, member, zero, key))).toEqual({ revision: 1 });
+    expect(await read()).toEqual({ units: 5, revision: 4 });
+    expect(await json(await call('GET', overall, member))).toEqual(standard);
+    await driver.settle();
+    expect(
+      (await pool.query('SELECT counted_target, audience FROM rating.vote WHERE question_id=$1', [id])).rows,
+    ).toEqual([{ counted_target: null, audience: 'private' }]);
+    expect((await pool.query('SELECT 1 FROM rating.population_vote WHERE question_id=$1', [id])).rows).toHaveLength(0);
+    const events = (
+      await pool.query(
+        `SELECT data FROM core.outbox WHERE type='com.rezics.rating.personal.changed.v1' AND subject=$1`,
+        [member.id],
+      )
+    ).rows;
+    expect(events).toEqual(Array.from({ length: 5 }, () => ({ data: { voterId: member.id } })));
+    // A sparse page must advance by definition even when none of the questions have scores on this book.
+    await pool.query(
+      `INSERT INTO rating.question(id,owner_id,personal,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
+      SELECT id,$1,true,1,'Distinct criterion','Characterization','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
+      [member.id, Array.from({ length: 20 }, () => newId(routeOf(member.id)!))],
+    );
+    const prefix = `${path}?targetId=${second}`;
+    const page = await json(await call('GET', prefix, member));
+    expect(page.questions).toHaveLength(20);
+    const suffix = `&cursor=${encodeURIComponent(page.next)}`;
+    expect((await call('GET', prefix + suffix, outsider)).status).toBe(400);
+    expect((await call('GET', list + suffix, member)).status).toBe(400);
+    const last = await json(await call('GET', prefix + suffix, member));
+    expect(last.next).toBeNull();
+    expect(new Set([...page.questions, ...last.questions].map((q) => q.id)).size).toBe(21);
+  } finally {
+    await driver.close();
+    await closeCommunityDrivers();
+  }
+}, 600_000);

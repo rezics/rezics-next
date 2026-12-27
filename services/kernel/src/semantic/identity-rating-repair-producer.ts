@@ -695,7 +695,7 @@ export function createIdentityRatingRepairProducer(): IdentityRatingRepairProduc
             WHERE partition_no=$1 AND later_vote=false AND state IN ('preparing','held','bound')
               AND EXISTS (
                 SELECT 1 FROM rating.vote v
-                 WHERE v.route = ((get_byte(uuid_send(o.voter_id), 10) * 256) + get_byte(uuid_send(o.voter_id), 11))
+                 WHERE NOT v.personal AND v.route = ((get_byte(uuid_send(o.voter_id), 10) * 256) + get_byte(uuid_send(o.voter_id), 11))
                    AND v.voter_id = o.voter_id
                    AND (
                      o.through_question_id IS NULL

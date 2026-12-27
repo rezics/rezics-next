@@ -7,7 +7,7 @@ SELECT home.write_state AS "writeState", home.moved_to AS "movedTo",
        COALESCE(lifecycle.revision, 1) AS "lifecycleRevision",
        h.label AS "presentationLabel", h.revision AS "labelRevision"
 FROM core.partition AS home
-LEFT JOIN rating.question q ON q.id = :question_id::uuid AND home.write_state <> 'moved'
+LEFT JOIN rating.question q ON NOT q.personal AND q.id = :question_id::uuid AND home.write_state <> 'moved'
 LEFT JOIN rating.question_label_head h ON h.question_id = q.id
 LEFT JOIN rating.question_lifecycle lifecycle ON lifecycle.question_id = q.id
 WHERE home.partition_no = :partition_no::integer

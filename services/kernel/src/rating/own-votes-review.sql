@@ -6,7 +6,7 @@ FROM unnest(:target_ids::uuid[]) AS selected(target_id)
 LEFT JOIN LATERAL (
   SELECT units, revision, counted_revision, counted_target, changed_at, transaction_id
   FROM rating.vote
-  WHERE route = :route::integer AND voter_id = :voter_id::uuid
+  WHERE NOT personal AND route = :route::integer AND voter_id = :voter_id::uuid
     AND question_id = :question_id::uuid AND target_id = selected.target_id
   LIMIT 1
 ) AS own ON true

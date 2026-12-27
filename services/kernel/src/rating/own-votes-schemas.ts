@@ -10,6 +10,15 @@ export const OwnVoteActionsSchema = t.Union([
   t.Object({ state: t.Literal('editable'), put: path, clear: path, readback: path }, closed),
   t.Object(
     {
+      state: t.Literal('clear_only'),
+      reason: t.Literal('target_changed'),
+      clear: path,
+      readback: path,
+    },
+    closed,
+  ),
+  t.Object(
+    {
       state: t.Literal('retired'),
       reason: t.Literal('question_retired'),
       clear: path,

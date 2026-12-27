@@ -12,6 +12,8 @@ import {
   ratingTriggerClass,
   RatingTriggerLabel,
 } from './book-rating-stars';
+import { PersonalQuestions, type PersonalRetry } from './personal-questions';
+import type { SubjectPersonalLease } from './subject-personal-reader';
 import { OverviewContext } from './overview-context';
 import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
@@ -20,6 +22,7 @@ import { displayRating, validRatingUnits, type RatingQuestion } from './subject-
 /** Open the personal score without placing an editable draft in the public review list. */
 export function CoverRating({
   saved,
+  binding,
   inDialog,
   state,
   question,
@@ -32,6 +35,7 @@ export function CoverRating({
   fallback,
 }: {
   saved: number;
+  binding?: SubjectPersonalLease;
   inDialog: boolean;
   state: RatingControlState;
   question: RatingQuestion;
@@ -48,6 +52,7 @@ export function CoverRating({
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const open = openedAt === saved;
   const trigger = useRef<HTMLButtonElement>(null);
+  const retry = useRef<PersonalRetry | null>(null);
   const cover = useContext(CoverRatingContext);
   const subject = useContext(OverviewContext)?.subjectLabel;
   const book = useContext(ReadingDomainContext) === 'book';
@@ -110,7 +115,17 @@ export function CoverRating({
         finalFocus={() => trigger.current ?? false}
         className="sm:max-w-sm"
       >
-        {open && <div className="min-w-0 pb-2">{children}</div>}
+        {open && (
+          <div className="min-w-0 pb-2">
+            {book && binding && isStarRating(question) && !recovering ? (
+              <PersonalQuestions binding={binding} returnTo={returnTo} retry={retry} disabled={pending}>
+                {children}
+              </PersonalQuestions>
+            ) : (
+              children
+            )}
+          </div>
+        )}
       </ResponsiveDialog>
       {fallback}
     </div>

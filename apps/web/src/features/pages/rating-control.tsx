@@ -161,6 +161,7 @@ export function RatingControlView({
   onClear,
   nativeFallback = true,
   discrete = false,
+  personalQuestion = false,
   allowClear = true,
   hideValue = false,
   preserveDraft = false,
@@ -178,7 +179,8 @@ export function RatingControlView({
   onSet: (units: number, audience: RecordAudience) => void;
   onClear: () => void;
   nativeFallback?: boolean;
-  /** Only for a bounded list of points on a validated Realm work question. */
+  personalQuestion?: boolean;
+  /** Only for a bounded list of points on a validated question. */
   discrete?: boolean;
   allowClear?: boolean;
   hideValue?: boolean;
@@ -204,9 +206,9 @@ export function RatingControlView({
         ? initialAudience
         : defaultAudience;
   const [choice, setChoice] = useState<RecordAudience | null>(null);
-  const audience = choice ?? savedAudience;
+  const audience = personalQuestion ? 'private' : (choice ?? savedAudience);
   const visibility =
-    state.kind === 'ready' && !hideValue ? (
+    state.kind === 'ready' && !hideValue && !personalQuestion ? (
       <RecordAudienceField
         label={m.rating_visibility({}, options)}
         value={audience}
@@ -276,7 +278,7 @@ export function RatingControlView({
     editing.current = true;
     setDraft(units);
   };
-  const unchanged = value === state.units && audience === savedAudience;
+  const unchanged = value === state.units && (personalQuestion || audience === savedAudience);
   const scale = question.scale;
   const sliderValue =
     value ?? scale.min + Math.floor((scale.max - scale.min) / scale.displayStep / 2) * scale.displayStep;
@@ -314,19 +316,23 @@ export function RatingControlView({
       <Field.Root
         className="space-y-2"
         render={
-          <form
-            action={returnTo}
-            aria-labelledby={labelId}
-            id={formId}
-            method="post"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (inDialog) event.stopPropagation();
-              if (locked || value === null || unchanged) return;
-              editing.current = false;
-              onSet(value, audience);
-            }}
-          />
+          personalQuestion ? (
+            <div role="group" aria-labelledby={labelId} />
+          ) : (
+            <form
+              action={returnTo}
+              aria-labelledby={labelId}
+              id={formId}
+              method="post"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (inDialog) event.stopPropagation();
+                if (locked || value === null || unchanged) return;
+                editing.current = false;
+                onSet(value, audience);
+              }}
+            />
+          )
         }
       >
         {failure !== null && (
@@ -334,7 +340,7 @@ export function RatingControlView({
             {failure}
           </p>
         )}
-        <RatingFormIdentity question={question} subjectId={subjectId} returnTo={returnTo} />
+        {!personalQuestion && <RatingFormIdentity question={question} subjectId={subjectId} returnTo={returnTo} />}
         {stars ? (
           <>
             <label
@@ -472,7 +478,9 @@ export function RatingControlView({
             {visibility}
           </div>
         )}
-        {discrete && <p className="text-sm text-muted-foreground">{m.work_rating_anonymous({}, options)}</p>}
+        {discrete && !personalQuestion && (
+          <p className="text-sm text-muted-foreground">{m.work_rating_anonymous({}, options)}</p>
+        )}
         <div className="flex flex-wrap gap-2 pt-3">
           {allowClear && (!inDialog || state.units !== null) && (
             <Button
@@ -489,7 +497,7 @@ export function RatingControlView({
               type="button"
               variant="ghost"
             >
-              {m.subject_rating_control_clear({}, options)}
+              {personalQuestion ? m.library_my_ratings_clear({}, options) : m.subject_rating_control_clear({}, options)}
             </Button>
           )}
           <Button
@@ -505,9 +513,11 @@ export function RatingControlView({
           >
             {pending && inDialog && !recovering
               ? m.subject_rating_control_saving({}, options)
-              : audience === 'public'
-                ? m.subject_rating_control_save_public({}, options)
-                : m.subject_rating_control_save({}, options)}
+              : personalQuestion
+                ? m.library_my_ratings_save({}, options)
+                : audience === 'public'
+                  ? m.subject_rating_control_save_public({}, options)
+                  : m.subject_rating_control_save({}, options)}
           </Button>
         </div>
       </Field.Root>
@@ -955,6 +965,7 @@ function MountedSubjectRatingControl({
   const control = (
     <CoverRating
       saved={savedCount}
+      {...(binding && !reviewComposer && binding.subjectId === subjectId && binding.locale === locale && { binding })}
       inDialog={inDialog}
       state={state}
       question={question}

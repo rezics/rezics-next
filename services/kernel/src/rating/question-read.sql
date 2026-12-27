@@ -6,4 +6,4 @@ SELECT q.id, q.owner_id AS "ownerId", q.realm_id AS "realmId", q.meaning, q.revi
 FROM rating.question q
 LEFT JOIN rating.question_label_head h ON h.question_id = q.id
 LEFT JOIN rating.question_lifecycle lifecycle ON lifecycle.question_id = q.id
-WHERE q.id = :question_id::uuid;
+WHERE NOT q.personal AND q.id = :question_id::uuid;

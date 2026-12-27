@@ -4,6 +4,12 @@
 
 [Repair](../identity-repair.ts) works on a finite set of observed votes. [Work frames](../identity-work-frame.ts) keep interrupted pages recoverable.
 
+[Personal answers](personal-questions.md) have no counted identity. Frame admission, page selection
+and later-vote detection exclude them. Before placing a nonempty shared answer, merge and repair
+[read](../question-target-read.sql) one exact question and destination Subject by primary key. A
+[grain mismatch](votes.md#target-types) withdraws the prior count and preserves the original row.
+This adds at most one statement and two indexed lookups per selected vote, including failed probes.
+
 ## Subject redirect resolution
 
 The existing adding segment resolver performs one indexed redirect lookup and reads source and terminal

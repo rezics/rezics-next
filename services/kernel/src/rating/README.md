@@ -7,7 +7,9 @@ A provider statistic, a native vote and a classification ballot have separate ev
 ## Choose a read or write
 
 - [Cast and read votes](docs/votes.md) covers HTTP, roles, observations, retries and reviews. Use
-  [My ratings](docs/my-ratings.md) for current personal answers or [vote readback](vote-readback.md) for selected keys.
+  [My ratings](docs/my-ratings.md) for your answers to shared questions or [vote readback](vote-readback.md) for selected keys.
+- [Personal questions](docs/personal-questions.md) covers a reader’s private criteria, per-book answers,
+  bounded reads, retries and erasure. [Target types](docs/votes.md#target-types) apply to all new scores.
 - [Aggregate and publish](docs/figures.md) explains thresholds, priors, privacy, display and delivery.
   [Protected Realm order](docs/realm-order.md) covers ranking, authorization and convergence.
   [Collection rating changes](docs/collection-order.md) keep a prepared order current across requests.

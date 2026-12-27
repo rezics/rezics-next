@@ -138,6 +138,9 @@ export function OwnVoteEditor({
           {meaning}
         </p>
       )}
+      {entry.actions.state === 'clear_only' && canClear ? (
+        <p role="status">{m.library_my_ratings_target_changed()}</p>
+      ) : null}
       {entry.actions.state === 'retired' && canClear ? <p role="status">{m.library_my_ratings_retired()}</p> : null}
       {entry.actions.state === 'unavailable' && entry.actions.reason === 'merged_source' ? (
         <p role="status">{m.library_my_ratings_merged()}</p>

@@ -179,7 +179,16 @@ test('Realm curators retire and restore without changing question meaning or pri
       release.resolve();
       await holding;
     }
-    const vote = `/v1/subjects/${fixture.subject.id}/ratings/${question.id}/vote`;
+    const edition = (
+      await json(
+        await call('POST', '/v1/subjects', fixture.subjectOwner, {
+          type: 'bf:Instance',
+          labels: { en: 'Translated edition' },
+        }),
+        201,
+      )
+    ).subject;
+    const vote = `/v1/subjects/${edition.id}/ratings/${question.id}/vote`;
     await json(await call('PUT', vote, fixture.member, { units: 8 }));
     const selection = `/v1/rating-questions?realm=${realmId}&limit=1`;
     const page = await json(await call('GET', selection, fixture.member));
@@ -235,7 +244,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     const rankRequest = {
       realmId,
       questionId: question.id,
-      partition: partitionOf(routeOf(fixture.subject.id)!),
+      partition: partitionOf(routeOf(edition.id)!),
       sort: 'score_desc' as const,
       limit: 1,
     };
@@ -249,7 +258,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     expect((await call('DELETE', vote, fixture.member)).status).toBe(204);
     const retained = await system.database.pool.query(
       'SELECT units, revision FROM rating.vote WHERE voter_id=$1 AND question_id=$2 AND target_id=$3',
-      [fixture.member.id, question.id, fixture.subject.id],
+      [fixture.member.id, question.id, edition.id],
     );
     expect(retained.rows[0]).toMatchObject({ units: null, revision: 2 });
     expect((await call('GET', point, fixture.outsider)).status).toBe(

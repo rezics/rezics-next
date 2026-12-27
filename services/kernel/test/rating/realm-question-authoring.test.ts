@@ -124,7 +124,20 @@ test('a current native curator creates, replays, selects and votes on an immutab
       grain: 'work',
       scale: { min: 0, max: 20, displayStep: 1 },
     });
-    const vote = `/v1/subjects/${fixture.subject.id}/ratings/${created.id}/vote`;
+    const edition = (
+      await json(
+        await call('POST', '/v1/subjects', fixture.subjectOwner, {
+          type: 'bf:Instance',
+          labels: { en: 'Translated edition' },
+        }),
+        201,
+      )
+    ).subject;
+    const vote = `/v1/subjects/${edition.id}/ratings/${created.id}/vote`;
+    expect(
+      (await call('PUT', `/v1/subjects/${fixture.subject.id}/ratings/${created.id}/vote`, fixture.member, { units: 0 }))
+        .status,
+    ).toBe(400);
     const clear = (revision: number, key = randomUUID()) =>
       call('DELETE', `${vote}?expectedRevision=${revision}`, fixture.member, undefined, key);
     const read = async () => json(await call('GET', vote, fixture.member));
@@ -159,13 +172,41 @@ test('a current native curator creates, replays, selects and votes on an immutab
         (
           await call(
             'GET',
-            `/v1/subjects/${fixture.subject.id}/ratings?question=${created.id}&population=${realmId}`,
+            `/v1/subjects/${edition.id}/ratings?question=${created.id}&population=${realmId}`,
             principal,
           )
         ).status,
       ).toBe(404);
     }
     expect((await call('PUT', vote, fixture.outsider, { units: 1 })).status).toBe(404);
+    // A question about a character or episode names that Subject, even when the book features it.
+    for (const [grain, type, label] of [
+      ['episode', 'schema:Episode', 'Episode pacing'],
+      ['character', 'wd:Q95074', 'Character motivation'],
+    ] as const) {
+      const { id } = await json(
+        await call('POST', path, fixture.member, {
+          ...definition,
+          label,
+          meaning: 'How convincing was the ' + label.toLowerCase() + '?',
+          grain,
+        }),
+        201,
+      );
+      const target = (
+        await json(
+          await call('POST', '/v1/subjects', fixture.subjectOwner, {
+            type,
+            labels: { en: label },
+          }),
+          201,
+        )
+      ).subject;
+      const rate = (targetId: string) =>
+        call('PUT', `/v1/subjects/${targetId}/ratings/${id}/vote`, fixture.member, { units: 7 });
+      expect((await rate(fixture.subject.id)).status).toBe(400);
+      expect(await json(await rate(target.id))).toMatchObject({ units: 7 });
+    }
     await json(await call('POST', '/v1/grants:revoke', fixture.owner, grant));
     // Exact receipt replay still requires manage authority after it is revoked.
     expect((await call('POST', path, fixture.member, definition, key)).status).toBe(403);

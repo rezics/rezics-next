@@ -115,7 +115,7 @@ async function readPage(address: Address): Promise<OwnVotesRead> {
         )
           return emptyRead('unavailable', subject, address.cursor, locale);
         if (
-          entry.actions.state === 'retired' &&
+          (entry.actions.state === 'retired' || entry.actions.state === 'clear_only') &&
           (!isAdmittedVoteAction(entry, entry.actions, 'DELETE') || !isAdmittedVoteAction(entry, entry.actions, 'GET'))
         )
           return emptyRead('unavailable', subject, address.cursor, locale);

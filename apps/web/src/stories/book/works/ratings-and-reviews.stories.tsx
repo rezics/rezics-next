@@ -204,6 +204,56 @@ export const MemberReadback: Story = {
   },
 };
 
+export const PersonalCriterion: Story = {
+  name: 'Interaction · score characterization separately from the overall rating',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor, trigger } = await openRating(context);
+    const click = async (name: string | RegExp) => {
+      const button = await editor.findByRole('button', { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+    };
+    const overall = await editor.findByRole('slider');
+    overall.focus();
+    await userEvent.keyboard('{End}');
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_add());
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_label() }), 'Characterization');
+    const meaning = 'Can I understand the reasons for each decision?';
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_meaning() }), meaning);
+    await click(m.rating_personal_add());
+    await expect(await editor.findByText(meaning)).toBeVisible();
+    await expect(editor.queryByRole('combobox')).toBeNull();
+    const choose = async (value: number) => {
+      const radio = await editor.findByRole('radio', { name: new Intl.NumberFormat(getLocale()).format(value) });
+      await userEvent.click(radio);
+      await click(m.library_my_ratings_save());
+      await expect(await editor.findByText(m.library_my_ratings_saved())).toBeVisible();
+    };
+    await choose(0);
+    await click(m.rating_personal_title());
+    await click(/Characterization.*Can I understand/);
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '0');
+    await choose(6);
+    await click(m.library_my_ratings_clear());
+    await click(m.library_my_ratings_confirm_clear());
+    await expect(await editor.findByText(m.library_my_ratings_cleared())).toBeVisible();
+    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+    await click(m.rating_personal_title());
+    await click(/Characterization.*Do their choices/);
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '8');
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_back());
+    await expect(editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '20');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(trigger).toHaveTextContent(bookRatingText(8.5, getLocale()));
+  },
+};
+
 export const ReadingStatusFile: Story = {
   name: 'Review one book’s reading status before export',
   render: () => <BookStory />,

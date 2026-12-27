@@ -165,6 +165,9 @@ async function series(
   async function prepare(scale: number) {
     const actor = await voter();
     voterIds.push(actor.accountId);
+    await fixture.seedTargets(
+      Array.from({ length: RATING_IDENTITY_PAGE_SIZE }, (_, index) => destination(id(index + 1))),
+    );
     const injected = producer(destination);
     // pending is the omitted-producer seam; withdrawal uses local counted identities; other scenarios inject the page seam.
     const commands = createRatingIdentityRepairCommands({

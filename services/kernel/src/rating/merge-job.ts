@@ -1,3 +1,4 @@
+import { canCountAt } from './question-target.ts';
 import { nativeRatingWorkflows } from './adapters/workflows.ts';
 import { runCommand, type CommandEvent, type CommandTransaction } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
@@ -145,7 +146,7 @@ export async function reconcileMergedSubjectVote(
     if (!cleared) throw new Error('Rating vote count changed while its row was locked');
   };
 
-  if (survivorVote) {
+  if (survivorVote || (source.units !== null && !(await canCountAt(tx, input.questionId, input.survivorId)))) {
     if (input.mode === 'merge' && sourceCountedTarget === input.sourceTargetId) {
       const revision = sourceRevision + 1;
       await clearSource(revision);

@@ -8,7 +8,7 @@ SELECT vote.question_id AS "questionId", vote.target_id AS "targetId",
        vote.counted_target AS "countedTargetId", vote.units, vote.counted_revision AS revision,
        vote.changed_at::text AS "changedAt"
 FROM rating.vote AS vote CROSS JOIN page_cursor
-WHERE vote.route = :route::integer AND vote.voter_id = :voter_id::uuid
+WHERE NOT vote.personal AND vote.route = :route::integer AND vote.voter_id = :voter_id::uuid
   AND (page_cursor.question_id IS NULL OR (vote.question_id, vote.target_id) >
        (page_cursor.question_id, page_cursor.target_id))
   AND (page_cursor.limit_question_id IS NULL OR (vote.question_id, vote.target_id) <=

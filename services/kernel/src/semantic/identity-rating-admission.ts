@@ -69,7 +69,7 @@ export async function admitIdentityRatingEffect(
   if (requestedRoute === null || resolvedRoute === null) return { status: 'pending', reason: 'source-pending' };
 
   const row = await admission.run(tx, { subject_id: input.resolvedTargetId });
-  if (!row || row.subjectId !== input.resolvedTargetId || row.activeTerminal !== true)
+  if (!row?.subjectType || row.subjectId !== input.resolvedTargetId || row.activeTerminal !== true)
     return { status: 'pending', reason: 'source-pending' };
   if (row.redirect !== null) return { status: 'pending', reason: 'redirect-chain' };
 
@@ -84,5 +84,5 @@ export async function admitIdentityRatingEffect(
     epochs.push({ partition: home, epoch: state.epoch.toString() });
   }
   if (input.expectedEpochs) compareIdentityRatingEpochs(input.expectedEpochs, epochs);
-  return { status: 'admitted', subjectId: input.resolvedTargetId };
+  return { status: 'admitted', subjectId: input.resolvedTargetId, subjectType: row.subjectType };
 }

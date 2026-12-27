@@ -51,6 +51,19 @@ test('rating erasure status is done only after every vote, population vote and v
      SELECT $1,$2,$3,id,10,1,$4,id FROM unnest($5::uuid[]) AS t(id)`,
     [route, voter.accountId, STANDARD_QUESTION_ID, at, targets],
   );
+  // More than one cleanup page in each store, including an unanswered definition and a clear.
+  const personal = Array.from({ length: 102 }, () => newId(route));
+  await db.admin.query(
+    `INSERT INTO rating.question(id,owner_id,personal,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
+     SELECT id,$1,true,1,'Private criterion','Motivation','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
+    [voter.accountId, personal],
+  );
+  await db.admin.query(
+    `INSERT INTO rating.vote(route,voter_id,question_id,target_id,personal,units,revision,changed_at,transaction_id)
+     SELECT $1,$2,id,$3,true,CASE WHEN n=1 THEN NULL ELSE 0 END,2,$4,id
+     FROM unnest($5::uuid[]) WITH ORDINALITY AS t(id,n)`,
+    [route, voter.accountId, targets[0], at, personal.slice(1)],
+  );
   for (const realm of realms)
     await db.admin.query(
       `INSERT INTO rating.voter_realm(route,voter_id,realm_id,joined_at,state) VALUES($1,$2,$3,$4,'counted')`,
@@ -133,12 +146,13 @@ test('rating erasure status is done only after every vote, population vote and v
   const job = await readRatingEligibilityJob(db.pool, { voterId: voter.accountId });
   expect(job).not.toBeNull();
   let after: SegmentCursor | null = null;
+  let cleanupId: string | undefined;
   const pages: CloudEvent[] = [];
   for (;;) {
     const trace = observeSql(db.pool);
     let result;
     try {
-      result = await processRatingSegmentPage(db.pool, { ...job!, after });
+      result = await processRatingSegmentPage(db.pool, { ...job!, after, ...(cleanupId && { cleanupId }) });
     } finally {
       await trace.close();
     }
@@ -154,7 +168,10 @@ test('rating erasure status is done only after every vote, population vote and v
       expect(replay.eventData.votes).toEqual([]);
       expect(replay.done).toBe(false);
     }
+    for (const vote of result.eventData.votes) expect(vote.questionId).toBe(STANDARD_QUESTION_ID);
     if (result.done) break;
+    if (cleanupId) expect(result.cleanupId).not.toBe(cleanupId);
+    cleanupId = result.cleanupId;
     after = result.cursor;
   }
   expect(
@@ -163,6 +180,9 @@ test('rating erasure status is done only after every vote, population vote and v
   expect(
     (await db.admin.query('SELECT 1 FROM rating.voter_realm WHERE route=$1 AND voter_id=$2', [route, voter.accountId]))
       .rows,
+  ).toHaveLength(0);
+  expect(
+    (await db.admin.query('SELECT 1 FROM rating.question WHERE personal AND owner_id=$1', [voter.accountId])).rows,
   ).toHaveLength(0);
   const witnesses = await db.admin.query<{ page_id: string }>(
     'SELECT page_id::text FROM rating.erasure_page WHERE route=$1 AND voter_id=$2 AND NOT terminal',

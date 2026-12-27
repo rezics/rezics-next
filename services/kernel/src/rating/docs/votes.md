@@ -15,6 +15,10 @@ A **vote** is one person's current answer to one question about one target. Ther
 (person, question, target). It lives in the voter's partition, so a popular target is never a write hotspot.
 Accounts declared under one controller count once, with the latest vote.
 
+[Personal questions](personal-questions.md) are a reader’s own measurements. Only answers to shared
+questions, including the standard question, participate in populations. The following audience rules
+apply to those shared questions.
+
 A vote has a single audience, `private` or `public`. The vote PUT accepts an optional `audience` and
 `expectedRevision`. Omitting the audience preserves the current counted answer’s audience. A new answer
 defaults to private, including after a clear. A change to either score or audience advances the revision.
@@ -40,6 +44,26 @@ in a Realm, and nothing has to choose which of a person's Realms their vote "bel
 
 A Realm that wants a different question (for example a translation-quality score) defines its own question. Its
 votes are separate because its question is separate, and it is always displayed under its own label.
+
+## Target types
+
+Use the [exact type map](../question-target.ts). The type comes from Semantic’s live terminal row during
+admission, including guarded writes, reapplying a value and changing visibility. No caller supplies the
+type. A non-null score on the wrong grain fails with an invalid target before any vote or counting effect.
+This includes zero. An exact receipt remains a replay of the original decision. A clear still requires
+the ordinary authority, target identity and applicable revision checks.
+
+| Grain | Catalogue evidence | Decision |
+| --- | --- | --- |
+| Work | [Book](../../../../../packages/definitions/catalogue/book.yaml), [games](../../../../../packages/definitions/catalogue/game.yaml), [visual novels](../../../../../packages/definitions/catalogue/visual-novel.yaml), [anime](../../../../../packages/definitions/catalogue/anime.yaml), [music](../../../../../packages/definitions/catalogue/works.yaml) | The book, game, independent add-on, visual novel, TV series, season, movie, album, composition or recording has its own work identity. |
+| Work | [Assets](../../../../../packages/definitions/catalogue/asset.yaml), [parts](../../../../../packages/definitions/catalogue/parts.yaml), [software](../../../../../packages/definitions/catalogue/software.yaml), [recipe](../../../../../packages/definitions/catalogue/recipe.yaml) | A creative asset, document work, video work, application or recipe can be judged independently. A package describes distribution. |
+| Release | [Book editions](../../../../../packages/definitions/catalogue/book.yaml) and [software versions](../../../../../packages/definitions/catalogue/software.yaml) match the [Web release picker](../../../../../apps/web/src/ratings/work-sources-config.ts). | Use the edition (`bf:Instance`) or version. The same distinction covers game releases and editions, anime releases, asset versions, package releases and music releases in the linked definitions. |
+| Episode | [Episode](../../../../../packages/definitions/catalogue/anime.yaml) | Only `schema:Episode`. A chapter, scene or season is a different unit. |
+| Character | [Fictional character](../../../../../packages/definitions/catalogue/character.yaml) | Only `wd:Q95074`. Characterization of a book answers a work question. A score for one named character answers a character question. |
+
+Broad CreativeWork inheritance, labels and URL shape cannot distinguish those grains. Other types are
+unsupported until their catalogue semantics warrant a decision. [Repair](identity-repair.md) checks the
+destination again before placing a count. A terminal clear can still win over an older redirected vote.
 
 ## Observe the current vote
 

@@ -1,0 +1,150 @@
+import type { KernelClient } from '@rezics/client';
+import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { validVoteRevision } from '../../ratings/question-contract';
+import { createOwnVoteClient } from '../../ratings/own-votes/transport';
+import type { SessionEnv } from '../../session/client';
+import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
+
+type Questions = KernelClient['me']['rating-questions'];
+export type PersonalQuestionPage = NonNullable<Awaited<ReturnType<Questions['get']>>['data']>;
+export type PersonalQuestion = PersonalQuestionPage['questions'][number];
+export type QuestionAction =
+  | { kind: 'read'; cursor?: string; questionId?: string }
+  | { kind: 'create'; key: string; label: string; meaning: string }
+  | { kind: 'answer'; key: string; questionId: string; units: number | null; expectedRevision: number | null };
+type Request = ExpectedReader & { targetId: string; action: QuestionAction };
+export type QuestionResult =
+  | { kind: 'page'; page: PersonalQuestionPage }
+  | { kind: 'saved'; questionId: string; current: PersonalQuestion | null }
+  | { kind: 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'rejected' };
+
+function id(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)
+  );
+}
+function text(value: unknown, max: number) {
+  return typeof value === 'string' && value.trim().length > 0 && !value.includes('\0') && [...value].length <= max;
+}
+function units(value: number | null) {
+  return value === null || (Number.isInteger(value) && value >= 0 && value <= 10);
+}
+function validate(input: Request) {
+  const action = input?.action;
+  if (validExpectedReader(input) && id(input.targetId) && action) {
+    if (
+      action.kind === 'read' &&
+      (action.cursor === undefined || text(action.cursor, 4096)) &&
+      (action.questionId === undefined || (action.cursor === undefined && id(action.questionId)))
+    )
+      return input;
+    if (action.kind === 'create' && id(action.key) && text(action.label, 200) && text(action.meaning, 2000))
+      return input;
+    if (
+      action.kind === 'answer' &&
+      id(action.key) &&
+      id(action.questionId) &&
+      units(action.units) &&
+      (action.expectedRevision === null ? action.units !== null : validVoteRevision(action.expectedRevision))
+    )
+      return input;
+  }
+  throw new Error('Invalid personal rating request');
+}
+
+export async function resolvePersonalQuestions(
+  client: KernelClient,
+  authorization: string,
+  { targetId, action }: Request,
+  signal: AbortSignal,
+): Promise<QuestionResult> {
+  const questions = client.me['rating-questions'];
+  const fetch = { signal, cache: 'no-store' as const, redirect: 'manual' as const };
+  let selected: string | undefined;
+  if (action.kind !== 'read') {
+    const options = { headers: { authorization, 'idempotency-key': JSON.stringify(action.key) }, fetch };
+    try {
+      if (action.kind === 'create') {
+        const result = await questions.post({ label: action.label, meaning: action.meaning }, options);
+        if (result.status === 201 && id(result.data?.id)) selected = result.data.id;
+        else return failure(result.status);
+      } else {
+        const result = await questions({ questionId: action.questionId })
+          .answers({ targetId })
+          .put({ units: action.units, expectedRevision: action.expectedRevision }, options);
+        if (result.status === 200 && result.data?.revision === (action.expectedRevision ?? 0) + 1)
+          selected = action.questionId;
+        else return failure(result.status);
+      }
+    } catch {
+      return { kind: 'uncertain' };
+    }
+  }
+  // Acknowledgement belongs to the write. Its exact readback may already show a later edit.
+  const query =
+    action.kind === 'read'
+      ? {
+          targetId,
+          ...(action.cursor && { cursor: action.cursor }),
+          ...(action.questionId && { questionId: action.questionId }),
+        }
+      : { targetId, questionId: selected! };
+  try {
+    const { status, data } = await questions.get({ query, headers: { authorization }, fetch });
+    if (status === 401 || status === 403 || status === 404) return { kind: 'denied' };
+    if (
+      status === 200 &&
+      data &&
+      data.targetId === targetId &&
+      Array.isArray(data.questions) &&
+      data.questions.length <= 20 &&
+      (data.next === null || text(data.next, 4096)) &&
+      new Set(data.questions.map((q) => q.id)).size === data.questions.length &&
+      (!query.questionId ||
+        (data.questions.length === 1 && data.questions[0]?.id === query.questionId && data.next === null)) &&
+      data.questions.every(
+        (q) =>
+          id(q.id) &&
+          text(q.label, 200) &&
+          text(q.meaning, 2000) &&
+          q.grain === 'work' &&
+          q.scale?.min === 0 &&
+          q.scale.max === 10 &&
+          q.scale.displayStep === 1 &&
+          (q.answer === null || (validVoteRevision(q.answer?.revision) && units(q.answer.units))),
+      )
+    ) {
+      return selected
+        ? { kind: 'saved', questionId: selected, current: data.questions[0]! }
+        : { kind: 'page', page: data };
+    }
+  } catch {
+    signal.throwIfAborted();
+  }
+  return selected ? { kind: 'saved', questionId: selected, current: null } : { kind: 'unavailable' };
+}
+
+function failure(status: number): QuestionResult {
+  if (status === 409) return { kind: 'conflict' };
+  if (status === 401 || status === 403 || status === 404) return { kind: 'denied' };
+  if (status === 400 || status === 422) return { kind: 'rejected' };
+  return { kind: 'uncertain' };
+}
+
+export const personalQuestionAction = createServerFn({ method: 'POST' })
+  .validator(validate)
+  .handler(async ({ data }): Promise<QuestionResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { env } = await import('cloudflare:workers');
+    const settings = env as Partial<SessionEnv> & { KERNEL_ORIGIN?: string };
+    const request = getRequest();
+    const authorization = await prepareExpectedReader(request, settings, data);
+    if (!authorization || !settings.KERNEL_ORIGIN) return { kind: 'denied' };
+    return resolvePersonalQuestions(
+      createOwnVoteClient(settings.KERNEL_ORIGIN, authorization),
+      authorization,
+      data,
+      request.signal,
+    );
+  });

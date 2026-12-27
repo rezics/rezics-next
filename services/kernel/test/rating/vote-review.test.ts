@@ -163,10 +163,10 @@ test('supported native guarded effects retain exact retries, current readback an
       },
     });
     // Select an ordinary native creation key; do not rewrite a Subject or its home.
-    async function createLocalSubject() {
+    async function createLocalSubject(type = 'schema:Book') {
       let key = crypto.randomUUID();
       while (partitionOf(subjectTarget(local.routeKey, voter.accountId, key).route) !== 0) key = crypto.randomUUID();
-      const target = await local.createSubject(undefined, key);
+      const target = await local.createSubject({ type, labels: { en: 'Local review fixture' } }, key);
       await bootstrap(local, target);
       return target;
     }
@@ -245,6 +245,12 @@ test('supported native guarded effects retain exact retries, current readback an
     expect(writers.find((outcome) => outcome.status === 'rejected')).toMatchObject({
       reason: { code: 'vote_review_stale', reason: 'own_vote_changed' },
     });
+    // A current guard proves identity and observation, never that an edition is a work.
+    const edition = await createLocalSubject('bf:Instance');
+    const editionReview = await votes.readVoteReview(voter, STANDARD_QUESTION_ID, edition);
+    await expect(
+      votes.putVoteOutcome(voter, input(edition, 0, editionReview.guard), crypto.randomUUID()),
+    ).rejects.toMatchObject({ name: 'VoteInvalidError', field: 'targetId' });
     const changed = await votes.readVoteReview(voter, STANDARD_QUESTION_ID, target);
     await local.database.admin.query('UPDATE rating.question SET revision=revision+1 WHERE id=$1', [
       STANDARD_QUESTION_ID,

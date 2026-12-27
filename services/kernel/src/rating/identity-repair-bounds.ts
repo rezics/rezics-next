@@ -177,7 +177,8 @@ export const IDENTITY_REPAIR_WINNER_LOCK = work(1, 1, 1, sql('vote-counted-targe
 export const IDENTITY_REPAIR_COUNTED_SET = work(1, 1, 1, sql('vote-counted-target-set', 256), 0);
 
 export const IDENTITY_REPAIR_ONE_VOTE = add(
-  IDENTITY_REPAIR_VOTE_LOCK,
+  times(IDENTITY_REPAIR_VOTE_LOCK, 2),
+  work(1, 2, 1, sql('question-target-read', 512), 2),
   IDENTITY_REPAIR_WINNER_LOCK,
   times(IDENTITY_REPAIR_COUNTED_SET, IDENTITY_REPAIR_EFFECTS_PER_VOTE),
 );

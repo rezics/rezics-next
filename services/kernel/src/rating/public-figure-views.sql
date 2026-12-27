@@ -17,4 +17,4 @@ LEFT JOIN LATERAL (
     AND subject_id = requested.subject_id
   LIMIT 1
 ) AS figure ON true
-WHERE q.id = :question_id::uuid;
+WHERE NOT q.personal AND q.id = :question_id::uuid;
