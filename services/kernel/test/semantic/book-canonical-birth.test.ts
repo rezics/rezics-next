@@ -51,6 +51,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_updates VALUES(NEW.subject_id); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_update AFTER UPDATE ON semantic.subject
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_update();
+      CREATE TABLE public.book_birth_markers (subject_id uuid, stamp bigint);
+      CREATE FUNCTION public.observe_book_birth_marker() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN INSERT INTO public.book_birth_markers VALUES(NEW.subject_id,NEW.stamp); RETURN NULL; END $$;
+      CREATE TRIGGER observe_book_birth_marker AFTER INSERT OR UPDATE ON semantic.collection_change
+      FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_marker();
       CREATE TABLE public.book_birth_authority_writes (home_no integer);
       CREATE FUNCTION public.observe_book_birth_authority() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN INSERT INTO public.book_birth_authority_writes VALUES(NEW.home_no); RETURN NULL; END $$;
@@ -509,6 +514,18 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(await accepted(replay, 201)).toEqual(body);
       expect(replayTrace.records.some(({ statement }) => statement === opening)).toBe(false);
       expect(await page()).toEqual(published);
+      // Count all committed marker writes across creation and receipt replay.
+      // The canonical rating reset still needs its own stamp on the same commit.
+      const markers = await admin.query(
+        `SELECT m.stamp=c.stamp AND c.stamp=c.base_stamp AND m.xmin=c.xmin AS both_streams,
+                EXISTS (SELECT FROM rating.collection_reset r
+                        WHERE r.partition_no=c.route/16 AND r.scope='canonical'
+                          AND r.xmin=c.xmin AND r.stamp<>c.stamp) AS separate_rating
+         FROM public.book_birth_markers m JOIN semantic.collection_change c ON c.subject_id=m.subject_id
+         WHERE c.route=$1 AND m.subject_id=$2`,
+        [route, id],
+      );
+      expect(markers.rows).toEqual([{ both_streams: true, separate_rating: true }]);
     }
 
     // A candidate may have acquired an exact Source owner by the end of the Fact write.
