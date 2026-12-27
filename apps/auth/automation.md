@@ -4,6 +4,20 @@
 
 Keep the acting human, operator and automated account distinct. See the [native creation and opening contract](../../services/auth/automation.md) for the authorized identities.
 
+## Reading an operator and a software account
+
+Compare the software account's handle with the operator's handle. Two operators can share a display
+name. Keep the role readable even when a long name and the full handle wrap. Keep each short ID with
+its account. When the page supplies only IDs, use the same role labels and compare the IDs directly.
+[Identity examples](src/stories/account/managed-accounts/identity-labels.stories.tsx)
+
+[GitLab’s member view](https://gitlab.com/gitlab-org/gitlab/-/blob/8884b4787219b2db8bc57e9643020dd4d9e458ff/app/assets/javascripts/members/components/avatars/user_avatar.vue)
+pairs a name with a separate username. Its
+[bot badge](https://gitlab.com/gitlab-org/gitlab/-/blob/14fc5aaba197cb5bd1d67805633370e7bf4b162a/app/assets/javascripts/members/utils.js#L28)
+depends on an explicit bot flag. [GitHub organization names](https://docs.github.com/en/organizations/managing-organization-settings/renaming-an-organization)
+can be reused after a rename. REZICS keeps the handle as a recognition cue alongside the account
+reference. Use the supplied role for the icon and label. Never infer a bot or its operator from a name.
+
 ## Publishing keys
 
 An operator can open **Publishing keys** on the automated account creation receipt or the reviewed
