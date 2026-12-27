@@ -15,6 +15,8 @@ type Point = RealmRankFigureProof & Readonly<{ name: string | null; securityRevi
 type FigureBatch = Readonly<{ basis: string; figures: readonly Point[] }>;
 export type RealmRankFigureScope = Readonly<{
   basis: string;
+  /** Prepared observation only, with independent writer coverage and fresh authorization on every turn. */
+  durableBasis: string;
   read(subjectIds: readonly string[]): Promise<FigureBatch>;
 }>;
 
@@ -210,8 +212,33 @@ export function proveFigureRows(
   });
 }
 
+type FigureSelection = Readonly<{
+  live: SelectionEvidence;
+  publication: string;
+  questionHome: { partition: number; epoch: number };
+  rawPrior: { present: boolean; epoch: number; active: boolean };
+}>;
+
+/** Only preparation under the writer journal may ignore unrelated home position advances. */
+function durableFigureBasis({ live, publication, questionHome, rawPrior }: FigureSelection) {
+  const { partition, epoch } = live.populationHome;
+  return createHash('sha256')
+    .update('rating.realm-rank.prepared.v1\0')
+    .update(
+      JSON.stringify({
+        ...live,
+        questionPublication: publication,
+        questionHome,
+        populationHome: { partition, epoch },
+        rawPrior,
+      }),
+    )
+    .digest('hex');
+}
+
 export function createFigureSource(io: {
   selection(actor: Actor, input: Selection, deadline: number): Promise<SelectionEvidence>;
+  scopeSelection(actor: Actor, input: Selection, deadline: number): Promise<FigureSelection>;
   read(keys: Keys, deadline: number): Promise<readonly FigureRow[]>;
 }): RealmRankFigureSource {
   function standard(input: Selection) {
@@ -234,7 +261,9 @@ export function createFigureSource(io: {
       const selected = standard(input);
       if (!Number.isFinite(deadline)) throw new ProblemError('invalid_request');
       requireAccessDeadline(deadline);
-      const opening = structuredClone(await io.selection(authority, selected, deadline));
+      const cut = structuredClone(await io.scopeSelection(authority, selected, deadline));
+      const opening = cut.live;
+      const durableBasis = durableFigureBasis(cut);
       const basis = createHash('sha256').update(JSON.stringify(opening)).digest('hex');
       let first: string | undefined;
       let paired = false;
@@ -271,14 +300,16 @@ export function createFigureSource(io: {
         return result;
       };
       try {
-        const staged = await work({ basis, read });
+        const staged = await work({ basis, durableBasis, read });
         if (!paired || failed || pending) throw new ProblemError('index_not_ready');
         return staged;
       } finally {
         closed = true;
         if (pending) await pending;
         // A withdrawal here also supersedes any error derived from the private rows.
-        checkSelection(await io.selection(authority, selected, deadline), opening);
+        const closing = await io.scopeSelection(authority, selected, deadline);
+        checkSelection(closing.live, opening);
+        if (durableFigureBasis(closing) !== durableBasis) throw new ProblemError('search_restart_required');
         requireAccessDeadline(deadline);
       }
     },

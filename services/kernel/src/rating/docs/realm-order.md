@@ -90,11 +90,18 @@ ranking rather than reinterpreting those votes or borrowing another scale's prio
 
 For one private finite-set operation use [`withFigureScope`](../realm-rank-figures.ts) with the selected
 Realm, standard question, verified reader and original deadline. Selection runs before the callback can
-enumerate the separately authorized set. The callback receives an opaque common selection `basis` and
-a request-local `read`. Await exactly two sequential reads of the complete set of up to 256 distinct
+enumerate the separately authorized set. The callback receives the live selection `basis`, a separate
+`durableBasis` and a request-local `read`. Await exactly two sequential reads of the complete set of up to 256 distinct
 routed Subject IDs, including two empty reads for an empty set. Stage projection privately between them.
 The [keyed read](../realm-rank-figures.sql) returns proofs in input order. Both per-set digests must agree
 even if caller or query order differs. Search still checks Subject names, security revisions and disclosure.
+
+Only a prepared Collection observation with complete change coverage can compare `durableBasis` across
+requests. It excludes the two home positions while retaining their partitions and epochs, reader and
+Realm binding, exact question publication, prior presence, raw activity and epoch, identity, generation
+and eligibility. Closing selection compares this digest in addition to the full live evidence. Both use
+the same reads. A matching digest cannot prove uninterrupted coverage. Require the separate change
+journal and lineage checks, including changes repaired between turns, and fresh authorization each time.
 
 Only trusted native read code may run inside this callback. Retain no private rows, errors or reader
 outside the operation. Closing selection rechecks authority and evidence after the callback, including
