@@ -8,6 +8,19 @@ const stagedRelease = releaseOutput && releaseOutput === process.env.NATIVE_WEB_
 const fixtureBinding = (value: string) =>
   stagedRelease ? ({ type: 'secret' } as const) : ({ type: 'text', value } as const);
 
+// An absent Zone binding permits the built-in home. A supplied blank is a failed selection.
+const entryBindings = [
+  'PRODUCT_ENTRIES',
+  'BOOKS_ZONE_ID',
+  'CATALOGUE_ZONE_ID',
+  'ZONES_DIRECTORY_ZONE_ID',
+  'REALMS_DIRECTORY_ZONE_ID',
+  'GUEST_SIDEBAR_ZONE_IDS',
+].flatMap((name) => {
+  const value = process.env[name];
+  return value === undefined ? [] : [[name, fixtureBinding(value)] as const];
+});
+
 const nativeSitemapExportToken =
   process.env.REZICS_TEST_RUNTIME === '1' && process.env.WEB_TEST_STATE_INSTANCE_DIR
     ? process.env.NATIVE_WEB_SITEMAP_EXPORT_TOKEN
@@ -38,6 +51,7 @@ export default {
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
+      ...Object.fromEntries(entryBindings),
       NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),
       ...(process.env.NATIVE_SHARED_LINKS_ENABLED === 'true'
         ? { NATIVE_SHARED_LINKS_ENABLED: { type: 'text', value: 'true' } }
