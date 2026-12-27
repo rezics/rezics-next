@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { shelfArtwork } from '../src/kernel/fixtures/library-artwork';
 import sessionRecording from '../src/kernel/recorded/library-progress-session.json';
 import sessionsRecording from '../src/kernel/recorded/library-progress-sessions.json';
 import {
@@ -19,7 +20,12 @@ const stored = (session: (typeof sessionsRecording.progressSessions)[number]) =>
   session.locator,
 ];
 
-test('the recorded owner index exposes only the exact session with a captured detail', async () => {
+const onShelf = (row: (typeof sessionsRecording.progressSessions)[number]) => ({
+  ...row,
+  subject: { ...row.subject, cover: shelfArtwork(row.subjectId) },
+});
+
+test('the illustrated owner index keeps the exact session with a captured detail', async () => {
   const { id, subjectId } = sessionRecording.progressSession;
   const other = sessionsRecording.progressSessions.find((session) => session.subjectId !== subjectId)!;
   const list = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessions')!;
@@ -34,7 +40,7 @@ test('the recorded owner index exposes only the exact session with a captured de
     address.searchParams.set('subjectId', subjectId);
     expect(await read()).toEqual({
       status: 200,
-      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === id),
+      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === id).map(onShelf),
       next: null,
     });
     address.searchParams.set('cursor', 'old-window');
@@ -65,7 +71,7 @@ test('the owner discovery fixture keeps typed and opaque inputs on the discovery
   const read = () => discovery.story!({ request: new Request(address), recordings: {}, match: null });
   const session = (row: typeof kokoro) =>
     expect.objectContaining({
-      ...row,
+      ...onShelf(row!),
       allowedActions: expect.objectContaining({ open: { allowed: true, reason: null } }),
     });
 

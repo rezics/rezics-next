@@ -1,5 +1,6 @@
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
+import { readListSelection } from '../../zones/visit';
 import type { ZonePageTarget } from '../../zones/appearance';
 import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage, readBookCandidateSubject } from '../../zones/candidates/book';
 
@@ -53,7 +54,9 @@ async function answer(request: Request, zoneId: string): Promise<KernelRecording
     });
   }
   const target = targetFrom(body);
-  if (!target) {
+  const input = body && typeof body === 'object' && 'selection' in body ? body.selection : undefined;
+  const selection = readListSelection(input);
+  if (!target || (input !== undefined && !selection)) {
     return recording({
       kind: 'error',
       status: 404,
@@ -61,7 +64,7 @@ async function answer(request: Request, zoneId: string): Promise<KernelRecording
       message: 'The requested page was not found.',
     });
   }
-  const result = readBookCandidatePage(zoneId, target, new URL(request.url).searchParams.get('cursor'));
+  const result = readBookCandidatePage(zoneId, target, new URL(request.url).searchParams.get('cursor'), selection);
   return result.kind === 'decline' ? undefined : recording(result);
 }
 

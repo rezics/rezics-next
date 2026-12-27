@@ -83,9 +83,8 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const context = useMemo(() => ({ chapter, choices, revealed }), [chapter, choices, revealed]);
   const progress = useExploration(preview ? null : atlas.id);
   const { at, branch } = visit;
-  const [fullTimeline, showFullTimeline] = useState(false);
   const openingDate = embedded ? undefined : sharedDate(definition, view);
-  const through = fullTimeline ? undefined : openingDate;
+  const [through, setThrough] = useState(openingDate);
   const index = useMemo(
     () => atlasIndex(definition, { at, branch }, context, through),
     [definition, at, branch, context, through],
@@ -96,27 +95,32 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const source = useAtlasSource(active?.source ?? null);
   const event = index.events.find((item) => item.key === visit.event);
   const destination = useRef<HTMLDivElement>(null);
-  const moving = useRef<'sheet' | 'portal' | 'waiting' | null>(null);
+  const moving = useRef<{ target: 'sheet' | 'portal' | 'event'; event?: string; waiting?: boolean } | null>(null);
   useLayoutEffect(() => {
     const root = destination.current;
     const move = moving.current;
     if (!root || !move) return;
     const document = root.ownerDocument;
     moving.current = null;
-    if (move === 'waiting' && document.activeElement !== root) return;
-    const link = move !== 'sheet' && root.querySelector<HTMLElement>('[data-atlas-portal]');
+    if (move.waiting && document.activeElement !== root) return;
+    const link =
+      move.target === 'event'
+        ? Array.from(root.querySelectorAll<HTMLElement>('[data-place-event]')).find(
+            (item) => item.dataset.placeEvent === move.event,
+          )
+        : move.target === 'portal' && root.querySelector<HTMLElement>('[data-atlas-portal]');
     if (link) {
       link.focus({ preventScroll: true });
       link.scrollIntoView({ block: 'nearest' });
       return;
     }
-    if (move !== 'waiting') {
+    if (!move.waiting) {
       root.focus({ preventScroll: true });
       root.scrollIntoView({ block: 'start' });
     }
-    if (move === 'sheet' || !active || (source.status !== 'loading' && source.status !== 'idle')) return;
+    if (move.target === 'sheet' || !active || (source.status !== 'loading' && source.status !== 'idle')) return;
     // Wait for a fresh source read on Back. Do not take focus after a newer gesture.
-    moving.current = 'waiting';
+    moving.current = { ...move, waiting: true };
     const controller = new AbortController();
     const cancel = () => {
       moving.current = null;
@@ -127,17 +131,24 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   }, [trail, source.status]);
 
   function navigate(next: Visit[]) {
-    const via = trail[next.length]?.enteredVia;
-    moving.current = via && via === next.at(-1)?.selection ? 'portal' : 'sheet';
+    const previous = trail[next.length];
+    const via = previous?.enteredVia;
+    moving.current = previous?.fromPlaceEvent
+      ? { target: 'event', event: previous.fromPlaceEvent }
+      : { target: via && via === next.at(-1)?.selection ? 'portal' : 'sheet' };
     setTrail(next);
   }
   const replace = (next: Visit) => setTrail([...trail.slice(0, -1), next]);
   const reveal = (item: AtlasWindow) => setRevealed(new Set(revealed).add(item));
   const openSheet = (key: string, enteredVia?: string) =>
     navigate(follow(trail, { ...visitSheet(visit, key), enteredVia }));
-  const openEvent = (event: AtlasEvent) => navigate(follow(trail, eventVisit(visit, event)));
+  const openEvent = (event: AtlasEvent, origin?: 'place') => {
+    const next = eventVisit(visit, event);
+    if (origin === 'place') next.fromPlaceEvent = event.key;
+    navigate(follow(trail, next));
+  };
   const awayFromOpening =
-    fullTimeline ||
+    through !== openingDate ||
     trail.length > 1 ||
     revealed.size > 0 ||
     visit.layers !== null ||
@@ -146,10 +157,15 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
     visit.selection !== (view?.marker ?? null);
   function restoreShared() {
     // Reset the map viewport and timeline search even when the reader only adjusted the date in place.
-    moving.current = 'sheet';
+    moving.current = { target: 'sheet' };
     setTrail([{ ...firstVisit(definition, view), step: visit.step + 1 }]);
     setRevealed(new Set());
-    showFullTimeline(false);
+    setThrough(openingDate);
+  }
+  function limitTimeline() {
+    setThrough(at);
+    // A Back or ancestor jump cannot reopen a later drawing behind the new limit.
+    setTrail(trail.filter((item) => item.at <= at));
   }
   function returnToStart() {
     // An unavailable sheet must not take a dated visit past its opening date.
@@ -226,7 +242,8 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                   key={visit.step}
                   {...navigation}
                   definition={definition}
-                  showFull={() => showFullTimeline(true)}
+                  showFull={() => setThrough(undefined)}
+                  limitTimeline={limitTimeline}
                   restoreShared={openingDate !== undefined && awayFromOpening ? restoreShared : undefined}
                   setTime={(at, branch) => replace({ ...visit, at, branch, selection: null, event: undefined })}
                 />
@@ -379,7 +396,6 @@ function Drawing({
         }}
         details={(marker) => {
           const portal = portalFor(marker.key);
-          const events = index.events.filter((item) => item.sheet === sheet.key && item.marker === marker.key);
           return (
             <>
               {portal ? (
@@ -394,14 +410,7 @@ function Drawing({
                   <ArrowRight aria-hidden />
                 </Button>
               ) : null}
-              {events.length ? (
-                <div role="group" aria-label={m.atlas_reader_related()} className="max-h-44 overflow-auto">
-                  <strong className="text-xs text-muted-foreground">{m.atlas_reader_related()}</strong>
-                  {events.map((item) => (
-                    <EventLink key={item.key} event={item} active={event === item} onOpen={openEvent} />
-                  ))}
-                </div>
-              ) : null}
+              <PlaceHistory index={index} visit={visit} target={target(marker.key)} openEvent={openEvent} />
               {progress?.note(target(marker.key))}
             </>
           );
@@ -426,6 +435,40 @@ function Drawing({
         ) : null}
       </div>
     </PreviewImages.Provider>
+  );
+}
+
+function PlaceHistory({
+  index,
+  visit,
+  target,
+  openEvent,
+}: Pick<Navigation, 'index' | 'visit' | 'openEvent'> & { target: string }) {
+  const events = index.byPlace.get(target);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = list.current;
+    const active = box?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (box && active) box.scrollTop = active.offsetTop - (box.clientHeight - active.offsetHeight) / 2;
+  }, [events, visit.event]);
+  if (!events?.length) return null;
+  const acrossSheets = events.some((item) => item.sheet !== visit.sheet);
+  return (
+    <div role="group" aria-label={m.atlas_reader_related()}>
+      <strong className="text-xs text-muted-foreground">{m.atlas_reader_related()}</strong>
+      <div ref={list} className="relative max-h-48 overflow-auto">
+        {events.map((item) => (
+          <EventLink
+            key={item.key}
+            event={item}
+            place
+            sheet={acrossSheets ? index.sheets.get(item.sheet) : undefined}
+            active={visit.event === item.key}
+            onOpen={(entry) => openEvent(entry, 'place')}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -1395,12 +1395,15 @@ function ProgressIndexPageContent({
                 {m.library_progress_discovery_filter_by()}
               </LibraryDisclosureSummary>
               <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
-                <ProgressPicker
-                  value={filterSubject}
-                  label={m.library_progress_discovery_exact_subject()}
-                  {...(authority ? { isCurrent: authority.isCurrent } : {})}
-                  onValueChange={setFilterSubject}
-                />
+                <Field>
+                  <span className="text-sm font-medium">{m.library_progress_discovery_exact_subject()}</span>
+                  <ProgressPicker
+                    value={filterSubject}
+                    label={m.library_progress_discovery_exact_subject()}
+                    {...(authority ? { isCurrent: authority.isCurrent } : {})}
+                    onValueChange={setFilterSubject}
+                  />
+                </Field>
                 {filterSubjectId ? (
                   <Button type="button" className="ui-control" variant="ghost" onClick={() => setFilterSubject([])}>
                     {m.library_progress_address_clear()}

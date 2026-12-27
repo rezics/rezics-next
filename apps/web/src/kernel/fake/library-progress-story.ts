@@ -1,6 +1,7 @@
 import { emptyProgressJournal } from './empty-progress-journal';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
+import { shelfArtwork } from '../fixtures/library-artwork';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
 import changesRecording from '../recorded/library-progress-changes.json';
 import sessionRecording from '../recorded/library-progress-session.json';
@@ -125,6 +126,14 @@ function constructedUnknownIdentityList(): KernelRecording {
   return { status: 200, progressSessions, next: libraryProgressStoryNextCursor };
 }
 
+// The captured Kokoro row has the cover from The Little Prince. Use the shelf's illustrations
+// for the owner examples and preserve the recorded responses for replay.
+const ownerSessions = sessionsRecording.progressSessions.map((session) => {
+  const { subject, subjectId } = session;
+  const cover = subject?.id === subjectId ? shelfArtwork(subjectId) : null;
+  return cover ? { ...session, subject: { ...subject, cover } } : session;
+});
+
 function list(request: Request): KernelRecording | undefined {
   if (mode === 'owner-index') {
     const search = new URL(request.url).searchParams;
@@ -134,7 +143,7 @@ function list(request: Request): KernelRecording | undefined {
     if (search.has('cursor')) return staleCursor();
     return {
       status: 200,
-      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === originalHistorySessionId),
+      progressSessions: ownerSessions.filter((session) => session.id === originalHistorySessionId),
       next: null,
     };
   }
@@ -153,6 +162,7 @@ function list(request: Request): KernelRecording | undefined {
       ...template.subject,
       id: `0192f3a0-6c1e-7b2a-9d4e-${String(index + 101).padStart(12, '0')}`,
       label: `Progress story ${index + 1}`,
+      cover: null,
     },
   }));
   return { status: 200, progressSessions, next: null };
@@ -174,7 +184,7 @@ function ownerDiscovery(request: Request): KernelRecording | undefined {
   const state = search.get('state');
   const cursor = search.get('cursor');
   const subjectId = search.get('subjectId');
-  const [kokoro, genji] = sessionsRecording.progressSessions;
+  const [kokoro, genji] = ownerSessions;
   const supported = ['subjectId', 'state', 'limit', 'cursor'];
   if ([...search.keys()].some((key) => !supported.includes(key) || search.getAll(key).length > 1))
     return { status: 400, code: 'invalid_request' };

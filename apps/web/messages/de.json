@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "Verborgenes Kartenblatt {number}",
   "atlas_reader_hide": "Spoiler im Atlas ausblenden",
   "atlas_reader_inside": "Innenbereich erkunden",
+  "atlas_reader_limit": "Spätere und undatierte Ereignisse ausblenden",
   "atlas_reader_link": "Diese Ansicht öffnen",
   "atlas_reader_missing_marker": "Diese Markierung ist in dieser Ansicht nicht verfügbar.",
   "atlas_reader_next": "Nächstes Ereignis",
