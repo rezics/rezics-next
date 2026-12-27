@@ -498,7 +498,10 @@ export function createCollectionCommands(config: {
     const selection = presentationSelection(draft);
     const rule = draft.membershipKind === 'dynamic' ? parseCollectionRule(draft.rule) : null;
     if (rule?.geo && visibility !== 'private') throw new ProblemError('unsupported_query');
-    const copy = 'copy' in draft && draft.copy !== undefined ? parseCollectionPrivateCopy(draft.copy) : null;
+    const copy =
+      'copy' in draft && draft.copy !== undefined
+        ? parseCollectionPrivateCopy(draft.copy, (note) => requiredText(note, NOTE_LIMIT))
+        : null;
     if (copy && (visibility !== 'private' || rule)) throw new ProblemError('invalid_request');
     const input = {
       title,
@@ -607,7 +610,7 @@ export function createCollectionCommands(config: {
               copied = await config.readPrivateCopySelection(
                 accountActor(actor),
                 copy.sourceCollectionId,
-                copy,
+                { sourceRevision: copy.sourceRevision, memberIds: copy.memberIds },
                 deadline,
               );
               if (copied.previewSha256 !== copy.previewSha256) throw new ProblemError('conflict');
@@ -646,6 +649,8 @@ export function createCollectionCommands(config: {
         const events = [...collectionEvents('updated', id, visibility === 'public')];
         if (prepared.copied) {
           const { source, members } = prepared.copied;
+          // The source read restores native order. Only the original occurrence identifies the student's note.
+          const notes = new Map(copy?.notes?.map(({ memberId, note }) => [memberId, note] as const));
           const keys = localOrderKeys(null, null, members.length);
           if (!keys) throw new Error('Could not assign initial Collection member order');
           await tx.query(
@@ -658,7 +663,7 @@ export function createCollectionCommands(config: {
               tx,
               route,
               id,
-              { id: memberId, target: member.target, note: null, ordinalKey: keys[index]! },
+              { id: memberId, target: member.target, note: notes.get(member.id) ?? null, ordinalKey: keys[index]! },
               context,
             );
             if (!added) throw new Error('Could not insert an initial Collection member');

@@ -973,7 +973,17 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
                 copy: t.Object(
-                  { ...copySelectionBody, sourceCollectionId: t.String({ format: 'uuid' }), previewSha256: copyProof },
+                  {
+                    ...copySelectionBody,
+                    sourceCollectionId: t.String({ format: 'uuid' }),
+                    previewSha256: copyProof,
+                    notes: t.Optional(
+                      t.Array(t.Object({ memberId: t.String({ format: 'uuid' }), note: t.String() }, closed), {
+                        minItems: 1,
+                        maxItems: COLLECTION_COPY_LIMIT,
+                      }),
+                    ),
+                  },
                   closed,
                 ),
               },

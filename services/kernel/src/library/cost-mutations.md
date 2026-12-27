@@ -22,6 +22,14 @@ Start with the command envelope and authorization. Add the operation, order-repa
 - Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 3, plus parent-creation Access checks, own-account authorization and the envelope. The GiST exclusion check on the owner grant is not included in that block bound.
 - Growth check: `test/library/collections.test.ts`: `create cost stays constant as unrelated collections grow`. Whole-command rows and blocks are logarithmic and statements are constant as unrelated Collections grow. The check does not separate the body from the envelope.
 
+For a [private selection](../../../../docs/library/collections.md#select-from-another-public-collection),
+two occurrences of one target already defeat a target-keyed note map. Source preview and confirmation
+each recheck at most ten selected IDs. Creation already inserts one member per selected occurrence
+and one source attribution. Binding original notes by occurrence adds at most ten map entries and
+10,000 Unicode code points to validate, digest and write in those same inserts. It adds no statements,
+source history, per-note requests or work proportional to the full source. The eleventh selection
+is rejected before lookup.
+
 ## Collection metadata history
 
 Curators can page a bounded, owner-only journal for the revisioned metadata fields `title`, `description`, `visibility`,
