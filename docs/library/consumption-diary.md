@@ -176,13 +176,20 @@ It retains no other pages and makes no additional reads until a person chooses a
 #### Transfer a Letterboxd diary row
 
 From an admitted History page, [review one screening](../research/product-visits/screenmove.md)
-in the [Web transfer](../../apps/web/src/library/activity/private-diary/film-transfer/transfer.tsx).
+or [prepare several screenings](../research/product-visits/filmreview.md) in the
+[Web transfer](../../apps/web/src/library/activity/private-diary/film-transfer/transfer.tsx).
 This requires list, read, create and complete on private sessions plus journal read and update.
 An extracted eight-column UTF-8 `diary.csv` stays in the current reader visit. Opening it performs
 no network request. A chosen title search uses ordinary Subject suggestions. Check the indexed
 Movie, any available year and an optional version explicitly. A rewatch flag creates no extra
 sessions. A known conflicting year blocks review. Missing dates remain unknown. Library never
 takes dates from activity times, follows imported URLs or copies tags, scores or reviews.
+
+Filter by source information or decision. Skip, revisit a skip, keep a draft and continue,
+or review a single viewing. The next row follows that filter and wraps around. After a save,
+drafts take priority. Reusing the last selected film requires an explicit choice on another
+row with the same title and known year. Choose the version and date independently on each row.
+Drafts and skips stay here until you clear the file or leave. They never run as a batch.
 
 One confirmation starts a private minute session with no amount or total, checks its initial
 active revision, completes it and optionally sets the finish at journal revision zero. This can
@@ -196,10 +203,26 @@ The short `boxd.it` code is opaque. Suppress repeated codes in the file and deri
 key per account and code so the native receipt can protect a repeated submission while retained.
 A different target with the same key conflicts. No permanent source registry exists. Distinct
 links or manual records can describe one screening, so the viewer checks earlier viewings.
+If repeated codes disagree on title, year, viewing date or rewatch, block the group.
+
+Download [progress](../../apps/web/src/library/activity/private-diary/film-transfer/progress-file.ts)
+before leaving. Keep the CSV and private, unencrypted JSON together. Select the CSV again and
+resume before making new choices. A viewer fingerprint limits accidental account mix-ups.
+A source fingerprint binds choices to the same link, title, release year, log date, viewing date
+and rewatch flag, independent of order. Keep the old file for missing rows. Changed draft
+and skip choices drop out. Match each restored draft again and check its proposed date.
+
+Progress files provide no authority to write. A possible prior write, even on a changed row,
+leaves only inspection available. Check the recorded session against its current work, version,
+completion and private date. A match describes current state only. Inspect changed source rows
+in the original session. If no session ID returned, check History. Retry keys stay in the
+original visit. Loss of reader, credentials or required admission retires the visit.
 
 Work is linear in up to 2 MiB and 5,000 records, with eight displayed rows. Filtering scans the
-bounded local preview. The first row beyond either limit rejects the file. A selected work opens
-one completed Progress discovery page of 20 and its existing profile resolution. Another page
+bounded local preview. The first row beyond either limit rejects the file. Progress accepts
+up to 4 MiB and 5,000 choices. Comparisons fingerprint at most 32 rows concurrently on this
+device. Checking one saved reference reads one addressed session and its journal. A selected
+work opens one completed Progress discovery page of 20 and its existing profile resolution. Another page
 or an earlier journal needs an explicit request. A save costs one start, two addressed Progress
 reads (including their bounded history and unit windows), one completion, at most one journal
 patch with its own readback and a final journal read. Retry resumes at a missing response or
