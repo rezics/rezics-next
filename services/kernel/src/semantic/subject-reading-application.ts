@@ -1703,6 +1703,12 @@ function groupPublicRelationPreviews(
   return selected.size > 1 ? { selected, candidates } : undefined;
 }
 
+type NativeSubjectReadOptions = SubjectReadOptions & {
+  signedGlobalDetail?: true;
+  deferSourceRecords?: true;
+  shareCoverlessReference?: true;
+};
+
 async function readSubjectNative(
   ports: SubjectReadingPorts,
   readSummaries: SubjectSummaryReader,
@@ -1711,7 +1717,7 @@ async function readSubjectNative(
   authorize: (client: PoolClient) => Promise<boolean>,
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
-  summaries: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {},
+  summaries: NativeSubjectReadOptions = {},
 ): Promise<{
   result: SubjectReadResult;
   observedRevisionRelease: { digest: string; release: Release };
@@ -2374,7 +2380,9 @@ async function readSubjectNative(
   const statementCounts = new Map<FactRow['property'], number>();
   const displayed: FactRow[] = [];
   const importedSources: Source[] = [];
-  const publicDetail = summaries.anonymousDetail && context === GLOBAL_SUBJECT_CONTEXT;
+  // Signed pages need the same final proof while retaining their own slot and Access reads.
+  const globalDetail =
+    context === GLOBAL_SUBJECT_CONTEXT && (summaries.anonymousDetail || summaries.signedGlobalDetail);
   const sourceHolders: SourceHolder[] = [];
   const key = (fact: FactRow) => {
     if (fact.kind !== 'statement')
@@ -2403,7 +2411,7 @@ async function readSubjectNative(
       if (entry.source && 'source' in entry.source && typeof entry.source.source === 'string')
         importedSources.push(entry.source);
     }
-    if (publicDetail && original && importedSources.length > firstSource) sourceHolders.push({ row: holder, epoch });
+    if (globalDetail && original && importedSources.length > firstSource) sourceHolders.push({ row: holder, epoch });
   };
   add(supported, rows[0]!, component.epoch);
   for (const member of snapshot.members) {
@@ -2439,13 +2447,13 @@ async function readSubjectNative(
         (subject.statementSelections ??= {})[fact.statement_id] = selection;
     }
   }
-  if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
+  if (routeKey && !(summaries.deferSourceRecords && globalDetail && importedSources.length > 0))
     subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
   if (directDisplay && !importedSources.length)
     rememberPublicPresentation(subject, rows, rootDisplay, referenceDisplay);
   const labelExcluded =
-    publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
+    globalDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
   const descriptionExcluded =
     summary?.description && subject.descriptions[summary.description.language] !== summary.description.value;
   if (summary && (labelExcluded || descriptionExcluded)) {
@@ -2572,7 +2580,7 @@ async function readSubjectNative(
   return {
     ...(coverlessReference && { coverlessReference }),
     observedRevisionRelease: { digest: layerDigest, release },
-    ...(publicDetail && importedSources.length
+    ...(globalDetail && importedSources.length
       ? {
           sourceDisclosure: {
             sources: importedSources,
@@ -2825,9 +2833,11 @@ async function readAdmittedSubjectPage(
     !input.selectedSynopsis &&
     !input.reviewIdentity;
   const deferSourceRecords = plainAnonymousGlobal && !input.seen?.length && !input.observeMissingCheckpoint;
-  const options: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {
+  const signedGlobalDetail = actor.kind === 'account' && input.context === GLOBAL_SUBJECT_CONTEXT;
+  const options: NativeSubjectReadOptions = {
     languages: input.languages,
     ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
+    ...(signedGlobalDetail && { signedGlobalDetail: true }),
     reuseSnapshotEvidence,
     batchPrimary: plainAnonymousGlobal,
     ...(deferSourceRecords && { deferSourceRecords: true, shareCoverlessReference: true }),
@@ -3044,6 +3054,7 @@ async function readAdmittedSubjectPage(
     try {
       const checks: AccessCheck[] = [];
       for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, yieldAdmission));
+      const combineHomes = signedGlobalDetail || (deferSourceRecords && result.subject.type === 'schema:Book');
       const checkCurrentSource = () =>
         withReadTransaction(
           pool,
@@ -3069,7 +3080,7 @@ async function readAdmittedSubjectPage(
               client,
               routeKey,
               sources.map((source, index) => ({ id: String(index), source })),
-              deferSourceRecords && result.subject.type === 'schema:Book' ? 'in-fence-read' : true,
+              combineHomes ? 'in-fence-read' : true,
             );
             if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
           },

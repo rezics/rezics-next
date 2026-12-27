@@ -94,19 +94,27 @@ the same snapshot resolves the compact or expanded facts and applies disclosure.
 - Bound: Rows O(F + 12 × p), where F is at most 512 descriptive facts and p is the number of relation properties on the type (at most 64); each property range reads one extra sentinel row to continue the preview. Blocks are O((F + 13p + related) log N). Semantic statements are O(p + related partitions), plus one visibility probe per candidate id in each Access eligibility phase, grouped by touched partition, and Access decision batches of at most 200 ids. Independent of the number of relations held and of U×t. The display fills add O((i + 1) × (labels + 65)) rows for i ≤ 256 related ids and O(subject, edition and media partitions) statements. Permission remains the existing `subject:read` decision for each disclosed related id.
 - Growth check: `test/semantic/growth-relations.test.ts`: `A subject read examines the same rows whatever the number of relations it holds`; `test/semantic/growth-reads.test.ts`: `Anchored subject read stays within its bound as the subject's history grows`.
 
-Anonymous Global Detail rechecks its admitted imported support and its holders in one final native snapshot after
-assembly. The final cut includes terms whose SourceRecord metadata is absent. If a selected tuple was taken down
-or its holder evidence changed, Detail returns retryable `503 semantic_not_ready` with `Retry-After: 1`. A fresh
-request returns the current `200` with the withdrawn text and attribution removed, including the self-summary
-label when it used that text. For one holder and one Source tuple the guard adds four logical reads: one Access
-preparation point on a released connection, then the holder identity, batched Source-home state and exact fence
-reads in the final transaction. Detail without admitted imported support skips the guard. The mounted regression
-(`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord hydration across a committed takedown and preserves
-byte-identical responses across an unrelated takedown.
+Anonymous and signed Global Detail recheck the imported support of displayed facts and terms in one final
+snapshot after metadata, related reads and any independent Content reads. This includes support without
+SourceRecord metadata. A takedown or changed holder proof at that snapshot gives retryable
+`503 semantic_not_ready` with `Retry-After: 1`. A fresh authorized read omits withdrawn text and attribution,
+including a self-summary label excluded from Detail. A later takedown during response delivery cannot revoke
+an already authorized snapshot. Without admitted imports Detail skips the final check.
+
+Signed Global Detail prepares fresh Access checks for H holders (the terminal and contributing originals), then
+verifies each permission and identity in one additional repeatable-read transaction. For F distinct Source
+tuples including field group, budget H identity queries plus one combined home and fence query for F ≤ 100.
+Above 100, budget H identity queries, one home batch and ceil(F/100) fence queries. Access work and three
+transaction controls are additional. The check reuses the displayed support without rereading slots, documents
+or metadata.
 
 Ordinary anonymous Global Detail hydrates metadata and checks the final holder and Source fence under one
 connection lease. Metadata commits before the final snapshot opens, so a withdrawal committed during hydration
-is visible there. Detail uses the exact layer and digest from its holder snapshot, even for a private
+is visible there. For one holder and one tuple the four logical reads are Access preparation, holder identity,
+home state and exact fence. Ordinary anonymous Books combine the last two in one statement.
+The anonymous regression (`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord
+hydration across a committed takedown and preserves byte-identical responses across an unrelated takedown.
+Detail uses the exact layer and digest from its holder snapshot, even for a private
 Context composition that no write has registered. Reads never publish that digest.
 [Mounted withdrawal case](../../../test/semantic/subject-detail-source-withdrawal.test.ts)
 
