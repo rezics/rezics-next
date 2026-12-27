@@ -32,7 +32,7 @@ import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { pathManagerHref } from '../../../paths/address';
-import { zonePageTitle } from '../../../zones/zone-title';
+import { zoneHeadline, zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
@@ -40,7 +40,8 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
-import { guideTarget, simplePageFields } from './simple-page';
+import { GuideAccess } from './guide-access';
+import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
@@ -326,7 +327,7 @@ export function ZoneConfigurationEditor({
   const targetPage = guideTarget(pages);
   const fields = page && simplePageFields(page.document);
   const localized =
-    fields && !fields.plain && (writingLanguage || fields.next || targetPage === page || fields.heading || fields.body);
+    fields && !fields.plain && (writingLanguage || fields.next || targetPage || fields.heading || fields.body);
   const preferred = draft?.configuration.primaryLanguage ?? UI_LOCALES.find((key) => key === locale);
   const language = localized
     ? (writingLanguage ??
@@ -351,7 +352,7 @@ export function ZoneConfigurationEditor({
   useEffect(() => {
     copyRequest.current++;
     setCopied(null);
-  }, [state.generation, route, locale, saved?.zone.revision, state.preview]);
+  }, [state.generation, route, locale, saved?.zone.revision, state.preview, state.checkingGuide]);
   function current() {
     return session.isCurrent() && session.snapshot().generation === state.generation;
   }
@@ -496,6 +497,7 @@ export function ZoneConfigurationEditor({
     else
       session.edit({ ...draft, mounts: checked ? [...draft.mounts, id] : draft.mounts.filter((item) => item !== id) });
   }
+  const savedTitle = simple && savedPage ? zoneHeadline(savedPage.document, locale)?.text : undefined;
   const guest = savedPage && href ? state.guestChecks.get(savedPage.id) : undefined;
   const unavailable = state.preview?.kind === 'failure' && [401, 403, 404].includes(state.preview.status);
   const canLink = !!href && !unavailable && !state.conflict && state.preview?.kind !== 'changed';
@@ -577,6 +579,12 @@ export function ZoneConfigurationEditor({
     return dirty ? undefined : m.zone_editor_guest_check();
   }
   const audienceHint = linkAudience();
+  const multiGuide =
+    simple &&
+    saved &&
+    saved.zone.visibility !== 'private' &&
+    saved.configuration.pages.length > 1 &&
+    isSimpleSite(saved);
   const returnToEditor = (
     <Button
       variant="link"
@@ -594,6 +602,59 @@ export function ZoneConfigurationEditor({
     >
       {m.rwzonehandoff_return()}
     </Button>
+  );
+  const addPage = draft && (
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field className="min-w-0 flex-1">
+          <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
+          <Input
+            id="zone-new-route"
+            spellCheck={false}
+            autoCapitalize="none"
+            aria-invalid={newRouteTaken || newRouteInvalid}
+            aria-describedby={[newRouteTaken && 'zone-new-route-unique', 'zone-route-help'].filter(Boolean).join(' ')}
+            value={newRoute}
+            onChange={(event) => {
+              if (current()) setNewRoute(event.target.value);
+            }}
+            disabled={editDisabled || pages.length >= MAX_ZONE_PAGES}
+            maxLength={ZONE_ROUTE_MAX_LENGTH}
+          />
+        </Field>
+        <Button
+          className={actionButtonClass}
+          variant="outline"
+          disabled={editDisabled || pages.length >= MAX_ZONE_PAGES || !newRoute || newRouteTaken || newRouteInvalid}
+          onClick={(event) => {
+            if (!canEdit()) return;
+            if (simple) event.currentTarget.closest('details')?.removeAttribute('open');
+            const pages = [
+              ...draft.configuration.pages,
+              {
+                id: crypto.randomUUID(),
+                route: newRoute,
+                document: { root: { props: {} }, content: [] },
+              },
+            ].sort(byRoute);
+            session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
+            setSelected(pages.findIndex((item) => item.route === newRoute));
+            setNewRoute('');
+            requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>('#zone-page-title')?.focus());
+            setComposing(false);
+          }}
+        >
+          {m.zone_editor_add()}
+        </Button>
+      </div>
+      {newRouteTaken && (
+        <FieldDescription id="zone-new-route-unique" className="text-destructive">
+          {m.zone_editor_route_unique()}
+        </FieldDescription>
+      )}
+      <FieldDescription>{m.zone_editor_navigation_note()}</FieldDescription>
+      <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
+    </>
   );
   const lifecycle = saved ? (
     <ZoneLifecycleControls
@@ -984,7 +1045,7 @@ export function ZoneConfigurationEditor({
                   )}
                 </div>
               )}
-              {!simple && page && (
+              {page && (!simple || selected > 0) && (
                 <PagePathFields
                   key={`${state.generation}:${page.id}`}
                   page={page}
@@ -1066,62 +1127,15 @@ export function ZoneConfigurationEditor({
                   </Suspense>
                 </div>
               ) : null}
-              {!simple && (
+              {simple ? (
+                loaded.permissions.configure && (
+                  <NativeDisclosure label={m.zone_editor_add()} className="border-y [&>div]:space-y-3">
+                    {addPage}
+                  </NativeDisclosure>
+                )
+              ) : (
                 <>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <Field className="min-w-0 flex-1">
-                      <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
-                      <Input
-                        id="zone-new-route"
-                        spellCheck={false}
-                        autoCapitalize="none"
-                        aria-invalid={newRouteTaken || newRouteInvalid}
-                        aria-describedby={[newRouteTaken && 'zone-new-route-unique', 'zone-route-help']
-                          .filter(Boolean)
-                          .join(' ')}
-                        value={newRoute}
-                        onChange={(event) => {
-                          if (current()) setNewRoute(event.target.value);
-                        }}
-                        disabled={editDisabled || pages.length >= MAX_ZONE_PAGES}
-                        maxLength={ZONE_ROUTE_MAX_LENGTH}
-                      />
-                    </Field>
-                    <Button
-                      className={actionButtonClass}
-                      variant="outline"
-                      disabled={
-                        editDisabled || pages.length >= MAX_ZONE_PAGES || !newRoute || newRouteTaken || newRouteInvalid
-                      }
-                      onClick={() => {
-                        if (!canEdit()) return;
-                        const pages = [
-                          ...draft.configuration.pages,
-                          {
-                            id: crypto.randomUUID(),
-                            route: newRoute,
-                            document: { root: { props: {} }, content: [] },
-                          },
-                        ].sort(byRoute);
-                        session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
-                        setSelected(pages.findIndex((item) => item.route === newRoute));
-                        setNewRoute('');
-                        requestAnimationFrame(() =>
-                          editor.current?.querySelector<HTMLElement>('#zone-page-title')?.focus(),
-                        );
-                        setComposing(false);
-                      }}
-                    >
-                      {m.zone_editor_add()}
-                    </Button>
-                  </div>
-                  {newRouteTaken && (
-                    <FieldDescription id="zone-new-route-unique" className="text-destructive">
-                      {m.zone_editor_route_unique()}
-                    </FieldDescription>
-                  )}
-                  <FieldDescription>{m.zone_editor_navigation_note()}</FieldDescription>
-                  <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
+                  {addPage}
                   <NativeDisclosure label={m.zone_editor_appearance()} className="border-y [&>div]:space-y-4">
                     {saved && (
                       <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
@@ -1608,9 +1622,36 @@ export function ZoneConfigurationEditor({
               </div>
             ) : (
               <>
+                {multiGuide && !dirty && (
+                  <GuideAccess
+                    saved={saved}
+                    selected={selected}
+                    locale={locale}
+                    checks={state.guestChecks}
+                    checking={state.checkingGuide}
+                    disabled={disabled}
+                    onCheck={() => {
+                      if (!currentDraft()) return;
+                      if (state.checkingGuide) session.stopGuideCheck();
+                      else {
+                        void session.checkGuide();
+                        requestAnimationFrame(() => {
+                          if (currentDraft())
+                            editor.current?.querySelector('#zone-preview-heading')?.scrollIntoView({ block: 'start' });
+                        });
+                      }
+                    }}
+                    onSelect={(index) => {
+                      if (!currentDraft()) return;
+                      setSelected(index);
+                      session.clearPreview();
+                      correct({ id: 'zone-selected-page' });
+                    }}
+                  />
+                )}
                 {canLink ? (
                   <div className="min-w-0 max-w-prose space-y-1">
-                    <h3>
+                    <h3 id="zone-selected-page" tabIndex={-1} className="scroll-my-24">
                       <a
                         className="ui-touch-target inline-flex min-h-11 max-w-full items-center text-lg font-semibold wrap-anywhere underline underline-offset-4"
                         href={href}
@@ -1619,7 +1660,9 @@ export function ZoneConfigurationEditor({
                         title={m.zone_editor_open()}
                         aria-describedby="zone-reader-note zone-reader-new-tab"
                       >
-                        <bdi lang={route ? undefined : name?.lang}>{zonePageTitle(saved.zone, route, locale)}</bdi>
+                        <bdi lang={route ? undefined : name?.lang}>
+                          {zonePageTitle(saved.zone, route, locale, savedTitle)}
+                        </bdi>
                         <ExternalLink aria-hidden className="ms-2 size-4 shrink-0" />
                       </a>
                     </h3>
@@ -1641,7 +1684,12 @@ export function ZoneConfigurationEditor({
                     {dirty && <p className="text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>}
                   </div>
                 ) : (
-                  <p role="status" className="text-sm text-muted-foreground">
+                  <p
+                    id="zone-selected-page"
+                    tabIndex={-1}
+                    role="status"
+                    className="scroll-my-24 text-sm text-muted-foreground"
+                  >
                     {unavailable
                       ? zonePageTitle(saved.zone, route, locale)
                       : !ambiguous && savedPage?.route === route
@@ -1661,7 +1709,7 @@ export function ZoneConfigurationEditor({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     className={actionButtonClass}
-                    variant={state.preview?.kind === 'ready' ? 'outline' : 'default'}
+                    variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
                     disabled={disabled || dirty || !href}
                     onClick={(event) => {
                       if (!current()) return;
@@ -1674,7 +1722,7 @@ export function ZoneConfigurationEditor({
                   >
                     {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
                       ? m.zone_editor_retry()
-                      : simple && savedVisibility !== 'private'
+                      : simple && !multiGuide && savedVisibility !== 'private'
                         ? m.zone_guide_check()
                         : m.zone_editor_preview()}
                   </Button>

@@ -314,6 +314,12 @@ const guidePages = [
     title: 'Your first walk',
     text: 'Meet outside the station at ten.',
   },
+  {
+    route: 'return',
+    id: '9ba29021-f190-4f7f-8e75-1d03ff47234f',
+    title: 'Getting home',
+    text: 'The last bus leaves from the market square at five.',
+  },
 ].map(({ route, id, title, text }) => ({
   route,
   id,
@@ -345,14 +351,22 @@ const guideFixture: RoutedZoneFixture = {
   },
 };
 
+export const GuideReview: Story = {
+  name: 'Check every page of a walking guide',
+  render: () => <RoutedSettings fixture={guideFixture} />,
+};
+
 export const GuestCannotOpen: Story = {
   name: 'A guide a guest could not open',
   render: () => <RoutedSettings fixture={guideFixture} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('combobox', { name: m.zone_editor_page() }));
-    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
-    await userEvent.click(view.getByRole('button', { name: m.zone_guide_check() }));
+    await userEvent.click(await view.findByRole('button', { name: m.zone_guide_check_all() }));
+    const results = within(await view.findByRole('list', { name: m.zone_guide_check() }));
+    await waitFor(() => expect(results.getAllByText(m.zone_guide_opened())).toHaveLength(2));
+    await userEvent.click(results.getByRole('button', { name: /\/guide/ }));
+    expect(view.queryByRole('button', { name: m.zone_guide_copy_public() })).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_preview() }));
     await view.findByText(m.zone_editor_guest_missing(), { exact: false });
   },
 };

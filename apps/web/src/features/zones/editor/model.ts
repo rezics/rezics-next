@@ -12,6 +12,7 @@ import type {
   ZonePageResponse,
   ZonePublishInput,
 } from '../../../zones/appearance';
+import { isSimpleSite } from './simple-page';
 import { pageLinksForSave } from './page-paths';
 import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
@@ -51,8 +52,9 @@ export type LifecycleMutation = {
   csrf: string;
   operation: 'delete' | 'restore';
 };
+type GuestCheck = 'open' | 'missing' | 'unconfirmed';
 export type Preview =
-  | (Result<ZonePageResponse> & { guest?: 'open' | 'missing' | 'unconfirmed' })
+  | (Result<ZonePageResponse> & { guest?: GuestCheck })
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
@@ -101,7 +103,8 @@ export type EditorState = {
   conflict?: Loaded | undefined;
   preview?: Preview | undefined;
   /** Saved page checks belong to this visit and revision, independently of the displayed draft. */
-  guestChecks: ReadonlyMap<string, 'open' | 'missing' | 'unconfirmed'>;
+  guestChecks: ReadonlyMap<string, GuestCheck>;
+  checkingGuide?: { pageId: string } | undefined;
   notice?: 'saved' | 'published' | 'refreshed' | 'restored' | undefined;
   generation: number;
 };
@@ -452,27 +455,17 @@ export class ZoneEditorSession {
       });
     }
   }
-  async preview(route: string) {
-    if (!this.current()) return;
-    const { saved } = this.state;
-    const page = saved?.configuration.pages.find((item) => item.route === route);
-    if (
-      this.state.busy ||
-      this.state.conflict ||
-      this.dirty() ||
-      this.state.preview?.kind === 'changed' ||
-      !saved ||
-      saved.zone.deletedAt ||
-      !page
-    )
+  private previewBasis() {
+    const { saved, busy, conflict, preview } = this.state;
+    if (!this.current() || busy || conflict || this.dirty() || preview?.kind === 'changed' || saved?.zone.deletedAt)
       return;
-    const guestChecks = new Map(this.state.guestChecks);
-    guestChecks.delete(page.id);
-    this.update({ busy: true, preview: undefined, guestChecks, notice: undefined });
+    return saved;
+  }
+  private async readPreview(saved: ZoneConfigurationResponse, route: string): Promise<Preview | undefined> {
+    const checking = this.state.checkingGuide;
     try {
-      if (!this.current()) return;
       const preview = await this.transport.preview(route);
-      if (!this.current() || !this.matchesOwner(preview)) return;
+      if (!this.current() || this.state.checkingGuide !== checking || !this.matchesOwner(preview)) return;
       // A different saved head cannot identify blocks or filters in this editor's basis.
       if (
         preview.kind === 'ready' &&
@@ -481,20 +474,54 @@ export class ZoneEditorSession {
           preview.value.zone.visibility !== saved.zone.visibility ||
           preview.value.template.scope !== 'route' ||
           preview.value.template.key !== route)
-      ) {
-        this.update({ preview: { kind: 'changed' }, busy: false });
+      )
+        return { kind: 'changed' };
+      return preview;
+    } catch {
+      return this.localFailure();
+    }
+  }
+  async preview(route: string) {
+    const saved = this.previewBasis();
+    const page = saved?.configuration.pages.find((item) => item.route === route);
+    if (!saved || !page) return;
+    const guestChecks = new Map(this.state.guestChecks);
+    guestChecks.delete(page.id);
+    this.update({ busy: true, preview: undefined, guestChecks, notice: undefined });
+    if (!this.current()) return;
+    const preview = await this.readPreview(saved, route);
+    if (!preview) return;
+    const results = preview.kind === 'changed' ? new Map<string, GuestCheck>() : new Map(guestChecks);
+    if (preview.kind === 'ready' && preview.guest) results.set(page.id, preview.guest);
+    this.update({ preview, guestChecks: results, busy: false });
+  }
+  stopGuideCheck() {
+    if (this.state.checkingGuide) this.update({ checkingGuide: undefined, busy: false });
+  }
+  async checkGuide() {
+    const saved = this.previewBasis();
+    if (!saved || saved.zone.visibility === 'private' || !isSimpleSite(saved) || saved.configuration.pages.length < 2)
+      return;
+    // Walk primary paths one at a time. Never request a path absent from the saved reader navigation.
+    const routes = new Set(saved.zone.navigation.map(({ route }) => route));
+    let guestChecks = new Map<string, GuestCheck>();
+    for (const page of saved.configuration.pages) {
+      const checkingGuide = { pageId: page.id };
+      this.update({ busy: true, checkingGuide, guestChecks, preview: undefined, notice: undefined });
+      if (!this.current() || this.state.checkingGuide !== checkingGuide) return;
+      const preview = routes.has(page.route) ? await this.readPreview(saved, page.route) : unavailable;
+      // A stopped read may finish during another pass over the same page.
+      if (!this.current() || !preview || this.state.checkingGuide !== checkingGuide) return;
+      if (preview.kind === 'changed') {
+        this.update({ preview, guestChecks: new Map(), checkingGuide: undefined, busy: false });
         return;
       }
-      this.update({
-        preview,
-        guestChecks:
-          preview.kind === 'ready' && preview.guest ? new Map(guestChecks).set(page.id, preview.guest) : guestChecks,
-        busy: false,
-      });
-    } catch {
-      if (!this.current()) return;
-      this.update({ preview: this.localFailure(), busy: false });
+      guestChecks = new Map(guestChecks).set(
+        page.id,
+        preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed',
+      );
     }
+    this.update({ guestChecks, checkingGuide: undefined, busy: false });
   }
   async moreCollections() {
     if (!this.current()) return;
