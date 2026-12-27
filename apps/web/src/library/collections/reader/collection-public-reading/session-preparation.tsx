@@ -3,12 +3,13 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { BookOpen, NotebookPen } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { collectionViewerActionHref } from '../../../../subject/collection-return';
 import { subjectViewHref } from '../../../../subject/subject-href';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
+import { useCollectionDraftNavigation } from '../../editor/collection-draft-navigation';
 import { memberTarget, memberTitle } from '../../collection-resource';
 import { readingDate, type ReadingTarget } from '../../reading-schedule';
 import type { SharedCollectionMember } from './guide-start-query';
@@ -31,6 +32,7 @@ export function SessionPreparation({
   href: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const { collection, member } = page;
   const source = memberTarget(member);
   if (!member.id || !source) return null;
@@ -46,7 +48,7 @@ export function SessionPreparation({
   const { subject } = member;
   const contents =
     subject &&
-    literaryReaderType(subject.type) &&
+    literaryReaderType(subject.type, subject.types) &&
     collectionViewerActionHref(
       subjectViewHref({ id: subject.id, label: session.title }, getLocale(), 'contents'),
       href,
@@ -70,7 +72,9 @@ export function SessionPreparation({
           <NotebookPen aria-hidden className="size-4" />
           {m.collection_session_prepare()}
         </LibraryDisclosureSummary>
-        {open && <Preparation key={JSON.stringify(session)} session={session} />}
+        {(open || dirty) && (
+          <Preparation key={JSON.stringify(session)} session={session} open={open} setDirty={setDirty} />
+        )}
       </details>
     </div>
   );
@@ -105,7 +109,15 @@ export function ForgetSession({ row, forgotten }: { row: SessionNote; forgotten:
   );
 }
 
-function Preparation({ session }: { session: Session }) {
+function Preparation({
+  session,
+  open,
+  setDirty,
+}: {
+  session: Session;
+  open: boolean;
+  setDirty: (dirty: boolean) => void;
+}) {
   const [previous, setPrevious] = useState(() =>
     savedSessions()?.find((row) => sessionKey(row) === sessionKey(session)),
   );
@@ -115,8 +127,24 @@ function Preparation({ session }: { session: Session }) {
   const [result, setResult] = useState<ReturnType<typeof changeSession>>();
   const moved = previous && (changed || previous.day !== session.day || previous.title !== session.title);
   const retargeted = previous && previous.target !== session.target;
+  const dirty = question !== (previous?.question ?? '') || finished !== (!changed && !!previous?.finished);
+  useEffect(() => {
+    setDirty(dirty);
+  }, [dirty, setDirty]);
+  const navigation = useCollectionDraftNavigation({
+    dirty,
+    locked: false,
+    isCurrent: () => true,
+    labels: {
+      title: m.collection_session_leave(),
+      description: m.collection_session_lost(),
+      unsaved: m.collection_session_unsaved(),
+    },
+  });
+  if (!open) return navigation;
   return (
     <div className="space-y-2 py-2 wrap-anywhere">
+      {navigation}
       <p className="text-muted-foreground">{m.collection_session_scope()}</p>
       {moved && (
         <p className="border-s-2 ps-3" role="status">

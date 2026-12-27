@@ -38,7 +38,13 @@ export function changeSession(session: Session, previous: SessionNote | undefine
   if (!rows) return 'storage';
   const key = sessionKey(session);
   const current = rows.find((row) => sessionKey(row) === key);
-  if (JSON.stringify(current) !== JSON.stringify(previous)) return 'changed';
+  // The form and the parsed snapshot may have different property order.
+  if (
+    current
+      ? !previous || (Object.keys(current) as (keyof SessionNote)[]).some((key) => current[key] !== previous[key])
+      : previous
+  )
+    return 'changed';
   const keep = rows.filter((row) => sessionKey(row) !== key);
   if (next) {
     if (sessionKey(next) !== key || (current && current.target !== next.target)) return 'changed';
