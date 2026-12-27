@@ -64,7 +64,7 @@ function CitedSources({
 
 // Keep a long document searchable without mounting a menu for every paragraph.
 // Browsing another range never changes which passage is being cited.
-function SourcePassage({
+export function SourcePassage({
   choices,
   blockId,
   onSelect,

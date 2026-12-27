@@ -459,7 +459,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           </div>
         </div>
       )}
-      {!review && !full && <SourceLookup onAdd={add} busy={busy} />}
+      {!review && !full && <SourceLookup onAdd={add} busy={busy} comparison={sources} />}
       {notice && <p role="alert">{notice}</p>}
       {review && citations.length > 0 && <CitationList rows={citations} selected={selected} onSelect={setSelection} />}
       {writable && !!sources.length && (
