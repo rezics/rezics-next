@@ -368,14 +368,6 @@ function DiscussionRow({
       replyCount={kind === 'review' ? subjectReplyCount(thread) : undefined}
       reply={{ href: threadCommentsHref(repliesHref), public: true, id: repliesId }}
     >
-      {rowActions && kind !== 'review' && (
-        <DiscussionUnread
-          thread={thread}
-          reader={rowActions.reader}
-          origin={rowActions.origin}
-          subjectReturn={replyReturn}
-        />
-      )}
       {rowActions && (
         <DiscussionRowActions
           key={actionScope}
@@ -451,6 +443,14 @@ function DiscussionRow({
             thread={thread}
             subjectReturn={replyReturn}
           />
+          {rowActions && (
+            <DiscussionUnread
+              thread={thread}
+              reader={rowActions.reader}
+              origin={rowActions.origin}
+              subjectReturn={replyReturn}
+            />
+          )}
           <CommunityByline
             author={author}
             peers={authors}
