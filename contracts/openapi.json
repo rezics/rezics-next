@@ -50260,6 +50260,17 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "dayBounds": {
+                    "items": {
+                      "format": "date-time",
+                      "maxLength": 24,
+                      "minLength": 24,
+                      "type": "string"
+                    },
+                    "maxItems": 32,
+                    "minItems": 2,
+                    "type": "array"
+                  },
                   "from": {
                     "format": "date-time",
                     "maxLength": 24,
@@ -50312,6 +50323,16 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "dayCounts": {
+                      "items": {
+                        "maximum": 21,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "maxItems": 31,
+                      "minItems": 1,
+                      "type": "array"
+                    },
                     "examined": {
                       "maximum": 128,
                       "minimum": 0,
@@ -54073,6 +54094,14 @@
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                             "type": "string"
                           },
+                          "savedBy": {
+                            "enum": [
+                              "owner",
+                              "collaborator",
+                              "unavailable"
+                            ],
+                            "type": "string"
+                          },
                           "sha256": {
                             "pattern": "^[0-9a-f]{64}$",
                             "type": "string"
@@ -54085,6 +54114,7 @@
                         },
                         "required": [
                           "revisionId",
+                          "savedBy",
                           "title",
                           "language",
                           "sha256",
@@ -210215,6 +210245,14 @@
                             ],
                             "~elyTyp": 7
                           },
+                          "basis": {
+                            "enum": [
+                              "isbn",
+                              "title",
+                              "duplicate"
+                            ],
+                            "type": "string"
+                          },
                           "candidates": {
                             "items": {
                               "additionalProperties": false,
@@ -210266,6 +210304,16 @@
                             },
                             "maxItems": 8,
                             "type": "array"
+                          },
+                          "duplicateOf": {
+                            "maximum": 4999,
+                            "minimum": 0,
+                            "nullable": true,
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "~elyTyp": 7
                           },
                           "exclusiveShelf": {
                             "maxLength": 1024,
@@ -210332,6 +210380,8 @@
                           "isbn",
                           "isbn13",
                           "exclusiveShelf",
+                          "duplicateOf",
+                          "basis",
                           "match",
                           "candidates",
                           "rowToken"

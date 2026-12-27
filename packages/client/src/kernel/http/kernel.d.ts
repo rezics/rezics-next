@@ -885,12 +885,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             "$search": {
               "post": { // knowledge_memo.search
-                body: { q?: string; tag?: string; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                body: { dayBounds?: string[]; q?: string; tag?: string; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
                 headers: unknown;
                 params: { accountId: string; };
                 query: unknown;
                 response: {
-                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; };
+                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; dayCounts?: number[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -1168,7 +1168,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                       params: { accountId: string; notebookId: string; documentId: string; };
                       query: { limit?: string | number; cursor?: string; };
                       response: {
-                        200: { documentId: string; revisions: { revisionId: string; title: string; language: string | null; sha256: string; licence: string; createdAt: string; }[]; next: string | null; };
+                        200: { documentId: string; revisions: { revisionId: string; savedBy: 'collaborator' | 'owner' | 'unavailable'; title: string; language: string | null; sha256: string; licence: string; createdAt: string; }[]; next: string | null; };
                         400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                         401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                         403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -9601,7 +9601,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: unknown;
             response: {
-              200: { after: number; next: number | null; total: number; rows: { ordinal: number; title: string; author: string | null; isbn: string | null; isbn13: string | null; exclusiveShelf: string | null; match: 'duplicate' | 'exact' | 'incomplete' | 'multiple' | 'unmatched'; candidates: { id: string; label: string; states: { id: string; label: string; }[]; existingState: string | null; }[]; rowToken: string | null; }[]; };
+              200: { after: number; next: number | null; total: number; rows: { ordinal: number; title: string; author: string | null; isbn: string | null; isbn13: string | null; exclusiveShelf: string | null; duplicateOf: number | null; basis: 'duplicate' | 'isbn' | 'title'; match: 'duplicate' | 'exact' | 'incomplete' | 'multiple' | 'unmatched'; candidates: { id: string; label: string; states: { id: string; label: string; }[]; existingState: string | null; }[]; rowToken: string | null; }[]; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
