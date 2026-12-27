@@ -172,3 +172,7 @@
     @apply sr-only;
   }
 }
+
+.comparison[data-result] {
+  @apply min-h-32 grid-cols-1 grid-rows-1;
+}

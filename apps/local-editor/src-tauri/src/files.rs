@@ -91,6 +91,13 @@ impl ActiveManuscript {
         }
     }
 
+    fn conflict(&self) -> FileResult<Option<SaveManuscript>> {
+        if let Some(path) = &self.recovered {
+            return Ok(Some(recovery_conflict(path)));
+        }
+        revision_conflict(&self.path, &self.fingerprint)
+    }
+
     fn keep_displaced(&mut self, path: PathBuf) -> SaveManuscript {
         let conflict = recovery_conflict(&path);
         self.recovered = Some(path);
@@ -171,16 +178,22 @@ impl ManuscriptFiles {
         Ok(OpenedManuscript { file, source })
     }
 
+    pub(crate) fn check(&self, handle: &str) -> FileResult<Option<SaveManuscript>> {
+        let active = self.0.lock().map_err(|_| FileError::Io)?;
+        active
+            .as_ref()
+            .filter(|file| file.handle == handle)
+            .ok_or(FileError::FileUnavailable)?
+            .conflict()
+    }
+
     pub(crate) fn save(&self, handle: &str, source: &str) -> FileResult<SaveManuscript> {
         let mut active = self.0.lock().map_err(|_| FileError::Io)?;
         let manuscript = active
             .as_mut()
             .filter(|file| file.handle == handle)
             .ok_or(FileError::FileUnavailable)?;
-        if let Some(path) = &manuscript.recovered {
-            return Ok(recovery_conflict(path));
-        }
-        if let Some(conflict) = revision_conflict(&manuscript.path, &manuscript.fingerprint)? {
+        if let Some(conflict) = manuscript.conflict()? {
             return Ok(conflict);
         }
 

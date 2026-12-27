@@ -2,9 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PassageNavigation } from './passage-navigation.tsx';
+import { Check } from 'lucide-react';
+import { location, PassageView } from './comparison-text.tsx';
 import { WholeText } from './whole-text.tsx';
+import { reviewedDraft, type Choice, type ReviewedDraft } from './reviewed-draft.ts';
 import type { FileComparison } from './local-session.ts';
-import { comparisonLimit, type ManuscriptChange, type Passage } from './manuscript-changes.ts';
+import { comparisonLimit, type ManuscriptChange } from './manuscript-changes.ts';
 
 type Result = ManuscriptChange[] | 'unavailable' | 'limited' | 'timeout' | 'failed';
 
@@ -55,85 +58,20 @@ function status(result: Result | undefined, label: string) {
   }
 }
 
-function location(part: Passage, length: number) {
-  if (!part.count) return part.from === length ? 'End of file' : `Before line ${part.line}`;
-  return part.count === 1 ? `Line ${part.line}` : `Lines ${part.line}–${part.line + part.count - 1}`;
-}
-
-function visibleSpacing(text: string) {
-  return text.replace(/\r\n|\r|\n|\t| |\uFEFF/g, (match) => {
-    if (match === ' ') return '·';
-    if (match === '\t') return '→';
-    if (match === '\uFEFF') return '[BOM]';
-    return (match === '\r\n' ? '[CRLF]' : match === '\r' ? '[CR]' : '[LF]') + '\n';
-  });
-}
-
-function difference(text: string, other: string) {
-  if (!text) return <em>No text here</em>;
-  if (!text.trim() || text.replace(/\s/g, '') === other.replace(/\s/g, '')) return visibleSpacing(text);
-  if (!other) return text;
-  const a = Array.from(text);
-  const b = Array.from(other);
-  let start = 0;
-  let end = 0;
-  const limit = Math.min(a.length, b.length);
-  while (start < limit && a[start] === b[start]) start++;
-  while (end < limit - start && a.at(-end - 1) === b.at(-end - 1)) end++;
-  return (
-    <>
-      {a.slice(0, start).join('')}
-      <mark>{a.slice(start, a.length - end).join('')}</mark>
-      {a.slice(a.length - end).join('')}
-    </>
-  );
-}
-
-function PassageView({ label, source, part, other }: { label: string; source: string; part: Passage; other: string }) {
-  const pane = useRef<HTMLPreElement>(null);
-  const selection = useRef<HTMLSpanElement>(null);
-  const line = location(part, source.length);
-  useLayoutEffect(() => {
-    const body = pane.current!;
-    const selected = selection.current!;
-    function reveal() {
-      const mark = selected.querySelector('mark');
-      const target = mark && selected.offsetHeight > body.clientHeight ? mark : selected;
-      const above = Math.min(body.clientHeight / 3, (body.clientHeight - target.offsetHeight) / 2);
-      body.scrollTop = target.offsetTop - Math.max(8, above);
-    }
-    reveal();
-    const resize = new ResizeObserver(reveal);
-    resize.observe(body);
-    return () => resize.disconnect();
-  }, [part]);
-
-  return (
-    <section aria-label={label}>
-      <h3>
-        {label} <span>{line}</span>
-      </h3>
-      <pre ref={pane} tabIndex={0} aria-label={label + ', ' + line}>
-        {source.slice(Math.max(part.contextFrom, part.from - 800), part.from)}
-        <span ref={selection} className="changed-passage" data-gap={!part.count}>
-          {difference(source.slice(part.from, part.to), other)}
-        </span>
-        {source.slice(part.to, Math.min(part.contextTo, part.to + 800))}
-      </pre>
-    </section>
-  );
-}
-
 export function ComparisonDialog({
+  name,
   comparison,
   onCancel,
   onSource,
   onSave,
+  onApply,
 }: {
+  name: string;
   comparison: FileComparison;
   onCancel: () => void;
   onSource: (line: number) => void;
   onSave: () => void;
+  onApply: (draft: ReviewedDraft, signal: AbortSignal) => Promise<'applied' | 'invalid' | 'stale'>;
 }) {
   const {
     edits,
@@ -145,9 +83,62 @@ export function ComparisonDialog({
   const result = useChanges(comparison);
   const [position, setPosition] = useState(0);
   const [whole, setWhole] = useState(false);
+  const [choices, setChoices] = useState(() => new Map<number, Choice>());
+  const [draft, setDraft] = useState<ReviewedDraft>();
+  const [issue, setIssue] = useState<'invalid' | 'stale' | 'failed'>();
+  const [checking, setChecking] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const review = useRef<HTMLButtonElement>(null);
   const changes = Array.isArray(result) ? result : [];
   const change = changes[position];
-  const selected = !whole && change;
+  const selected = !draft && !whole && change;
+  const decision = draft?.decisions[position];
+  const interactive = change && !recoveryName;
+  const complete = choices.size === changes.length;
+  const choice = choices.get(position);
+  const blocked = issue === 'invalid' || issue === 'stale';
+  useLayoutEffect(() => {
+    if (issue) cancel.current?.focus();
+    else if (draft) back.current?.focus();
+    else if (choices.size) review.current?.focus();
+  }, [draft, issue]);
+
+  function dismiss() {
+    jumping.current = false;
+    pending.current?.abort();
+    onCancel();
+  }
+
+  async function apply() {
+    if (!draft || pending.current) return;
+    const check = new AbortController();
+    pending.current = check;
+    setIssue(undefined);
+    setChecking(true);
+    jumping.current = true;
+    const result = await onApply(draft, check.signal).catch(() => 'failed' as const);
+    if (check.signal.aborted || result === 'applied') return;
+    jumping.current = false;
+    pending.current = null;
+    setChecking(false);
+    setIssue(result);
+  }
+
+  function option(value: Choice, label: string) {
+    return (
+      <Button
+        className="ui-control-sm min-w-26"
+        size="sm"
+        variant={choice === value ? 'secondary' : 'outline'}
+        aria-pressed={choice === value}
+        onClick={() => setChoices(new Map(choices).set(position, value))}
+      >
+        {choice === value && <Check aria-hidden />}
+        {label}
+      </Button>
+    );
+  }
   const description = !change
     ? ''
     : !change.edits.count
@@ -161,7 +152,16 @@ export function ComparisonDialog({
   }
 
   function navigate(event: KeyboardEvent) {
-    if (!selected || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
+    if (
+      (!selected && !draft) ||
+      blocked ||
+      checking ||
+      event.nativeEvent.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
       return;
     if (event.key === 'ArrowRight') move(1);
     else if (event.key === 'ArrowLeft') move(-1);
@@ -173,103 +173,203 @@ export function ComparisonDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onCancel();
+        if (!open) dismiss();
       }}
     >
       <DialogContent
-        className="flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
+        className="flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 overflow-y-auto p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
         showCloseButton={false}
         initialFocus={cancel}
         finalFocus={() => !jumping.current}
         onKeyDown={navigate}
       >
-        <div className="flex flex-wrap items-center justify-between gap-1">
-          <DialogTitle className="leading-tight font-semibold">Compare file versions</DialogTitle>
-          {change && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ui-control-sm min-[34rem]:order-last"
-              onClick={() => setWhole(!whole)}
-            >
-              {whole ? 'Show changes' : 'Full text'}
-            </Button>
-          )}
-          {selected && (
-            <div className="order-last basis-full min-[34rem]:order-none min-[34rem]:flex-1">
+        {draft && decision ? (
+          <>
+            <DialogTitle className="truncate">
+              Review draft · <bdi title={name}>{name}</bdi>
+            </DialogTitle>
+            <p>
+              {draft.revisions.length
+                ? 'Apply to Source, then save a separate copy. You can undo the edit. The file on disk stays untouched.'
+                : 'Your choices keep the draft as it is. Return to Source to save a separate copy.'}
+            </p>
+            {!blocked && (
               <PassageNavigation
-                previous="Previous change"
-                next="Next change"
+                previous="Previous choice"
+                next="Next choice"
                 arrowKeys
-                onPrevious={position ? () => move(-1) : undefined}
-                onNext={position + 1 < changes.length ? () => move(1) : undefined}
+                onPrevious={position && !checking ? () => move(-1) : undefined}
+                onNext={position + 1 < changes.length && !checking ? () => move(1) : undefined}
               >
-                <strong className="text-sm text-foreground">{description}</strong> · {position + 1} of {changes.length}
-                <span className="sr-only">
-                  . Your edits, {location(selected.edits, edits.length)}. {label},{' '}
-                  {location(selected.external, external!.length)}.
-                </span>
+                <strong className="text-sm text-foreground">
+                  {{ mine: 'Your edits', disk: 'File on disk', both: 'Both · your edits first' }[decision.choice]}
+                </strong>{' '}
+                · {position + 1} of {changes.length}
               </PassageNavigation>
-            </div>
-          )}
-        </div>
-        {recoveryName && (
-          <p className="min-h-12 overflow-auto text-muted-foreground">
-            Recovery copy beside your manuscript at <code>{recoveryName}</code>. The selected file may already contain
-            the submitted text.
-          </p>
-        )}
-        {!selected && (
-          <p className={whole ? 'sr-only' : 'text-muted-foreground'} role="status">
-            {status(result, label)}
-          </p>
-        )}
-        {result !== undefined && (
-          <div className="comparison">
-            {selected && external !== null ? (
-              <>
-                <PassageView
-                  label="Your edits"
-                  source={edits}
-                  part={selected.edits}
-                  other={external.slice(selected.external.from, selected.external.to)}
-                />
-                <PassageView
-                  label={label}
-                  source={external}
-                  part={selected.external}
-                  other={edits.slice(selected.edits.from, selected.edits.to)}
-                />
-              </>
-            ) : (
-              <>
-                <WholeText label="Your edits" source={edits} />
-                <WholeText label={label} source={external} />
-              </>
             )}
-          </div>
+            <div className="comparison" data-result>
+              <WholeText key={position} label="Draft after applying" source={draft.text} selection={decision} />
+            </div>
+            {issue && (
+              <p role="alert" className="text-destructive">
+                {issue === 'stale'
+                  ? 'The file or draft changed again. Nothing applied. Close to check the latest version.'
+                  : issue === 'invalid'
+                    ? 'Couldn’t apply this result exactly. Your draft is still open. Save a copy to combine the changes manually.'
+                    : 'Couldn’t check the file. Your draft is unchanged. Check file access and try again.'}
+              </p>
+            )}
+            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
+              {!blocked && (
+                <Button
+                  ref={back}
+                  className="ui-control-sm me-auto"
+                  variant="ghost"
+                  size="sm"
+                  disabled={checking}
+                  onClick={() => {
+                    setDraft(undefined);
+                    setIssue(undefined);
+                  }}
+                >
+                  Back to changes
+                </Button>
+              )}
+              <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
+                {blocked ? 'Close' : 'Cancel'}
+              </Button>
+              {!blocked && (
+                <Button className="ui-control-sm" size="sm" disabled={checking} onClick={apply}>
+                  {checking ? 'Checking…' : draft.revisions.length ? 'Apply to Draft' : 'Keep draft'}
+                </Button>
+              )}
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <DialogTitle className="leading-tight font-semibold">Compare file versions</DialogTitle>
+              {change && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="ui-control-sm min-[34rem]:order-last"
+                  onClick={() => setWhole(!whole)}
+                >
+                  {whole ? 'Show changes' : 'Full text'}
+                </Button>
+              )}
+              {selected && (
+                <div className="order-last basis-full min-[34rem]:order-none min-[34rem]:flex-1">
+                  <PassageNavigation
+                    previous="Previous change"
+                    next="Next change"
+                    arrowKeys
+                    onPrevious={position ? () => move(-1) : undefined}
+                    onNext={position + 1 < changes.length ? () => move(1) : undefined}
+                  >
+                    <strong className="text-sm text-foreground">{description}</strong> · {position + 1} of{' '}
+                    {changes.length}
+                    <span className="sr-only">
+                      . Your edits, {location(selected.edits, edits.length)}. {label},{' '}
+                      {location(selected.external, external!.length)}.
+                    </span>
+                  </PassageNavigation>
+                </div>
+              )}
+            </div>
+            {recoveryName && (
+              <p className="min-h-12 overflow-auto text-muted-foreground">
+                Recovery copy beside your manuscript at <code>{recoveryName}</code>. The selected file may already
+                contain the submitted text.
+              </p>
+            )}
+            {!selected && (
+              <p className={whole ? 'sr-only' : 'text-muted-foreground'} role="status">
+                {status(result, label)}
+              </p>
+            )}
+            {result !== undefined && (
+              <div className="comparison">
+                {selected && external !== null ? (
+                  <>
+                    <PassageView
+                      label="Your edits"
+                      source={edits}
+                      action={interactive && option('mine', 'Keep mine')}
+                      part={selected.edits}
+                      other={external.slice(selected.external.from, selected.external.to)}
+                    />
+                    <PassageView
+                      label={label}
+                      source={external}
+                      action={interactive && option('disk', 'Use disk')}
+                      part={selected.external}
+                      other={edits.slice(selected.edits.from, selected.edits.to)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <WholeText label="Your edits" source={edits} />
+                    <WholeText label={label} source={external} />
+                  </>
+                )}
+              </div>
+            )}
+            {selected && interactive && (
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <p role="status" className="text-xs text-muted-foreground">
+                  {choices.size} of {changes.length} chosen
+                  {choice === 'both' ? ' · Your edits first' : !choice && ' · Choose a version'}
+                </p>
+                {selected.edits.count > 0 && selected.external.count > 0 && option('both', 'Keep both')}
+              </div>
+            )}
+            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
+              {selected && (
+                <Button
+                  className="ui-control-sm me-auto"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    jumping.current = true;
+                    onSource(selected.edits.line);
+                  }}
+                >
+                  Go to Source
+                </Button>
+              )}
+              <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
+                Cancel
+              </Button>
+              {result !== undefined &&
+                (interactive ? (
+                  selected && (
+                    <Button
+                      ref={review}
+                      className="ui-control-sm"
+                      size="sm"
+                      disabled={!complete && !choice}
+                      focusableWhenDisabled
+                      onClick={() => {
+                        if (complete) setDraft(reviewedDraft(edits, external!, changes, choices));
+                        else {
+                          const next = changes.findIndex((_, index) => index > position && !choices.has(index));
+                          setPosition(next < 0 ? changes.findIndex((_, index) => !choices.has(index)) : next);
+                        }
+                      }}
+                    >
+                      {complete ? 'Review draft' : 'Next choice'}
+                    </Button>
+                  )
+                ) : (
+                  <Button className="ui-control-sm" size="sm" onClick={onSave}>
+                    Save a Copy…
+                  </Button>
+                ))}
+            </DialogFooter>
+          </>
         )}
-        <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
-          {selected && (
-            <Button
-              className="ui-control-sm me-auto"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                jumping.current = true;
-                onSource(selected.edits.line);
-              }}
-            >
-              Go to Source
-            </Button>
-          )}
-          <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button className="ui-control-sm" size="sm" onClick={onSave}>
-            Save a Copy…
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
