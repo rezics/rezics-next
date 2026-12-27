@@ -231,6 +231,10 @@ test('independent publication creation, local corrections, immutable recovery an
     await associations(1);
     const profile = publicationProfiles(first.fixture.release, first.fixture.work.subject.type, 'en')[0]!;
     expect(scope().getByRole('heading', { name: first.fixture.work.subject.labels.en, level: 2 })).toBeDefined();
+    expect(article().querySelector('[data-slot="correction-subject"]')?.textContent).toContain(
+      'Antoine de Saint-Exupéry',
+    );
+    expect(workSection().textContent).toContain('Antoine de Saint-Exupéry');
     expect(scope().getByRole('heading', { name: profile.label, level: 2 }).closest('legend')).not.toBeNull();
     const description = article().querySelector('[id$="-profile-description"]')!;
     expect(description.getAttribute('lang')).toBe(profile.descriptionLang);
@@ -744,6 +748,11 @@ test('independent publication creation, local corrections, immutable recovery an
     await review();
     const wholeReview = await scope().findByRole('heading', { name: m.publication_review() });
     expect(document.activeElement).toBe(wholeReview);
+    const parent = scope()
+      .getByRole('heading', { name: new RegExp(m.publication_work_link()) })
+      .closest('section');
+    expect(parent?.textContent).toContain('Antoine de Saint-Exupéry');
+    expect(parent?.querySelector('a')?.getAttribute('href')).toContain(journey.fixture.work.subject.id);
     expect(article().textContent).toContain('別版');
     expect(article().textContent).toContain('https://publisher.example/work');
     expect(article().textContent).toContain('https://publisher.example/isbn');
@@ -898,9 +907,15 @@ test('independent publication creation, local corrections, immutable recovery an
 
     const fallback = tracked();
     fallback.fixture.work.subject.labels = {};
+    fallback.fixture.work.subject.descriptions = {};
+    fallback.fixture.work.related = {};
     await mount(fallback);
     await scope().findByRole('textbox', { name: m.catalogue_create_label() });
     expect(scope().getByRole('heading', { name: m.subject_value_unlabelled(), level: 2 })).toBeDefined();
+    expect(article().textContent).not.toContain('Antoine de Saint-Exupéry');
+    expect(scope().getByRole('link', { name: m.library_entry_reading_open_work() }).getAttribute('href')).toContain(
+      fallback.fixture.work.subject.id,
+    );
     expect(scope().getByRole('link', { name: m.subject_value_unlabelled() }).getAttribute('href')).toBe(
       subjectHref({ id: fallback.fixture.work.subject.id, label: '' }, 'en').href,
     );

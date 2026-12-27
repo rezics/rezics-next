@@ -132,6 +132,7 @@ function composeNotice(
           state: 'available' as const,
           threadId: item.threadId,
           postId: item.postId,
+          ...(item.kind === 'reply' && { place: { kind: 'global' as const } }),
           ...(publishedByDelegate ? { publishedByDelegate } : {}),
           boardId: board ? storyBoard : null,
           threadTitle: threadTitle ?? (item.threadId === storyThread ? 'Reading together' : 'Current discussion'),
@@ -194,6 +195,24 @@ const largeInboxRows = Array.from(
   { length: largeInboxNoticeCount - 2 },
   (_, index): Parameters<typeof composeNotice>[0] => {
     const [topic, kind] = activities[index % activities.length]!;
+    // Page two of Unread replies includes the recorded pair and another same-title discussion.
+    if (index === 120 || index === 121 || index === 122) {
+      const otherReply = recordedPosts.posts.find(
+        (post) => post.id !== recordedThread.thread.firstPost.id && post.id !== recordedReply.id,
+      )!;
+      return {
+        ...replyTarget,
+        ...(index === 121 ? { postId: otherReply.id, actorId: otherReply.authorId } : {}),
+        ...(index === 122 ? { threadId: storyId(31_000), postId: storyId(41_000) } : {}),
+        id: storyId(20_000 + index),
+        kind: 'reply',
+        summary: summaries.reply,
+        createdAt: new Date(Date.UTC(2026, 10, 26, 18, 0, 0, 900) - (index - 120) * 300).toISOString(),
+        decisionId: null,
+        reportId: null,
+        unread: true,
+      };
+    }
     return {
       id: storyId(20_000 + index),
       kind,

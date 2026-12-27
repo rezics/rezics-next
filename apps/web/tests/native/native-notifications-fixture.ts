@@ -6,10 +6,13 @@ import {
   decodeUnreadCount,
   resolveInboxItems,
   type InboxSelection,
+  type InboxKindFilter,
   type ResolvedInboxPage,
   type UnreadCountReady,
 } from '../../src/inbox/inbox-decode';
-import { startAuthStack, type AuthJourney, type NativeAuthStack } from './auth-stack.ts';
+import { currentNativeLifecycle } from './lifecycle.ts';
+import { startNativeAuthIssuerProxy } from './native-auth-security-fixture.ts';
+import { prepareNativeAuthMessages, startAuthStack, type AuthJourney, type NativeAuthStack } from './auth-stack.ts';
 import { trustAccount } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -24,7 +27,7 @@ const idempotency = () => JSON.stringify(crypto.randomUUID());
 export type NotificationPersona = 'alice' | 'bob' | 'editor' | 'governor';
 type NoticeRealm = { id: string; route: number };
 export type NativeNoticeThread = { id: string; route: number; firstPostId: string };
-export type NativeInboxQuery = { limit?: number; cursor?: string; selection?: InboxSelection };
+export type NativeInboxQuery = { limit?: number; cursor?: string; selection?: InboxSelection; kind?: InboxKindFilter };
 
 export type NativeNotificationFixture = {
   stack: NativeWebStack;
@@ -107,6 +110,7 @@ function inboxPath(accountId: string, query: NativeInboxQuery = {}) {
   const params = new URLSearchParams();
   params.set('limit', String(query.limit ?? 20));
   if (query.selection) params.set('selection', query.selection);
+  if (query.kind) params.set('kind', query.kind);
   if (query.cursor) params.set('cursor', query.cursor);
   return `/v1/accounts/${accountId}/notifications?${params.toString()}`;
 }
@@ -149,13 +153,22 @@ async function readCount(
   }
 }
 
-export async function startNativeNotificationFixture(
-  options?: { bundledClient: true; mixedDiscovery: true },
-): Promise<NativeNotificationFixture> {
-  const stack = await startNativeWebStack(options);
+export async function startNativeNotificationFixture(options?: {
+  bundledClient: true;
+  mixedDiscovery: true;
+}): Promise<NativeNotificationFixture> {
+  const lifecycle = currentNativeLifecycle();
+  if (!lifecycle) throw new Error('Inbox sign-in needs a native test lifecycle');
+  await prepareNativeAuthMessages();
+  // Website callbacks require HTTPS even on loopback. The issuer and certificate belong to this fixture.
+  lifecycle.assertOpen('start the Inbox sign-in issuer');
+  const issuer = await startNativeAuthIssuerProxy();
+  lifecycle.register({ label: 'Auth issuer proxy', close: () => issuer.stop(), force: () => issuer.stop() });
+  const stack = await startNativeWebStack({ ...options, issuerOrigin: issuer.origin, webTls: issuer.webTls });
+  issuer.setUpstream(stack.authIssuer);
   let auth: NativeAuthStack | undefined;
   try {
-    auth = await startAuthStack(stack);
+    auth = await startAuthStack(stack, { preparedMessages: true });
     const [alice, bob] = await Promise.all([auth.signIn('alice'), auth.signIn('bob')]);
     const [aliceIdentity, bobIdentity] = await Promise.all([stack.authPersona('alice'), stack.authPersona('bob')]);
 

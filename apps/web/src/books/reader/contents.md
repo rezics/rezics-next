@@ -144,7 +144,11 @@ example. Open Chapter 1 directly as a guest. Chapter 2 has the same title as a h
 In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
 switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
 Open **Harbour lanterns** directly or from Editions. Compare the two Post revisions cited at positions
-4 and 6. The opening excerpt is unlinked.
+4 and 6. For the unlinked opening, use **Copy the opening excerpt link** → **More actions** → **Copy link**.
+In **Propose the excerpt for No. 1**, open **Edit chapter** → **Link a reading**, paste the link and
+confirm the first entry of the expanded edition. The receipt identifies the submitted reading, entry and
+revision. Open its pending proposal and choose **Back to chapter record**. The same reader returns to the
+submitted placement within this visit. No. 1 stays unlinked during review and No. 6 keeps its cited Post.
 Only the expanded afterword cites a manuscript, even though another Chapter has the same title.
 
 ## Finding chapters
@@ -285,6 +289,13 @@ a disclosed entry or another page, and the current release still identifies the 
 first page is unavailable, readers can still reach the next one. Contents requests fresh cursors for the
 actual reader. If the contents request fails, **Retry loading contents** repeats the public read
 without replacing the introduction. An opening with no public release needs no contents link.
+
+On a [shared original](../../stories/book/reader/shared-original.stories.tsx) with no Subject references,
+a guest can go straight to the named chapter beside **Contents**. Use the same public root read and
+chapter address as Contents. Offer the shortcut only for an available manuscript chapter at position
+zero of a non-interactive release. Never skip a slot or select a chapter from the estimate. The
+chapter route checks access again before reading the body. If the shared opening is missing, offer
+retry without guessing why or substituting a same-name catalogue entry.
 
 When a reader opens the introduction from a chapter, the active visit retains a return to that exact
 chapter. The contents link preserves the reader's language and catalogue return. Shared opening links,

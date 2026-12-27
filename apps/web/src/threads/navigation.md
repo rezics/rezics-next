@@ -51,6 +51,12 @@ destination and never inherits a Thread action. A report requires the source's r
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.
 
+Opening an [Inbox reply](../inbox/README.md#scanning-and-filtering-notices) requires the exact admitted
+post in the current thread. The URL carries its post locator and fragment. The originating Inbox
+history entry supplies only a return control on that post. If the post is unavailable, keep the way
+back and suppress unrelated replies. While the exact post owns focus, compensate for initial layout
+movement above it. Stop at reader input, navigation, a different focus or loss of admission.
+
 Build the byline from this window’s public authors. Never carry identity details over from a private notice.
 Keep the portrait, name and visible handle together in one profile link when a valid handle is available.
 Let long names wrap. Show the handle when it is the only label or distinguishes namesakes.

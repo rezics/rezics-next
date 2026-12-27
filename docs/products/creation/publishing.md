@@ -39,13 +39,27 @@ Under **Published snapshot**, choose **Read** followed by the chapter title. The
 that chapter in the [Reader](../applications/reader.md), even if it is beyond the first
 page of the outline. Share that address with a reader to check the text. **View published
 Book** opens the release. To share just the introduction, choose **Share opening** →
-**Copy link**. Title searches in Books only find catalogue entries.
+**Copy link**. Readers with the link can open the introduction even without a catalogue entry.
 
 If the result is unknown, stay on the page and choose **Retry the same operation**.
 If publication is confirmed but the link is missing, choose **Retry this outline page**.
 Check the current release in **Publication history** before making another change.
 If a draft or release changed before confirmation, choose **Refresh draft and public
 snapshots**, select the chapter again and review the saved version.
+
+## Help readers find an opening by title
+
+For an original with no references in the published opening, choose **Share opening** →
+**Full title lookup settings**. Check the published title and Book ID, then choose
+**Allow full title lookup**. This is off by default. Choose **Stop listing this opening**
+to remove it. Publishing the opening again requires a fresh choice.
+
+In Books, search for the complete title and choose **Find originals by full title** even
+if you see a catalogue work with that name. Keep the same capitalization and punctuation.
+Compare Book IDs and choose **Read opening**. Chapter availability depends on the current release.
+
+To check an existing catalogue record, choose **Check this title in Books** in the share dialog.
+Review the work and edition before adding a reference in **Book opening** → **Licence and optional references**.
 
 ## Publish the first chapters or replace the table of contents
 
