@@ -13,6 +13,7 @@ import { ratingCapabilities } from './adapters/ambient.ts';
 import { ratingVoteSemantic } from './adapters/vote-semantic.ts';
 import type { RatingCapabilityOptions } from './contract/capabilities.ts';
 import { createLibraryCommandRunner, LibraryNotFoundError, withReadTransaction } from './dependencies.ts';
+import { personalDefinition } from './personal-inventory.ts';
 import { currentAccount, ownerOf } from './own-votes-page.ts';
 import { VOTE_SCOPE, VoteInvalidError, VoteReviewStaleError } from './own-votes-review.ts';
 import { boundedText, QuestionDefinitionInvalidError } from './question-authoring.ts';
@@ -147,13 +148,8 @@ export function personalQuestions(deps: Dependencies) {
           if (questionId !== undefined && (!rows.length || (targetChanged && rows[0]!.revision === null)))
             throw new ProblemError('not_found');
           const questions = rows.slice(0, 20).map((row) => ({
-            id: row.id,
-            label: row.label,
-            meaning: row.meaning!,
-            lifecycle: { state: row.state as QuestionLifecycleState, revision: row.lifecycleRevision! },
-            grain: 'work' as const,
+            ...personalDefinition(row),
             targetChanged,
-            scale: { min: 0, max: 10, displayStep: 1 } as const,
             answer: row.revision === null ? null : { units: row.units, revision: row.revision },
           }));
           return {

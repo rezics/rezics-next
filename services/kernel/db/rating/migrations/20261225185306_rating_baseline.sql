@@ -1006,10 +1006,14 @@ CREATE INDEX public_figure_prior_pending_idx ON rating.public_figure (partition_
 CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure (partition_no, question_id, population_id, question_identity, published_prior_generation, prior_epoch) WHERE ((pending_position IS NOT NULL) AND (score IS NOT NULL));
 
 CREATE INDEX question_personal_directory_idx ON rating.question (owner_id, personal_state, id) WHERE personal;
+CREATE INDEX question_personal_name_idx ON rating.question
+    (owner_id, personal_state, (left(lower(normalize(label, NFKC)), 64) COLLATE "C"), id) WHERE personal;
 CREATE INDEX question_personal_erasure_idx ON rating.question (owner_id, id) WHERE personal;
 CREATE INDEX question_global_directory_idx ON rating.question (id) WHERE realm_id IS NULL AND NOT personal;
 CREATE INDEX vote_question_idx ON rating.vote (question_id, personal);
 CREATE INDEX vote_population_page_idx ON rating.vote (route, voter_id, question_id, target_id) WHERE NOT personal;
+CREATE INDEX vote_personal_scores_idx ON rating.vote
+    (route, voter_id, question_id, units DESC, target_id DESC) WHERE personal AND units IS NOT NULL;
 CREATE INDEX vote_personal_page_idx ON rating.vote (route, voter_id, question_id, target_id) WHERE personal;
 
 CREATE INDEX question_realm_directory_idx ON rating.question (realm_id, id);

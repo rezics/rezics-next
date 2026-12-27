@@ -28,7 +28,7 @@ import { withConnection } from '../database/pool.ts';
 
 import { ProblemError } from '../http/problem-error.ts';
 
-import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 
 import { routeOf } from '../route/route.ts';
 
@@ -73,8 +73,13 @@ import {
   ClassificationBallotOwnPageSchema,
 } from './classification-ballot-own-page-schemas.ts';
 import { readAggregateFigure, readRatingPopulationPage } from './aggregate-read.ts';
+import { personalInventory } from './personal-inventory.ts';
 import { personalQuestions } from './personal-questions.ts';
 import {
+  PersonalDirectoryInput,
+  PersonalDirectoryPage,
+  PersonalAnswersInput,
+  PersonalAnswersPage,
   PersonalQuestionTransition,
   PersonalQuestionInput,
   PersonalQuestionCreated,
@@ -297,6 +302,24 @@ function voteView(vote: Vote) {
 /** HTTP registrations are data; composition inspects these before mounting handlers. */
 export function ratingRouteDeclarations() {
   return {
+    personalDirectory: {
+      method: 'POST' as const,
+      path: customMethod('/v1/me/rating-questions', 'directory'),
+      options: {
+        body: PersonalDirectoryInput,
+        response: { 200: PersonalDirectoryPage, ...aggregateFailures() },
+        detail: { ...detail('rating.personal_directory'), 'x-read-only': true, 'x-private-response': true },
+      },
+    },
+    personalAnswers: {
+      method: 'POST' as const,
+      path: customMethod('/v1/me/rating-questions', 'answers'),
+      options: {
+        body: PersonalAnswersInput,
+        response: { 200: PersonalAnswersPage, ...aggregateFailures() },
+        detail: { ...detail('rating.personal_answers'), 'x-read-only': true, 'x-private-response': true },
+      },
+    },
     personalQuestions: {
       method: 'GET' as const,
       path: '/v1/me/rating-questions' as const,
@@ -691,6 +714,28 @@ export function ratingRoutes(
   const classificationBallots = () => createClassificationBallotCommands(config());
   return sourceClassificationRoutes(app, dependencies, sourceDeclarations)
     .model('PublicFigure', PublicFigureSchema)
+    .post(
+      declarations.personalDirectory.path,
+      declarations.personalDirectory.options,
+      async ({ actor, body, admission, job, set }) => {
+        requirePersonalScope(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => personalInventory(config()).directory(actor, body, job.deadline)),
+        );
+      },
+    )
+    .post(
+      declarations.personalAnswers.path,
+      declarations.personalAnswers.options,
+      async ({ actor, body, admission, job, set }) => {
+        requirePersonalScope(actor, body.questionId);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => personalInventory(config()).answers(actor, body, job.deadline)),
+        );
+      },
+    )
     .get(
       declarations.personalQuestions.path,
       declarations.personalQuestions.options,
