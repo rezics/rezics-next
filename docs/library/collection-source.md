@@ -110,6 +110,20 @@ association has its separate maintenance debit. Duplicates advance the raw curso
 share a forward row within this registration. Two aliases of one terminal still require independent tickets.
 The other drivers, final receipt, hold and ready checks retain their own steps.
 
+After the native hold, a funded curated registration [selects up to five unresolved originals](../../services/kernel/src/semantic/identity-scope-enrollment.ts)
+in dependency order. Each turn takes one prefix of unsent or previously bound rows. One Source command
+records new directory destinations before any send. Each original still requires a separate locked directory
+command and independent inverse and prearm evidence. Only the setup of the routed hint reads and the setup
+of the fresh committed reads are shared. One Source command installs the confirmed prefix of tickets.
+
+A lost reply leaves the same destinations on unticketed rows. An already committed inverse rolls back
+the duplicate attempt before any new role, native component or event. Only a fresh paired receipt can
+supply a ticket. A closed or superseded directory stops progress until the obligation is resolved.
+The next turn always seeks the first null ticket. It may use a smaller prefix. A changed Source,
+incomplete update or missing [native association proof](../../services/kernel/src/semantic/identity-scope-committed-receipt.md#durable-writer-association)
+aborts the affected command. Ready still needs an independent held capture, no active claim and a locked
+absence probe. None of this grants a visitor access.
+
 `native_source_fence` holds only route-leading native writer counters. Every insert/update/delete of these
 owner rows, including raw reorder/rebalance, retained deletion/restoration, Collection activation and participant
 writes, advances the corresponding control in that same transaction. Direct native `fact_source_head` writes, including

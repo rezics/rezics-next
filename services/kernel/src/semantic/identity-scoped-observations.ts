@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { requireJsonObject } from '../database/json.ts';
 import { withConnection } from '../database/pool.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkContext } from '../work/registry.ts';
@@ -70,15 +72,24 @@ import {
   publicIdentityCaptureLocator,
   verifyPublicIdentitySourceCaptureLocator,
 } from './identity-scoped-public-source.ts';
-import { withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { writeIdentityScopeConsumerNativeCommit } from './identity-epoch-native-commit.ts';
 import {
+  fundEnrollment,
+  readEnrollmentPage,
+  writeEnrollment,
+  type Destination,
+  type Settlement,
+} from './identity-scope-enrollment.ts';
+import {
+  availableEnrollmentWidth,
   prepayIdentityScopeNativeAssociation,
   bindIdentityScopeNativeAssociation,
   recordIdentityScopeNativeAssociation,
   recordIdentityScopeDirectoryEnrollment,
 } from './identity-scope-native-association.ts';
 import { IDENTITY_SCOPE_PREARM_RECEIVED, IDENTITY_SCOPE_RETIREMENT } from './events.ts';
+import enrollmentTicket from './identity-scope-enrollment-ticket.sql';
 import receivingSelectionRead from './identity-receiving-selection-read.sql';
 import receivingLookup from './identity-epoch-store-receiving-lookup.sql';
 import receivingPlan from './identity-epoch-store-receiving-plan.sql';
@@ -714,12 +725,30 @@ async function enroll(
     );
     if (!retained.value) return null;
   }
+  const destination = { original: dep.original, home, generation, group };
+  if (!(await issueDirectory(pool, key, row, destination, deadline, measured))) return null;
+  const ticket = await withReadTransaction(pool, (tx) => readTicket(tx, key, row, destination, measured), deadline);
+  return ticket ? { ticket, home, group, generation } : null;
+}
+
+type Directory = Omit<Destination, 'original'> & { original: string | null };
+
+async function issueDirectory(
+  pool: Pool,
+  key: S.IdentityScopeKey,
+  row: Head,
+  { original, home, group, generation }: Directory,
+  deadline: number,
+  measured: Work,
+) {
+  const k = identityScopeAddress(key);
   const admission = prepayIdentityScopeNativeAssociation(pool, deadline);
   const refused = new Error('Native enrollment directory closed');
+  const replay = new Error('Enrollment inverse already written');
   const issued = await withSingleCommandAttempt(() =>
     runCommand(pool, { maintenance: true, partition: home, deadline: admission.deadline }, async (tx) => {
       bindIdentityScopeNativeAssociation(tx, admission);
-      if (dep.original) {
+      if (original) {
         const g = (
           await query(
             tx,
@@ -729,7 +758,7 @@ async function enroll(
             [home, group],
           )
         ).rows[0];
-        const native = await readPartition(tx, home!);
+        const native = await readPartition(tx, home);
         if (
           !g ||
           !native ||
@@ -743,7 +772,7 @@ async function enroll(
           tx,
           measured,
           `SELECT 1 FROM semantic.identity_epoch_original WHERE partition_no=$1 AND generation=$2 AND original=$3 AND present AND terminal=$4`,
-          [home, g.generation, dep.original, group],
+          [home, g.generation, original, group],
         );
         if (member.rowCount !== 1) return noEffect(false);
         // Register in the delivered admission producer's indexed directory. PREPARE closes
@@ -794,10 +823,10 @@ async function enroll(
         measured,
         `SELECT 1 FROM semantic.identity_scope_directory_release
         WHERE partition_no=$1 AND generation=$2 AND original=$3 AND source_partition=$4 AND source_key=$5 AND scope_id=$6 AND registration=$7 AND capture_id=$8`,
-        [home, generation, dep.original ?? HOME, k.partition, k.source, k.scope, row.registration, row.capture_id],
+        [home, generation, original ?? HOME, k.partition, k.source, k.scope, row.registration, row.capture_id],
       );
       if (released.rowCount) throw refused;
-      if (!dep.original) {
+      if (!original) {
         // A claim that predates the creation guard cannot be hidden by registering afterward.
         // Claims change this same bridge row, so a stale SERIALIZABLE snapshot must retry.
         const pending = await query(
@@ -820,7 +849,7 @@ async function enroll(
         );
         if (fenced.rowCount !== 1) throw refused;
       }
-      await query(
+      const inserted = await query(
         tx,
         measured,
         `INSERT INTO semantic.identity_scope_inverse
@@ -829,7 +858,7 @@ async function enroll(
         [
           home,
           generation,
-          dep.original ?? HOME,
+          original ?? HOME,
           k.partition,
           k.source,
           k.scope,
@@ -839,7 +868,10 @@ async function enroll(
           currentCommand(tx).transactionId,
         ],
       );
-      if (dep.original) {
+      // A concurrent or interrupted curated send can already own this row.
+      // Roll back before creating another native component, role or event.
+      if (inserted.rowCount !== 1 && isCuratedRegistration(key)) throw replay;
+      if (original) {
         const identity = key.source.identity;
         bindSemanticProducerRoles(
           tx,
@@ -849,10 +881,10 @@ async function enroll(
         );
       }
       const event = recordIdentityScopeDirectoryEnrollment(tx, admission, key);
-      if (dep.original)
+      if (original)
         registerCommandCallback(tx, async (transactionId) => {
           // The native receipt must exist before the admission inverse's same-home FK is written.
-          await query(
+          const armed = await query(
             tx,
             measured,
             `INSERT INTO semantic.identity_epoch_prearm_inverse
@@ -862,7 +894,7 @@ async function enroll(
             [
               home,
               generation,
-              dep.original,
+              original,
               digest({ source: k.source, scope: k.scope }),
               row.registration,
               json(key),
@@ -872,53 +904,159 @@ async function enroll(
               transactionId,
             ],
           );
+          if (armed.rowCount !== 1 && isCuratedRegistration(key)) throw refused;
         });
       return { value: true, events: [event] };
     }),
   ).catch((cause) => {
+    if (cause === replay) return { value: true };
     if (cause === refused) return { value: false };
     throw cause;
   });
-  if (!issued.value) return null;
-  const ticket = await withReadTransaction(
-    pool,
-    async (tx) =>
-      (
-        await query(
-          tx,
-          measured,
-          `SELECT i.partition_no,i.generation,i.original,i.registration,i.capture_id,i.transaction_id,c.epoch,c.position::text
-    FROM semantic.identity_scope_inverse i JOIN semantic.identity_epoch_native_commit c
-    ON (c.partition_no,c.transaction_id)=(i.partition_no,i.transaction_id) AND c.xmin=i.xmin
-    JOIN core.partition p ON p.partition_no=i.partition_no AND p.epoch=c.epoch AND p.position>=c.position
-    WHERE i.partition_no=$1 AND i.generation=$2 AND i.original=$3 AND i.source_partition=$4 AND i.source_key=$5
-      AND i.scope_id=$6 AND i.registration=$7 AND i.capture_id=$8 AND c.purpose='identity-scope-enrollment'
-      AND p.write_state='active' AND p.moved_to IS NULL
-      AND ($3::uuid='00000000-0000-0000-0000-000000000000' OR EXISTS(
-        SELECT 1 FROM semantic.identity_epoch_prearm_inverse n
-        JOIN semantic.identity_epoch_native_commit nc ON nc.partition_no=n.partition_no
-          AND nc.transaction_id=n.transaction_id AND nc.xmin=n.xmin AND nc.purpose='identity-scope-enrollment'
-        WHERE n.partition_no=i.partition_no AND n.generation=i.generation AND n.original=i.original
-          AND n.scope_key=$9 AND n.registration=i.registration::text AND n.capture_id=i.capture_id::text
-          AND n.source_partition=i.source_partition AND n.scope=$10::jsonb AND NOT n.retired
-          AND nc.epoch=p.epoch AND nc.position<=p.position))`,
-          [
-            home,
-            generation,
-            dep.original ?? HOME,
-            k.partition,
-            k.source,
-            k.scope,
-            row.registration,
-            row.capture_id,
-            digest({ source: k.source, scope: k.scope }),
-            json(key),
-          ],
+  return issued.value;
+}
+
+async function readTicket(
+  tx: CommandTransaction,
+  key: S.IdentityScopeKey,
+  row: Head,
+  { original, home, generation }: Directory,
+  measured: Work,
+) {
+  const k = identityScopeAddress(key);
+  const values = nativeQueryValues(enrollmentTicket, {
+    partition_no: home,
+    generation,
+    original: original ?? HOME,
+    source_partition: k.partition,
+    source_key: k.source,
+    scope_id: k.scope,
+    registration: row.registration,
+    capture_id: row.capture_id,
+    scope_key: digest({ source: k.source, scope: k.scope }),
+    scope_json: requireJsonObject(JSON.parse(json(key))),
+    source_epoch: isCuratedRegistration(key) && key.source.kind === 'library' ? key.source.identity.ownerEpoch : null,
+  });
+  return (await query(tx, measured, enrollmentTicket.sql, values)).rows[0] ?? null;
+}
+
+/** The unresolved index is the only cursor. A retained intent must be
+ * resolved in its original directory before taking another fresh prefix. */
+async function enrollCurated(
+  pool: Pool,
+  key: S.IdentityScopeKey,
+  row: Head,
+  deadline: number,
+  measured: Work,
+  budget: NativeCollectionWork,
+): Promise<S.IdentityScopeRegistrationResult | 'empty'> {
+  if (
+    key.source.kind !== 'library' ||
+    currentReadSnapshot(pool) ||
+    row.active !== 0 ||
+    row.capture.kind !== 'library' ||
+    row.frontier?.driver !== 'done' ||
+    row.frontier.captureId !== row.capture_id ||
+    row.capture.capture.captureId !== row.capture_id ||
+    !same(key.source.identity, row.capture.capture.identity)
+  )
+    return fail('source_unready', measured);
+  const width = fundEnrollment(budget, availableEnrollmentWidth(pool, deadline));
+  if (!width) return fail('source_unready', measured);
+  const k = identityScopeAddress(key);
+  const address = {
+    partition_no: k.partition,
+    source_key: k.source,
+    scope_id: k.scope,
+    registration: row.registration,
+  };
+  const page = await withReadTransaction(pool, (tx) => readEnrollmentPage(tx, address, width, budget), deadline);
+  if (!page.length) return 'empty';
+
+  // Reject a partial CAS, even if another dispatcher won just one of the
+  // rows. The transaction must prove every original again in its callback.
+  async function commit(entries: readonly (Destination | Settlement)[]) {
+    const originals = entries.map((entry) => entry.original);
+    const admission = prepayIdentityScopeNativeAssociation(pool, deadline, {
+      registration: row.registration,
+      originals,
+    });
+    const committed = await withSingleCommandAttempt(() =>
+      runCommand(pool, { maintenance: true, partition: k.partition, deadline: admission.deadline }, async (tx) => {
+        bindIdentityScopeNativeAssociation(tx, admission);
+        const locked = await head(tx, key, measured, true);
+        if (
+          !locked ||
+          locked.state !== 'enrolling' ||
+          !locked.scan_complete ||
+          locked.active !== 0 ||
+          !same(locked.source, key.source) ||
+          locked.registration !== row.registration ||
+          locked.capture_id !== row.capture_id ||
+          locked.revision !== row.revision ||
+          !(await writeEnrollment(tx, address, entries))
         )
-      ).rows[0] ?? null,
-    deadline,
-  );
-  return ticket ? { ticket, home, group, generation } : null;
+          throw unavailable();
+        return {
+          value: true,
+          events: [
+            recordIdentityScopeNativeAssociation(tx, admission, key, 'enrollment', { dependency: originals[0]! }),
+          ],
+        };
+      }),
+    );
+    return committed.transactionId;
+  }
+
+  const fresh = page[0]!.directory_home === null;
+  const destinations: Destination[] = [];
+  async function locate() {
+    for (const dep of page) {
+      const original = dep.original;
+      if (!dep.eligible || !original || routeOf(original) === null || fresh !== (dep.directory_home === null)) break;
+      if (dep.directory_home !== null) {
+        if (!dep.directory_group || !dep.directory_generation) break;
+        destinations.push({
+          original,
+          home: dep.directory_home,
+          generation: dep.directory_generation,
+          group: dep.directory_group,
+        });
+      } else {
+        const hint = await readEnrollmentDirectory(pool, original, deadline, measured);
+        if (!hint) break;
+        destinations.push({ original, ...hint });
+      }
+    }
+  }
+  // The existing hint probes inherit this snapshot. No directory writer
+  // can start until it has been released and all new intents have committed.
+  if (fresh) await withReadTransaction(pool, locate, deadline);
+  else await locate();
+  if (!destinations.length) return { status: 'pending', work: measured };
+  let progressTransaction = fresh ? await commit(destinations) : undefined;
+  let issued = 0;
+  for (const destination of destinations) {
+    if (!(await issueDirectory(pool, key, row, destination, deadline, measured))) break;
+    issued++;
+  }
+  if (issued) {
+    const confirmed = await withReadTransaction(
+      pool,
+      async (tx) => {
+        const prefix: Settlement[] = [];
+        for (const destination of destinations.slice(0, issued)) {
+          const ticket = await readTicket(tx, key, row, destination, measured);
+          if (!ticket) break;
+          prefix.push({ ...destination, receipt: json(ticket) });
+        }
+        return prefix;
+      },
+      deadline,
+    );
+    if (confirmed.length) progressTransaction = await commit(confirmed);
+  }
+  return { status: 'pending', ...(progressTransaction ? { progressTransaction } : {}), work: measured };
 }
 
 /** Additive public-output locator ABI. The delivered native factory still decides support and custody. */
@@ -1675,19 +1813,27 @@ export function createIdentityScopedObservations(
         work: measured,
       };
     }
-    const dep = await withReadTransaction(
-      pool,
-      async (tx) =>
-        (
-          await query(
-            tx,
-            measured,
-            `SELECT dependency,original,dependency_home,sending_known,directory_home,directory_generation,directory_group,directory_reroute FROM semantic.identity_scope_forward
+    const packet = row.state === 'enrolling' ? registration : undefined;
+    if (packet) {
+      const result = await enrollCurated(pool, key, row, deadline, measured, packet).catch(memberFailure(packet));
+      measured.memberWork = packet.receipt();
+      if (result !== 'empty') return result;
+    }
+    const dep = packet
+      ? undefined
+      : await withReadTransaction(
+          pool,
+          async (tx) =>
+            (
+              await query(
+                tx,
+                measured,
+                `SELECT dependency,original,dependency_home,sending_known,directory_home,directory_generation,directory_group,directory_reroute FROM semantic.identity_scope_forward
       WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND ticket IS NULL ORDER BY dependency LIMIT 1`,
-            [...params(key), row!.registration],
-          )
-        ).rows[0] as Dependency | undefined,
-    );
+                [...params(key), row!.registration],
+              )
+            ).rows[0] as Dependency | undefined,
+        );
     if (dep) {
       const ticket = await enroll(pool, key, row, dep, deadline, measured);
       if (!ticket) {
@@ -1744,51 +1890,52 @@ export function createIdentityScopedObservations(
         work: measured,
       };
     }
-    const nativeAssociation4 = prepayIdentityScopeNativeAssociation(pool, deadline);
-    return (
-      await withSingleCommandAttempt(() =>
-        runCommand<S.IdentityScopeRegistrationResult>(
-          pool,
-          { maintenance: true, partition: k.partition, deadline: nativeAssociation4.deadline },
-          async (tx) => {
-            bindIdentityScopeNativeAssociation(tx, nativeAssociation4);
-            const locked = await head(tx, key, measured, true);
-            if (
-              !locked ||
-              locked.state === 'retiring' ||
-              locked.state === 'retired' ||
-              locked.registration !== row!.registration ||
-              !locked.scan_complete ||
-              !(await proofCurrent(tx, key, locked, measured, true, undefined, nativePublicOutput))
-            )
-              return noEffect(fail('source_unready', measured));
-            if (locked.active !== 0) return noEffect(fail('pending_claim', measured));
-            const unresolved = await query(
+    const nativeAssociation4 = prepayRegistration(pool, deadline, packet);
+    const ready = await withSingleCommandAttempt(() =>
+      runCommand<S.IdentityScopeRegistrationResult>(
+        pool,
+        { maintenance: true, partition: k.partition, deadline: nativeAssociation4.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, nativeAssociation4);
+          const locked = await head(tx, key, measured, true);
+          if (
+            !locked ||
+            locked.state === 'retiring' ||
+            locked.state === 'retired' ||
+            locked.registration !== row!.registration ||
+            (packet && (locked.capture_id !== row!.capture_id || locked.revision !== row!.revision)) ||
+            !locked.scan_complete ||
+            !(await proofCurrent(tx, key, locked, measured, true, packet, nativePublicOutput))
+          )
+            return noEffect(fail('source_unready', measured));
+          if (locked.active !== 0) return noEffect(fail('pending_claim', measured));
+          const unresolved = await query(
+            tx,
+            measured,
+            `SELECT 1 FROM semantic.identity_scope_forward WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND ticket IS NULL ORDER BY dependency LIMIT 1`,
+            [...params(key), locked.registration],
+          );
+          if (unresolved.rowCount) return noEffect({ status: 'pending', work: measured });
+          if (isReadyScopeState(locked.state))
+            return noEffect({ status: 'registered', observation: observation(key, locked), work: measured });
+          if (locked.state !== 'ready') {
+            await query(
               tx,
               measured,
-              `SELECT 1 FROM semantic.identity_scope_forward WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND ticket IS NULL ORDER BY dependency LIMIT 1`,
-              [...params(key), locked.registration],
+              `UPDATE semantic.identity_scope_summary SET state='ready',revision=revision+1 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
+              params(key),
             );
-            if (unresolved.rowCount) return noEffect({ status: 'pending', work: measured });
-            if (isReadyScopeState(locked.state))
-              return noEffect({ status: 'registered', observation: observation(key, locked), work: measured });
-            if (locked.state !== 'ready') {
-              await query(
-                tx,
-                measured,
-                `UPDATE semantic.identity_scope_summary SET state='ready',revision=revision+1 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-                params(key),
-              );
-              locked.revision = (BigInt(locked.revision) + 1n).toString();
-            }
-            return {
-              value: { status: 'registered', observation: observation(key, locked), work: measured },
-              events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation4, key, 'ready')],
-            };
-          },
-        ),
-      )
-    ).value;
+            locked.revision = (BigInt(locked.revision) + 1n).toString();
+          }
+          return {
+            value: { status: 'registered', observation: observation(key, locked), work: measured },
+            events: [recordIdentityScopeNativeAssociation(tx, nativeAssociation4, key, 'ready')],
+          };
+        },
+      ),
+    ).catch(memberFailure(packet));
+    if (packet) measured.memberWork = packet.receipt();
+    return ready.value;
   }
   async function finishScope(
     input: S.IdentityScopeFinishInput,
