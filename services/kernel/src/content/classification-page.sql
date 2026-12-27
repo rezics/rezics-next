@@ -15,7 +15,7 @@ WITH candidates AS MATERIALIZED (
     UNION ALL
     (
       SELECT entry.thread_id, entry.created_at
-      FROM content.publication_policy_thread entry
+      FROM content.publication_policy_classification entry
       WHERE NOT :ascending::boolean
         AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
         AND cardinality(:choices::uuid[]) = 0
@@ -39,7 +39,7 @@ WITH candidates AS MATERIALIZED (
     UNION ALL
     (
       SELECT entry.thread_id, entry.created_at
-      FROM content.publication_policy_thread entry
+      FROM content.publication_policy_classification entry
       WHERE :ascending::boolean
         AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
         AND cardinality(:choices::uuid[]) = 0

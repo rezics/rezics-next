@@ -79,10 +79,12 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { readPartition } from '../partition/partition.ts';
 import readSubjectVisibility from '../semantic/read-visibility.sql';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import readSubjectRedirect from '../semantic/read-redirect.sql';
 import readContainingThread from './read-containing-post-thread.sql';
 import readLiveReview from './live-review-read.sql';
 import { applyBoardCandidate } from './board-projection.ts';
+import { projectDiscussionClassification } from './classification-maintenance.ts';
 import { documentRoutes } from './document-routes.ts';
 import { readContributedPost } from './contribution-present.ts';
 import { sourceFenceRoutes } from './source-fence-routes.ts';
@@ -827,17 +829,9 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             const result = await classifyDiscussion(dependencies, actor, realmId, threadId, body, context);
             applied();
             session.record(result);
-            const { boardId, createdAt, revision, choices, changed } = result.value;
+            const { boardId, revision, changed } = result.value;
             if (!result.replayed && changed)
-              await applyBoardCandidate(dependencies.pool, {
-                id: threadId,
-                boardId,
-                createdAt,
-                epoch: result.epoch,
-                position: result.position,
-                classificationOnly: true,
-                classification: { revision, choices },
-              });
+              await projectDiscussionClassification(dependencies.pool, boardId, threadId, job.deadline);
             return { revision };
           }),
         );
@@ -906,12 +900,20 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
                 createdAt: thread.value.createdAt,
                 ...(thread.value.publishedAt ? { publishedAt: thread.value.publishedAt } : {}),
                 ...(thread.value.question ? { question: thread.value.question } : {}),
-                ...(body.classification?.choices.length
-                  ? { classification: { revision: 1, choices: body.classification.choices } }
-                  : {}),
                 epoch: thread.anchor.epoch,
                 position: thread.anchor.position,
               });
+              if (
+                thread.value.kind === 'discussion' &&
+                thread.value.placeId !== GLOBAL_CONTEXT &&
+                thread.value.visibility === 'published'
+              )
+                await projectDiscussionClassification(
+                  dependencies.pool,
+                  thread.value.boardId,
+                  thread.value.id,
+                  job.deadline,
+                );
             }
             const post = await exactPost(
               result.value.threadId,

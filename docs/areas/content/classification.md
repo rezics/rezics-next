@@ -80,7 +80,10 @@ with the last eligible row removed. Require verified exhaustion or an explicit i
 outcome. Keep hidden IDs, names, totals and rejection counts out of responses.
 
 Change actor, scope, type, selection, order, source epoch and access across continuations.
-Compare direct reads, reverse lists, a stale index and rebuilt results. Measure statements,
+Compare direct reads, reverse lists, a stale index and rebuilt results. Remove one projected
+choice without changing its Thread. Require incomplete coverage, [repair that board](../../../services/kernel/src/content/realm-discussions-contract.md#repair-managed-discussion-classifications)
+and replay a filing from before a move. The current choice must be discoverable without
+refreshing board activity. Leave a different Realm backlogged throughout. Measure statements,
 rows, bytes, latency and maintenance backlog across three scales, increasing unrelated data,
 one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
 and the [existing Content evidence rules](../content.capabilities.md#evidence-and-receiving).

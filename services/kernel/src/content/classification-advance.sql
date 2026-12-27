@@ -1,4 +1,7 @@
-UPDATE content.publication_policy_thread
-SET classification_revision = :revision::integer
-WHERE route = :route::integer AND board_id = :board_id::uuid AND thread_id = :thread_id::uuid
-  AND classification_revision < :revision::integer;
+INSERT INTO content.publication_policy_classification AS locator
+  (route, board_id, thread_id, created_at, classification_revision)
+VALUES (:route::integer, :board_id::uuid, :thread_id::uuid, :created_at::timestamptz, :revision::integer)
+ON CONFLICT (route, board_id, thread_id) DO UPDATE
+SET created_at = EXCLUDED.created_at, classification_revision = EXCLUDED.classification_revision
+WHERE (locator.created_at, locator.classification_revision)
+   IS DISTINCT FROM (EXCLUDED.created_at, EXCLUDED.classification_revision);

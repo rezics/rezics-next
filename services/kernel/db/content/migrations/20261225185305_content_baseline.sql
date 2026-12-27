@@ -235,6 +235,55 @@ BEGIN
 END;
 $$;
 
+-- The authoritative write creates (or supersedes) exactly one native repair ticket.
+-- A delayed receiver can acknowledge only the ticket it actually observed.
+CREATE FUNCTION content.queue_classification_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+BEGIN
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  IF item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP = 'UPDATE' AND
+     ROW(OLD.classification_revision, OLD.classification_choices, OLD.visibility, OLD.availability)
+       IS NOT DISTINCT FROM
+     ROW(NEW.classification_revision, NEW.classification_choices, NEW.visibility, NEW.availability) THEN
+    RETURN NULL;
+  END IF;
+  IF NOT ((TG_OP <> 'INSERT' AND OLD.visibility = 'published' AND OLD.availability = 'available')
+       OR (TG_OP <> 'DELETE' AND NEW.visibility = 'published' AND NEW.availability = 'available')) THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO content.classification_pending(route, board_id, thread_id, source)
+  VALUES (item.route, item.board_id, item.thread_id, true)
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET ticket = EXCLUDED.ticket;
+  RETURN NULL;
+END;
+$$;
+
+-- This includes out-of-band damage at an unchanged Thread revision. Take the
+-- existing ticket lock even on conflict so a racing repair cannot lose a change.
+CREATE FUNCTION content.queue_classification_projection() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     ROW(NEW.route, NEW.board_id, NEW.thread_id) IS DISTINCT FROM ROW(OLD.route, OLD.board_id, OLD.thread_id) THEN
+    RAISE EXCEPTION 'Classification locator identity is immutable' USING ERRCODE = '23514';
+  END IF;
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  INSERT INTO content.classification_pending(route, board_id, thread_id, source)
+  VALUES (item.route, item.board_id, item.thread_id, false)
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET ticket = EXCLUDED.ticket WHERE false;
+  RETURN NULL;
+END;
+$$;
+
 CREATE FUNCTION content.guard_board_thread() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -4202,8 +4251,6 @@ CREATE TABLE content.publication_policy_thread (
     pin_slot smallint,
     published_at timestamp with time zone,
     question boolean DEFAULT false NOT NULL,
-    classification_revision integer DEFAULT 0 NOT NULL,
-    CONSTRAINT board_thread_classification_revision_check CHECK (classification_revision >= 0),
     CONSTRAINT board_thread_active_rank_finite CHECK (((active_rank >= (0)::double precision) AND (active_rank < 'Infinity'::double precision))),
     CONSTRAINT board_thread_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_thread_created_at_check CHECK (isfinite(created_at)),
@@ -4216,6 +4263,38 @@ CREATE TABLE content.publication_policy_thread (
     CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0)),
     CONSTRAINT publication_policy_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT board_thread_pkey PRIMARY KEY (route, board_id, thread_id)
+);
+
+-- Managed discussion locators have no activity watermark, rank or pin.
+CREATE TABLE content.publication_policy_classification (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL CHECK (isfinite(created_at)),
+    classification_revision integer NOT NULL CHECK (classification_revision >= 0),
+    CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    PRIMARY KEY (route, board_id, thread_id)
+);
+
+CREATE TABLE content.classification_generation (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    generation uuid NOT NULL DEFAULT gen_random_uuid(),
+    CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    PRIMARY KEY (route, board_id)
+);
+
+-- Source and destination can share a route. Their acknowledgements are independent.
+CREATE TABLE content.classification_pending (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    source boolean NOT NULL,
+    ticket uuid NOT NULL DEFAULT gen_random_uuid(),
+    queued_at timestamp with time zone NOT NULL DEFAULT transaction_timestamp(),
+    CHECK (route = ((get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 10) * 256)
+                     + get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 11))),
+    PRIMARY KEY (route, board_id, thread_id, source)
 );
 
 CREATE TABLE content.publication_policy_choice (
@@ -5253,6 +5332,12 @@ CREATE INDEX board_thread_active_page_idx ON content.publication_policy_thread (
 
 CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread (route, board_id, hot_rank DESC, thread_id);
 
+CREATE INDEX publication_policy_classification_page_idx ON content.publication_policy_classification (route, board_id, created_at, thread_id);
+
+CREATE INDEX classification_pending_board_idx ON content.classification_pending (board_id, queued_at, route, thread_id, source);
+
+CREATE INDEX classification_pending_due_idx ON content.classification_pending (queued_at, route, board_id, thread_id, source);
+
 CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, created_at, thread_id);
 
 CREATE INDEX board_thread_page_idx ON content.publication_policy_thread (route, board_id, created_at, thread_id);
@@ -5634,6 +5719,15 @@ CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy
 
 CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER classification_source AFTER INSERT OR DELETE OR UPDATE OF classification_revision, classification_choices, visibility, availability ON content.thread
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_source();
+
+CREATE TRIGGER classification_projection AFTER INSERT OR UPDATE OR DELETE ON content.publication_policy_classification
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_projection();
+
+CREATE TRIGGER classification_choice_projection AFTER INSERT OR UPDATE OR DELETE ON content.publication_policy_choice
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_projection();
 
 CREATE TRIGGER board_thread_identity BEFORE UPDATE ON content.publication_policy_thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_board_thread();

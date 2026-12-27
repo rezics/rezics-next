@@ -1,4 +1,3 @@
-import { nativeQueryValues } from '../database/native-source-query.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -8,6 +7,7 @@ import type { CloudEvent } from '../events/log.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import type { BoardId, ThreadId } from './model.ts';
 import activePage from './board-rank-page.sql';
@@ -16,9 +16,7 @@ import pinRevision from './board-pin-revision.sql';
 import page from './page-board-threads.sql';
 import readSourceActivity from './read-source-activity.sql';
 import upsert from './board-rank-upsert.sql';
-import advanceChoices from './classification-advance.sql';
-import removeChoices from './classification-remove.sql';
-import insertChoices from './classification-insert.sql';
+import { projectDiscussionClassification } from './classification-maintenance.ts';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 
 export type BoardCandidateKey = Readonly<{ createdAt: string; id: ThreadId }>;
@@ -30,8 +28,6 @@ export type BoardCandidate = Readonly<{
   position: bigint;
   publishedAt?: string;
   question?: true;
-  classification?: { revision: number; choices: string[] };
-  classificationOnly?: true;
 }>;
 export type BoardCandidatePage = Readonly<{
   candidates: readonly BoardCandidate[];
@@ -157,6 +153,18 @@ export function createBoardEffect(pool: Pool): Effect {
         });
       });
       if (!thread?.board_id || !thread.created_at) throw new Error('Source thread reference is missing');
+      const opening = thread.first_post_id === data.itemId;
+      if (type === 'com.rezics.content.thread.classified.v1') {
+        if (
+          !opening ||
+          thread.kind !== 'discussion' ||
+          !('realmId' in data) ||
+          thread.publication_place_id !== data.realmId
+        )
+          throw new TypeError('Invalid classification source');
+        await projectDiscussionClassification(pool, thread.board_id, data.threadId);
+        return;
+      }
       const activityAt = type === 'com.rezics.content.post.created.v1' ? thread.item_created_at : thread.created_at;
       if (!activityAt) throw new Error('Source post reference is missing');
       // The source snapshot and its checkout are released before the board command starts.
@@ -170,17 +178,8 @@ export function createBoardEffect(pool: Pool): Effect {
           createdAt: timestamp(thread.created_at),
           epoch,
           position,
-          ...(type === 'com.rezics.content.thread.classified.v1' ? { classificationOnly: true as const } : {}),
           ...(thread.published_at ? { publishedAt: timestamp(thread.published_at) } : {}),
           ...(thread.question ? { question: true as const } : {}),
-          ...(thread.classification_revision > 0
-            ? {
-                classification: {
-                  revision: thread.classification_revision,
-                  choices: thread.classification_choices.filter((id): id is string => id !== null),
-                },
-              }
-            : {}),
         },
         data.revisionId,
         timestamp(activityAt),
@@ -189,6 +188,10 @@ export function createBoardEffect(pool: Pool): Effect {
           receipt: { kind: 'content.board-thread.project', key: digest.toString('hex'), digest },
         },
       );
+      // First publication of a draft also emits an opening revision. A replayed activity
+      // receipt must not suppress repair after a later loss of classification keys.
+      if (opening && thread.kind === 'discussion' && thread.publication_place_id !== GLOBAL_CONTEXT)
+        await projectDiscussionClassification(pool, thread.board_id, data.threadId);
     },
   };
 }
@@ -343,35 +346,11 @@ async function updateCandidate(
         source_position: candidate.position.toString(),
         source_revision_id: revisionId,
       };
-      // Filing must not refresh a discussion's activity rank or create a second publication.
-      const result = candidate.classificationOnly
-        ? { rows: [] }
-        : await tx.query(
-            upsert.sql,
-            upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-          );
-      // The immediate creation path may have a newer activity watermark. Classification has
-      // its own revision so even a late delivery can fill a missing index without undoing a move.
-      const classification = candidate.classification;
-      const key = { route: boardRoute, board_id: candidate.boardId, thread_id: candidate.id };
-      const advanced = classification
-        ? (
-            await tx.query(
-              advanceChoices.sql,
-              nativeQueryValues(advanceChoices, { ...key, revision: classification.revision }),
-            )
-          ).rowCount === 1
-        : null;
-      if (classification && advanced) {
-        await removeChoices.run(tx, key);
-        if (classification.choices.length)
-          await insertChoices.run(tx, {
-            ...key,
-            created_at: candidate.createdAt,
-            choices: classification.choices,
-          });
-      }
-      if (result.rows.length === 0 && !advanced) throw new UnchangedCandidate();
+      const result = await tx.query(
+        upsert.sql,
+        upsert.params.map((name) => parameters[name as keyof typeof parameters]),
+      );
+      if (result.rows.length === 0) throw new UnchangedCandidate();
       return {
         value: null,
         events: [
