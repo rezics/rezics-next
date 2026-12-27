@@ -142,8 +142,8 @@ admitted pin generation to the exact Realm visit.
 
 ## Accepted answers
 
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The signed-in reading
-page indicates whether the place supports answer selection. Only there does the client request a private
+Each Realm and Global has an independent [answer policy](../../../../services/kernel/src/content/reviews-contract.md#accepted-answers).
+The signed-in reading page indicates whether this particular discussion allows answer selection. Only there does the client request a private
 selection witness. An opening author or moderator can select, replace or clear an answer only when that
 witness supplies `canChange` for the same opening revision, security revision and answer selection. The command uses the exact
 reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed

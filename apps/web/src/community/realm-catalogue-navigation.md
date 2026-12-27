@@ -177,7 +177,8 @@ Direct links select one option. The filter dialog combines options and offers a 
 Subject filter. `filters` contains option IDs. `match=any` switches their intersection to a
 union. `descendants=yes` includes child choices. `subject` carries one original opening
 Subject and `emptyFieldId` identifies a fully disclosed field. Both remain required across
-a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
+a union. `questionsOnly=yes` and the place's `answerStatus` are independent. A place can enable
+[answer selection](realm-management/README.md#accepted-answers) without any fields.
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
 in a visible title or opening. The reply picker needs a separate selection and submission.
 See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).

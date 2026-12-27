@@ -599,7 +599,9 @@ export function SubjectDiscussionView({
           onClickCapture={(event) => {
             const link =
               event.target instanceof Element
-                ? event.target.closest<HTMLAnchorElement>('a[data-slot="community-activity"][href]')
+                ? event.target.closest<HTMLAnchorElement>(
+                    'a[data-slot="community-activity"][href], a[data-slot="subject-accepted-answer"][href]',
+                  )
                 : null;
             if (router && link)
               rememberHistoryReturnFocus(router, 'subject-conversation', event, rowActions?.reader ?? undefined, {

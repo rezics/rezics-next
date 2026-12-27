@@ -1,3 +1,4 @@
+import { receiveAcceptedAnswer, type AcceptedAnswerPreview } from './accepted-answer-preview';
 import { openingReferenceSource, type OpeningReferences } from './opening-references';
 import { checkThreadRead, ThreadPageCursorError } from './thread-page-errors';
 export { isThreadPageCursorError } from './thread-page-errors';
@@ -37,7 +38,7 @@ type PageInput = { id: string; sort?: 'new'; cursor?: string; post?: string; exp
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
-export type AcceptedAnswerPreview = Readonly<{ postId: string; revisionId: string; excerpt: string | null }>;
+export type { AcceptedAnswerPreview } from './accepted-answer-preview';
 export type AcceptedAnswerSelection = Readonly<{
   selectionId: string | null;
   answer: Pick<AcceptedAnswerPreview, 'postId' | 'revisionId'> | null;
@@ -95,32 +96,6 @@ export async function readThreadPublicationContext(
   );
   signal.throwIfAborted();
   return { publicationPlace, ...(realm ? { realm } : {}) };
-}
-
-/** Admit only the exact answer projection supplied by the native reading page. */
-function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null {
-  if (
-    page.thread.kind !== 'discussion' ||
-    page.thread.firstPost.availability !== 'available' ||
-    !('acceptedAnswer' in page)
-  )
-    return null;
-  const value = page.acceptedAnswer;
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !('postId' in value) ||
-    typeof value.postId !== 'string' ||
-    !uuid.test(value.postId) ||
-    value.postId === page.thread.firstPost.id ||
-    !('revisionId' in value) ||
-    typeof value.revisionId !== 'string' ||
-    !uuid.test(value.revisionId) ||
-    !('excerpt' in value) ||
-    (value.excerpt !== null && (typeof value.excerpt !== 'string' || value.excerpt.length > 320))
-  )
-    return null;
-  return { postId: value.postId, revisionId: value.revisionId, excerpt: value.excerpt };
 }
 
 /** Pair the visible answer with a private selection witness and current writer advice. */
@@ -314,7 +289,10 @@ export async function loadThreadPage(
           readingPage.authors.items.filter((author) => disclosed.has(author.id)).map((author) => [author.id, author]),
         )
       : null;
-  const acceptedAnswer = receiveAcceptedAnswer(readingPage);
+  const acceptedAnswer =
+    readingPage.thread.kind === 'discussion' && readingPage.thread.firstPost.availability === 'available'
+      ? receiveAcceptedAnswer(readingPage.acceptedAnswer, readingPage.thread.firstPost.id)
+      : null;
   const acceptedAnswerSelection = await readAcceptedAnswerSelection(client, readingPage, acceptedAnswer, {
     authorization,
     viewerId,

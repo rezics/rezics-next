@@ -202,8 +202,13 @@ without that reference, use the browser's **Back** button. An admitted return re
 order and publication choice. Restore focus to the question or reply link, falling back to its region when
 the row disappears. A later focus choice wins.
 
-The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) owns the gated answer
-preview and announces selection after confirming the exact reply revision. The general page finds
+In Questions, mixed Discussion and a place's discussion list, **Accepted answer** opens the exact
+revision the author selected. A later edit leaves the selection unchanged. Browser **Back** returns
+to the same list. Spoilers keep the link without the excerpt. A hidden answer leaves no link or
+status. The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) announces
+selection after confirming the exact reply revision.
+
+The general page finds
 [quotations](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
 through current direct work and speaker relations. A selected Context can expose quotations through
 its declared relations. Check source references, speaker and creator separately on the quotation reader.

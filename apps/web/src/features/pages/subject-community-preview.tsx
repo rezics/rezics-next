@@ -1,3 +1,6 @@
+import { CircleCheckIcon } from 'lucide-react';
+import { acceptedAnswerLabel } from '../../threads/accepted-answer-card';
+import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { RecordedVote } from '../../threads/recorded-vote';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
@@ -16,7 +19,8 @@ export function SubjectCommunityPreview({
   locale: string;
 }) {
   const options = { locale: locale as never };
-  if (kind === 'discussion' && !thread.parentContext) return null;
+  const answer = kind === 'discussion' && thread.nativeCard?.acceptedAnswer;
+  if (kind === 'discussion' && !answer && !thread.parentContext) return null;
   const target = thread.reviewTarget;
   const citation = thread.voteCitation;
   const recorded = thread.card?.citation;
@@ -90,6 +94,23 @@ export function SubjectCommunityPreview({
           </div>
         </>
       ) : null}
+      {answer && (
+        <div className="mt-2 border-s-2 border-primary ps-3 text-sm leading-relaxed">
+          <a
+            data-slot="subject-accepted-answer"
+            className="ui-touch-target inline-flex min-h-9 items-center gap-1.5 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            href={exactRevisionHref(answer, locale)}
+          >
+            <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+            {acceptedAnswerLabel(locale)}
+          </a>
+          {answer.excerpt ? (
+            <p className="max-w-[65ch]">
+              <bdi>{answer.excerpt}</bdi>
+            </p>
+          ) : null}
+        </div>
+      )}
       <PublicReplyParent context={thread.parentContext} locale={locale} thread={thread} />
     </div>
   );

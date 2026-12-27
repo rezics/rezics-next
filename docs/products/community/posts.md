@@ -46,6 +46,23 @@ To return later, open **More** on a Post and choose **Post details** to save you
 **Resume reading** returns to that Post. You can also mark a different Post as the next
 unread one. Both choices are private and independent of your [Inbox](notifications.md).
 
+## Accept a reply
+
+A reading club can enable answers for questions or for all discussions in
+**Manage Realm → Community → Accepted answers**. Each club decides independently, even
+when two clubs discuss the same book. Global moderators make their choice under
+**Discussions → Accepted answers** in Global. New places start with answers off.
+
+When the discussion allows answers, its author or a moderator can choose **Accept as answer**
+on a reply. Use **Replace accepted answer** to choose a different reply or version.
+**Clear accepted answer** withdraws the choice. If someone else changed it, refresh the
+discussion and check the current choice before trying again.
+
+Follow the answer link from the list, the book or the discussion to read the version that
+was chosen. Later edits leave that link on the same version. Spoilers stay out of previews.
+If the club narrows its policy, earlier selections outside that policy stay hidden until
+they qualify again. Readers can only open versions they still have permission to read.
+
 ## Publish for another account
 
 You can let someone start discussions or post replies under your name. Each contributor

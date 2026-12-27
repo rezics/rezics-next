@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
-import { receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
+import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
 import { isPublicationScopeId } from './publication-scope';
 
 export type RelatedDiscussion = {
@@ -11,7 +11,7 @@ export type RelatedDiscussion = {
   title: string;
   subjectIds: string[];
   question: boolean;
-  status: BoardQuestionStatus | null;
+  status: BoardQuestion['status'] | null;
 };
 
 const limit = 20;

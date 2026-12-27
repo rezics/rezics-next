@@ -1,3 +1,4 @@
+import { answerPolicyFixture, globalAnswerModerator, globalAnswersEnabled } from '../../../kernel/fake/answer-policy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -86,7 +87,7 @@ function directory(scenario: Scenario) {
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
       const status = searchParams.get('questionStatus');
       const query = searchParams.get('query')?.toLowerCase() ?? '';
-      const questionsOnly = searchParams.get('questionsOnly') === 'yes' || !!status;
+      const questionsOnly = searchParams.get('questionsOnly') === 'yes';
       const matches = (row: typeof questionThread) =>
         ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
       const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
@@ -113,16 +114,18 @@ function directory(scenario: Scenario) {
       const threads = blank ? [] : found.slice(start, end);
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: questionsOnly || blank || cursor ? [] : [conversationDiscussion].filter(matches),
+        pinnedThreads: questionsOnly || status || blank || cursor ? [] : [conversationDiscussion].filter(matches),
         threads,
-        questions: threads.flatMap(({ id }) => {
-          if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
-          const answer = publicAcceptedAnswer(id);
-          if (answer) return [{ threadId: id, status: 'answered', ...(status === 'answered' ? { answer } : {}) }];
-          if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
-            return [{ threadId: id, status: 'unaccepted' }];
-          return [];
-        }),
+        questions: !globalAnswersEnabled()
+          ? undefined
+          : threads.flatMap(({ id }) => {
+              if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
+              const answer = publicAcceptedAnswer(id);
+              if (answer) return [{ threadId: id, status: 'answered', answer }];
+              if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
+                return [{ threadId: id, status: 'unaccepted' }];
+              return [];
+            }),
         next: found.length > end ? (cursor ? last : next) : null,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
@@ -160,13 +163,34 @@ export const NewDiscussions: Story = {
     await expect(within(pins).getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
     await expect(canvas.getByRole('link', { name: conversationLong.title! })).toBeVisible();
     const rows = within(canvas.getByRole('list', { name: m.board_directory_discussion() }));
-    await expect(rows.getByText(m.board_question_answered())).toBeVisible();
+    const answer = rows.getByText(m.board_question_answered()).closest('a');
+    await expect(answer).toBeVisible();
+    await expect(answer).toHaveAttribute(
+      'href',
+      exactRevisionHref(publicAcceptedAnswer(otherAuthorsQuestionThread.id)!, getLocale()),
+    );
     await expect(rows.getByText(m.board_question_no_public_replies())).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira`,
     );
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+export const GlobalAnswers: Story = {
+  name: 'Global moderator sets the answer policy',
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    accountId: globalAnswerModerator,
+    prepareFixture() {
+      const release = directory('normal')();
+      const reset = answerPolicyFixture();
+      return () => {
+        reset();
+        release();
+      };
+    },
   },
 };
 export const HotDiscussions: Story = {

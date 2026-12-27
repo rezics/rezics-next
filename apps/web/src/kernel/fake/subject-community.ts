@@ -76,6 +76,8 @@ const foxReplies = [
   },
 ];
 
+const foxAnswer = { postId: id('61'), revisionId: id('63'), excerpt: foxReplies[0]!.text };
+
 export function communityThread(
   kind: CommunityKind,
   later = false,
@@ -142,6 +144,7 @@ export function communityThread(
     viewerReaction: 'like',
     card: {
       state: 'current',
+      ...(shared ? { acceptedAnswer: foxAnswer } : {}),
       authors: {
         thread: {
           state: 'current',
@@ -564,7 +567,37 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   } as KernelRecording;
 };
 
+function foxPosts() {
+  const thread = communityPageThread('discussion', false);
+  return foxReplies.map(({ authorId, text, createdAt }, index) => ({
+    ...thread.firstPost,
+    id: id(String(61 + index)),
+    route: index + 2,
+    revisionId: id(String(63 + index)),
+    authorId,
+    createdAt,
+    parentId: index ? id('61') : null,
+    subjectIds: [],
+    body: fromPlainText(text, 'blocks'),
+  }));
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/posts/${foxAnswer.postId}/revisions/${foxAnswer.revisionId}`,
+    story: () => ({ status: 200, post: foxPosts()[0]! }),
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${communityPageThread('discussion', false).id}/posts/${foxAnswer.postId}/location`,
+    story: () => ({ status: 200, cursor: null }),
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${communityPageThread('discussion', false).id}`,
+    story: () => ({ status: 200, thread: communityPageThread('discussion', false) }),
+  },
   ...[false, true].map((later): FakeRoute => ({
     method: 'GET',
     path: `/v1/threads/${communityPageThread('discussion', later).id}/reply-lock`,
@@ -577,20 +610,7 @@ export const routes: FakeRoute[] = [
       story: async ({ request }) => {
         if (later === 'club' && !clubVisit) return;
         const thread = later === 'club' ? await clubReview() : communityPageThread(kind, later);
-        const replies =
-          kind === 'discussion' && !later
-            ? foxReplies.map(({ authorId, text, createdAt }, index) => ({
-                ...thread.firstPost,
-                id: id(String(61 + index)),
-                route: index + 2,
-                revisionId: id(String(63 + index)),
-                authorId,
-                createdAt,
-                parentId: index ? id('61') : null,
-                subjectIds: [],
-                body: fromPlainText(text, 'blocks'),
-              }))
-            : [];
+        const replies = kind === 'discussion' && !later ? foxPosts() : [];
         const page =
           kind === 'review'
             ? (await import('./book-review-fixtures')).workThreadReadingPage(thread, {
@@ -609,6 +629,7 @@ export const routes: FakeRoute[] = [
               ]);
         const signedIn = request.headers.has('authorization');
         if (kind === 'discussion') {
+          if (replies.length) page.acceptedAnswer = foxAnswer;
           page.currentness.actions = 'current';
           page.currentness.slowMode = 'current';
           page.slowMode = {

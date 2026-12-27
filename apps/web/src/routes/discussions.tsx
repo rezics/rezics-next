@@ -1,3 +1,4 @@
+import { AnswerSettings } from '../community/realm-community/answer-settings';
 import { SortOption } from '@rezics/ui/sort-selector';
 import { DiscussionToolbar, DiscussionSort, type DiscussionOrder } from '../threads/discussion-sort';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -8,7 +9,7 @@ import { createFileRoute, Link, useLinkProps, useLocation, useRouter } from '@ta
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { GlobeIcon } from 'lucide-react';
-import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -160,6 +161,13 @@ function GlobalWindow() {
     );
   };
   const rowOrigin = isCurrent() ? { key, isCurrent } : undefined;
+  const [saved, setSaved] = useState<string>();
+  const savedMessage = useRef<HTMLParagraphElement>(null);
+  const editorVisit = JSON.stringify([location.state.__TSR_key, owner.revision, viewer?.id]);
+  const showSaved = !!rowOrigin && saved === editorVisit;
+  useEffect(() => {
+    if (showSaved) savedMessage.current?.focus({ preventScroll: true });
+  }, [showSaved]);
   const filterHref = (next: DiscussionFiltersValue) => discussionWindowHref(locale, { sort, ...next });
   const replies = useDiscussionReplyRecovery({
     filters,
@@ -244,6 +252,30 @@ function GlobalWindow() {
           </DiscussionActions>
         ) : null}
       </header>
+      {showSaved && (
+        <p ref={savedMessage} onBlur={() => setSaved(undefined)} role="status" tabIndex={-1} className="mb-2 text-sm">
+          {m.board_answer_saved()}
+        </p>
+      )}
+      {rowOrigin && session?.state === 'signed-in' && session.subject && session.csrfToken && (
+        <AnswerSettings
+          key={rowOrigin.key}
+          placeId={PAGE_GLOBAL_CONTEXT}
+          viewerId={session.subject}
+          csrfToken={session.csrfToken}
+          isCurrent={rowOrigin.isCurrent}
+          onSaved={(mode) => {
+            if (filters.questionStatus && (search.cursor || mode === 'off')) {
+              const next = { ...filters };
+              if (mode === 'off') delete next.questionStatus;
+              void router.navigate({ href: filterHref(next), replace: true });
+              return;
+            }
+            setSaved(editorVisit);
+            void refetch();
+          }}
+        />
+      )}
       {state !== 'closed' ? (
         <DiscussionToolbar
           className="border-b pb-1"

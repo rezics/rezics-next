@@ -203,13 +203,15 @@ export async function runHiddenAnswerJourney({
       try {
         const reader = await readerContext.newPage();
         await openPage(reader, questionsUrl.href);
-        const { result, questionsWindow } = await findQuestionThread(
-          reader,
-          { id: threadId, title },
-          (link) => link.click(),
-          mark,
-        );
+        const {
+          row: questionRow,
+          result,
+          questionsWindow,
+        } = await findQuestionThread(reader, { id: threadId, title }, (link) => link.click(), mark);
         mark('reader-capture-subject-questions-and-exact-link');
+        const subjectAnswer = questionRow.locator('a[data-slot="subject-accepted-answer"]');
+        await expect(subjectAnswer).toBeVisible();
+        await expect(questionRow).toContainText(former.text);
         const threadUrl = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
         const subjectReturn = threadUrl.searchParams.get('subjectReturn');
         const expectedReturn = new URL(questionsWindow);
@@ -263,6 +265,9 @@ export async function runHiddenAnswerJourney({
         await hydrated(reader);
         await expect(result).toBeVisible();
         await expectQuestionReturnFocus(result);
+        mark('reader-confirm-withdrawn-preview-is-gone');
+        await expect(subjectAnswer).toHaveCount(0);
+        await expect(questionRow).not.toContainText(former.text);
         const answered = await native(
           'withheld-answer-is-absent-from-answered-projection',
           200,

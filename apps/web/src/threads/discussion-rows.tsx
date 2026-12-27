@@ -39,7 +39,7 @@ export function DiscussionRows({
   const questions = new Map(page.questions?.map((question) => [question.threadId, question]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
     const question = questions.get(thread.id);
-    const answer = answeredOnly && question?.status === 'answered' ? question.answer : undefined;
+    const answer = question?.status === 'answered' ? question.answer : undefined;
     const title = thread.title ?? m.threads_untitled();
     const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
     return (
@@ -74,18 +74,16 @@ export function DiscussionRows({
               className="gap-1.5 text-[13px]"
               size="sm"
             />
-            {answeredOnly ? (
-              answer && (
-                <a
-                  href={exactRevisionHref(answer, locale)}
-                  data-history-return-key={`accepted-${answer.postId}-${answer.revisionId}`}
-                  className="ui-touch-target inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-foreground underline-offset-4 hover:underline focus-visible:underline"
-                >
-                  {m.rw_discussion_answer_jump()}
-                  <span className="sr-only"> · {title}</span>
-                  <ArrowRightIcon aria-hidden className="size-3.5 shrink-0 rtl:rotate-180" />
-                </a>
-              )
+            {answer ? (
+              <a
+                href={exactRevisionHref(answer, locale)}
+                data-history-return-key={`accepted-${answer.postId}-${answer.revisionId}`}
+                className="ui-touch-target inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-foreground underline-offset-4 hover:underline focus-visible:underline"
+              >
+                {answeredOnly ? m.rw_discussion_answer_jump() : <QuestionStatus status="answered" />}
+                <span className="sr-only"> · {title}</span>
+                <ArrowRightIcon aria-hidden className="size-3.5 shrink-0 rtl:rotate-180" />
+              </a>
             ) : question ? (
               <QuestionStatus status={question.status} />
             ) : thread.question ? (
@@ -94,7 +92,9 @@ export function DiscussionRows({
           </>
         }
         preview={
-          (!answer || !thread.title?.trim()) && thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
+          (!answeredOnly || !answer || !thread.title?.trim()) &&
+          thread.excerpt &&
+          thread.excerpt.trim() !== thread.title?.trim() ? (
             <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
           ) : undefined
         }

@@ -33,6 +33,7 @@ import type { CommunityVisitApplication } from '../contract/visit';
 import { RealmMembersEntry } from '../members/entry';
 import { ReadingScheduleEditor } from '../reading-schedule-view';
 import { RealmBansPanel } from '../realm-bans-panel';
+import { AnswerSettings } from '../realm-community/answer-settings';
 import { RealmDiscussionSlowMode } from '../realm-community/publication-controls';
 import { RetainedPanel } from './retained-panel';
 import { RealmAppsEditor } from './apps-editor';
@@ -579,6 +580,15 @@ export function RealmManagement({
                 <ResourceAccess resourceId={realm.id} />
                 {bans && sectionLink('bans')}
               </div>
+            )}
+            {selected === 'community' && session.csrfToken && (
+              <AnswerSettings
+                key={JSON.stringify([authority.key, realm.id, session.subject])}
+                placeId={realm.id}
+                viewerId={session.subject}
+                csrfToken={session.csrfToken}
+                isCurrent={authority.isCurrent}
+              />
             )}
             <RealmDiscussionSlowMode placeId={realm.id} viewerId={session.subject} authority={authority} />
           </RetainedPanel>

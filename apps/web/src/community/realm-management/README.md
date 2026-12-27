@@ -28,3 +28,16 @@ After an uncertain save, retry repeats the original selection, revision and idem
 Matching IDs on a newer Realm head alone cannot confirm the write. Kernel must return the matching
 receipt. A conflicting change requires a fresh Realm read. Refreshing the page discards the local
 draft and retry key and cannot undo a completed save.
+
+## Accepted answers
+
+Open **Manage Realm → Community** and choose **Off**, **Questions only** or **All discussions**.
+Only a Realm manager can save this [setting](../realm-community/answer-settings.tsx). **Cancel**
+restores the current choice. A stale or uncertain save requires reloading that place's policy.
+Check the fresh value before another change. Changing the policy preserves earlier selections.
+
+A Global moderator uses **Discussions → Accepted answers** in Global. The same editor requests
+the explicit Global Context. The [server function](../realm-community/publication-controls-server.ts)
+checks the signed-in session and forwards the original policy revision with an idempotency key.
+The [native policy](../../../../../services/kernel/src/content/reviews-contract.md#accepted-answers)
+checks current access on every read and command.
