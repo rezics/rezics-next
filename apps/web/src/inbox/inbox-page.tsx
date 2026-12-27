@@ -18,7 +18,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, AtSign, Ellipsis, Gavel, Info, Settings2, X } from 'lucide-react';
+import { ArrowDown, AtSign, Ellipsis, Gavel, Info, Reply, Settings2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ActivityTime } from '@rezics/ui/relative-time';
@@ -79,7 +79,7 @@ import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation }
 import { mutedDiscussionsHref } from './discussion-mute-actions';
 import { ConversationMute, mutableConversation } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
-import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
+import { inboxNoticeSummary, noticeDiscussionTitle, noticeSources } from './notice-summary';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { inboxNoticeDateFormat, repeatedNoticeTimes } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
@@ -105,25 +105,26 @@ type InboxPageIntent = Readonly<{
   readId: number;
 }>;
 
-function visibleNoticeAction(button: HTMLButtonElement) {
-  return button.isConnected && !button.closest('details:not([open])');
+// When a two-notice group becomes a single row, its surviving button is a new element.
+// Prefer the next visible notice, then work backwards. Never pick an arrival or a collapsed row.
+function unreadNeighbours(row: HTMLElement) {
+  const list = row.closest('[data-inbox-rows]');
+  if (!list) return [];
+  const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-notice-id][data-unread="true"]')).filter(
+    (candidate) => !candidate.closest('details:not([open])'),
+  );
+  const index = rows.indexOf(row);
+  if (index < 0) return [];
+  return [...rows.slice(index + 1), ...rows.slice(0, index).reverse()].map((candidate) => candidate.dataset.noticeId!);
 }
 
 function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButtonElement>) {
-  if (event.detail !== 0) return null;
   const origin = event.currentTarget;
-  if (origin.ownerDocument.activeElement !== origin) return null;
-  const list = origin.closest('[data-inbox-rows]');
-  if (!list) return null;
-  const actions = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-inbox-notice-action]'));
-  const index = actions.indexOf(origin);
-  if (index < 0) return null;
-  return {
-    intent,
-    origin,
-    group: origin.closest<HTMLDetailsElement>('details[data-inbox-conversation]'),
-    successors: actions.slice(index + 1).filter(visibleNoticeAction),
-  };
+  const keyboard = event.detail === 0;
+  if (keyboard ? origin.ownerDocument.activeElement !== origin : intent.selection !== 'unread') return null;
+  const row = origin.closest<HTMLElement>('[data-notice-id]');
+  if (!row) return null;
+  return { intent, origin, keyboard, neighbours: unreadNeighbours(row) };
 }
 
 function supplementalKind(item: ResolvedInboxPage['items'][number], title: string) {
@@ -211,6 +212,7 @@ export function InboxRows({
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
   const times = repeatedNoticeTimes(page.items, locale);
+  const sources = noticeSources(page.items, content.realmReference);
   const entries = inboxCatchUpEntries(page.items, groupConversations);
   const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
   const position = ordered.findIndex((item) => item.id === triage?.noticeId);
@@ -246,7 +248,7 @@ export function InboxRows({
           onOpenNotice(noticeId, source);
         }}
       >
-        {renderInboxCatchUp(entries, content.initials, (item, groupTitle) => {
+        {renderInboxCatchUp(entries, content.initials, sources, (item, groupTitle) => {
           const current = triage?.noticeId === item.id;
           const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
@@ -267,17 +269,22 @@ export function InboxRows({
             ? m.inbox_unavailable_item()
             : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
           const title = !hiddenLegacyItem && !groupTitle ? noticeDiscussionTitle(item) : undefined;
+          const actorHeading = !!groupTitle && item.kind === 'reply' && summary === m.inbox_notice_reply_summary();
           const text = title ?? summary;
-          const kind = title ? summary : supplementalKind(item, text);
+          const kind = title || actorHeading ? summary : supplementalKind(item, text);
           const reason =
             hasComposedDisclosure || item.threadId || item.watch ? inboxNoticeReason(item, !!href) : undefined;
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
           const date = exactDate.format(new Date(item.createdAt));
+          const eventTime = times.get(item.id);
+          const source = item.threadId ? sources.get(item.threadId) : undefined;
           const context = hiddenLegacyItem
             ? undefined
-            : title
-              ? item.target?.boardTitle
-              : (item.context ?? inboxTargetContext(item.target));
+            : title || (!item.target?.threadTitle?.trim() && source)
+              ? (source ?? item.target?.boardTitle)
+              : groupTitle && item.target?.threadTitle?.trim() === groupTitle
+                ? undefined
+                : (item.context ?? inboxTargetContext(item.target));
           const retryNotice = uncertainNoticeId === item.id;
           const noticePending = pendingNoticeId === item.id;
           const confirmed = confirmedNoticeId === item.id && !item.unread;
@@ -310,14 +317,25 @@ export function InboxRows({
                 href={noticeDetailHref(item.id)}
               >
                 <Info aria-hidden="true" className="size-4 shrink-0" />
-                {m.inbox_notice_detail_link()}
+                {m.inbox_notice_detail_heading()}
               </a>
             ) : null;
           const options = reason || details;
           const actorLabel = actor.handle ? `${actor.label} @${actor.handle}` : actor.label;
           const delegate =
             item.target?.state === 'available' && item.target.publishedByDelegate && m.publishing_byline();
-          const primaryLinkLabel = [text, context, actorLabel, kind, delegate, readState, date]
+          const primaryLinkLabel = [
+            groupTitle,
+            groupTitle && source,
+            !actorHeading && text,
+            context,
+            actorLabel,
+            kind,
+            delegate,
+            readState,
+            date,
+            eventTime?.reference,
+          ]
             .filter(Boolean)
             .join('. ');
           const visual = (
@@ -336,7 +354,8 @@ export function InboxRows({
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
+              data-current={current || undefined}
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring data-current:bg-muted sm:px-3 sm:py-3"
             >
               <article className="relative grid min-h-11 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 sm:gap-x-3">
                 <div data-content-item-slot="visual" className="relative flex w-8 justify-center self-start">
@@ -361,7 +380,7 @@ export function InboxRows({
                       id={href ? undefined : titleId}
                       className={`flex max-w-prose items-start text-base leading-snug wrap-anywhere ${item.unread ? 'font-semibold' : 'font-medium'}`}
                     >
-                      <bdi className="min-w-0">{text}</bdi>
+                      <bdi className="min-w-0">{actorHeading ? <InboxActorLabel actor={actor} /> : text}</bdi>
                       {item.unread && item.kind === 'mention' && title ? (
                         <AtSign aria-hidden="true" className="ms-2 mt-0.5 size-4 shrink-0" />
                       ) : null}
@@ -372,15 +391,20 @@ export function InboxRows({
                     className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
                   >
                     <span data-notice-byline="true" aria-hidden={href ? true : undefined} className="contents">
-                      <span className="min-w-0 wrap-anywhere">
-                        <InboxActorLabel actor={actor} />
-                      </span>
+                      {!actorHeading ? (
+                        <span className="min-w-0 wrap-anywhere">
+                          <InboxActorLabel actor={actor} />
+                        </span>
+                      ) : null}
                       {kind ? <span className="min-w-0 wrap-anywhere">{kind}</span> : null}
                       {delegate && <span>{delegate}</span>}
                     </span>
                     <span aria-hidden="true" className="text-xs">
                       <ActivityTime value={item.createdAt} locale={locale} />
-                      {times.has(item.id) ? <span className="ms-1 whitespace-nowrap">{times.get(item.id)}</span> : null}
+                      {eventTime ? <span className="ms-1 whitespace-nowrap">{eventTime.time}</span> : null}
+                      {eventTime?.reference ? (
+                        <bdi className="ms-1 whitespace-nowrap">{eventTime.reference}</bdi>
+                      ) : null}
                     </span>
                     {!href ? (
                       <time className="sr-only" dateTime={new Date(item.createdAt).toISOString()}>
@@ -731,7 +755,6 @@ export function ViewerInboxPage({
   const triagePage =
     page?.viewer.accountId === viewer.subject &&
     received.current !== null &&
-    selection === 'all' &&
     visibleItems.length > 0 &&
     episodeOwnerCurrent();
   const loadedUnread = visibleItems.reduce((count, item) => count + Number(item.unread), 0);
@@ -838,7 +861,7 @@ export function ViewerInboxPage({
     };
     const blurred = (event: FocusEvent) => {
       const request = noticeFocus.current;
-      if (!request || event.target !== request.origin || event.relatedTarget) return;
+      if (!request?.keyboard || event.target !== request.origin || event.relatedTarget) return;
       // Browsers can also blur the button while React is removing its row.
       queueMicrotask(() => {
         if (noticeFocus.current === request && request.origin.isConnected) cancelNoticeFocus();
@@ -940,14 +963,18 @@ export function ViewerInboxPage({
       return;
     }
     if (page.items.some((item) => item.id === noticeConfirmedId)) return;
-    const sameGroup = !request.group || (request.group.isConnected && request.group.open);
-    const next = sameGroup
-      ? request.successors.find(
-          (button) =>
-            visibleNoticeAction(button) && !button.disabled && button.getAttribute('aria-disabled') !== 'true',
-        )
-      : undefined;
-    (next ?? boundary.current)?.focus();
+    const next = request.neighbours
+      .map((id) => noticeRow(id)?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]'))
+      .find(
+        (button) =>
+          button &&
+          !button.closest('details:not([open])') &&
+          !button.disabled &&
+          button.getAttribute('aria-disabled') !== 'true',
+      );
+    const nextId = next?.closest<HTMLElement>('[data-notice-id]')?.dataset.noticeId;
+    if (nextId) setTriage({ intent: pageIntent, noticeId: nextId });
+    if (request.keyboard) (next ?? boundary.current)?.focus();
   });
 
   const pageQueryFetching = useCallback(
@@ -1026,7 +1053,7 @@ export function ViewerInboxPage({
     if (item) {
       const row = noticeRow(item.id);
       revealInboxConversation(row);
-      if (detail) setTriage({ intent: pageIntent, noticeId: item.id });
+      if (detail || (!completed.receipt.source && item.unread)) setTriage({ intent: pageIntent, noticeId: item.id });
       const selector = detail
         ? '[data-inbox-notice-detail]'
         : preferences
@@ -1044,7 +1071,17 @@ export function ViewerInboxPage({
         restoreInboxRow(row, action, completed.receipt.rowTop);
       } else boundary.current?.focus();
     } else {
-      boundary.current?.focus();
+      const next =
+        matchesAddress && completed.receipt.markedRead
+          ? currentPage?.items.find((candidate) => candidate.unread && candidate.id === completed.receipt.neighbourId)
+          : undefined;
+      const row = next && noticeRow(next.id);
+      const action = row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
+      if (next && row && action) {
+        revealInboxConversation(row);
+        setTriage({ intent: pageIntent, noticeId: next.id });
+        restoreInboxRow(row, action, completed.receipt.rowTop);
+      } else boundary.current?.focus();
     }
   });
 
@@ -1238,8 +1275,11 @@ export function ViewerInboxPage({
       const responseVersion = read.dataUpdateCount;
       const currentLocale = getLocale();
       const row = noticeId === null ? undefined : noticeRow(noticeId);
+      const neighbourId =
+        row && destination === 'detail' && selection === 'unread' ? unreadNeighbours(row)[0] : undefined;
       let departed = false;
       armInboxReturn(router, {
+        ...(neighbourId && { neighbourId }),
         ...(row && { rowTop: row.getBoundingClientRect().top }),
         historyKey,
         selection,
@@ -1510,6 +1550,7 @@ export function ViewerInboxPage({
     const unread = appliedSelection === 'unread';
     if (readable?.next || cursor !== undefined)
       return unread ? m.inbox_triage_no_unread_loaded() : m.inbox_triage_no_loaded();
+    if (appliedKind === 'reply') return unread ? m.inbox_triage_no_unread_replies() : m.inbox_triage_no_replies();
     if (appliedKind === 'moderation_decision')
       return unread ? m.inbox_triage_no_unread_moderation() : m.inbox_triage_no_moderation();
     if (appliedKind === 'mention') return unread ? m.inbox_triage_no_unread_mentions() : m.inbox_triage_no_mentions();
@@ -1683,6 +1724,12 @@ export function ViewerInboxPage({
           </h1>
           <InboxUnreadSummary
             loadedUnread={loadedUnread}
+            refreshOnReturn={
+              admittedReturn?.phase === 'arrived' &&
+              !!admittedReturn.noticeId &&
+              !admittedReturn.markedRead &&
+              (!admittedReturn.source || admittedReturn.source === 'detail')
+            }
             showPageStatus={triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching}
           />
         </div>
@@ -1770,12 +1817,16 @@ export function ViewerInboxPage({
                   <ToggleGroup
                     aria-label={m.inbox_triage_filter_kind()}
                     variant="outline"
-                    className={`${choiceGroupClass} gap-1.5`}
+                    className={`${choiceGroupClass} flex-wrap gap-1.5`}
                     value={appliedKind ? [appliedKind] : []}
                     onValueChange={([next]) => {
                       if (next === undefined || isInboxKindFilter(next)) chooseFilters(appliedSelection, next);
                     }}
                   >
+                    <ToggleGroupItem value="reply" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
+                      {appliedKind === 'reply' ? <X aria-hidden="true" /> : <Reply aria-hidden="true" />}
+                      {m.inbox_kind_reply()}
+                    </ToggleGroupItem>
                     <ToggleGroupItem value="mention" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
                       {appliedKind === 'mention' ? <X aria-hidden="true" /> : <AtSign aria-hidden="true" />}
                       {m.inbox_kind_mention()}
@@ -1793,7 +1844,7 @@ export function ViewerInboxPage({
                   </ToggleGroup>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  {triagePage && hasUnread ? (
+                  {triagePage && selection === 'all' && hasUnread ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -1831,8 +1882,11 @@ export function ViewerInboxPage({
                       >
                         {markLabel}
                       </Button>
-                      <span id={`${boundaryId}-cutoff`} className="sr-only">
-                        {m.inbox_triage_mark_help()}
+                      <span
+                        id={`${boundaryId}-cutoff`}
+                        className="w-full text-sm text-muted-foreground wrap-anywhere sm:w-auto sm:max-w-sm"
+                      >
+                        {cursor === undefined ? m.inbox_triage_mark_help() : m.inbox_triage_mark_older_help()}
                       </span>
                     </>
                   ) : null}
@@ -1936,7 +1990,7 @@ export function ViewerInboxPage({
                 content={content}
                 groupConversations={readable.viewer.accountId === viewer.subject && episodeOwnerCurrent()}
                 onMarkSeen={markNoticeSeen}
-                focusableWhilePending={noticeFocus.current !== null}
+                focusableWhilePending={noticeFocus.current?.keyboard === true}
                 onRetrySeen={retryNoticeSeen}
                 pendingNoticeId={noticePendingId}
                 uncertainNoticeId={noticeFailure ? (noticeAttemptView?.noticeId ?? null) : null}

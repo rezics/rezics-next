@@ -48,7 +48,7 @@ function Journey() {
         containerId={parent.threadId}
         credentialMode="session"
         onPendingChange={setPending}
-        onCancel={() => select(null)}
+        onReplyToThread={() => select(null)}
         onSubmit={write}
         onSuccess={(post) => {
           setSent(post);
@@ -64,7 +64,17 @@ const meta = {
   parameters: { layout: 'padded' },
   render: () => <Journey />,
   beforeEach: () => {
-    write.mockReset().mockResolvedValue({ ok: false, reason: 'unavailable' });
+    write.mockReset().mockImplementation(async (input) => ({
+      ok: true,
+      value: {
+        ...parent,
+        body: input.body,
+        parentId: input.parentId ?? null,
+        availability: 'available',
+        visibility: 'published',
+        id: '0192f3a0-6c1e-7b2a-9d4e-000000000002',
+      },
+    }));
   },
 } satisfies Meta;
 export default meta;
@@ -84,32 +94,25 @@ export const Selected: Story = {
   },
 };
 export const Cancelled: Story = {
+  name: 'Reply to the thread instead',
   tags: ['interaction'],
   play: async (context) => {
     const { canvas, editor } = await selectAndType(context);
     await userEvent.click(canvas.getByRole('button', { name: m.thread_reply_cancel_target() }));
     await expect(editor).toHaveFocus();
     await expect(editor).toHaveTextContent('Keep my reply draft.');
-    await expect(canvas.queryByRole('status')).toBeNull();
+    const send = canvas.getByRole('button', { name: m.thread_write_send() });
+    await expect(send).toHaveAccessibleDescription(`${m.thread_reply_to_discussion()} · ${m.threads_untitled()}`);
+    await userEvent.click(send);
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await expect(write.mock.calls[0]![0]).not.toHaveProperty('parentId');
+    await waitFor(() => expect(editor).not.toHaveTextContent('Keep my reply draft.'));
   },
 };
 export const Retry: Story = {
   tags: ['interaction'],
   beforeEach: () => {
-    write
-      .mockReset()
-      .mockRejectedValueOnce(new Error('Response lost'))
-      .mockImplementation(async (input) => ({
-        ok: true,
-        value: {
-          ...parent,
-          body: input.body,
-          parentId: input.parentId ?? null,
-          availability: 'available',
-          visibility: 'published',
-          id: '0192f3a0-6c1e-7b2a-9d4e-000000000002',
-        },
-      }));
+    write.mockRejectedValueOnce(new Error('Response lost'));
   },
   play: async (context) => {
     const { canvas, editor } = await selectAndType(context);

@@ -93,7 +93,8 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
         containerId={thread.id}
         initialKey={id(700)}
         onPendingChange={() => {}}
-        onCancel={() => setTarget({ parentId: null, focusRequest: 0 })}
+        credentialMode="session"
+        onReplyToThread={() => setTarget({ parentId: null, focusRequest: 0 })}
         onSubmit={async () => ({ ok: false, reason: 'unavailable' })}
         onSuccess={() => {}}
       />

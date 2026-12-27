@@ -238,7 +238,14 @@ export async function writeQuestionBoundRatingForCurrentReader(
     ...input,
     questionId: input.question.id,
     authorization,
-    observation: { subjectId: input.subjectId, question: input.question },
+    observation: {
+      subjectId: input.subjectId,
+      question: input.question,
+      // DELETE has no body. The standard question's observation protects the exact vote under lock.
+      ...(input.units === null && input.expectedRevision !== undefined
+        ? { ownVoteRevision: input.expectedRevision }
+        : {}),
+    },
   });
 }
 export const changeQuestionBoundRating = createServerFn({ method: 'POST' })

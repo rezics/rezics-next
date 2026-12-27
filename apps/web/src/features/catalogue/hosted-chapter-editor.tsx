@@ -4,17 +4,22 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useChapterTitle } from '../../books/reader/catalogue-contents';
 import { chapterReading } from '../../books/reader/catalogue-chapters';
 import { pastedChapter } from '../../books/reader/address';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { browserObservation } from '../../session';
 import { useSession } from '../../session/query';
 import { browserPublicOrigin } from '../../shell/origin';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import type { HostedChapterEditorProps } from '../pages/semantic-render-port';
 import { CorrectionEntry } from './correction-entry';
+import { useCatalogueOutcomeFocus } from './catalogue-return-focus';
+import { rememberChapterProposal } from './chapter-proposal-visit';
 import { submitFactCorrection } from './subject-facts-actions';
 import type { FactResult } from './subject-facts';
 
@@ -80,27 +85,61 @@ function BindingForm({
   here: string;
 }) {
   const input = useId();
+  const observation = browserObservation(useQueryClient());
+  const owner = observation.getSnapshot();
   const [draft, setDraft] = useState<{ raw: string; key: string; placement?: Binding['placement'] }>({
     raw: '',
     key: '',
   });
   const [result, setResult] = useState<FactResult>();
   const [busy, setBusy] = useState(false);
+  const feedback = useCatalogueOutcomeFocus(busy);
   const href = draft.raw ? pastedChapter(draft.raw, browserPublicOrigin()) : undefined;
   const { title, pending, retry } = useChapterTitle(href, locale);
   const o = { locale };
-  if (result?.ok)
+  if (result?.ok) {
+    const submitted = draft.placement;
+    const position = submitted?.position
+      ? m.book_catalogue_position({ position: submitted.positionLabel }, o)
+      : submitted?.positionLabel;
+    const review =
+      here + '/edit?' + new URLSearchParams({ reviewProperty: chapterReading, candidate: result.candidate });
     return (
-      <p role="status" className="py-2">
-        {m.correction_proposed({}, o)}{' '}
-        <a
-          className="underline underline-offset-4"
-          href={here + '/edit?' + new URLSearchParams({ reviewProperty: chapterReading, candidate: result.candidate })}
+      <div
+        ref={feedback.outcome}
+        tabIndex={-1}
+        role="status"
+        className="grid min-w-0 scroll-my-24 gap-1 rounded-sm p-3 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <p className="font-medium">
+          {m.facts_result_proposed({}, o)} · {m.changes_revision({ revision: String(result.revision) }, o)}
+        </p>
+        {submitted && (
+          <p>
+            <bdi>{position}</bdi> · <bdi>{submitted.label || m.subject_value_unlabelled({}, o)}</bdi>
+          </p>
+        )}
+        {title && <bdi>{title}</bdi>}
+        <p className="text-muted-foreground">{m.candidate_unresolved({}, o)}</p>
+        <Link
+          className="ui-touch-target inline-flex w-fit max-w-full items-center text-destination underline underline-offset-4"
+          to={review as never}
+          onClick={(event) => {
+            if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (submitted?.recordHref && owner.state === 'signed-in' && owner.observation.subject === viewer)
+              rememberChapterProposal(owner, {
+                subject: id,
+                candidate: result.candidate,
+                locale,
+                href: submitted.recordHref,
+              });
+          }}
         >
-          {m.candidate_entry({}, o)}
-        </a>
-      </p>
+          {m.changes_view_proposal({}, o)}
+        </Link>
+      </div>
     );
+  }
   const uncertain = result?.reason === 'uncertain' || result?.reason === 'unavailable';
   const invalid = !!draft.raw && !href;
   const locked = busy || uncertain;
@@ -116,6 +155,7 @@ function BindingForm({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!href || !canSubmit) return;
+        feedback.expectResult(() => observation.getSnapshot() === owner);
         setBusy(true);
         try {
           const response = await submitFactCorrection({

@@ -101,7 +101,7 @@ function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<Aut
   return document;
 }
 
-async function pageSubjectRead(id: string, locale: string, context?: string) {
+export async function pageSubjectRead(id: string, locale: string, context?: string) {
   const read = classicSubjectRead(id, locale, context);
   function link(href: string, statement: string, placement?: string) {
     (read.subject.statements['rezics:hostedChapter'] ??= []).push({

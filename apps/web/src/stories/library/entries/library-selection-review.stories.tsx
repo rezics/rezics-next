@@ -53,7 +53,7 @@ async function selectedReview(context: { canvasElement: HTMLElement }, unavailab
   const dialog = await open();
   const review = within(dialog);
   if (unavailable) {
-    await waitFor(() => expect(review.getByText(m.library_selection_status_unavailable())).toBeVisible());
+    await waitFor(() => expect(review.getByText(m.library_selection_status_access())).toBeVisible());
     expect(review.queryByRole('combobox')).toBeNull();
     expect(review.queryByRole('button', { name: m.library_bulk_status_review() })).toBeNull();
   } else {

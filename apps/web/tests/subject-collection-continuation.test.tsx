@@ -492,11 +492,11 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   const original = members[0]!.data;
   expect(original.collectionId).toBe(id(101));
   await act(async () => members[0]!.reject(new Error('lost member')));
-  expect(window.document.body.textContent).toContain(m.library_subject_unavailable());
+  expect(window.document.body.textContent).toContain(m.library_subject_add_unconfirmed());
   await act(async () => window.document.querySelector<HTMLButtonElement>('button[data-collection-inspect]')!.click());
   expect(button(m.library_destination_choose()).disabled).toBe(true);
   expect(members).toHaveLength(1);
-  await click(m.library_selection_retry());
+  await click(m.library_subject_retry_add());
   expect(members[1]!.data).toEqual(original);
   await act(async () => members[1]!.resolve({ result: 'dynamic' }));
   expect(window.document.body.textContent).toContain(m.library_subject_collection_dynamic());

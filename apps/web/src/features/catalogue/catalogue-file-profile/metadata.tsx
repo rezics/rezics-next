@@ -9,7 +9,7 @@ import { catalogueFileDestinationHref } from '../catalogue-file-reader/navigatio
 import { specialistLink, specialistRow } from '../specialist-profile';
 import { PartValue } from '../statement-editor-view';
 import { StatementReferenceGroups } from '../statement-reference-groups';
-import { hashProperty, historicalStatement, quantityDisplay, rawIdentifier } from './model';
+import { hashProperty, historicalStatement, rawIdentifier } from './model';
 import type { CatalogueFileRead, FileFact } from './read';
 
 type Current = Extract<CatalogueFileRead, { ok: true }>;
@@ -21,7 +21,6 @@ function FileValue({ statement, read, locale }: { statement: Statement; read: Cu
   const historical = historicalStatement(statement, read.digest);
   const identifier =
     statement.property.id === hashProperty(read.release, subject.type) ? rawIdentifier(statement) : undefined;
-  const quantity = quantityDisplay(statement, related, locale);
   const label = (id: string) => pickText(read.release.properties[id]?.labels ?? {}, locale);
   const value = (part: Statement | Statement['qualifiers'][number]) => {
     if (part.property.data_type !== 'wikibase-item' || part.value.type !== 'value')
@@ -53,11 +52,6 @@ function FileValue({ statement, read, locale }: { statement: Statement; read: Cu
           </code>
           <p className="text-sm text-muted-foreground">{m.catalogue_file_hash_statement({}, o)}</p>
         </>
-      ) : quantity ? (
-        <p className="tabular-nums">
-          {quantity.amount}
-          {quantity.unit ? ` ${quantity.unit}` : ''}
-        </p>
       ) : (
         value(statement)
       )}
