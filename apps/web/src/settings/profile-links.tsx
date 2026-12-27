@@ -70,7 +70,7 @@ export function ProfileLinks({
               type="button"
               size="icon"
               variant="ghost"
-              className="ui-control shrink-0"
+              className="ui-control shrink-0 aria-disabled:cursor-default aria-disabled:opacity-50"
               title={action}
               aria-label={`${action} · ${name}`}
               focusableWhenDisabled={!disabled}
