@@ -209,6 +209,30 @@ The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private
 directory is unavailable.
 
+## Saved discussion views
+
+In the private directory, combine **Bugs**, a tag and a Subject linked in the opening post.
+Choose **Saved views** beside the heading, check **Current filters** and enter a private name.
+The [dialog](realm-community/discussion-views.tsx) uses the applied selection and sort order.
+It never sends a cursor, unsubmitted filters or a private reply search. Opening the name starts a
+fresh directory read. The ordinary selection link carries no private name, view ID or subscription.
+
+To revise the view, apply the desired filters, choose **Update view** on its row and confirm the
+name and replacement. Each save turns alerts off. **Start alerts** requests Inbox notices for new
+matching publications. Include subcategories, require an empty assignment field, limit the view to
+questions or require a phrase in the title or opening. Filters for approvals, answer status or
+reply status are for reading only.
+The [native rules](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+determine which selections support alerts. Keep all filters when a view is available only for reading.
+[Discussion notifications](../threads/board-watch.md) remains an independent place watch.
+
+The [account request](realm-community/discussion-view-transport.ts) reads up to 20 private views on
+open. The directory shows only this Realm. Settings → Watches → Saved views covers all Realms.
+A reader can still stop alerts and remove a view after losing directory access. Confirm removal first.
+An uncertain command keeps its exact operands and key across dialog dismissal in the same visit.
+Retry it or check current state. A successful command rereads the inventory and shows the affected
+view first. A later change or a conflicting revision requires a new decision.
+
 ## Rating meaning and unavailable seams
 
 Decision: RealmHome provides no authorized rating choices or readiness, so rating discovery opens
