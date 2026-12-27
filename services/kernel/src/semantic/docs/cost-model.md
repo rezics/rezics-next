@@ -50,10 +50,17 @@ generation inside its existing trigger. A rolled-back attempt still pays that wo
 allocation. The 16-byte incarnation replaces a 4-byte sequence value. The home and transaction primary
 key bounds each exact lookup to one row. History uses the same pair for its header and checks the
 incarnation there. This removes one unique index entry each on the native set and History header.
-For each of k associated artifacts, History still writes a copy with its own locator, pending and
-primary indexes. Each stores the two UUIDs once. Staged position finalization probes the header and the
-exact set and partition prefix of the copy primary key, visiting at most those k copies. It needs no separate
-indexes of unpositioned headers or copies. No extra statements or background pass issue identities.
+
+Each History copy stores both UUIDs once. The primary key `(partition_no, artifact_type, locator)`
+identifies a single artifact owner. A pending copy inserted with its position costs two index entries,
+one for this key and one for pending rotation. A Book with one receipt and three events therefore
+writes four copy rows and eight copy index entries. Account locators remain separate.
+
+Each pending Work copy staged before its position is known costs a third entry in the partial
+index on `(source_partition, original_transaction, set_incarnation)` where `original_position IS NULL`.
+[Finalization](../../history/adapters/record-source-set.ts#L185) probes the header and only the staged
+copies of that set, retaining the original partition check. Charge one update per staged copy.
+Setting the position changes index membership and writes the primary and pending entries again.
 Purge rotates one original at a time within the source and deletion generation, then reads the bounded
 due prefix under that exact incarnation. Physical page, WAL and latency effects remain unmeasured.
 
