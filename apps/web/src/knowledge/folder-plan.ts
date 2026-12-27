@@ -3,6 +3,9 @@ import { noteTitle, parentPath, type FolderNote } from './folder-source';
 import { writeReference, type ReferenceDraft } from './reference-model';
 import type { KnowledgeDocumentReceipt } from './private-knowledge';
 
+import { linkKey } from './folder-record';
+import type { FolderRecovery } from './folder-recovery';
+
 export type FolderStep = {
   path: string;
   title: string;
@@ -14,12 +17,12 @@ export type FolderStep = {
 
 // The server allocates IDs. Create parents and link targets before their dependents.
 // Back edges get a child page so even cycles can use the unshared-only create command.
-export function folderPlan(notes: FolderNote[], selected: Set<string>, linksTitle: string) {
+export function folderPlan(notes: FolderNote[], selected: Set<string>, linksTitle: string, recovery?: FolderRecovery) {
   const index = new Map(notes.filter((n) => selected.has(n.path)).map((n) => [n.path, n]));
   const steps: FolderStep[] = [];
   const deferred: FolderStep[] = [];
   const visited = new Set<string>();
-  const ready = new Set<string>();
+  const ready = new Set(recovery?.verified.keys());
 
   function folder(path: string) {
     if (!path || ready.has(path)) return;
@@ -39,6 +42,10 @@ export function folderPlan(notes: FolderNote[], selected: Set<string>, linksTitl
     const targets: string[] = [];
     const later: string[] = [];
     for (const target of new Set(links.map((link) => link.target))) {
+      if (target && ready.has(target)) {
+        targets.push(target);
+        continue;
+      }
       const destination = target && index.get(target);
       if (!destination) continue;
       visit(destination);
@@ -48,7 +55,7 @@ export function folderPlan(notes: FolderNote[], selected: Set<string>, linksTitl
     ready.add(path);
     if (later.length)
       deferred.push({
-        path: path + '/' + linksTitle,
+        path: linkKey(path),
         title: linksTitle,
         parent: path,
         targets: later,
@@ -57,6 +64,22 @@ export function folderPlan(notes: FolderNote[], selected: Set<string>, linksTitl
       });
   }
   for (const note of index.values()) visit(note);
+  if (recovery) {
+    for (const note of notes) {
+      const key = linkKey(note.path);
+      if (!selected.has(key) || !recovery.verified.has(note.path)) continue;
+      const targets = missingLinks(note, selected, recovery);
+      if (targets.length)
+        deferred.push({
+          path: key,
+          title: linksTitle,
+          parent: note.path,
+          targets,
+          body: fromPlainText(note.path, 'blocks'),
+          kind: 'links',
+        });
+    }
+  }
   return [...steps, ...deferred];
 }
 
@@ -75,4 +98,20 @@ export function folderDraft(step: FolderStep, saved: Map<string, KnowledgeDocume
     );
   }
   return draft;
+}
+
+// Never edit earlier notes. Offer a separate child only for edges missing from current live references.
+export function missingLinks(note: FolderNote, selected: Set<string>, recovery: FolderRecovery) {
+  const targets = new Set<string>();
+  for (const { target } of note.links) {
+    if (!target) continue;
+    const id = recovery.verified.get(target)?.documentId;
+    if (
+      id
+        ? !recovery.references.get(note.path)?.has(id) && !recovery.references.get(linkKey(note.path))?.has(id)
+        : selected.has(target)
+    )
+      targets.add(target);
+  }
+  return [...targets];
 }
