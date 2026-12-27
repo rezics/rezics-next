@@ -6138,6 +6138,27 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
         error: never;
       };
+      "openings": {
+        "get": { // hosted_catalogue.find_openings
+          body: unknown;
+          headers: unknown;
+          params: {};
+          query: { title: string; cursor?: string; };
+          response: {
+            200: { items: { catalogueId: string; revisionId: string; title: string; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            404: ProblemDocument<'not_found'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
       ":id": {
         "get": { // hosted_catalogue.get
           body: unknown;
@@ -10918,6 +10939,48 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         error: never;
       };
       ":catalogueId": {
+        "discovery": {
+          "get": { // manuscript.get_discovery
+            body: unknown;
+            headers: unknown;
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { revisionId: string; enabled: boolean; catalogueId: string; independent: boolean; title: string | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+          "put": { // manuscript.set_discovery
+            body: { revisionId: string; enabled: boolean; };
+            headers: { "idempotency-key": string; 'if-match': string; };
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { catalogueId: string; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'media_unavailable'>;
+              410: ProblemDocument<'command_result_erased'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
         "documents": {
           "get": { // manuscript.list_documents
             body: unknown;
