@@ -1,7 +1,10 @@
 import type { RealmBookLabelChange, RealmBookLabelPage } from '@rezics/client';
+import classics from '../../../../../fixtures/literature/classics.json';
 import { book, bookId, bookShort, bookSparse } from '../fixtures/book-showcase';
+import { classicBooks, classicSummary } from '../fixtures/classic-books';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
+import { interfaceRealmHome, interfaceRealmId } from './realm-home-interface';
 
 const bookRealm = bookId(939);
 let serial = 1040;
@@ -45,6 +48,37 @@ export function prepareRealmBookLabels() {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/bookLabels`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_book_labels')) return { status: 403 };
+      const query = new URL(request.url).searchParams;
+      const topic = query.get('property') === 'schema:keywords';
+      const concept = topic ? classics.concepts.familyRelationships : classics.concepts.literaryFiction;
+      const subject = (id: string) => ({ id, label: classicSummary(id).label.value });
+      // Both works share the club's label, even though their catalogue classifications differ.
+      const paired = classicBooks
+        .slice(0, 2)
+        .map(({ id }, index) => ({ id, decisionId: bookId((topic ? 1150 : 1140) + index) }));
+      const work = paired.find(({ id }) => id === query.get('bookId'));
+      if (query.has('bookId') && !work) return { status: 404 };
+      if ((!work || query.has('conceptId')) && query.get('conceptId') !== concept.id) return { status: 404 };
+      const { realmId: id, title, address, headRevisionId: head } = interfaceRealmHome(false).realm;
+      const page: RealmBookLabelPage = {
+        realm: { id, title, address, head, visibility: 'public' },
+        property: topic ? 'schema:keywords' : 'schema:genre',
+        canManage: false,
+        direction: work ? 'concepts' : 'books',
+        anchor: subject(work?.id ?? concept.id),
+        items: work
+          ? [{ target: subject(concept.id), decisionId: work.decisionId, endorsed: true }]
+          : paired.map(({ id, decisionId }) => ({ target: subject(id), decisionId, endorsed: true })),
+        next: null,
+      };
+      return { status: 200, ...page };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/realms/' + bookRealm,

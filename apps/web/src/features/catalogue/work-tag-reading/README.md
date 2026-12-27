@@ -54,12 +54,23 @@ A manager can search for a Concept by name or paste its ID for an exact review. 
 book, Realm, visibility, label type and Concept before confirming. An uncertain response
 offers a retry with the same request. A changed decision requires another review.
 
-Open a label to see the club’s Books with that exact classification. Book links open a separate
-tab. Back returns to the originating label and page when still available. Closing returns
+Open a label to see the club’s Books with that exact classification. Both lists identify the
+manager’s decision. Members may disagree. Book links open a separate tab.
+Back returns to the originating label and page when still available. Closing returns
 focus to Realm labels. Each move reloads one private window. The dialog retains up to eight
 previous cursor positions per direction and discards the visit when the reader changes.
+
+For a public Realm, **Discussions that link to this book** opens the
+[linked discussion directory](../../../community/realm-catalogue-navigation.md#linked-discussion-subjects)
+in a new tab. The link needs either private directory access or current public admission.
+It uses only the Realm and the original Book. A discussion qualifies by linking that Book
+in its opening, even when the Realm has no configured fields. The reference says nothing
+about the author’s membership or position on a label. Showing this link requires no
+membership, reply or poll data.
 
 In the [Book examples](../../../stories/book/works/realm-book-labels.stories.tsx), open
 `night-ferry` and try the two identically named topics on *The Atlas of Borrowed Days*.
 *A Map Still Unfolding* starts with no catalogue tags and no Realm endorsements. In either
 example, paste `0193b000-0000-7000-8000-000000000963` to review *Night watches*.
+In **Reader**, follow *Dream of the Red Chamber* to its discussions in Readers Across Languages.
+Compare **Private Directory** and **Without Directory** with the same labels and reader.

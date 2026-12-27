@@ -5,8 +5,10 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { UsersRound } from 'lucide-react';
+import { ExternalLink, UsersRound } from 'lucide-react';
 import type { RealmLabelRead, RealmLabelWrite } from '../../../community/realm-book-label-actions';
+import { classificationHref } from '../../../community/realm-community/linked-subject-address';
+import { useOperationAdmission, usePublicDiscussionAdmission } from '../../../kernel/exposure';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -246,20 +248,26 @@ function LabelVisit({ book, title, transport }: Props) {
       )}
       {page && where && position && (
         <>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b pb-3">
-            <strong className="text-base">
-              <bdi>{page.realm.title}</bdi>
-            </strong>
-            {page.realm.address && <bdi dir="ltr">@{page.realm.address}</bdi>}
-            <ResourceIdentifier label={m.realm_resource_label()} value={page.realm.id} preview={where.realmPreview} />
-            <span className="text-muted-foreground">
-              {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
-            </span>
-            {!link && (
-              <Button variant="ghost" size="sm" className="ui-control-sm ms-auto" onClick={reset}>
-                {m.realm_publication_change()}
-              </Button>
-            )}
+          <div className="grid gap-1 border-b pb-3">
+            <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                <strong className="basis-full text-base">
+                  <bdi>{page.realm.title}</bdi>
+                </strong>
+                {page.realm.address && <bdi dir="ltr">@{page.realm.address}</bdi>}
+                <ResourceIdentifier label={m.realm_resource_label()} value={page.realm.id} preview={where.realmPreview} />
+                <span className="text-muted-foreground">
+                  {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
+                </span>
+              </div>
+              {!link && (
+                <Button variant="ghost" size="sm" className="ui-control-sm" onClick={reset}>
+                  {m.realm_publication_change()}
+                </Button>
+              )}
+            </div>
+            {!review && <p className="text-pretty text-muted-foreground">{m.realm_book_label_authorship()}</p>}
+            {!link && page.realm.visibility === 'public' && <BookDiscussions realmId={page.realm.id} bookId={book} />}
           </div>
           {review ? (
             <>
@@ -327,6 +335,28 @@ function LabelVisit({ book, title, transport }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+function BookDiscussions({ realmId, bookId }: { realmId: string; bookId: string }) {
+  const directory = useOperationAdmission('realm.discussion_subjects', undefined, true);
+  const publicDirectory = usePublicDiscussionAdmission(directory === 'denied');
+  if (directory !== 'available' && publicDirectory !== 'available') return null;
+  const href = classificationHref(`/${getLocale()}/realms/${realmId}`, {
+    subjectType: 'schema:Book',
+    subjectId: bookId,
+  });
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="ui-touch-target inline-flex items-center justify-self-start gap-1 text-destination hover:underline"
+    >
+      {m.realm_book_label_discussions()}
+      <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+      <span className="sr-only"> · {m.books_catalogue_new_tab()}</span>
+    </a>
   );
 }
 
@@ -415,7 +445,7 @@ function LabelList({
               <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-1">
                 {books ? (
                   <a
-                    className="ui-touch-target text-destination hover:underline"
+                    className="ui-touch-target inline-flex items-center text-destination hover:underline"
                     target="_blank"
                     rel="noopener noreferrer"
                     href={subjectHref({ id: target.id, label: name }, getLocale()).href}
