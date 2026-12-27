@@ -14,14 +14,15 @@ from **Private drafts**. The review runs on this device. Leaving the page clears
 1. Select a local export or paste JSON or a transcript with `## User` and `## Assistant` headings.
    For a Perplexity answer, choose that option under
    **Supported exports and limits** first.
-2. For a batch, search by title or source, enter words under **Search visible message text**,
-   or use both fields. A phrase finds messages on other branches too. Check the date and
-   message number beside the excerpt. **Import details** explains skips and limits. Try
-   smaller batches if an entry is missing.
-3. Open a matching message. **Back** returns to that result. Use **Go to message** with its
-   number to read it in context. Nothing starts selected for a message match. **Select branch
-   through** that number includes earlier messages on that path too. For a conversation opened
-   without a phrase, check the initial selection. The export may indicate a different branch.
+2. For a batch, combine any of **Search titles or sources**, **Search visible message text**
+   and **Message date (local)**. Search includes other branches. Use the day the message
+   appeared in your device’s time zone. Clear the date and search again to include undated
+   turns. Check **Import details** for skipped records. Try smaller files if a limit was reached.
+3. Open a matching message. **Back** returns to that result. If words repeat, use **Next match**
+   and **Previous match** to check the surrounding words, then **Go to message** to read in
+   context. Nothing starts selected for a message match. **Select only** keeps the whole
+   message. **Select branch through** also keeps earlier messages on that path. When opening
+   a conversation by title alone, check which branch the export selected.
    Open **Edit title, hide names or replace text** to change the title or remove a phrase.
    **Anonymous** starts on for visitors. Aliases hide speaker names, but the title, message text,
    topics and model details can still identify someone.
@@ -34,7 +35,9 @@ If you still need the file, choose **Stay** in the warning. **Leave** clears the
 continues to sign-in. Choose the downloaded file again when you return. **Clear import** lets you
 discard the local review without leaving the page. Your original files stay unchanged.
 
-After signing in, **Open in draft editor** starts an unsaved copy. **Save privately** and publishing
+After signing in, **Open in draft editor** starts an unsaved copy at the matched message if
+you kept it. Its number may have changed. If you replaced text or the phrase spans paragraphs,
+check the whole message for context. **Save privately** and publishing
 are separate actions. If the result is uncertain, choose **Retry the same operation**.
 The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
 titles and message counts repeat. A new import leaves saved drafts untouched.
