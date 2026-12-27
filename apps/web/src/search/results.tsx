@@ -440,6 +440,14 @@ export function ResultRow({
   const aliasMatches = reasons.filter(
     (reason) => reason.field === 'alias' && reason.language === aliasLanguage && aliases?.includes(reason.text),
   );
+  // A translated title can have several printings with the same date and credits.
+  const printing = repeated && edition?.cue === description.text.trim();
+  const descriptionView = description.text ? (
+    <ItemDescription lang={description.lang} dir="auto" className="text-start">
+      {descriptionMatch ? highlight(descriptionMatch) : description.text}
+    </ItemDescription>
+  ) : null;
+  const preview = printing ? null : descriptionView;
   const remaining = reasons.filter(
     (reason) => reason !== titleMatch && reason !== descriptionMatch && !aliasMatches.includes(reason),
   );
@@ -484,6 +492,7 @@ export function ResultRow({
         ) : null
       }
       metadata={
+        printing ||
         (!distinguish && (rowType.text || date !== undefined || short)) ||
         details ||
         aliases?.length ||
@@ -514,6 +523,7 @@ export function ResultRow({
                 </div>,
               )}
             </div>
+            {printing && descriptionView}
             {factItems.length > 0 ? (
               <p data-slot="member-list-row-facts">
                 {hasParent ? (
@@ -541,16 +551,14 @@ export function ResultRow({
         ) : null
       }
       preview={
-        description.text || inspection ? (
+        inspection ? (
           <>
-            {description.text ? (
-              <ItemDescription lang={description.lang} dir="auto" className="text-start">
-                {descriptionMatch ? highlight(descriptionMatch) : description.text}
-              </ItemDescription>
-            ) : null}
+            {preview}
             {inspection}
           </>
-        ) : null
+        ) : (
+          preview
+        )
       }
       trailing={
         (work && librarySignedIn !== undefined) || hit.figure ? (
