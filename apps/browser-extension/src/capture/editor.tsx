@@ -22,12 +22,14 @@ export function Editor({
   libraryOnly,
   fromReview,
   fromQueue,
+  highlight,
   openSaved,
 }: {
   initial: SavedClip;
   libraryOnly?: boolean;
   fromReview: boolean;
   fromQueue: boolean;
+  highlight?: number;
   openSaved: (clip: SavedClip) => void;
   webOrigin: string;
   close: (saved?: SavedClip, deleted?: boolean) => void;
@@ -35,7 +37,8 @@ export function Editor({
   const { updateClip, locate, getClip } = useCapture();
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
-  const [reading, read] = useState(!!(fromQueue && initial.revision && initial.reading));
+  const [reading, read] = useState(highlight !== undefined || !!(fromQueue && initial.revision && initial.reading));
+  const [start, setStart] = useState(highlight);
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
   const [include, setInclude] = useState(() => defaultInclusion(initial));
@@ -64,8 +67,10 @@ export function Editor({
     report('');
     try {
       report(await task());
+      return true;
     } catch (error) {
       fail(error instanceof Error ? error.message : 'Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -85,12 +90,16 @@ export function Editor({
     return '';
   }
 
+  async function updateReading(change: Pick<SavedClip, 'reading' | 'highlights'>) {
+    const next = await updateClip({ ...saved, ...change });
+    if ('duplicate' in next) throw Error('Reopen the saved clip.');
+    set(next);
+    remember(next);
+  }
+
   function move(reading: SavedClip['reading']) {
-    void run(async () => {
-      const next = await updateClip({ ...saved, reading });
-      if ('duplicate' in next) throw Error('Reopen the saved clip.');
-      set(next);
-      remember(next);
+    return run(async () => {
+      await updateReading({ reading });
       if (!reading) {
         read(false);
         window.scrollTo(0, 0);
@@ -104,7 +113,16 @@ export function Editor({
     close(saved.revision ? saved : undefined);
   }
 
-  const backLabel = fromReview ? 'Back to review' : fromQueue ? 'Read later' : value.revision ? 'Saved clips' : 'Back';
+  const backLabel =
+    highlight !== undefined
+      ? 'Highlights'
+      : fromReview
+        ? 'Back to review'
+        : fromQueue
+          ? 'Read later'
+          : value.revision
+            ? 'Saved clips'
+            : 'Back';
 
   if (reading)
     return (
@@ -119,6 +137,14 @@ export function Editor({
           read(false);
           window.scrollTo(0, 0);
         }}
+        webOrigin={webOrigin}
+        initialStart={start}
+        saveMarks={(highlights) =>
+          run(async () => {
+            await updateReading({ highlights });
+            return '';
+          })
+        }
         move={move}
       />
     );
@@ -207,7 +233,7 @@ export function Editor({
             )}
             <p>
               {confirm === 'delete'
-                ? 'Delete the clip, annotation and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
+                ? 'Delete the clip, highlights, notes and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
@@ -245,7 +271,7 @@ export function Editor({
               <Check checked={!!value.reading} set={(add) => change({ reading: add ? queuePlace() : undefined })}>
                 Add to Read later
               </Check>
-            ) : value.reading ? (
+            ) : (
               <Button
                 className="ui-control-sm"
                 size="sm"
@@ -254,19 +280,21 @@ export function Editor({
                 onClick={() => {
                   fail('');
                   report('');
+                  setStart(undefined);
                   read(true);
                 }}
               >
                 <BookOpen aria-hidden />
-                {value.reading.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
+                {value.reading?.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
               </Button>
-            ) : (
+            )}
+            {!!value.revision && !value.reading && (
               <Button
                 className="ui-control-sm"
                 size="sm"
                 variant="outline"
                 disabled={dirty}
-                onClick={() => move(queuePlace())}
+                onClick={() => void move(queuePlace())}
               >
                 <Bookmark aria-hidden /> Add to Read later
               </Button>
