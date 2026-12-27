@@ -22,13 +22,13 @@ import {
   READ_CLASSIFICATIONS_ACTION,
   type ClassificationDependencies,
 } from './classification-evidence.ts';
-import { openingTerm, readDiscussionClassifications, selection } from './classification-reader.ts';
+import { openingTerm, selection } from './classification-reader.ts';
 import {
   DISCUSSION_VIEW_LIMIT,
   DiscussionViewChangeSchema,
   type DiscussionViewChange,
 } from './discussion-view-schemas.ts';
-import { enrollmentKeys, publicationSelection, selectionSubjects } from './discussion-view-selection.ts';
+import { enrollmentKeys, selectionSubjects, viewSignals } from './discussion-view-selection.ts';
 import { storedViews } from './discussion-view-store.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { RequestContext } from './model.ts';
@@ -99,14 +99,12 @@ async function targetOf(
   openingTerm(query.query);
   if (query.query && query.query !== query.query.trim().replace(/\s+/gu, ' ')) invalid();
   selection(policy.fields, query, new Set(ids), false);
-  // Status availability belongs to the same place policy and viewer as the actual listing.
-  if (query.answerStatus || 'replyStatus' in query) {
-    const page = await readDiscussionClassifications(deps, realmId, { actor, deadline }, query);
-    if (page.policyRevision !== policy.revision) conflict();
-  }
-  const supportsAlerts = publicationSelection(policy.fields, query);
-  if (saved && (!supportsAlerts || !saved.supportsAlerts)) invalid();
-  return { realm, policy, ids, supportsAlerts, observedRevision: saved?.revision };
+  // A view is valid even on an empty Board. Check the same place policy without traversing its results.
+  if (query.answerStatus && query.replyStatus) invalid();
+  if ((query.answerStatus || query.replyStatus === 'answered') && policy.answerMode === 'off') invalid();
+  const signals = viewSignals(policy.fields, query);
+  if (!signals.length) invalid();
+  return { realm, policy, ids, signals, observedRevision: saved?.revision };
 }
 
 export async function changeDiscussionView(
@@ -153,7 +151,12 @@ export async function changeDiscussionView(
         const home = await partitionReadClient(tx, partitionOf(target.realm.route));
         await read!(home);
         const current = await classificationPolicy(home, target.realm);
-        if (current.boardId !== target.policy.boardId || current.revision !== target.policy.revision) conflict();
+        if (
+          current.boardId !== target.policy.boardId ||
+          current.revision !== target.policy.revision ||
+          current.answerRevision !== target.policy.answerRevision
+        )
+          conflict();
         await subjects!(tx);
       }
       return mode;
@@ -200,7 +203,6 @@ export async function changeDiscussionView(
             realm_id: change.realmId,
             board_id: target!.policy.boardId,
             selection: jsonObjectParameter(change.selection),
-            supports_alerts: target!.supportsAlerts,
           }))
         )
           conflict();
@@ -211,6 +213,7 @@ export async function changeDiscussionView(
           !(await enroll.run(tx, {
             ...key,
             since: subscribing ? authoritativeTimeValue(command.time) : null,
+            signals: subscribing ? target!.signals : [],
             anchors: subscribing ? enrollmentKeys(previous!.selection, previous!.boardId) : [],
           }))
         )

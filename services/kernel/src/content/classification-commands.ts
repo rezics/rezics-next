@@ -35,6 +35,7 @@ import { snapshot } from './reads.ts';
 import {
   bindFields,
   checkClassificationChange,
+  classificationLineage,
   currentChoices,
   selectedSubjects,
   subjectTargets,
@@ -282,8 +283,9 @@ export async function classifyDiscussion(
       const value = { boardId, threadId, createdAt: row.created_at, choices };
       if (choices.length === before.length && choices.every((id) => before.includes(id)))
         return noEffect({ ...value, revision: body.revision, changed: false });
-      const approve = fields.some(
-        (field) => field.source === 'approval' && field.options.some((option) => choices.includes(option.id)),
+      const approvalFields = fields.filter((field) => field.source === 'approval');
+      const approvals = approvalFields.flatMap((field) =>
+        field.options.filter((option) => choices.includes(option.id)).map((option) => option.id),
       );
       const status = fields.find((field) => field.status);
       const statusChanged = status?.options.some(({ id }) => before.includes(id) !== choices.includes(id));
@@ -302,7 +304,9 @@ export async function classifyDiscussion(
           status_selection: selectionId,
           status_since_revision: statusSinceRevision,
           status_choice: status?.options.find(({ id }) => choices.includes(id))?.id ?? null,
-          approved_revision: approve ? body.openingRevisionId : null,
+          approval_lineage: classificationLineage(approvalFields, approvals),
+          approval_choices: approvals,
+          approved_revision: approvals.length ? body.openingRevisionId : null,
         }),
       );
       if (updated.rowCount !== 1) conflict();

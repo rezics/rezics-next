@@ -20,6 +20,21 @@ SET classification_choices = :choices::uuid[],
       WHERE value = ANY(:choices::uuid[])
     ),
     classification_revision = t.classification_revision + 1,
+    -- Carry each uninterrupted approval through unrelated filings. A reapproval after removal
+    -- or a change of opening has its own revision and cannot validate a delayed old event.
+    approval_revisions = COALESCE((
+      SELECT jsonb_object_agg(choice::text,
+        CASE WHEN t.classification_opening = :approved_revision::nullable(uuid)
+          THEN COALESCE((t.approval_revisions->>choice::text)::integer, t.classification_revision + 1)
+          ELSE t.classification_revision + 1 END)
+      FROM unnest(:approval_choices::uuid[]) approved(choice)
+    ), '{}'::jsonb),
+    approval_lineage = COALESCE((
+      SELECT jsonb_object_agg(child,
+        CASE WHEN t.classification_opening = :approved_revision::nullable(uuid)
+          THEN COALESCE(t.approval_lineage->>child, parent) ELSE parent END)
+      FROM jsonb_each_text(:approval_lineage::jsonb) edges(child, parent)
+    ), '{}'::jsonb),
     classification_opening = :approved_revision::nullable(uuid)
 FROM opening
 WHERE (t.route, t.thread_id, t.first_post_id) = (opening.route, opening.thread_id, opening.post_id)

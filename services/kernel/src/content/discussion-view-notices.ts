@@ -7,6 +7,7 @@ import { recipientEligibleSubjects } from './board-watch-choice.ts';
 import { ContentNotFoundError as CommandNotFoundError } from './command-errors.ts';
 import {
   ancestors,
+  currentChoices,
   DiscussionChoices,
   selectedSubjects,
   type ClassificationField,
@@ -14,10 +15,14 @@ import {
 import { classificationLabels, classificationPolicy, classificationRealm } from './classification-evidence.ts';
 import { openingTerm, selection } from './classification-reader.ts';
 import type { ContentCommandDependencies } from './commands.ts';
-import { publicationSelection, selectionSubjects } from './discussion-view-selection.ts';
+import type { ReplyResume } from './discussion-activity.ts';
+import { readViewActivity } from './discussion-view-activity.ts';
+import { viewSignals, selectionSubjects, type ViewSignal } from './discussion-view-selection.ts';
 import { storedSelection } from './discussion-view-store.ts';
-import { finalizeDiscussionViewNotice, withWritableNoticeRoute } from './notices.ts';
+import { finalizeDiscussionViewNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
 import { ContentNotFoundError, postReadableByAccount, snapshot } from './reads.ts';
+import start from './discussion-view-start.sql';
+import close from './discussion-view-close.sql';
 import progress from './discussion-view-progress.sql';
 import recipients from './discussion-view-recipients.sql';
 import candidates from './discussion-view-candidates.sql';
@@ -34,6 +39,20 @@ type Input = {
   position: string;
 };
 export type ViewOpening = {
+  signal: ViewSignal;
+  id: string;
+  authorId: string;
+  published_at: string;
+  source: string | null;
+  reply?: { postId: string; revisionId: string };
+  added: string[];
+  approvalLineage: ReadonlyMap<string, string>;
+  approvedRevision: string | null;
+  headSubjectIds: string[];
+  answerPostId: string | null;
+  answerRevisionId: string | null;
+  selectionId: string | null;
+  classificationRevision: number;
   board_id: string;
   realm_id: string;
   question: boolean;
@@ -70,16 +89,35 @@ function visibleChoices(
   opening: ViewOpening,
   available: ReadonlySet<string>,
   descendants: boolean,
+  beforeApproval = false,
 ) {
+  const approvals =
+    opening.signal === 'opening'
+      ? []
+      : currentChoices(
+          fields.filter((field) => field.source === 'approval'),
+          opening.assigned,
+          opening.approvedRevision,
+          opening.revisionId,
+          opening.subjectIds,
+        );
   const visible = new Set<string>();
   for (const field of fields) {
     for (const option of field.options) {
-      if (!opening.choices.includes(option.id) || !available.has(option.id)) continue;
+      const approval = field.source === 'approval';
+      const lineage = approval ? opening.approvalLineage : opening.lineage;
+      if (!available.has(option.id) || !lineage.has(option.id)) continue;
+      if (
+        approval
+          ? !approvals.includes(option.id) || (beforeApproval && opening.added.includes(option.id))
+          : !opening.choices.includes(option.id)
+      )
+        continue;
       visible.add(option.id);
       if (!descendants) continue;
       let child = option;
       for (const parent of ancestors(field, option).slice(1)) {
-        if (opening.lineage.get(child.id) !== parent.id) break;
+        if (lineage.get(child.id) !== parent.id) break;
         visible.add(parent.id);
         child = parent;
       }
@@ -97,25 +135,31 @@ async function qualifying(
   recipientId: string,
   rows: Awaited<ReturnType<typeof candidates.run>>,
   deadline: number,
-): Promise<Enrollment[]> {
-  const { actorId, threadId, itemId } = input.source;
+  resume?: ReplyResume,
+): Promise<Enrollment[] | ReplyResume> {
+  const { actorId, threadId } = input.source;
   const admitted = () => classificationWatchAdmission(recipientId, deps.pool, deps.clock(), deadline);
-  if (recipientId === actorId || !(await admitted())) return [];
+  if (recipientId === actorId || recipientId === opening.authorId || !(await admitted())) return [];
   const realm = classificationRealm(opening.realm_id);
   const observe = () => snapshot(deps, realm.id, { deadline }, (client) => classificationPolicy(client, realm));
   try {
     const first = await observe();
-    const { boardId, fields, revision } = first.value;
+    const { boardId, fields, revision, answerMode, answerRevision } = first.value;
     if (boardId !== opening.board_id) return [];
     const possible = rows.flatMap((row) => {
       const query = storedSelection(row.selection);
-      if (!publicationSelection(fields, query) || (query.questionsOnly && !opening.question)) return [];
+      if (
+        !viewSignals(fields, query).includes(opening.signal) ||
+        ((query.answerStatus || query.replyStatus === 'answered') && answerMode === 'off') ||
+        (query.questionsOnly && !opening.question)
+      )
+        return [];
       if (query.subjectId && !opening.subjectIds.includes(query.subjectId)) return [];
       return [{ viewId: row.view_id, revision: row.revision, query, ids: selectionSubjects(fields, query) }];
     });
     if (!possible.length) return [];
     // A parent can qualify through a child only when that child is visible. Check direct paths as well as the requested paths.
-    const branches = possible.some(({ query }) => query.descendants) ? selectedSubjects(fields, opening.choices) : [];
+    const branches = possible.some(({ query }) => query.descendants) ? selectedSubjects(fields, opening.assigned) : [];
     const ids = [...new Set([...branches, ...possible.flatMap((match) => match.ids)])];
     const labels = await classificationLabels(deps, { actor: { kind: 'anonymous' }, deadline }, ids);
     const eligible = await recipientEligibleSubjects(deps, recipientId, labels.eligible, deadline);
@@ -130,25 +174,76 @@ async function qualifying(
         if (
           empty &&
           ([...current.lineage.values()].includes(empty.id) ||
-            empty.options.some((option) => current.assigned.includes(option.id)))
+            currentChoices(
+              [empty],
+              current.assigned,
+              current.approvedRevision,
+              current.revisionId,
+              current.headSubjectIds,
+            ).length > 0)
         )
           return false;
-        return filter.matches(visibleChoices(fields, current, filter.available, !!descendants), current);
+        const matches = (before: boolean) =>
+          filter.matches(visibleChoices(fields, current, filter.available, !!descendants, before), current);
+        // An unrelated manager edit must not wake an already satisfied alternative.
+        return matches(false) && (current.signal !== 'approval' || !matches(true));
       };
-      return accepts(opening) ? [{ viewId, revision, accepts, term: openingTerm(query.query) }] : [];
+      return accepts(opening) ? [{ viewId, revision, query, accepts, term: openingTerm(query.query) }] : [];
     });
-    if (!allowed.length || !(await postReadableByAccount(deps, recipientId, threadId, itemId, { deadline }))) return [];
+    if (!allowed.length || !(await postReadableByAccount(deps, recipientId, threadId, opening.id, { deadline })))
+      return [];
+    const activity = allowed.some(({ query }) => query.replyStatus || query.answerStatus)
+      ? await readViewActivity(
+          deps,
+          recipientId,
+          threadId,
+          {
+            question: opening.question,
+            answerMode,
+            answerPostId: opening.answerPostId,
+            answerRevisionId: opening.answerRevisionId,
+            needReplies: allowed.some(
+              ({ query }) => query.replyStatus === 'no-replies' || query.replyStatus === 'unaccepted',
+            ),
+            ...(opening.reply ? { reply: opening.reply } : {}),
+          },
+          deadline,
+          resume,
+        )
+      : undefined;
+    if (opening.reply && !activity?.hasReply) return [];
     await labels.verify();
     const end = await observe();
-    if (end.anchor.epoch !== first.anchor.epoch || end.value.boardId !== boardId || end.value.revision !== revision)
+    if (
+      end.anchor.epoch !== first.anchor.epoch ||
+      end.value.boardId !== boardId ||
+      end.value.revision !== revision ||
+      end.value.answerRevision !== answerRevision
+    )
       throw new ProblemError('dependency_unavailable');
     if (!(await admitted())) return [];
     const terms = [...new Set(allowed.flatMap(({ term }) => (term ? [term] : [])))];
     const current = await readOpening(terms, opening.headline);
     if (!current || current.board_id !== boardId || current.realm_id !== realm.id) return [];
-    if (current.revisionId !== opening.revisionId || current.headline !== opening.headline)
+    if (
+      current.revisionId !== opening.revisionId ||
+      current.headline !== opening.headline ||
+      current.classificationRevision !== opening.classificationRevision ||
+      current.selectionId !== opening.selectionId ||
+      (activity && current.source !== activity.source)
+    )
       throw new ProblemError('dependency_unavailable');
-    return allowed.filter((match) => (!match.term || current.matchedTerms.has(match.term)) && match.accepts(current));
+    const consistent = allowed.filter(
+      (match) => (!match.term || current.matchedTerms.has(match.term)) && match.accepts(current),
+    );
+    const matched = consistent.filter(({ query }) => {
+      if (query.answerStatus) return activity && (query.answerStatus === 'accepted') === activity.accepted;
+      if (query.replyStatus) return activity?.replyStatus === query.replyStatus;
+      return true;
+    });
+    if (!matched.length && activity?.resume && consistent.some(({ query }) => query.replyStatus))
+      return activity.resume;
+    return matched;
   } catch (error) {
     if (
       error instanceof CommandNotFoundError ||
@@ -160,7 +255,7 @@ async function qualifying(
   }
 }
 
-/** An independent cursor on the original publication receipt. The board pass has already pinned its exact source. */
+/** Event progress is independent. Recipient finalization is shared across the entire Thread. */
 export async function dispatchDiscussionViewPage(
   deps: ContentCommandDependencies,
   input: Input,
@@ -168,43 +263,54 @@ export async function dispatchDiscussionViewPage(
   deadline: number,
 ) {
   const { pool, clock } = deps;
-  const { itemId: postId, threadId, actorId } = input.source;
-  const key = { route: input.route, post_id: postId, event_id: input.eventId };
+  const { threadId } = input.source;
+  const event = { route: input.route, event_id: input.eventId };
   const opening = await readOpening();
+  if (!opening || Date.parse(opening.published_at) < clock().getTime() - NOTICE_RETENTION_MS) {
+    await withWritableNoticeRoute(pool, input.route, (client) => nativeSourceQuery(client, close, event), deadline);
+    return { done: true, scanned: 0 };
+  }
+  const { id: postId, authorId: actorId, choices, lineage, approvalLineage, subjectIds, signal } = opening;
+  if (choices.length > 32 || subjectIds.length > 128 || choices.some((id) => !lineage.has(id)))
+    throw new ProblemError('dependency_unavailable');
+  const key = { ...event, post_id: postId, epoch: input.epoch, position: BigInt(input.position) };
   const page = await withWritableNoticeRoute(
     pool,
     input.route,
     async (client) => {
-      const work = await nativeSourceQuery(client, progress, {
-        ...key,
-        epoch: input.epoch,
-        position: BigInt(input.position),
-      });
-      if (!work) return null;
-      const cursor = { ...key, cursor_time: work.cursor_time, cursor_id: work.view_cursor_id };
-      if (!opening || work.board_id !== opening.board_id) {
-        await nativeSourceQuery(client, advance, { ...cursor, done: true, next_time: null, next_id: null });
+      const work = await nativeSourceQuery(client, progress, key);
+      if (work ? !work.done || work.views_done || work.board_id !== opening.board_id : signal === 'opening')
         return null;
-      }
-      const { choices, lineage, subjectIds } = opening;
-      if (choices.length > 32 || subjectIds.length > 128 || choices.some((id) => !lineage.has(id)))
-        throw new ProblemError('dependency_unavailable');
       const rows = await nativeSourceQuery(client, recipients, {
-        board_id: work.board_id,
-        anchors: [...new Set([work.board_id, ...lineage.keys(), ...subjectIds])],
-        published_at: work.published_at,
-        cursor_time: cursor.cursor_time,
-        cursor_id: cursor.cursor_id,
+        board_id: opening.board_id,
+        anchors: [...new Set([opening.board_id, ...lineage.keys(), ...approvalLineage.keys(), ...subjectIds])],
+        signal,
+        published_at: opening.published_at,
+        cursor_time: work?.cursor_time ?? null,
+        cursor_id: work?.view_cursor_id ?? null,
         limit: VIEW_ENROLLMENT_BUDGET,
       });
-      return { cursor, rows, publishedAt: work.published_at, opening };
+      if (!work) {
+        if (!rows.length) return null;
+        await nativeSourceQuery(client, start, {
+          ...key,
+          board_id: opening.board_id,
+          thread_id: threadId,
+          published_at: opening.published_at,
+        });
+      }
+      return { work, rows };
     },
     deadline,
   );
   if (!page) return { done: true, scanned: 0 };
   // One owner's matching views can straddle several raw pages. Fetch the full bounded set at first contact.
+  const { work, rows } = page;
   const seen = new Set<string>();
-  for (const row of page.rows) {
+  let pending: (ReplyResume & { viewId: string }) | undefined;
+  let index = 0;
+  for (; index < rows.length; index++) {
+    const row = rows[index]!;
     const recipientId = row.account_id;
     if (seen.has(recipientId)) continue;
     seen.add(recipientId);
@@ -213,17 +319,27 @@ export async function dispatchDiscussionViewPage(
     const range = {
       owner: recipientId,
       route: row.route,
-      board_id: page.opening.board_id,
-      published_at: page.publishedAt,
+      board_id: opening.board_id,
+      published_at: opening.published_at,
     };
     const { value: views } = await snapshot(deps, recipientId, { deadline }, (client) =>
-      nativeSourceQuery(client, candidates, { ...range, realm_id: page.opening.realm_id, post_id: postId }),
+      nativeSourceQuery(client, candidates, { ...range, realm_id: opening.realm_id, post_id: postId }),
     );
     if (!views.length) continue;
-    const matched = await qualifying(deps, input, page.opening, readOpening, recipientId, views, deadline);
+    const resume =
+      work?.view_resume_id === row.view_id && work.reply_source && work.reply_before_at && work.reply_before_id
+        ? { threadId, source: work.reply_source, at: work.reply_before_at, postId: work.reply_before_id }
+        : undefined;
+    const matched = await qualifying(deps, input, opening, readOpening, recipientId, views, deadline, resume);
+    if (!Array.isArray(matched)) {
+      pending = { ...matched, viewId: row.view_id };
+      break;
+    }
+    // A later positive event may supply the first match. Only a proven match can spend the shared guard.
+    if (!matched.length) continue;
     await finalizeDiscussionViewNotice(
       pool,
-      { recipientId, actorId, threadId, postId, createdAt: input.time, readable: matched.length > 0 },
+      { recipientId, actorId, threadId, postId, createdAt: input.time, readable: true },
       deadline,
       async (client) =>
         !!(await nativeSourceQuery(client, active, {
@@ -234,19 +350,25 @@ export async function dispatchDiscussionViewPage(
       clock,
     );
   }
-  const last = page.rows.at(-1);
-  const done = page.rows.length < VIEW_ENROLLMENT_BUDGET;
-  await withWritableNoticeRoute(
+  const last = rows[index - 1];
+  const done = !pending && rows.length < VIEW_ENROLLMENT_BUDGET;
+  const advanced = await withWritableNoticeRoute(
     pool,
     input.route,
     (client) =>
       nativeSourceQuery(client, advance, {
-        ...page.cursor,
+        ...event,
+        post_id: postId,
+        step: work?.view_step ?? 0n,
         next_time: last?.cursor_time ?? null,
         next_id: last?.view_id ?? null,
+        resume_id: pending?.viewId ?? null,
+        before_at: pending?.at ?? null,
+        before_id: pending?.postId ?? null,
+        source: pending?.source ?? null,
         done,
       }),
     deadline,
   );
-  return { done, scanned: page.rows.length };
+  return { done: done && !!advanced, scanned: index + Number(!!pending) };
 }

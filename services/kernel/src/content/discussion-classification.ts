@@ -292,3 +292,14 @@ export function checkClassificationChange(
   }
   if (known !== after.length) invalid();
 }
+
+export function classificationLineage(fields: ClassificationField[], choices: readonly string[]) {
+  const lineage: Record<string, string> = {};
+  for (const field of fields) {
+    for (const option of field.options) {
+      if (!choices.includes(option.id)) continue;
+      for (const item of ancestors(field, option)) lineage[item.id] = item.parentId ?? field.id;
+    }
+  }
+  return lineage;
+}

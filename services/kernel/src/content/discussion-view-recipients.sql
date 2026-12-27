@@ -6,7 +6,7 @@ WITH candidates AS MATERIALIZED (
   CROSS JOIN LATERAL (
     SELECT route, account_id, view_id, enrolled_at
     FROM content.discussion_view_alert
-    WHERE board_id = :board_id::uuid AND anchor_id = selected.id
+    WHERE board_id = :board_id::uuid AND signal = :signal::text AND anchor_id = selected.id
       AND enrolled_at < :published_at::timestamptz
       AND (enrolled_at, view_id) > (COALESCE(:cursor_time::nullable(timestamptz), '-infinity'::timestamptz),
                                     COALESCE(:cursor_id::nullable(uuid), '00000000-0000-0000-0000-000000000000'::uuid))

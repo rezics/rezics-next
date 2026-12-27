@@ -1,9 +1,9 @@
 -- Commands hold the account erasure fence. The bounded slots also enforce capacity in storage.
 WITH changed AS (
   INSERT INTO content.discussion_view
-    (route, account_id, view_id, slot, name, realm_id, board_id, selection, revision, supports_alerts)
+    (route, account_id, view_id, slot, name, realm_id, board_id, selection, revision)
   SELECT :route::integer, :owner::uuid, :view_id::uuid, available.slot_no, :name::text, :realm_id::uuid,
-         :board_id::uuid, :selection::jsonb, 1, :supports_alerts::boolean
+         :board_id::uuid, :selection::jsonb, 1
   FROM generate_series(1, 20) AS available(slot_no)
   WHERE :expected::integer = 0 AND NOT EXISTS (
     SELECT 1 FROM content.discussion_view taken
@@ -14,7 +14,7 @@ WITH changed AS (
   RETURNING revision
 ), replaced AS (
   UPDATE content.discussion_view SET name = :name::text, board_id = :board_id::uuid,
-         selection = :selection::jsonb, supports_alerts = :supports_alerts::boolean,
+         selection = :selection::jsonb,
          revision = revision + 1, enrolled_at = NULL
   WHERE route = :route::integer AND account_id = :owner::uuid AND view_id = :view_id::uuid
     AND realm_id = :realm_id::uuid AND revision = :expected::integer

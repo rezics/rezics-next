@@ -1100,6 +1100,7 @@ export async function createThread(
         review_subject_id: isReview ? body.subjectIds[0]! : null,
         discussion_subject_id: isReview ? null : (primarySubject ?? null),
         choices: selection?.choices ?? [],
+        publication_revision: body.visibility === 'published' ? value.revisionId : null,
         lineage: scopeChecks.get(command.time)?.classification?.lineage ?? {},
         title: body.title,
         visibility: body.visibility,
@@ -1704,6 +1705,7 @@ async function writePostRevision(
         const published = await publishOpeningThread.run(tx, {
           route: r,
           choices: classification?.choices ?? [],
+          publication_revision: value.revisionId,
           lineage: classifications.get(command.time)?.lineage ?? {},
           thread_id: value.threadId,
           post_id: value.itemId,
