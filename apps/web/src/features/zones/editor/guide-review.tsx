@@ -1,24 +1,14 @@
 import type { ZonePage } from '@rezics/composition';
-import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
-import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
-import { validZoneFocus, zoneRouteHref } from '../../../zones/visit';
+import { zoneRouteHref } from '../../../zones/visit';
+import { Destination, type Repair } from './guide-destination';
 import type { EditorState } from './model';
-import {
-  guestDestination,
-  guestWording,
-  labelLimit,
-  validLinkText,
-  pageTop,
-  type GuideLink,
-  type GuideReview,
-} from './guide-links';
+import { guestDestination, guestWording, pageTop, type GuideLink, type GuideReview } from './guide-links';
 
 const windowSize = 5;
 const path = (route: string) => (route ? '/' + route : m.zone_home());
@@ -39,158 +29,21 @@ function description(link: GuideLink) {
   }
 }
 
-type Repair = (link: GuideLink, route: string, suffix: string, text?: string) => void;
-
-function Destination({
-  review,
-  link,
-  onRepair,
-  disabled,
-}: {
-  review: GuideReview;
-  link: GuideLink;
-  onRepair: Repair;
-  disabled: boolean;
-}) {
-  const choices = review.choices.filter(({ page }) => link.index >= 0 || (page !== link.source && page.route));
-  const field = useId();
-  const [text, write] = useState(link.label.text);
-  const [retarget, setRetarget] = useState(link.index < 0);
-  const [id, choose] = useState(link.target?.id);
-  const [node, focus] = useState(link.heading?.node ?? '');
-  const target = choices.find((item) => item.page.id === id);
-  const headings = link.index >= 0 ? target?.headings.filter((item) => validZoneFocus(item.node)) : undefined;
-  const heading = headings?.find((item) => item.node === node);
-  const canonical = heading ? '?focus=' + heading.node : '';
-  const suffix = retarget ? canonical : link.suffix;
-  const route = retarget ? target?.page.route : link.path;
-  const name = pageTop(suffix) ? target?.title : heading;
-  const changed = text !== link.label.text;
-  const invalid = link.index >= 0 && !validLinkText(text);
-  const unchanged = route === link.path && suffix === link.suffix;
-  const count = Array.from(text).length;
-  if (!choices.length) return <p>{m.zone_links_add()}</p>;
-  return (
-    <div className="space-y-3 py-2">
-      <ChoiceField
-        wrap
-        label={m.zone_links_target()}
-        value={target?.page.id ?? ''}
-        disabled={disabled}
-        items={[{ value: '', label: '—' }, ...choices.map(({ page }) => ({ value: page.id, label: path(page.route) }))]}
-        onValueChange={(value) => {
-          setRetarget(true);
-          choose(value);
-          focus('');
-        }}
-      />
-      {!!headings?.length && (
-        <ChoiceField
-          wrap
-          label={m.zone_links_location()}
-          value={heading ? node : !retarget && !pageTop(suffix) ? 'current:' : ''}
-          disabled={disabled}
-          items={[
-            ...(!retarget && !heading && !pageTop(suffix) ? [{ value: 'current:', label: suffix }] : []),
-            { value: '', label: m.zone_links_top() },
-            ...headings.map((heading) => ({
-              value: heading.node,
-              label: heading.text + ' · ' + heading.node,
-              lang: heading.lang,
-            })),
-          ]}
-          onValueChange={(value) => {
-            if (value === 'current:') return;
-            setRetarget(true);
-            focus(value);
-          }}
-        />
-      )}
-      {target && route !== undefined && (
-        <>
-          <div className="space-y-1 wrap-anywhere">
-            {name && (
-              <p>
-                {m.zone_words_destination()} ·{' '}
-                <strong>
-                  <bdi lang={name.lang}>{name.text}</bdi>
-                </strong>
-              </p>
-            )}
-            <p>
-              <bdi dir="ltr">
-                /{route}
-                {suffix}
-              </bdi>
-            </p>
-            {!retarget && (route !== target.page.route || suffix !== canonical) && (
-              <Button
-                className="ui-control h-auto max-w-full whitespace-normal"
-                variant="link"
-                disabled={disabled}
-                onClick={() => setRetarget(true)}
-              >
-                {m.zone_words_use_path()}{' '}
-                <bdi dir="ltr">
-                  /{target.page.route}
-                  {canonical}
-                </bdi>
-              </Button>
-            )}
-          </div>
-          {link.index >= 0 && (
-            <Field className="min-w-0 gap-1">
-              <FieldLabel htmlFor={field}>
-                {m.zone_words_text()} · <bdi>{link.language ?? m.zone_words_shared()}</bdi>
-              </FieldLabel>
-              <Input
-                id={field}
-                value={text}
-                disabled={disabled}
-                lang={link.language}
-                dir="auto"
-                aria-invalid={invalid}
-                aria-describedby={field + '-hint'}
-                onChange={(event) => write(event.currentTarget.value)}
-              />
-              <FieldDescription id={field + '-hint'} className={invalid ? 'text-destructive' : undefined}>
-                {invalid ? m.zone_words_invalid({ limit: labelLimit }) : m.zone_words_hint()} · {count}/{labelLimit}
-              </FieldDescription>
-              <div className="flex flex-wrap gap-2">
-                {name && name.text !== text && validLinkText(name.text) && (
-                  <Button
-                    className="ui-control h-auto max-w-full whitespace-normal"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={() => write(name.text)}
-                  >
-                    {m.zone_words_use()}
-                  </Button>
-                )}
-                {changed && (
-                  <Button
-                    className="ui-control h-auto max-w-full whitespace-normal"
-                    variant="link"
-                    disabled={disabled}
-                    onClick={() => write(link.label.text)}
-                  >
-                    {m.zone_words_keep()}
-                  </Button>
-                )}
-              </div>
-            </Field>
-          )}
-          <Button
-            className="ui-control h-auto max-w-full whitespace-normal"
-            disabled={disabled || invalid || (unchanged && !changed)}
-            onClick={() => onRepair(link, route, suffix, changed ? text : undefined)}
-          >
-            {m.zone_links_replace()}
-          </Button>
-        </>
-      )}
-    </div>
-  );
+function guestDescription(guest: ReturnType<typeof guestDestination>, link: GuideLink) {
+  switch (guest) {
+    case 'open':
+      return pageTop(link.suffix) ? m.zone_guide_opened() : m.zone_anchors_found();
+    case 'missing':
+      return m.zone_guide_closed();
+    case 'heading':
+      return m.zone_links_heading();
+    case 'source':
+      return m.zone_anchors_source();
+    case 'unconfirmed':
+      return m.zone_guide_unknown();
+    default:
+      return m.zone_guide_unchecked();
+  }
 }
 
 export function GuideReferences({
@@ -297,7 +150,22 @@ export function GuideReferences({
                 <div className="min-w-0 space-y-1">
                   <p className="text-xs text-muted-foreground">
                     {draft && <>{m.zone_words_draft()} · </>}
-                    <bdi>{path(link.source.route)}</bdi> ·{' '}
+                    {sourceHref ? (
+                      <a
+                        className="ui-touch-target inline-flex min-h-11 max-w-full items-center gap-1 text-sm text-foreground underline underline-offset-4"
+                        href={sourceHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={m.zone_words_source()}
+                      >
+                        <span className="sr-only">{m.zone_words_source()} </span>
+                        <bdi>{path(link.source.route)}</bdi>
+                        <ExternalLink aria-hidden className="size-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <bdi>{path(link.source.route)}</bdi>
+                    )}{' '}
+                    ·{' '}
                     <bdi dir="ltr">
                       {link.index < 0 ? 'Section' : 'LinkGrid'} · {link.block}
                       {link.index >= 0 && ' · ' + (link.index + 1)}
@@ -375,20 +243,7 @@ export function GuideReferences({
                           : undefined
                       }
                     >
-                      {m.zone_anchors_guest()} ·{' '}
-                      {guest === 'open'
-                        ? link.suffix
-                          ? m.zone_anchors_found()
-                          : m.zone_guide_opened()
-                        : guest === 'missing'
-                          ? m.zone_guide_closed()
-                          : guest === 'heading'
-                            ? m.zone_links_heading()
-                            : guest === 'source'
-                              ? m.zone_anchors_source()
-                              : guest
-                                ? m.zone_guide_unknown()
-                                : m.zone_guide_unchecked()}
+                      {m.zone_anchors_guest()} · {guestDescription(guest, link)}
                     </p>
                   ) : main && !link.alias && !link.suffix && !link.issue ? (
                     <p>
@@ -402,17 +257,6 @@ export function GuideReferences({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 @lg:max-w-[48%] @lg:justify-end">
-                  {sourceHref && (
-                    <a
-                      className="ui-touch-target inline-flex min-h-11 items-center gap-2 underline underline-offset-4"
-                      href={sourceHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {m.zone_words_source()}
-                      <ExternalLink aria-hidden className="size-4 shrink-0" />
-                    </a>
-                  )}
                   {editable && (
                     <Button
                       className="ui-control"
