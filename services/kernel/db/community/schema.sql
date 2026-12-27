@@ -415,6 +415,19 @@ $$;
 
 
 --
+-- Name: keep_book_label_decision(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.keep_book_label_decision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Realm book label decisions are append-only' USING ERRCODE = '23514';
+END;
+$$;
+
+
+--
 -- Name: lock_realm_member_count(); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -1307,6 +1320,45 @@ CREATE TABLE community.realm_ban (
 
 
 --
+-- Name: realm_book_label_decision; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.realm_book_label_decision (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    book_id uuid NOT NULL,
+    property text NOT NULL,
+    concept_id uuid NOT NULL,
+    decision_id uuid NOT NULL,
+    endorsed boolean NOT NULL,
+    predecessor uuid,
+    recorded_transaction_id uuid NOT NULL,
+    decided_at timestamp with time zone NOT NULL,
+    CONSTRAINT realm_book_label_decision_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT realm_book_label_decision_check1 CHECK (((book_id <> concept_id) AND (decision_id <> predecessor))),
+    CONSTRAINT realm_book_label_decision_check2 CHECK ((endorsed OR (predecessor IS NOT NULL))),
+    CONSTRAINT realm_book_label_decision_decided_at_check CHECK (isfinite(decided_at)),
+    CONSTRAINT realm_book_label_decision_property_check CHECK ((property = ANY (ARRAY['schema:genre'::text, 'schema:keywords'::text]))),
+    CONSTRAINT realm_book_label_decision_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: realm_book_label_head; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.realm_book_label_head (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    book_id uuid NOT NULL,
+    property text NOT NULL,
+    concept_id uuid NOT NULL,
+    decision_id uuid NOT NULL,
+    endorsed boolean NOT NULL
+);
+
+
+--
 -- Name: realm_category; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -2137,6 +2189,30 @@ ALTER TABLE ONLY community.realm_ban
 
 
 --
+-- Name: realm_book_label_decision realm_book_label_decision_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_book_label_decision
+    ADD CONSTRAINT realm_book_label_decision_pkey PRIMARY KEY (route, decision_id);
+
+
+--
+-- Name: realm_book_label_decision realm_book_label_decision_route_realm_id_book_id_property_c_key; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_book_label_decision
+    ADD CONSTRAINT realm_book_label_decision_route_realm_id_book_id_property_c_key UNIQUE (route, realm_id, book_id, property, concept_id, decision_id, endorsed);
+
+
+--
+-- Name: realm_book_label_head realm_book_label_head_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_book_label_head
+    ADD CONSTRAINT realm_book_label_head_pkey PRIMARY KEY (route, realm_id, book_id, property, concept_id);
+
+
+--
 -- Name: realm_category realm_category_pkey; Type: CONSTRAINT; Schema: community; Owner: -
 --
 
@@ -2487,6 +2563,20 @@ CREATE INDEX realm_ban_expiry ON community.realm_ban USING btree (route, realm_i
 
 
 --
+-- Name: realm_book_label_by_book; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_book_label_by_book ON community.realm_book_label_head USING btree (route, realm_id, book_id, property, concept_id) WHERE endorsed;
+
+
+--
+-- Name: realm_book_label_by_concept; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX realm_book_label_by_concept ON community.realm_book_label_head USING btree (route, realm_id, concept_id, property, book_id) WHERE endorsed;
+
+
+--
 -- Name: realm_claim_request_pending_review; Type: INDEX; Schema: community; Owner: -
 --
 
@@ -2701,6 +2791,13 @@ CREATE TRIGGER publication_subject_handoff_dispatch AFTER INSERT OR UPDATE OF di
 --
 
 CREATE TRIGGER realm_ban_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_ban FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: realm_book_label_decision realm_book_label_immutable; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_book_label_immutable BEFORE DELETE OR UPDATE ON community.realm_book_label_decision FOR EACH ROW EXECUTE FUNCTION community.keep_book_label_decision();
 
 
 --
@@ -2959,6 +3056,22 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication_subject_handoff
     ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey FOREIGN KEY (route, subject_id, intent_id) REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
+
+
+--
+-- Name: realm_book_label_decision realm_book_label_decision_route_realm_id_fkey; Type: FK CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_book_label_decision
+    ADD CONSTRAINT realm_book_label_decision_route_realm_id_fkey FOREIGN KEY (route, realm_id) REFERENCES community.realm(route, realm_id);
+
+
+--
+-- Name: realm_book_label_head realm_book_label_head_route_realm_id_book_id_property_conc_fkey; Type: FK CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_book_label_head
+    ADD CONSTRAINT realm_book_label_head_route_realm_id_book_id_property_conc_fkey FOREIGN KEY (route, realm_id, book_id, property, concept_id, decision_id, endorsed) REFERENCES community.realm_book_label_decision(route, realm_id, book_id, property, concept_id, decision_id, endorsed);
 
 
 --

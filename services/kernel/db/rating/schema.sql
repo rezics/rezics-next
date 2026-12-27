@@ -209,8 +209,24 @@ CREATE FUNCTION rating.initialize_vote_counting() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF NEW.counted_target IS NULL THEN NEW.counted_target := NEW.target_id; END IF;
-  NEW.counted_revision := GREATEST(NEW.counted_revision, NEW.revision);
+  IF TG_OP = 'UPDATE' AND (OLD.personal OR NEW.personal) AND
+      (NEW.personal, NEW.voter_id, NEW.question_id, NEW.target_id) IS DISTINCT FROM
+      (OLD.personal, OLD.voter_id, OLD.question_id, OLD.target_id) THEN
+    RAISE EXCEPTION 'Personal answer identity is immutable' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.personal THEN
+    PERFORM 1 FROM rating.question
+      WHERE id = NEW.question_id AND personal AND owner_id = NEW.voter_id
+        AND (NEW.units IS NULL OR personal_state = 'active') FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Personal answer requires the owner and an available question' USING ERRCODE = '23514';
+    END IF;
+  ELSIF TG_OP = 'INSERT' AND NEW.counted_target IS NULL THEN
+    NEW.counted_target := NEW.target_id;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.counted_revision := GREATEST(NEW.counted_revision, NEW.revision);
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -224,8 +240,18 @@ CREATE FUNCTION rating.keep_question_definition() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF (OLD.realm_id IS NOT NULL OR NEW.realm_id IS NOT NULL) AND NEW IS DISTINCT FROM OLD THEN
-    RAISE EXCEPTION 'Realm question definitions are immutable; create another question';
+  -- A BEFORE trigger cannot compare the generated shared_id. Only authored definition fields are immutable.
+  IF (OLD.personal OR NEW.personal OR OLD.realm_id IS NOT NULL OR NEW.realm_id IS NOT NULL) AND
+      (NEW.id, NEW.owner_id, NEW.personal, NEW.realm_id, NEW.revision, NEW.label, NEW.meaning,
+       NEW.grain, NEW.minimum_units, NEW.maximum_units, NEW.step_units) IS DISTINCT FROM
+      (OLD.id, OLD.owner_id, OLD.personal, OLD.realm_id, OLD.revision, OLD.label, OLD.meaning,
+       OLD.grain, OLD.minimum_units, OLD.maximum_units, OLD.step_units) THEN
+    RAISE EXCEPTION 'Authored question definitions are immutable; create another question';
+  END IF;
+  IF OLD.personal AND (NEW.personal_state, NEW.personal_lifecycle_revision) IS DISTINCT FROM
+      (OLD.personal_state, OLD.personal_lifecycle_revision) AND
+      (NEW.personal_state = OLD.personal_state OR NEW.personal_lifecycle_revision <> OLD.personal_lifecycle_revision + 1) THEN
+    RAISE EXCEPTION 'Invalid personal question transition' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;
@@ -943,11 +969,21 @@ CREATE TABLE rating.question (
     step_units integer NOT NULL,
     realm_id uuid,
     meaning text,
+    personal boolean DEFAULT false NOT NULL,
+    personal_state text,
+    personal_lifecycle_revision integer,
+    shared_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN (NOT personal) THEN id
+    ELSE NULL::uuid
+END) STORED,
     CONSTRAINT question_check CHECK (((minimum_units >= 0) AND (maximum_units >= minimum_units) AND (step_units > 0))),
     CONSTRAINT question_check1 CHECK ((((maximum_units - minimum_units) % step_units) = 0)),
     CONSTRAINT question_grain_check CHECK ((grain = ANY (ARRAY['work'::text, 'release'::text, 'episode'::text, 'character'::text]))),
     CONSTRAINT question_label_check CHECK (((char_length(label) >= 1) AND (char_length(label) <= 200))),
-    CONSTRAINT question_realm_definition_check CHECK ((((realm_id IS NULL) AND (meaning IS NULL)) OR ((realm_id IS NOT NULL) AND (owner_id IS NOT NULL) AND (meaning IS NOT NULL) AND ((char_length(btrim(meaning)) >= 1) AND (char_length(btrim(meaning)) <= 2000)) AND ((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 200)) AND (minimum_units >= 0) AND (maximum_units <= 4096) AND (maximum_units > minimum_units) AND (get_byte(uuid_send(id), 10) = get_byte(uuid_send(realm_id), 10)) AND (get_byte(uuid_send(id), 11) = get_byte(uuid_send(realm_id), 11))))),
+    CONSTRAINT question_personal_check CHECK (((NOT personal) OR ((owner_id IS NOT NULL) AND (realm_id IS NULL) AND (meaning IS NOT NULL) AND ((char_length(btrim(meaning)) >= 1) AND (char_length(btrim(meaning)) <= 2000)) AND (char_length(meaning) <= 2000) AND (char_length(btrim(label)) > 0) AND (grain = 'work'::text) AND (revision = 1) AND (minimum_units = 0) AND (maximum_units = 10) AND (step_units = 1) AND (get_byte(uuid_send(id), 10) = get_byte(uuid_send(owner_id), 10)) AND (get_byte(uuid_send(id), 11) = get_byte(uuid_send(owner_id), 11))))),
+    CONSTRAINT question_personal_lifecycle_check CHECK (((personal AND (personal_state IS NOT NULL) AND (personal_state = ANY (ARRAY['active'::text, 'retired'::text])) AND (personal_lifecycle_revision IS NOT NULL) AND (personal_lifecycle_revision >= 1)) OR ((NOT personal) AND (personal_state IS NULL) AND (personal_lifecycle_revision IS NULL)))),
+    CONSTRAINT question_realm_definition_check CHECK ((personal OR ((realm_id IS NULL) AND (meaning IS NULL)) OR ((realm_id IS NOT NULL) AND (owner_id IS NOT NULL) AND (meaning IS NOT NULL) AND ((char_length(btrim(meaning)) >= 1) AND (char_length(btrim(meaning)) <= 2000)) AND ((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 200)) AND (minimum_units >= 0) AND (maximum_units <= 4096) AND (maximum_units > minimum_units) AND (get_byte(uuid_send(id), 10) = get_byte(uuid_send(realm_id), 10)) AND (get_byte(uuid_send(id), 11) = get_byte(uuid_send(realm_id), 11))))),
     CONSTRAINT question_revision_check CHECK ((revision >= 1))
 );
 
@@ -1266,9 +1302,11 @@ CREATE TABLE rating.vote (
     counted_target uuid,
     counted_revision integer DEFAULT 1 NOT NULL,
     audience text DEFAULT 'private'::text NOT NULL,
+    personal boolean DEFAULT false NOT NULL,
     CONSTRAINT vote_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT vote_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11)))),
     CONSTRAINT vote_counted_revision_check CHECK ((counted_revision >= 1)),
+    CONSTRAINT vote_personal_check CHECK (((NOT personal) OR ((audience = 'private'::text) AND (counted_target IS NULL) AND ((units IS NULL) OR ((units >= 0) AND (units <= 10)))))),
     CONSTRAINT vote_revision_check CHECK ((revision >= 1)),
     CONSTRAINT vote_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT vote_units_check CHECK (((units IS NULL) OR ((units >= 0) AND (units <= 4096))))
@@ -1542,11 +1580,27 @@ ALTER TABLE ONLY rating.question_lifecycle
 
 
 --
+-- Name: question question_personal_key; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.question
+    ADD CONSTRAINT question_personal_key UNIQUE (id, personal);
+
+
+--
 -- Name: question question_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
 --
 
 ALTER TABLE ONLY rating.question
     ADD CONSTRAINT question_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: question question_shared_id_key; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.question
+    ADD CONSTRAINT question_shared_id_key UNIQUE (shared_id);
 
 
 --
@@ -1759,6 +1813,34 @@ CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure USING btree 
 
 
 --
+-- Name: question_global_directory_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX question_global_directory_idx ON rating.question USING btree (id) WHERE ((realm_id IS NULL) AND (NOT personal));
+
+
+--
+-- Name: question_personal_directory_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX question_personal_directory_idx ON rating.question USING btree (owner_id, personal_state, id) WHERE personal;
+
+
+--
+-- Name: question_personal_erasure_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX question_personal_erasure_idx ON rating.question USING btree (owner_id, id) WHERE personal;
+
+
+--
+-- Name: question_personal_name_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX question_personal_name_idx ON rating.question USING btree (owner_id, personal_state, "left"(lower(NORMALIZE(label, NFKC)), 64) COLLATE "C", id) WHERE personal;
+
+
+--
 -- Name: question_realm_directory_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
@@ -1818,7 +1900,7 @@ CREATE UNIQUE INDEX source_statistic_observation_seek_order_idx ON rating.source
 -- Name: vote_audience_current_page_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
-CREATE INDEX vote_audience_current_page_idx ON rating.vote USING btree (route, voter_id, audience, question_id, target_id) INCLUDE (units, revision, changed_at, counted_target) WHERE (units IS NOT NULL);
+CREATE INDEX vote_audience_current_page_idx ON rating.vote USING btree (route, voter_id, audience, question_id, target_id) INCLUDE (units, revision, changed_at, counted_target) WHERE ((units IS NOT NULL) AND (NOT personal));
 
 
 --
@@ -1832,7 +1914,35 @@ CREATE UNIQUE INDEX vote_counted_target_idx ON rating.vote USING btree (route, v
 -- Name: vote_own_current_page_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
-CREATE INDEX vote_own_current_page_idx ON rating.vote USING btree (route, voter_id, question_id, target_id) INCLUDE (units, revision, changed_at, counted_target) WHERE (units IS NOT NULL);
+CREATE INDEX vote_own_current_page_idx ON rating.vote USING btree (route, voter_id, question_id, target_id) INCLUDE (units, revision, changed_at, counted_target) WHERE ((units IS NOT NULL) AND (NOT personal));
+
+
+--
+-- Name: vote_personal_page_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX vote_personal_page_idx ON rating.vote USING btree (route, voter_id, question_id, target_id) WHERE personal;
+
+
+--
+-- Name: vote_personal_scores_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX vote_personal_scores_idx ON rating.vote USING btree (route, voter_id, question_id, units DESC, target_id DESC) WHERE (personal AND (units IS NOT NULL));
+
+
+--
+-- Name: vote_population_page_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX vote_population_page_idx ON rating.vote USING btree (route, voter_id, question_id, target_id) WHERE (NOT personal);
+
+
+--
+-- Name: vote_question_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX vote_question_idx ON rating.vote USING btree (question_id, personal);
 
 
 --
@@ -1862,7 +1972,7 @@ ALTER TABLE rating.collection_change ENABLE ALWAYS TRIGGER collection_rating_los
 -- Name: vote identity_rating_repair_later_vote; Type: TRIGGER; Schema: rating; Owner: -
 --
 
-CREATE TRIGGER identity_rating_repair_later_vote AFTER INSERT OR UPDATE OF question_id, target_id ON rating.vote FOR EACH ROW EXECUTE FUNCTION rating.touch_identity_rating_repair_later_vote();
+CREATE TRIGGER identity_rating_repair_later_vote AFTER INSERT OR UPDATE OF question_id, target_id ON rating.vote FOR EACH ROW WHEN ((NOT new.personal)) EXECUTE FUNCTION rating.touch_identity_rating_repair_later_vote();
 
 
 --
@@ -2123,7 +2233,7 @@ CREATE TRIGGER shelf_score_vote_sync AFTER INSERT OR DELETE OR UPDATE ON rating.
 -- Name: vote vote_initialize_counting; Type: TRIGGER; Schema: rating; Owner: -
 --
 
-CREATE TRIGGER vote_initialize_counting BEFORE INSERT ON rating.vote FOR EACH ROW EXECUTE FUNCTION rating.initialize_vote_counting();
+CREATE TRIGGER vote_initialize_counting BEFORE INSERT OR UPDATE OF voter_id, question_id, target_id, personal, units ON rating.vote FOR EACH ROW EXECUTE FUNCTION rating.initialize_vote_counting();
 
 
 --
@@ -2131,7 +2241,7 @@ CREATE TRIGGER vote_initialize_counting BEFORE INSERT ON rating.vote FOR EACH RO
 --
 
 ALTER TABLE ONLY rating.aggregate_component
-    ADD CONSTRAINT aggregate_component_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT aggregate_component_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2139,7 +2249,7 @@ ALTER TABLE ONLY rating.aggregate_component
 --
 
 ALTER TABLE ONLY rating.population_prior_epoch
-    ADD CONSTRAINT population_prior_epoch_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT population_prior_epoch_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2147,7 +2257,7 @@ ALTER TABLE ONLY rating.population_prior_epoch
 --
 
 ALTER TABLE ONLY rating.population_prior_republish
-    ADD CONSTRAINT population_prior_republish_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT population_prior_republish_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2155,7 +2265,7 @@ ALTER TABLE ONLY rating.population_prior_republish
 --
 
 ALTER TABLE ONLY rating.population_total_component
-    ADD CONSTRAINT population_total_component_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT population_total_component_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2163,7 +2273,7 @@ ALTER TABLE ONLY rating.population_total_component
 --
 
 ALTER TABLE ONLY rating.population_vote
-    ADD CONSTRAINT population_vote_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT population_vote_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2171,7 +2281,7 @@ ALTER TABLE ONLY rating.population_vote
 --
 
 ALTER TABLE ONLY rating.public_figure
-    ADD CONSTRAINT public_figure_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT public_figure_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2179,7 +2289,7 @@ ALTER TABLE ONLY rating.public_figure
 --
 
 ALTER TABLE ONLY rating.question_label_head
-    ADD CONSTRAINT question_label_head_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id) ON DELETE CASCADE;
+    ADD CONSTRAINT question_label_head_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id) ON DELETE CASCADE;
 
 
 --
@@ -2187,7 +2297,7 @@ ALTER TABLE ONLY rating.question_label_head
 --
 
 ALTER TABLE ONLY rating.question_label_revision
-    ADD CONSTRAINT question_label_revision_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id) ON DELETE CASCADE;
+    ADD CONSTRAINT question_label_revision_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id) ON DELETE CASCADE;
 
 
 --
@@ -2195,7 +2305,7 @@ ALTER TABLE ONLY rating.question_label_revision
 --
 
 ALTER TABLE ONLY rating.question_lifecycle
-    ADD CONSTRAINT question_lifecycle_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id) ON DELETE CASCADE;
+    ADD CONSTRAINT question_lifecycle_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id) ON DELETE CASCADE;
 
 
 --
@@ -2251,7 +2361,7 @@ ALTER TABLE ONLY rating.source_statistic
 --
 
 ALTER TABLE ONLY rating.subject_home_prior_input
-    ADD CONSTRAINT subject_home_prior_input_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT subject_home_prior_input_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
 
 
 --
@@ -2259,7 +2369,7 @@ ALTER TABLE ONLY rating.subject_home_prior_input
 --
 
 ALTER TABLE ONLY rating.vote
-    ADD CONSTRAINT vote_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(id);
+    ADD CONSTRAINT vote_question_id_fkey FOREIGN KEY (question_id, personal) REFERENCES rating.question(id, personal);
 
 
 --
