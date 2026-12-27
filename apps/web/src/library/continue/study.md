@@ -34,6 +34,39 @@ Choose **Compare passages** to pause Study and check the selected pair again. Re
   site data loses them. Questions are local writing, so avoid shared browser profiles for
   sensitive work. Deleting the account bookmark leaves a removable question with no answer.
 
+## Review log
+
+From the schedule, open **Review log**. Recording starts only when you turn it on
+for this account in this browser. A card's review and miss totals can include earlier
+work and imports. The log starts empty even when a question has a hundred reviews.
+
+- **Grades** counts each saved choice on a due question, including in **Grade due**.
+  **Cards** counts distinct questions by source. **Missed** counts **Again** choices.
+  A miss and a successful retry count as two grades, one card and one miss. Opening a
+  question, revealing, setting aside or finishing ungraded practice records nothing.
+- **Latest first** follows the order of decisions. **Today** and **Last 7 days** use
+  the current device time zone and include today. A day starts at local midnight.
+  **All saved grades** reaches the last 256 choices across the deck, including repeats.
+  **This question only** narrows those results to the card open on the schedule.
+- **Most missed** ranks cards with at least one miss in the filtered log by number of
+  misses, then most recent review. Its counts and latest grade cover that range.
+  Choose a row to return to the question with the answer hidden. **Practice these
+  misses** rehearses each matching card once across all pages, in that order.
+  Grades and dates stay unchanged. **Back to schedule** leaves the round.
+- Entries contain the bookmark key, grade and device time. Questions show today's
+  wording after edits. A withdrawn passage or deleted bookmark leaves a question
+  you can repair or remove. Revealing checks access again. Removing a card,
+  changing its source or replacing it from a file drops its entries. **Undo last
+  change** restores the prior log alongside the cards, even at the limit.
+- **Clear log and turn off** requires confirmation. This erases all entries for
+  this reader here, including from the available Undo. The schedule and totals
+  stay intact. Other open tabs may display an older copy until refreshed.
+  A stale tab cannot save changes over the cleared log.
+
+[The log](study-log.ts) shares the versioned deck write. A view scans up to 256
+cards and 256 entries, sorts missed cards in O(n log n) and renders six rows
+per page. It requests no titles or passages. [Comparison and limits](../../../../../docs/research/product-visits/studymemory.md)
+
 ## Choose cards
 
 Open **Choose cards** in Study to build a temporary selection across the local deck.
@@ -99,7 +132,7 @@ to include. Only an explicit reveal or repair requests an excerpt.
 In scheduled review or an empty deck, choose **Transfer cards**. Download the deck
 before clearing site data. Keep the JSON file private. Anyone who can read the file
 can see the account and bookmark IDs, questions and progress. Study never adds
-publication text, titles, answers, credentials or the current practice round.
+publication text, titles, answers, credentials, the current practice round or the review log.
 Anything you type in a question travels with it.
 
 1. In the other browser, sign in to the same account. Choose **Transfer cards**
@@ -108,7 +141,7 @@ Anything you type in a question travels with it.
 2. Compare the versions for each changed bookmark. New cards start selected.
    Leave a replacement unchecked to keep the local version. Select it to take
    the file’s question, exact due time, interval, reviews and misses together.
-   Identical cards need no decision.
+   Replacing a card clears its local log entries. Identical cards retain theirs.
    Everything else in the destination stays. A previously removed card can return
    as new. Deselect it to keep it out.
 3. **Check bookmark** asks for current metadata on one source. A missing or
@@ -168,5 +201,5 @@ or cloze creation from a highlight, separate practice and independent deletion o
 We adopted deliberate conversion and independent removal. The REZICS answer is a fresh excerpt
 because a saved address may lose access. Copying text into a permanent answer or generating
 cloze prompts would outlive that check. Three deterministic delays make the cost of each
-choice visible. We have no history to calibrate a predictive model and make no claim of
-equivalence to Anki scheduling or improved retention.
+choice visible. The optional log is too limited to calibrate a predictive model. We make
+no claim of equivalence to Anki scheduling or improved retention.
