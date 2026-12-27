@@ -44,11 +44,13 @@ reads the same input afresh. Clearing or leaving releases it.
 [Choosing between identical titles](research/product-visits/archivepick.md) can require
 a reply outside the current path. In a batch with several readable conversations, a title
 or source filter alone returns one row per conversation. Preview the current message
-or, without a hint, the first message. An additional or standalone message phrase returns
-one row per matching turn in the qualifying conversations. Show the readable conversation
-number, message number, recorded source and local message time where available. A branch
-label compares the message with the supplied endpoint and its parents. Back restores
-the same page and result, including when the next result belongs to the same conversation.
+or, without a hint, the first message. A message phrase or a local calendar day yields one
+row per matching turn. Both filters apply to the same turn. Compare each recorded message
+time in the device time zone, skipping undated turns only when a day is specified.
+Show the readable conversation number, message number, recorded source and local message
+time where available. A branch label compares the message with the supplied endpoint
+and its parents. Back restores the same page and result, including when the next result
+belongs to the same conversation.
 
 On submission, compare labels once per record. With a phrase, scan the visible body text
 of qualifying messages once, ignoring case and collapsing whitespace. Exclude concealed
@@ -57,14 +59,25 @@ messages. A page reads up to 12 positions directly, extracting context and check
 within those conversations (at most 2,000 turns each). The thirteenth result can be another
 reply within the same conversation. Opening sends only the chosen record to the form.
 
-A message result opens with nothing selected. Jump to the original turn or explicitly
-select its parent chain including the turn itself. Ordinary conversation review still
+[A later correction](research/product-visits/conversationpick.md) can repeat the first
+phrase. Flag additional non-overlapping matches on the displayed page. Only the opened
+turn needs offsets for each occurrence, at most one unsigned 32-bit position per UTF-16
+unit within the 2 MiB record. Stepping changes the excerpt without selecting content.
+
+A message result opens with nothing selected. Jump to the original turn, select just
+that message or include its parent chain. Ordinary conversation review still
 uses the source hint to select the indicated turn and its parents. Without that hint, multiple
 branch ends start with no selection. The import and publication forms share the same selection
 controls. A second worker validates the preview, using the native projection for subsets, aliases
 and literal replacements. An intact record preserves silent addressees too. The editor and JSON
 download receive only the reviewed copy. Original media, parser diagnostics and replacement rules
 stay outside it. Opening the editor issues no save or publication command.
+
+If the match is included, carry its position in the ordered selection into the preview
+and unsaved editor. The projected ID and number can change. Keep the jump local to the
+page. Select a precise passage only if the normalized visible text still agrees and the
+[quotation reader](../apps/web/src/knowledge/quotation-location.ts) can locate the range
+in one paragraph. Otherwise focus the message. An omitted message has no jump.
 
 ### Compare separate exports
 
