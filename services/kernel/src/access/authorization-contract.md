@@ -364,6 +364,15 @@ partition position, and resource security revision stay fixed. A retained proof 
 bound or a fresh decision over the exact grant and denial candidates at the final snapshot's T.
 [Native interval contract](../../test/access/subject-read-interval-currentness.test.ts).
 
+For ordered Collection preparation, [the reader cut](collection-reader-cut.ts) observes the original
+verified bearer and the [ordinary private Subject policy](private-subject-reader.ts). One repeatable
+read checks the viewer, including a complete empty membership inverse, and the account's
+[`subject:read` denial frontier](resource-denial-frontier.ts). The stable digest covers the next
+denial start or end even when the recipient version stays fixed. Only null means no scheduled change.
+Keep the credential lifetime local to the request. Require matching digests across turns and live
+opening and closing cuts before delivery. Every original and terminal still needs native disclosure
+under this same policy. A changed policy that needs positive grant evidence cannot use this cut.
+
 ### Read decisions: prepare
 
 - Touches: actor/principal inverse entries (at most 1,000 per identity), at most one principal assignment,
