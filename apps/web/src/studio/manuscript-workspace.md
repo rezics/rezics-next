@@ -143,6 +143,24 @@ the same selection. Read each section, then check all the page breaks in **Print
 [Export from a trusted host](manuscript-export.md) ·
 [Choosing a compilation tool](../../../../docs/research/product-visits/draftdesk.md)
 
+## Ask for corrections to one chapter
+
+Open the saved draft in **Chapter drafts**. Under **Draft actions**, choose **Chapter review copy**
+and **Download .txt**. Send this file privately. It contains only the saved chapter. The whole
+manuscript export and paper proof are for reading. They cannot be used for this comparison.
+
+Ask the reviewer to change only the words following each paragraph number. Keep the first line,
+title and numbered lines in order, then save as UTF-8 text. The saved chapter must contain plain
+paragraphs. A new save requires a fresh copy.
+
+Reopen **Chapter review copy** on the same draft. Choose **Compare returned file**. Read both
+paragraphs on each page. Check **Use this paragraph** for each correction you want. Studio protects
+paragraphs you have already changed or removed. Cancel to clear the choices or choose **Apply to
+draft** to bring the selected paragraphs into the editor. Use **Undo** under **Draft actions**
+immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
+[Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·
+[When to compare in another editor](../../../../docs/research/product-visits/returnproof.md)
+
 ## Recover a save
 
 When the result is unknown, keep this visit open and choose **Retry the same operation**. Studio
