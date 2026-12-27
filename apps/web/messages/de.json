@@ -6541,6 +6541,7 @@
   "knowledge_handover_before": "Bitte vor dem Entzug der Bearbeitungsrechte die Nachfolge, eine Version zu speichern und erneut zu öffnen.",
   "knowledge_handover_check": "Prüfe die Realm-Mitgliedschaft separat. Bitte die Nachfolge, den privaten Link zu öffnen und die Bearbeitungsrechte zu bestätigen.",
   "knowledge_handover_continue": "Noch kein Treffer. Prüfe die weiteren Seiten, bevor du eine direkte Rolle vergibst.",
+  "knowledge_handover_denied": "Zugriff verweigert. Öffne die Liste erneut, um deine aktuellen Rechte zu prüfen.",
   "knowledge_handover_editor_scope": "Bearbeiter können alle Entwürfe dieses Notizbuchs ändern. Eigentum und Veröffentlichung bleiben bei dir.",
   "knowledge_handover_editors": "Bearbeiter prüfen",
   "knowledge_handover_instructions": "Was soll die nächste Person übernehmen?",

@@ -6541,6 +6541,7 @@
   "knowledge_handover_before": "編集権限を外す前に、後任者に変更を保存し、もう一度開くよう依頼してください。",
   "knowledge_handover_check": "Realm の所属は別途確認してください。後任者に非公開リンクを開いて編集できるか確認してもらいましょう。",
   "knowledge_handover_continue": "まだ見つかりません。直接の役割を付与する前に残りのページを確認してください。",
+  "knowledge_handover_denied": "アクセスが拒否されました。一覧を開き直して現在の権限を確認してください。",
   "knowledge_handover_editor_scope": "編集者はこのノートブックのすべての下書きを変更できます。所有権と公開権限はあなたに残ります。",
   "knowledge_handover_editors": "編集者を確認",
   "knowledge_handover_instructions": "次の編集者に何を引き継ぎますか？",

@@ -155,6 +155,12 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         ...base,
         documentId,
         title: 'Shift manual',
+        placement: {
+          placementId: index === 0 ? currentPlacementId : siblingPlacementId,
+          notebookSubjectId: knowledgeSubjectId,
+          notebookTitle: manualTitle,
+          structureRevisionId,
+        },
         body: knowledgeBody(
           archived
             ? station +

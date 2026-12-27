@@ -6541,6 +6541,7 @@
   "knowledge_handover_before": "Avant de retirer le droit de modifier, demandez à la relève d’enregistrer une version puis de la rouvrir.",
   "knowledge_handover_check": "Vérifiez séparément les membres du Realm. Demandez à la relève d’ouvrir le lien privé et de confirmer qu’elle peut modifier le document.",
   "knowledge_handover_continue": "Aucun résultat pour le moment. Vérifiez les pages restantes avant d’attribuer un rôle direct.",
+  "knowledge_handover_denied": "Acceso denegado. Vuelve a abrir la lista para comprobar tus permisos actuales.",
   "knowledge_handover_editor_scope": "Les éditeurs peuvent modifier tous les brouillons de ce carnet. Vous en gardez la propriété et le droit de publier.",
   "knowledge_handover_editors": "Vérifier les éditeurs",
   "knowledge_handover_instructions": "Que doit reprendre la personne qui vous succède ?",

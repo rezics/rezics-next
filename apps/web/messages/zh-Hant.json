@@ -6541,6 +6541,7 @@
   "knowledge_handover_before": "移除編輯權限前，請接手的編輯者儲存一個修訂版本並重新開啟。",
   "knowledge_handover_check": "請另行核對 Realm 成員身分，並請接手的編輯者開啟私人連結，確認能否編輯。",
   "knowledge_handover_continue": "尚未找到相符項目。請先檢查其餘頁面，再直接授予角色。",
+  "knowledge_handover_denied": "存取遭拒。請重新開啟清單，檢查目前的權限。",
   "knowledge_handover_editor_scope": "編輯者可修改此筆記本中的所有草稿。你仍持有所有權與發佈權限。",
   "knowledge_handover_editors": "查看編輯者",
   "knowledge_handover_instructions": "下一位編輯者需要接手哪些工作？",

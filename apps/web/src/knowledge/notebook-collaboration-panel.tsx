@@ -96,7 +96,9 @@ export function KnowledgeNotebookCollaborationPanel({
   useLoadingFeedback(!!busy && !retired);
   const roster = listing?.state === 'ready' ? listing : null;
 
-  const invited = account?.identity;
+  // Only an explicit handle lookup can lead to an invitation. Post-change reads verify the selected ID.
+  const invited =
+    lookup?.state === 'ready' && account?.accountId === lookup.identity.accountId ? lookup.identity : null;
   const direct = roster?.page.collaborators.find((row) => row.accountId === account?.accountId);
   const people = account
     ? direct
@@ -106,9 +108,14 @@ export function KnowledgeNotebookCollaborationPanel({
   const realms = account ? [] : (roster?.page.realms.filter((row) => !editors || row.role === 'editor') ?? []);
   const more = !direct && roster?.page.next;
 
-  function retire() {
+  function clearVisit() {
     lifetime.current++;
-    setRetired(true);
+    setEditors(false);
+    setRole('reader');
+    setCursor(null);
+    setResult(null);
+    setBusy(null);
+    returnTo.current = null;
     setAccount(null);
     setListing(null);
     setHandle('');
@@ -116,6 +123,17 @@ export function KnowledgeNotebookCollaborationPanel({
     setReview(null);
     setRetry(null);
     setLink(null);
+  }
+
+  function retire() {
+    clearVisit();
+    setRetired(true);
+  }
+
+  function close() {
+    changing.current = true;
+    clearVisit();
+    setOpen(false);
   }
 
   useLayoutEffect(() => {
@@ -127,12 +145,17 @@ export function KnowledgeNotebookCollaborationPanel({
   }, [operations]);
 
   function closed(state: string) {
-    if (state !== 'denied' && state !== 'signed-out' && state !== 'retired') return false;
+    if (state === 'denied') {
+      close();
+      setResult('denied');
+      return true;
+    }
+    if (state !== 'signed-out' && state !== 'retired') return false;
     retire();
     return true;
   }
 
-  async function run<T>(kind: NonNullable<typeof busy>, action: (owns: () => boolean) => Promise<T>) {
+  async function run(kind: NonNullable<typeof busy>, action: (owns: () => boolean) => Promise<void>) {
     if (inFlight.current || retired || !operations.current()) return;
     const started = lifetime.current;
     inFlight.current = true;
@@ -158,7 +181,8 @@ export function KnowledgeNotebookCollaborationPanel({
   function restart(showEditors: boolean, selected: Account | null = null) {
     void run('read', async (owns) => {
       setResult(null);
-      setLookup(null);
+      setLink(null);
+      if (!selected) setLookup(null);
       setEditors(showEditors);
       setAccount(selected);
       setHandle('');
@@ -171,13 +195,12 @@ export function KnowledgeNotebookCollaborationPanel({
     if (!normalized || locked || !roster) return;
     void run('lookup', async (owns) => {
       setLookup(null);
+      setLink(null);
       setResult(null);
       const next = await operations.lookup(normalized).catch(() => ({ state: 'unavailable' as const }));
       if (!owns() || closed(next.state)) return;
-      if (next.state !== 'ready') {
-        setLookup(next);
-        return;
-      }
+      setLookup(next);
+      if (next.state !== 'ready') return;
       setRole('reader');
       setAccount({ accountId: next.identity.accountId, identity: next.identity });
       await read(null, owns);
@@ -217,6 +240,7 @@ export function KnowledgeNotebookCollaborationPanel({
       returnTo.current = null;
       heading.current?.focus();
       setReview(null);
+      setLink(null);
       setAccount(review.account ?? null);
       setRole('reader');
       setHandle('');
@@ -237,27 +261,89 @@ export function KnowledgeNotebookCollaborationPanel({
     }
   }
 
-  if (retired) return <p role="alert">{m.knowledge_private_denied({}, options)}</p>;
+  if (retired) return null;
   const roleLabel = (value: KnowledgeCollaboratorRole) =>
     value === 'reader' ? m.knowledge_collaboration_reader({}, options) : m.knowledge_collaboration_editor({}, options);
 
+  const toolbar = (
+    <div hidden={!!review} className="min-w-0 space-y-2">
+      {account && <p className="text-sm text-muted-foreground">{m.knowledge_handover_check({}, options)}</p>}
+      <div className="flex flex-wrap gap-2">
+        {(editors || account) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={locked}
+            className={knowledgeControl}
+            onClick={() => restart(false)}
+          >
+            {m.knowledge_handover_all({}, options)}
+          </Button>
+        )}
+        {(!editors || account) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={locked}
+            className={knowledgeControl}
+            onClick={() => restart(true)}
+          >
+            <UserRoundPen aria-hidden />
+            {m.knowledge_handover_editors({}, options)}
+          </Button>
+        )}
+        {(editors || account) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={locked}
+            className={knowledgeControl}
+            onClick={() => restart(editors, account)}
+          >
+            {m.knowledge_memo_refresh({}, options)}
+          </Button>
+        )}
+        {(!editors || account) && (
+          <Button type="button" variant="outline" onClick={() => void copyLink()} className={knowledgeControl}>
+            {m.knowledge_collaboration_copy_link({}, options)}
+          </Button>
+        )}
+      </div>
+      {link === true && <p role="status">{m.knowledge_collaboration_link_copied({}, options)}</p>}
+      {typeof link === 'string' && (
+        <Field>
+          <FieldLabel htmlFor={`${id}-link`}>{m.knowledge_collaboration_notebook_link({}, options)}</FieldLabel>
+          <Input id={`${id}-link`} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+        </Field>
+      )}
+    </div>
+  );
+
   if (!open) {
     return (
-      <Button
-        type="button"
-        variant="outline"
-        className={knowledgeControl}
-        ref={opener}
-        aria-expanded={false}
-        onClick={() => {
-          changing.current = true;
-          setOpen(true);
-          void run('read', (owns) => read(null, owns));
-        }}
-      >
-        <Users aria-hidden />
-        {m.knowledge_collaboration_manage({}, options)}
-      </Button>
+      <>
+        {result === 'denied' && (
+          <p className="w-full text-sm" role="alert">
+            {m.knowledge_handover_denied({}, options)}
+          </p>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className={knowledgeControl}
+          ref={opener}
+          aria-expanded={false}
+          onClick={() => {
+            changing.current = true;
+            setResult(null);
+            setOpen(true);
+            void run('read', (owns) => read(null, owns));
+          }}
+        >
+          <Users aria-hidden />
+          {m.knowledge_collaboration_manage({}, options)}
+        </Button>
+      </>
     );
   }
 
@@ -267,26 +353,7 @@ export function KnowledgeNotebookCollaborationPanel({
         <h2 ref={heading} tabIndex={-1} id={`${id}-heading`} className="font-semibold">
           {m.knowledge_collaboration_manage({}, options)}
         </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          className={knowledgeControl}
-          disabled={locked || !!retry}
-          onClick={() => {
-            changing.current = true;
-            lifetime.current++;
-            setOpen(false);
-            setHandle('');
-            setAccount(null);
-            setEditors(false);
-            setRole('reader');
-            setListing(null);
-            setCursor(null);
-            setLookup(null);
-            setLink(null);
-            setResult(null);
-          }}
-        >
+        <Button type="button" variant="ghost" className={knowledgeControl} disabled={locked || !!retry} onClick={close}>
           {m.rw_knowledge_close_collaborators({}, options)}
         </Button>
       </div>
@@ -294,6 +361,7 @@ export function KnowledgeNotebookCollaborationPanel({
         <span>{m.knowledge_private_notebook_id({}, options)}</span>
         <ResourceIdentifier value={notebookId} locale={locale} full />
       </div>
+      {editors && !account && !review && <h3 className="font-semibold">{m.knowledge_handover_editors({}, options)}</h3>}
       {account && !review && (
         <div className="space-y-1 [overflow-wrap:anywhere]">
           <h3 className="font-medium">
@@ -301,6 +369,11 @@ export function KnowledgeNotebookCollaborationPanel({
           </h3>
           <ResourceIdentifier value={account.accountId} locale={locale} full />
         </div>
+      )}
+      {result === 'acknowledged' && (
+        <p role="status" className="text-sm">
+          {m.knowledge_collaboration_saved({}, options)}
+        </p>
       )}
       {busy === 'read' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
       {listing && !roster && (
@@ -314,68 +387,27 @@ export function KnowledgeNotebookCollaborationPanel({
           >
             {m.knowledge_navigation_retry({}, options)}
           </Button>
+          {cursor && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={knowledgeControl}
+              onClick={() => restart(editors, account)}
+            >
+              {m.knowledge_collaboration_first_page({}, options)}
+            </Button>
+          )}
         </div>
       )}
-      {result === 'acknowledged' && <p role="status">{m.knowledge_collaboration_saved({}, options)}</p>}
       {(result === 'unavailable' || result === 'rejected' || result === 'missing') && (
         <p role="alert">{m.knowledge_collaboration_change_failed({}, options)}</p>
       )}
       {roster && (
         <>
-          <div hidden={!!review} className="min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-2">
-              {(editors || account) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  className={knowledgeControl}
-                  onClick={() => restart(false)}
-                >
-                  {m.knowledge_handover_all({}, options)}
-                </Button>
-              )}
-              {(!editors || account) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  className={knowledgeControl}
-                  onClick={() => restart(true)}
-                >
-                  <UserRoundPen aria-hidden />
-                  {m.knowledge_handover_editors({}, options)}
-                </Button>
-              )}
-              {(editors || account) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  className={knowledgeControl}
-                  onClick={() => restart(editors, account)}
-                >
-                  {m.knowledge_memo_refresh({}, options)}
-                </Button>
-              )}
-              <Button type="button" variant="outline" onClick={() => void copyLink()} className={knowledgeControl}>
-                {m.knowledge_collaboration_copy_link({}, options)}
-              </Button>
-            </div>
-            {link === true && <p role="status">{m.knowledge_collaboration_link_copied({}, options)}</p>}
-            {typeof link === 'string' && (
-              <Field>
-                <FieldLabel htmlFor={`${id}-link`}>{m.knowledge_collaboration_notebook_link({}, options)}</FieldLabel>
-                <Input id={`${id}-link`} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
-              </Field>
-            )}
-          </div>
-          {!review && (editors || account) && (
-            <p className="text-sm text-muted-foreground">{m.knowledge_handover_check({}, options)}</p>
-          )}
+          {!account && toolbar}
           <form hidden={!!review || !!account} className="min-w-0 space-y-2" onSubmit={findAccount}>
-            <div className="flex items-end gap-2">
-              <Field>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field className="min-w-36 flex-1">
                 <FieldLabel htmlFor={`${id}-handle`}>
                   {m.knowledge_collaboration_account_handle({}, options)}
                 </FieldLabel>
@@ -402,8 +434,8 @@ export function KnowledgeNotebookCollaborationPanel({
             )}
             {lookup?.state === 'unavailable' && <p role="alert">{m.realm_bans_target_unavailable({}, options)}</p>}
           </form>
-          {!review && account && !direct && (
-            <div className="space-y-3">
+          {account && !direct && (
+            <div hidden={!!review} className="space-y-3">
               <p role="status">
                 {more ? m.knowledge_handover_continue({}, options) : m.knowledge_handover_absent({}, options)}
               </p>
@@ -493,7 +525,6 @@ export function KnowledgeNotebookCollaborationPanel({
             </section>
           )}
           <div hidden={!!review} className="min-w-0 space-y-4">
-            {editors && !account && <h3 className="font-semibold">{m.knowledge_handover_editors({}, options)}</h3>}
             {realms.length > 0 && (
               <div className="space-y-1">
                 <h3 id={`${id}-realms`} className="font-medium">
@@ -538,7 +569,9 @@ export function KnowledgeNotebookCollaborationPanel({
             {people.length > 0 && (
               <div>
                 <h3 id={`${id}-accounts`} className="font-medium">
-                  {m.knowledge_collaboration_members({}, options)}
+                  {account
+                    ? m.knowledge_collaboration_role({}, options)
+                    : m.knowledge_collaboration_members({}, options)}
                 </h3>
                 <ul className="min-w-0 divide-y divide-border" aria-labelledby={`${id}-accounts`}>
                   {people.map((row) => (
@@ -548,7 +581,7 @@ export function KnowledgeNotebookCollaborationPanel({
                     >
                       <p>
                         {account ? (
-                          roleLabel(row.role)
+                          <strong>{roleLabel(row.role)}</strong>
                         ) : (
                           <>
                             {' '}
@@ -624,6 +657,7 @@ export function KnowledgeNotebookCollaborationPanel({
               )}
             </div>
           </div>
+          {account && toolbar}
         </>
       )}
     </section>
