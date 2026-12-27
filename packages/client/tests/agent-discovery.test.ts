@@ -9,6 +9,7 @@ test('exact contract reads use the current viewer and cannot retain a permission
   const exposure = 'gate:reading_progress';
   const requiredActions = ['copy:list', action];
   const requiredExposures = ['gate:personal_library', exposure];
+  const properties = Object.fromEntries(Array.from({ length: 65 }, (_, i) => ['p' + i, { title: 'x'.repeat(200) }]));
   const entry = {
     operationId,
     'x-action': action,
@@ -32,7 +33,7 @@ test('exact contract reads use the current viewer and cannot retain a permission
           : { ...entry, requestBody: { schema: { $ref: '#/components/schemas/Input' } } };
       return Response.json({
         paths: visible ? { [path]: { post } } : {},
-        components: { schemas: { Input: { required: ['sessionId'] } } },
+        components: { schemas: { Input: { required: ['sessionId'], properties } } },
       });
     }) as typeof fetch,
   });
@@ -44,11 +45,17 @@ test('exact contract reads use the current viewer and cannot retain a permission
   expect(await agent.call('rezics_operation', { operationId })).toMatchObject(summary);
   const request = { operationId, section: ['requestBody', 'schema', '@schema', 'required'] };
   expect(await agent.call('rezics_operation', request)).toMatchObject({ value: ['sessionId'] });
+  const fields = { operationId, section: ['requestBody', 'schema', '@schema', 'properties'] };
+  expect(await agent.call('rezics_operation', fields)).toMatchObject({ keyCount: 65, nextKeyOffset: 64 });
+  expect(await agent.call('rezics_operation', { ...fields, keyOffset: 64 })).toMatchObject({
+    keys: ['p64'],
+    nextKeyOffset: null,
+  });
   visible = false;
   await expect(agent.call('rezics_operation', request)).rejects.toThrow('unavailable');
   expect(requests.map((req) => req.url)).toEqual([
     'https://kernel.test/v1/openapi.json?view=index',
-    ...Array(3).fill(`https://kernel.test/v1/openapi.json?operationId=${operationId}`),
+    ...Array(5).fill(`https://kernel.test/v1/openapi.json?operationId=${operationId}`),
   ]);
   for (const req of requests) {
     expect(req.method).toBe('GET');

@@ -1,3 +1,4 @@
+import { desktopPaths, entryPaths } from '@rezics/operations/entries';
 import { Type as t } from 'typebox';
 import { AgentError, closed, result, tool, type AgentContext } from './runtime.ts';
 
@@ -61,26 +62,37 @@ function sectionAt(definition: Row, schemas: Row, section: string[]) {
   return node;
 }
 
-function compact(node: unknown) {
+function compact(node: unknown, keyOffset: number) {
   if (JSON.stringify(node).length <= 12000) return { value: node };
   if (!object(node) && !Array.isArray(node))
     throw new AgentError('Value too large. Consult the installed contract directly.');
+  if (Array.isArray(node))
+    return { truncated: true, length: node.length, hint: 'Append an array index to section and inspect again.' };
+  const keys = Object.keys(node);
+  const page = keys.slice(keyOffset, keyOffset + 64);
+  if (page.some((key) => key.length > 256))
+    throw new AgentError('Key too large. Consult the installed contract directly.');
   return {
     truncated: true,
-    ...(Array.isArray(node)
-      ? { length: node.length }
-      : {
-          keys: Object.keys(node)
-            .slice(0, 64)
-            .map((key) => key.slice(0, 128)),
-          keyCount: Object.keys(node).length,
-        }),
-    hint: 'Append a key or array index to section and inspect again.',
+    keys: page,
+    keyCount: keys.length,
+    nextKeyOffset: keyOffset + page.length < keys.length ? keyOffset + page.length : null,
+    hint: 'Append a key to section, or pass nextKeyOffset as keyOffset for more keys.',
   };
 }
 
 export function catalogueTools(context: AgentContext) {
   return [
+    tool(
+      'rezics_destinations',
+      'List Web paths and Desktop launch arguments for this client version. Use the configured site or installed executable. This opens nothing and grants no access.',
+      t.Object({}, closed),
+      () => ({
+        web: { ...entryPaths },
+        desktop: Object.entries(desktopPaths).map(([key, path]) => ({ key, path, args: ['--', 'workspace=' + key] })),
+      }),
+      'local',
+    ),
     tool(
       'rezics_operations',
       'Find installed Kernel operations visible to this viewer by words in the path or operation ID. Requirements include all unconditional scopes and gates. Discovery never runs an operation.',
@@ -118,15 +130,17 @@ export function catalogueTools(context: AgentContext) {
         {
           operationId: t.String({ minLength: 1, maxLength: 256 }),
           section: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 256 }), { maxItems: 40 })),
+          keyOffset: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
         },
         closed,
       ),
-      async ({ operationId, section }) => {
+      async ({ operationId, section, keyOffset = 0 }) => {
         const { operations, schemas } = await current(context, operationId);
         const selected = operations.find((op) => op.operationId === operationId);
         if (!selected) throw new AgentError('Operation unavailable to this viewer. Refresh rezics_operations.');
         const { definition } = selected;
-        if (section) return { ...summary(selected), section, ...compact(sectionAt(definition, schemas, section)) };
+        if (section)
+          return { ...summary(selected), section, ...compact(sectionAt(definition, schemas, section), keyOffset) };
         const body =
           object(definition.requestBody) && object(definition.requestBody.content)
             ? definition.requestBody.content
@@ -134,6 +148,7 @@ export function catalogueTools(context: AgentContext) {
         return {
           ...summary(selected),
           sections: Object.keys(definition),
+          parameterCount: Array.isArray(definition.parameters) ? definition.parameters.length : 0,
           authentication: definition.security,
           parameters: Array.isArray(definition.parameters)
             ? definition.parameters

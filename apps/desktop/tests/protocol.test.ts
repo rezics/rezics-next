@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { desktopPaths } from '../../../packages/operations/src/entries.ts';
 import { offlineBookFrame, offlineBookOrigin } from '../src/offline-book-bridge';
 import { developmentProfileName } from '../src/development-profile';
 import {
@@ -11,8 +12,8 @@ import {
 } from '../src/protocol';
 import {
   destinations,
-  ordinaryWindowsLaunch,
-  windowsLaunch,
+  ordinaryLaunch,
+  desktopLaunch,
   workspaceAt,
   workspaceLocale,
   workspaceUrl,
@@ -50,14 +51,15 @@ test('workspace commands carry only a supported locale from the current Website'
   }
 });
 
-test('Windows shortcuts select fixed starts independently of pasted and registered links', () => {
-  expect(ordinaryWindowsLaunch(['rezics', '--enable-sandbox', '--source-app-id'])).toBe(true);
-  expect(ordinaryWindowsLaunch(['rezics', '--', 'workspace=retired'])).toBe(false);
+test('Desktop launch arguments select fixed starts independently of pasted and registered links', () => {
+  expect(Object.fromEntries(destinations.map(({ key, path }) => [key, path]))).toEqual(desktopPaths);
+  expect(ordinaryLaunch(['rezics', '--enable-sandbox', '--source-app-id'])).toBe(true);
+  expect(ordinaryLaunch(['rezics', '--', 'workspace=retired'])).toBe(false);
   for (const workspace of destinations) {
     const { key, path } = workspace;
     const href = webOrigin + '/fr' + path;
     expect(
-      windowsLaunch(['rezics', '--enable-sandbox', '--source-app-id', '--', 'workspace=' + key + '.fr'], webOrigin),
+      desktopLaunch(['rezics', '--enable-sandbox', '--source-app-id', '--', 'workspace=' + key + '.fr'], webOrigin),
     ).toEqual({ workspace, href });
     expect(workspaceAt(webOrigin, href)).toBe(workspace);
     for (const link of [webOrigin + path, app + '/fr' + path, 'workspace=' + key]) {
@@ -70,8 +72,9 @@ test('a shortcut cannot supply private context, change hosts or smuggle a second
   const shortcut = 'workspace=compare';
   const subject = app + overview;
   const href = webOrigin + '/catalogue/compare';
-  expect(windowsLaunch(['rezics', '--', shortcut], webOrigin)?.href).toBe(href);
-  expect(windowsLaunch(['rezics', '--', subject], webOrigin)?.href).toBe(webOrigin + overview);
+  expect(desktopLaunch(['rezics', '--', shortcut], webOrigin)?.href).toBe(href);
+  expect(desktopLaunch(['electron', '/app', '--', shortcut], webOrigin, '/app')?.href).toBe(href);
+  expect(desktopLaunch(['rezics', '--', subject], webOrigin)?.href).toBe(webOrigin + overview);
   for (const args of [
     [shortcut],
     ['--', shortcut, shortcut],
@@ -83,7 +86,7 @@ test('a shortcut cannot supply private context, change hosts or smuggle a second
     ['--', 'workspace=../studio'],
     ['--', 'workspace=' + authOrigin],
   ]) {
-    expect(windowsLaunch(['rezics', ...args], webOrigin)).toBeUndefined();
+    expect(desktopLaunch(['rezics', ...args], webOrigin)).toBeUndefined();
   }
   for (const url of [href + '?draft=1', href + '#edit', href + '/private', authOrigin + '/catalogue/compare']) {
     expect(workspaceAt(webOrigin, url)).toBeUndefined();
