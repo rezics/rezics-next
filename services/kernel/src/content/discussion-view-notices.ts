@@ -39,6 +39,7 @@ type Input = {
 };
 export type ViewOpening = {
   signal: ViewSignal;
+  viewStep: bigint | null;
   id: string;
   authorId: string;
   published_at: string;
@@ -134,9 +135,10 @@ async function qualifying(
   readOpening: ReadOpening,
   recipientId: string,
   rows: Awaited<ReturnType<typeof candidates.run>>,
+  step: bigint,
   deadline: number,
   resume?: ReplyResume,
-): Promise<Enrollment[] | ReplyResume> {
+): Promise<Enrollment[] | ReplyResume | 'superseded'> {
   const { actorId, threadId } = input.source;
   const admitted = () => classificationWatchAdmission(recipientId, deps.pool, deps.clock(), deadline);
   if (recipientId === actorId || recipientId === opening.authorId || !(await admitted())) return [];
@@ -227,6 +229,7 @@ async function qualifying(
     const terms = [...new Set(allowed.flatMap(({ term }) => (term ? [term] : [])))];
     const current = await readOpening(terms, opening.headline);
     if (!current || current.board_id !== boardId || current.realm_id !== realm.id) return [];
+    if (current.viewStep !== step) return 'superseded';
     if (
       current.revisionId !== opening.revisionId ||
       current.headline !== opening.headline ||
@@ -330,6 +333,7 @@ export async function dispatchDiscussionViewPage(
   if (page === 'retry') return { done: false, scanned: 0 };
   // One owner's matching views can straddle several raw pages. Fetch the full bounded set at first contact.
   const { work, rows } = page;
+  const step = work?.view_step ?? 0n;
   const seen = new Set<string>();
   let pending: (ReplyResume & { viewId: string }) | undefined;
   let index = 0;
@@ -354,7 +358,9 @@ export async function dispatchDiscussionViewPage(
       work?.view_resume_id === row.view_id && work.reply_source && work.reply_before_at && work.reply_before_id
         ? { threadId, source: work.reply_source, at: work.reply_before_at, postId: work.reply_before_id }
         : undefined;
-    const matched = await qualifying(deps, input, opening, readOpening, recipientId, views, deadline, resume);
+    const matched = await qualifying(deps, input, opening, readOpening, recipientId, views, step, deadline, resume);
+    if (refused) return { done: true, scanned: index + 1 };
+    if (matched === 'superseded') return { done: false, scanned: index + 1 };
     if (!Array.isArray(matched)) {
       pending = { ...matched, viewId: row.view_id };
       break;
@@ -385,7 +391,7 @@ export async function dispatchDiscussionViewPage(
       nativeSourceQuery(client, advance, {
         ...event,
         post_id: postId,
-        step: work?.view_step ?? 0n,
+        step,
         next_time: last?.cursor_time ?? null,
         next_id: last?.view_id ?? null,
         resume_id: pending?.viewId ?? null,

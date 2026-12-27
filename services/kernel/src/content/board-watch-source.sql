@@ -2,7 +2,7 @@
 SELECT t.board_id, t.published_at::text AS published_at, t.publication_place_id AS realm_id,
        p.post_id AS opening_id, p.author_account_id AS opening_author,
        t.accepted_answer_post_id, t.accepted_answer_revision_id, t.classification_opening,
-       t.classification_revision, t.answer_selection_id,
+       t.classification_revision, t.answer_selection_id, work.view_step AS live_view_step,
        CASE WHEN :for_views::boolean THEN (
          SELECT h.epoch::text || '.' || h.position::text FROM core.partition h WHERE h.partition_no = o.partition_no
        ) END AS activity_source,
@@ -57,6 +57,12 @@ JOIN content.thread t ON t.route = :route::integer AND t.thread_id = :thread_id:
 JOIN content.post p ON p.route = t.route AND p.thread_id = t.thread_id AND p.post_id = t.first_post_id
 JOIN content.revision r ON r.route = p.route AND r.thread_id = p.thread_id AND r.post_id = p.post_id
   AND r.revision_id = t.publication_revision_id
+-- Read the event fence and the current source together, including after a withdrawal and restoration.
+LEFT JOIN content.publication_watch_notice_work work
+  ON :for_views::boolean AND work.route = t.route AND work.source_id = o.id
+  AND work.source_epoch = o.epoch AND work.source_position = o.position
+  AND work.post_id = p.post_id AND work.thread_id = t.thread_id AND work.board_id = t.board_id
+  AND work.done AND NOT work.views_done
 LEFT JOIN content.revision head ON :for_views::boolean
   AND (head.route, head.thread_id, head.post_id, head.revision_id) =
       (p.route, p.thread_id, p.post_id, p.head_revision_id)

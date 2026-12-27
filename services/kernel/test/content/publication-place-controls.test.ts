@@ -14,6 +14,7 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { pauseDiscussionViewRead } from './support/watch-management-fixture.ts';
 
 async function recordedEvents(world: Awaited<ReturnType<typeof realmBoardWorld>>, subject: string, ...types: string[]) {
   // Repeated types select successive events in commit order.
@@ -795,6 +796,27 @@ test('a private saved intersection enrolls separately and all overlapping views 
       await effect.run(event!);
       await visibility(withdrawn, 'published');
       expect(await destinations(delayed, published, postId)).toEqual([]);
+    }
+    // An older worker still holds a recipient page when a second worker observes the withdrawal.
+    const concurrent = await reply(delayed);
+    const [overlap] = await recordedEvents(w, concurrent.postId, published);
+    const paused = pauseDiscussionViewRead(w.db.pool, delayed.post.id);
+    const sending = dispatch(delayed, overlap!);
+    try {
+      await Promise.race([
+        paused.reached,
+        sending.then(() => {
+          throw new Error('The reply did not reach the enrolled reader');
+        }),
+      ]);
+      await visibility(concurrent.postId, 'taken_down');
+      await effect.run(overlap!);
+      await visibility(concurrent.postId, 'published');
+      paused.release();
+      expect(await sending).toEqual([]);
+    } finally {
+      paused.restore();
+      await sending.catch(() => {});
     }
     // A refusal is local to its event. An unverified first attempt cannot preempt a new reply.
     const fresh = await reply(delayed);

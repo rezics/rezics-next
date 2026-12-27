@@ -151,7 +151,10 @@ for a selection without a positive choice or Subject. A save writes no subscript
   later event starts work only after finding a candidate. A reply source checks one Post
   and at most two revisions by ID. A verified withdrawal [closes that event](discussion-view-start.sql)
   with one insert or conditional update, even before the first page. Restoring the
-  opening or reply cannot revive it. A different event can still qualify the reader.
+  opening or reply cannot revive it. The final [source read](board-watch-source.sql)
+  for each matching reader checks the same event and open page step. A worker still
+  holding an older page must reload progress before deciding another recipient.
+  A different event can still qualify the reader.
   Unverified input and expired openings write no progress. [Advance](discussion-view-advance.sql)
   past the last completed enrollment by database timestamp and view ID, including
   refusals. A conditional step prevents a replay from skipping unfinished evidence.

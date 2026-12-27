@@ -169,6 +169,7 @@ async function readOpening(
         added,
         earlierApprovals: (row.earlier_approvals ?? []).filter((id): id is string => id !== null),
         approvalLineage,
+        viewStep: row.live_view_step,
         source: row.activity_source,
         ...(signal === 'reply' ? { reply: { postId: input.source.itemId, revisionId: input.source.revisionId! } } : {}),
         id: row.opening_id,
