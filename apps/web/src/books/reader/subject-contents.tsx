@@ -14,6 +14,7 @@ import { withBookCatalogueReturn } from './catalogue-navigation';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
+import { useChapterEntry } from './reading-link';
 import type { HostedFailure, HostedOccurrence, HostedRead } from './native-api';
 import {
   appendSubjectContents,
@@ -188,6 +189,7 @@ function HostedPart({ level, occurrenceId, title }: { level: HostedLevel; occurr
 
 function HostedBranch(props: HostedLevel) {
   const { source, subjectId, catalogue, catalogueCursor, locale, parentId, workReturn } = props;
+  const openChapter = useChapterEntry(locale);
   const id = useId();
   const read = useMemo(
     () => (cursor: string | null, signal: AbortSignal) =>
@@ -233,6 +235,7 @@ function HostedBranch(props: HostedLevel) {
                 occurrenceId={row.occurrenceId}
                 chapter={
                   <a
+                    onClick={openChapter}
                     href={withBookCatalogueReturn(
                       hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn),
                       { subjectId, cursor: catalogueCursor },
