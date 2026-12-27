@@ -10,6 +10,20 @@ type Method = LoginReturnRecord['method'] | 'continue';
 // Browser ownership only: retiring a request cannot undo a server sign-in.
 export class LoginAttempt {
   private active = true;
+  restoringLocation = false;
+
+  restoreLocation(query: string, provider?: SocialProvider) {
+    // Replacing a consumed callback also notifies the router. Keep this attempt mounted.
+    this.restoringLocation = true;
+    try {
+      window.history.replaceState(window.history.state, '', '/login' + query + (provider ? '#link-' + provider : ''));
+    } catch {
+      // Restricted history must not interrupt one-use completion.
+    } finally {
+      this.restoringLocation = false;
+    }
+  }
+
   private current: { method: Method; phase: LoginPhase } | null = null;
   private record: LoginReturnRecord | null = null;
 
@@ -150,6 +164,7 @@ export function useLoginJourney(initialHistory: LoginReturnHistory = []) {
       setJourney(null);
     };
     const unsubscribe = history.subscribe(({ location }) => {
+      if (current?.restoringLocation) return;
       if (location.pathname === '/login') replace();
       else leave();
     });

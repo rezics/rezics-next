@@ -52,8 +52,8 @@ requests. An unavailable authenticator shows no factor state and offers an expli
 
 ## Sign-in providers
 
-Provider links are separate from app permissions. Read `GET /signin/social/providers` and
-`GET /signin/social/links` together, matching the account before showing actions. Each list contains at
+Provider links are separate from app permissions. Read enabled providers and existing links in one
+`GET /signin/social/links`, matching the account before showing actions. Each list contains at
 most five providers. Disabled providers remain removable. Every change requires an explicit review
 and fresh native authentication. Step-up returns to the provider section for a new decision. A link
 callback must match the account reviewed before leaving. `POST /signin/social/unlink` names that account

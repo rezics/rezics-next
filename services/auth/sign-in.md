@@ -57,15 +57,19 @@ as the password row. Each subject can belong to one owner, with one link per pro
 Auth stores no provider tokens or email on these rows. A verified email can help the person enter
 their usual login. Equality with an existing address gives no authority to sign in or link.
 
-`GET /signin/social/providers` returns the enabled names as `{ providers }`. The sign-in projection
-also includes them in `X-Rezics-Social-Providers` when configured. Private `GET /signin/social/links`
-returns `{ account_id, providers }` for the current first-party human browser session, including links
-that can still be removed after a provider is disabled.
+Ordinary sign-in advertises [configured providers](configuration.md#sign-in-providers) in
+`X-Rezics-Social-Providers` on the sign-in page response. Device approval and private account
+operations require native authentication. Private `GET /signin/social/links` returns
+`{ account_id, providers, linked }` for the current first-party human browser session. The linked
+list includes providers the owner can still remove after the host disables them.
 
 Use same-origin `POST /signin/social/start` with `{ provider, action, flow }` and include
 `reviewed_account_id` for `action: "link"`. The browser generates a 32-byte base64url flow value and
 retains it for this tab. After the provider returns to `GET /api/auth/callback/<provider>`, the same
 tab calls `POST /signin/social/finish` with `{ flow }`. The initiating session must still match.
+Auth encrypts the attempt in an HttpOnly issuer cookie for ten minutes. The callback checks state,
+consumes its digest before exchanging the code with PKCE and replaces the cookie with a two-minute
+completion. The matching tab consumes that digest once. Losing the unlogged rows requires a fresh start.
 Linking requires a password or passkey verified within 600 seconds at both ends, with any enrolled
 second factor. The issuer locks and rechecks the session and account before returning `{ linked }`.
 

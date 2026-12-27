@@ -1249,7 +1249,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           ));
       if ((await currentClient()) !== firstParty) throw new Denied();
       same(human, await humanProof(headers));
-      return includeActivity ? { ...identity, unreviewed, ...(governor && { governor: true }) } : identity;
+      return {
+        identity: includeActivity ? { ...identity, unreviewed, ...(governor && { governor: true }) } : identity,
+        federated: human.amr[0] === 'federated',
+      };
     });
   }
   async function readSecurityInventory<T>(
@@ -1928,7 +1931,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       [proof.account_id],
     );
     if ((await socialViewer(headers)).id !== id) throw new Denied(409);
-    return json({ account_id: proof.account_id, providers: links.rows.map((link) => link.provider) });
+    return json({
+      account_id: proof.account_id,
+      providers: options.social?.enabled ?? [],
+      linked: links.rows.map((link) => link.provider),
+    });
   }
 
   async function changeSocialLink(
@@ -2033,11 +2040,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       if (action === 'link') {
         fields(body, ['provider', 'action', 'flow', 'reviewed_account_id']);
         const viewer = await socialViewer(headers, text(body.reviewed_account_id));
-        return social.start(request, provider, flow, viewer.id, viewer.proof.account_id);
+        return social.start(provider, flow, viewer.id, viewer.proof.account_id);
       }
       fields(body, ['provider', 'action', 'flow']);
       if (action !== 'signin') throw new Denied(400);
-      return social.start(request, provider, flow, (await presentedSession(headers))?.session.id ?? null);
+      return social.start(provider, flow, (await presentedSession(headers))?.session.id ?? null);
     }
     fields(body, ['flow']);
     const proof = await social.finish(request, flow);
@@ -2093,8 +2100,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     }
     const initial = await humanProof(headers);
     const sessionId = proofSources.get(initial)!.id;
-    if (initial.account_id !== text(body.account_id) || !isInteractiveAuthenticationMethods(initial.amr))
+    if (initial.account_id !== text(body.account_id) || !isSignInAuthenticationMethods(initial.amr))
       throw new Denied();
+    if (initial.amr[0] === 'federated' && op !== 'status') throw new StepUpRequired();
     return nativeAuthenticatorTransaction(initial.client_id, async (connection) => {
       const held = await lockEmailChangeOwner(connection, initial.account_id);
       if (!held || held.emailChangeApplying || !(await lockAuthenticatorSession(connection, sessionId)))
@@ -3646,11 +3654,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return await social.callback(request);
         }
         if (url.pathname.startsWith('/signin/social/')) {
-          if (url.search || request.headers.has('authorization')) throw new Denied(400);
-          if (request.method === 'GET') {
-            if (url.pathname === '/signin/social/providers') return json({ providers: options.social?.enabled ?? [] });
-            if (url.pathname === '/signin/social/links') return await socialLinks(request.headers);
-          }
+          if (url.origin !== options.issuer || url.search || request.headers.has('authorization')) throw new Denied(400);
+          if (request.method === 'GET' && url.pathname === '/signin/social/links')
+            return await socialLinks(request.headers);
         }
         if (url.pathname.startsWith('/recovery/passkey/')) {
           if (
@@ -3904,7 +3910,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (identityRead) {
             const home = body.activity === true;
             fields(body, home ? ['activity'] : []);
-            return respond(await readAccountIdentity(request.headers, home, deadline));
+            return respond((await readAccountIdentity(request.headers, home, deadline)).identity);
           }
           fields(
             body,
@@ -3942,10 +3948,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (recoveryPageRead && isRecoveryPageStage(stage) && stage !== 'step-up')
             return respond(recoveryPage(stage, (await getContext()).password.config));
           let viewer: SignInPageViewer;
+          let federated = false;
           try {
-            const identity = await (recoveryPageRead
+            const observed = await (recoveryPageRead
               ? observeRecoveryViewer(() => readAccountIdentity(request.headers))
               : readAccountIdentity(request.headers));
+            const { identity } = observed;
+            federated = observed.federated;
             viewer = { kind: 'signed-in', account_id: identity.account_id, email: identity.email };
           } catch (error) {
             if (!(error instanceof Denied) || error.status !== 401) throw error;
@@ -3956,10 +3965,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               ? recoveryPage(stage, (await getContext()).password.config, viewer)
               : signInPage(body.query as string, options.issuer, viewer);
           if (!page) throw new Denied(400);
+          // Only ordinary browser destinations accept provider evidence. A saved
+          // social session must authenticate natively before device or account actions.
+          const offerSocial =
+            signInPageRead &&
+            typeof page.continuation === 'object' &&
+            (page.continuation.href === '/security' || page.continuation.href.startsWith('/authorize?'));
+          if (!offerSocial && federated && typeof page.continuation === 'object')
+            page.continuation.requires_sign_in = true;
           const response = respond(page);
           if (signInPageRead && (viewer.kind === 'signed-in' || accounts.present(request.headers)))
             response.headers.set('X-Rezics-Account-Chooser', '1');
-          if (signInPageRead && options.social?.enabled.length)
+          if (offerSocial && options.social?.enabled.length)
             response.headers.set('X-Rezics-Social-Providers', options.social.enabled.join(','));
           return response;
         }

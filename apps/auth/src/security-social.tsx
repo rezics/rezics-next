@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CircleCheck } from 'lucide-react';
-import { PrivateAccount } from './private-account';
+import { AccountIdentifier, PrivateAccount } from './private-account';
 import { ErrorAlert } from './alert';
 import { AuthNotice } from './auth-task-view';
 import { AuthButton as Button } from './button';
@@ -77,6 +77,11 @@ export function SecuritySocial({
     const attempt = socialReturn('link', search);
     if (!attempt || !consumeAttempt(attempt) || attempt.action !== 'link' || attempt.accountId !== accountId)
       return setError(m.auth_social_denied());
+    try {
+      window.history.replaceState(window.history.state, '', '/security#' + linkSection);
+    } catch {
+      // The consumed flow cannot run again even when history is read-only.
+    }
     setIntent({ provider: attempt.provider, query: attempt.query });
     if (search === '?social=error') return setError(m.auth_social_failure());
     const held = begin();
@@ -268,7 +273,7 @@ export function SecuritySocial({
             accountId={accountId}
             email={email}
             label={m.auth_account_identity_heading()}
-            fallback={<bdi>{accountId}</bdi>}
+            fallback={<AccountIdentifier accountId={accountId} />}
           />
         </SecurityActionReview>
       )}

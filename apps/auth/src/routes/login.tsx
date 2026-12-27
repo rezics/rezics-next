@@ -344,7 +344,9 @@ function LoginForm({
         // Wait for the mounted journey to own the return before consuming a one-use flow.
         await Promise.resolve();
         if (controller.signal.aborted) return;
-        if (!consumeAttempt(social) || cancelled || stepUp || social.action !== 'signin') {
+        const consumed = consumeAttempt(social);
+        if (consumed) attempt.restoreLocation(query);
+        if (!consumed || cancelled || stepUp || social.action !== 'signin') {
           setSocialFailed(true);
         } else {
           const completion = attempt.begin('social');
@@ -364,7 +366,7 @@ function LoginForm({
           if (missing) {
             setUnlinked(social.provider);
             if ('email' in response && response.email) suggestedEmail.current = response.email;
-            rememberLink(social);
+            if (rememberLink(social)) attempt.restoreLocation(query, social.provider);
           } else if (refused || (!result.ok && result.reason === 'credentials')) setSocialFailed(true);
           else if (result.ok) return complete(signInTarget(query, window.location.origin));
           else if (result.reason === 'second-factor') return offerChallenge(result.challenge);

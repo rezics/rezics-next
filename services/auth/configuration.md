@@ -104,6 +104,20 @@ approved Access registration command to its account ID. The host must supply a
 real trusted implementation; parsing a caller's ID or unsigned grant is not an
 implementation of this port.
 
+## Sign-in providers
+
+The Auth host offers [linked sign-in](sign-in.md#linked-sign-in-providers) only for complete
+`AUTH_<PROVIDER>_CLIENT_ID` and `AUTH_<PROVIDER>_CLIENT_SECRET` pairs. Use `GOOGLE`, `GITHUB`,
+`MICROSOFT`, `DISCORD` or `X`. Omit both values to keep a provider off. A partial pair fails startup.
+Register the exact public issuer followed by `/api/auth/callback/<provider>`, using the lowercase name.
+The Microsoft adapter uses the common v2 endpoint and binds the subject to its tenant.
+
+Production reads the native Auth process environment. The default local issuer at `http://127.0.0.1:4200`
+reads each pair from the primary checkout's private `.temp/.vault/oauth/dev/<provider>.env` file.
+Use mode `0600`. Isolated walk slots and test mode skip these files. Keep client secrets out of the page
+worker and browser bundle. The adapters request identity and limited read scopes and discard upstream
+tokens after verification. X also requires tweet read access for its profile lookup. No adapter can post.
+
 ## Bind provisioning to the original reservation
 
 Production activation requires the optional typed `receipt` in the internal

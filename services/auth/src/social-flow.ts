@@ -9,7 +9,7 @@ import {
   type SocialProviders,
 } from './social-providers.ts';
 
-type Binding = { flow: string; sessionId: string | null; linkAccountId?: string };
+type Binding = { flow: string; sessionId: string | null; linkAccountId?: string | undefined };
 type Attempt = Binding & { provider: SocialProvider; state: string; verifier: string; nonce: string };
 type Completion = Binding & { identity: SocialIdentity };
 type Stage = 'authorize' | 'complete';
@@ -58,8 +58,9 @@ export function createSocialFlow({
       .split(';')
       .map((v) => v.trim())
       .filter((v) => v.startsWith(name + '='));
-    if (matches.length !== 1 || matches[0].length > 3900) return null;
-    const value = matches[0].slice(name.length + 1);
+    const [entry] = matches;
+    if (!entry || matches.length !== 1 || entry.length > 3900) return null;
+    const value = entry.slice(name.length + 1);
     try {
       const { payload } = await jwtDecrypt<T>(value, key, {
         issuer,
@@ -90,13 +91,7 @@ export function createSocialFlow({
   }
 
   return {
-    async start(
-      _request: Request,
-      provider: SocialProvider,
-      flow: string,
-      sessionId: string | null,
-      linkAccountId?: string,
-    ) {
+    async start(provider: SocialProvider, flow: string, sessionId: string | null, linkAccountId?: string) {
       const attempt = {
         provider,
         flow,

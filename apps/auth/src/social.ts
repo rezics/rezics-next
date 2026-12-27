@@ -161,36 +161,26 @@ export async function startSocial(
   return 'unknown';
 }
 
-async function readProviders(path: 'providers' | 'links', caller: AbortSignal, accountId?: string) {
+export type SocialInventory = { providers: SocialProvider[]; linked: SocialProvider[] };
+function providerList(value: unknown): value is SocialProvider[] {
+  return Array.isArray(value) && value.every(isProvider) && new Set(value).size === value.length;
+}
+
+export async function readSocialInventory(accountId: string, caller: AbortSignal): Promise<SocialInventory | null> {
   return privateAuthRead(async (signal) => {
-    const response = await fetch('/signin/social/' + path, {
+    const response = await fetch('/signin/social/links', {
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
       signal,
     });
     if (response.status !== 200) return null;
-    const body = await readJsonBounded(response, 2048, signal);
-    if (
-      !record(body) ||
-      (accountId && body.account_id !== accountId) ||
-      !Array.isArray(body.providers) ||
-      !body.providers.every(isProvider) ||
-      new Set(body.providers).size !== body.providers.length
-    )
+    const body = await readJsonBounded(response, 8192, signal);
+    if (!record(body) || body.account_id !== accountId || !providerList(body.providers) || !providerList(body.linked))
       return null;
-    return body.providers;
+    // Existing links remain removable even when a provider is disabled.
+    return { providers: body.providers, linked: body.linked };
   }, caller).catch(() => null);
-}
-
-export type SocialInventory = { providers: SocialProvider[]; linked: SocialProvider[] };
-export async function readSocialInventory(accountId: string, signal: AbortSignal): Promise<SocialInventory | null> {
-  // Existing links remain removable even when sign-in via that provider has been disabled.
-  const [providers, linked] = await Promise.all([
-    readProviders('providers', signal),
-    readProviders('links', signal, accountId),
-  ]);
-  return providers && linked && { providers, linked };
 }
 
 export async function changeSocialLink(

@@ -359,7 +359,8 @@ async function signinTotp(subject: Person, secret: string, peer?: string) {
   return sessionCookie(await factor(id, 'totp', codeFor(secret), '', peer));
 }
 
-async function socialAttempt(providerAccount: Person, link?: { owner: Person; cookie: string; finishCookie?: string }) {
+type SocialLink = { owner: Person; cookie: string; finishCookie?: string };
+async function beginSocialAttempt(providerAccount: Person, link?: SocialLink) {
   const flow = randomBytes(32).toString('base64url');
   const cookie = link?.cookie ?? '';
   const start = await request(
@@ -378,7 +379,13 @@ async function socialAttempt(providerAccount: Person, link?: { owner: Person; co
   );
   expect(callback.status).toBe(303);
   const current = link?.finishCookie ?? cookie;
-  return request('/signin/social/finish', { flow }, [current, cookies(callback)].filter(Boolean).join('; '));
+  const completion = [current, cookies(callback)].filter(Boolean).join('; ');
+  return (tab = flow) => request('/signin/social/finish', { flow: tab }, completion);
+}
+
+async function socialAttempt(providerAccount: Person, link?: SocialLink) {
+  const finish = await beginSocialAttempt(providerAccount, link);
+  return finish();
 }
 
 test('a linked provider proves only the primary and unlink retires pending and completed federated sign-ins', async () => {
@@ -387,7 +394,10 @@ test('a linked provider proves only the primary and unlink retires pending and c
   const other = await person();
   const otherCookie = sessionCookie(await signin(other));
   // Matching even the verified mailbox must never link a new provider subject.
-  const unlinked = await socialAttempt(owner);
+  const finish = await beginSocialAttempt(owner);
+  expect((await finish(randomBytes(32).toString('base64url'))).status).toBe(401);
+  const unlinked = await finish();
+  expect((await finish()).status).toBe(401);
   expect(unlinked.status).toBe(404);
   expect(await unlinked.json()).toEqual({ error: 'not_linked', provider: 'google', email: owner.email });
   const replaced = await socialAttempt(owner, {
@@ -402,13 +412,16 @@ test('a linked provider proves only the primary and unlink retires pending and c
   expect(conflicting.status).toBe(409);
   const social = sessionCookie(await socialAttempt(owner));
   const inventory = await request('/signin/social/links', undefined, social);
-  expect(await inventory.json()).toEqual({ account_id: owner.accountId, providers: ['google'] });
+  expect(await inventory.json()).toEqual({ account_id: owner.accountId, providers: ['google'], linked: ['google'] });
+  const device = await request('/signin/page', { query: '?return_to=%2Fdevice' }, social);
+  expect(device.headers.has('X-Rezics-Social-Providers')).toBe(false);
+  expect(await device.json()).toMatchObject({ continuation: { href: '/device', requires_sign_in: true } });
 
   const { codes } = await enable(owner, native);
-  const reviewed = sessionCookie(await factor(await challenge(await signin(owner)), 'backup_code', codes[0]));
+  const reviewed = sessionCookie(await factor(await challenge(await signin(owner)), 'backup_code', codes[0]!));
   const pending = await challenge(await socialAttempt(owner));
   const complete = await challenge(await socialAttempt(owner));
-  const response = await factor(complete, 'backup_code', codes[1]);
+  const response = await factor(complete, 'backup_code', codes[1]!);
   const federated = sessionCookie(response);
   const amr = ['federated', 'otp', 'mfa'];
   expect(await response.json()).toMatchObject({ account_id: owner.accountId, client_id: 'login', scope: [], amr });
@@ -417,7 +430,7 @@ test('a linked provider proves only the primary and unlink retires pending and c
   expect((await request('/signin/social/unlink', remove, federated)).status).toBe(401);
   expect((await request('/passkeys/register/options', {}, federated)).status).toBe(401);
   expect((await request('/signin/social/unlink', remove, reviewed)).status).toBe(200);
-  expect((await factor(pending, 'backup_code', codes[2])).status).toBe(401);
+  expect((await factor(pending, 'backup_code', codes[2]!)).status).toBe(401);
   expect((await request('/session', undefined, federated)).status).toBe(401);
   expect((await request('/session', undefined, reviewed)).status).toBe(200);
 }, 120_000);

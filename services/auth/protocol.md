@@ -9,8 +9,8 @@ Keep session cookies on the issuer. Kernel receives only verified credentials an
 Expose only `service.handler`. Do not mount a raw Better Auth instance. The
 wrapper does not forward arbitrary paths. Better Auth email signup is also
 disabled, and its session creation hook requires a private per-request context
-that the wrapper installs only after password proof, key proof or a consumed
-Access authorization. Approved Launcher redemption installs the same kind of private context with the
+that the wrapper installs only after password proof, key proof, a verified
+[linked sign-in](sign-in.md#linked-sign-in-providers) or a consumed Access authorization. Approved Launcher redemption installs the same kind of private context with the
 verified human session's authentication evidence. The private Better Auth plugin endpoint uses
 `internalAdapter.createSession` and `setSessionCookie`; mounting it directly still
 cannot establish a session without this private context.

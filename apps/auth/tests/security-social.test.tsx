@@ -10,9 +10,8 @@ test('a link return cannot bind a replacement viewer and a disabled link remains
   const writes: Array<{ path: string; body: unknown }> = [];
   let linked = true;
   globalThis.fetch = (async (path, init) => {
-    if (path === '/signin/social/providers') return Response.json({ providers: [] });
     if (path === '/signin/social/links')
-      return Response.json({ account_id: 'next', providers: linked ? ['github'] : [] });
+      return Response.json({ account_id: 'next', providers: [], linked: linked ? ['github'] : [] });
     writes.push({ path: String(path), body: JSON.parse(String(init?.body)) });
     if (path === '/signin/social/start') return Response.json({ url: 'https://accounts.google.com/o/oauth2/v2/auth' });
     if (path === '/signin/social/unlink') {

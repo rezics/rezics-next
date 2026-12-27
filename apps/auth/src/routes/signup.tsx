@@ -28,7 +28,7 @@ import {
   type SignupBody,
   type SignupPasswordLimits,
 } from '../signup';
-import { linkDestination, guidedLink, socialProviders, type LinkIntent } from '../social';
+import { linkDestination, linkSection, guidedLink, socialProviders, type LinkIntent } from '../social';
 import { signIn, signInTarget } from '../sign-in';
 import { readRegistrationPage, type RegistrationPage } from '../registration-page';
 import { RecoverySignInNavigation, WebsiteExit } from '../recovery-link';
@@ -516,7 +516,10 @@ function SignupActivePageState({
             <p role="status">{website ? m.auth_signup_active_website() : m.auth_signup_active_standalone()}</p>
             <AuthActions>
               {!website ? (
-                <a className={authLinkClass('default')} href={signInTarget(journey.query)}>
+                <a
+                  className={authLinkClass('default')}
+                  href={journey.link ? '/security#' + linkSection : signInTarget(journey.query)}
+                >
                   {m.auth_signup_continue()}
                 </a>
               ) : null}

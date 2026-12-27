@@ -28,7 +28,7 @@ import { DEVELOPMENT_SHOWCASE_SCOPES } from '../../../scripts/datasets/showcase-
 import { developmentCollectionScopes } from '../../../scripts/datasets/development-showcase.ts';
 import { developmentPersonalListScopes } from '../../importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
 import type { StackSlot } from '../../../scripts/stack-lease.ts';
-import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
+import { mainCheckout, walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
 import {
   logWebStartupMemory,
   webStartupMemoryAdmitted,
@@ -94,9 +94,11 @@ async function developmentSocialProviders() {
   )
     return undefined;
   const { socialProvidersFromEnv, socialProviderNames } = await import('../src/social-providers.ts');
+  const checkout = mainCheckout(root);
+  if (!checkout) return undefined;
   const credentials: Record<string, string> = {};
   for (const provider of socialProviderNames) {
-    const file = resolve(root, '.temp/.vault/oauth/dev', provider + '.env');
+    const file = resolve(checkout, '.temp/.vault/oauth/dev', provider + '.env');
     const info = await lstat(file).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
       return null;
@@ -892,7 +894,7 @@ export async function assemble(options?: {
       'auth-host',
       auth.createAuthHost({
         database,
-        social,
+        ...(social && { social }),
         issuer: origins.issuer,
         audience: origins.audience,
         secret: keys.secret,

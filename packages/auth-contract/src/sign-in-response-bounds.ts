@@ -96,7 +96,12 @@ export function parseSignInOptions(v: unknown): SignInOptions | null {
     return null;
   return { rpId: 'rezics.com', challenge: v.challenge, timeout: 60000, userVerification: 'required' };
 }
-export type SignInPath = '/signin' | '/signin/passkey' | '/signin/passkey/options' | '/signin/authenticator' | '/signin/social/finish';
+export type SignInPath =
+  | '/signin'
+  | '/signin/passkey'
+  | '/signin/passkey/options'
+  | '/signin/authenticator'
+  | '/signin/social/finish';
 
 /** The public attempt handler projects both plugin and account throttles as authentication_denied. */
 export function parseSignInError(v: unknown, status: number, path: SignInPath): string | null {
