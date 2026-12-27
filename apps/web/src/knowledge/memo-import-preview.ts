@@ -7,7 +7,7 @@ import {
   serializeDocument,
   type DocumentSnapshot,
 } from '@rezics/document';
-import { HostedImportError, hostedImportLimits as limits, openHostedEpubArchive } from '../studio/hosted-import-archive';
+import { HostedImportError, hostedImportLimits as limits, openMemoArchive } from '../studio/hosted-import-archive';
 import { admitWriting } from '../threads/portable-writing';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
 import { admitMemoBody, inert, readMemoText } from './memo-import-text';
@@ -42,6 +42,7 @@ export type ImportReview = {
   incomplete: boolean;
   archive?: { username: string; exported: string };
 };
+type Progress = (read: number, total: number) => void;
 type Read = (name: string) => Promise<Uint8Array<ArrayBuffer>>;
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -238,11 +239,11 @@ async function yieldToReader(index: number, signal: AbortSignal) {
   signal.throwIfAborted();
 }
 
-async function archiveReview(file: File, review: Review, signal: AbortSignal) {
+async function archiveReview(file: File, review: Review, signal: AbortSignal, progress?: Progress) {
   if (file.size > limits.archiveBytes) tooLarge();
   const bytes = await file.arrayBuffer();
   signal.throwIfAborted();
-  const archive = openHostedEpubArchive(bytes);
+  const archive = openMemoArchive(bytes);
   const manifest = parseCatalogueJson(await archive.read('manifest.json', signal), limits.sourceBytes);
   if (
     !record(manifest) ||
@@ -272,6 +273,7 @@ async function archiveReview(file: File, review: Review, signal: AbortSignal) {
     review.incomplete = manifest.counts.memos !== ids.size;
   const read: Read = (name) => archive.read('memos/' + name, signal);
   for (const uid of ids) {
+    if (review.rows.length % 32 === 0) progress?.(review.rows.length, ids.size);
     await yieldToReader(review.rows.length, signal);
     if (!archive.has('memos/' + uid + '.md') || !archive.has('memos/' + uid + '.json'))
       review.add({ name: uid }, null, 'pair');
@@ -319,11 +321,15 @@ async function looseReview(files: readonly File[], review: Review, signal: Abort
   }
 }
 
-export async function previewMemoImport(files: ArrayLike<File>, signal: AbortSignal): Promise<ImportReview> {
+export async function previewMemoImport(
+  files: ArrayLike<File>,
+  signal: AbortSignal,
+  progress?: Progress,
+): Promise<ImportReview> {
   signal.throwIfAborted();
   if (files.length > looseFileLimit) tooLarge();
   const review = new Review();
-  if (files.length === 1 && /\.zip$/i.test(files[0]!.name)) await archiveReview(files[0]!, review, signal);
+  if (files.length === 1 && /\.zip$/i.test(files[0]!.name)) await archiveReview(files[0]!, review, signal, progress);
   else await looseReview(Array.from(files), review, signal);
   signal.throwIfAborted();
   if (!review.rows.length) invalid();

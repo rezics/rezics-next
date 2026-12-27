@@ -66,8 +66,18 @@ async function inflate(
   return output;
 }
 
-/** Index the ZIP directory, then inflate only book documents selected by the EPUB package. */
 export function openHostedEpubArchive(buffer: ArrayBuffer) {
+  return openArchive(buffer, hostedImportLimits.archiveEntries);
+}
+
+// 1,024 Memos need 2,049 names before any attachments. Only the directory budget differs.
+export const memoArchiveEntries = 4096;
+export function openMemoArchive(buffer: ArrayBuffer) {
+  return openArchive(buffer, memoArchiveEntries);
+}
+
+/** Index the ZIP directory, then inflate only the requested records. */
+function openArchive(buffer: ArrayBuffer, entryLimit: number) {
   if (buffer.byteLength > hostedImportLimits.archiveBytes) throw new HostedImportError('limit');
   const bytes = new Uint8Array(buffer);
   const data = new DataView(buffer);
@@ -83,7 +93,7 @@ export function openHostedEpubArchive(buffer: ArrayBuffer) {
   const start = u32(end + 16);
   if (u16(end + 4) || u16(end + 6) || u16(end + 8) !== count || count === 0xffff)
     throw new HostedImportError('unsupported');
-  if (count > hostedImportLimits.archiveEntries) throw new HostedImportError('limit');
+  if (count > entryLimit) throw new HostedImportError('limit');
   if (start + u32(end + 12) !== end) throw new HostedImportError('invalid');
 
   const entries = new Map<string, Entry>();
