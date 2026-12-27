@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import type { identifierPreview } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import type { KnowledgeReadRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
@@ -11,14 +12,25 @@ import { checkSource, duplicate, passages, sourceHref, type Source } from './evi
 import { ReferenceResults, type Position } from './reference-results';
 
 const limit = 4;
-type Place = { request?: KnowledgeReadRequest | undefined; position: Position };
+type RevisionLabel = ReturnType<typeof identifierPreview>;
+type Place = { preview?: RevisionLabel | undefined; request?: KnowledgeReadRequest | undefined; position: Position };
 const first = { page: 1, query: '' };
 
-function Reading({ source, sources, add }: { source: Source; sources: Source[]; add: () => void }) {
+function Reading({
+  source,
+  sources,
+  add,
+  preview,
+}: {
+  preview: RevisionLabel | undefined;
+  source: Source;
+  sources: Source[];
+  add: () => void;
+}) {
   const { document, request } = source;
+  const choices = useMemo(() => (document ? passages(document) : []), [document]);
   if (!document) return null;
   const block = request.citation?.blockId;
-  const choices = passages(document);
   const text = block
     ? choices.find((p) => p.id === block)?.text
     : choices
@@ -36,12 +48,7 @@ function Reading({ source, sources, add }: { source: Source; sources: Source[]; 
       <p className="text-sm text-muted-foreground">
         <time dateTime={document.publishedAt}>{document.publishedAt.slice(0, 10)}</time>
         {' · '}
-        <bdi dir="ltr" className="font-mono text-xs">
-          {shortenIdentifier(
-            document.revisionId,
-            sources.map((s) => s.request.revisionId ?? ''),
-          )}
-        </bdi>
+        <ResourceIdentifier value={document.revisionId} preview={preview} label={m.knowledge_reference_revisionId()} />
         {' · '}
         <bdi>{block ?? m.knowledge_reference_whole()}</bdi>
       </p>
@@ -71,6 +78,7 @@ export function ReferenceTrail({
   close: (request?: KnowledgeReadRequest) => void;
 }) {
   const [history, setHistory] = useState<Place[]>([]);
+  const [preview, setPreview] = useState<RevisionLabel>();
   const [position, setPosition] = useState<Position>(first);
   const [current, setCurrent] = useState<Source | null>(null);
   const [pending, setPending] = useState(false);
@@ -100,6 +108,7 @@ export function ReferenceTrail({
     setCurrent(null);
     setHistory(previous);
     setPosition(place.position);
+    setPreview(place.preview);
     const result = place.request ? await checkSource({ request: place.request, comment: '' }) : null;
     if (!place.request) await refresh();
     if (visit.current !== id) return;
@@ -151,7 +160,7 @@ export function ReferenceTrail({
           {current.failure === 'interrupted' && (
             <Button
               className={knowledgeControl}
-              onClick={() => void show(history, { request: current.request, position })}
+              onClick={() => void show(history, { request: current.request, preview, position })}
             >
               {m.knowledge_retry()}
             </Button>
@@ -160,7 +169,7 @@ export function ReferenceTrail({
       ) : (
         <>
           {current ? (
-            <Reading source={current} sources={sources} add={() => close(current.request)} />
+            <Reading preview={preview} source={current} sources={sources} add={() => close(current.request)} />
           ) : (
             <div className="max-w-2xl space-y-2 text-sm">
               <p>{m.research_trace_hint()}</p>
@@ -177,10 +186,11 @@ export function ReferenceTrail({
                 if (next.page !== position.page && next.query === position.query) focus.current = null;
                 setPosition(next);
               }}
-              follow={({ key, request }) => {
+              follow={({ key, request }, nextPreview) => {
                 if (!request) return;
-                void show([...history, { request: current?.request, position: { ...position, focus: key } }], {
+                void show([...history, { request: current?.request, preview, position: { ...position, focus: key } }], {
                   request,
+                  preview: nextPreview,
                   position: first,
                 });
               }}
