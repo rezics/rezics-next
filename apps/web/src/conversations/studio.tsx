@@ -217,7 +217,9 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                 {m.studio_workspace_retry()}
               </Button>
             )}
-            {retry && 'conversation' in retry.action && <ExportConversation conversation={retry.action.conversation} />}
+            {retry && 'conversation' in retry.action && (
+              <ExportConversation privateCopy conversation={retry.action.conversation} />
+            )}
             {saved && stale && mode === 'edit' && (
               <>
                 {dirty && (
@@ -226,7 +228,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                     <Button type="button" disabled={!ready || locked} onClick={() => save(true)}>
                       {m.conversation_workspace_save_copy()}
                     </Button>
-                    <ExportConversation conversation={conversation} />
+                    <ExportConversation privateCopy conversation={conversation} />
                   </>
                 )}
                 <a className={textLink} href={studioHref(locale, saved.id)}>
@@ -259,7 +261,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                   {!stale && !branch && (
                     <NativeDisclosure label={m.report_more()}>
                       <div className={row}>
-                        <ExportConversation conversation={conversation} />
+                        <ExportConversation privateCopy conversation={conversation} />
                         {saved && !published && (
                           <Button
                             type="button"

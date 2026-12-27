@@ -83,7 +83,7 @@ export function Publication({ source, initialSelection, disabled, send, cancel }
             >
               {m.contribute_back()}
             </Button>
-            <ExportConversation conversation={preview} />
+            <ExportConversation privateCopy conversation={preview} />
           </div>
           <Transcript conversation={preview} />
           {'draft' in source && source.draft.publicationId && (

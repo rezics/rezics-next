@@ -51,6 +51,25 @@ On a published comparison, select words in one paragraph and choose **Copy citat
 under that answer. **Continue privately** copies the answer and the earlier messages on
 its branch into a new draft. Other answers stay in the original.
 
+## Take a text excerpt
+
+During import, use **Select only** under the answer you want. In a saved draft, use
+**Review only** in the comparison or **Review selection** in the editor. To include
+the earlier history, choose **Select this branch only** on the last message you need.
+Check the selected count. Leave out earlier messages by clearing their checkboxes.
+
+1. Add a text replacement for any private words. Choose **Review TXT**. This stays on
+   your device, even when a draft has changed elsewhere.
+2. Check the original message numbers above the file. Inside the file, messages start
+   at #1. An omitted previous message or reply target is marked. Speaker names become
+   aliases. Check the text for names and typed URLs, including in quotes and code.
+3. Use **Back** to change a replacement or pick another reply. **Download TXT** takes
+   the displayed text as `transcript.txt`. It leaves your draft and any publication unchanged.
+
+The text file leaves out spoilers, link destinations, model details and attachments.
+Use the reviewed JSON to reopen an editable copy. JSON can include concealed text and
+identifying details. Check that copy separately.
+
 ## Cite and share
 
 Reference the exact turn in a [Knowledge document](knowledge.md). Before publishing, inspect

@@ -11,7 +11,7 @@ import { downloadFile } from './download';
 import { archiveReader } from './import-read';
 
 type Input = { conversation: Conversation; selection: ConversationSelection };
-type Preview = Input & { text: string; file: Blob; numbers: string };
+type Preview = Input & { locale: string; text: string; file: Blob; numbers: string };
 
 export function TranscriptReview({ conversation, selection, disabled }: Input & { disabled: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -21,7 +21,11 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
   const locale = getLocale();
   // Only a mounted review of these exact inputs can offer its prepared bytes.
   const preview =
-    result && result !== 'failed' && result.conversation === conversation && result.selection === selection
+    result &&
+    result !== 'failed' &&
+    result.locale === locale &&
+    result.conversation === conversation &&
+    result.selection === selection
       ? result
       : undefined;
   useEffect(() => {
@@ -46,7 +50,7 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
         if (response.kind !== 'transcript') return setResult('failed');
         try {
           const file = new Blob([response.text], { type: 'text/plain;charset=utf-8' });
-          setResult({ conversation, selection, text: response.text, numbers: response.numbers, file });
+          setResult({ conversation, selection, locale, text: response.text, numbers: response.numbers, file });
         } catch {
           setResult('failed');
         }
@@ -120,10 +124,10 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
             </pre>
             {error && <p role="alert">{m.conversation_import_download_failed()}</p>}
             <div className={row}>
-              <Button type="button" variant="outline" onClick={() => show(false)}>
+              <Button type="button" className="ui-control" variant="outline" onClick={() => show(false)}>
                 {m.contribute_back()}
               </Button>
-              <Button type="button" disabled={!open || disabled} onClick={download}>
+              <Button type="button" className="ui-control" disabled={!open || disabled} onClick={download}>
                 <Download aria-hidden />
                 {m.conversation_download()} TXT
               </Button>
