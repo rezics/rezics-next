@@ -72,6 +72,27 @@ description in those 20 rows with no extra reads. Only an explicit visit reads t
 release directory, [session history](../library/progress-discovery.md) or session.
 [Why track releases separately](../research/product-visits/playlog.md)
 
+## Plan the next session
+
+Use **Shortlist** on up to two tracked releases in one private shelf query. Keep the
+choices across pages. Changing the title, state or sort starts a different selection.
+**Next session** compares the shelf states, release clues and up to three sessions
+per release in start order. The exact release and session references distinguish
+identical names. The release's **Play log** leads to the full paged history and
+the existing session form. [Progress](../library/progress-discovery.md) owns every write.
+
+Only the player confirms access on today's platform. Clear that answer when the platform
+changes. Compare their planned minutes against their free time. Keep unavailable access,
+missing amounts and zero recorded minutes distinct. A plan never edits a session, creates
+a holding or establishes an installation. [Why separate these decisions](../research/product-visits/backlog.md)
+
+**Cost.** Row 21 can be the other choice. Keep two selection records in memory and
+reuse ordinary shelf pagination. Opening the comparison rechecks at most two original
+20-entry pages for the same reader, query, incarnation and revision. Each verified release
+reads one 20-session discovery page by exact Subject and release profile. A moved, stale
+or refused selection needs retry or reselection. No title fallback or scan. Follow the
+release or Copies link separately to inspect platform evidence.
+
 ## Choose a release for a language or patch
 
 Start in **Releases** on the game or visual novel. Select a platform and language. If a release on
