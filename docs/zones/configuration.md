@@ -211,6 +211,28 @@ keeps its old saved value as an alias. Owners can remove individual aliases and 
 another to primary. Saving updates matching local Section and LinkGrid references. Use the
 namespace manager for external names.
 
+Open **Guide links** beside the page controls when local links exist. The count covers
+other pages linking to the selection, including repeated occurrences. Review problems
+first, then incoming links, pending rewrites and the remaining references in windows
+of five. Before removing a page, inspect the warning and cancel to repair its incoming
+links first. The review beside Save also returns to unresolved references. These are
+advisories. They never prevent narrowing the audience of the saved site.
+
+Match a Section’s continuation or a LinkGrid address under this exact Zone ID.
+A Section needs a different, non-Home destination. Use the source path, label, block
+ID and grid position to distinguish occurrences. **Change link** selects a primary
+page and, for a grid link, optionally a heading from the reader index. Replacing one
+link replaces its entire destination in the draft. Cancel keeps the original. Save
+separately. A rename alone preserves the original query and fragment.
+
+The [draft review](../../apps/web/src/features/zones/editor/guide-links.ts) indexes
+the admitted paths, aliases and reader headings once per edit across at most 16 documents.
+Each has at most 256 nodes and a grid holds at most 12 links. Match exact section
+and level-two heading fragments and simple heading `focus` locators. Other suffixes
+can remain unconfirmed. Skip personal slots, subject routes, unrelated Zones and
+external URLs. No URL is fetched for this review. An omitted saved navigation entry
+cannot establish guest access. [Why check both paths and references?](../research/product-visits/guideimpact.md)
+
 ### Save and recover
 
 The first revision is `"1"`. Save, publish, delete, restore and withholding changes advance
@@ -278,8 +300,12 @@ selection or cursor. Follow applies to the Zone.
 
 ### Check a whole guide
 
-After saving a public or unlisted guide in the writing view, choose **Check all pages as
+After saving a public or unlisted guide with multiple pages, choose **Check all pages as
 a guest** in **Preview and share**. Compare the outcome beside each saved title and path.
+The writing and full editors offer this for prose, sections, link grids and layout
+blocks without scopes or mounts. **Review main path** on a saved local reference
+selects its primary destination in Preview and share. Guest outcomes beside links
+apply only to saved main paths, even when a link carries an alias or heading.
 Select a row to preview the page with your own access, copy a checked link or return to
 that page in the editor. A page that opened can still contain different content for other
 readers. A page that did not open has no guest copy action. An unconfirmed result needs
