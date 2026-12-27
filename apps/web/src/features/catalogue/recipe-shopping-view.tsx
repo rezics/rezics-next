@@ -44,7 +44,7 @@ function Ingredients({
                   disabled={!row.name}
                   onCheckedChange={() => toggle(row.statement)}
                 />
-                <span className="grid min-w-0 flex-1 gap-x-4 sm:grid-cols-2">
+                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4 sm:grid sm:grid-cols-2">
                   <span>
                     <span className="me-2 text-sm text-muted-foreground tabular-nums">#{row.position}</span>
                     <bdi className={row.bought ? 'line-through' : 'font-medium'}>
@@ -54,7 +54,7 @@ function Ingredients({
                       <bdi className="block whitespace-pre-wrap text-sm text-muted-foreground">{row.details}</bdi>
                     )}
                   </span>
-                  <span className="tabular-nums">
+                  <span className="min-w-0 tabular-nums">
                     <bdi className="font-semibold">{row.amount || row.original}</bdi>
                     {(row.amount || item.servings !== item.base) && (
                       <span className="block text-sm text-muted-foreground">
@@ -88,6 +88,7 @@ export function RecipeShopping({
   const { locale } = input;
   const o = { locale: locale as never };
   const file = useRef<HTMLInputElement>(null);
+  const error = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [current] = useState(() => shoppingDish(input, active));
   const [picking, setPicking] = useState(!dishes.length);
@@ -117,10 +118,14 @@ export function RecipeShopping({
     // Filtering retires the focused row. Keep the way back to checked items reachable.
     if (remaining && document.activeElement?.matches(':focus-visible')) filter.current?.focus();
   }
+  function fail(message: string) {
+    setNotice(message);
+    requestAnimationFrame(() => error.current?.focus());
+  }
   function append(items: Dish[]) {
     const result = combineShopping(dishes, items);
-    if (result === 'duplicate') setNotice(m.recipe_shop_duplicate({}, o));
-    else if (result === 'limit') setNotice(m.recipe_shop_limit({}, o));
+    if (result === 'limit') fail(m.recipe_shop_limit({}, o));
+    else if ('duplicate' in result) fail(dishLabel(result.duplicate, locale) + ' · ' + m.recipe_shop_duplicate({}, o));
     else showList(result);
   }
   async function open(file: File) {
@@ -128,7 +133,7 @@ export function RecipeShopping({
     try {
       append(await openShopping(file));
     } catch {
-      setNotice(m.recipe_shop_bad_file({}, o));
+      fail(m.recipe_shop_bad_file({}, o));
     } finally {
       setOpening(false);
     }
@@ -143,7 +148,7 @@ export function RecipeShopping({
         );
       else downloadLocalBlob(shoppingBlob(dishes), 'shopping.json');
     } catch {
-      setNotice(m.recipe_adapt_download_error({}, o));
+      fail(m.recipe_adapt_download_error({}, o));
     }
   }
 
@@ -157,41 +162,45 @@ export function RecipeShopping({
           {m.recipe_cook_title({}, o)}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{m.recipe_shop_local({}, o)}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {!!dishes.length && (
-          <>
-            <Button type="button" className="ui-control" onClick={() => download(false)}>
-              {m.recipe_adapt_save({}, o)}
+      {(!picking || !dishes.length) && (
+        <>
+          <p className="text-sm text-muted-foreground">{m.recipe_shop_local({}, o)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {!!dishes.length && (
+              <>
+                <Button type="button" className="ui-control" onClick={() => download(false)}>
+                  {m.recipe_adapt_save({}, o)}
+                </Button>
+                <Button type="button" className="ui-control" variant="outline" onClick={() => download(true)}>
+                  {m.recipe_adapt_sheet({}, o)}
+                </Button>
+              </>
+            )}
+            <input
+              ref={file}
+              hidden
+              type="file"
+              accept=".json,application/json"
+              onChange={(event) => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (selected) void open(selected);
+              }}
+            />
+            <Button
+              type="button"
+              className="ui-control"
+              variant="outline"
+              disabled={opening}
+              onClick={() => file.current?.click()}
+            >
+              {m.recipe_adapt_open({}, o)}
             </Button>
-            <Button type="button" className="ui-control" variant="outline" onClick={() => download(true)}>
-              {m.recipe_adapt_sheet({}, o)}
-            </Button>
-          </>
-        )}
-        <input
-          ref={file}
-          hidden
-          type="file"
-          accept=".json,application/json"
-          onChange={(event) => {
-            const selected = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (selected) void open(selected);
-          }}
-        />
-        <Button
-          type="button"
-          className="ui-control"
-          variant="outline"
-          disabled={opening}
-          onClick={() => file.current?.click()}
-        >
-          {m.recipe_adapt_open({}, o)}
-        </Button>
-      </div>
+          </div>
+        </>
+      )}
       {notice && (
-        <p className="text-sm text-destructive" role="alert">
+        <p ref={error} tabIndex={-1} className="scroll-mt-20 text-sm text-destructive" role="alert">
           {notice}
         </p>
       )}
@@ -267,7 +276,7 @@ export function RecipeShopping({
             return (
               <section key={item.recipe} className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h4 className="font-semibold">
                       <bdi>{dishLabel(item, locale)}</bdi>
                     </h4>

@@ -116,7 +116,7 @@ export function RecipeCookingList({
               ref={switcher}
               type="button"
               variant="outline"
-              className="ui-control"
+              className="ui-control max-sm:px-2"
               onClick={() => (comparing ? cook() : setComparing(true))}
             >
               {comparing ? m.recipe_adapt_original({}, o) : m.recipe_adapt_compare({}, o)}
@@ -126,7 +126,7 @@ export function RecipeCookingList({
                 ref={shop}
                 type="button"
                 variant="outline"
-                className="ui-control"
+                className="ui-control max-sm:px-2"
                 disabled={invalid}
                 onClick={() => setShopping(true)}
               >
@@ -137,8 +137,8 @@ export function RecipeCookingList({
             {!comparing && (
               <Button
                 type="button"
-                variant="outline"
-                className="ui-control"
+                variant="ghost"
+                className="ui-control max-sm:px-1"
                 disabled={!checked.size && servings === base && !active}
                 onClick={() => {
                   setChecked(new Set());
