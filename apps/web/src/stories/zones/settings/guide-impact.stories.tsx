@@ -164,3 +164,37 @@ function longGuide() {
   return { id, created: saved };
 }
 export const ContinuePaths = settingsStory(longGuide());
+
+// The same label occurs twice, once at the former stop and once at the top of the page.
+function linkTextFixture(): RoutedZoneFixture {
+  const saved = structuredClone(fixture.created!);
+  const home = saved.configuration.pages[0]!;
+  const label = { en: 'Where to catch the last bus', fr: 'Où prendre le dernier bus' };
+  home.document.content = [
+    { type: 'Heading', props: { id: 'welcome', level: 1, text: 'Saturday walking club' } },
+    {
+      type: 'LinkGrid',
+      props: {
+        id: 'directions',
+        links: [
+          { label, href: prefix + 'return?focus=shelter' },
+          { label: { ...label }, href: prefix + 'return#' },
+          { label: 'Riverside meeting point', href: prefix + 'trail#zone-heading-route' },
+          { label: 'Getting home', href: prefix + 'return?focus=' },
+        ],
+      },
+    },
+  ];
+  return {
+    id,
+    created: saved,
+    guestDocument(page) {
+      if (page.route !== 'guide') return page.document;
+      const document = structuredClone(page.document);
+      document.content[1]!.props.text = 'Riverbank entrance';
+      return document;
+    },
+  };
+}
+
+export const LinkText = settingsStory(linkTextFixture());

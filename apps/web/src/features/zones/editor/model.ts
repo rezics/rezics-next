@@ -55,7 +55,7 @@ export type LifecycleMutation = {
 };
 type GuestCheck = 'open' | 'missing' | 'unconfirmed';
 export type Preview =
-  | (Result<ZonePageResponse> & { guest?: GuestCheck; guestLocators?: string[] | undefined })
+  | (Result<ZonePageResponse> & { guest?: GuestCheck; guestLocators?: [string, boolean][] | undefined })
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
@@ -107,7 +107,7 @@ export type EditorState = {
   guestChecks: ReadonlyMap<string, GuestCheck>;
   guideChecks?:
     | {
-        paths: ReadonlyMap<string, { status: GuestCheck; locators?: ReadonlySet<string> | undefined }>;
+        paths: ReadonlyMap<string, { status: GuestCheck; locators?: ReadonlyMap<string, boolean> | undefined }>;
         remaining: number;
       }
     | undefined;
@@ -530,7 +530,7 @@ export class ZoneEditorSession {
         return;
       }
       const status = preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed';
-      const locators = preview.kind === 'ready' && preview.guestLocators ? new Set(preview.guestLocators) : undefined;
+      const locators = preview.kind === 'ready' && preview.guestLocators ? new Map(preview.guestLocators) : undefined;
       paths = new Map(paths).set(path, { status, locators });
       guideChecks = { paths, remaining: work.length - paths.size };
       if (page.route === path) guestChecks = new Map(guestChecks).set(page.id, status);
