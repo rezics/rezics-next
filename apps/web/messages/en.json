@@ -9653,7 +9653,7 @@
   "library_progress_draft_navigation_title": "Unsaved Progress changes",
   "library_progress_episode_page_draft": "Review or undo your changes before switching pages.",
   "library_progress_episode_page_expired": "This episode list has changed. Start again from the first page.",
-  "library_progress_episode_page_failed": "Couldn’t load that page. You’re still on the same page.",
+  "library_progress_episode_page_failed": "Couldn’t load page {number}.",
   "library_progress_episode_page_undo": "Undo edits",
   "library_progress_episodes_accepted": "Episode changes were saved. The current checklist is shown below.",
   "library_progress_episodes_ambiguous": "This request does not match the original. Retry the original request, or start a new change.",

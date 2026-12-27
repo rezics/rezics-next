@@ -9653,7 +9653,7 @@
   "library_progress_draft_navigation_title": "未儲存的進度變更",
   "library_progress_episode_page_draft": "請先檢查或復原變更，再切換頁面。",
   "library_progress_episode_page_expired": "分集清單已變更。請從第一頁重新開始。",
-  "library_progress_episode_page_failed": "無法載入該頁，仍顯示目前頁面。",
+  "library_progress_episode_page_failed": "無法載入第 {number} 頁。",
   "library_progress_episode_page_undo": "復原變更",
   "library_progress_episodes_accepted": "分集變更已儲存。目前清單見下方。",
   "library_progress_episodes_ambiguous": "此請求與原來的請求不符。請重試原來的請求，或開始一項新的變更。",
