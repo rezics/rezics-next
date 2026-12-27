@@ -73,9 +73,16 @@ tags or pins leaves the text history and capture time intact.
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
   the oldest captures. Use **Filters** for an exact tag or a range of local
   capture dates, including both dates. **Clear filters** returns to recent memos.
-- Use **Search my memos** for words anywhere in the latest saved text.
-  Uppercase and lowercase match. Search works in groups. A group can have
-  no matches even when more memos remain. Continue until **End of search**.
+- Use **Search my memos** for a phrase anywhere in the latest saved text.
+  Case and repeated spaces do not matter. Keep the tag or dates when
+  changing the phrase. **Refresh list** checks again from the start.
+- Notes looks through a group at a time. **Pause search** keeps your place.
+  Use **Retry this page** after an interruption or **Continue search** when a
+  group has no matches. Only **End of search** means there is no more to check.
+- When two openings look alike, choose **Show match** on each result. Choose
+  the highlighted passage to open the memo. Notes selects the words for editing
+  when they still match within a paragraph. A phrase spanning paragraphs
+  can be previewed together even when it opens without a selection.
 - Choose a memo by its opening words and local capture time. On a phone use
   **Back to list** to return to your place. After a short visit to a notebook
   in this tab, **Reopen last memo** reads the current saved version. A reload
