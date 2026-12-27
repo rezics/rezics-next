@@ -8,8 +8,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { choiceIds, managedHref, type ManagedFilters } from './managed-address';
 import type { ClassificationLabel } from './classification-labels';
@@ -39,20 +40,67 @@ function Toggle({
   );
 }
 
-export function ClassificationFilter({
-  page,
-  labels,
-  query,
-  path,
-  coverSrc,
-}: {
+type FilterProps = {
   page: DiscussionClassificationsPage;
   labels: Map<string, ClassificationLabel>;
   query: ManagedFilters;
   path: string;
   coverSrc: CommunityVisitApplication['coverSrc'];
-}) {
+};
+
+export function ClassificationFilter(props: FilterProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [episode, restart] = useState(0);
   const id = useId();
+  return (
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="outline"
+        className="ui-control shrink-0"
+        aria-haspopup="dialog"
+        aria-controls={open ? id : undefined}
+        data-history-return-key="filter"
+        onClick={() => {
+          restart(episode + 1);
+          setOpen(true);
+        }}
+      >
+        <SlidersHorizontal className="size-4" aria-hidden />
+        {m.collection_filters()}
+      </Button>
+      <ResponsiveDialog
+        id={id}
+        open={open}
+        onOpenChange={setOpen}
+        finalFocus={() => trigger.current ?? false}
+        title={m.collection_filters()}
+        description={m.rcm_filter_detail()}
+        closeLabel={m.rcm_close()}
+      >
+        {episode > 0 ? <FilterDraft key={episode} {...props} /> : null}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+export function optionPath(option: ClassificationLabel) {
+  return (
+    <span className="min-w-0 wrap-anywhere">
+      {option.path.length > 1 ? (
+        <span className="text-muted-foreground">
+          <bdi>{option.path.slice(0, -1).join(' › ')}</bdi>
+          {' › '}
+        </span>
+      ) : null}
+      <bdi>{option.value}</bdi>
+    </span>
+  );
+}
+
+function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   const picker = useId();
   const [linked, link] = useState<EntityPickerSubject[]>(() =>
     page.subjects
@@ -65,7 +113,8 @@ export function ClassificationFilter({
         cover: null,
       })),
   );
-  const [expanded, expand] = useState(false);
+  const [questionsOnly, questions] = useState(!!query.questionsOnly);
+  const [answerStatus, status] = useState(query.answerStatus);
   const [selected, select] = useState(() => choiceIds(query.filters));
   const [descendants, include] = useState(!!query.descendants);
   const [any, matchAny] = useState(!!query.match);
@@ -85,115 +134,105 @@ export function ClassificationFilter({
     ...(empty ? { emptyFieldId: empty } : {}),
     ...(linked[0] ? { subjectId: linked[0].id } : {}),
     ...(query.sort ? { sort: query.sort } : {}),
+    ...(questionsOnly ? { questionsOnly: 'yes' } : {}),
+    ...(answerStatus ? { answerStatus } : {}),
   });
   return (
-    <aside
-      aria-label={m.collection_filters()}
-      className="min-w-0 @3xl/discovery:col-start-2 @3xl/discovery:row-start-1"
-    >
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={expanded}
-        aria-controls={id}
-        className="ui-control w-full justify-start @3xl/discovery:hidden"
-        onClick={() => expand(!expanded)}
-      >
-        <SlidersHorizontal className="size-4" aria-hidden />
-        {m.collection_filters()}
-        <ChevronDown className={cn('ms-auto size-4', expanded && 'rotate-180')} aria-hidden />
-      </Button>
-      <div
-        id={id}
-        className={cn('min-w-0 space-y-3 pt-3 @3xl/discovery:block @3xl/discovery:pt-0', !expanded && 'hidden')}
-      >
-        {page.fields.map((field) => {
-          const options = field.options.flatMap((option) => labels.get(option.id) ?? []);
-          if (!options.length) return null;
-          return (
-            <fieldset key={field.id} className="min-w-0 border-b border-border pb-2">
-              <legend className="mb-1 text-sm font-semibold wrap-anywhere">
-                <bdi>{field.name}</bdi>
-              </legend>
-              {options.map((option) => {
-                const checked = selected.includes(option.id);
-                return (
-                  <Toggle
-                    key={option.id}
-                    checked={checked}
-                    disabled={!checked && selected.length >= 32}
-                    change={(next) => toggle(option.id, next)}
-                  >
-                    <span className="min-w-0">
-                      {option.path.length > 1 ? (
-                        <span className="text-muted-foreground">
-                          <bdi>{option.path.slice(0, -1).join(' › ')}</bdi>
-                          {' › '}
-                        </span>
-                      ) : null}
-                      <bdi>{option.value}</bdi>
-                    </span>
-                  </Toggle>
-                );
-              })}
-            </fieldset>
-          );
-        })}
-        {hasChildren ? (
-          <Toggle checked={descendants} change={include}>
-            {m.rcm_descendants()}
-          </Toggle>
-        ) : null}
-        {selected.length > 1 ? (
-          <Toggle checked={any} change={matchAny}>
-            {m.rcm_any()}
-          </Toggle>
-        ) : null}
-        {emptyFields.length ? (
-          <ChoiceField
-            label={m.rcm_without()}
-            wrap
-            value={empty}
-            items={[
-              { value: '', label: m.rcm_no_exclusion() },
-              ...emptyFields.map((field) => ({ value: field.id, label: field.name })),
-            ]}
-            onValueChange={(value) => {
-              without(value);
-              select(selected.filter((item) => labels.get(item)?.field.id !== value));
-            }}
-          />
-        ) : null}
-        <div className="grid min-w-0 gap-1.5">
-          <Label htmlFor={picker}>{m.rcm_linked()}</Label>
-          <EntityPicker
-            label={m.rcm_linked()}
-            inputId={picker}
-            src={coverSrc}
-            value={linked}
-            search={searchContentSubjects}
-            onValueChange={(items) => link(items.slice(0, 1))}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <a
-            href={href}
-            data-history-return-key="filter"
-            data-discovery-focus="results"
-            className={cn(buttonVariants(), 'ui-control')}
-          >
-            {m.footprint_filter()}
-          </a>
-          <a
-            href={managedHref(path)}
-            data-history-return-key="clear"
-            data-discovery-focus="results"
-            className="inline-flex ui-control items-center text-sm underline underline-offset-4"
-          >
-            {m.board_discussion_reset()}
-          </a>
-        </div>
+    <div className="min-w-0 space-y-3 [&_input]:scroll-mb-24 [&_button]:scroll-mb-24">
+      {page.fields.map((field) => {
+        const options = field.options.flatMap((option) => labels.get(option.id) ?? []);
+        if (!options.length) return null;
+        return (
+          <fieldset key={field.id} className="min-w-0 border-b border-border pb-2">
+            <legend className="mb-1 text-sm font-semibold wrap-anywhere">
+              <bdi>{field.name}</bdi>
+            </legend>
+            {options.map((option) => {
+              const checked = selected.includes(option.id);
+              return (
+                <Toggle
+                  key={option.id}
+                  checked={checked}
+                  disabled={!checked && selected.length >= 32}
+                  change={(next) => toggle(option.id, next)}
+                >
+                  {optionPath(option)}
+                </Toggle>
+              );
+            })}
+          </fieldset>
+        );
+      })}
+      {hasChildren ? (
+        <Toggle checked={descendants} change={include}>
+          {m.rcm_descendants()}
+        </Toggle>
+      ) : null}
+      {selected.length > 1 ? (
+        <Toggle checked={any} change={matchAny}>
+          {m.rcm_any()}
+        </Toggle>
+      ) : null}
+      <Toggle checked={questionsOnly} change={questions}>
+        {m.board_discussion_questions_only()}
+      </Toggle>
+      {page.supportsAnswerStatus ? (
+        <ChoiceField
+          label={m.rcm_acceptance()}
+          wrap
+          value={answerStatus ?? ''}
+          items={[
+            { value: '', label: m.rcm_no_exclusion() },
+            { value: 'accepted', label: m.rcm_accepted() },
+            { value: 'no-accepted-answer', label: m.rcm_unaccepted() },
+          ]}
+          onValueChange={(value) => status(value === 'accepted' || value === 'no-accepted-answer' ? value : undefined)}
+        />
+      ) : null}
+      {emptyFields.length ? (
+        <ChoiceField
+          label={m.rcm_without()}
+          wrap
+          value={empty}
+          items={[
+            { value: '', label: m.rcm_no_exclusion() },
+            ...emptyFields.map((field) => ({ value: field.id, label: field.name })),
+          ]}
+          onValueChange={(value) => {
+            without(value);
+            select(selected.filter((item) => labels.get(item)?.field.id !== value));
+          }}
+        />
+      ) : null}
+      <div className="grid min-w-0 gap-1.5">
+        <Label htmlFor={picker}>{m.rcm_linked()}</Label>
+        <EntityPicker
+          label={m.rcm_linked()}
+          inputId={picker}
+          src={coverSrc}
+          value={linked}
+          search={searchContentSubjects}
+          onValueChange={(items) => link(items.slice(0, 1))}
+        />
       </div>
-    </aside>
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-4 border-t border-border bg-background py-3 shadow-[0_max(1.5rem,env(safe-area-inset-bottom))_0_var(--background)]">
+        <a
+          href={href}
+          data-history-return-key="filter"
+          data-discovery-focus="results"
+          className={cn(buttonVariants(), 'ui-control')}
+        >
+          {m.footprint_filter()}
+        </a>
+        <a
+          href={managedHref(path)}
+          data-history-return-key="clear"
+          data-discovery-focus="results"
+          className="inline-flex ui-control items-center text-sm underline underline-offset-4"
+        >
+          {m.board_discussion_reset()}
+        </a>
+      </div>
+    </div>
   );
 }

@@ -33,12 +33,15 @@ const selection = v.strictObject({
   match: v.exactOptional(v.literal('any')),
   descendants: v.exactOptional(v.literal('yes')),
   sort: v.exactOptional(v.picklist(['newest', 'oldest'])),
+  questionsOnly: v.exactOptional(v.literal('yes')),
+  answerStatus: v.exactOptional(v.picklist(['accepted', 'no-accepted-answer'])),
   cursor: v.exactOptional(cursor),
 });
 const entry = { id, boardId: id, title: v.nullable(v.pipe(v.string(), v.maxLength(1024))), choices };
 const response = v.strictObject({
   realmId: id,
   canManage: v.boolean(),
+  supportsAnswerStatus: v.boolean(),
   policyRevision: revision,
   fields,
   subjects,
@@ -76,6 +79,7 @@ type Read =
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
+  if (query.answerStatus && !page.supportsAnswerStatus) return false;
   if (page.nextCursor === query.cursor) return false;
   const visible = new Set(page.subjects.map((item) => item.id));
   if (visible.size !== page.subjects.length || (query.subjectId && !visible.has(query.subjectId))) return false;
@@ -99,7 +103,7 @@ function matches(page: DiscussionClassificationsPage, realmId: string, query: Di
 }
 
 async function forViewer(request: Request, subject: string, locale?: string) {
-  await prepareSession(request, env as Partial<SessionEnv>);
+  if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   const credential = viewerCredential(request);
   return credential && sessionSubject(request) === subject ? kernelClient(locale, credential) : null;
 }
@@ -124,7 +128,12 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
           if (result.status === 404) return { kind: 'denied' };
           if (
             result.status === 400 &&
-            (query.cursor || query.emptyFieldId || query.filters || problemCode(result.error) === 'invalid_cursor')
+            (query.cursor ||
+              query.answerStatus ||
+              query.subjectId ||
+              query.emptyFieldId ||
+              query.filters ||
+              problemCode(result.error) === 'invalid_cursor')
           )
             return { kind: 'stale' };
           if (result.status !== 200 || result.error || !result.data || !matches(result.data, realmId, query))

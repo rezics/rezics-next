@@ -34,7 +34,7 @@ export function useDiscoveryNavigation(
       page,
       owner,
       (key) =>
-        Array.from(page.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+        Array.from(page.querySelectorAll<HTMLElement>('a[href],button[data-history-return-key]')).find(
           (link) => (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key,
         ) ??
         heading ??
@@ -51,7 +51,7 @@ export function useDiscoveryNavigation(
     const target = page.querySelector<HTMLElement>(`[data-discovery-heading="${intent.target}"]`);
     const destination = target ?? heading;
     destination?.focus();
-    if (transfer) destination?.scrollIntoView?.({ block: 'nearest' });
+    if (transfer) destination?.scrollIntoView?.({ block: intent.target === 'results' ? 'start' : 'nearest' });
   });
 
   function guard(event: MouseEvent<HTMLElement>) {

@@ -20,6 +20,8 @@ const keys = new Set([
   'descendants',
   'emptyFieldId',
   'sort',
+  'questionsOnly',
+  'answerStatus',
   'subject',
   'cursor',
 ]);
@@ -32,6 +34,9 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
   const emptyFieldId = params.get('emptyFieldId');
   const subjectId = params.get('subject');
   const cursor = params.get('cursor');
+  const answerStatus = params.get('answerStatus');
+  if (params.has('questionsOnly') && params.get('questionsOnly') !== 'yes') return;
+  if (answerStatus !== null && answerStatus !== 'accepted' && answerStatus !== 'no-accepted-answer') return;
   if (filters !== null && !validChoiceIds(filters)) return;
   if (params.has('match') && params.get('match') !== 'any') return;
   if (params.has('sort') && params.get('sort') !== 'oldest') return;
@@ -46,6 +51,8 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
     ...(emptyFieldId ? { emptyFieldId } : {}),
     ...(subjectId ? { subjectId } : {}),
     ...(params.has('sort') ? { sort: 'oldest' as const } : {}),
+    ...(params.has('questionsOnly') ? { questionsOnly: 'yes' as const } : {}),
+    ...(answerStatus ? { answerStatus } : {}),
     ...(cursor ? { cursor } : {}),
   };
 }
@@ -58,6 +65,8 @@ export function managedHref(path: string, query: ManagedFilters = {}) {
   if (query.emptyFieldId) params.set('emptyFieldId', query.emptyFieldId);
   if (query.subjectId) params.set('subject', query.subjectId);
   if (query.sort === 'oldest') params.set('sort', 'oldest');
+  if (query.questionsOnly) params.set('questionsOnly', query.questionsOnly);
+  if (query.answerStatus) params.set('answerStatus', query.answerStatus);
   if (query.cursor) params.set('cursor', query.cursor);
   return `${path}?${params}`;
 }

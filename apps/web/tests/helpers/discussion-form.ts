@@ -7,6 +7,7 @@ export function discussionForm(realmId: string): DiscussionClassificationsPage {
   return {
     realmId,
     canManage: false,
+    supportsAnswerStatus: false,
     coverage: 'current',
     policyRevision: configured ? 7 : 0,
     subjects: [],

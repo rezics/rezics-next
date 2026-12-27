@@ -55,6 +55,9 @@ export const Section: Story = { render: render({ filters: comparingEditions }) }
 export const Combined: Story = {
   render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),
 };
+export const NoAcceptedAnswer: Story = {
+  render: render({ filters: featured, questionsOnly: 'yes', answerStatus: 'no-accepted-answer' }),
+};
 export const Parent: Story = { render: render({ filters: readingSection, descendants: 'yes' }) };
 export const Sparse: Story = { render: render({ filters: readingSection, descendants: 'yes' }, 'sparse') };
 export const Empty: Story = { render: render({}, 'none') };
@@ -69,9 +72,9 @@ export const CombineAndReturn: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
-    const panel = within(await view.findByRole('complementary', { name: m.collection_filters() }));
-    const expand = panel.queryByRole('button', { name: m.collection_filters() });
-    if (expand) await userEvent.click(expand);
+    await userEvent.click(await view.findByRole('button', { name: m.collection_filters() }));
+    const body = within(context.canvasElement.ownerDocument.body);
+    const panel = within(await body.findByRole('dialog', { name: m.collection_filters() }));
     for (const name of [/Comparing editions/, /Featured/]) {
       await userEvent.click(await panel.findByRole('checkbox', { name }));
     }
@@ -82,5 +85,16 @@ export const CombineAndReturn: Story = {
     await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
     await userEvent.click(result);
     await expect(await view.findByRole('button', { name: m.rcm_edit() })).toBeVisible();
+    const breadcrumb = (await view.findAllByRole('link', { name: /Readers Across Languages/ })).find((link) =>
+      link.getAttribute('href')?.includes('source=managed'),
+    );
+    await expect(breadcrumb).toBeDefined();
+    await userEvent.click(breadcrumb!);
+    await expect(await view.findByRole('link', { name: comparison.title! })).toBeVisible();
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    const restored = view.getByRole('link', { name: comparison.title! });
+    await expect(decodeURIComponent(restored.getAttribute('href')!)).toContain(
+      'filters=' + comparingEditions + '%2C' + featured,
+    );
   },
 };

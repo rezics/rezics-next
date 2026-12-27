@@ -25,6 +25,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
     realmId,
     canManage: storyAccountId() === realmSettingsOwnerId,
     policyRevision: 3,
+    supportsAnswerStatus: true,
     coverage: 'current',
     fields: [
       {
@@ -129,6 +130,9 @@ export const routes: FakeRoute[] = [
             };
           continue;
         }
+        if (params.has('questionsOnly') && index !== 4 && index !== 0) continue;
+        if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
+          continue;
         if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
         if (field?.options.some((value) => choices.includes(value.id))) continue;
         const matches = (filter: string) =>

@@ -47,7 +47,17 @@ export function CategoryReference({
   return href ? <CopyRealmLink key={href} href={href} current={current} label={m.guide_url()} /> : null;
 }
 
-export function CopyRealmLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
+export function CopyRealmLink({
+  href,
+  current,
+  label,
+  compact,
+}: {
+  href: string;
+  current: () => boolean;
+  label: string;
+  compact?: boolean;
+}) {
   const status = useId();
   const [result, setResult] = useState<'pending' | 'copied' | { manual: string } | null>(null);
   const busy = result === 'pending';
@@ -77,7 +87,7 @@ export function CopyRealmLink({ href, current, label }: { href: string; current:
         onClick={() => void copy()}
       >
         <LinkIcon aria-hidden="true" className="size-4" />
-        {m.realm_link_copy()}
+        <span className={compact ? 'sr-only @lg/discovery:not-sr-only' : undefined}>{m.realm_link_copy()}</span>
       </Button>
       <span id={status} role="status" className="text-muted-foreground empty:sr-only">
         {result === 'copied' ? m.realm_link_copied() : manual ? m.rwtaglink_manual() : null}

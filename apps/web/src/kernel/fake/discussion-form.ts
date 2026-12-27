@@ -17,6 +17,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         realmId,
         canManage: false,
+        supportsAnswerStatus: false,
         coverage: 'current',
         policyRevision: 0,
         fields: [],

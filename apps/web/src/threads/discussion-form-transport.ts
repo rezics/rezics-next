@@ -33,7 +33,7 @@ export const readDiscussionForm = createServerFn({ method: 'GET' })
     try {
       return await readWithin(
         async (signal): Promise<FormResult> => {
-          await prepareSession(request, env as Partial<SessionEnv>);
+          if (await prepareSession(request, env as Partial<SessionEnv>)) return { kind: 'unavailable' };
           const credential = viewerCredential(request);
           if (!credential || sessionSubject(request) !== accountId) return { kind: 'unavailable' };
           signal.throwIfAborted();

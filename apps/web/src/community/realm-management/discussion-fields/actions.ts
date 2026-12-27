@@ -9,7 +9,7 @@ import { command, loadPolicy, savePolicy, target, type ReadResult, type WriteRes
 
 async function managerClient(request: Request, subject: string) {
   setResponseHeader('cache-control', 'private, no-store');
-  await prepareSession(request, env as Partial<SessionEnv>);
+  if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   const credential = viewerCredential(request);
   return credential && sessionSubject(request) === subject ? kernelClient(undefined, credential) : null;
 }
