@@ -69,15 +69,17 @@ test('local ordering keeps equal names stable and never uses a concealed follow 
     page(
       named('a', 'Room 10'),
       { ...follow('subject', 'Room 1'), target: null },
-      named('b', 'Room 2'),
-      named('c', 'Room 2'),
+      named('room-000085', 'Room 2'),
+      named('room-000084', 'Room 2'),
     ),
     'en',
   ).rows;
   const ordered = displayedFollows(rows, { query: '', order: 'title' }, 'en');
-  expect(ordered.map(({ follow }) => follow.targetId)).toEqual(['b', 'c', 'a', 'Room 1']);
+  expect(ordered.map(({ follow }) => follow.targetId)).toEqual(['room-000085', 'room-000084', 'a', 'Room 1']);
+  expect(displayedFollows(rows, { query: '00008', order: 'original' }, 'en')).toEqual([]);
+  expect(displayedFollows(rows, { query: '…000084', order: 'original' }, 'en')).toEqual([rows[3]]);
   const matches = displayedFollows(rows, { query: 'Ｒoom', order: 'title-desc' }, 'en');
-  expect(matches.map(({ follow }) => follow.targetId)).toEqual(['a', 'b', 'c']);
+  expect(matches.map(({ follow }) => follow.targetId)).toEqual(['a', 'room-000085', 'room-000084']);
   expect(matches[0]).toBe(rows[0]);
 });
 

@@ -38,9 +38,20 @@ On the same package or another release of it, choose **Open previous project** i
 same catalogue context. Select the unedited snapshot for one root package, including
 its dependency plan (up to 8 MiB of JSON and 4 MiB of project data). The previous project
 stays on your device. Confirm the installed software again and resolve the new selection.
-If the runtime is incompatible, the previous record stays available. A successful comparison
-shows what changed. Two files called `lens.png` can have the same size and different checksums.
-Keep both downloads to preserve the earlier evidence.
+If the runtime is incompatible, the previous record stays available. After a successful
+comparison, check these details before saving the proposed selection.
+
+- Under **Dependencies**, compare the previous and proposed requirements together.
+  For example, Beacon runtime 1.4.3 meets `>=1.4` but falls short of `>=2`. Check which
+  package asks for it and whether it is required or optional. Expand
+  **Unchanged dependencies** to check requirements that carry over.
+- Under **Files and licences**, two files called `lens.png` can both be 262,144 bytes
+  yet have different SHA-256 checksums. Check whether the same size and checksum
+  appear anywhere in both snapshots. A missing checksum leaves that comparison open.
+  Even a match can come with new terms. Check the licence on the [asset version](assets.md#inspect-a-version)
+  as well as the file.
+
+Keep both snapshots to preserve the earlier evidence.
 
 Use the [local project tools](../../../packages/distribution/PROJECT.md) for projects
 with purchases or local files. The [local index](../../../packages/distribution/LOCAL.md)

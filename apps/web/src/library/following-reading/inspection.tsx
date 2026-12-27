@@ -165,7 +165,9 @@ export function FollowingInspection({
                 <bdi className="mt-1 block text-sm font-normal text-muted-foreground">{selection.row.handle}</bdi>
               )}
               {selection.row.reference && (
-                <bdi className="ms-2 font-mono text-sm text-muted-foreground">{selection.row.reference}</bdi>
+                <bdi className="ms-2 inline-block max-w-[calc(100%-0.5rem)] font-mono text-sm text-muted-foreground">
+                  {selection.row.reference}
+                </bdi>
               )}
             </h2>
             <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -275,7 +277,7 @@ export function FollowingInspection({
             >
               {destination.kind === 'realm'
                 ? m.following_reading_open_realm()
-                : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
+                : m.following_reading_open({ title: ready?.title ?? selection.row.linkTitle })}
             </a>
             {follow.target && follow.target.id === follow.targetId && follow.targetType !== 'realm_category' && (
               <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />

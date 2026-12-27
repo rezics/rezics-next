@@ -19,7 +19,7 @@ import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { realmSearchRequest } from '../../search/search-request';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { hasAreaBoundary } from './model';
-import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow } from './model';
+import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow, GeoSource } from './model';
 import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
 import type { WebGeoRequest, WebGeoResult } from './transport';
@@ -70,6 +70,7 @@ function mapRow(location: GeoLocation, distanceMeters?: number): GeoRow | undefi
     kind: displayLayer(location.subject.type),
     areaBoundary: hasAreaBoundary(location.subject.type, location.geometry),
     geometry: location.geometry,
+    accuracyMeters: location.accuracyMeters,
     ...(distanceMeters === undefined ? {} : { distanceMeters }),
   };
 }
@@ -307,7 +308,13 @@ async function administrativeAreas(read: Read, location: GeoLocation): Promise<G
     if (!target || summary?.id !== target) continue;
     const kind = displayLayer(summary.type);
     if (kind !== 'cities' && kind !== 'areas') continue;
-    areas.set(target, { subjectId: target, label: summary.label?.value || shortenIdentifier(target) });
+    const label = summary.label?.value || shortenIdentifier(target);
+    const description = summary.description?.value.trim();
+    areas.set(target, {
+      subjectId: target,
+      label,
+      ...(description && description !== label ? { description } : {}),
+    });
   }
   return ready([...areas.values()]);
 }
@@ -325,18 +332,34 @@ async function readDetails(
     administrativeAreas(read, exact.data),
     geoPlaceGet(read.client, { subjectId }, { fetch: read.fetch }),
   ]);
-  if (areas.state !== 'ready') return areas;
   if (adopted.status === 401 || adopted.status === 403) return denied;
+  if (areas.state !== 'ready') return areas;
+  if (adopted.status !== 200 && adopted.status !== 404) return unavailable;
   const current =
     adopted.status === 200 && adopted.data?.subjectId === subjectId && adopted.data.geometryVersionId === versionId
       ? adopted.data
       : undefined;
-  const sourceId = current?.source.source === 'wikidata' ? current.source.external_id : undefined;
-  const sourceHref =
-    sourceId && /^Q[1-9]\d{0,15}$/u.test(sourceId) ? `https://www.wikidata.org/wiki/${sourceId}` : undefined;
-  const sources = current ? [{ label: current.citation, ...(sourceHref ? { href: sourceHref } : {}) }] : [];
-  if (current?.geometryCitation && current.geometryCitation !== current.citation)
-    sources.push({ label: current.geometryCitation });
+  const sources: GeoSource[] = [];
+  if (current) {
+    const { external_id: id, record_revision: revision } = current.source;
+    if (current.source.source !== 'wikidata' || !/^Q[1-9]\d{0,15}$/u.test(id) || !/^[1-9]\d{0,15}$/u.test(revision))
+      return unavailable;
+    const citation = current.citation;
+    const entity = `https://www.wikidata.org/wiki/Special:EntityData/${id}.json?revision=${revision}`;
+    sources.push({
+      label: `Wikidata ${id} · ${revision}`,
+      href: `https://www.wikidata.org/wiki/${id}?oldid=${revision}`,
+      ...(citation !== entity ? { citation } : {}),
+    });
+    if (current.geometrySource && current.geometryCitation) {
+      sources.push({
+        label: `MLIT N03 ${current.geometrySource.external_id} · ${current.geometrySource.record_revision}`,
+        citation: current.geometryCitation,
+      });
+    } else if (current.geometryCitation && current.geometryCitation !== citation) {
+      sources.push({ label: current.geometryCitation });
+    }
+  }
   const record = current?.address;
   const address: string[] = [];
   if (record) {

@@ -31,6 +31,7 @@ export const editorCommandIds = [
   'indentList',
   'outdentList',
   'toggleTask',
+  'moveBlocksTo',
   'moveBlockUp',
   'moveBlockDown',
   'duplicateBlock',

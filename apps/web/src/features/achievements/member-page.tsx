@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
@@ -49,14 +51,66 @@ function audience(row: AchievementMemberRow, choices: Display) {
   return row.hidden || !places.length ? m.settings_privacy_private() : places.join(' · ');
 }
 
+// One award per definition key. Compare the whole current page before filtering, at the displayed precision.
+function awardOccasions(rows: readonly AchievementMemberRow[]) {
+  const titles = identityPeers(
+    rows,
+    (row) => row.key,
+    (row) => [row.title],
+  );
+  const ties = identityPeers(
+    rows,
+    (row) => row.key,
+    (row) => [
+      row.title,
+      row.version,
+      row.state === 'in-progress' ? null : new Date(row.earnedAt).toISOString().slice(0, 16),
+    ],
+  );
+  return { titles, ties };
+}
+
+function AwardOccasion({
+  row,
+  occasions,
+  shortcut = false,
+}: {
+  row: AchievementMemberRow;
+  occasions: ReturnType<typeof awardOccasions>;
+  shortcut?: boolean;
+}) {
+  const peers = occasions.ties.get(row.key);
+  const repeated = occasions.titles.has(row.key);
+  if (shortcut && !repeated) return null;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-sm font-normal text-muted-foreground">
+      {row.state !== 'in-progress' && (
+        <span>
+          {row.state === 'revoked' && `${m.rwearned_earned()} `}
+          <AchievementDate value={row.earnedAt} clock={repeated} />
+        </span>
+      )}
+      <span>{m.rwearned_version({ version: row.version })}</span>
+      {peers &&
+        (shortcut ? (
+          <bdi dir="ltr" className="font-mono text-xs">
+            {shortenIdentifier(row.key, peers)}
+          </bdi>
+        ) : (
+          <ResourceIdentifier value={row.key} peers={peers} />
+        ))}
+    </span>
+  );
+}
+
 function DisplaySettings({
   row,
-  titleId,
+  context,
   onSave,
   trackDraft,
 }: {
   row: AchievementMemberRow;
-  titleId: string;
+  context: string;
   onSave: AchievementsPageProps['onSetVisibility'];
   trackDraft: TrackDraft;
 }) {
@@ -73,9 +127,15 @@ function DisplaySettings({
     return () => trackDraft(key, false);
   }, [changed, key, trackDraft]);
 
-  async function save(event: FormEvent) {
+  // Save disables the fieldset and Undo disappears. Keep the reader at the same award.
+  function focusSettings(control: HTMLElement) {
+    control.closest('details')?.querySelector('summary')?.focus({ preventScroll: true });
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!changed || status === 'saving') return;
+    focusSettings(event.currentTarget);
     setStatus('saving');
     try {
       await onSave({ key: row.key, profile, inbox });
@@ -89,7 +149,7 @@ function DisplaySettings({
   return (
     <details data-award-display="">
       <NativeDisclosureSummary
-        aria-describedby={titleId}
+        aria-describedby={context}
         className="ui-control w-fit cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
       >
         <span>{m.rwearned_settings()}</span>
@@ -100,7 +160,11 @@ function DisplaySettings({
         )}
       </NativeDisclosureSummary>
       <form className="pb-3" onSubmit={save}>
-        <fieldset className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1" disabled={status === 'saving'}>
+        <fieldset
+          aria-describedby={context}
+          className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1"
+          disabled={status === 'saving'}
+        >
           <legend className="sr-only">{row.title}</legend>
           {row.canShowProfile && (
             <div className="flex min-h-11 items-center gap-3">
@@ -142,7 +206,8 @@ function DisplaySettings({
                 variant="ghost"
                 className="ui-control"
                 disabled={status === 'saving'}
-                onClick={() => {
+                onClick={(event) => {
+                  focusSettings(event.currentTarget);
                   setDraft(null);
                   setStatus('idle');
                 }}
@@ -173,7 +238,9 @@ function AchievementRow({
   visible,
   trackDraft,
   returnToSearch,
+  occasions,
 }: {
+  occasions: ReturnType<typeof awardOccasions>;
   row: AchievementMemberRow;
   onSetVisibility: AchievementsPageProps['onSetVisibility'];
   visible: boolean;
@@ -181,10 +248,13 @@ function AchievementRow({
   returnToSearch: () => void;
 }) {
   const titleId = useId();
+  const occasionId = useId();
+  const context = `${titleId} ${occasionId}`;
   const Icon = row.hidden ? LockKeyhole : row.state === 'in-progress' ? CircleDashed : Award;
   return (
     <li
       aria-labelledby={titleId}
+      aria-describedby={row.state !== 'in-progress' || occasions.titles.has(row.key) ? occasionId : undefined}
       hidden={!visible}
       className={visible ? 'grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-5 sm:gap-4' : 'hidden'}
     >
@@ -210,30 +280,35 @@ function AchievementRow({
         ) : null}
         {row.activeWindow && <AchievementWindow {...row.activeWindow} />}
         {row.state === 'in-progress' ? (
-          <div className="mt-3 max-w-md">
+          <div className="mt-3 max-w-md space-y-2">
+            {occasions.titles.has(row.key) && (
+              <div id={occasionId}>
+                <AwardOccasion row={row} occasions={occasions} />
+              </div>
+            )}
             <AchievementRequirements requirements={row.requirements} />
           </div>
         ) : (
           <>
-            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <span>
-                {row.state === 'revoked' && `${m.rwearned_earned()} `}
-                <AchievementDate value={row.earnedAt} />
-              </span>
+            <p
+              id={occasionId}
+              className="mt-2 mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+            >
+              <AwardOccasion row={row} occasions={occasions} />
               {row.state === 'earned' && <span>{m.rwearned_current({ audience: audience(row, row) })}</span>}
             </p>
             {editable(row) && (
               <DisplaySettings
                 key={String(row.canShowProfile) + String(row.canShowInbox)}
                 row={row}
-                titleId={titleId}
+                context={context}
                 onSave={onSetVisibility}
                 trackDraft={trackDraft}
               />
             )}
             <details data-award-history="">
               <NativeDisclosureSummary
-                aria-describedby={titleId}
+                aria-describedby={context}
                 className="ui-control w-fit cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
               >
                 <span>{m.rwearned_history()}</span>
@@ -244,7 +319,6 @@ function AchievementRow({
                 )}
               </NativeDisclosureSummary>
               <div className="grid gap-4 pb-1 text-sm">
-                <p className="text-muted-foreground">{m.rwearned_version({ version: row.version })}</p>
                 {row.corrections.length > 0 && (
                   <div>
                     <h3 className="sr-only">{m.rwearned_corrections()}</h3>
@@ -255,7 +329,7 @@ function AchievementRow({
                             {status === 'revoked' ? m.rwearned_revoked() : m.rwearned_restored()}
                           </span>
                           {' · '}
-                          <AchievementDate value={occurredAt} />
+                          <AchievementDate value={occurredAt} clock />
                           <p className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>
                         </li>
                       ))}
@@ -341,12 +415,13 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
     setFilter('all');
     focusSearch();
   };
+  const occasions = awardOccasions(rows);
   const resume = (row: AchievementMemberRow, section: 'display' | 'history') => (
     <Button
       key={section + identity(row)}
       type="button"
       variant="link"
-      className="ui-control justify-start px-0 text-start"
+      className="ui-control flex flex-col items-start gap-0 px-0 text-start"
       onClick={() => {
         if (!matches(row)) {
           setQuery('');
@@ -355,11 +430,14 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
         setJump({ key: identity(row), section });
       }}
     >
-      {section === 'display'
-        ? m.rwearned_resume({ title: row.title })
-        : row.hidden
-          ? m.rwearned_history()
-          : m.rwearned_return({ title: row.title })}
+      <span>
+        {section === 'display'
+          ? m.rwearned_resume({ title: row.title })
+          : row.hidden
+            ? m.rwearned_history()
+            : m.rwearned_return({ title: row.title })}
+      </span>
+      {!row.hidden && <AwardOccasion row={row} occasions={occasions} shortcut />}
     </Button>
   );
   useLayoutEffect(() => {
@@ -368,7 +446,9 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
     const details = list.current?.children[index]?.querySelector<HTMLDetailsElement>(`[data-award-${jump.section}]`);
     if (details) {
       details.open = true;
-      details.querySelector('summary')?.focus();
+      const summary = details.querySelector('summary');
+      summary?.focus({ preventScroll: true });
+      summary?.scrollIntoView({ block: 'center' });
     } else focusSearch();
     setJump(null);
   }, [jump, rows, focusSearch]);
@@ -433,6 +513,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
                 key={identity(row)}
                 row={row}
                 visible={matches(row)}
+                occasions={occasions}
                 trackDraft={trackDraft}
                 onSetVisibility={onSetVisibility}
                 returnToSearch={() => {

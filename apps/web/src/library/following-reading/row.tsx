@@ -32,7 +32,6 @@ export function FollowingReadingRow({
 }) {
   const { follow, title, actionTitle, kind, destination } = row;
   const kindId = useId();
-  const inspectTitle = row.reference ? kind + ' · ' + actionTitle : actionTitle;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const followed = !follow.target && follow.updatedAt ? Date.parse(follow.updatedAt) : NaN;
@@ -55,7 +54,7 @@ export function FollowingReadingRow({
       data-following-selected={selected || undefined}
       className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center px-1 sm:px-3 focus-within:bg-muted/50 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
-      {...(actionTitle !== title.text ? { primaryLinkLabel: actionTitle } : {})}
+      {...(row.linkTitle !== title.text ? { primaryLinkLabel: row.linkTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
       {...(href ? { href } : {})}
       onClickCapture={(event) => {
@@ -79,7 +78,7 @@ export function FollowingReadingRow({
               aria-expanded={selected}
               aria-describedby={row.handle || row.reference ? undefined : kindId}
               aria-controls={selected ? 'following-inspection' : undefined}
-              aria-label={m.following_reading_inspect_target({ title: inspectTitle })}
+              aria-label={m.following_reading_inspect_target({ title: actionTitle })}
               onClick={(event) => inspect(event.currentTarget)}
             >
               <Info className="size-4" aria-hidden />
