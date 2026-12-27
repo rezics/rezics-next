@@ -98,6 +98,28 @@ scan or extra service read per release.
 - Link the ordered pair only when all reports are public. The address includes no derived
   judgment. Opening a score and returning restores the pair under the reader's current access.
 
+### Decision sheet
+
+A [multi-requirement choice](research/product-visits/modelbrief.md) keeps two ordered release IDs and
+one to five requirements in Web. Start from a public release comparison. Add a complete public report
+or report pair containing at least one candidate from any directory page. Use each report once.
+A sixth requirement needs a removal. A directory window cannot establish absence across publications.
+
+Each row keeps its own method or edition, citation, unit, direction and conditions. An optional
+inclusive target applies separately to each reported score. Missing measurements stay blank.
+A comparison mismatch, conflicting copy or unresolved shared observation prevents target judgments
+for the row. Opposite results remain separate. There is no overall rating.
+
+On entry or refresh Web reads each exact scope under current access. At most five reads inspect
+ten reports with eight observations each, plus label lookup for up to twelve Subjects. An unavailable
+pair withholds the entire row. A changed fingerprint blocks the old target until the reader reviews
+the current observations and resets it. Corrections with new IDs need a new selection.
+
+The browser stores only report and release IDs, fingerprints of the selected facts and comparison
+basis, numeric targets and a reader note. Guest and account sheets have distinct local keys.
+Anyone using that browser profile may be able to read them. The sheet address carries no choices.
+Clearing the sheet removes that local record. Report access and publication remain independent.
+
 ### Report operations
 
 The [report contract](../packages/document/src/benchmark-reports.ts) is available as
