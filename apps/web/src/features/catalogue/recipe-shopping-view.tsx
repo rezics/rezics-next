@@ -9,9 +9,12 @@ import {
   openShopping,
   shoppingBlob,
   shoppingDish,
-  shoppingText,
+  dishKey,
+  type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
+import { shoppingGroups, shoppingText, splitGroups } from './recipe-shopping-totals';
+import { CombineReview, DishName, LineInfo, ServingReview, ShoppingTotal } from './recipe-shopping-review';
 import type { Side, VersionInput } from './recipe-versions';
 
 function Ingredients({
@@ -27,10 +30,8 @@ function Ingredients({
   toggle: (id: string) => void;
   remaining?: boolean;
 }) {
-  const o = { locale: locale as never };
   return (
     <>
-      {item.partial && <p className="text-sm font-medium">{m.recipe_cook_partial({}, o)}</p>}
       <ul className="divide-y border-y">
         {item.lines.map((row) => {
           if (remaining && row.bought) return null;
@@ -44,25 +45,7 @@ function Ingredients({
                   disabled={!row.name}
                   onCheckedChange={() => toggle(row.statement)}
                 />
-                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4 sm:grid sm:grid-cols-2">
-                  <span>
-                    <span className="me-2 text-sm text-muted-foreground tabular-nums">#{row.position}</span>
-                    <bdi className={row.bought ? 'line-through' : 'font-medium'}>
-                      {row.name || m.candidate_value_unavailable({}, o)}
-                    </bdi>
-                    {row.details && (
-                      <bdi className="block whitespace-pre-wrap text-sm text-muted-foreground">{row.details}</bdi>
-                    )}
-                  </span>
-                  <span className="min-w-0 tabular-nums">
-                    <bdi className="font-semibold">{row.amount || row.original}</bdi>
-                    {(row.amount || item.servings !== item.base) && (
-                      <span className="block text-sm text-muted-foreground">
-                        {m.recipe_cook_original({}, o)} {row.amount && <bdi>{row.original}</bdi>}
-                      </span>
-                    )}
-                  </span>
-                </span>
+                <LineInfo item={item} row={row} locale={locale} />
               </label>
             </li>
           );
@@ -93,28 +76,45 @@ export function RecipeShopping({
   const [current] = useState(() => shoppingDish(input, active));
   const [picking, setPicking] = useState(!dishes.length);
   const [omit, setOmit] = useState(() => new Set<string>());
+  const [editing, setEditing] = useState<Dish | 'combine'>();
   const [remaining, setRemaining] = useState(false);
   const [remove, setRemove] = useState<string>();
   const [notice, setNotice] = useState('');
   const [opening, setOpening] = useState(false);
   const filter = useRef<HTMLSpanElement>(null);
-  const lines = dishes.flatMap((item) => item.lines);
+  const groups = shoppingGroups(dishes);
+  const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
+  const lines = [...rest, ...Array.from(groups.values(), (members) => members[0]!.row)];
+  const canCombine = rest.filter((row) => !row.bought).length >= 2;
   const done = lines.filter((row) => row.bought).length;
   const selected = current.lines.filter((row) => row.name && !omit.has(row.statement));
 
-  function showList(items: Dish[]) {
-    change(items);
-    setPicking(!items.length);
-    setRemaining(false);
-    setRemove(undefined);
-    setNotice('');
+  function focusHeading() {
     heading.current?.focus();
     heading.current?.scrollIntoView({ block: 'start' });
   }
-  function togglePurchase(item: Dish, id: string) {
+  function edit(value?: Dish | 'combine') {
+    setEditing(value);
+    setRemove(undefined);
+    setNotice('');
+    focusHeading();
+  }
+  function showList(items: Dish[]) {
+    edit();
+    change(items);
+    setPicking(!items.length);
+    setRemaining(false);
+  }
+  function togglePurchase(target: ShoppingLine) {
     if (opening) return;
-    const lines = item.lines.map((row) => (row.statement === id ? { ...row, bought: !row.bought } : row));
-    change(dishes.map((other) => (other === item ? { ...item, lines } : other)));
+    change(
+      dishes.map((item) => ({
+        ...item,
+        lines: item.lines.map((row) =>
+          row === target || (target.group && row.group === target.group) ? { ...row, bought: !row.bought } : row,
+        ),
+      })),
+    );
     // Filtering retires the focused row. Keep the way back to checked items reachable.
     if (remaining && document.activeElement?.matches(':focus-visible')) filter.current?.focus();
   }
@@ -122,8 +122,8 @@ export function RecipeShopping({
     setNotice(message);
     requestAnimationFrame(() => error.current?.focus());
   }
-  function append(items: Dish[]) {
-    const result = combineShopping(dishes, items);
+  function append(items: Dish[], previous = dishes) {
+    const result = combineShopping(previous, items);
     if (result === 'limit') fail(m.recipe_shop_limit({}, o));
     else if ('duplicate' in result) fail(dishLabel(result.duplicate, locale) + ' · ' + m.recipe_shop_duplicate({}, o));
     else showList(result);
@@ -158,11 +158,13 @@ export function RecipeShopping({
         <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold">
           {m.recipe_shop_title({}, o)}
         </h3>
-        <Button type="button" autoFocus className="ui-control" variant="outline" disabled={opening} onClick={back}>
-          {m.recipe_cook_title({}, o)}
-        </Button>
+        {!editing && (
+          <Button type="button" autoFocus className="ui-control" variant="outline" disabled={opening} onClick={back}>
+            {m.recipe_cook_title({}, o)}
+          </Button>
+        )}
       </div>
-      {(!picking || !dishes.length) && (
+      {!editing && (!picking || !dishes.length) && (
         <>
           <p className="text-sm text-muted-foreground">{m.recipe_shop_local({}, o)}</p>
           <div className="flex flex-wrap items-center gap-2">
@@ -204,125 +206,180 @@ export function RecipeShopping({
           {notice}
         </p>
       )}
-      {!picking && !dishes.some((item) => item.recipe === current.recipe) && (
-        <Button
-          type="button"
-          className="ui-control h-auto max-w-full whitespace-normal"
-          variant="outline"
-          disabled={opening}
-          onClick={() => {
-            setPicking(true);
-            setNotice('');
-            setRemove(undefined);
-          }}
-        >
-          {m.recipe_shop_choose({ title: current.title }, o)}
-        </Button>
-      )}
-      {picking ? (
-        <div className="space-y-2">
-          <h4 className="font-semibold">
-            <bdi>{dishLabel(current, locale)}</bdi>
-          </h4>
-          <p className="text-sm">{m.recipe_shop_pick({}, o)}</p>
-          <Ingredients
-            item={current}
+      {editing ? (
+        editing === 'combine' ? (
+          <CombineReview dishes={dishes} locale={locale} apply={(items) => append(items, [])} cancel={() => edit()} />
+        ) : (
+          <ServingReview
+            dish={editing}
+            dishes={dishes}
             locale={locale}
-            selected={(id) => !omit.has(id)}
-            toggle={(id) => {
-              const next = new Set(omit);
-              if (!next.delete(id)) next.add(id);
-              setOmit(next);
-            }}
+            apply={(items) => append(items, [])}
+            cancel={() => edit()}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              className="ui-control"
-              disabled={opening || !selected.length}
-              onClick={() => append([{ ...current, lines: selected }])}
-            >
-              {m.recipe_shop_add({ count: selected.length }, o)}
-            </Button>
-            {!!dishes.length && (
-              <Button type="button" className="ui-control" variant="ghost" onClick={() => showList(dishes)}>
-                {m.action_cancel({}, o)}
-              </Button>
-            )}
-          </div>
-        </div>
+        )
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span role="status" className="text-sm tabular-nums">
-              {m.recipe_cook_progress({ done, total: lines.length }, o)}
-            </span>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                ref={filter}
-                className="size-5"
-                checked={remaining}
-                onCheckedChange={(value) => {
-                  setRemove(undefined);
-                  setRemaining(!!value);
+          {!picking && !dishes.some((item) => dishKey(item) === dishKey(current)) && (
+            <Button
+              type="button"
+              className="ui-control h-auto max-w-full whitespace-normal"
+              variant="outline"
+              disabled={opening}
+              onClick={() => {
+                setPicking(true);
+                setNotice('');
+                setRemove(undefined);
+              }}
+            >
+              {m.recipe_shop_choose({ title: current.side ? dishLabel(current, locale) : current.title }, o)}
+            </Button>
+          )}
+          {picking ? (
+            <div className="space-y-2">
+              <DishName item={current} dishes={dishes} locale={locale} />
+              <p className="text-sm">{m.recipe_shop_pick({}, o)}</p>
+              <Ingredients
+                item={current}
+                locale={locale}
+                selected={(id) => !omit.has(id)}
+                toggle={(id) => {
+                  const next = new Set(omit);
+                  if (!next.delete(id)) next.add(id);
+                  setOmit(next);
                 }}
               />
-              {m.recipe_shop_remaining({}, o)}
-            </label>
-          </div>
-          {remaining && done === lines.length && <p>{m.recipe_shop_done({}, o)}</p>}
-          {dishes.map((item) => {
-            if (remaining && item.lines.every((row) => row.bought)) return null;
-            return (
-              <section key={item.recipe} className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                  <div className="min-w-0 flex-1">
-                    <h4 className="font-semibold">
-                      <bdi>{dishLabel(item, locale)}</bdi>
-                    </h4>
-                    <p className="text-sm text-muted-foreground">
-                      {m.recipe_adapt_revision({ revision: item.revision }, o)}
-                      {item.base && ' · ' + m.recipe_cook_base({ count: item.base }, o)}
-                      {dishes.some((other) => other !== item && other.title === item.title) && (
-                        <bdi className="block">{item.recipe}</bdi>
-                      )}
-                    </p>
-                  </div>
-                  {!remaining && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="ui-control"
-                      disabled={opening}
-                      onClick={() => setRemove(remove === item.recipe ? undefined : item.recipe)}
-                    >
-                      {remove === item.recipe ? m.action_cancel({}, o) : m.recipe_shop_remove({}, o)}
-                    </Button>
-                  )}
-                </div>
-                {remove === item.recipe && !remaining && (
-                  <div className="space-y-1">
-                    <p className="text-sm">{item.recipe}</p>
-                    <Button
-                      type="button"
-                      className="ui-control"
-                      variant="destructive"
-                      disabled={opening}
-                      onClick={() => showList(dishes.filter((other) => other !== item))}
-                    >
-                      {m.recipe_shop_confirm({}, o)}
-                    </Button>
-                  </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  className="ui-control"
+                  disabled={opening || !selected.length}
+                  onClick={() => append([{ ...current, lines: selected }])}
+                >
+                  {m.recipe_shop_add({ count: selected.length }, o)}
+                </Button>
+                {!!dishes.length && (
+                  <Button type="button" className="ui-control" variant="ghost" onClick={() => showList(dishes)}>
+                    {m.action_cancel({}, o)}
+                  </Button>
                 )}
-                <Ingredients
-                  item={item}
-                  locale={locale}
-                  remaining={remaining}
-                  toggle={(id) => togglePurchase(item, id)}
-                />
-              </section>
-            );
-          })}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span role="status" className="text-sm tabular-nums">
+                  {m.recipe_cook_progress({ done, total: lines.length }, o)}
+                </span>
+                {canCombine && (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    variant="outline"
+                    disabled={opening}
+                    onClick={() => edit('combine')}
+                  >
+                    {m.recipe_total_choose({}, o)}
+                  </Button>
+                )}
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    ref={filter}
+                    className="size-5"
+                    checked={remaining}
+                    onCheckedChange={(value) => {
+                      setRemove(undefined);
+                      setRemaining(!!value);
+                    }}
+                  />
+                  {m.recipe_shop_remaining({}, o)}
+                </label>
+              </div>
+              {remaining && done === lines.length && <p>{m.recipe_shop_done({}, o)}</p>}
+              {Array.from(groups, ([group, members]) => {
+                const first = members[0]!.row;
+                if (remaining && first.bought) return null;
+                return (
+                  <ShoppingTotal
+                    key={group}
+                    dishes={dishes}
+                    locale={locale}
+                    members={members}
+                    opening={opening}
+                    toggle={() => togglePurchase(first)}
+                    split={() => append(splitGroups(dishes, new Set([group])), [])}
+                  />
+                );
+              })}
+              {dishes.map((item) => {
+                const ungrouped = item.lines.filter((row) => !row.group);
+                if (remaining && ungrouped.every((row) => row.bought)) return null;
+                const key = dishKey(item);
+                const affected = new Set(item.lines.map((row) => row.group).filter(Boolean));
+                return (
+                  <section key={key} className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3">
+                      <DishName item={item} dishes={dishes} locale={locale} />
+                      {!remaining && (
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          {item.base && item.lines.some((row) => row.measure.kind === 'measured') && (
+                            <Button
+                              type="button"
+                              variant="link"
+                              className="ui-control px-0"
+                              disabled={opening}
+                              onClick={() => edit(item)}
+                            >
+                              {m.recipe_total_adjust({}, o)}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="ui-control"
+                            disabled={opening}
+                            onClick={() => setRemove(remove === key ? undefined : key)}
+                          >
+                            {remove === key ? m.action_cancel({}, o) : m.recipe_shop_remove({}, o)}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    {remove === key && !remaining && (
+                      <div className="space-y-1">
+                        <p className="text-sm">{item.recipe}</p>
+                        {!!affected.size && <p className="text-sm">{m.recipe_total_remove({}, o)}</p>}
+                        <Button
+                          type="button"
+                          className="ui-control"
+                          variant="destructive"
+                          disabled={opening}
+                          onClick={() => {
+                            const left = splitGroups(
+                              dishes.filter((other) => other !== item),
+                              affected,
+                            );
+                            if (left.length) append(left, []);
+                            else showList([]);
+                          }}
+                        >
+                          {m.recipe_shop_confirm({}, o)}
+                        </Button>
+                      </div>
+                    )}
+                    {!!ungrouped.length && (
+                      <Ingredients
+                        item={{ ...item, lines: ungrouped }}
+                        locale={locale}
+                        remaining={remaining}
+                        toggle={(id) => togglePurchase(ungrouped.find((row) => row.statement === id)!)}
+                      />
+                    )}
+                  </section>
+                );
+              })}
+            </>
+          )}
         </>
       )}
     </div>
