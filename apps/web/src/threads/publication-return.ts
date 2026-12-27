@@ -50,5 +50,11 @@ export function publicationReturnForPlace(value: unknown, placeId: string, local
 export function questionListReturn(value: unknown, realm: string | undefined, locale: string) {
   if (realm === PAGE_GLOBAL_CONTEXT) return;
   const href = publicationReturnForPlace(value, realm ?? PAGE_GLOBAL_CONTEXT, locale);
-  return href && new URL(href, origin).pathname.endsWith('/discussions') ? href : undefined;
+  if (!href) return;
+  const { pathname, searchParams } = new URL(href, origin);
+  if (pathname.endsWith('/discussions')) return href;
+  // Only a managed results page or a selected linked Subject can have supplied the Thread.
+  if (!realm || searchParams.get('view') !== 'classification') return;
+  const source = searchParams.get('source');
+  if (source === 'managed' || (source === null && searchParams.has('subject'))) return href;
 }

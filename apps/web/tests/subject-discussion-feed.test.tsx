@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { installPostReadingDom } from './post-reading-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { questionListReturn } from '../src/threads/publication-return';
 import { subjectPublicationReturn } from '../src/features/pages/subject-community-navigation';
 import { readSubjectDiscussion } from '../src/features/pages/subject-discussion-read';
 import { SubjectDiscussionView } from '../src/features/pages/subject-discussion-view';
@@ -134,29 +135,53 @@ test('Questions asks only for directly related questions and preserves the selec
   expect(requests.some((request) => request.pathname.endsWith('/community-realms'))).toBe(false);
   expect(read.authoring?.id).toBe(realm.id);
   expect(read.feed.state === 'ready' && read.feed.items.map(({ kind }) => kind)).toEqual(['question']);
+  const render = (visitHref: string) =>
+    renderToStaticMarkup(
+      <SubjectDiscussionView
+        read={read}
+        view="questions"
+        base={address}
+        visitHref={visitHref}
+        subjectId={subject.id}
+        selectedRealm={realm.id}
+        locale="en"
+      />,
+    );
   const visitHref = `${address}/questions?realm=${realm.id}`;
-  const html = renderToStaticMarkup(
-    <SubjectDiscussionView
-      read={read}
-      view="questions"
-      base={address}
-      visitHref={visitHref}
-      subjectId={subject.id}
-      selectedRealm={realm.id}
-      locale="en"
-    />,
-  );
+  const html = render(visitHref);
   expect(html).toMatch(/<h1[^>]*>Questions<\/h1>/);
   expect(html).not.toContain(`href="${visitHref}"`);
   expect(html).not.toContain('aria-current="page"');
   expect(html).not.toContain('id="subject-community-realms"');
   const returnHref = `${visitHref}#subject-community-feed`;
   expect(html).toContain(`/publish/${realm.id}/question?returnTo=${encodeURIComponent(returnHref)}`);
+  const listing = `/en/realms/${realm.id}?view=classification&source=managed&filters=${quoteId}&sort=oldest&cursor=window`;
+  const visit = `${visitHref}&placeReturn=${encodeURIComponent(listing)}`;
+  const classified = render(visit);
+  expect(classified).toContain(`href="${listing.replaceAll('&', '&amp;')}"`);
+  expect(classified).toContain(
+    `/subjects/${subject.id}/publish/${realm.id}/question?returnTo=${encodeURIComponent(listing)}`,
+  );
+  expect(classified).toContain(`href="${address}/questions"`);
+  const rowReturn = `${visit}#subject-question-${question.id}`;
+  expect(subjectPublicationReturn(rowReturn, [subject.id], 'en', question.id)).toBe(rowReturn);
   expect(subjectPublicationReturn(returnHref, [subject.id], 'en')).toBe(returnHref);
   expect(subjectPublicationReturn(returnHref, [quoteId], 'en')).toBeUndefined();
   expect(
     subjectPublicationReturn(`${address}/questions?realmsCursor=foreign#subject-community-feed`, [subject.id], 'en'),
   ).toBeUndefined();
+});
+
+test('Questions carries only a listing in the selected Realm and locale', () => {
+  const home = `/en/realms/${realm.id}`;
+  const results = `${home}?view=classification&source=managed&filters=${quoteId}`;
+  expect(questionListReturn(`${home}/discussions`, realm.id, 'en')).toBe(`${home}/discussions`);
+  expect(questionListReturn(home, realm.id, 'en')).toBeUndefined();
+  expect(questionListReturn(`${home}?view=classification&type=schema%3ABook`, realm.id, 'en')).toBeUndefined();
+  expect(questionListReturn(`${results}&filters=${subject.id}`, realm.id, 'en')).toBeUndefined();
+  expect(questionListReturn(results, PAGE_GLOBAL_CONTEXT, 'en')).toBeUndefined();
+  expect(questionListReturn(results, subject.id, 'en')).toBeUndefined();
+  expect(questionListReturn(results, realm.id, 'fr')).toBeUndefined();
 });
 
 test('Questions keeps the current filter window without assuming permission to ask', async () => {
