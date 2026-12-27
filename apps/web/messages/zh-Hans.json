@@ -11278,6 +11278,8 @@
   "literary_edition_compare_translator": "译者",
   "literary_edition_compare_unavailable": "暂时无法查看此版本的比较资料。",
   "literary_edition_estimate_scope": "按默认正文估算，每章只计一次，可能包含番外。",
+  "literary_edition_identity_missing": "未显示",
+  "literary_edition_identity_unavailable": "无法确认此版本的译者和 ISBN。",
   "literary_edition_online_contents": "本站目录",
   "literary_edition_reading": "阅读选项",
   "literary_edition_search": "搜索《{title}》的各个版本",

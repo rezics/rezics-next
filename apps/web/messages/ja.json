@@ -11278,6 +11278,8 @@
   "literary_edition_compare_translator": "翻訳者",
   "literary_edition_compare_unavailable": "この版の比較情報を取得できません。",
   "literary_edition_estimate_scope": "標準の本文で各章を一度だけ数えた目安です。番外編を含む場合があります。",
+  "literary_edition_identity_missing": "表示なし",
+  "literary_edition_identity_unavailable": "この版の翻訳者とISBNを確認できませんでした。",
   "literary_edition_online_contents": "サイトの目次",
   "literary_edition_reading": "読み方を選ぶ",
   "literary_edition_search": "『{title}』の各版を検索",

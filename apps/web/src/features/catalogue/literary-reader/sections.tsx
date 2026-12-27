@@ -154,6 +154,7 @@ export function LiteraryAssertionView({
 
 export function LiteraryNativeWindow({
   comparison,
+  editionVisit,
   searchEditions,
   window,
   rootId,
@@ -173,6 +174,7 @@ export function LiteraryNativeWindow({
   showVolumeGaps = false,
   compact = false,
 }: {
+  editionVisit?: { digest: string; viewer: string | null } | undefined;
   comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
   searchEditions: boolean;
   window: LiteraryWindow;
@@ -309,7 +311,7 @@ export function LiteraryNativeWindow({
                   filter.notes(other).join(' · ') === notes.join(' · '),
               );
             const readingKey =
-              edition && comparison ? JSON.stringify([row.key, row.id, filter.selectionKey]) : undefined;
+              edition && editionVisit ? JSON.stringify([row.key, row.id, filter.selectionKey]) : undefined;
             const titleId = literaryFocusId(rowFocus);
             const infoId = titleId + '-edition';
             const evidence = !compact && (
@@ -364,7 +366,7 @@ export function LiteraryNativeWindow({
                             href={href}
                             lang={row.label.lang}
                             aria-describedby={duplicate ? infoId : undefined}
-                            className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                            className="block rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                           >
                             {label}
                           </a>
@@ -384,9 +386,9 @@ export function LiteraryNativeWindow({
                             )}
                           </div>
                         </div>
-                        {readingKey && (
+                        {readingKey && editionVisit && (
                           <EditionReadingOptions
-                            edition={row.id}
+                            identity={{ ...editionVisit, row, work: rootId, realm, context, reader }}
                             titleId={titleId}
                             infoId={infoId}
                             locale={locale as Locale}

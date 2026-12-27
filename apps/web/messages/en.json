@@ -11278,6 +11278,8 @@
   "literary_edition_compare_translator": "Translator",
   "literary_edition_compare_unavailable": "Comparison details for this edition are unavailable.",
   "literary_edition_estimate_scope": "Each chapter of the default text counts once, including any extras.",
+  "literary_edition_identity_missing": "Not shown",
+  "literary_edition_identity_unavailable": "Couldn’t confirm the translator or ISBN for this edition.",
   "literary_edition_online_contents": "Online contents",
   "literary_edition_reading": "Reading options",
   "literary_edition_search": "Search editions of {title}",

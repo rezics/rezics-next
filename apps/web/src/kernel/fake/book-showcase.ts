@@ -509,6 +509,7 @@ export function bookShowcasePage(
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    compareIsbn?: boolean;
     readingEditions?: 'edition-reading' | 'edition-coverage';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
@@ -542,6 +543,7 @@ export function bookShowcasePage(
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
+      if (options.compareIsbn) applyComparisonIsbn(body);
       const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
       if (listing) {
         body.subject.labels = { en: book.label };
@@ -762,6 +764,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
+      compareIsbn: visit.scenario === 'isbn-comparison',
       ...((visit.scenario === 'edition-reading' || visit.scenario === 'edition-coverage') && {
         readingEditions: visit.scenario,
       }),
@@ -1038,6 +1041,18 @@ function summaryManager(request: Request) {
 }
 
 const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
+const comparisonIsbn = editionSpecs[2][4];
+
+// The two lookup hits must keep the same ISBN on their ordinary Edition pages.
+function applyComparisonIsbn({ subject }: ReturnType<typeof bookSubjectRead>) {
+  if (!comparisonEditions.some(({ id }) => id === subject.id)) return;
+  const isbn = subject.statements['schema:isbn']![0]!;
+  subject.statements = {
+    ...subject.statements,
+    'schema:isbn': [{ ...isbn, value: { type: 'value', content: comparisonIsbn } }],
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -1100,7 +1115,7 @@ export const routes: FakeRoute[] = [
         return {
           status: 200,
           complete: isbn !== '9784991000034',
-          editions: isbn === '9784991000027' ? comparisonEditions.map(({ id }) => ({ id, label: book.label })) : [],
+          editions: isbn === comparisonIsbn ? comparisonEditions.map(({ id }) => ({ id, label: book.label })) : [],
         };
       }
       const edition = bookEditions[editionSpecs.findIndex((spec) => spec[4] === isbn)];
@@ -1319,9 +1334,9 @@ export const routes: FakeRoute[] = [
         return { status: 308, headers: { location: `/v1/subjects/${to}` }, redirect: { from: id, to } };
       }
       if (id && selected.scenario === 'isbn-comparison' && comparisonEditions.some((item) => item.id === id)) {
-        const read = structuredClone(bookSubjectRead(id, language(request)));
+        const read = bookSubjectRead(id, language(request));
         read.subject.labels = { en: book.label };
-        read.subject.statements['schema:isbn']![0]!.value = { type: 'value', content: '9784991000027' };
+        applyComparisonIsbn(read);
         return {
           status: 200,
           ...read,

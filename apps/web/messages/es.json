@@ -11278,6 +11278,8 @@
   "literary_edition_compare_translator": "Traducción",
   "literary_edition_compare_unavailable": "Los datos para comparar esta edición no están disponibles.",
   "literary_edition_estimate_scope": "Cada capítulo del texto predeterminado se cuenta una vez. Puede incluir extras.",
+  "literary_edition_identity_missing": "Sin datos",
+  "literary_edition_identity_unavailable": "No se pudieron confirmar el traductor ni el ISBN de esta edición.",
   "literary_edition_online_contents": "Índice en línea",
   "literary_edition_reading": "Opciones de lectura",
   "literary_edition_search": "Buscar ediciones de «{title}»",
