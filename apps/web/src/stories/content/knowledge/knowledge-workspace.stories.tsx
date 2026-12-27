@@ -22,6 +22,7 @@ import {
 import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
 import { KnowledgeNotebookCollaborationPanel } from '../../../knowledge/notebook-collaboration-panel';
 import { backlinkExample } from './backlinks-example';
+import { titleExample, type TitleScenario } from './title-example';
 import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
@@ -81,6 +82,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   compare: 'available',
 };
 type Scenario =
+  | TitleScenario
   | 'shared'
   | 'notebook'
   | 'writing'
@@ -243,6 +245,10 @@ function exampleSources(scenario: Scenario) {
       provenance: null,
     };
   };
+  const titles =
+    scenario === 'interrupted' || scenario === 'renamed' || scenario === 'revoked'
+      ? titleExample(scenario, heads, base, structureRevisionId)
+      : undefined;
   const operations: KnowledgePrivateOperations = {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential }),
     read: async (address) => ({ state: 'ready', viewer, csrfToken, credential, head: heads.get(address.documentId)! }),
@@ -287,6 +293,7 @@ function exampleSources(scenario: Scenario) {
     readOutline: async (request, binding) => {
       if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
       if (request.notebookId !== notebookId) return { state: 'not-found', status: 404 };
+      if (titles) return titles.outline(request.parentPlacementId);
       const currentBranch = (scenario === 'branches' || linked) && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
       const continued = currentBranch && request.cursor === childCursor;
@@ -450,6 +457,7 @@ function exampleSources(scenario: Scenario) {
     },
   };
   const navigation: KnowledgeNavigationOperations = {
+    ...(titles ? { findTitles: titles.findTitles } : {}),
     read: async (request) => {
       if (request.kind === 'owned') {
         const result = await operations.listNotebooks(null, { viewer, csrfToken });
@@ -463,7 +471,7 @@ function exampleSources(scenario: Scenario) {
       );
       return result.state === 'ready'
         ? { state: 'ready', page: { kind: 'outline', ...result.page } }
-        : { state: 'unavailable' };
+        : { state: result.state === 'denied' ? 'denied' : 'unavailable' };
     },
   };
   return {
@@ -482,7 +490,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
   });
   const router = useMemo(() => {
     const sources = exampleSources(scenario);
-    const shared = scenario === 'shared';
+    const shared = scenario === 'shared' || !!sources.navigation.findTitles;
     const collaborators = notebookAccessExample(credential, teamAccess);
     function Notebook() {
       const returning = useKnowledgeNavigationReturn();
@@ -491,7 +499,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
           address={{ kind: 'outline', notebookId, parentPlacementId: null }}
           access="available"
           returning={returning}
-          notebookTitle={notebookTitle}
+          notebookTitle={sources.navigation.findTitles ? 'Harbour operations' : notebookTitle}
           role={shared ? 'reader' : undefined}
           primaryAction={
             shared ? undefined : (
@@ -638,6 +646,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const FindPage: Story = { args: { scenario: 'interrupted' } };
+export const FindPageAfterRename: Story = { args: { scenario: 'renamed' } };
+export const FindPageAccessEnded: Story = { args: { scenario: 'revoked' } };
 export const BacklinkVisit: Story = { args: { scenario: 'backlinks' } };
 export const LinkedNotes: Story = { args: { scenario: 'linked' } };
 export const Notebook: Story = { args: { scenario: 'notebook' } };

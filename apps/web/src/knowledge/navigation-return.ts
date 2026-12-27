@@ -32,6 +32,9 @@ export class KnowledgeNavigationReturn {
       expires: this.now() + 15 * 60_000,
     };
   }
+  get hasTitleSearch() {
+    return !!this.pending?.frontier.titles && this.pending.expires > this.now();
+  }
   returnTo(binding: string, address: KnowledgePrivateAddress, orientation?: KnowledgeNavigationFocus) {
     this.intent?.orientation?.cancel();
     if (

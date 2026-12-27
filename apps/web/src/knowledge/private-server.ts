@@ -1,3 +1,4 @@
+import { admitTitlePage, type TitleRead } from './title-read';
 import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
 import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference, type ReferenceInspection } from './reference-read';
@@ -730,6 +731,46 @@ export const readKnowledgeNavigationVisit = createServerFn({ method: 'POST' })
     } catch (error) {
       if (isPlatformClosedError(error)) return { state: 'unavailable' };
       throw error;
+    }
+  });
+
+export const readNotebookTitles = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || typeof value.collaboration !== 'boolean') throw new Error('Invalid notebook title read');
+    const titlePrefix = boundedText(value.titlePrefix, 512, 'title prefix').trim();
+    if (!titlePrefix || titlePrefix.includes('\0')) throw new Error('Invalid notebook title prefix');
+    return {
+      notebookId: boundedId(value.notebookId, 'notebook'),
+      expected: expectedSession(value.expected),
+      collaboration: value.collaboration,
+      titlePrefix,
+      cursor: navigationCursor(value.cursor),
+    };
+  })
+  .handler(async ({ data }): Promise<TitleRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    const options = {
+      query: {
+        limit: KNOWLEDGE_NAVIGATION_PAGE_LIMIT,
+        titlePrefix: data.titlePrefix,
+        ...(data.cursor ? { cursor: data.cursor } : {}),
+      },
+      headers: { authorization: identity.authorization },
+      fetch: notebookFetch,
+    };
+    const client = kernelClient();
+    try {
+      const result = data.collaboration
+        ? await client.knowledge.notebooks({ id: data.notebookId }).collaboration.outline.get(options)
+        : await client
+            .accounts({ accountId: identity.viewer })
+            .knowledge.notebooks({ notebookId: data.notebookId })
+            .outline.get(options);
+      return admitTitlePage(result.status, result.error ? null : result.data, data.notebookId, data);
+    } catch {
+      return { state: 'unavailable' };
     }
   });
 

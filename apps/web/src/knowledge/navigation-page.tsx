@@ -1,3 +1,5 @@
+import { NotebookTitleSearch } from './title-search';
+import type { TitleRequest, TitleRead } from './title-read';
 import { Input } from '@rezics/ui/shadcn/input';
 import { outlineFilter } from './outline-filter';
 import { placementLabels } from './placement-labels';
@@ -39,6 +41,7 @@ import { knowledgeNavigationControl, knowledgeNavigationLink } from './navigatio
 export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | 'unavailable' | 'signed-out';
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
+  findTitles?: (request: TitleRequest) => Promise<TitleRead>;
   organization?: OrganizationOperations;
   canCreateChild?: boolean;
   current?: () => boolean;
@@ -220,12 +223,15 @@ function KnowledgeNavigationOwner({
   returning?: KnowledgeNavigationReturn | undefined;
 }) {
   const [initialized, setInitialized] = useState(false);
+  const [search, setSearch] = useState<string>();
+  const [closedSearch, setClosedSearch] = useState(false);
   const initial = useRef<KnowledgeNavigationRestoration & { frontier: KnowledgeNavigationFrontier }>(null);
   const [reading, setReading] = useState<KnowledgeNavigationReading>();
   useLayoutEffect(() => {
     if (!initial.current) {
       const restored = address.kind === 'outline' ? returning?.take(binding, address.notebookId) : undefined;
       if (address.kind === 'owned') returning?.clear();
+      if (restored?.frontier?.titles) setSearch(restored.frontier.titles.titlePrefix);
       initial.current = {
         ...restored,
         frontier: restored?.frontier ?? knowledgeNavigationRoot(address),
@@ -250,11 +256,32 @@ function KnowledgeNavigationOwner({
       current.retire();
     };
   }, [JSON.stringify(address), binding, operations, returning]);
-  if (address.kind === 'outline' && initialized && initial.current)
+  if (address.kind === 'outline' && initialized && initial.current) {
+    if (search !== undefined && operations.findTitles) {
+      return (
+        <NotebookTitleSearch
+          notebookId={address.notebookId}
+          initial={search}
+          locale={locale}
+          operations={operations}
+          binding={binding}
+          returning={returning}
+          restored={closedSearch ? undefined : initial.current}
+          close={() => {
+            initial.current?.orientation?.cancel();
+            initial.current = { frontier: knowledgeNavigationRoot(address), expired: false };
+            setClosedSearch(true);
+            setSearch(undefined);
+          }}
+        />
+      );
+    }
     return (
       <KnowledgeOutlineOwner
         address={address}
         frontier={initial.current.frontier}
+        find={!embedded && operations.findTitles ? setSearch : undefined}
+        focusFind={closedSearch}
         expired={initial.current.expired}
         locale={locale}
         binding={binding}
@@ -265,6 +292,7 @@ function KnowledgeNavigationOwner({
         selectedDocumentId={selectedDocumentId ?? initial.current.documentId}
       />
     );
+  }
   if (!reading) return <p role="status">{m.knowledge_navigation_preparing({}, { locale: locale as never })}</p>;
   return (
     <KnowledgeNavigationRows
@@ -448,6 +476,8 @@ function NavigationFailure({
 }
 
 function KnowledgeOutlineOwner({
+  find,
+  focusFind,
   address,
   frontier,
   expired,
@@ -460,6 +490,8 @@ function KnowledgeOutlineOwner({
   selectedDocumentId,
 }: {
   address: Extract<KnowledgeNavigationAddress, { kind: 'outline' }>;
+  find: ((query: string) => void) | undefined;
+  focusFind: boolean;
   frontier: KnowledgeNavigationFrontier;
   expired: boolean;
   operations: KnowledgeNavigationOperations;
@@ -504,6 +536,8 @@ function KnowledgeOutlineOwner({
     <div className="min-w-0 space-y-6">
       {reading ? (
         <KnowledgeOutlineRows
+          find={find}
+          focusFind={focusFind}
           reading={reading}
           locale={locale}
           binding={binding}
@@ -554,6 +588,8 @@ export function KnowledgeOutlineRows({
   ...props
 }: {
   reading: KnowledgeOutlineReading;
+  find?: ((query: string) => void) | undefined;
+  focusFind?: boolean;
   inspectNote?: InspectNote | undefined;
   canCreateChild: boolean;
   locale: string;
@@ -576,44 +612,57 @@ export function KnowledgeOutlineRows({
     <div className="min-w-0 space-y-2">
       {available && (
         <>
-          <div className="relative">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              ref={field}
-              type="search"
-              autoComplete="off"
-              className="ui-control w-full ps-9 pe-11 [&::-webkit-search-cancel-button]:hidden"
-              aria-label={m.knowledge_outline_filter({}, options)}
-              placeholder={m.knowledge_outline_filter({}, options)}
-              maxLength={512}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === 'Enter') event.preventDefault();
-                if (event.key === 'Escape' && query) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setQuery('');
-                }
-              }}
-            />
-            {query && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-48">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                ref={field}
+                type="search"
+                autoComplete="off"
+                className="ui-control w-full ps-9 pe-11 [&::-webkit-search-cancel-button]:hidden"
+                aria-label={m.knowledge_outline_filter({}, options)}
+                placeholder={m.knowledge_outline_filter({}, options)}
+                maxLength={512}
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === 'Enter') event.preventDefault();
+                  if (event.key === 'Escape' && query) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setQuery('');
+                  }
+                }}
+              />
+              {query && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.knowledge_outline_clear({}, options)}
+                  className="ui-touch-target absolute end-0 top-1/2 -translate-y-1/2"
+                  onClick={() => {
+                    setQuery('');
+                    field.current?.focus();
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              )}
+            </div>
+            {props.find && (
               <Button
                 type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={m.knowledge_outline_clear({}, options)}
-                className="ui-touch-target absolute end-0 top-1/2 -translate-y-1/2"
-                onClick={() => {
-                  setQuery('');
-                  field.current?.focus();
-                }}
+                variant="outline"
+                className={knowledgeNavigationControl}
+                autoFocus={props.focusFind}
+                onClick={() => props.find?.(query.trim())}
               >
-                <X aria-hidden />
+                {m.knowledge_find_open({}, options)}
               </Button>
             )}
           </div>
