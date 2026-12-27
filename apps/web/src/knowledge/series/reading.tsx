@@ -155,7 +155,7 @@ export function SeriesReading({
         </>
       ) : read ? (
         <div className="space-y-3">
-          <p role="status">{read.failure === 'missing' ? m.research_missing() : m.knowledge_unavailable()}</p>
+          <p role="status">{read.failure === 'missing' ? m.knowledge_series_missing() : m.knowledge_unavailable()}</p>
           <Button type="button" variant="outline" className={knowledgeControl} onClick={retry}>
             {m.content_edition_retry()}
           </Button>

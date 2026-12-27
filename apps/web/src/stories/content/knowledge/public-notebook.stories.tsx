@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { conflictingSourcesFixture, paper, researchReports } from '../../../kernel/fake/knowledge-public-document';
+import {
+  conflictingSourcesFixture,
+  correctedPaper,
+  paper,
+  researchReports,
+} from '../../../kernel/fake/knowledge-public-document';
 import { seriesHref, startSeriesHref } from '../../../knowledge/series/address';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -123,6 +128,38 @@ export const ReplacedPublication: Story = {
           researchReports[1]!,
         ]) + '#note-1'
       }
+      prepareFixture={reader.prepare}
+    />
+  ),
+};
+
+const midReview = conflictingSourcesFixture('withdrawCorrection');
+const original = [researchReports[0]!, paper, researchReports[1]!, analysis];
+const corrected = [researchReports[0]!, correctedPaper, researchReports[1]!, analysis];
+
+// Check the second note. Its abstract is unchanged, but the conclusion differs after 42 stations.
+export const CheckCorrection: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shared(original)} prepareFixture={reader.prepare} />,
+};
+
+export const CorrectedGuest: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shared(corrected)} prepareFixture={reader.prepare} />,
+};
+
+export const WithdrawCorrection: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shared(original)} prepareFixture={midReview.prepare} />,
+};
+
+// The old address is closed even though the same revision is public again.
+export const RepublishedRevision: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={shared([
+        analysis,
+        { ...researchReports[1]!, publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000087' },
+        researchReports[0]!,
+      ])}
       prepareFixture={reader.prepare}
     />
   ),

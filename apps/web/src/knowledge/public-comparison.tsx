@@ -33,7 +33,7 @@ function side({ documentId, revisionId, publicationId, sourceSha256, title, lang
   return { documentId, revisionId, publicationId, sourceSha256, title, language, publishedAt };
 }
 
-function compare(selected: KnowledgePublicDocument, current: KnowledgePublicDocument, blockId: string | undefined) {
+export function comparePublicText(selected: KnowledgePublicDocument, current: KnowledgePublicDocument, blockId: string | undefined) {
   const { pairs } = compareIndexedBlocks(passages(selected.body), passages(current.body));
   const cited = pairs.find((pair) => pair.id === blockId);
   return {
@@ -99,7 +99,7 @@ export function PublicComparison({
   read: (exact: boolean) => Promise<KnowledgeReadState>;
   onSourceLost?: () => void;
 }) {
-  const [result, setResult] = useState<ReturnType<typeof compare> | 'pending' | 'failed' | 'lost' | null>(null);
+  const [result, setResult] = useState<ReturnType<typeof comparePublicText> | 'pending' | 'failed' | 'lost' | null>(null);
   const fromEditor = !('body' in selected);
   const options = { locale: locale as never };
   const trigger = useRef<HTMLButtonElement>(null);
@@ -149,7 +149,7 @@ export function PublicComparison({
         ('body' in selected && knowledgePublicDisclosure(exact) !== knowledgePublicDisclosure(selected))
       )
         return sourceLost();
-      const comparison = compare(exact, live.document, blockId);
+      const comparison = comparePublicText(exact, live.document, blockId);
       setIndex(blockId === undefined ? 0 : null);
       setResult(comparison);
     } catch {
