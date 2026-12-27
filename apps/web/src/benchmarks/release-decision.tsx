@@ -188,8 +188,11 @@ export function ReleaseDecision({
                 <div className="grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1 @2xl:grid-cols-3">
                   {pair.map((id, i) => (
                     <div key={id} className="row-span-2 grid min-w-0 grid-rows-subgrid self-stretch">
-                      <div className="font-semibold">
-                        {side(i)} · {identity.subject(id, true)}
+                      <div className="flex min-w-0 items-baseline gap-1">
+                        <span className="shrink-0 font-semibold">{side(i)} ·</span>
+                        <div className="min-w-0 @max-2xl:[&>span]:ms-0 @max-2xl:[&>span]:flex">
+                          {identity.subject(id, true)}
+                        </div>
                       </div>
                       <Score
                         report={report}
