@@ -22,12 +22,17 @@ pool connection. It starts one second after service launch. Ordinary sweep and A
 checkouts are waiting or only one pool slot remains. Each sweep takes two bounded reads to find the next Account intent,
 claim intent or live Source interval. An empty pass sleeps for `ACCOUNT_DISCOVERY_IDLE_MS` (15 minutes).
 A pass with remaining work and no progress retries after one second. A source event wakes its home during either wait.
-A committed Subject hide or takedown wakes its home at effect admission. Under pool pressure, the serial worker
-queues the exact Subject key for a bounded Source step, or seeks the next live Source interval. The latter processes
-the native Account and claim intents in that home before applying its Source interval. These turns let the receiver
-apply live barriers while readers are waiting for them. With capacity available, withdrawal turns share the worker
-with Account wakes and the sweep.
-Durable effect delivery can repeat the wake after a restart.
+A committed Subject hide or takedown wakes the exact whole-Subject key at effect admission.
+A [selection change](../semantic/candidate-adoption.ts), direct Book assertion, statement hide or
+takedown, or consent retraction can instead affect a property. Native admission coalesces those
+wakes by Subject home. The worker seeks the next live key in that home, even under pool pressure.
+Only [Source maintenance](../semantic/public-filter-coverage-maintenance.ts) can advance the
+captured interval after the receiver commits. Proposals and visibility restores leave the worker idle.
+
+Without an addressed Source wake, pressure recovery seeks the next live Source interval and processes
+the native Account and claim intents in that home before applying its interval. With capacity available,
+Source turns share the worker with Account wakes and the sweep. The ordinary recovery pass finds live
+intervals after a lost wake or a restart.
 A productive pass continues catch-up. Decision: every failed step retains its exact home and sweep/wakeup origin,
 and retries with exponential 1–60 second backoff, which events cannot bypass; success resets the delay.
 Classified unavailability and unexpected defects have distinct bounded diagnostics containing only home,

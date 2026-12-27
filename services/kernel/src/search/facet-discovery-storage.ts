@@ -26,10 +26,17 @@ import {
   type ScopedFacetPage,
 } from './scoped-facet-source.ts';
 import { sourceObservationIsDisclosable } from './query-privacy-observation.ts';
+import { SearchOperationError } from './operation-outcomes.ts';
 
 const idle = FACET_PREPARATION_LIFETIME_MS;
 const rollbackTimeoutMs = 100;
-const deadlineError = () => new Error('Facet deadline exceeded');
+/** A late candidate, retirement or terminal read still withholds the whole page. */
+export class FacetDeadline extends SearchOperationError {
+  constructor() {
+    super('index_not_ready');
+  }
+}
+const deadlineError = () => new FacetDeadline();
 const emptyCost = (): PublicFilterCost => ({
   inputKeys: 0,
   candidates: 0,

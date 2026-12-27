@@ -1,6 +1,6 @@
 import { chapterPlacementMatch } from '@rezics/composition/chapter-discovery';
 import { QueryClientContext, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Input } from '@rezics/ui/shadcn/input';
+import { InputGroup, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronUp, List } from 'lucide-react';
@@ -178,11 +178,12 @@ export function ChapterJump({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState(false);
+  const field = useId();
   const error = useId();
   const o = { locale };
   return (
     <form
-      className="flex flex-wrap items-center gap-2 px-2"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-2"
       onSubmit={(event) => {
         event.preventDefault();
         const position = printedChapterPosition(input.current!.value.trim());
@@ -195,36 +196,40 @@ export function ChapterJump({
         jump(position);
       }}
     >
-      <label className="flex min-w-0 items-center gap-2 text-sm">
-        {m.book_catalogue_jump({}, o)}
-        <Input
-          ref={input}
-          inputMode="decimal"
-          enterKeyHint="go"
-          autoComplete="off"
-          maxLength={128}
-          defaultValue={initialPosition === '~' ? '' : initialPosition}
-          className="ui-touch-target w-24 px-2 text-center tabular-nums"
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? error : undefined}
-          onChange={() => setInvalid(false)}
-        />
-      </label>
-      <Button
-        className="ui-touch-target"
-        variant="outline"
-        size="icon"
-        type="submit"
-        aria-label={m.book_catalogue_jump({}, o)}
-      >
-        <ArrowRight aria-hidden className="rtl:rotate-180" />
-      </Button>
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="text-sm" htmlFor={field}>
+          {m.book_catalogue_jump({}, o)}
+        </label>
+        <InputGroup className="w-28 md:w-32">
+          <InputGroupInput
+            id={field}
+            ref={input}
+            inputMode="decimal"
+            enterKeyHint="go"
+            autoComplete="off"
+            maxLength={128}
+            defaultValue={initialPosition === '~' ? '' : initialPosition}
+            className="ui-touch-target px-1 text-center tabular-nums"
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? error : undefined}
+            onChange={() => setInvalid(false)}
+          />
+          <InputGroupButton
+            className="ui-touch-target"
+            size="icon-sm"
+            type="submit"
+            aria-label={m.book_catalogue_jump({}, o)}
+          >
+            <ArrowRight aria-hidden className="rtl:rotate-180" />
+          </InputGroupButton>
+        </InputGroup>
+      </div>
       {active && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="ui-touch-target"
+          className="ui-touch-target px-2"
           onClick={() => {
             input.current!.value = '';
             setInvalid(false);
@@ -260,7 +265,9 @@ export function CatalogueContents({
   const list = useId();
   const { locale } = scope;
   const o = { locale: locale as Locale };
-  const [target, setTarget] = useState<ChapterSeek | undefined>(() => parseFocus(focus));
+  // Keep the focused jump field mounted while an explicit first-page request loads.
+  const [request, setRequest] = useState<ChapterSeek | 'first' | undefined>(() => parseFocus(focus));
+  const target = request === 'first' ? undefined : request;
   const { forward, previous, found, pending } = useChapterRange(scope, target);
   const [earlier, setEarlier] = useState(0);
   const [later, setLater] = useState(0);
@@ -297,19 +304,19 @@ export function CatalogueContents({
     later > 0 ||
     earlier > 0 ||
     missing ||
-    (target && (pending || status))) && (
+    (request && (pending || status))) && (
     <ChapterJump
       locale={o.locale}
       active={!!target}
-      initialPosition={parseFocus(focus)?.position}
+      initialPosition={target?.position}
       jump={(position) => {
         reset();
         jump.current = position ? document.activeElement : null;
-        setTarget(position ? { position } : undefined);
+        setRequest(position ? { position } : 'first');
       }}
     />
   );
-  if (online && !target && !rows.length && !hasLater)
+  if (online && !jumpControl && !rows.length && !hasLater)
     return (
       <>
         {status}

@@ -15,6 +15,7 @@ import {
 import type { CharacterRelationshipsRead } from '../../../features/catalogue/character-relationships/reading';
 import {
   appearanceWorkA,
+  appearanceWorkB,
   characterRelationshipsFixture,
   characterRelationshipsId,
   relatedCharacterId,
@@ -30,6 +31,9 @@ import { PatternStory } from '../../page';
 
 type Scenario =
   | 'appearance'
+  | 'seasons'
+  | 'unnamed'
+  | 'cast'
   | 'voice'
   | 'spoiler'
   | 'withheld'
@@ -42,13 +46,17 @@ type Scenario =
 function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
   const locale = getLocale();
   const nativeScenario =
-    scenario === 'spoiler' ||
-    scenario === 'withheld' ||
-    scenario === 'unreadable' ||
-    scenario === 'unavailable' ||
-    scenario === 'denied'
-      ? scenario
-      : 'appearances';
+    scenario === 'cast'
+      ? 'seasons'
+      : scenario === 'seasons' ||
+          scenario === 'unnamed' ||
+          scenario === 'spoiler' ||
+          scenario === 'withheld' ||
+          scenario === 'unreadable' ||
+          scenario === 'unavailable' ||
+          scenario === 'denied'
+        ? scenario
+        : 'appearances';
   const fixture = useMemo(() => characterRelationshipsFixture(nativeScenario, locale), [nativeScenario, locale]);
   const [reading, setReading] = useState<CharacterRelationshipsRead>();
   const [retired, setRetired] = useState(false);
@@ -64,11 +72,13 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
   useEffect(() => {
     let active = true;
     const stream =
-      scenario === 'voice'
-        ? 'inverse:wdt:P725'
-        : scenario === 'withheld'
-          ? `forward:${fixture.identityProperty}`
-          : undefined;
+      scenario === 'cast'
+        ? 'inverse:wdt:P161'
+        : scenario === 'voice'
+          ? 'inverse:wdt:P725'
+          : scenario === 'withheld'
+            ? `forward:${fixture.identityProperty}`
+            : undefined;
     void fixture.transport.read(stream).then((result) => {
       if (!active) return;
       let current = result;
@@ -283,6 +293,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const CurrentAppearanceAndWork: Story = {};
+export const SameTitleDifferentSeasons: Story = {
+  args: { scenario: 'seasons' },
+};
+export const MissingWorkName: Story = { args: { scenario: 'unnamed' } };
+export const OnScreenCast: Story = { args: { scenario: 'cast' } };
+export const CorrectTheSecondAppearance: Story = {
+  args: { scenario: 'seasons' },
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lead = await canvas.findByRole('link', { name: 'Lead' });
+    const first = within(lead.closest('li')!);
+    const second = within(canvas.getByRole('link', { name: 'Season two' }).closest('li')!);
+    await expect(first.getByText(m.character_relationships_role({ name: 'The traveler' }))).toBeVisible();
+    await expect(first.getByRole('link', { name: 'Season one' })).toBeVisible();
+    await expect(second.queryByRole('link', { name: 'Lead' })).toBeNull();
+    await expect(second.getByText(m.character_relationships_appears({ name: 'The traveler' }))).toBeVisible();
+    const work = second.getByRole('link', { name: /Tidewatch/ });
+    await expect(work).toHaveAttribute('href', expect.stringContaining(appearanceWorkB));
+    await userEvent.click(second.getByText(m.sources_citations()));
+    await expect(second.getByRole('link', { name: /example.org/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining(appearanceWorkB),
+    );
+    await userEvent.click(second.getByRole('button', { name: m.character_relationships_correct() }));
+    const draft = await canvas.findByRole('region', { name: m.rw_relations_draft({ number: '1' }) });
+    await expect(draft).toHaveTextContent('Tidewatch · Season two');
+  },
+};
 export const VoiceKeepsItsCharacterQualifier: Story = {
   args: { scenario: 'voice' },
   play: async ({ canvasElement }) => {
@@ -331,11 +370,17 @@ export const PreviousPage: Story = {
   },
 };
 export const TargetVisitAndReturn: Story = {
+  args: { scenario: 'seasons' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: 'Spring work' }));
+    const season = await canvas.findByRole('link', { name: 'Season two' });
+    const statement = season.closest('li')!.dataset.statement;
+    await userEvent.click(season);
     await userEvent.click(await canvas.findByRole('button', { name: 'Return to relationship' }));
-    await canvas.findByRole('link', { name: 'Spring work' });
+    const restored = (await canvas.findByRole('link', { name: 'Season two' })).closest('li')!;
+    await expect(restored).toHaveAttribute('data-holder', appearanceWorkB);
+    await expect(restored).toHaveAttribute('data-statement', statement);
+    await expect(restored).toHaveFocus();
   },
 };
 export const ChangedRowOnReturn: Story = {

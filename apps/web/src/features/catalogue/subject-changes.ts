@@ -8,12 +8,14 @@ import type { Related } from '../../subject/types';
 import { sourceFact } from './source-fields';
 import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
 import { matchesValueRevision } from './value-explanation';
-import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
+import { readRevisionTerms, readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 
 /** Metadata comes from the generated native listing, never from a second history store. */
 type NativePage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['revisions']['get']>>['data']>;
 type NativeViewerActionsResponse = Awaited<ReturnType<KernelClient['viewerActions']['post']>>;
-export type RevisionRow = Pick<NativePage['revisions'][number], 'revision' | 'kind'>;
+export type RevisionRow = Pick<NativePage['revisions'][number], 'revision' | 'kind'> & {
+  terms?: Extract<NativeRevisionDetail['change'], { kind: 'terms' }>['fields'];
+};
 export type CurrentOperation = 'subject.propose' | 'subject.terms';
 export type CurrentOperationsRead =
   | { state: 'available'; operations: CurrentOperation[] }
@@ -117,7 +119,18 @@ export function changesState(state: ChangesState, event: ChangesEvent): ChangesS
       (event.result.detail.id !== state.page?.id || event.result.detail.revision !== state.selected)
     )
       return { ...state, loading: undefined, detail: { kind: 'unavailable' }, currentOperations };
-    return { ...state, loading: undefined, detail: event.result, currentOperations };
+    // A newer refusal supersedes the page hint for this revision, including in Jump.
+    const conceal =
+      event.result.kind === 'missing' ||
+      event.result.kind === 'denied' ||
+      (event.result.kind === 'ready' && event.result.detail.summary.kind === 'limited');
+    let page = state.page;
+    const hinted = conceal && page?.revisions.find((row) => row.revision === state.selected && row.terms);
+    if (page && hinted) {
+      const { revision, kind } = hinted;
+      page = { ...page, revisions: page.revisions.map((row) => (row === hinted ? { revision, kind } : row)) };
+    }
+    return { ...state, loading: undefined, detail: event.result, currentOperations, page };
   }
   if (event.result.kind !== 'ready') {
     const currentOperations = event.result.currentOperations ?? { state: 'unavailable' as const };
@@ -277,7 +290,10 @@ export async function readSubjectChanges(
         typeLabel: pageText(definitions?.types[current.data.subject.type]?.labels, locale),
         href: subjectHref({ id, label: title.text }, locale).href,
         // No provenance or release identifiers are serialized into the private page model.
-        revisions: revisions.data.revisions.map(({ revision, kind }) => ({ revision, kind })),
+        revisions: revisions.data.revisions.map((row) => {
+          const terms = readRevisionTerms(row);
+          return { revision: row.revision, kind: row.kind, ...(terms ? { terms } : {}) };
+        }),
         next: revisions.data.next,
         currentOperations,
       },

@@ -265,6 +265,8 @@ test('the complete Subject history family keeps independent headings, bounded su
     listFailure = true;
     await press(a, m.changes_more());
     expect(document.activeElement).toBe(button(a, m.changes_retry()));
+    expect(revisions(a).textContent).toContain(m.changes_more_unavailable());
+    expect(a.textContent).not.toContain(m.changes_more());
     const retry = queued(button(a, m.changes_retry()));
     expect(calls.at(-1)).toEqual({ operation: 'list', operand: changesCursor, session: 'changes-session' });
     expectVisibleHistory(a);
@@ -301,7 +303,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     await press(a, m.changes_revision({ revision: '2' }));
     expect(document.activeElement).toBe(button(a, m.changes_retry_detail()));
     const oldDetailRetry = queued(button(a, m.changes_retry_detail()));
-    expect(a.textContent).toContain(m.changes_unavailable());
+    expect(a.textContent).toContain(m.changes_detail_unavailable());
     expect(a.querySelector('dl')).toBeNull();
     expectVisibleHistory(a);
     detailFailure = false;
@@ -418,7 +420,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     await press(host, selectFive);
     expect(document.activeElement).toBe(button(host, m.changes_retry_detail()));
     expect(host.querySelector('a[href*="?revision="]')).toBeNull();
-    await press(host, m.changes_retry());
+    await press(host.querySelector('[data-changes-focus="failure"]')!, m.changes_retry());
     expect(document.activeElement?.textContent).toBe(
       m.subject_relation_completed_end({ label: m.changes_revisions(), count: '0' }),
     );
@@ -560,7 +562,9 @@ test('the complete Subject history family keeps independent headings, bounded su
       else expect(host.querySelector('button')).toBeNull();
       await show({ ...state, detail: { kind } });
       expect(associations()[0]).toBe(stableId);
-      expect(host.querySelector('[role="alert"]')?.textContent).toBe(text);
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+        kind === 'unavailable' ? m.changes_detail_unavailable() : text,
+      );
       expect(host.querySelector('dl')).toBeNull();
       await click(host, m.changes_retry_detail());
       expectVisibleHistory(histories()[0]!);

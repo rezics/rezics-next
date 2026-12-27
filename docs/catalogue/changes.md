@@ -7,15 +7,21 @@ candidate and the value selected by the relevant Context. Each answers a differe
 
 ## Recorded changes
 
-The subject header offers Changes at `/subjects/{id}/{slug}/changes`. This private, no-store, noindex
-companion page starts reads after browser session preparation. It follows the native revisions list and its
-opaque continuation unchanged, including an empty page with another continuation. The current public subject
-read supplies its identity, title and return address; it is independent of the authorized revisions read.
+Open **History** beside Details on a book overview to visit `/subjects/{id}/{slug}/changes`.
+On an author profile, History follows the author. Open the book before looking for its edits.
+To find a French description, look for **Summary · French** in the list or **Jump to a revision**.
+A French name and an English summary on the same row describe two separate changes.
+Jump moves focus among loaded records. Choose **More revisions** to look further back.
+A failed continuation offers **Retry** in the same place and keeps the loaded rows.
 
-Public identity includes the current cover when the same Subject summary supplies one. A return to a work
-that opened Changes reopens its reading tools and focuses History. No decision, cursor or candidate payload
-travels in the return address. Guest review and correction links start sign-in at the exact revision. The next
-visit checks the reader and current permissions again.
+This private, no-store, noindex companion page starts reads after browser session preparation. It follows
+the native revisions list and its opaque continuation unchanged, including an empty page with another
+continuation. An independent current public subject read supplies its identity, title and return address.
+
+Public identity includes the current cover when the same Subject summary supplies one. Returning to the work
+focuses History, reopening reading tools only when the original link was inside them. No decision, cursor
+or candidate payload travels in the return address. Guest review and correction links start sign-in at the
+exact revision. The next visit checks the reader and current permissions again.
 
 The adoption filter sits above the revisions it affects. A single explanation follows its revision in reading
 order and sits alongside it when space allows. Filtering out the selected revision hides its explanation. Clearing
@@ -77,11 +83,25 @@ confirmed selection of this same candidate in the same Context with its current 
 row in a bounded preview does not establish that change. Neither acceptance nor selection establishes
 Search publication. [Check an agent receipt](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#check-a-saved-proposal).
 
+## Field and language hints
+
+`GET /v1/subjects/{id}/revisions` may include `terms` on a text edit. Each entry pairs one field with
+the data language tags recorded for that field. Rows and Jump show up to three languages per field,
+followed by the remaining count. Choose the revision to read the complete authorized explanation.
+The interface never infers data language from the book, its current text or the reader’s locale.
+
+The [page producer](../../services/kernel/src/semantic/candidate-read.ts) passes only the returned window
+to the [same support check](../../services/kernel/src/semantic/revision-terms.ts) as the exact read.
+At most 100 distinct supporting revisions enter the page batch. A missing, withdrawn or over-budget
+dependency leaves a generic text edit. Neither hints nor Jump fetch individual explanations. A newer
+refusal of the selected revision removes its hint. A temporary explanation failure keeps that selection
+and offers **Retry explanation**.
+
 ## Individual revision explanation
 
 `GET /v1/subjects/{id}/revisions/{revision}` is implemented by `readRevisionDetail` in
 `services/kernel/src/semantic/revision-detail.ts`; its closed HTTP schema is `RevisionDetailSchema` in
-`services/kernel/src/semantic/http/subjects.ts`. The existing revisions list remains unchanged. The response is:
+`services/kernel/src/semantic/http/subjects.ts`. The exact response has the following shape.
 
 ```ts
 type Selection = { candidate: string; rank: 'normal' | 'preferred' };

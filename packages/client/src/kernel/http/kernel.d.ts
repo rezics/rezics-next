@@ -16557,7 +16557,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { limit?: string | number; cursor?: string; };
             response: {
-              200: { revisions: { revision: number; kind: string; release: string; source: { source: string; external_id: string; record_revision: string; digest: string; converter_revision: string; field_group: 'cover' | 'facts' | 'summary'; } | { kind: 'agent'; subject: string; } | null; }[]; next: string | null; };
+              200: { revisions: { revision: number; kind: string; release: string; terms?: { field: 'aliases' | 'descriptions' | 'labels'; languages: string[]; }[]; source: { source: string; external_id: string; record_revision: string; digest: string; converter_revision: string; field_group: 'cover' | 'facts' | 'summary'; } | { kind: 'agent'; subject: string; } | null; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;

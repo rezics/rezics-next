@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { catalogueChangesFixture, changesCursor, changesLastCursor } from '../src/kernel/fake/catalogue-changes';
+import { readRevisionTerms } from '../src/features/catalogue/subject-changes-detail';
 import { subjectHref, subjectViewHref } from '../src/subject/subject-href';
 import {
   changesState,
@@ -240,6 +241,19 @@ test('an empty continuation with another opaque next keeps the earlier revisions
   state = changesState(state, { type: 'list', result: { kind: 'unavailable' }, more: true });
   expect(state.page?.next).toBe(changesLastCursor);
   expect(state.failure?.kind).toBe('unavailable');
+});
+
+test('revision hints preserve field and language pairs only on complete term metadata', () => {
+  const terms = [
+    { field: 'labels', languages: ['fr'] },
+    { field: 'descriptions', languages: ['en'] },
+  ];
+  expect(readRevisionTerms({ kind: 'terms', terms })).toEqual(terms);
+  expect(readRevisionTerms({ kind: 'propose', terms })).toBeUndefined();
+  expect(
+    readRevisionTerms({ kind: 'terms', terms: [terms[0], { field: 'descriptions', languages: [] }] }),
+  ).toBeUndefined();
+  expect(readRevisionTerms({ kind: 'terms', terms: [{ ...terms[0], text: 'Earlier title' }] })).toBeUndefined();
 });
 
 test('failed detail reads keep list and selection but discard prior detail; current subject concealment clears the page', async () => {
