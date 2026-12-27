@@ -90,7 +90,7 @@ export function database() {
 }
 
 async function transaction<T>(
-  name: 'clips' | 'sets',
+  name: 'clips' | 'sets' | ['clips', 'sets'],
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string) => void) => void,
 ) {
@@ -103,7 +103,7 @@ async function transaction<T>(
       tx.onabort = () => reject(Error(failure));
       tx.oncomplete = () => resolve(result);
       work(
-        tx.objectStore(name),
+        tx.objectStore(typeof name === 'string' ? name : name[0]),
         (value) => {
           result = value;
         },
@@ -129,9 +129,18 @@ export function getClip(id: string) {
 }
 
 // Read one consistent snapshot, including holes. Never substitute a different clip from the same source.
-export function readSelection(ids: string[]) {
-  return transaction<Map<string, SavedClip>>('clips', 'readonly', (store, done, fail) => {
+export function readSelection(selection: string[] | ResearchSet) {
+  const ids = Array.isArray(selection) ? selection : selection.ids;
+  const stores: 'clips' | ['clips', 'sets'] = Array.isArray(selection) ? 'clips' : ['clips', 'sets'];
+  return transaction<Map<string, SavedClip>>(stores, 'readonly', (store, done, fail) => {
     if (!validSelection(ids)) return fail('Check the selection before reviewing it.');
+    if (!Array.isArray(selection)) {
+      const set = store.transaction.objectStore('sets').get(selection.key);
+      set.onsuccess = () => {
+        const conflict = setConflict(selection, set.result);
+        if (conflict) fail(conflict);
+      };
+    }
     const clips = new Map<string, SavedClip>();
     for (const id of ids) {
       const request = store.get(id);
