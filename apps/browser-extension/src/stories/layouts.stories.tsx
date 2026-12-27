@@ -115,6 +115,7 @@ function LayoutPreview({
       runtime: { getURL: (route: string) => component + route },
       tabs: {
         getCurrent: async () => ({ id: 0, windowId: 1, incognito: false }),
+        query: async () => structuredClone(list),
         get: async (id: number) => get(id),
         createSplit: unsupported ? undefined : async (ids: number[]) => pair(ids),
         move: async (id: number, { index }: { index: number }) => {
@@ -199,7 +200,11 @@ export const ReplacedFile: Story = {
   args: { removed: true },
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^Recording session/ }));
-    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Edit layout' }));
+    const body = within(canvasElement.ownerDocument.body);
+    const review = within(await body.findByRole('dialog', { name: 'Open layout' }));
+    await expect(review.getByText('2 · Item unavailable')).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: 'Edit layout' }));
+    const editor = within(await body.findByRole('dialog', { name: 'Edit layout' }));
     await expect(editor.getByRole('list', { name: 'Opening order' })).toHaveTextContent(/Harbor atlas.*Archive/);
     await expect(editor.getByRole('combobox', { name: 'Next selection' })).toHaveTextContent('Add to end');
     await expect(editor.queryByText('Tide tables')).toBeNull();

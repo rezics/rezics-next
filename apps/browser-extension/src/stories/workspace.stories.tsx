@@ -114,7 +114,7 @@ export const ReturnToDraft: Story = {
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^Review field notes/ }));
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await body.findByRole('button', { name: 'Open 2 tabs' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Open 1 tab' }));
     const note = () => canvas.findByRole('textbox', { name: 'Note' });
     const draft = 'Check the 46 birds at North Pier.';
     await userEvent.clear(await note());

@@ -9,6 +9,7 @@ export function Dialog({
   children,
   close,
   save,
+  secondary,
   label = 'Save',
   danger = false,
   disabled = false,
@@ -18,6 +19,7 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
   save?: (form: FormData, event: Event) => Promise<unknown>;
+  secondary?: (value: string) => Promise<unknown>;
   disabled?: boolean;
   label?: string;
   danger?: boolean;
@@ -52,11 +54,15 @@ export function Dialog({
         className={'workspace-form ' + formClassName}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!open || !save || busy || disabled) return;
+          if (!open || !save || busy) return;
+          const button = (event.nativeEvent as SubmitEvent).submitter;
+          const alternate = button instanceof HTMLButtonElement && button.name === 'secondary';
+          if (alternate ? !secondary : disabled) return;
           const data = new FormData(event.currentTarget);
           setBusy(true);
           try {
-            await save(data, event.nativeEvent);
+            if (alternate) await secondary!(button.value);
+            else await save(data, event.nativeEvent);
             setOpen(false);
           } catch (e) {
             setError(errorText(e));
