@@ -1,6 +1,6 @@
 # Can Research replace a source notebook for one disputed claim?
 
-[Research a claim](../../../apps/web/src/knowledge/public-reading.md#research-a-claim)
+[Current contract](../../../apps/web/src/knowledge/public-reading.md#research-a-claim)
 
 **Use Research when another reader needs to check the same public passages.** Keep Zotero for a
 library of attachments and manuscripts with formatted citations. Keep NotebookLM when the job
