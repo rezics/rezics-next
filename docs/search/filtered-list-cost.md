@@ -139,6 +139,34 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
 5. **Authority.** These numbers are ceilings for admission and checks. Performance changes a number only from
    capture evidence. An owner needing more sends Performance the capture.
 
+### Complete Collection visits
+
+Use the [same Subject POST and reader](../areas/search.capabilities.md#guest-collection-search)
+from the opening through Next. Count direct overflow detection, source maintenance, all
+preparation and validation turns, retries, serving, abandoned visits and reclamation.
+Compare [native range work](../../services/kernel/src/library/cost-collection-reads.md#shared-collection-ranges)
+with [Search storage](../../services/kernel/src/search/collection-visit-store.ts). A prepared
+read still owes the whole page budget.
+
+For the [visitor materialization path](../../services/kernel/src/search/collection-search.ts),
+consider one million distinct curated references with stable rights and a ready head.
+
+- A single matching Book at the end needs at least 10,000 advances at 100 references each.
+  Even with four advances per request that is at least 2,500 POSTs before final exhaustion
+  and delivery. A wait control cannot eliminate that work.
+- With every Book matching and a six-byte order key, each retained result charges
+  `256 + 2 × 6` bytes. The 64 MiB slot cannot hold even 251,000 matches. The implementation
+  can discover this during preparation and retire the order before returning a page.
+  This is a gap against [admission](../filtered-lists.md#admission-and-useful-pages).
+- Independent visits multiply both costs. The [shared pool](../../services/kernel/src/search/collection-visit-create.sql)
+  limits occupancy. It cannot ensure timely admission while abandoned orders await
+  [drain](../../services/kernel/src/search/collection-visit-drain.sql). Include empty release
+  passes, physical storage, snapshot disposal and source repair in the recovery model.
+
+These are lower bounds for this algorithm, not measured latencies or Collection size policies.
+Compare an indexed alternative on sparse, dense, cold, changed and competing cases. Count
+maintenance and fresh disclosure for that plan too.
+
 ### Three-scale checks
 
 Use three geometric scales, **64, 512 and 4,096** (ratio 8, capped at 4,096 by the growth harness). Seed growing relations

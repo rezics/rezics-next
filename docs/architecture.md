@@ -340,7 +340,7 @@ response size alone does not bound any of these costs.
   completion bound under unlimited contention.
 
 Prove logical work with the existing [three-scale native counters](../services/kernel/performance-contract.md#growth-checks)
-and Cost entries, using the audit and follow-up above as the existing review queue. Grow unrelated population and
+and the operation owner’s Cost entry. Grow unrelated population and
 history independently, and exercise skew/hot homes, deep cursors, denied and empty results. Compare native access
 plans across scales, including candidate removal and nested authorization/index probes; measure request/response,
 stored and expanded bytes and peak heap where meaningful. Small fixtures test the derivation, not billion-row

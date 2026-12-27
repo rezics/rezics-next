@@ -298,6 +298,29 @@ owner, such as [profile contributions](#profile-contribution-search), has its ow
 These cases require the corresponding grant, route and real owner evidence. Apply the
 [public scope](../scope.md#public-systems) before interpreting any passing case as available.
 
+### Guest Collection search
+
+Use the full [Subject search POST](../search/sources.md#search-within-one-collection) with
+the actual Web fields. Run as a permitted guest, an unrelated account and a curator, then
+close the grant. Include public and unlisted curated lists and a sealed output. A directory
+search finds Collections. Members GET lists placements. Neither exercises this operation.
+
+- Straddle the [direct window](../../services/kernel/src/library/cost-collection-reads.md#direct-collection-search)
+  with the fields that select each plan. At 100 slots try 99/100 ordinary placements,
+  150/151 expanded curated placements and 149/150 published originals. Include a cold source
+  and a warm one. Check the response without a visit header and the first committed retry with it.
+- Put the only match last, then the highest-ranked match last among several pages. Compare
+  canonical IDs through exact exhaustion. Include ties, zero and missing ratings, duplicate
+  supports, a withheld original, an excluded keyword and an empty result.
+- Interrupt work, lose a reply, follow Next, open a hit and return. Distinguish an unmarked
+  503 from progress. Try an expired cursor and a new tab. A disjoint edit with complete exact
+  keyword coverage should allow progress. Change an off-page winner or revoke access before
+  disclosure. Require safe restart or denial without widening the audience.
+- Record the caller, query, revision, expected and reached result, time to first useful page,
+  total work, peak retained bytes and outstanding cleanup under competing visits.
+  [Growth checks](../search/filtered-list-cost.md#three-scale-checks) and
+  [capacity](performance.md#large-data-acceptance) answer separate questions.
+
 ### Mixed discovery
 
 Use one admitted predicate, one ranked list and one continuation. Keep exact kind plus canonical

@@ -49,12 +49,13 @@ text still need independent native support.
 
 ### Native preparation admission
 
-Exactly ONE Library scope may admit the SAME Library derived preparation: one viewer-owned Collection condition OR
-one positive viewer-self presence scope, never both/several. Negative/absent/foreign presence, foreign Collections
-(public, curated or even co-located), anonymous/string viewers and other shapes take the direct path with its
-existing bounded outcome and ZERO derived rows/workflows. Full Boolean population must genuinely be anchored in
-the admitted source; presence under OR does not prove the whole query ranges over Everything. Direct capability
-remains required; absence of preparation permission neither proves direct fits nor closes mixed-query support.
+Library can prepare derived Members data only for one viewer-owned Collection or one positive
+viewer-self presence covering the full Boolean population. A presence branch under OR cannot
+authorize the other branch. Anonymous and foreign readers, multiple scopes and negative presence
+cannot write this data. A verified visitor to an eligible shared Collection may use
+[Search’s visitor order](../search/sources.md#ordered-visitor-results) without creating a Library
+reservation. Keep direct reads available wherever they fit. Check the actual caller’s
+[completion path](../architecture.md#bounded-operations) separately.
 
 Endpoint `subject:read` on Global remains its route gate, not operational authority. The operational transaction
 receives the REAL verified Actor/native source eligibility and `accessCommandAuthorization` for ACTUAL Collection

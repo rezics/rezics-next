@@ -128,7 +128,7 @@ is used. The fixed empty probes plus one nonempty 64-key page stay below 100 raw
 erasure scope; `erasure-owned-graph.ts` calls it through its existing receipted workflow. It rechecks the exact
 current owner/head and erases independent local work without a second participant or account runtime. Its local
 result never acknowledges Access erasure. Public/previously-public source evidence stays retained in both paths.
-The native factory now exposes the closed [`retireCapture` owner operation](../../../../docs/library/collection-source.md#native-capture-retirement).
+The native factory now exposes the closed [`retireCapture` owner operation](native-source-custody.md#native-capture-retirement).
 Ordinary never-public private/unlisted due cleanup calls it before its capture guard. The operation rereads the
 exact capture identity, current owner/incarnation/partition and current source generation under the same live
 Core command and native T. Ordinary eligibility requires the original deletion ID, revision and strict 720-hour

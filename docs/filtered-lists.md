@@ -147,15 +147,17 @@ reading logs do not survive. This document does not implement erasure or duplica
 
 ## Admission and useful pages
 
-Admit **filter + source + order together**. Grammar admission alone does not admit execution. The responsibility
-names are direct catalogue index, direct owner index, prepared public result and prepared owner result. These are
-prose names, not new executable discriminants. A composed Zone page combines admitted plans and requires its own
-aggregate admission.
+Identify **reader + filter + source + order** together. First establish the [product promise](scope.md#what-a-release-promises).
+Then choose an execution plan under that reader's authority. Grammar alone establishes neither.
+A composed Zone page also needs aggregate admission across its plans.
 
-A direct plan must have a page-derived bound in actual work units, including backend engine work. Otherwise prepare
-an indexed result in bounded background steps retaining settled work. If neither is supported, reject with
-`422 unsupported_query` before enumeration. A LIMIT, timeout or small response does not prove bounded engine work.
-Do not accept a shape that can only remain permanently preparing.
+A direct catalogue or owner index needs a page-derived bound including actual backend work.
+Otherwise use a prepared public or owner result with a durable frontier. If no plan supports the
+shape, return `422 unsupported_query` before enumeration. A required query still needs a
+[way to finish](architecture.md#bounded-operations) beyond each fast path. Report a gap if the
+caller can only be refused, time out or prepare forever. A larger window changes where this
+happens. For example, [guest Collection search](search/sources.md#search-within-one-collection)
+cannot borrow the curator’s quota to continue.
 
 Prepared state is disposable derived data on existing owner infrastructure. Admission, quota and expiry bound it;
 steps retain committed frontier and settled results, and total progress follows relevant finite input and changed

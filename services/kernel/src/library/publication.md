@@ -72,7 +72,7 @@ A known unlisted Collection remains governed by ordinary known-ID Access, never 
 `NativeCollectionMetadata.outputGeneration` is the selected native generation; `authority='activated_output'`
 selects only the output driver. The native raw-page and original-probe functions are its current consumers;
 canonical factory integration still awaits the shared producers below. `outputPublication` carries the exact native
-`CollectionOutputPublication` locator described in [native capture](../../../../docs/library/collection-source.md#existing-owner-native-capture-and-custody).
+`CollectionOutputPublication` locator described in [native capture](native-source-custody.md#existing-owner-native-capture-and-custody).
 The active saved-output identity uses the distinct `active_explicit_output` scope with selected `outputGeneration`,
 `publicationTransactionId` and positive `publicationPosition`, retaining the real curator and existing owner/
 receiving/source binding. Native output hooks stage an immutable receipt under the live Core command callback;

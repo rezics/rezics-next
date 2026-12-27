@@ -74,83 +74,93 @@ exhaustion. Keep responses private and uncached. Omit trending, supplemental rec
 share preparation and facet previews. [Scoped facets](../../services/kernel/src/search/scoped-facet-admission.ts)
 have separate authority. A ranked page supplies no aggregate.
 
+Choose the path for **this reader**. A page of Collections, a Collection’s Members page and
+a search for Subjects inside it have [different acceptance cases](../areas/search.capabilities.md#guest-collection-search).
+
+| Population | If the direct read runs out |
+| --- | --- |
+| Curator of a stored curated list | [Owner order](#ordered-owner-results) under Library authority |
+| Guest or different account on a public or unlisted curated list | [Visitor order](#ordered-visitor-results) on the current canonical source |
+| Eligible reader of a sealed public output, including its author | [Visitor order](#ordered-visitor-results) on the selected complete publication |
+| Private rule or missing grant | No public fallback. A visitor cannot run the curator’s private definition. |
+
 #### Direct reads
 
-[Library](../../services/kernel/src/library/direct-collection-proof.ts) authorizes the source
-and proves the whole population twice, including withheld and repeated occurrences. Search
-repeats the complete selection after projection and rebuilds it on Next. Direct relevance
-scores the complete matching set in one keyed catalogue search per observation.
+[Library](../../services/kernel/src/library/direct-collection-proof.ts) proves the whole population
+twice, including withheld and repeated occurrences. Search repeats the selection after projection
+and rebuilds it on Next. Relevance uses one keyed catalogue search per observation.
 
-For `s` requested slots (1–100, default 20), the [window](../../services/kernel/src/search/collection-order.ts)
-shares `c = min(600, 6s + 3)` candidates across both observations. The ordinary raw seek
-reserves up to `min(100, 2s + 1)` keys including exhaustion. Relevance must also fund both
-keyed score vectors. At 50 slots the ordinary ceiling is 75 placements for relevance and
-99 for other orders. The Web Collection request uses 100 slots.
+A [window](../../services/kernel/src/search/collection-order.ts) is the most this plan can
+examine. The [native cost derivation](../../services/kernel/src/library/cost-collection-reads.md#direct-collection-search)
+includes lookahead, both endpoints and rejected candidates. An eligible visitor projection can
+extend it for name and rating without extra display facts. It requires complete terms or
+[keyed predicates](../../services/kernel/src/search/collection-candidates.ts). Global order reads
+the score with the Subject. Realm order proves matching figures before and after display.
+Additional facts, relevance or a narrower budget can require an earlier change of plan.
 
-A visitor to a public or unlisted curated Collection can use a larger direct window for
-name, Global rating or standard Realm rating. Require complete terms or a
-[keyed projection](../../services/kernel/src/search/collection-candidates.ts) and no extra
-display properties. The projection can cover scalar filters such as word count and one
-unqualified Book keyword, including exclusion. Global order reads the score on the same
-snapshot as the Subject. Realm order proves the whole matching set before and after display.
-The same option applies to admitted published output, even for its author. At 100 slots
-allow up to **150 curated placements** or **149 published originals**. Each observation pays
-for the raw range and for both endpoints of every pair, including negatives. The published
-reader reserves one extra key per observation. Require complete packets, the actual viewer
-and a supported disclosure profile. A larger grant or result set is never inferred from
-the first 100. Other point, byte and work limits can still refuse a smaller request.
+#### Ordered visitor results
+
+For guest Collection search and other shared visits, send `Search-Visit` on the first
+[Subject POST](../../services/kernel/src/search/http/routes.ts), each retry and Next. Generate
+32 random bytes for the visit and encode them as 64 lowercase hexadecimal characters. Keep the
+value in the calling tab, out of addresses and saved criteria. It separates visits and grants
+no rights. A client omitting it can still use a direct read. It cannot continue a visitor order.
+
+Search can retain a [temporary order](../../services/kernel/src/search/collection-visit-store.ts)
+across requests. The [read-only Library ranges](../../services/kernel/src/library/cost-collection-reads.md#shared-collection-ranges)
+require the selected publication or a current curated head. [Source maintenance](../library/collection-source.md#preparation-and-canonical-maintenance)
+runs independently. A visitor cannot enqueue curator work, fill a private Members slot or
+reuse another reader’s selection. Previews, sharing, facets and background reads cannot initiate this visit.
+
+After a committed advance, HTTP 503 `index_not_ready` with `Search-Preparation: visitor`,
+`Retry-After: 0` and `Cache-Control: private, no-store` allows a further check. The
+[Web controls](../../apps/web/src/search/scoped-search-session.md#check-a-collection-in-progress)
+let the reader stop or resume. They keep the same reader, query and visit. A missing binding,
+changed selection or expired continuation can require a fresh opening.
 
 #### Ordered owner results
 
-A verified owner searching a stored curated Collection beyond the ordinary window can
-[prepare the complete order](../../services/kernel/src/library/members-preparation-contract.md#request-driven-collection-order).
-The page limit bounds output. Preparation can cross any number of native ranges within
-the owner, identity, disclosure, storage and time limits. This path supports name,
-relevance, Global rating and the selected Realm's standard rating.
+For a stored curated Collection, the verified owner can
+[prepare the order](../../services/kernel/src/library/members-preparation-contract.md#request-driven-collection-order)
+under the shared Library quota. An authorized first-page POST can wake maintenance for a
+missing or obsolete head. Enqueuing the wake alone produces no result or progress marker.
+A committed advance uses the same private 503 contract with `Search-Preparation: collection`
+and `Retry-After: 1`. [Members GET](../library/dynamic-collections.md) has its own protocol.
 
-- Only an authorized first-page Search POST can wake [canonical source maintenance](../library/collection-source.md#preparation-and-canonical-maintenance)
-  when its head is missing or obsolete. Enqueuing that work cannot produce results.
-- Each admitted turn advances up to 100 raw references or verifies a bounded suffix of
-  changes. Continue after the last consumed reference, even across exclusions and
-  duplicated terminals. Keep one eligible occurrence witness per matching terminal.
-  [Relevance](../../services/kernel/src/search/collection-relevance.ts) compares all
-  batches against one physical point in time. Losing it restarts the order.
-- [Change coverage](../../services/kernel/src/search/collection-coverage.ts) includes
-  original and terminal supports, negative predicates, reader eligibility and rating
-  changes off the page. Affected keys or unprovable continuity prevent reuse. A foreign
-  statement dependency can require a quiet change interval. An active non-Global definition
-  in a required historical chain cannot supply a durable selection.
-- Seal only on exhaustion. Use the exact sealed count and [ordered key](../../services/kernel/src/search/collection-ordered-page.ts)
-  on Next. Recheck current permission, membership, selection and rank before returning
-  the page. No stored witness confers access.
+#### Finishing an order
 
-A committed advance can return HTTP 503 `index_not_ready` with `Search-Preparation: collection`,
-`Retry-After: 1` and `Cache-Control: private, no-store`. Repeat the same POST after the
-delay. Unmarked 503 conveys no progress, including after a source wake or a busy claim.
-The separate Members GET keeps its [own preparation response](../library/dynamic-collections.md).
+- Continue after the last consumed reference, including split groups, negatives and duplicates.
+  Keep one eligible occurrence witness per matching terminal. For [relevance](../../services/kernel/src/search/collection-relevance.ts)
+  compare batches against one physical snapshot. Lost continuity restarts the order.
+- [Change coverage](../../services/kernel/src/search/collection-coverage.ts) includes both
+  endpoints, negative predicates, reader eligibility and rating changes off the page. Reuse
+  disjoint suffixes only with a complete proof. Other statement dependencies can require a
+  quiet interval. A required historical chain with an active non-Global definition cannot
+  supply a durable selection.
+- Seal only on exhaustion. Seek by [exact anchor](../../services/kernel/src/search/collection-ordered-page.ts)
+  and sealed count on Next. Recheck current permission, membership, selection and rank
+  even when empty. A stored witness grants no access.
 
-Concealed source returns 404. Unsupported shapes and proven overflows outside these
-plans return 422. This includes private rule evaluation, mixed owner operands, descendant
-expansion, Geo and alternate sorts. Changed cuts require restart. Inconclusive evidence
-withholds the page. [Whole-page and step budgets](filtered-list-cost.md#budgets) remain
-release requirements. The native paths do not establish release qualification.
+Return 404 for concealment. Refuse unsupported shapes such as mixed owner operands, descendant
+expansion, Geo and alternate sorts with 422. An unmarked 503 supplies no progress evidence.
+[Work budgets](filtered-list-cost.md#budgets) remain release requirements. A refusal or inability
+to finish under these budgets leaves a [required case open](../areas/search.md#collection-search-at-scale).
 
 ### Preparation authority
 
-[Library preparation admission](../library/owner-search.md#native-preparation-admission)
-allows at most one positive viewer-self presence or one viewer-owned Collection. The entire
-Boolean population must qualify. Presence under OR gives no authority over the other branch.
-A foreign Collection, negative presence, multiple owner scopes or anonymous request cannot
-write derived owner data. Use an admitted direct plan or refuse before enumeration.
+[Library preparation](../library/owner-search.md#native-preparation-admission) needs one
+positive viewer-self presence or one viewer-owned Collection covering the whole Boolean
+population. Presence under OR supplies no authority over its other branch. A foreign or
+anonymous request can use only the applicable [shared read paths](#search-within-one-collection).
 
-Require native `collection:read` on the actual resource and source home, the real verified
-Actor and command identity, account fences and current source eligibility. The Search grant
-and derived [Everything identity](../../services/kernel/src/library/builtin-identity.ts)
-supply no such permission. Share the Members basis, quota and deduplication across presence,
-Everything and explicit Members reads. Keep locators and basis within 4,096 UTF-8 JSON
-bytes, without raw text. Retained text requires History custody and viewer erasure.
-The ordered path commits to the request without retaining raw text and shares owner quota
-with queued Members work. It does not enable [general owner execution](../library/owner-search.md#required-future-native-cases-and-delivery-gaps).
+Require native `collection:read` on the resource and source home, the verified Actor and
+command identity, account fences and current eligibility. The Search grant and derived
+[Everything identity](../../services/kernel/src/library/builtin-identity.ts) supply no such
+permission. Share the Members basis, quota and deduplication across presence, Everything
+and explicit Members reads. Limit locators and basis to 4,096 UTF-8 JSON bytes without
+raw text. Retained text requires History custody and viewer erasure. The owner's ordered path
+retains a request commitment and shares quota with queued Members work. It leaves
+[general owner execution](../library/owner-search.md#required-future-native-cases-and-delivery-gaps) separate.
 
 ### Agent credits and Zone pages
 
