@@ -17,6 +17,10 @@ import {
 } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
+import { prepareSubjectLiteral, subjectLiteralOperand } from './subject-literal-build.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import lockLiteral from './subject-literal-lock.sql';
+import fallbackLiteral from './subject-literal-fallback.sql';
 import { isBookViewRequest } from './discovery-request.ts';
 import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
@@ -524,6 +528,7 @@ export async function queryPublicFilterConsumerPit(
   context: PublicFilterConsumerContext,
   retainPit?: (pit: string) => Promise<void>,
   servingPage = false,
+  singlePrimary = false,
 ): Promise<Readonly<{ result: SearchResult; successorPit: string; engineIteratorSteps: number | undefined }>> {
   const queried = structuredClone(retainedQueried);
   const plan = structuredClone(retainedPlan);
@@ -595,6 +600,7 @@ export async function queryPublicFilterConsumerPit(
     },
     {
       timeoutMs: remaining(context),
+      ...(singlePrimary && { maxResponseBytes: PUBLIC_FILTER_PREPARATION_BYTE_LIMIT / 2 }),
       query: {
         allow_partial_search_results: false,
         ...((boundedPage || cataloguePage) && {
@@ -610,6 +616,11 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
+  if (
+    singlePrimary &&
+    (!record(body) || !record(body._shards) || body._shards.total !== 1 || body._shards.skipped !== 0)
+  )
+    throw new SearchUnavailableError('Literal evidence left the scored reader');
   const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
     ...(plan.generation === undefined ? {} : { generation: plan.generation }),
@@ -1045,6 +1056,8 @@ function stockRankRoster(members: readonly StockBookRankMember[]) {
 }
 
 type ConsumerWork = {
+  /** Only the opening of an attached Subject preparation may choose this producer. */
+  scoredLiteral?: true;
   /** Identifies a Source-only build without any ordered Search hit projection. */
   facetPopulation?: string;
   independentPit?: true;
@@ -2708,6 +2721,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     );
     if (found.status !== 'found') throw new ConsumerFailure('observation_lost');
     const frontier = found.frontier;
+    if (Boolean(frontier.literal) !== Boolean(work.scoredLiteral)) throw new ConsumerFailure('observation_lost');
     if (frontier.state === 'facet' || work.facetPopulation !== undefined) {
       if (frontier.state !== 'facet' || !work.facetPopulation || publication)
         throw new ConsumerFailure('observation_lost');
@@ -3085,14 +3099,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     rankedBook = false,
     pruning?: BookKeywordPruning | BookShelfPruning,
     fixedDiscoveryPit = false,
-    titleWorks?: readonly string[],
+    exactSubjects?: readonly string[],
+    literalEvidence = false,
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
     const originalPit = q.snapshot.pit;
     const retain = async (next: string) => {
       // A membership probe cannot advance or replace the ranked execution's locator.
-      if (titleWorks) {
+      if (exactSubjects) {
         if (next !== originalPit) throw new ConsumerFailure('observation_lost');
         return;
       }
@@ -3122,11 +3137,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         'POST',
         '/_search',
         {
-          query: titleWorks
+          query: exactSubjects
             ? {
                 bool: {
                   must: compiled.query,
-                  filter: [{ term: { owner: 'semantic' } }, { terms: { id: titleWorks } }],
+                  filter: [{ term: { owner: 'semantic' } }, { terms: { id: exactSubjects } }],
                 },
               }
             : pruning
@@ -3156,7 +3171,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // A search of this single local reader cannot create a replacement context. Recording an
       // unexpected spelling as an independent successor could delete a sibling's live PIT.
       if (
-        (fixedDiscoveryPit || titleWorks) &&
+        (fixedDiscoveryPit || exactSubjects) &&
         (!record(body) ||
           body.pit_id !== originalPit ||
           (fixedDiscoveryPit && (!record(body._shards) || body._shards.total !== 1)))
@@ -3234,7 +3249,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     if (plan.sort === 'rating') throw new ConsumerFailure('dependency_unavailable');
     const originalFilter =
-      titleWorks &&
+      exactSubjects &&
       (plan.filter ??
         (plan.filterDocument && compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query));
     const executed = await queryPublicFilterConsumerPit(
@@ -3245,13 +3260,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         sort: plan.sort,
         size,
         ...(after === undefined ? {} : { after }),
-        ...(titleWorks && {
-          filter: { bool: { filter: [{ ids: { values: titleWorks } }, ...(originalFilter ? [originalFilter] : [])] } },
+        ...(exactSubjects && {
+          filter: {
+            bool: { filter: [{ ids: { values: exactSubjects } }, ...(originalFilter ? [originalFilter] : [])] },
+          },
         }),
       },
       context,
       retain,
       servingPage,
+      literalEvidence,
     );
     if (executed.engineIteratorSteps !== undefined) m.cost.engineIteratorSteps += executed.engineIteratorSteps;
     return {
@@ -3322,6 +3340,175 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     );
   }
 
+  /** Another worker can have scored the first prefix while this receiver proved incapable.
+   * Wait out the shared registration fence, then look for its committed head in a fresh snapshot. */
+  async function relinquishLiteral(
+    work: ConsumerWork,
+    encoded: string,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+  ) {
+    const key = {
+      home: work.registration.partition,
+      registration: work.registration.id,
+      build: work.bootstrap.id,
+      work: encoded,
+    };
+    const next = { ...work };
+    delete next.scoredLiteral;
+    reservePageWork({ m }, { points: 3, keys: 6, writes: 1 });
+    m.cost.resultWrites++;
+    await withBoundedCommandConnection(
+      config.pool,
+      context.deadline,
+      async (client) => {
+        await m.sql('BEGIN ISOLATION LEVEL READ COMMITTED', [], true, client);
+        const locked = await m.sql(lockLiteral.sql, nativeQueryValues(lockLiteral, key), false, client);
+        const moved =
+          locked.rowCount === 1 &&
+          (await m.sql(
+            fallbackLiteral.sql,
+            nativeQueryValues(fallbackLiteral, { ...key, replacement: boundedWork(next) }),
+            false,
+            client,
+          ));
+        if (!moved || moved.rowCount !== 1) {
+          await m.sql('ROLLBACK', [], true, client);
+          throw new ConsumerFailure('observation_lost');
+        }
+        if ((await m.sql('COMMIT', [], true, client)).command !== 'COMMIT')
+          throw new ConsumerFailure('observation_lost');
+      },
+      { isUncertainSettledQueryError: () => true },
+    );
+  }
+
+  function canPrepareLiteral(work: ConsumerWork, plan: PublicCanonicalCaptureInput) {
+    return (
+      !config.discoveryTarget &&
+      !work.independentPit &&
+      work.bootstrap.snapshot === 'prepared' &&
+      work.bootstrap.coveragePublication &&
+      config.subjectLiteralStep &&
+      custody.openLiteralStep &&
+      config.source.readPublicFilterSubjectIdentities &&
+      subjectLiteralOperand(plan)
+    );
+  }
+
+  /** The bootstrap owns the PIT between turns. Only custody's posting frontier advances on append. */
+  async function advanceLiteral(
+    work: ConsumerWork,
+    encoded: string,
+    plan: PublicCanonicalCaptureInput,
+    expires: number,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+  ) {
+    const q = work.materializing;
+    const literal = subjectLiteralOperand(plan);
+    const { id: build, coveragePublication: publication, consumer, covered } = work.bootstrap;
+    const step = config.subjectLiteralStep;
+    if (
+      !literal ||
+      !publication ||
+      !q ||
+      q.snapshot.kind !== 'pit' ||
+      !isDeepStrictEqual(q.consumer, consumer) ||
+      !custody.openLiteralStep ||
+      !step
+    )
+      throw new ConsumerFailure('observation_lost');
+    if (expires - Date.now() <= materializationPitLifetimeMs / 2) {
+      const renewed = m.take(await custody.renewPit(q, materializationPitLifetimeMs, config.search, context));
+      if (renewed.status !== 'retained' || !isDeepStrictEqual(renewed.queried, q))
+        throw new ConsumerFailure('observation_lost');
+      return;
+    }
+    const key = { registration: work.registration, generation: 1n, build };
+    const acquired = await custody.openLiteralStep({ ...key, queried: q, work: encoded }, context);
+    m.add(acquired.cost);
+    if (acquired.status !== 'acquired') throw new ConsumerFailure('observation_lost');
+    const { use, frontier } = acquired;
+    let released = false;
+    try {
+      m.check();
+      // Concurrent terminal commits are adopted by recovery on the next turn.
+      if (frontier.rawExhausted) {
+        if (
+          !frontier.literal ||
+          acquired.queried?.snapshot.kind !== 'prepared' ||
+          acquired.queried.snapshot.build !== build ||
+          acquired.queried.snapshot.generation !== 1n ||
+          !isDeepStrictEqual(acquired.queried.consumer, consumer)
+        )
+          throw new ConsumerFailure('observation_lost');
+        work.queried = acquired.queried;
+        await save(work, encoded, true, m);
+        return;
+      }
+      const prepared = await prepareSubjectLiteral({
+        queried: q,
+        build,
+        workBytes: Buffer.byteLength(encoded),
+        publication,
+        literal,
+        frontier,
+        expires,
+        context,
+        meter: m,
+        source: config.source,
+        meaning,
+        step,
+        async evidence(ids) {
+          const result = await nativeBatch(
+            q,
+            plan,
+            ids.length,
+            undefined,
+            use,
+            m,
+            context,
+            false,
+            false,
+            undefined,
+            false,
+            ids,
+            true,
+          );
+          if (!result.total || result.raw.some((hit) => 'key' in hit)) throw new ConsumerFailure('observation_lost');
+          return { hits: result.raw as SearchResult['hits'], total: result.total };
+        },
+      });
+      if (!prepared) {
+        // Only an attested unsupported opening or a missing receiver before dispatch can fall back.
+        await relinquishLiteral(work, encoded, m, context);
+        return;
+      }
+      const { rawCount, outputCount, after } = frontier;
+      const { entries, rawExhausted, examined, receipt } = prepared;
+      const result = await custody.appendPreparationSegment(
+        {
+          ...key,
+          consumer,
+          entries,
+          rawExhausted,
+          after: prepared.after,
+          expected: { rawCount, outputCount, after },
+          literal: { queried: q, use, examined, plan: prepared.plan, receipt, work: encoded },
+          ...(rawExhausted && { retain: { covered, expiresAt: Date.now() + materializationPitLifetimeMs } }),
+        },
+        context,
+      );
+      released = result.status === 'appended' || result.status === 'replayed';
+      m.take(result);
+      if (!released) throw new ConsumerFailure('observation_lost');
+      m.enrollmentAdvanced = result.status === 'appended';
+    } finally {
+      if (!released) await releaseUse(use, context, m);
+    }
+  }
+
   async function advanceCapture(
     work: ConsumerWork,
     encoded: string,
@@ -3340,13 +3527,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
       sealStockRank?: () => Promise<readonly StockBookRankMember[]>;
     },
-  ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty }> {
+  ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty; retiredLiteral?: true }> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
     const consumer = work.bootstrap.consumer;
     const job: PublicFilterConsumerJob = {
       consumer,
       job: `${work.registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
     };
+    if (work.scoredLiteral) {
+      if (
+        publication ||
+        config.discoveryTarget ||
+        work.bootstrap.snapshot !== 'prepared' ||
+        !work.bootstrap.coveragePublication ||
+        work.independentPit ||
+        work.prepared ||
+        work.facetPopulation
+      )
+        return m.unavailable('observation_lost');
+      // The host worker owns the full preparation allowance. A waiting visitor only wakes the same job.
+      if (page) return { status: 'preparing', repair: job, cost: m.cost };
+      if (!work.queried && work.materializing) reservePageWork({ m }, { points: 1, keys: 2, writes: 0 });
+    }
     const readMaterializing = async (q: PublicFilterQueriedObservation) =>
       (
         await m.sql<{ state: string; queried: string; registration: string; expires_at: string }>(
@@ -3359,6 +3561,29 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !publication && !config.discoveryTarget && !work.adopted && !work.queried && work.materializing
         ? await readMaterializing(work.materializing)
         : undefined;
+    // Stop the exact expired reader even if its old publication is no longer current. On the
+    // following turn the closed-preparation fence excludes a competing committed EOF.
+    if (work.scoredLiteral && !work.queried) {
+      const pit = work.materializing;
+      if (
+        !pit ||
+        pit.snapshot.kind !== 'pit' ||
+        !resumedPit ||
+        resumedPit.registration !== work.registration.id ||
+        !isDeepStrictEqual(pit.consumer, consumer) ||
+        !isDeepStrictEqual(decodeNative(resumedPit.queried), pit) ||
+        !Number.isSafeInteger(Number(resumedPit.expires_at))
+      )
+        return m.unavailable('observation_lost');
+      if (
+        resumedPit.state === 'closing' ||
+        (resumedPit.state === 'open' && Number(resumedPit.expires_at) <= Date.now())
+      ) {
+        await closeExact(pit, context, false, undefined, m);
+        return { status: 'preparing', repair: job, cost: m.cost };
+      }
+      if (resumedPit.state !== 'open' && resumedPit.state !== 'closed') return m.unavailable('observation_lost');
+    }
     const ordinaryExpired =
       !work.bootstrap.coveragePublication && resumedPit && Number(resumedPit.expires_at) <= Date.now();
     if (
@@ -3398,7 +3623,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (retired.status === 'aborted') {
         owned.delete(work.materializing.snapshot.observation);
         if (ordinaryExpired) return m.unavailable('observation_lost');
-        return { status: 'preparing', repair: job, cost: m.cost };
+        return {
+          status: 'preparing',
+          repair: job,
+          cost: m.cost,
+          ...(work.scoredLiteral && { retiredLiteral: true as const }),
+        };
+      }
+      if (work.scoredLiteral && retired.status === 'pending') {
+        // Each abort erases at most sixteen witnesses. A committed EOF needs adoption instead.
+        const found = m.take(
+          await custody.readPreparationFrontier(
+            { registration: work.registration, build: work.bootstrap.id, generation: 1n },
+            context,
+          ),
+        );
+        if (found.status !== 'found') return m.unavailable('observation_lost');
+        if (!found.frontier.rawExhausted) return { status: 'preparing', repair: job, cost: m.cost };
       }
       if (ordinaryExpired)
         return retired.status === 'pending'
@@ -3442,6 +3683,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (recovery.status !== 'begun' && recovery.status !== 'adopted') return m.unavailable('source_pending');
     if (!isDeepStrictEqual(retainedBootstrap(recovery.bootstrap), work.bootstrap))
       return m.unavailable('observation_lost');
+    if (work.scoredLiteral) {
+      if (!subjectLiteralOperand(recovery.bootstrap.definition.capture)) return m.unavailable('observation_lost');
+      if (recovery.status === 'adopted') {
+        const { snapshot, consumer } = recovery.queried;
+        if (
+          snapshot.kind !== 'prepared' ||
+          snapshot.build !== work.bootstrap.id ||
+          snapshot.generation !== 1n ||
+          !isDeepStrictEqual(consumer, work.bootstrap.consumer)
+        )
+          return m.unavailable('observation_lost');
+      } else if (work.queried || !work.materializing) return m.unavailable('observation_lost');
+    }
     // Reconciliation may advance only the retained enrollment. The real physical
     // observation, adoption and repair still belong to the activation turn.
     if (m.enrollmentOnly) return { status: 'preparing', repair: job, cost: m.cost };
@@ -3459,6 +3713,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.queried = recovery.queried;
       work.adopted = true;
       encoded = await save(work, encoded, true, m);
+      if (work.scoredLiteral) return { status: 'preparing', repair: job, cost: m.cost };
     }
     const input = recovery.bootstrap.definition.capture;
     const facet = 'facetPopulation' in input ? input.facetPopulation : undefined;
@@ -3607,8 +3862,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         m.take({ cost: remaining });
       } else m.take(retained);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
-      if (work.bootstrap.snapshot === 'prepared') work.materializing = retained.queried;
-      else work.queried = retained.queried;
+      if (work.bootstrap.snapshot === 'prepared') {
+        work.materializing = retained.queried;
+        if (!publication && canPrepareLiteral(work, input)) work.scoredLiteral = true;
+      } else work.queried = retained.queried;
       openedRankedBookPit = rankRequired;
       own(retained.queried, context, m);
       try {
@@ -3636,6 +3893,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
     }
     if (work.materializing && !work.queried) {
+      if (work.scoredLiteral) {
+        owned.delete(work.materializing.snapshot.observation);
+        if (resumedPit?.state === 'open')
+          await advanceLiteral(work, encoded, input, Number(resumedPit.expires_at), m, context);
+        return { status: 'preparing', repair: job, cost: m.cost };
+      }
       // Each funded capture can retain one small segment of the same attached
       // cut. The serving page starts only after the complete build is available.
       const direct = page && inlinePublishedPreparation && work.bootstrap.coveragePublication;
@@ -4210,32 +4473,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !config.discoveryTarget &&
       (q.snapshot.kind === 'prepared' || !work.bootstrap.coveragePublication)
     ) {
-      // Keep the original locator until its receiver acknowledgements permit serving.
-      const moved = await pageSql(
-        { m },
-        { points: 4, keys: 8, writes: 2 },
-        `WITH owner AS MATERIALIZED (
-           SELECT partition_no,id FROM search.public_filter_registration WHERE (partition_no,id)=($1,$2)
-             AND consumer_bootstrap=$3 AND consumer_work=$4 AND state='active' FOR UPDATE
-         ), moved AS (
-           UPDATE search.public_filter_observation o SET consumer_work=$4,consumer_bootstrap=$3
-           FROM owner r WHERE (o.partition_no,o.registration,o.observation)=(r.partition_no,r.id,$5)
-             AND (CASE WHEN $6::boolean THEN o.prepared_build=$3
-                       ELSE o.prepared_build IS NULL AND o.prepared_rows IS NULL END)
-             AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
-         )
-         UPDATE search.public_filter_registration r SET consumer_work=NULL FROM moved
-         WHERE (r.partition_no,r.id)=(moved.partition_no,moved.id) RETURNING r.id`,
-        () => [
-          work.registration.partition,
-          work.registration.id,
-          work.bootstrap.id,
-          encoded,
-          q.snapshot.observation,
-          q.snapshot.kind === 'prepared',
-        ],
-      );
-      if (moved.rowCount !== 1) return m.unavailable('source_pending');
+      if (!(await transferUnpublished(work, encoded, q, m))) return m.unavailable('source_pending');
       // The registration now owns the still-unpublished observation across
       // requests. Closing a request-local Suggest factory must not retire the
       // next repair's PIT. Only resumeUnpublishedPreparation can hand it back.
@@ -4294,6 +4532,37 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return { status: 'preparing', repair: job, cost: m.cost };
       throw error;
     }
+  }
+
+  async function transferUnpublished(work: ConsumerWork, encoded: string, q: PublicFilterQueriedObservation, m: Meter) {
+    // Keep the original locator until its receiver acknowledgements permit serving.
+    // The sealed descriptor is a result. Only the registration advances the literal frontier.
+    if (work.scoredLiteral) m.cost.resultWrites++;
+    const moved = await pageSql(
+      { m },
+      { points: 4, keys: 8, writes: work.scoredLiteral ? 1 : 2 },
+      `WITH owner AS MATERIALIZED (
+         SELECT partition_no,id FROM search.public_filter_registration WHERE (partition_no,id)=($1,$2)
+           AND consumer_bootstrap=$3 AND consumer_work=$4 AND state='active' FOR UPDATE
+       ), moved AS (
+         UPDATE search.public_filter_observation o SET consumer_work=$4,consumer_bootstrap=$3
+         FROM owner r WHERE (o.partition_no,o.registration,o.observation)=(r.partition_no,r.id,$5)
+           AND (CASE WHEN $6::boolean THEN o.prepared_build=$3
+                     ELSE o.prepared_build IS NULL AND o.prepared_rows IS NULL END)
+           AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
+       )
+       UPDATE search.public_filter_registration r SET consumer_work=NULL FROM moved
+       WHERE (r.partition_no,r.id)=(moved.partition_no,moved.id) RETURNING r.id`,
+      () => [
+        work.registration.partition,
+        work.registration.id,
+        work.bootstrap.id,
+        encoded,
+        q.snapshot.observation,
+        q.snapshot.kind === 'prepared',
+      ],
+    );
+    return moved.rowCount === 1;
   }
 
   async function resumeUnpublishedPreparation(
@@ -4360,7 +4629,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       q.snapshot.observation !== saved.observation ||
       (q.snapshot.kind === 'prepared' && q.snapshot.build !== saved.bootstrap) ||
       work.bootstrap.id !== saved.bootstrap ||
-      (work.bootstrap.coveragePublication && !work.facetPopulation) ||
+      (work.bootstrap.coveragePublication && !work.facetPopulation && !work.scoredLiteral) ||
+      (work.scoredLiteral &&
+        (!work.bootstrap.coveragePublication ||
+          work.materializing !== null ||
+          q.snapshot.kind !== 'prepared' ||
+          q.snapshot.generation !== 1n ||
+          work.execution !== null)) ||
       !work.adopted ||
       !isDeepStrictEqual(work.registration, registration)
     )
@@ -4374,7 +4649,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ? q.snapshot.observation
           : `${registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
     };
-    if (q.snapshot.kind !== snapshot) return { status: 'preparing', repair: repaired, cost: m.cost };
+    // A sealed result has no population job to run on behalf of a waiting visitor.
+    const waiting = () =>
+      work.scoredLiteral
+        ? m.unavailable('source_pending')
+        : { status: 'preparing' as const, repair: repaired, cost: m.cost };
+    if (q.snapshot.kind !== snapshot) return waiting();
     const retire = async () => {
       const retired = await closeExact(q, context, false, undefined, m);
       if (!retired) {
@@ -4400,8 +4680,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return m.unavailable('source_pending');
     try {
       await physical(q, m, context);
-      const joined = await join(q, undefined, m, context);
+      // Native recovery has already joined the exact observation to its live publication.
+      // The sealed worker checked completion before transfer and First rechecks it under use.
+      const joined = work.scoredLiteral ? recovered.bootstrap : await join(q, undefined, m, context);
       if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
+      if (work.scoredLiteral && !subjectLiteralOperand(joined.definition.capture))
+        return m.unavailable('observation_lost');
       if (work.facetPopulation !== undefined) {
         const capture = joined.definition.capture;
         if (!('facetPopulation' in capture) || capture.facetPopulation !== work.facetPopulation)
@@ -4425,12 +4709,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         current.coverage !== 'all_native_homes' ||
         !current.routingComplete ||
         !observationIsDisclosableFromUnknown(current) ||
-        (await finishPreparationBuild(work, q, m, context)) !== 'complete'
+        (!work.scoredLiteral && (await finishPreparationBuild(work, q, m, context)) !== 'complete')
       )
-        return { status: 'preparing', repair: repaired, cost: m.cost };
+        return waiting();
     } catch (error) {
       if (error instanceof ConsumerFailure && ['source_pending', 'routing_incomplete'].includes(error.reason))
-        return { status: 'preparing', repair: repaired, cost: m.cost };
+        return waiting();
       throw error;
     }
     // Retain the population descriptor until retirement. It owns every
@@ -5063,6 +5347,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (
         begun.status === 'preparing' ||
         m.enrollmentOnly ||
+        // Registration spent this turn's frontier. Reopen the original cut before acquiring its PIT.
+        (!publication && canPrepareLiteral(work, canonical)) ||
         (page && config.discoveryTarget && !work.bootstrap.coveragePublication)
       ) {
         m.enrollmentAdvanced = begun.status === 'preparing' && begun.enrollmentAdvanced;
@@ -6268,8 +6554,50 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const run = async (loaded: Awaited<ReturnType<typeof load>>) => {
       const { work } = loaded;
       let encoded = loaded.encoded;
+      // The bootstrap lookup probes the observation, registration and pending claim, including misses.
+      if (work.scoredLiteral) reservePageWork({ m }, { points: 3, keys: 6, writes: 0 });
+      if (work.scoredLiteral && work.adopted && job.job.startsWith(`${work.registration.partition}:bootstrap:`)) {
+        const q = work.queried;
+        if (
+          publication ||
+          config.discoveryTarget ||
+          !work.bootstrap.coveragePublication ||
+          q?.snapshot.kind !== 'prepared' ||
+          q.snapshot.build !== work.bootstrap.id ||
+          q.snapshot.generation !== 1n ||
+          !isDeepStrictEqual(q.consumer, work.bootstrap.consumer)
+        )
+          return m.unavailable('observation_lost');
+        // A delivery can be replayed after a successful transfer. Never open a repair execution
+        // on a visitor's observation just because the scheduler missed the settlement response.
+        if (!loaded.registration) return { status: 'settled' as const, job, cost: m.cost };
+        const progress = () => ({ status: 'progress' as const, preparedAdvanced: true as const, job, cost: m.cost });
+        if (work.materializing) {
+          if (work.materializing.snapshot.kind !== 'pit' || !isDeepStrictEqual(work.materializing.consumer, q.consumer))
+            return m.unavailable('observation_lost');
+          await closeExact(work.materializing, context, false, undefined, m);
+          work.materializing = null;
+          await save(work, encoded, true, m);
+          return progress();
+        }
+        const joined = await join(q, undefined, m, context);
+        if (
+          !isDeepStrictEqual(joined.covered, work.bootstrap.covered) ||
+          !subjectLiteralOperand(joined.definition.capture)
+        )
+          return m.unavailable('observation_lost');
+        await physical(q, m, context);
+        const observed = await observe(q, null, undefined, m, context);
+        if (!observationIsDisclosableFromUnknown(observed)) return m.unavailable('source_pending');
+        if ((await finishPreparationBuild(work, q, m, context)) !== 'complete' || m.cost.frontierWrites)
+          return progress();
+        // The registration keeps the exact bootstrap pointer until one matching First claims it.
+        if (!(await transferUnpublished(work, encoded, q, m))) return m.unavailable('source_pending');
+        return { status: 'settled' as const, job, cost: m.cost };
+      }
       if (loaded.registration) {
         const result = await advanceCapture(work, encoded, m, context);
+        if (result.retiredLiteral) return { status: 'settled' as const, job, cost: m.cost };
         if (
           config.discoveryPreparation === 'repair' &&
           (result.status === 'preparing' || result.status === 'captured')

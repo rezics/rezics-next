@@ -25,6 +25,7 @@ import type {
 import type { OpenSearch } from './opensearch.ts';
 import type { SearchPlan, SearchResult, SubjectHit } from './query.ts';
 import type { CreditSearchSource } from './credit-search.ts';
+import type { SubjectLiteralStep } from './subject-literal-step.ts';
 
 /** Native mixed preparation advances one bounded page before saving its durable frontier. */
 export const PUBLIC_FILTER_PREPARATION_BATCH_SIZE = 100;
@@ -248,6 +249,7 @@ export type PublicFilterConsumerOperationsFactory = (
     discoveryPreparation?: 'enrollment' | 'repair';
     discoveryBookView?: true;
     scheduleBookClose?: (close: () => Promise<void>) => boolean;
+    subjectLiteralStep?: SubjectLiteralStep;
     search: OpenSearch;
     clock: KernelClock;
     context: PublicFilterConsumerContext;

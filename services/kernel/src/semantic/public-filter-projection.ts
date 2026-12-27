@@ -860,7 +860,7 @@ async function readAnonymousBookIdentityPoints(
   keys: readonly { id: string; route: number }[],
   digest: string,
   deadline: number,
-  readBook: BookIdentityReader,
+  readBook?: BookIdentityReader,
 ) {
   const decisions = await prepareReadDecisions(config.access, {
     actor: { kind: 'anonymous' },
@@ -870,40 +870,46 @@ async function readAnonymousBookIdentityPoints(
   const access = anonymousSubjectRead(decisions);
   if (!access) return null;
   const ids = keys.map(({ id }) => id);
-  return inSnapshot(
+  const load = (client: PoolClient) =>
+    access.read(
+      client,
+      async (bounded, databaseDeadline) => {
+        const points = (await nativeSourceQuery(bounded, readIdentityPointsQuery, {
+          ids,
+          routes: keys.map(({ route }) => route),
+          book_terms: true,
+          book_access_deadline: databaseDeadline,
+          verified_book_release: digest,
+        })) as IdentityPoint[];
+        const anchor = points[0];
+        if (!anchor?.book_access_at || anchor.book_access_live === null) return { row: points };
+        return {
+          row: points,
+          observation: { ids: points.map(({ id }) => id), at: anchor.book_access_at, live: anchor.book_access_live },
+        };
+      },
+      async (points, decide) => {
+        const result = new Map<string, ObservedIdentityPoint>();
+        const currentIds = points.map(({ id }) => id);
+        const visible = new Set(points.filter(({ visibility }) => visibility === 'visible').map(({ id }) => id));
+        const allowed = decide?.(currentIds, visible);
+        if (!allowed) return result;
+        for (const row of points)
+          result.set(row.id, { row, allowed: visible.has(row.id) && allowed.get(row.id) === true });
+        if (readBook && result.size === keys.length) await readBook(client, [...result.values()]);
+        return result;
+      },
+    );
+  if (readBook) return inSnapshot(config.pool, deadline, load, true);
+  // With no dependent read, the points and Access observation already share a single statement.
+  return withBoundedReadConnection(
     config.pool,
     deadline,
-    (client) =>
-      access.read(
-        client,
-        async (bounded, databaseDeadline) => {
-          const points = (await nativeSourceQuery(bounded, readIdentityPointsQuery, {
-            ids,
-            routes: keys.map(({ route }) => route),
-            book_terms: true,
-            book_access_deadline: databaseDeadline,
-            verified_book_release: digest,
-          })) as IdentityPoint[];
-          const anchor = points[0];
-          if (!anchor?.book_access_at || anchor.book_access_live === null) return { row: points };
-          return {
-            row: points,
-            observation: { ids: points.map(({ id }) => id), at: anchor.book_access_at, live: anchor.book_access_live },
-          };
-        },
-        async (points, decide) => {
-          const result = new Map<string, ObservedIdentityPoint>();
-          const currentIds = points.map(({ id }) => id);
-          const visible = new Set(points.filter(({ visibility }) => visibility === 'visible').map(({ id }) => id));
-          const allowed = decide?.(currentIds, visible);
-          if (!allowed) return result;
-          for (const row of points)
-            result.set(row.id, { row, allowed: visible.has(row.id) && allowed.get(row.id) === true });
-          if (result.size === keys.length) await readBook(client, [...result.values()]);
-          return result;
-        },
-      ),
-    true,
+    (client) => {
+      if (client.getTransactionStatus() !== 'I') throw new AccessUnavailableError('overloaded');
+      return load(client);
+    },
+    boundedProjectionReadOptions(deadline),
   );
 }
 
@@ -1010,11 +1016,13 @@ async function readIdentityWindows(
     firstFloors,
     retain,
     readBook,
+    directBooks,
   }: {
     time?: AuthoritativeTime;
     firstFloors?: readonly IdentityFloor[];
     retain?: (client: PoolClient, observation: IdentityRead) => Promise<boolean>;
     readBook?: BookIdentityReader;
+    directBooks?: true;
   } = {},
 ) {
   if (!time && !hasVerifiedReleaseDigest(meaning.release, meaning.digest)) {
@@ -1080,8 +1088,25 @@ async function readIdentityWindows(
       const lastBatch = offset + keys.length === ids.length;
       // Only the complete direct root of one window can supply its initial terms.
       const direct = depth === 0 && windows.length === 1 && offset === 0 && lastBatch ? readBook : undefined;
-      if (direct && !time && !firstFloors && !retain) {
+      if (directBooks || (direct && !time && !firstFloors && !retain)) {
         const native = await readAnonymousBookIdentityPoints(config, keys, meaning.digest, deadline, direct);
+        if (
+          directBooks &&
+          (!native ||
+            native.size !== keys.length ||
+            keys.some(({ id, route }) => {
+              const point = native.get(id);
+              return (
+                !point?.allowed ||
+                point.row.route !== route ||
+                point.row.type !== 'schema:Book' ||
+                point.row.erased !== false ||
+                point.row.redirect !== null ||
+                point.row.book_definition_digest !== meaning.digest
+              );
+            }))
+        )
+          return false;
         if (native) {
           observe(native);
           continue;
@@ -1167,6 +1192,17 @@ export async function readPublicFilterSubjectIdentityWindows(
   });
   if (identitySourceSupportRoot() || identitySourceSupportJob())
     return members.map(({ window }) => unready('identity_pending', window.cost));
+  const directBooks = requests.some((request) => request.directBooks);
+  if (
+    directBooks &&
+    (requests.length !== 1 ||
+      !requests[0]!.requireVisibleOriginals ||
+      requests[0]!.bookTerms ||
+      requests[0]!.bookKeyword ||
+      !config.access.prepareReadDecisions ||
+      !hasVerifiedReleaseDigest(meaning.release, meaning.digest))
+  )
+    return members.map(({ window }) => unready('identity_pending', window.cost));
   let bookTerms: ReadonlyMap<number, SubjectSnapshot> | null | undefined;
   const bookRequest = requests.length === 1 && requests[0]!.bookTerms ? requests[0] : undefined;
   const readBook: BookIdentityReader | undefined = bookRequest
@@ -1218,7 +1254,7 @@ export async function readPublicFilterSubjectIdentityWindows(
         members.map(({ window }) => window),
         meaning,
         deadline,
-        readBook ? { readBook } : undefined,
+        directBooks ? { directBooks: true } : readBook ? { readBook } : undefined,
       );
       if (!ready) return members.map(({ window }) => unready('metadata_missing', window.cost));
     } else {
