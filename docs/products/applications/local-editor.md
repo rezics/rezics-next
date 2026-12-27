@@ -46,29 +46,36 @@ excerpt boundary can look different. Source, undo and saving still cover the who
 ## Move a section
 
 In **Outline**, use the double arrow beside a heading. With a heading
-focused, **Alt+Up** or **Alt+Down** previews that direction. Enter on
-the heading still jumps. In a narrow window the same arrows appear beside
-the line numbers.
+focused, **Alt+Up** or **Alt+Down** previews one step in that direction.
+Enter on the heading still jumps. The heading, its body and all its
+subheadings travel together. Headings in lists and quotes are jump targets
+only. A move keeps the same parent and heading level.
 
-1. Check the parent, original lines and opening words. **Move up** and
-   **Move down** preview the new order, including neighbours hidden by
-   your search. A move swaps adjacent sections at the same level under
-   the same parent. The heading, its body and every subheading travel
-   together. Headings in quotes and lists are jump targets only.
-2. Choose **Apply to Draft** to return to Source. A selection within the
-   section moves with it. Otherwise the cursor goes to its heading. Use
-   **Esc** to cancel before applying, or **Undo** to reverse the whole
-   exchange. **Redo** restores it. **Save** checks the file separately.
+1. For a nearby change, preview **Move up** or **Move down**. To move
+   farther, open **Choose destination**. Search by heading or opening
+   words. This list includes eligible headings hidden by the Outline filter.
+   Use original line numbers to distinguish repeated names.
+2. Press **Down** to enter the list. Use the arrow keys, **Page Down**,
+   **Page Up**, **Home** or **End**, then **Enter** to preview. **Back**
+   leaves the previous proposal in place.
+3. For an earlier destination the preview starts **Before** it. For a later
+   destination it starts **After** it. Switch sides or **Change destination**
+   until the opening words on either side are right. An unchanged position
+   leaves **Apply to Draft** unavailable.
+4. **Esc** cancels the move. **Apply to Draft** returns to Source. A selection
+   inside the section moves with it. Otherwise the cursor goes to its heading.
+   One **Undo** restores the whole previous order. **Redo** restores the move.
+   **Save** checks for external file changes separately.
 
-If the proposed order would change which lines are headings, check for
-a missing blank line before an underlined heading or an unclosed code
-fence. Correct the source and reopen the move. If the draft changes while
-you review, choose the section again.
+If a move would change which lines are headings, try the other side of the
+destination or check Source for a missing blank line before an underlined
+heading or an unclosed fence. If the draft changes during review, cancel
+and choose the section again.
 
-The file keeps its original line breaks. When the last section has no
-final newline, the breaks between the two sections remain between them.
+The file keeps its original line breaks. If the last section has no final
+newline, the breaks between the exchanged ranges stay at the join.
 See [two crossings with the same title](../../research/product-visits/chaptermove.md)
-for a move that would cross into another volume.
+and [a destination on the second page](../../research/product-visits/outlinejump.md).
 
 ## Find words across chapters
 
@@ -383,6 +390,14 @@ The 501st line is still part of the proof even if Live Preview ends at line 500.
 Review splits long text near 32,768 UTF-16 units without splitting a surrogate
 pair or CRLF. Saving joins the full selection and reads back the file, up to
 the same 16 MiB limit as Open.
+
+For a [section move](../../../apps/local-editor/src/scene-move.ts), the
+destination worker keeps one index of the eligible headings. A new query
+checks each title and the first opening line within 128 UTF-16 units of
+the body. Paging returns up to 40 summaries from the filtered order.
+Each proposal parses the original and proposed drafts in a worker and
+checks the expected positions and subheadings throughout the file.
+Applying checks the full source again. The same 16 MiB limit applies.
 
 [Compare](../../../apps/local-editor/src/manuscript-changes.ts) can separate
 adjacent edits that a direct comparison would group. The desktop worker indexes

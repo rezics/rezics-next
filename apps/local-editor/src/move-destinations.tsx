@@ -4,7 +4,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useManuscriptList } from './manuscript-list.ts';
 import { PassageNavigation } from './passage-navigation.tsx';
-import { destinationPageSize as pageSize, type DestinationPage } from './scene-move.ts';
+import type { DestinationPage, DestinationQuery } from './scene-move.ts';
+
+const pageSize = 40;
 
 export type DestinationPosition = { query: string; active: number };
 
@@ -47,7 +49,7 @@ export function MoveDestinations({
   }, [source, line, failed]);
 
   useEffect(() => {
-    if (!failed) worker.current?.postMessage({ query, start });
+    if (!failed) worker.current?.postMessage({ query, start, size: pageSize } satisfies DestinationQuery);
   }, [query, start, failed]);
 
   function pick(index: number) {
