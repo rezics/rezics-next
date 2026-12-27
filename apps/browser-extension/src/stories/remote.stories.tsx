@@ -207,7 +207,11 @@ export const InterruptedDownload: Story = {
     await click('Connect');
     await click('Simulate interrupted download');
     await click('Review connection');
-    await click('Reconnect');
+    const reconnect = await canvas.findByRole('button', { name: 'Reconnect' });
+    await expect(reconnect).toHaveAccessibleDescription(
+      /same server and port with the same username.*reloading this tab clears the reminder/,
+    );
+    await userEvent.click(reconnect);
     await click('Open download folder');
     await expect(await canvas.findByText(/Source · File details changed/)).toBeVisible();
   },
