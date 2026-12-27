@@ -25,7 +25,7 @@ import {
   type EpisodeSender,
 } from './commands';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
-import { episodeNames, markedPage } from './episode-return';
+import { type EpisodeName, episodeNames, markedPage } from './episode-return';
 import { EpisodeChecklistRecovery } from './states';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -126,7 +126,7 @@ export function EpisodeChecklistVisit({
   const activityRef = useRef<VisitActivity | null>(null);
   const visitRef = useRef(visit);
   visitRef.current = visit;
-  const admittedFacts = useRef(new Map<string, string>());
+  const admittedFacts = useRef(new Map<string, EpisodeName>());
   const bindingRef = useRef(binding);
   bindingRef.current = binding;
 
@@ -595,7 +595,7 @@ export function EpisodeChecklistVisit({
           }
           onToggle={(id, completed) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
-            const name = episodeNames(visit.rows).get(id)?.text;
+            const name = episodeNames(visit.rows).get(id);
             updateVisit((currentVisit) => {
               const next = toggleRow(currentVisit, id, completed);
               if (next === currentVisit) return next;
