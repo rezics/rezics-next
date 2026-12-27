@@ -800,7 +800,13 @@ test('MAL confirmation requires privacy and timestamp checks on keyboard-sized c
   });
   await click(m.library_mal_save_review());
   await click(m.library_mal_continue_confirm());
-  expect(host.querySelector('[data-import-source-record="anime/9"]')).not.toBeNull();
+  const source = host.querySelector('[data-import-source-record="anime/9"]')!;
+  expect(source.closest('details')).toBeNull();
+  expect([...source.querySelectorAll('dd')].map((field) => field.textContent)).toEqual([
+    m.library_rich_source_private(),
+    m.library_rich_source_not_supplied(),
+    '2024-03-04',
+  ]);
   expect(button(m.library_mal_confirm())?.hasAttribute('disabled')).toBe(true);
   await clickLabel(m.library_import_source_privacy_confirm());
   expect(button(m.library_mal_confirm())?.hasAttribute('disabled')).toBe(true);
