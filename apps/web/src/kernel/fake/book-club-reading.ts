@@ -67,6 +67,7 @@ export type ClubScenario =
   | 'withdrawn'
   | 'denied'
   | 'offline'
+  | 'opening-failure'
   | 'hidden'
   | 'empty'
   | 'reader'
@@ -334,7 +335,11 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
   if (target.realm && !club?.context) return missing;
   const changed = club === east && visit.changed;
   if (obscured(club, request)) return missing;
-  if (changed && visit.scenario === 'offline' && !visit.interrupted) {
+  if (
+    !visit.interrupted &&
+    ((changed && visit.scenario === 'offline') ||
+      (club === east && visit.scenario === 'opening-failure' && (target.view ?? 'overview') === 'overview'))
+  ) {
     visit.interrupted = true;
     return { status: 503, code: 'dependency_unavailable' };
   }
