@@ -1,21 +1,15 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '../patterns/choice-controls.tsx';
-import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../shadcn/tabs.tsx';
-import { Badge } from '../shadcn/badge.tsx';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../shadcn/select.tsx';
 import { Menu } from './menu.tsx';
-import { LayoutSelect } from './layout-select.tsx';
+import { LayoutGridIcon, ListChecksIcon, ListIcon, ListFilterIcon, TableIcon, XIcon } from 'lucide-react';
+import { ListToolbar, ToolbarButton } from './toolbar.tsx';
+import { SortMenu } from './sort-selector.tsx';
 
 type Option = { value: string; label: string };
 type Layout = 'grid' | 'list' | 'table';
 type Density = 'small' | 'medium' | 'large';
-const sortTriggerClassName =
-  'ui-control w-full py-1 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none';
-const sortOptionClassName =
-  '[&>span:first-child]:wrap-anywhere [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal';
 
 /** A navigable status strip; shadcn has no link-based shelf navigation. */
 export function ShelfTabs({
@@ -110,7 +104,7 @@ type Labels = {
   grid: string;
   list: string;
   table: string;
-  display: string;
+  controls: string;
   density: string;
   small: string;
   medium: string;
@@ -121,7 +115,7 @@ type Labels = {
 };
 type Props = {
   labels: Labels;
-  sorts: Option[];
+  sorts: (Option & { defaultDirection: 'asc' | 'desc' })[];
   sort: string;
   direction: 'asc' | 'desc';
   onSortChange: (sort: string, direction: 'asc' | 'desc') => void;
@@ -137,245 +131,145 @@ type Props = {
   onSelect: () => void;
   count: number;
 };
-/** Shelf controls combine shadcn primitives; the registry has no shelf toolbar. */
-export function ShelfToolbar(p: Props) {
-  const { labels: l } = p;
-  const sortId = useId();
-  const directionId = useId();
-  const layoutOptions = (['grid', 'list', 'table'] as const).map((value) => ({ value, label: l[value] }));
-  const sortOptions = p.sorts;
-  const directionOptions = [
-    { value: 'asc', label: l.ascending },
-    { value: 'desc', label: l.descending },
-  ];
-  const sort = (
-    <div className="grid min-w-0 gap-3">
-      <Field className="min-w-0 gap-1">
-        <FieldLabel
-          id={`${sortId}-label`}
-          htmlFor={sortId}
-          className="min-w-0 max-w-full whitespace-normal break-words text-sm"
-        >
-          {l.sort}
-        </FieldLabel>
-        <Select<string, false>
-          items={sortOptions}
-          value={p.sort}
-          onValueChange={(value) => {
-            if (value !== null) p.onSortChange(value, p.direction);
-          }}
-        >
-          <SelectTrigger
-            id={sortId}
-            aria-labelledby={`${sortId}-label`}
-            size="default"
-            className={sortTriggerClassName}
-          >
-            <SelectValue className="min-w-0 wrap-anywhere" />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {sortOptions.map(({ value, label }) => (
-                <SelectItem key={value} value={value} className={sortOptionClassName}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field className="min-w-0 gap-1">
-        <FieldLabel
-          id={`${directionId}-label`}
-          htmlFor={directionId}
-          className="min-w-0 max-w-full whitespace-normal break-words text-sm"
-        >
-          {l.direction}
-        </FieldLabel>
-        <Select<string, false>
-          items={directionOptions}
-          value={p.direction}
-          onValueChange={(value) => {
-            if (value === 'asc' || value === 'desc') p.onSortChange(p.sort, value);
-          }}
-        >
-          <SelectTrigger
-            id={directionId}
-            aria-labelledby={`${directionId}-label`}
-            size="default"
-            className={sortTriggerClassName}
-          >
-            <SelectValue className="min-w-0 wrap-anywhere" />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {directionOptions.map(({ value, label }) => (
-                <SelectItem key={value} value={value} className={sortOptionClassName}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-    </div>
-  );
-  const filter = (
-    <div className="grid min-w-0 gap-3">
-      {p.filters}
-      <div className="flex min-w-0 flex-wrap gap-2">
-        {p.active.map((f) => (
-          <Button
-            key={f.key}
-            variant="secondary"
-            size="sm"
-            aria-label={`${l.removeFilter}: ${f.label}`}
-            className="ui-control-sm text-left"
-            onClick={() => p.onRemoveFilter(f.key)}
-          >
-            {f.label} ×
-          </Button>
-        ))}
-      </div>
-      {p.active.length > 0 && (
-        <Button variant="outline" className="ui-control text-left" onClick={p.onClearFilters}>
-          {l.clearFilters}
-        </Button>
-      )}
-    </div>
-  );
-  const display = (
-    <div className="grid min-w-0 gap-3">
-      <LayoutSelect
-        label={l.layout}
-        className="sm:hidden"
-        value={p.layout}
-        options={layoutOptions}
-        onValueChange={p.onLayoutChange}
-      />
-      <span className="min-w-0 max-w-full whitespace-normal break-words text-sm">{l.density}</span>
+
+function ShelfSetting<T extends Layout | Density>({
+  label,
+  options,
+  value,
+  onValueChange,
+  labels,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  onValueChange: (value: T) => void;
+  labels: Labels;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <span className="text-sm font-medium wrap-anywhere">{label}</span>
       <ToggleGroup
-        aria-label={l.density}
-        value={[p.density]}
-        onValueChange={(v) => {
-          if (v[0]) p.onDensityChange(v[0] as Density);
+        aria-label={label}
+        value={[value]}
+        onValueChange={([next]) => {
+          const selected = options.find((option) => option === next);
+          if (selected) onValueChange(selected);
         }}
         variant="outline"
         spacing={0}
         className={choiceGroupClass}
       >
-        {(['small', 'medium', 'large'] as const).map((v) => (
-          <ToggleGroupItem key={v} value={v} className={choiceItemClass}>
-            {l[v]}
+        {options.map((option) => (
+          <ToggleGroupItem key={option} value={option} className={choiceItemClass}>
+            {labels[option]}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {p.layout === 'table' && p.columns}
     </div>
   );
-  const badge = p.active.length > 0 && <Badge variant="secondary">{p.active.length}</Badge>;
+}
+
+/** Apply an order immediately. Keep presentation choices and removable filters independent. */
+export function ShelfToolbar(p: Props) {
+  const { labels: l } = p;
+  const ViewIcon = { grid: LayoutGridIcon, list: ListIcon, table: TableIcon }[p.layout];
+  const active = p.active.length > 0;
   return (
-    <div className="space-y-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Menu
-          title={l.view}
-          entries={[]}
-          trigger={
-            <Button variant="outline" className="ui-control text-left sm:hidden">
-              {l.view} {badge}
-            </Button>
-          }
-          content={
-            <Tabs defaultValue="sort" className="min-w-0 p-4">
-              <TabsList className="w-full flex-wrap items-stretch group-data-horizontal/tabs:h-auto">
-                <TabsTrigger
-                  value="sort"
-                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
-                >
-                  {l.sort}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="filter"
-                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
-                >
-                  {l.filter} {badge}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="display"
-                  className="ui-touch-target h-auto min-w-0 flex-auto whitespace-normal wrap-anywhere"
-                >
-                  {l.display}
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="sort" className="min-w-0">
-                {sort}
-              </TabsContent>
-              <TabsContent value="filter" className="min-w-0">
-                {filter}
-              </TabsContent>
-              <TabsContent value="display" className="min-w-0">
-                {display}
-              </TabsContent>
-            </Tabs>
-          }
-        />
-        <div className="hidden min-w-0 flex-wrap items-center gap-2 sm:flex">
-          <Menu
-            title={l.sort}
-            entries={[]}
-            trigger={
-              <Button variant="outline" className="ui-control text-left">
-                {l.sort}
-              </Button>
-            }
-            content={sort}
-          />
+    <div className="min-w-0 space-y-1">
+      <ListToolbar
+        label={l.controls}
+        scopeClassName="@max-[23rem]/toolbar:w-full"
+        scope={
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {p.count} {l.items}
+          </span>
+        }
+        filters={
           <Menu
             title={l.filter}
-            entries={[]}
-            trigger={
-              <Button variant="outline" className="ui-control text-left">
-                {l.filter} {badge}
-              </Button>
-            }
-            content={filter}
+            trigger={<ToolbarButton icon={<ListFilterIcon />} label={l.filter} compact disclosure />}
+            content={<div className="grid min-w-0 gap-3">{p.filters}</div>}
           />
-          <LayoutSelect label={l.layout} value={p.layout} options={layoutOptions} onValueChange={p.onLayoutChange} />
+        }
+        sort={
+          <SortMenu
+            label={l.sort}
+            value={p.sort}
+            options={p.sorts}
+            onValueChange={(value) => {
+              const selected = p.sorts.find((option) => option.value === value);
+              if (selected) p.onSortChange(value, selected.defaultDirection);
+            }}
+            direction={{
+              label: l.direction,
+              value: p.direction,
+              ascending: l.ascending,
+              descending: l.descending,
+              onValueChange: (direction) => p.onSortChange(p.sort, direction),
+            }}
+          />
+        }
+        view={
           <Menu
-            title={l.display}
-            entries={[]}
+            title={l.view}
             trigger={
-              <Button variant="outline" className="ui-control text-left">
-                {l.display}
-              </Button>
+              <ToolbarButton
+                icon={<ViewIcon />}
+                label={l.view}
+                aria-label={`${l.view} ${l[p.layout]}`}
+                compact
+                disclosure
+              />
             }
-            content={display}
+            content={
+              <div className="grid min-w-0 gap-4">
+                <ShelfSetting
+                  labels={l}
+                  label={l.layout}
+                  options={['grid', 'list', 'table']}
+                  value={p.layout}
+                  onValueChange={p.onLayoutChange}
+                />
+                <ShelfSetting
+                  labels={l}
+                  label={l.density}
+                  options={['small', 'medium', 'large']}
+                  value={p.density}
+                  onValueChange={p.onDensityChange}
+                />
+                {p.layout === 'table' && p.columns}
+              </div>
+            }
           />
-        </div>
-        <Button variant="outline" className="ui-control text-left" onClick={p.onSelect}>
-          {l.select}
-        </Button>
-        <span className="hidden text-sm text-muted-foreground sm:inline">
-          {p.count} {l.items}
-        </span>
-      </div>
-      {p.active.length > 0 && (
-        <div className="hidden min-w-0 flex-wrap items-center gap-2 sm:flex">
-          {p.active.map((f) => (
+        }
+        actions={<ToolbarButton icon={<ListChecksIcon />} label={l.select} compact onClick={p.onSelect} />}
+      />
+      {active && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          {p.active.map((filter) => (
             <Button
-              key={f.key}
+              type="button"
+              key={filter.key}
               variant="secondary"
               size="sm"
-              aria-label={`${l.removeFilter}: ${f.label}`}
-              className="ui-control-sm text-left"
-              onClick={() => p.onRemoveFilter(f.key)}
+              aria-label={`${l.removeFilter}: ${filter.label}`}
+              className="ui-control-sm text-start"
+              onClick={() => p.onRemoveFilter(filter.key)}
             >
-              {f.label} ×
+              {filter.label} <XIcon aria-hidden="true" />
             </Button>
           ))}
-          <Button variant="ghost" size="sm" className="ui-control-sm text-left" onClick={p.onClearFilters}>
-            {l.clearFilters}
-          </Button>
+          {p.active.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-control-sm text-start"
+              onClick={p.onClearFilters}
+            >
+              {l.clearFilters}
+            </Button>
+          )}
         </div>
       )}
     </div>

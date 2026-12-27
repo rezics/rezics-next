@@ -135,15 +135,17 @@ function CreditAvatar({ cover, kind }: { cover: CoverCardProps['cover']; kind: '
       </Avatar>
     );
   const { listPresentation: _presentation, ...portrait } = cover;
+  const avatarSize = 32;
   return (
     <Cover
       {...portrait}
       size="fill"
       decorative
       ratio="1:1"
-      crop={{ fit: 'cover', width: 32 }}
+      maxBlockSize={avatarSize}
+      crop={{ fit: 'cover', width: avatarSize }}
       frameClassName={shape}
-      className={cn('w-8 shrink-0', independentControlsClassName)}
+      className={independentControlsClassName}
     />
   );
 }
@@ -191,7 +193,7 @@ export function CoverCard({
   const titleClass = credit
     ? 'block text-base leading-snug font-medium wrap-anywhere'
     : coverControls
-      ? 'block w-full text-center text-sm leading-snug font-medium wrap-anywhere'
+      ? 'block w-full text-center text-sm leading-snug font-semibold wrap-anywhere'
       : discovery
         ? cn(
             'block w-full font-semibold text-balance wrap-anywhere',
@@ -296,7 +298,7 @@ export function CoverCard({
         )
       ) : coverControls ? (
         <div
-          className="relative self-center"
+          className="@container/cover-controls relative self-center"
           style={coverFrameStyle(
             'fill',
             listPresentation ? listPresentationRatio(listPresentation) : (previewRatio ?? defaultCoverRatio),

@@ -139,6 +139,66 @@ export const decisions: Decision[] = [
     ],
   },
   {
+    task: 'Choose a toolbar',
+    terms: ['toolbar', 'list controls', 'command bar', 'document actions', 'bulk actions', 'selection'],
+    rule: 'packages/ui/README.md#toolbars',
+    related: 'Try the Library',
+    example: 'pages-library-entries--mixed-shelf',
+    choices: [
+      {
+        name: 'ListToolbar',
+        use: 'Keep the result scope, filters, order, view and selection command together.',
+        caller: 'apps/web/src/library/entries-page.tsx',
+        example: 'actions-toolbars--organize-books',
+      },
+      {
+        name: 'ActionBar',
+        use: 'Show the active document and save state beside Preview, History and the primary command.',
+        caller: 'apps/web/src/studio/manuscript-editor.tsx',
+        example: 'actions-toolbars--chapter-actions',
+      },
+      {
+        name: 'SelectionBar',
+        use: 'Keep the selected count, primary action and exit available while scrolling or resizing.',
+        caller: 'apps/web/src/library/shelf-view.tsx',
+        example: 'actions-shelf-selection--selection',
+      },
+      {
+        name: 'ToolbarButton',
+        use: 'Give a command or disclosure a visible label and a compact icon in narrow panes.',
+        caller: 'apps/web/src/templates/gallery.tsx',
+        example: 'actions-toolbars--chapter-actions',
+      },
+    ],
+  },
+  {
+    task: 'Sort results',
+    terms: ['sort', 'sort by', 'sorting', 'sort order', 'direction', 'group by', 'order by'],
+    rule: 'packages/ui/docs/lists.md#order-and-view',
+    related: 'Try a shelf with several pages',
+    example: 'pages-library-entries--member-large',
+    choices: [
+      {
+        name: 'SortMenu',
+        use: 'Apply a field immediately. Offer a direction or grouping only when the result supports it.',
+        caller: 'apps/web/src/library/entries-current.tsx',
+        example: 'actions-toolbars--sort-and-group',
+      },
+      {
+        name: 'SortSelector',
+        use: 'Keep direct links or independently scoped presets such as a supplied order and a page-only order.',
+        caller: 'apps/web/src/threads/discussion-sort.tsx',
+        example: 'data-display-sort-selector--comments',
+      },
+      {
+        name: 'SearchSort',
+        use: 'Keep a draft order and its rating population together until the reader applies the search.',
+        webSource: 'search/sort.tsx',
+        example: 'pages-discovery-search--top-rated',
+      },
+    ],
+  },
+  {
     task: 'Choose a list layout',
     rule: 'packages/ui/README.md#list-presentation',
     related: 'Try in Collections',

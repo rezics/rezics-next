@@ -111,7 +111,7 @@ test('a missing cover shows the title and optional byline, with a named icon at 
     cover: null,
   });
   expect(cjk).toContain('吾輩は猫である 夏目漱石全集 第一巻');
-  // Below 64 px the placeholder shows a neutral image icon, with the title as its accessible name.
+  // A thumbnail has one glyph and keeps the work title as its accessible name.
   const small = render({ subject: book, cover: null, size: 'xs' });
   expect(small.match(/data-slot="cover-placeholder-icon"/g)).toHaveLength(1);
   expect(small).not.toContain('data-slot="cover-placeholder-title"');

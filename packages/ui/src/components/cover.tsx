@@ -1,4 +1,4 @@
-import { EyeIcon, ImageIcon } from 'lucide-react';
+import { BookOpenIcon, EyeIcon, ImageIcon } from 'lucide-react';
 import { createContext, useContext, useCallback, useMemo } from 'react';
 import { AspectRatio } from '../shadcn/aspect-ratio.tsx';
 import { Button } from '../shadcn/button.tsx';
@@ -341,7 +341,7 @@ function Thumbhash({ hash, blurred }: { hash: string; blurred: boolean }) {
   );
 }
 
-/** One placeholder on every surface: a title from 64 px, otherwise a neutral image icon. */
+/** Portraits keep a binding and a low-contrast pattern, even at thumbnail size. */
 function Placeholder({
   subject,
   size,
@@ -357,6 +357,8 @@ function Placeholder({
   const words = subject.title.split(/[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}-]+/u);
   const longest = words.reduce((length, word) => Math.max(length, Array.from(word).length), 1);
   const titleSize = Math.min(14, 84 / longest);
+  const portrait = ratioValue(ratio) < 1;
+  const Icon = subject.types.includes('schema:Book') ? BookOpenIcon : ImageIcon;
   // Reserve padding and the optional two-line byline; clamp only to whole lines that fit the frame.
   const titleLines = Math.max(
     1,
@@ -364,11 +366,11 @@ function Placeholder({
   );
   const icon = (
     <span className={cn('absolute inset-0 flex items-center justify-center', size === 'fill' && '@min-[64px]:hidden')}>
-      <ImageIcon
+      <Icon
         data-slot="cover-placeholder-icon"
         aria-hidden
-        className="size-[40cqw] max-h-6 max-w-6 text-muted-foreground"
-        style={{ color: colors.foreground, opacity: 0.75 }}
+        className="size-[42cqw] max-h-6 max-w-6 opacity-90"
+        strokeWidth={1.6}
       />
     </span>
   );
@@ -376,14 +378,14 @@ function Placeholder({
     <span
       className={cn(
         'absolute inset-0 flex flex-col justify-between gap-[6cqw] p-[8cqw]',
+        portrait && 'text-center',
         size === 'fill' && '@max-[64px]:hidden',
       )}
     >
-      {ratioValue(ratio) < 1 && <span className="absolute inset-y-0 start-[4cqw] border-s border-current opacity-20" />}
       <span
         data-slot="cover-placeholder-title"
         dir="auto"
-        className="line-clamp-6 font-work-title leading-[1.2] font-semibold text-balance"
+        className={cn('line-clamp-6 font-work-title leading-[1.2] font-semibold text-balance', portrait && 'my-auto')}
         style={{
           fontSize: `min(${titleSize}cqw, 1.625rem)`,
           wordBreak: 'normal',
@@ -406,8 +408,26 @@ function Placeholder({
   return (
     <span
       className="absolute inset-0"
-      style={{ backgroundColor: colors.background, color: colors.foreground, containerType: 'inline-size' }}
+      style={{
+        backgroundColor: colors.background,
+        color: colors.foreground,
+        containerType: 'inline-size',
+        backgroundImage: portrait
+          ? 'linear-gradient(90deg, #0002, #0000 2%, #0003 4%, #fff1 5%, #fff0 7%), linear-gradient(165deg, transparent 40%, #0003)'
+          : undefined,
+      }}
     >
+      {portrait && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-2/5 opacity-20"
+          style={{
+            background:
+              'repeating-radial-gradient(ellipse 72% 95% at 75% 125%, transparent 0, currentColor 1px, transparent 2px 7cqw)',
+            maskImage: subject.byline ? 'linear-gradient(transparent, #0006)' : 'linear-gradient(transparent, black)',
+          }}
+        />
+      )}
       {size === 'xs' ? (
         icon
       ) : size === 'fill' ? (

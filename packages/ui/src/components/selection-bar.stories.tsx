@@ -8,7 +8,9 @@ function Example(args: SelectionBarProps) {
   const selection = useSelection({ ids: ['One', 'Two', 'Three'] });
   return (
     <div>
-      <Button className="ui-control" onClick={() => selection.enter()}>Select</Button>
+      <Button className="ui-control" onClick={() => selection.enter()}>
+        Select
+      </Button>
       {['One', 'Two', 'Three'].map((id) => (
         <div key={id}>
           <a href="#item" {...selection.bind(id)}>
@@ -24,7 +26,11 @@ function Example(args: SelectionBarProps) {
         <SelectionBar
           {...args}
           count={selection.selected.size}
-          actions={<Button className="ui-control" onClick={selection.selectAll}>All</Button>}
+          actions={
+            <Button className="ui-control" onClick={selection.selectAll}>
+              All
+            </Button>
+          }
           onCancel={() => {
             selection.exit();
             args.onCancel();
@@ -58,7 +64,7 @@ function enterSelection(canvasElement: HTMLElement) {
 }
 async function selectAllControl(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  if (window.matchMedia('(width < 40rem)').matches) {
+  if (window.matchMedia('(max-width: 767px)').matches) {
     await userEvent.click(canvas.getByRole('button', { name: 'More' }));
     const more = await screen.findByRole('dialog', { name: 'More' });
     return within(more).getByRole('button', { name: 'All' });
@@ -105,12 +111,20 @@ export const CompactSelection: Story = {
 const reviewSelection = fn();
 
 export const PrimaryActionOnly: Story = {
-  args: { count: 2, primaryAction: <Button className="ui-control" onClick={reviewSelection}>Review selection</Button> },
+  args: {
+    count: 2,
+    primaryAction: (
+      <Button className="ui-control" onClick={reviewSelection}>
+        Review selection
+      </Button>
+    ),
+  },
   render: (args) => <SelectionBar {...args} />,
   async play({ canvasElement }) {
     const bar = within(within(canvasElement).getByRole('region', { name: 'Shelf selection' }));
     await expect(bar.getByText('2 selected')).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-slot=selection-bar] button')).toHaveLength(2);
     await expect(bar.queryByRole('button', { name: 'More' })).toBeNull();
     await userEvent.click(bar.getByRole('button', { name: 'Review selection' }));
     await expect(reviewSelection).toHaveBeenCalled();
