@@ -6,7 +6,13 @@ import { quotationSha256 } from '../../../knowledge/quotation-location';
 import { writeReference } from '../../../knowledge/reference-model';
 import { knowledgeOtherRevisionId, knowledgeSubjectId, knowledgePublicationId } from './knowledge-document-fixtures';
 
-export type RecoveryScenario = 'ParagraphRecovery' | 'ChangedHead' | 'InterruptedRecovery';
+export type RecoveryScenario =
+  | 'ParagraphRecovery'
+  | 'ChangedHead'
+  | 'InterruptedRecovery'
+  | 'DraftFile'
+  | 'LaterDraft'
+  | 'DraftRace';
 
 export function paragraphFixture(
   fixture: KnowledgePrivateOperations,
@@ -34,8 +40,17 @@ export function paragraphFixture(
   blocks[1]!.content = [{ type: 'text', text: 'Wait for the green flag.' }];
   blocks[3]!.content = [{ type: 'text', text: 'Wait for the first bell.' }];
   blocks.splice(2, 0, fromPlainText('Use the new ramp at high tide.').doc.content![0]!);
+  const rescue = scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace';
+  if (rescue) {
+    for (const [i, block] of blocks.entries()) block.attrs = { ...block.attrs, id: 'ferry-' + i };
+  }
   const second = { ...first, revisionId: knowledgeOtherRevisionId, body: parseDocument(revised) };
   const saves: KnowledgePrivateHead[] = [second, first];
+  const later = structuredClone(second);
+  later.revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000321';
+  later.body.doc.content![1]!.content = [{ type: 'text', text: 'Wait for the blue flag.' }];
+  later.body.doc.content![5]!.content = [{ type: 'text', text: 'Read the updated tide table.' }];
+  if (scenario === 'LaterDraft') saves.unshift(later);
   const older = 'previous page';
   let reads = 0;
   async function exact(head: KnowledgePrivateHead): Promise<KnowledgeHistoryRevision> {
@@ -53,10 +68,12 @@ export function paragraphFixture(
     ...fixture,
     read: async (address, expected) => {
       if (++reads === 2) {
-        if (scenario === 'InterruptedRecovery') return { state: 'unavailable', status: 503 };
+        if (scenario === 'InterruptedRecovery' || scenario === 'LaterDraft')
+          return { state: 'unavailable', status: 503 };
         if (scenario === 'ChangedHead')
           saves.unshift({ ...second, revisionId: crypto.randomUUID(), title: 'Ferry instructions after the storm' });
       }
+      if (scenario === 'DraftRace' && reads === 3) saves.unshift(later);
       const session = await fixture.read(address, expected);
       const head = saves[0]!;
       const { body, sha256 } = await exact(head);
@@ -97,6 +114,7 @@ export function paragraphFixture(
       },
     },
     revise: async ({ expectedHeadRevisionId, documentId, title, language, licence, references, body, subjectIds }) => {
+      if (scenario === 'DraftFile') return { state: 'uncertain' };
       if (expectedHeadRevisionId !== saves[0]?.revisionId || documentId !== first.documentId)
         return { state: 'conflict', status: 412 };
       const revisionId = crypto.randomUUID();

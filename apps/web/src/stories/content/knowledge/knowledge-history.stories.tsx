@@ -234,7 +234,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
-  return scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
+  return scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace' || scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
     ? paragraphFixture(fixture, original, scenario)
     : fixture;
 }
@@ -581,3 +581,6 @@ export const ExactBacklinks: Story = {
 export const ParagraphRecovery: Story = { args: { scenario: 'ParagraphRecovery' } };
 export const ChangedHead: Story = { args: { scenario: 'ChangedHead' } };
 export const InterruptedRecovery: Story = { args: { scenario: 'InterruptedRecovery' } };
+export const DraftFile: Story = { args: { scenario: 'DraftFile' } };
+export const LaterDraft: Story = { args: { scenario: 'LaterDraft' } };
+export const DraftRace: Story = { args: { scenario: 'DraftRace' } };
