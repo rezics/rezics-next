@@ -3,7 +3,7 @@ import { NonRetryableError } from 'cloudflare:workflows';
 import { authRequest } from './session/routes.ts';
 import { nativeHandoffCompletePath } from './session/native-handoff';
 import { prepareSession } from './session/request.ts';
-import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.ts';
+import { cookie, clearCookie, SESSION_COOKIE, sessionStoreName, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
 import { sessionSubject } from './session/request.ts';
 import { readSessionState } from './session/state.ts';
@@ -56,6 +56,8 @@ import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/
 import { paraglideMiddleware } from './paraglide/server.js';
 import { isPublicCacheRequest } from './router.tsx';
 import { productEntryResponse, type ProductEntryEnv } from './product-entry.server';
+import type { ProductEntryConfig } from './product-entry-config';
+import { productManifestResponse } from './product-manifest.server';
 import {
   cachePublicPage,
   consumeDehydratedPageData,
@@ -70,7 +72,7 @@ import { configuredKernelOrigin, kernelClient } from './kernel/client';
 import { createHostedCatalogueApi } from './books/reader/native-api';
 import { createNonce, requestNonce } from './security/nonce.ts';
 import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
-import { adaptSettingsSignInDocument } from './session/settings-sign-in-document';
+import { adaptSignInDocument } from './session/settings-sign-in-document';
 import {
   baseLocale,
   defineCustomServerStrategy,
@@ -425,7 +427,7 @@ function sessionApiHandler(pathname: string) {
   }
 }
 
-async function fetchRequest(request: Request): Promise<Response> {
+async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promise<Response> {
   const url = new URL(request.url);
   const nativeStorage = await nativeMediaStorageRequest(request);
   if (nativeStorage) return nativeStorage;
@@ -633,7 +635,7 @@ async function fetchRequest(request: Request): Promise<Response> {
   let clearSessionCookie = false;
   let mediaSessionError: unknown;
 
-  if (isRead) {
+  if (isRead && !zoneReadAdmitted) {
     let subject: string | undefined;
     if (isMedia) {
       try {
@@ -665,7 +667,9 @@ async function fetchRequest(request: Request): Promise<Response> {
       if (url.pathname === '/auth/sign-out') {
         if (!validId(id) || !sessionEnv.SESSIONS) return problemResponse(problem(403, 'forbidden', 'Forbidden'));
         try {
-          const ended = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(id)).end(token);
+          const ended = await sessionEnv.SESSIONS.get(
+            sessionEnv.SESSIONS.idFromName(sessionStoreName(request, id, sessionEnv)),
+          ).end(token);
           if (typeof ended !== 'object' || ended === null || !ended.allowed)
             return problemResponse(problem(403, 'forbidden', 'Forbidden'));
           return authRequest(request, sessionEnv, { idToken: ended.idToken });
@@ -676,7 +680,9 @@ async function fetchRequest(request: Request): Promise<Response> {
       if (!validId(id) || !sessionEnv.SESSIONS || token === null)
         return problemResponse(problem(403, 'forbidden', 'Forbidden'));
       try {
-        const result = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(id)).signedIn();
+        const result = await sessionEnv.SESSIONS.get(
+          sessionEnv.SESSIONS.idFromName(sessionStoreName(request, id, sessionEnv)),
+        ).signedIn();
         const signedIn = typeof result === 'object' ? result.signedIn : Boolean(result);
         const csrfToken = typeof result === 'object' ? (result.csrfToken ?? undefined) : undefined;
         if (!signedIn || !csrfTokenMatches(csrfToken, token))
@@ -702,46 +708,47 @@ async function fetchRequest(request: Request): Promise<Response> {
   }
 }
 
-const worker = {
-  async fetch(request: Request) {
-    const publicRoute = isPublicCacheRequest(request);
-    // Route opt-in permits anonymous classification, never reuse without the current public render.
-    return cachePublicPage(request, {
-      publicRoute,
-      cache: (caches as CacheStorage & { default: Cache }).default,
-      buildId: (env as Partial<{ BUILD_ID: string }>).BUILD_ID ?? 'development',
-      dehydratedData: () => consumeDehydratedPageData(request),
-      freshNonce: () => requestNonce(request) ?? createNonce(request),
-      render: () => fetchRequest(request),
+export default {
+  scheduled,
+  fetch(request: Request) {
+    return productEntryResponse(request, env as typeof env & ProductEntryEnv, {
+      client: kernelClient,
+      manifest: productManifestResponse,
+      sessionApi: sessionApiHandler,
+      serve: serveWebsite,
     });
   },
 };
 
-export default {
-  scheduled,
-  async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (path === '/.well-known/rezics-build' && request.method === 'GET')
-      return Response.json(
-        {
-          revision: (env as { BUILD_ID?: string }).BUILD_ID,
-          digest: (env as { RELEASE_DIGEST?: string }).RELEASE_DIGEST,
-        },
-        { headers: { 'Cache-Control': 'no-store' } },
-      );
-    if (import.meta.env.DEV && path === '/_local/health' && request.method === 'GET')
-      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
-    const response = await worker.fetch(request);
-    if (!path.startsWith('/auth/') && !path.startsWith('/_serverFn/')) return response;
-    const headers = new Headers(response.headers);
-    headers.set('X-Robots-Tag', 'noindex');
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-  },
-};
+async function serveWebsite(request: Request, path: string, zoneReadAdmitted: boolean) {
+  if (path === '/.well-known/rezics-build' && request.method === 'GET')
+    return Response.json(
+      {
+        revision: (env as { BUILD_ID?: string }).BUILD_ID,
+        digest: (env as { RELEASE_DIGEST?: string }).RELEASE_DIGEST,
+        bindingId: (env as { RELEASE_BINDING_ID?: string }).RELEASE_BINDING_ID,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  if (import.meta.env.DEV && path === '/_local/health' && request.method === 'GET')
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  const publicRoute = isPublicCacheRequest(request);
+  // Route opt-in permits anonymous classification, never reuse without the current public render.
+  const response = await cachePublicPage(request, {
+    publicRoute,
+    cache: (caches as CacheStorage & { default: Cache }).default,
+    buildId: (env as Partial<{ BUILD_ID: string }>).BUILD_ID ?? 'development',
+    dehydratedData: () => consumeDehydratedPageData(request),
+    freshNonce: () => requestNonce(request) ?? createNonce(request),
+    render: () => fetchRequest(request, zoneReadAdmitted),
+  });
+  if (!path.startsWith('/auth/') && !path.startsWith('/_serverFn/')) return response;
+  const headers = new Headers(response.headers);
+  headers.set('X-Robots-Tag', 'noindex');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 
 async function pageRedirect(request: Request, url: URL): Promise<Response | undefined> {
-  const entry = await productEntryResponse(request, url, env as typeof env & ProductEntryEnv, kernelClient);
-  if (entry) return entry;
   if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
     url.pathname = url.pathname.replace(/\/+$/, '');
     return new Response(null, { status: 301, headers: { Location: url.href } });
@@ -763,7 +770,7 @@ async function siteRequest(request: Request): Promise<Response> {
   const rendered = pathname.startsWith('/_serverFn/')
     ? await fetchHandler(request)
     : await paraglideMiddleware(request, () => fetchHandler(request));
-  const response = adaptSettingsSignInDocument(request, rendered);
+  const response = await adaptSignInDocument(request, rendered, env as ProductEntryConfig);
   const headers = new Headers(response.headers);
   // Native result directives survive to the public cache classifier. Mutable redirects always resolve afresh.
   if (!isPublicCacheRender(request) || (response.status >= 300 && response.status < 400))
