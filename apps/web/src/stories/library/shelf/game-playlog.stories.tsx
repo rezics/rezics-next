@@ -14,9 +14,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function prepare() {
+function prepare(backlog = false) {
   const catalogue = prepareGameShowcase('rich');
-  const shelf = preparePlaylog();
+  const shelf = preparePlaylog(backlog);
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return () => {
@@ -26,7 +26,7 @@ function prepare() {
     setLibraryNavigationStoryState({});
   };
 }
-function visit(query: string): Story {
+function visit(query: string, backlog = false): Story {
   return {
     render: () => (
       <PageStory
@@ -34,7 +34,7 @@ function visit(query: string): Story {
         accountId={chapterReaderId}
         credentialMode="session"
         path={'/library?' + query}
-        prepareFixture={prepare}
+        prepareFixture={() => prepare(backlog)}
       />
     ),
   };
@@ -44,3 +44,5 @@ export const Releases = visit('type=wd%3AQ20631656');
 export const Games = visit('type=schema%3AVideoGame');
 export const Covers = visit('type=wd%3AQ20631656&layout=grid');
 export const Empty = visit('type=schema%3AVideoGame&state=paused');
+
+export const Backlog = visit('type=wd%3AQ20631656', true);
