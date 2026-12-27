@@ -352,9 +352,10 @@ test('the Discovery runner installs a separate Book visibility budget and its re
   }
 });
 
-test('Discovery keeps relaying and preparing Book on its exact retiring allocation', async () => {
+test('Discovery retains retiring Book maintenance and adds numeric assets only after activation', async () => {
   created.length = 0;
-  availableGenerations = [generation, { ...secondGeneration, state: 'ready' }];
+  const assets = { ...secondGeneration, kinds: ['rezics:CreativeAsset', 'rezics:AssetVersion'] };
+  availableGenerations = [generation, { ...assets, state: 'ready' }];
   const prepareDefaultHome = mock(
     async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
   );
@@ -363,18 +364,20 @@ test('Discovery keeps relaying and preparing Book on its exact retiring allocati
     await active.refresh();
     const original = created[0]!;
     expect(original.consumers).toEqual(['search_intent_discovery_g1', 'search_intent_discovery_g2']);
+    expect(prepareDefaultHome.mock.calls.some((call) => call[2] === 'asset-numbers')).toBe(false);
     prepareDefaultHome.mockClear();
 
     const book = { ...generation, state: 'retiring', bookRetained: true };
-    availableGenerations = [book, secondGeneration];
+    availableGenerations = [book, assets];
     await active.refresh();
     await active.refresh();
     expect(created).toEqual([original]);
     expect(original.stopped).toBe(false);
     expect(prepareDefaultHome.mock.calls).toEqual([
-      [secondGeneration, expect.any(Number), 'home'],
-      [secondGeneration, expect.any(Number), 'book-filters'],
-      [secondGeneration, expect.any(Number), 'mixed-home'],
+      [assets, expect.any(Number), 'home'],
+      [assets, expect.any(Number), 'book-filters'],
+      [assets, expect.any(Number), 'mixed-home'],
+      [assets, expect.any(Number), 'asset-numbers'],
       [book, expect.any(Number), 'book-filters'],
     ]);
   } finally {

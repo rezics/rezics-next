@@ -29,6 +29,8 @@ export type CopyWorkListPresentationOptions = Readonly<{
   workContext?: boolean;
   /** Search cards only. The supplied range properties come first among the three released counts. */
   bookCounts?: readonly string[];
+  /** Optional live Book topics for the public catalogue preview, at its admitted release. */
+  bookTopics?: Readonly<{ digest: string; head: number }>;
   /** Read Subject placements independently from optional creative work credits. */
   recommendation?: 'introductions' | 'authors';
 }>;

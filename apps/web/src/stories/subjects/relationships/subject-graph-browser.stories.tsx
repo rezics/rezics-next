@@ -3,7 +3,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { SubjectRead } from '@rezics/client';
 import { candidateContext } from '../../../features/catalogue/candidate-context';
-import type { GraphBrowserRouteState, GraphRead } from '../../../features/pages/graph-browser';
+import {
+  mergeGraphPage,
+  type GraphPage,
+  type GraphBrowserRouteState,
+  type GraphRead,
+} from '../../../features/pages/graph-browser';
 import { GraphBrowserPage, type GraphBrowserTransport } from '../../../features/pages/graph-browser/view';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -13,11 +18,12 @@ import { PatternStory } from '../../page';
 const anchor = '00000000-0000-4000-8000-00000000a001';
 const neighbour = '00000000-0000-4000-8000-00000000a002';
 const second = '00000000-0000-4000-8000-00000000a003';
+const continued = '00000000-0000-4000-8000-00000000a004';
 const statement = '00000000-0000-4000-8000-00000000e001';
 const secondStatement = '00000000-0000-4000-8000-00000000e002';
 const property = 'wdt:P737';
 
-type StoryState = 'relations' | 'long' | 'edge' | 'sparse' | 'pending' | 'failure' | 'returned';
+type StoryState = 'branch' | 'expired' | 'relations' | 'long' | 'edge' | 'sparse' | 'pending' | 'failure' | 'returned';
 type StoryQuery = Parameters<GraphBrowserTransport['read']>[0];
 type GraphSuccess = Extract<GraphRead, { ok: true }>;
 
@@ -58,13 +64,15 @@ function subject(id: string, label: string): SubjectRead {
 function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale = 'en'): GraphSuccess {
   const long = state === 'long';
   const labelOf = (id: string) =>
-    id === anchor
-      ? 'Letters from the Inland Sea'
-      : id === neighbour
-        ? long
-          ? longLabels[locale as keyof typeof longLabels]
-          : 'The Lighthouse Keeper'
-        : 'A Winter Crossing';
+    id === continued
+      ? 'The Last Island Post'
+      : id === anchor
+        ? 'Letters from the Inland Sea'
+        : id === neighbour
+          ? long
+            ? longLabels[locale as keyof typeof longLabels]
+            : 'The Lighthouse Keeper'
+          : 'A Winter Crossing';
   const selectedEdge = query.edge
     ? { from: query.from!, property: query.edgeProperty!, to: query.to!, statement: query.edge }
     : undefined;
@@ -99,6 +107,10 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
       }
     : undefined;
   const detailSubject = detailId ? subject(detailId, labelOf(detailId)) : undefined;
+  if (detailSubject && detailId === continued)
+    detailSubject.subject.descriptions = {
+      en: 'A mail carrier recalls the last crossing before the island post office closed.',
+    };
   if (detailSubject && detailStatement) detailSubject.subject.statements[property] = [detailStatement];
   const sparse = state === 'sparse' && !query.expansion;
   const empty = query.property === 'wdt:P101';
@@ -113,6 +125,37 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
           ...(query.direction === 'out' ? [] : [incoming]),
         ];
   const nodeIds = new Set([anchor, ...edges.flatMap(({ from, to }) => [from, to])]);
+  const node = (id: string) => ({
+    id,
+    type: 'schema:Book',
+    label: labelOf(id),
+    summary: { id, type: 'schema:Book', label: null },
+  });
+  const branching = state === 'branch' || state === 'expired';
+  let graph: GraphPage = {
+    nodes: [...nodeIds].map(node),
+    edges,
+    truncated: [],
+  };
+  if (!empty && query.direction !== 'in' && (branching || !query.expansion))
+    graph.truncated.push({ node: anchor, property, direction: 'out', cursor: 'illustrative-native-page-cursor' });
+  if (!empty && branching && query.direction !== 'out')
+    graph.truncated.push({ node: anchor, property, direction: 'in', cursor: 'illustrative-incoming-cursor' });
+  const branch = query.expansion;
+  if (branch && branching) {
+    const outgoing = branch.direction === 'out';
+    graph = mergeGraphPage(
+      graph,
+      {
+        nodes: outgoing ? [node(continued)] : [],
+        edges: outgoing
+          ? [{ from: anchor, property, to: continued, statement: '00000000-0000-4000-8000-00000000e004' }]
+          : [],
+        truncated: [],
+      },
+      branch,
+    );
+  }
   return {
     ok: true,
     public: subject(anchor, 'Letters from the Inland Sea'),
@@ -135,19 +178,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
       direction: query.direction === 'in' || query.direction === 'out' ? query.direction : 'both',
       depth: query.depth === 1 ? 1 : 2,
     },
-    graph: {
-      nodes: [...nodeIds].map((id) => ({
-        id,
-        type: 'schema:Book',
-        label: labelOf(id),
-        summary: { id, type: 'schema:Book', label: null },
-      })),
-      edges,
-      truncated:
-        query.expansion || empty || query.direction === 'in'
-          ? []
-          : [{ node: anchor, property, direction: 'out', cursor: 'illustrative-native-page-cursor' }],
-    },
+    graph,
     detail: detailSubject
       ? {
           subject: detailSubject,
@@ -166,6 +197,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
 
 function initialRouteFor(state: StoryState): GraphBrowserRouteState {
   const filter = { property, direction: 'both', depth: 2 };
+  if (state === 'branch' || state === 'expired') return { ...filter, node: neighbour };
   if (state === 'edge') return { ...filter, edge: statement, from: anchor, to: neighbour, edgeProperty: property };
   if (state === 'returned' || state === 'pending' || state === 'failure') return { ...filter, node: neighbour };
   return filter;
@@ -182,6 +214,21 @@ function GraphBrowserFixture({ state, locale }: { state: StoryState; locale: str
     () => ({
       read: async (query) => {
         if (state === 'pending') return new Promise<GraphRead>(() => {});
+        if (state === 'branch' || state === 'expired') {
+          const branch = query.expansion;
+          if (
+            branch &&
+            (branch.node !== anchor ||
+              branch.property !== property ||
+              branch.cursor !==
+                (branch.direction === 'out' ? 'illustrative-native-page-cursor' : 'illustrative-incoming-cursor'))
+          )
+            return { ok: false, reason: 'stale' };
+          if (query.node === continued || query.to === continued) {
+            if (branch?.direction !== 'out') return { ok: false, reason: 'stale' };
+            if (state === 'expired') return { ok: false, reason: 'invalid' };
+          }
+        }
         return reading(query, state, locale);
       },
     }),
@@ -302,6 +349,9 @@ export const ExactEdgeInspection: Story = {
     await expect(canvas.getByRole('link', { name: m.graph_explore_correct() })).toBeVisible();
   },
 };
+
+export const TwoBranches: Story = { args: { state: 'branch' }, globals: { viewport: { value: 'phone390' } } };
+export const ExpiredPreview: Story = { args: { state: 'expired' }, globals: { locale: 'zh-Hans' } };
 
 export const SparseExpansion: Story = { args: { state: 'sparse' } };
 

@@ -60,6 +60,20 @@ Subject search, facet and suggestion entry copy bounded public request JSON (que
 and cursors) before the first await so later caller mutation cannot change the admitted invocation or continuation
 binding. Live Access, read-context and release objects stay by identity.
 
+### Public All Books preview
+
+The [opening preview](../request.ts) uses one exact `schema:Book` Type, ID order, descriptions, a single
+language and up to 20 entries. Only this anonymous request can use spare display slots for topic suggestions.
+After the normal card facts, [catalogue completion](../http/catalogue.ts) samples up to four eligible Books
+evenly in admitted order. It reads the first selected keyword and genre link per Book once, without refill.
+A direct, currently disclosed `skos:Concept` with a public label can supply an item in `facts` under
+`schema:keywords` or `schema:genre`. The normal four-property cap still applies. These labels describe
+the sampled Books. They carry no scheme membership, counts or evidence of absence.
+
+This optional batch has at most 150 ms inside the request deadline and leaves at least 600 ms for closing.
+Skip it under pressure or with insufficient time. Unavailable or changed evidence omits suggestions and
+keeps the original card facts and pagination. Ordinary Search disclosure still closes the response.
+
 ### Canonical lists and transport
 
 Maintain canonical-ID indexes, one public terminal document and unique prepared result rows per generation and

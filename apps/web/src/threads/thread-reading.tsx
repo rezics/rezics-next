@@ -874,13 +874,6 @@ export function ThreadReading({
   }
   const hasReplyRows = posts.posts.some((post) => post.id !== thread.firstPost.id);
   const openingOnly = posts.posts.length === 1 && !hasReplyRows;
-  const emptyDiscussion =
-    openingOnly &&
-    !continuation &&
-    !posts.next &&
-    page.conversationActivity?.state === 'current' &&
-    page.conversationActivity.count.kind === 'exact' &&
-    page.conversationActivity.count.value === 0;
   const resume = replyState === 'paused' || replyTarget.parentId !== null;
   const write = (
     <Button
@@ -926,6 +919,9 @@ export function ThreadReading({
     isCurrent: isPageCallbackCurrent,
     onRetry: refreshPage,
   });
+  // Use the same live count as the opening action. A retired or partial read cannot confirm an empty discussion.
+  const count = activity().replyCount;
+  const noPublicReplies = openingOnly && !continuation && !posts.next && count?.kind === 'exact' && count.value === 0;
   const openErasure = useRef<OpenAuthorErasure>(null);
   const openingMenu = useRef<HTMLButtonElement>(null);
   const erasureEntry: MenuEntry | undefined = currentPersonal?.viewerId
@@ -1244,6 +1240,7 @@ export function ThreadReading({
               placeReturn={placeReturn}
               isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
               hash={location.hash}
+              history={router.history}
               listRef={postList}
               renderPost={(row, parentInPath, firstAnchor) => {
                 const post = posts.posts[row.index]!;
@@ -1408,9 +1405,9 @@ export function ThreadReading({
                 {m.thread_posts_empty()}
               </p>
             ) : null}
-            {pageCurrent && openingOnly && !posts.next && !emptyDiscussion ? (
+            {pageCurrent && openingOnly && !posts.next ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
-                {m.rw_discussion_no_replies()}
+                {noPublicReplies ? m.rwreplies_zero() : m.rw_discussion_no_replies()}
               </p>
             ) : null}
             {pageCurrent ? stream.edge : null}

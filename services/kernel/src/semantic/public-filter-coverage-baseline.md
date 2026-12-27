@@ -183,10 +183,17 @@ pending job. At the first unproved key, retain only the preceding verified prefi
 reader requests that exact width and checks the lookahead again. Held and manifest publications
 keep their own proofs.
 
-Use the same eligibility when writing a batch and reopening its creation events. A prepared
-statement facet can replay a counted batch only with the same interval, count, digest and next
-cursor. Only the original Subject publication can combine commands for one Subject in a packed
-receipt.
+An adopted ordinary prepared Subject cut can also count up to 64 creation events within one
+open window. This grants no wider home scan or empty Book proof. Exclude publications, borrowed
+coverage, held births, catalogue enrollment, mixed captures, suggestions and statement facets
+from this additional path. Stop at the first Subject or statement event and resume at its exact
+successor after repair. A missing slot blocks progress.
+
+Apply the same eligibility on independent replay. Each successful ordinary range read charges
+three authority keys plus the events read. Require the original interval, count, digest and
+successor for counted receipts, including prepared statement facets. Retained single events
+replay singly. Only the original Subject publication can combine commands for one Subject
+in a packed receipt.
 
 An existing projection can stay in place when its route, release, revisions, terminal, owner,
 source position and sole local privacy head agree with this observation. Reclamation or another

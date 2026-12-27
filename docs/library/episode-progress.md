@@ -121,7 +121,10 @@ only season children cannot supply direct episode marks. Use the supplied work-p
 token on deliberate page moves. Never scan another stream, skip sparse pages, derive a position from an
 ordinal or mix this cursor with retained completions. Keep the current page and up to eight prior positions
 only in this visit. Previous reads the requested page and its marks again. First starts a fresh list.
-Retry a failed move from the still visible page. A refused read retires its private rows.
+If a page cannot load, name the requested page, keep the current page and marks visible and offer
+Retry alongside the other valid directions. An expired continuation allows only a fresh start at
+page one. If that read fails, retry it without reusing the expired navigation. A refused read retires
+its private rows.
 
 Review or undo a page's edits before moving. A confirmed change updates the marks on the same page.
 Catalogue membership is bounded by the installed 20-row work-parts page (`MEMBERSHIP_PAGE_CAP`).

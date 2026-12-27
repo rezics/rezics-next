@@ -10,7 +10,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
 import { SEARCH_CURSOR_LIMIT } from '../search/search-window/history';
-import { interestKey, type TopicPage, type BookFacets } from './topics';
+import { bookFacetProperties, interestKey, type TopicPage, type BookFacets } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
@@ -180,11 +180,18 @@ export const loadGuestZoneTopic = createServerFn({ method: 'GET' })
   });
 
 export const loadBookFacets = createServerFn({ method: 'GET' })
-  .validator(v.parser(v.strictObject({ locale })))
+  .validator(
+    v.parser(
+      v.strictObject({
+        locale,
+        property: v.exactOptional(v.picklist(bookFacetProperties)),
+      }),
+    ),
+  )
   .handler(async ({ data }): Promise<BookFacets> => {
     const reader = anonymousBooks(data.locale);
     const { readBookFacets } = await import('./topic-read');
-    return readBookFacets(reader);
+    return readBookFacets(reader, data.property);
   });
 
 export const loadCataloguePreview = createServerFn({ method: 'POST' })

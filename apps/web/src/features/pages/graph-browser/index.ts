@@ -208,12 +208,16 @@ function edgeKey(edge: GraphEdge): string {
   return JSON.stringify([edge.from, edge.property, edge.to, edge.statement]);
 }
 
-export function mergeGraphPage(current: GraphPage, extra: GraphPage, replaceNode?: string): GraphPage {
+function sameBranch(left: GraphTruncation, right: GraphTruncation) {
+  return left.node === right.node && left.property === right.property && left.direction === right.direction;
+}
+
+export function mergeGraphPage(current: GraphPage, extra: GraphPage, branch: GraphTruncation): GraphPage {
   const nodes = new Map(current.nodes.map((node) => [node.id, node]));
   const edges = new Map(current.edges.map((edge) => [edgeKey(edge), edge]));
   for (const node of extra.nodes) nodes.set(node.id, node);
   for (const edge of extra.edges) edges.set(edgeKey(edge), edge);
-  const truncated = current.truncated.filter((entry) => entry.node !== replaceNode);
+  const truncated = current.truncated.filter((entry) => !sameBranch(entry, branch));
   for (const entry of extra.truncated) truncated.push(entry);
   return { nodes: [...nodes.values()], edges: [...edges.values()], truncated };
 }
@@ -288,14 +292,14 @@ async function readDetail(
   headers: Record<string, string>,
   cost: ExploreCost,
   signal?: AbortSignal,
-): Promise<{ detail: GraphDetail | null; session?: string | undefined }> {
+): Promise<{ detail: GraphDetail | null; session?: string | undefined } | ExploreFailure> {
   signal?.throwIfAborted();
   if (!selection) return { detail: null };
   const id = selection.kind === 'node' ? selection.id : selection.from;
   const result = await client.subjects({ id }).get({ headers, fetch: signal ? { signal } : {} });
   signal?.throwIfAborted();
   recordCall(cost, `GET /v1/subjects/${id}`, 1, result.data ?? null);
-  if (result.status !== 200 || !result.data) return { detail: null };
+  if (result.status !== 200 || !result.data) return candidateFailure(result.status);
   const statement =
     selection.kind === 'edge'
       ? result.data.subject.statements[selection.property]?.find((item) => item.id === selection.statement)
@@ -316,32 +320,28 @@ function expansionPage(
   direction: GraphEdgeDirection,
   page: NativeRelations | NativeLinks,
 ): GraphPage {
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  function disclose(summary: GraphNode['summary'], edge: GraphEdge) {
+    const { id, type, label } = summary;
+    nodes.push({ id, type, label: label?.value ?? '', summary: { id, type, label } });
+    edges.push(edge);
+  }
   if ('relations' in page) {
+    for (const { summary, statement } of page.relations) {
+      if (
+        !summary ||
+        statement.property.id !== property ||
+        statement.property.data_type !== 'wikibase-item' ||
+        statement.value.type !== 'value' ||
+        statement.value.content !== summary.id
+      )
+        continue;
+      disclose(summary, { from: node, property, to: summary.id, statement: statement.id });
+    }
     return {
-      nodes: page.relations.flatMap((row) =>
-        row.summary
-          ? [
-              {
-                id: row.summary.id,
-                type: row.summary.type,
-                label: row.summary.label?.value ?? '',
-                summary: {
-                  id: row.summary.id,
-                  type: row.summary.type,
-                  label: row.summary.label,
-                },
-              },
-            ]
-          : [],
-      ),
-      edges: page.relations
-        .map((row) => ({
-          from: node,
-          property,
-          to: row.summary?.id ?? '',
-          statement: row.statement.id,
-        }))
-        .filter((edge) => edge.to),
+      nodes,
+      edges,
       truncated: page.next
         ? [
             {
@@ -359,29 +359,13 @@ function expansionPage(
         : [],
     };
   }
+  for (const row of page.links) {
+    if (!row.summary || row.summary.id !== row.subject || row.property !== property) continue;
+    disclose(row.summary, { from: row.subject, property, to: node, statement: row.statement });
+  }
   return {
-    nodes: page.links.flatMap((row) =>
-      row.summary
-        ? [
-            {
-              id: row.subject,
-              type: row.summary.type,
-              label: row.summary.label?.value ?? '',
-              summary: {
-                id: row.summary.id,
-                type: row.summary.type,
-                label: row.summary.label,
-              },
-            },
-          ]
-        : [],
-    ),
-    edges: page.links.map((row) => ({
-      from: row.subject,
-      property,
-      to: node,
-      statement: row.statement,
-    })),
+    nodes,
+    edges,
     truncated: page.next ? [{ node, property, direction, cursor: page.next }] : [],
   };
 }
@@ -399,7 +383,6 @@ export async function readSubjectGraphPage(
     selection?: GraphSelection | undefined;
     expansion?: GraphTruncation | undefined;
     signal?: AbortSignal | undefined;
-    graph?: GraphPage | undefined;
     session?: string | undefined;
   },
 ): Promise<GraphRead> {
@@ -459,9 +442,17 @@ export async function readSubjectGraphPage(
     }
     if (input.expansion) {
       const expansion = input.expansion;
+      // The current graph admits the branch. Kernel checks the opaque cursor, including later pages and expiry.
+      if (
+        !selectedProperty.includes(expansion.property) ||
+        (query.direction !== 'both' && query.direction !== expansion.direction) ||
+        !graph.nodes.some((node) => node.id === expansion.node) ||
+        !graph.truncated.some((entry) => sameBranch(entry, expansion))
+      )
+        return { ok: false, reason: 'stale' };
+      // Kernel binds the graph cursor to Accept-Language. A language override would prepend the locale twice.
       const pageQuery = {
         property: expansion.property,
-        language: locale,
         limit: GRAPH_LIMIT,
         cursor: expansion.cursor,
       };
@@ -491,10 +482,11 @@ export async function readSubjectGraphPage(
       );
       if (expanded.status !== 200 || !extra || !('relations' in extra || 'links' in extra))
         return candidateFailure(expanded.status);
+      if ((expansion.direction === 'out') !== 'relations' in extra) return { ok: false, reason: 'stale' };
       graph = mergeGraphPage(
-        input.graph ?? graph,
+        graph,
         expansionPage(expansion.node, expansion.property, expansion.direction, extra),
-        expansion.node,
+        expansion,
       );
       session = tokenOf(expanded) ?? session;
     }
@@ -517,9 +509,15 @@ export async function readSubjectGraphPage(
       signal,
     );
     signal?.throwIfAborted();
+    if ('reason' in inspected) return inspected;
     if (requestedSelection?.kind === 'edge' && !matchesEdgeDetail(current.data, inspected.detail, requestedSelection))
       return { ok: false, reason: 'stale' };
-    if (requestedSelection?.kind === 'node' && !inspected.detail) return candidateFailure(404);
+    if (requestedSelection?.kind === 'node') {
+      if (!inspected.detail) return candidateFailure(404);
+      const subject = inspected.detail.subject.subject;
+      if (subject.id !== requestedSelection.id || subject.context !== current.data.subject.context)
+        return { ok: false, reason: 'stale' };
+    }
     const retained = { graph, detail: inspected.detail, query };
     cost.bytesRetained = jsonBytes(retained);
     if (cost.bytesRetained > GRAPH_DETAIL_BYTE_CAP + jsonBytes(graph)) return candidateFailure(503);

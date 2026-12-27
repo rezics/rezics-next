@@ -141,8 +141,10 @@ link in the discussion pane. A suggested Concept can have no visible opening her
 address contains only the localized Realm path, Tags view and selected Concept. It confers no
 access and starts from the first page.
 
-Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
-keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
+With a disclosed selection, **Switch tags** names the current Concept even if it is off the directory
+page. Each alternative link describes the switch alongside its minimum count. Choosing another `tag`
+preserves `tagCursor` and opens its first discussion page with an empty title filter. Choosing the
+current tag just focuses its discussions. Directory paging keeps the selection and `threadCursor`.
 Discussion paging preserves the directory window. After Next, each list can offer its own Previous link
 from a known later position. First covers the same action on page two. A direct address supplies no
 predecessor. Each movement rereads the requested window under the current reader.
