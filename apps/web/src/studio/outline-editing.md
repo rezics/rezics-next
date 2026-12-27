@@ -155,7 +155,9 @@ Source consent controls apply only to reused Posts and clear when the author sel
 
 Point publication requires an existing non-null public pointer. It reads exact publication metadata and owns one
 replacing draft window and one replacing public window, each capped at 20 body-free rows with explicit continuation
-and retry. No complete-tree reader, manifest synthesis, scans, automatic refill or per-row request is involved.
+and retry. Manual selection reads no complete tree and makes no per-row requests.
+The optional [outline comparison](release.md#compare-outlines) walks additional pages on request
+and hands back exact page addresses for selection.
 Select the draft chapter and explicitly read its exact saved bytes. Add review freezes both expected pointers,
 occurrence, target, public parent/before anchors and at most 15 explicitly included ancestor parts. The author
 observes each required draft ancestor and either includes its title or confirms the corresponding public part.
