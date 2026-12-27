@@ -13,6 +13,15 @@ export const tools = {
 } as const;
 export type Tool = keyof typeof tools;
 export const toolNames = Object.keys(tools) as Tool[];
+
+/** Display-only evidence from the version that opened A. Never a tool setting or a file identity. */
+export type PreviewReference = {
+  tool: 'model';
+  versionLabel: { text: string; lang?: string | undefined };
+  version: string;
+  triangles: string;
+};
+
 export type Settings = Partial<
   Record<'spriteColumns' | 'spriteRows' | 'frameRate' | 'emissionRate' | 'maxParticles' | 'particleLifetime', number>
 >;

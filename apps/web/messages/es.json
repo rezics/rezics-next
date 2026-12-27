@@ -471,6 +471,8 @@
   "asset_model_retry": "Reintentar",
   "asset_model_save": "Guardar PNG",
   "asset_model_scene_counts": "Los vértices y triángulos se cuentan por cada instancia de la malla en la escena predeterminada. Al importar glTF o GLB al catálogo, REZICS cuenta los triángulos una vez por definición de malla.",
+  "asset_model_scene_reference": "Se cuentan los vértices y triángulos de cada instancia de una malla en la escena predeterminada. La ficha puede contar las mallas repetidas de otra forma. La coincidencia de los totales no identifica el archivo.",
+  "asset_model_scene_triangles": "Triángulos de la escena local",
   "asset_model_side": "Lado",
   "asset_model_skeleton": "Esqueleto",
   "asset_model_speed": "Velocidad de reproducción",

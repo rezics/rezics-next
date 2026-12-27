@@ -471,6 +471,8 @@
   "asset_model_retry": "再試行",
   "asset_model_save": "PNG を保存",
   "asset_model_scene_counts": "頂点と三角形は、デフォルトシーンの配置ごとに数えます。REZICS カタログに glTF または GLB を取り込む際は、メッシュ定義ごとに三角形を 1 回だけ数えます。",
+  "asset_model_scene_reference": "デフォルトシーンでは、メッシュの配置ごとに頂点と三角形を数えます。同じメッシュを複数回使う場合、カタログとは数え方が異なることがあります。数が一致してもファイルは特定できません。",
+  "asset_model_scene_triangles": "ローカルシーンの三角形数",
   "asset_model_side": "側面",
   "asset_model_skeleton": "スケルトン",
   "asset_model_speed": "再生速度",

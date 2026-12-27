@@ -471,6 +471,8 @@
   "asset_model_retry": "重试",
   "asset_model_save": "保存 PNG",
   "asset_model_scene_counts": "默认场景中，网格每放置一次就计入一次顶点和三角面。将 glTF 或 GLB 导入 REZICS 目录时，每个网格定义的三角面只计一次。",
+  "asset_model_scene_reference": "默认场景中，网格每放置一次就计入一次顶点和三角面。目录记录对重复网格的计数方式可能不同。仅凭计数一致，无法确认是同一文件。",
+  "asset_model_scene_triangles": "本地场景三角面数",
   "asset_model_side": "侧面",
   "asset_model_skeleton": "显示骨架",
   "asset_model_speed": "播放速度",

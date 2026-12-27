@@ -471,6 +471,8 @@
   "asset_model_retry": "Réessayer",
   "asset_model_save": "Enregistrer en PNG",
   "asset_model_scene_counts": "Les sommets et les triangles sont comptés à chaque emplacement du maillage dans la scène par défaut. Lors de l’import de fichiers glTF ou GLB dans le catalogue, REZICS compte les triangles une fois par définition de maillage.",
+  "asset_model_scene_reference": "Les sommets et les triangles sont comptés à chaque emplacement du maillage dans la scène par défaut. La fiche peut compter les maillages répétés autrement. Des totaux identiques ne suffisent pas à identifier le fichier.",
+  "asset_model_scene_triangles": "Triangles de la scène locale",
   "asset_model_side": "Côté",
   "asset_model_skeleton": "Squelette",
   "asset_model_speed": "Vitesse de lecture",

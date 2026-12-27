@@ -471,6 +471,8 @@
   "asset_model_retry": "Erneut versuchen",
   "asset_model_save": "PNG speichern",
   "asset_model_scene_counts": "In der Standardszene zählen die Eckpunkte und Dreiecke bei jeder Platzierung. Beim Import von glTF oder GLB in den REZICS-Katalog zählen die Dreiecke einmal pro Mesh-Definition.",
+  "asset_model_scene_reference": "In der Standardszene zählen die Eckpunkte und Dreiecke bei jeder Platzierung eines Meshs. Der Katalogeintrag kann wiederholte Meshs anders zählen. Gleiche Werte reichen nicht aus, um die Datei zu identifizieren.",
+  "asset_model_scene_triangles": "Dreiecke in der lokalen Szene",
   "asset_model_side": "Seite",
   "asset_model_skeleton": "Skelett",
   "asset_model_speed": "Wiedergabegeschwindigkeit",

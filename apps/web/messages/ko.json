@@ -471,6 +471,8 @@
   "asset_model_retry": "다시 시도",
   "asset_model_save": "PNG 저장",
   "asset_model_scene_counts": "기본 장면에서 메시를 배치할 때마다 꼭짓점과 삼각형을 셉니다. REZICS 카탈로그에 glTF 또는 GLB를 가져올 때는 메시 정의별로 삼각형을 한 번만 셉니다.",
+  "asset_model_scene_reference": "기본 장면에서 메시를 배치할 때마다 꼭짓점과 삼각형을 셉니다. 카탈로그 기록에서는 반복된 메시를 다르게 셀 수 있습니다. 개수가 같아도 파일을 식별할 수 없습니다.",
+  "asset_model_scene_triangles": "로컬 장면의 삼각형 수",
   "asset_model_side": "측면",
   "asset_model_skeleton": "골격",
   "asset_model_speed": "재생 속도",
