@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
-import type { ReplyEditorMode } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Check, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
@@ -10,12 +9,11 @@ import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
-import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
+import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import { knowledgeEditorLabels } from './editor-labels';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { MemoCaptureTimes, memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
 import type {
@@ -144,7 +142,6 @@ export function MemoWorkspace({
   const saveWhenReady = useRef(false);
   const [changing, setChanging] = useState(false);
   const [editor, setEditor] = useState(0);
-  const [mode, setMode] = useState<ReplyEditorMode>('quick');
   const [progress, setProgress] = useState<Progress>({ state: 'idle' });
   const [history, setHistory] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -156,7 +153,6 @@ export function MemoWorkspace({
   const locked = useRef(false);
   const generation = useRef(0);
   const [lifecycle, setLifecycle] = useState(false);
-  const labels = useMemo(knowledgeEditorLabels, [locale]);
   const valid = useMemo(() => Boolean(documentText(draft).trim()), [draft]);
   const textDirty = changing || (draft !== base.current && (!!head || valid));
   const tag = pendingTag(organization);
@@ -225,7 +221,6 @@ export function MemoWorkspace({
     setChanging(false);
     setDraft(value);
     setEditor((id) => id + 1);
-    setMode('quick');
   }
 
   function reset() {
@@ -434,21 +429,6 @@ export function MemoWorkspace({
           ref={focus}
           tabIndex={-1}
           className="min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1"
-          onKeyDownCapture={(event) => {
-            if (
-              (event.metaKey || event.ctrlKey) &&
-              event.key === 'Enter' &&
-              !event.nativeEvent.isComposing &&
-              !event.repeat &&
-              event.target instanceof HTMLElement &&
-              event.target.closest('.ProseMirror')
-            ) {
-              event.preventDefault();
-              event.stopPropagation();
-              if (pending.current && writable && !blocked) saveWhenReady.current = true;
-              else save();
-            }
-          }}
         >
           {!head && !blocked && resume && operations.can('read') && (
             <Button
@@ -498,20 +478,14 @@ export function MemoWorkspace({
             </div>
           )}
           {showing && !waiting && (head || progress.state !== 'missing') && (
-            <div className="min-w-0 space-y-1 lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-48!">
-              <PreferredRichTextEditor
+            <div className="min-w-0 space-y-1">
+              <MemoComposer
                 key={editor}
-                compact
+                locale={locale}
                 value={draft}
-                labels={labels}
-                label={m.knowledge_memo_body()}
-                placeholder={m.knowledge_note_placeholder()}
-                lang={locale}
-                replyControls={{
-                  mode,
-                  onModeChange: setMode,
-                  fullEditor: m.thread_reply_full_editor(),
-                  quickReply: m.knowledge_memo_compact(),
+                onShortcut={() => {
+                  if (pending.current && writable && !blocked) saveWhenReady.current = true;
+                  else save();
                 }}
                 onSnapshotPending={() => {
                   // A later keystroke belongs to a new draft, beyond the shortcut's requested snapshot.
@@ -536,7 +510,6 @@ export function MemoWorkspace({
                     save();
                   }
                 }}
-                onSave={save}
                 readOnly={readOnly}
                 actions={
                   <>

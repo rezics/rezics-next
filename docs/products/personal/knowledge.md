@@ -1,10 +1,31 @@
 ---
 title: "Notes"
-description: "Write a private memo, find it again and develop a passage in a notebook."
+description: "Try a quick note, keep a text file or save a private memo and develop it in a notebook."
 ---
 
-Open **Notes** at `/knowledge`. Write a thought and choose **Save** or press
-**Ctrl + Enter** (**⌘ + Enter** on Mac). A memo needs no title. Only you can
+Open **Notes** at `/knowledge` and start writing. A note needs no title.
+
+## Try Notes before signing in
+
+Your writing stays on the open page. Before leaving, reloading or signing in,
+choose **Keep a copy**. Review the plain text, choose **Download .txt** and
+check that the file arrived. It keeps line breaks and typed URLs. Formatting
+and link destinations stay out of the file. Reveal spoilers to include them.
+
+If the file does not arrive, choose **Copy** and paste the text somewhere safe.
+If clipboard access is blocked, choose **Select all text** and copy it manually.
+Choose **I have my copy** once you have checked it. You can keep editing.
+Make a fresh copy after any changes.
+
+To save in an account, sign in or create an account. Open **Import & export**,
+choose **Import files** and select the downloaded file. Review and select the
+note before saving it. You can also paste the text into a new memo and choose
+**Save**. Signing in alone clears the page without transferring your note.
+
+## Save a private memo
+
+When signed in, write a thought and choose **Save** or press
+**Ctrl + Enter** (**⌘ + Enter** on Mac). Only you can
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts. Unsaved writing stays in the open editor.
 

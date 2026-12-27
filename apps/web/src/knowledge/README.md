@@ -8,10 +8,27 @@ a published revision.
 
 | When the person wants to… | Web guide | Start in code |
 | --- | --- | --- |
+| Write before signing in | [Try Notes](../../../../docs/products/personal/knowledge.md#try-notes-before-signing-in) | [Visitor](memo-visitor.tsx) and [shared editor](memo-composer.tsx) |
 | Write or reopen a private memo | [Capture a memo](writing.md#capture-a-memo) | [Account entry](memo-route.tsx) and [workspace](memo-workspace.tsx) |
 | Find a notebook, expand a branch or continue a draft | [Navigation and writing](writing.md) | [Notebook outline](navigation-page.tsx) and [private editor](private-page.tsx) |
 | Read, cite or reuse an exact public passage | [Publication and references](public-reading.md) | [Publication panel](publication-panel.tsx) and [copy visit](transfer-visit.ts) |
 | Compare revisions, repair a reference or restore a subtree | [History and recovery](history-recovery.md) | [Revision reads](history.ts) and [lifecycle controller](lifecycle-controller.ts) |
+
+## Keep a visitor's note
+
+Only the bare Notes entry offers a temporary editor to a confirmed signed-out
+reader. The [composer](memo-composer.tsx) shares the same text editor, modes and
+shortcuts with private writing. The [visitor](memo-visitor.tsx) holds a single
+draft in memory. It receives no account operations. A page exit, session change
+or language change retires that visit. Keep the sign-in return address free of
+draft content, identifiers and transfer state.
+
+**Keep a copy** checks the actual UTF-8 file through the local [import
+preview](memo-import-preview.ts) before enabling download. A blocked delivery
+leaves the complete text selectable. Only the writer can confirm they kept a
+copy. The next edit renews the departure warning. In the [Visitor
+story](../stories/content/knowledge/knowledge-memos.stories.tsx), keep a file
+and open it in the signed-in Recent story to review the round trip.
 
 ## Find and resume a memo
 

@@ -17,6 +17,7 @@ import { isKnowledgeId } from './private-knowledge';
 import { prepareKnowledgeOrganizationVisit, readKnowledgeMemoVisit, writeKnowledgeMemoVisit } from './private-server';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { memoReturn } from './memo-return';
+import { MemoVisitor } from './memo-visitor';
 import { MemoWorkspace, type MemoOperations } from './memo-workspace';
 
 const operations = [
@@ -133,15 +134,26 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     value.rejected ||
     exposure.isError ||
     exposure.data?.state === 'unavailable';
+  const visitor = !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 pb-12 [overflow-wrap:anywhere]">
+    <div
+      className={`mx-auto w-full min-w-0 space-y-4 pb-12 [overflow-wrap:anywhere] ${visitor ? 'max-w-3xl' : 'max-w-6xl'}`}
+    >
       {(!access || failed || retired === owner || (!canCapture && !canList)) && (
         <header className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="notes" />
           {session.state === 'signed-in' && notebookAction}
         </header>
       )}
-      {session.state === 'signed-out' ? (
+      {visitor ? (
+        <MemoVisitor
+          key={owner}
+          locale={locale}
+          current={() =>
+            source.snapshot() === revision && source.read()?.state === 'signed-out' && getLocale() === locale
+          }
+        />
+      ) : session.state === 'signed-out' ? (
         <a
           href={websiteSignInHref(`/${locale}/knowledge${capture ? '/new' : ''}`)}
           className={buttonVariants({ className: knowledgeControl })}
