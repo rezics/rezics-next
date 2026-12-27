@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
 import { useSubjectLabels, type Labels } from '../subject/public-labels';
 import { bookCountNumber } from '../subject/book-length';
+import type { BookTagDraft } from './book-tag-draft';
 import { ConditionConceptPicker } from './condition-concept-picker';
 import type { ConditionConceptLookup } from './condition-concept-model';
 import {
@@ -268,6 +269,7 @@ function CountRange({
 }
 
 type BookTagCriteriaProps = {
+  tagDraft: BookTagDraft;
   condition: FilterDocument | undefined;
   lookup: ConditionConceptLookup;
   labels: Labels;
@@ -277,6 +279,7 @@ type BookTagCriteriaProps = {
 };
 
 export function BookTagCriteria({
+  tagDraft,
   condition,
   lookup,
   labels,
@@ -320,12 +323,16 @@ export function BookTagCriteria({
         lookup={lookup}
         preventImplicitSubmit={preventImplicitSubmit}
         onChange={onCondition}
-        onAddTag={(tag) => {
-          const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
-          const next = new Map([...labels].filter(([id]) => selected.has(id)));
-          next.set(tag.id, tag.label);
-          if (tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
-          onCondition(selection.add(tag), next);
+        tagDraft={{
+          ...tagDraft,
+          matching: selection.matching,
+          add(tag) {
+            const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
+            const next = new Map([...labels].filter(([id]) => selected.has(id)));
+            next.set(tag.id, tag.label);
+            if (tag.schemeLabel) next.set(tag.scheme, tag.schemeLabel);
+            onCondition(selection.add(tag), next);
+          },
         }}
       />
     </div>

@@ -53,6 +53,16 @@ test('a failed continuation focuses retry and preserves its exact cursor', async
   expect(document.activeElement).toBe(host.querySelector('h2'));
 });
 
+test('a refused continuation focuses the explanation without offering cursor recovery', async () => {
+  const read = deferred<BanReadState>();
+  await paint(props('one', ready('page-two'), () => read.promise));
+  await activate(m.realm_bans_next());
+  await settle(read, { state: 'forbidden' });
+  expect(document.activeElement?.textContent).toBe(m.realm_bans_forbidden());
+  expect(button(m.realm_bans_restart())).toBeUndefined();
+  expect(button(m.realm_bans_read_retry())).toBeUndefined();
+});
+
 test('an ABA caller replacement retires a deferred read focus intent', async () => {
   const oldRead = deferred<BanReadState>();
   const initial = ready('page-two');

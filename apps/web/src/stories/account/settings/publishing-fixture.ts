@@ -70,12 +70,30 @@ const inventory: PublishingGrant[] = [
 export const pair = 'A'.repeat(43);
 export const pairingPath = '/settings#publishing?bot=' + bot.id + '&pairing=' + pair;
 
-export function publishingFixture({ saved = false, large = false, repliesOnly = false, software = 'native' } = {}) {
+type Revocation = {
+  loseResponse: boolean;
+  readback: () => Promise<'ready' | 'unavailable' | 'stale'>;
+};
+
+export function publishingFixture({
+  saved = false,
+  large = false,
+  repliesOnly = false,
+  software = 'native',
+  revocation,
+}: { saved?: boolean; large?: boolean; repliesOnly?: boolean; software?: string; revocation?: Revocation } = {}) {
   const requests = prepareStoryServerRequests();
   resetConversationExamples();
   if (saved) updateInvitations(discussionReaderId, reference, author);
   const fetcher = globalThis.fetch;
   const grants = structuredClone(inventory);
+  if (revocation) {
+    // The same person can still reply in one discussion under a separate grant.
+    grants[1]!.recipient = grants[0]!.recipient;
+    grants.length = 2;
+  }
+  let lost: { id: string; key: string } | undefined;
+  let refresh: PublishingGrant | undefined;
   const interrupted = new Map<string, string>();
   const accepted = new Set<string>();
   if (large) {
@@ -128,7 +146,14 @@ export function publishingFixture({ saved = false, large = false, repliesOnly = 
     if (path === ownerPath && request.method === 'GET') {
       const after = url.searchParams.get('after');
       const start = after ? grants.findIndex((grant) => grant.grantId === after) + 1 : 0;
-      const page = grants.slice(start, start + 20);
+      let page = grants.slice(start, start + 20);
+      if (refresh && revocation) {
+        const previous = refresh;
+        refresh = undefined;
+        const result = await revocation.readback();
+        if (result === 'unavailable') return Response.json({}, { status: 503 });
+        if (result === 'stale') page = page.map((grant) => (grant.grantId === previous.grantId ? previous : grant));
+      }
       return Response.json({ grants: page, next: start + 20 < grants.length ? page.at(-1)?.grantId : null });
     }
     if (path === ownerPath && request.method === 'POST') {
@@ -146,6 +171,18 @@ export function publishingFixture({ saved = false, large = false, repliesOnly = 
     if (path.startsWith(ownerPath + '/') && request.method === 'DELETE') {
       const grant = grants.find((value) => value.grantId === path.split('/').at(-1));
       if (!grant) return Response.json({}, { status: 404 });
+      if (revocation?.loseResponse) {
+        const key = request.headers.get('idempotency-key');
+        if (!key || (lost && (lost.id !== grant.grantId || lost.key !== key)))
+          return Response.json({}, { status: 409 });
+        if (!lost) {
+          lost = { id: grant.grantId, key };
+          grant.status = 'revoked';
+          return Response.json({}, { status: 503 });
+        }
+        lost = undefined;
+      }
+      if (revocation) refresh = { ...grant };
       grant.status = 'revoked';
       return Response.json({ revoked: true });
     }

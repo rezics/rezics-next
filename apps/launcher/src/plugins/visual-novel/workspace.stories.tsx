@@ -203,7 +203,7 @@ export const MovedInstallation: Story = {
   },
 };
 
-function sharedBackups(scenario: 'shared' | 'moved' | 'preset' = 'shared') {
+function sharedBackups(scenario: 'shared' | 'moved' | 'preset' | 'repeat' = 'shared') {
   return withDesktop('copies', () => {
     const library = structuredClone(libraryFor('copies'));
     const other = library.instances.find((game) => game.id === 'game-night-train-archive')!;
@@ -237,7 +237,14 @@ function sharedBackups(scenario: 'shared' | 'moved' | 'preset' = 'shared') {
           },
         ]
       : [{ id: 'chapter', label: 'Harbor · Standalone', createdAt: '2026-05-12T10:00:00Z', files: 3, bytes: 500 }];
-    let current = { files: 5, bytes: 830 };
+    let current = scenario === 'repeat' ? { files: 3, bytes: 500 } : { files: 5, bytes: 830 };
+    let sequence = 0;
+    // Equal file totals can belong to different scenes. Only the mock host knows the contents.
+    let liveScene = 'pier';
+    const scenes = new Map(snapshots.map(({ id }) => [id, id]));
+    function revision(id: string) {
+      return JSON.stringify([id, scenes.get(id), liveScene, sequence]);
+    }
     return {
       async editVisualNovelPresets(id, change, revision) {
         return { ...(await presets.editVisualNovelPresets(id, change, revision)), saveDirectory: path };
@@ -266,7 +273,8 @@ function sharedBackups(scenario: 'shared' | 'moved' | 'preset' = 'shared') {
       previewRestore: async (_, id, requested) => {
         const moved = scenario === 'moved' && id === 'chapter';
         const choices = requested ?? (moved ? [] : [{ sourceId: 'selected' as const, targetId: 'selected' as const }]);
-        const snapshot = snapshots.find((row) => row.id === id)!;
+        const snapshot = snapshots.find((row) => row.id === id);
+        if (!snapshot) throw new Error('Backup unavailable.');
         const selected = choices[0]?.targetId === 'selected';
         return {
           snapshot,
@@ -293,20 +301,27 @@ function sharedBackups(scenario: 'shared' | 'moved' | 'preset' = 'shared') {
             destinations: [{ id: 'selected', path }],
             choices,
           },
-          ...(selected && { review: { revision: String(snapshots.length), choices } }),
+          ...(selected && { review: { revision: revision(id), choices } }),
         };
       },
       restoreSnapshot: async (_, id, _risk, review) => {
-        if (!review.confirmShared || review.revision !== String(snapshots.length))
-          throw new Error('Review shared saves again.');
-        const snapshot = snapshots.find((row) => row.id === id)!;
-        snapshots.unshift({
-          id: 'recovery-' + snapshots.length,
+        if (!review.confirmShared || review.revision !== revision(id)) throw new Error('Review shared saves again.');
+        const snapshot = snapshots.find((row) => row.id === id);
+        if (!snapshot) throw new Error('Backup unavailable.');
+        // Same timestamp, matching ends and descending IDs put the second recovery below the first.
+        sequence++;
+        const recoveryId = 'snapshot-2c064129-98b3-453c-9642-' + (200000 - sequence) + '46ad19';
+        scenes.set(recoveryId, liveScene);
+        liveScene = scenes.get(id)!;
+        snapshots.push({
+          id: recoveryId,
           label: 'Before restore',
           createdAt: '2026-05-14T10:00:00Z',
           ...current,
         });
+        snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
         current = { files: snapshot.files, bytes: snapshot.bytes };
+        return { recoverySnapshotId: recoveryId };
       },
     };
   });
@@ -342,6 +357,29 @@ export const SharedSaves: Story = {
     await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Preview restore' }));
     await expect(await canvas.findByRole('button', { name: 'Restore shared saves' })).toBeDisabled();
+  },
+};
+
+export const RepeatedRestore: Story = {
+  beforeEach: sharedBackups('repeat'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Restore Harbor, then its Before restore backup. Both recovery copies have the same timestamp, size and file count. The second restore displaced Harbor.',
+      },
+    },
+  },
+  play: async (context) => {
+    await SharedSaves.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('checkbox', { name: /I understand/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Restore shared saves' }));
+    const copy = await canvas.findByText('Before restore', { selector: 'bdi' });
+    await userEvent.click(within(copy.closest('li')!).getByRole('button', { name: 'Preview restore' }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /I understand/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Restore shared saves' }));
+    await expect(await canvas.findByRole('button', { name: 'Preview replaced saves' })).toBeEnabled();
   },
 };
 

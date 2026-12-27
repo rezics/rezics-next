@@ -33,7 +33,7 @@ test('an imported game shows its folder and file review, then downloads to histo
     const applyCloudSave = mock(async (ticket: string, _parent: string | null, _confirmed?: boolean) =>
       ticket === 'upload' ? null : imported,
     );
-    const restoreSnapshot = mock(async () => {});
+    const restoreSnapshot = mock(async () => ({ recoverySnapshotId: null }));
     const api = {
       inspectAccountStorage: async () => ({ ...quota, snapshots: [remote], review: 'inventory' }),
       listCloudSaves: async () => ({ ...quota, folder, profileId, local: [local], remote: [remote], worlds: [] }),

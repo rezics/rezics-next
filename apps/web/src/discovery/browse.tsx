@@ -29,6 +29,7 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react';
+import { assetCodeLabel, browseAssetKinds } from '../features/catalogue/asset-codes';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
@@ -37,6 +38,16 @@ import { PageHeading } from '../shell/page-heading';
 
 import type { Occupations, Role } from './occupations';
 export { occupationIds } from './occupations';
+
+const assetIcons = {
+  model: Box,
+  sprite: Grid2X2,
+  animation: Clapperboard,
+  material: Palette,
+  vfx: Sparkles,
+  ui: PanelsTopLeft,
+  audio: AudioLines,
+};
 
 type Destination = { title: string; href: string; icon: LucideIcon; all?: { label: string; href: string } };
 
@@ -179,13 +190,11 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
           heading={m.rw_catalogue_assets()}
           items={[
             { title: m.asset_search_scope(), icon: Shapes, href: browseAssets() },
-            { title: m.rw_catalogue_code_model(), icon: Box, href: browseAssets('model') },
-            { title: m.asset_search_sheets(), icon: Grid2X2, href: browseAssets('sprite') },
-            { title: m.rw_catalogue_code_animation(), icon: Clapperboard, href: browseAssets('animation') },
-            { title: m.rw_catalogue_code_material(), icon: Palette, href: browseAssets('material') },
-            { title: m.rw_catalogue_code_vfx(), icon: Sparkles, href: browseAssets('vfx') },
-            { title: m.rw_catalogue_code_ui(), icon: PanelsTopLeft, href: browseAssets('ui') },
-            { title: m.rw_catalogue_code_audio(), icon: AudioLines, href: browseAssets('audio') },
+            ...browseAssetKinds.map((kind) => ({
+              title: kind === 'sprite' ? m.asset_search_sheets() : assetCodeLabel(kind, locale),
+              icon: assetIcons[kind],
+              href: browseAssets(kind),
+            })),
             { title: m.asset_tool_all(), icon: Wrench, href: root + '/catalogue/tools' },
             { title: m.rw_catalogue_element(), icon: Gamepad2, href: search('rezics:GameElement') },
             {

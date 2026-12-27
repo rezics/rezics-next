@@ -207,6 +207,13 @@ Global, Realm, Subject and Questions lists offer a separate search for replies. 
 discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
 Quotations have no reply stream. Opening the picker and selecting rows make no requests.
 
+When a Global or Realm opening search has no rows, the reader can choose discussions to search for
+the same words in replies. This action removes the opening query and starts at the first window with
+the same order, questions-only choice and answer status. The original opening search stays in its own
+history entry. Pass the phrase in memory only to the new window of the same reader. Open the picker
+with no selections and wait for an explicit submission. Closing it drops the phrase. See
+[Find an answer in replies](../stories/community/discussions/global-discussions.stories.tsx).
+
 Submit once to read one page in each selected discussion concurrently. Each page uses the same private
 read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and
 restart controls. Number each discussion's reply windows independently and offer the same bounded
