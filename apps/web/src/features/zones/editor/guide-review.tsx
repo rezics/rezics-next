@@ -2,7 +2,7 @@ import type { ZonePage } from '@rezics/composition';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
 import { validZoneFocus } from '../../../zones/visit';
@@ -43,10 +43,10 @@ function Destination({
 }) {
   const choices = review.choices.filter(({ page }) => link.index >= 0 || (page !== link.source && page.route));
   const [id, choose] = useState(link.target?.id);
-  const [node, focus] = useState('');
+  const [node, focus] = useState(link.heading?.node ?? '');
   const target = choices.find((item) => item.page.id === id);
   const headings = link.index >= 0 ? target?.headings.filter((item) => validZoneFocus(item.node)) : undefined;
-  const suffix = node ? '?focus=' + node : '';
+  const suffix = headings?.some((item) => item.node === node) ? '?focus=' + node : '';
   if (!choices.length) return <p>{m.zone_links_add()}</p>;
   return (
     <div className="space-y-3 py-2">
@@ -65,7 +65,7 @@ function Destination({
         <ChoiceField
           wrap
           label={m.zone_links_location()}
-          value={node}
+          value={suffix ? node : ''}
           disabled={disabled}
           items={[
             { value: '', label: m.zone_links_top() },
@@ -101,6 +101,7 @@ function Destination({
 
 export function GuideReferences({
   review,
+  ref,
   selected,
   checks,
   disabled,
@@ -109,6 +110,7 @@ export function GuideReferences({
   onPreview,
 }: {
   review: GuideReview;
+  ref: Ref<() => void>;
   selected: ZonePage;
   checks: EditorState['guestChecks'] | undefined;
   disabled: boolean;
@@ -138,9 +140,13 @@ export function GuideReferences({
     requestAnimationFrame(() => {
       const summary = region.current?.querySelector('summary');
       summary?.focus();
-      summary?.scrollIntoView({ block: 'center' });
+      region.current?.scrollIntoView({ block: 'start' });
     });
   }
+  useImperativeHandle(ref, () => () => {
+    if (region.current) region.current.open = true;
+    move(1);
+  });
   return (
     <NativeDisclosure
       id="zone-references"
@@ -163,72 +169,82 @@ export function GuideReferences({
           const guest = target && checks?.get(target.id);
           const open = editing === id;
           return (
-            <li key={id} className="space-y-1 py-3 wrap-anywhere">
-              <p>
-                <strong>
-                  <bdi>{path(link.source.route)}</bdi>
-                </strong>{' '}
-                · <bdi lang={link.label.lang}>{link.label.text}</bdi>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                <bdi dir="ltr">
-                  {link.index < 0 ? 'Section' : 'LinkGrid'} · {link.block}
-                  {link.index >= 0 && ' · ' + (link.index + 1)}
-                </bdi>
-              </p>
-              <p>
-                <bdi dir="ltr">
-                  /{link.path}
-                  {link.suffix}
-                </bdi>
-                {link.alias && target && (
-                  <>
-                    {' '}
-                    · {m.zone_links_alias()} → <bdi>{path(target.route)}</bdi>
-                  </>
-                )}
-              </p>
-              {link.rewrite !== undefined && (
-                <p>
-                  {m.zone_links_save()} →{' '}
-                  <bdi dir="ltr">
-                    /{link.rewrite}
-                    {link.suffix}
-                  </bdi>
-                </p>
-              )}
-              {link.issue && (
-                <p className={issues.has(link) ? 'font-medium text-destructive' : 'text-muted-foreground'}>
-                  {description(link)}
-                </p>
-              )}
-              {guest && (
-                <p>
-                  {m.zone_editor_route()} ·{' '}
-                  {guest === 'open'
-                    ? m.zone_guide_opened()
-                    : guest === 'missing'
-                      ? m.zone_guide_closed()
-                      : m.zone_guide_unknown()}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                {editable && (
-                  <Button
-                    className="ui-control"
-                    variant="outline"
-                    disabled={disabled}
-                    aria-expanded={open}
-                    onClick={() => setEditing(open ? undefined : id)}
-                  >
-                    {open ? m.action_cancel() : m.zone_links_change()}
-                  </Button>
-                )}
-                {target && checks && link.issue !== 'hidden' && (
-                  <Button className="ui-control" variant="link" disabled={disabled} onClick={() => onPreview(target)}>
-                    {m.zone_links_preview()}
-                  </Button>
-                )}
+            <li key={id} className="@container py-3 wrap-anywhere">
+              <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <p>
+                    <strong>
+                      <bdi>{path(link.source.route)}</bdi>
+                    </strong>{' '}
+                    · <bdi lang={link.label.lang}>{link.label.text}</bdi>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    <bdi dir="ltr">
+                      {link.index < 0 ? 'Section' : 'LinkGrid'} · {link.block}
+                      {link.index >= 0 && ' · ' + (link.index + 1)}
+                    </bdi>
+                  </p>
+                  <p>
+                    <bdi dir="ltr">
+                      /{link.path}
+                      {link.suffix}
+                    </bdi>
+                    {link.alias && target && (
+                      <>
+                        {' '}
+                        · {m.zone_links_alias()} → <bdi>{path(target.route)}</bdi>
+                      </>
+                    )}
+                  </p>
+                  {link.rewrite !== undefined && (
+                    <p>
+                      {m.zone_links_save()} →{' '}
+                      <bdi dir="ltr">
+                        /{link.rewrite}
+                        {link.suffix}
+                      </bdi>
+                    </p>
+                  )}
+                  {link.heading && (
+                    <p>
+                      <span className="text-muted-foreground">{m.zone_links_location()} · </span>
+                      <bdi lang={link.heading.lang}>{link.heading.text}</bdi>
+                    </p>
+                  )}
+                  {link.issue && (
+                    <p className={issues.has(link) ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+                      {description(link)}
+                    </p>
+                  )}
+                  {guest && (
+                    <p>
+                      {m.zone_editor_route()} ·{' '}
+                      {guest === 'open'
+                        ? m.zone_guide_opened()
+                        : guest === 'missing'
+                          ? m.zone_guide_closed()
+                          : m.zone_guide_unknown()}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 @lg:max-w-[48%] @lg:justify-end">
+                  {editable && (
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      disabled={disabled}
+                      aria-expanded={open}
+                      onClick={() => setEditing(open ? undefined : id)}
+                    >
+                      {open ? m.action_cancel() : m.zone_links_change()}
+                    </Button>
+                  )}
+                  {target && checks && link.issue !== 'hidden' && (
+                    <Button className="ui-control" variant="link" disabled={disabled} onClick={() => onPreview(target)}>
+                      {m.zone_links_preview()}
+                    </Button>
+                  )}
+                </div>
               </div>
               {open && editable && (
                 <Destination
