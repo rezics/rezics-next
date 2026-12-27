@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { applySearchFacetState, createSearchApplication } from '../src/search/search-application';
+import { applySearchFacetState, createSearchApplication, searchFacetRetry } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
@@ -288,10 +288,12 @@ test('filtered Book windows use applicable facet previews and retain native refu
   const options: FacetRequest[] = [];
   let standalone = 0;
   let refuse = false;
+  let preparing = false;
   let proved = false;
   const reply = (body: FacetRequest) => {
     options.push(body);
     if (refuse) return { status: 403, error: { code: 'forbidden' } };
+    if (preparing) return { status: 503, error: { code: 'index_not_ready' } };
     return {
       status: 200,
       data: {
@@ -380,4 +382,22 @@ test('filtered Book windows use applicable facet previews and retain native refu
   expect(options).toHaveLength(5);
   expect(standalone).toBe(1);
   expect(document.recovery).toMatchObject({ status: 'denied' });
+
+  // A list retry can settle while its independent first page of choices is still preparing.
+  refuse = false;
+  proved = false;
+  preparing = true;
+  const pending = await app.read(request, { signal });
+  expect(pending.refinement?.initial?.status).toBe('preparing');
+  expect(pending.selectedFacetLabels['schema:keywords']?.[keyword]).toBeUndefined();
+  const ready = first.refinement?.initial;
+  if (ready?.status !== 'ready') throw new Error('Expected current choices');
+  expect(searchFacetRetry(pending, options[0]!.facets, ready, 'en')).toEqual({ initial: ready });
+  const choices = ready.page.facets.filter(({ property }) => property === 'schema:keywords');
+  const one = { ...ready, page: { ...ready.page, facets: choices } };
+  const tag = { property: 'schema:keywords', size: 10 };
+  expect(searchFacetRetry(pending, [tag], one, 'en')).toEqual({
+    labels: { 'schema:keywords': { [keyword]: first.selectedFacetLabels['schema:keywords']![keyword] } },
+  });
+  expect(searchFacetRetry(pending, [{ ...tag, cursor: 'later' }], one, 'en')).toBeUndefined();
 });

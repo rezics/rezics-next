@@ -1990,7 +1990,12 @@ function SubjectLibrarySlotView({
   const historyAvailable = useOperation('progress_session.list');
   const copies = useOperation('copy.list');
   const records = saved && historyAvailable;
-  const progressLabel = records ? m.library_progress_index_list_heading() : m.library_subject_start_progress();
+  const chapter = subject.type === 'schema:Chapter';
+  const progressLabel = chapter
+    ? m.library_subject_chapter_progress()
+    : records
+      ? m.library_progress_index_list_heading()
+      : m.library_subject_start_progress();
   const progressAction = (compact: boolean) =>
     (records || startProgress) && (
       <Link
@@ -2024,7 +2029,7 @@ function SubjectLibrarySlotView({
       className={personalLinkClass}
       aria-description={subject.label}
     >
-      {m.library_subject_your_copies()}
+      {chapter ? m.library_subject_chapter_copies() : m.library_subject_your_copies()}
     </Link>
   );
   const shelfLinks = (data.session === 'signed-in' || allowLike) && (records || startProgress || copies) && (

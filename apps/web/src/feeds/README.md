@@ -33,7 +33,10 @@ A partial or failed read keeps its own recovery. Current account attribution det
 ## Reading Book updates
 
 Follow a book to see its direct editions, or a series to see its direct volumes. A single edition
-stays on that edition. A book selected through a Collection follows the same rule. The chapter link
+stays on that edition. A book selected through a Collection follows the same rule. A release identifies
+the work, series or edition it opens, even when their titles match. Show an edition's format only
+when its own public record or matching release card supplies a single unqualified, labelled format.
+Never infer it from a title or a source. The chapter link
 names the volume or publication when it differs from the source and shows the body language when
 known. It opens the exact publication, occurrence, language and body revision with its digest.
 The timestamp is the occurrence's first release. The reader checks access again on open.

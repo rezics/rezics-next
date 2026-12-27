@@ -1,10 +1,11 @@
 import { MAX_BOOK_FILTERS } from '@rezics/composition';
-import { facetProperties, readNativeSpoilerLevel } from '@rezics/filter';
+import { facetProperties } from '@rezics/filter';
 import type { Pool } from 'pg';
 import { jsonParameter } from '../database/json.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { Actor, Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { BOOK_TOPIC_PROPERTIES as properties, disclosedBookLink } from '../semantic/book-topics.ts';
 import { currentRelationFacts, currentRelationKey } from '../semantic/current-relations.ts';
 import { activeRelease, readRelease } from '../semantic/definitions.ts';
 import { withReadTransaction } from '../semantic/read.ts';
@@ -16,7 +17,6 @@ import { SearchOperationError } from './operation-outcomes.ts';
 import readWindow from './book-classification-window.sql';
 import readPairs from './book-classification-pairs.sql';
 
-const properties = ['schema:keywords', 'schema:genre'] as const;
 const schemeProperty = 'skos:inScheme';
 const zero = '00000000-0000-0000-0000-000000000000';
 const windowSize = 4;
@@ -113,25 +113,7 @@ async function seek(reader: Reader, ids: string[], names: readonly string[], aft
   return { rows: page.filter(validLink), next: raw.length > windowSize ? key(page.at(-1)!) : undefined };
 }
 
-const object = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/** The native body stores bare property IDs. Only the statement that supplies the target can authorize it. */
-export function disclosedBookLink(body: unknown, target: string): boolean {
-  if (
-    !object(body) ||
-    !object(body.value) ||
-    body.value.type !== 'value' ||
-    body.value.content !== target ||
-    !Array.isArray(body.qualifiers)
-  )
-    return false;
-  return body.qualifiers.every((qualifier) => {
-    if (!object(qualifier) || !object(qualifier.value) || qualifier.value.type !== 'value') return false;
-    if (qualifier.property === 'rezics:spoilerLevel') return readNativeSpoilerLevel(qualifier.value.content) === '0';
-    return qualifier.property === 'rezics:sourceTagWeight' || qualifier.property === 'rezics:sourceTagWeightMetric';
-  });
-}
+export { disclosedBookLink };
 
 function links(support: BookClassificationSupport): [Link, Link] {
   return [

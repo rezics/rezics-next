@@ -274,19 +274,28 @@ export function createRealmClaimReview(
       return owns(ticket) ? { kind: 'unavailable' } : null;
     }
   }
-  async function readPage(cursor: string | undefined, initialLoad = false) {
-    if (state.busy || state.outcome === 'uncertain' || state.outcome === 'sending') return;
-    const ticket = begin();
-    if (!ticket) return;
-    update(initialLoad ? { busy: true, read: { kind: 'unavailable' } } : { busy: true });
-    const read = await load(cursor, ticket);
+  async function readQueue(cursor: string | undefined, ticket: Ticket) {
+    // After approval the Realm can already be owned. The same GET needs the exact request
+    // to admit terminal readback under the reviewer's current permission.
+    const read = await load(cursor, ticket, state.receipt?.requestId);
     if (!read || !owns(ticket)) return;
+    if (state.receipt && (read.kind === 'denied' || read.kind === 'signed-out' || read.kind === 'closed')) {
+      update({ read, busy: false, receipt: null, intent: null, outcome: 'refused' });
+      return;
+    }
     update({
       read,
       cursor,
       busy: false,
       ...(state.outcome === 'confirming' ? { intent: null, outcome: 'idle' as const } : {}),
     });
+  }
+  async function readPage(cursor: string | undefined, initialLoad = false) {
+    if (state.busy || state.outcome === 'uncertain' || state.outcome === 'sending') return;
+    const ticket = begin();
+    if (!ticket) return;
+    update(initialLoad ? { busy: true, read: { kind: 'unavailable' } } : { busy: true });
+    await readQueue(cursor, ticket);
   }
   async function refresh() {
     await readPage(state.cursor);
@@ -315,11 +324,8 @@ export function createRealmClaimReview(
     )
       result = { kind: 'unavailable' };
     if (result.kind === 'approved' && receipt) {
-      update({ receipt, outcome: 'approved' });
-      // A receipt alone never enables another approval. Re-read the first native page first.
-      const read = await load(undefined, ticket);
-      if (!read || !owns(ticket)) return;
-      update({ receipt, read, cursor: undefined, outcome: 'approved', busy: false });
+      update({ receipt: Object.freeze({ ...receipt }), cursor: undefined, outcome: 'approved' });
+      await readQueue(undefined, ticket);
     } else if (result.kind === 'unavailable') {
       update({ outcome: 'uncertain', busy: false });
     } else if (result.kind === 'conflict') {

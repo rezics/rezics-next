@@ -63,6 +63,7 @@ import {
   type MappingGuard,
 } from './list-presentation-identity.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
+import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './search-source.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
@@ -444,6 +445,7 @@ async function observeSubjects(
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
+          const locatorLimit = workPlan?.bookTopics ? 1 : workPlan ? 4 : 3;
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
           // The published proof reads current locators. Scalar heads are only useful on reconstruction.
@@ -456,7 +458,7 @@ async function observeSubjects(
             [relationHomes, 'semantic_links', [...holders.values()], [...holders.keys()]],
             scalarSlots.length ? scalarSlots : undefined,
             relations,
-            workPlan ? 4 : 3,
+            locatorLimit,
           );
           const byHome = new Map<number, ListRelationCheckpoint>();
           const seen = new Set<string>();
@@ -480,8 +482,7 @@ async function observeSubjects(
           if (covered.length && packet.locators) {
             locators = packet.locators;
           } else if (covered.length) {
-            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), workPlan ? 4 : 3]))
-              .rows;
+            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), locatorLimit])).rows;
           }
           // An empty range needs the same proof as a populated one. Observe each authorized
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
@@ -545,9 +546,12 @@ async function observeSubjects(
           const relation = isRelationProperty(release, request.property);
           const allLocators = locatorsByProperty.get(`${request.id}/${request.property}`) ?? [];
           const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
-          const chosenLocators = allLocators.filter(
-            (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
-          );
+          // Topic previews stop on the first raw locator, including a hidden or stale one.
+          const chosenLocators = workPlan?.bookTopics
+            ? allLocators.slice(0, 1)
+            : allLocators.filter(
+                (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
+              );
           const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
@@ -804,8 +808,10 @@ async function readListOpening(
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
+  if (options.bookTopics && (options.bookTopics.digest !== active.digest || options.bookTopics.head !== active.head))
+    unready();
   const workPlan =
-    options.recommendation || options.workContext || options.bookCounts
+    options.recommendation || options.workContext || options.bookCounts || options.bookTopics
       ? createListWorkPlanner(active.release, active.digest, evidence, options)
       : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
@@ -1258,7 +1264,7 @@ export async function captureBookListPublications(
   evidence: CopyWorkSearchEvidencePort,
   additionalProfiles: readonly (readonly string[])[],
 ) {
-  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  if (options.bookTopics || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
   let basis: BookListPublicationBasis | undefined;
   const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
   const visit = await prepareListPresentation(
@@ -1356,6 +1362,7 @@ export function openPublishedBookListPage(
   evidence: CopyWorkSearchEvidencePort,
 ) {
   if (
+    options.bookTopics ||
     deps.actor.kind !== 'anonymous' ||
     !deps.coLocatedHomes ||
     !deps.access?.prepareReadDecisions ||
@@ -1566,6 +1573,23 @@ async function prepareListPresentation(
     },
   };
   if (!input.length) return empty;
+  // A topic sample is one independent public read. Never reuse it for a stored list or a composed visit.
+  if (
+    options.bookTopics &&
+    (originals.length > BOOK_TOPIC_SAMPLE_SIZE ||
+      options.bookCounts ||
+      options.workContext ||
+      options.recommendation ||
+      preparedOpening ||
+      retain ||
+      deps.actor.kind !== 'anonymous' ||
+      !deps.coLocatedHomes ||
+      !deps.access?.prepareReadDecisions ||
+      accessRoot(deps.access) !== deps.access ||
+      currentReadSnapshot(deps.pool) ||
+      identitySourceSupportJob())
+  )
+    return empty;
   return withListPresentationRead(deps.deadline, async () => {
     const valid = input.filter((id) => routeOf(id) !== null);
     if (!valid.length) return empty;
@@ -1626,6 +1650,8 @@ async function prepareListPresentation(
           allowed.push(fact);
           if (options.recommendation) return [];
           const value = representable(fact, active.release);
+          if (options.bookTopics && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
+            return [];
           return value ? [value] : [];
         });
         if (options.recommendation === 'introductions') {
@@ -1658,6 +1684,7 @@ async function prepareListPresentation(
         // current assertion before either step, including when another candidate is withheld.
         if (bookFacts)
           for (const property of bookFacts) {
+            if (options.bookTopics && withheld.has(property)) pending.delete(property);
             if (!bookCountFact(property)) continue;
             const count = pending.get(property)?.[0];
             if (
@@ -1742,24 +1769,21 @@ async function prepareListPresentation(
         const facts: Record<string, CopyWorkListFact[]> = {};
         const bookFacts = workPlan?.(subject.header.type).bookFacts;
         for (const [property, values] of projected.get(identity.terminal)!) {
-          if (bookFacts && original !== identity.terminal && bookCountFact(property)) continue;
+          if (bookFacts && original !== identity.terminal && (options.bookTopics || bookCountFact(property))) continue;
           if (bookFacts && Object.keys(facts).length === 4) break;
           const disclosed = values.flatMap((value): CopyWorkListFact[] => {
             if (value.kind !== 'item') return [value];
             const target = relatedTargets.get(value.id);
             if (!target) return [];
             if ('state' in target) return unready();
-            return [
-              {
-                kind: 'item',
-                id: target.id,
-                labels: evidence.chooseTexts(
-                  Object.entries(target.labels).map(([language, value]) => ({ language, value })),
-                  profile,
-                  undefined,
-                ),
-              },
-            ];
+            if (options.bookTopics && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
+            const labels = evidence.chooseTexts(
+              Object.entries(target.labels).map(([language, value]) => ({ language, value })),
+              profile,
+              undefined,
+            );
+            if (options.bookTopics && !Object.values(labels).some((value) => value.trim())) return [];
+            return [{ kind: 'item', id: target.id, labels }];
           });
           if (disclosed.length) facts[property] = disclosed;
         }
@@ -1844,6 +1868,7 @@ export async function openBookListPresentationOnSummary(
   const summary = currentBookSummaryListOpening(deps);
   if (
     !summary ||
+    options.bookTopics ||
     options.recommendation ||
     !deps.coLocatedHomes ||
     deps.actor.kind !== 'anonymous' ||
