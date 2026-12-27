@@ -787,7 +787,8 @@ export function createContentOperationClient({
       const row = await within(context.deadline, () =>
         withConnection(pool, async (connection) => {
           const tx = deadlineClient(connection, context.deadline);
-          await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+          // A retained delivery receipt takes share locks on the current SDK fence and domain.
+          await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
           try {
             const anchor = await readPartition(tx, partitionOf(route));
             if (!anchor || anchor.writeState === 'moved') throw new Error('Content partition is unavailable');
@@ -850,6 +851,7 @@ export function createContentOperationClient({
         input.operationId,
       );
       if (workflowID !== row.native_workflow_id) throw new Error('Content operation is unavailable');
+      if (row.retired) return;
       // The source read transaction has released its connection before enqueue.
       await within(context.deadline, () =>
         client.enqueue(

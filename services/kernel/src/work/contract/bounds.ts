@@ -9,6 +9,7 @@ export const DEFAULT_WORKFLOW_RETENTION_DAYS = 30;
 export const MIN_WORKFLOW_RETENTION_DAYS = 7;
 export const MAX_WORKFLOW_RETENTION_DAYS = 365;
 export const WORKFLOW_RETENTION_BATCH_SIZE = 1000;
+export const WORKFLOW_RETENTION_OPERATION_GROUP_SIZE = 32;
 export const WORKFLOW_RETENTION_MAX_BATCHES = 60;
 export const WORKFLOW_RETENTION_WORKFLOW = 'kernel.workflowRetention';
 export const WORKFLOW_RETENTION_SCHEDULE = 'kernel.workflowRetention.every-10-minutes';

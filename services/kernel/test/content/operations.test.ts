@@ -516,6 +516,7 @@ test('checkGrowth measures production initiation and status with fixed Access th
   const operation = await beginAuthorErasure(deps, actor, input, context());
   const envelope = await source(operation);
   const workflowId = await bindAuthorErasureWorkflow(db.pool, operation.value.operationId, envelope, 0);
+  if (!workflowId) throw new Error('Fresh operation already retired');
   const nativeDeps: AuthorErasureDependencies = {
     ...deps,
     workflows: {

@@ -270,14 +270,21 @@ export type KindConsentPort = {
 };
 
 export type RetentionSelectorPort = {
-  create(pool: WorkPool): (
-    input: Readonly<{
-      applicationName: string;
-      statuses: readonly ['SUCCESS', 'ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'];
-      completedBefore: number;
-      limit: number;
-    }>,
-  ) => Promise<readonly string[]>;
+  create(pool: WorkPool): {
+    (
+      input: Readonly<{
+        applicationName: string;
+        statuses: readonly ['SUCCESS', 'ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'];
+        completedBefore: number;
+        limit: number;
+      }>,
+    ): Promise<readonly string[]>;
+    preserveOperations?(
+      ids: readonly string[],
+      applicationName: string,
+      completedBefore: number,
+    ): Promise<readonly string[]>;
+  };
 };
 
 export type CostPort = {
@@ -441,14 +448,15 @@ export type WorkApplication = {
   runRetentionBatch(
     retentionDays: number,
     now: Date,
-    select: RetentionSelectorPort['create'] extends (pool: WorkPool) => infer S ? S : never,
+    select: ReturnType<RetentionSelectorPort['create']>,
     applicationName: string,
+    deleter?: (ids: readonly string[], descendants: false) => Promise<void>,
   ): Promise<number>;
   runRetentionSweep(
     retentionDays: number,
     now: Date,
     step: (batch: () => Promise<number>) => Promise<number>,
-    select: RetentionSelectorPort['create'] extends (pool: WorkPool) => infer S ? S : never,
+    select: ReturnType<RetentionSelectorPort['create']>,
     applicationName: string,
   ): Promise<number>;
   registerRetention(context: {

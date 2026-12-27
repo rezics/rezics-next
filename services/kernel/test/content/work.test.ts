@@ -875,7 +875,7 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
         },
       });
       const tx = await pool.connect();
-      let workflowID: string;
+      let workflowID: string | null;
       try {
         await tx.query('BEGIN');
         await readPartition(tx, operationPartition);

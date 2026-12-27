@@ -149,6 +149,7 @@ function enqueueEffect(pool: Pool, client: WorkClient, name: string, types: stri
                 workflowID: contentWorkWorkflowId(source, index, kind, kind === 'image' ? undefined : objectId),
               };
             });
+      if (workflowID === null) return;
       await client.enqueue(
         {
           applicationName: WORK_APPLICATION,
