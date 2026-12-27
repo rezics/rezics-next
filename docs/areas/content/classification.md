@@ -5,13 +5,14 @@ Start with [the owner contract](../../realm-classification.md) and the
 These are delivery cases. Passing one does not establish the others or expand
 [public scope](../../scope.md#public-systems).
 
-## Work that can proceed independently
+## Boundaries to exercise together
 
 | Outcome | Owner and boundary | First decisive observation |
 | --- | --- | --- |
 | Correct one relationship | Definitions, Semantic and editors own the [unit of selection](../semantic.capabilities.md#change-one-classification). | A second genre can survive removal of the first. A whole-field choice cannot exceed its selection limit by varying targets. |
 | Follow what the writer linked | Content owns current opening references and the Realm index. Web owns the directory and return. | A Book, Person and AI model are discoverable by exact identity without also creating Concepts. A namesake, reply or stale candidate cannot supply the match. |
-| Assign a classification as a manager | Community owns rules, Access authorizes the actor and Content records the decision on the Thread. | An author can link the same target and later remove the link. Only the manager can change the independent assignment. |
+| Assign a classification as a manager | Community establishes governance, Access authorizes the actor and Content owns the field policy and decision on the Thread. | An author can link the same target and later remove the link. Only the manager can change the independent assignment. |
+| Endorse a genre as a club | Community owns the [Realm decision](../../../services/kernel/src/community/docs/book-labels.md). | Two clubs with the same catalogue independently withdraw or retain the same genre. Both directions show the decision under current access. |
 | Rate the same book twice for different reasons | Rating owns the [question, answer and population](../../catalogue/scores.md#which-book-rating-changes). Web owns authoring and return. | Changing a characterization score leaves the overall score intact. A personal definition and answer cannot appear in a club directory, review or aggregate without a separate sharing decision. |
 
 For rating, compare a book with its specific translation. Submit a release question to both
@@ -34,7 +35,7 @@ the translator and model. A reply links another model.
    remove the optional reference and switch the catalogue. The confirmation survives. An
    ordinary author, a moderator without management and the other Realm's manager cannot clear
    or replace it. Revoke management before retrying a previously successful request.
-3. Where approval of an exact occurrence is offered, remove it and re-add the same target.
+3. Approve an exact opening reference, remove it and re-add the same target.
    That approval cannot reappear. Separately withdraw an independent assignment and retain
    the author's reference. Show only reasons still supported for this viewer.
 4. Change one member of a restricted combination while leaving the protected label untouched.
@@ -43,13 +44,13 @@ the translator and model. A reply links another model.
 
 For a book label, [association ballots](../../../services/kernel/src/rating/docs/assessments.md#what-a-ballot-establishes)
 and [editorial choices](../../relationships.md#who-speaks-for-a-group) supply different evidence.
-Any new Realm endorsement needs an explicit actor authorized by that Realm. A change of
+A Realm endorsement requires a manager authorized by that Realm. A change of
 electorate can change a live figure. A historical decision must keep its own basis. Confirm
 withdrawal and disclosure before presenting any group claim.
 
 ## One list, many views
 
-After both membership sources exist, Content and Web own the combined visit. Use two sibling
+Content and Web own the combined visit. Use two sibling
 sections and a tag in one Realm. Put discussion 1 in A, 2 in A with X, and 3 in B with X.
 
 | Selection | Expected discussion IDs |
