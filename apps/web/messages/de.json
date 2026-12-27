@@ -14035,6 +14035,7 @@
   "profile_activity_search_label": "Aktivität dieses Profils durchsuchen",
   "profile_books_by": "Bücher von {name}",
   "profile_books_changed": "Dieser Eintrag steht nicht mehr auf dieser Seite.",
+  "profile_books_link": "Buchbeiträge",
   "profile_books_partial": "Einige Einträge fehlen möglicherweise.",
   "profile_books_scope": "Der Katalog nennt diese Person als Verfasser. Die Buchempfehlungen des Kontos sind davon unabhängig.",
   "profile_contribution_action_denied": "Diese Aktion ist derzeit nicht erlaubt.",

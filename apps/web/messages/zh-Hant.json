@@ -14035,6 +14035,7 @@
   "profile_activity_search_label": "搜尋此個人檔案的活動",
   "profile_books_by": "{name} 的著作",
   "profile_books_changed": "本頁已不再顯示這筆署名。",
+  "profile_books_link": "書籍署名",
   "profile_books_partial": "部分署名可能尚未顯示。",
   "profile_books_scope": "這些書籍在目錄中將此人列為作者，與該帳號的推薦書目無關。",
   "profile_contribution_action_denied": "目前不允許此操作。",

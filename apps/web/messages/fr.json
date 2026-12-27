@@ -14035,6 +14035,7 @@
   "profile_activity_search_label": "Rechercher dans l’activité de ce profil",
   "profile_books_by": "Livres de {name}",
   "profile_books_changed": "Cette mention ne figure plus sur cette page.",
+  "profile_books_link": "Crédits des livres",
   "profile_books_partial": "Certaines mentions peuvent manquer.",
   "profile_books_scope": "Le catalogue attribue ces livres à cette personne. Les recommandations du compte sont présentées séparément.",
   "profile_contribution_action_denied": "Cette action n’est pas autorisée actuellement.",
