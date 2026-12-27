@@ -1,0 +1,36 @@
+.clipper .copy-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.clipper .copy-pair > div {
+  min-width: 0;
+}
+.clipper .copy-id {
+  margin-block: 4px;
+}
+.clipper .copy-context {
+  white-space: pre-wrap;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.clipper .copy-gap {
+  font-weight: bold;
+  color: var(--primary);
+  background: var(--muted);
+}
+.clipper .copy-action {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.clipper .clip-comparison :is(button, textarea, input) {
+  scroll-margin-top: 94px;
+}
+@container connect (min-width: 680px) {
+  .clipper .copy-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+}

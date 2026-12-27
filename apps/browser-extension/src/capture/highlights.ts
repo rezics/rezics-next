@@ -43,3 +43,21 @@ export function highlightError(text: string, marks: Highlight[]) {
     previous = end;
   }
 }
+
+// Split the saved string, independent of font and panel width. Every character belongs to one part.
+export function readingParts(text: string) {
+  const parts: string[] = [];
+  let start = 0;
+  while (text.length - start > 1200) {
+    const chunk = text.slice(start, start + 1200);
+    let end = chunk.lastIndexOf('\n\n');
+    if (end < 600) end = chunk.lastIndexOf('. ') + 1;
+    if (end < 600) end = chunk.lastIndexOf(' ');
+    if (end < 600) end = /[\uD800-\uDBFF]$/.test(chunk) ? 1199 : 1200;
+    else end += chunk[end] === '\n' ? 2 : 1;
+    parts.push(chunk.slice(0, end));
+    start += end;
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
