@@ -153,9 +153,9 @@ export function useWorkspaceAdmission(operations: readonly Operation[]) {
   const client = useContext(QueryClientContext);
   const store = useMemo(() => workspaceAdmission(client, operations), [client, operations]);
   const value = useSyncExternalStore(store.subscribe, store.read, store.server);
-  useQuery(
+  const exposure = useQuery(
     { ...viewerExposureQuery(value.observation), enabled: value.observation !== undefined },
     client ?? previewClient,
   );
-  return { store, value };
+  return { store, value, exposure };
 }

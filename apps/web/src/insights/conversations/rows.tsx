@@ -50,6 +50,7 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
   const options = { locale };
   const heading = useId();
   const results = useId();
+  const activityHelp = useId();
   const all = useRef<HTMLButtonElement>(null);
   const selection = useConversationFilters(page, owner, current, results, retained);
   const navigation = useOpeningNavigation(owner, current, selection.remember);
@@ -135,6 +136,7 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
             type="button"
             variant={recent ? 'default' : 'outline'}
             aria-pressed={recent}
+            aria-describedby={activityHelp}
             aria-controls={results}
             className="ui-control px-3"
             onClick={() => {
@@ -145,7 +147,9 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
             {m.rwcreatorreply_activity({}, options)}
           </Button>
         </div>
-        {recent && <p className="text-sm text-muted-foreground mb-2">{m.rwcreatorreply_activity_help({}, options)}</p>}
+        <p id={activityHelp} className="text-sm text-muted-foreground mb-2">
+          {m.rwcreatorreply_activity_help({}, options)}
+        </p>
         {selection.find}
         {selection.control}
         <div
