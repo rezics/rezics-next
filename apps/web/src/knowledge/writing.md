@@ -54,6 +54,28 @@ Ask for one row plus native lookahead. Open the resulting day with a separate
 Only an empty, complete seek establishes the end. There is no background scan,
 month total or inferred absence from a partial page.
 
+### Review a week
+
+The [weekly review](memo-week-review.tsx) adds read and create to the Journal
+prerequisites. The selected day's end and the start six local dates earlier
+bound a separate paged search. Changing the query or page keeps the choices.
+The day, other filters and short return on the main list stay put. Closing
+the sheet, changing the owner or leaving the visit drops the selection.
+
+The review sorts the chosen summaries by effective capture time.
+[Preparation](memo-week.ts) reads at most ten current bodies sequentially with link resolution
+off. Reject a different identity or capture instant. A changed version needs
+a fresh review with every other choice rechecked. A missing or concealed
+source can be removed. Retrying an interrupted read writes nothing.
+Bound the plain-text draft at 64,000 UTF-16 units and 1,000 lines before
+allocating paragraph IDs. The preview is a copy of the verified reads,
+without a cross-record transaction. A later edit cannot rewrite that copy.
+
+The writer can review while a draft is open. Only a clean, available editor
+can take the copy. Transfer creates no save, tag, pin, import date or link.
+See the [seven-day comparison](../../../../docs/research/product-visits/journal.md)
+for the case that needs both a second page and a change of clock.
+
 ### Design evidence
 
 Public source and help reviewed on 2026-12-27. These observations describe

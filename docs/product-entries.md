@@ -121,7 +121,7 @@ destinations. It never reads a visitor's shelves, drafts or subscription choices
 assemble that menu. [How to evaluate a visit](research/index/product-visits.md) covers
 the other clients and shared products.
 
-Each row is a product decision. The linked owner sets the exact behavior, prerequisites
+Use the [replacement comparisons](research/product-visits/replacement.md) to challenge each decision. The linked owner sets the exact behavior, prerequisites
 and availability. A working example gives no estimate of catalogue coverage, demand or
 release readiness.
 
@@ -131,7 +131,7 @@ release readiness.
 | --- | --- | --- |
 | [Topic notes](research/reading-and-writing/references.md) | Check which saved arguments cite an earlier draft. Read one source and return to the current edit | A link leaves the page in its original notebook |
 | [Quick capture](products/personal/knowledge.md) | Save an untitled memo. Before importing an older notebook, check an apparent match against its full text | Downloading a guest draft and saving to an account have different lifetimes |
-| [Journal](../apps/web/src/knowledge/writing.md) | Move across days with entries, then use yesterday's writing to start today's reflection | Only saving the new entry gives it a date. Editing the original preserves its day |
+| [Journal](../apps/web/src/knowledge/writing.md) | Jump to a day with entries. Choose memos from the seven days ending there and edit a private weekly note | Only saving the new entry gives it a date. Editing the original preserves its day |
 | [Web clipping](products/applications/connect.md) | Check the selected words and address, then save the passage to the extension | A citation alone contains no reading copy |
 | [Highlight review](../apps/web/src/library/continue/study.md) | Compare two account bookmarks from different editions and open either passage in its own chapter | A missing or changed source needs review before credit |
 | [Read later](../apps/browser-extension/README.md#read-later) | Resume a saved article, mark two passages and take selected highlights away with or without personal notes | The queue and position live in the browser profile. A transferred copy has its own lifetime |

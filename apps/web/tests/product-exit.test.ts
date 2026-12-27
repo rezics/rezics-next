@@ -124,6 +124,26 @@ test('List and Zone returns keep the selected occurrence without admitting an ar
   }
 });
 
+test('a reading club keeps its exact reply when leaving Lists without carrying the private visit', async () => {
+  const thread = '/fr/threads/' + id;
+  const reply = '?post=' + revision;
+  const anchor = '#post-' + revision;
+  const destination = website + thread + reply + anchor;
+  const lists: ProductSite = {
+    website,
+    entry: { origin: 'https://lists.example.test', mode: 'site', product: 'lists' },
+  };
+  const query = reply + '&historyReturn=private&cursor=previous&placeReturn=private';
+  expect(productLink(new URL(thread + query + anchor, lists.entry.origin), lists)).toBe(destination);
+  expect(productLink(new URL(thread + anchor, lists.entry.origin), lists)).toBe(destination);
+  expect(productLink(new URL(thread + '/meeting' + query, lists.entry.origin), lists)).toBe(
+    website + thread + '/meeting' + reply + anchor,
+  );
+  const response = await request(thread + query);
+  expect(response.headers.get('location')).toBe(destination);
+  expect(productExit(new URL(thread + reply + '#post-' + publication, origin), website)).toBeUndefined();
+});
+
 test('only native fragments for the selected reading surface survive browser navigation', () => {
   const turn = readingHref(
     'fr',
@@ -162,6 +182,8 @@ test('malformed exact selectors never turn into latest or partially selected res
     '/fr/atlases/' + id + '?marker=door',
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '2|' + document }),
     '/fr/cite?source=private',
+    '/fr/threads/' + id + '?post=' + revision + '&post=' + revision,
+    '/fr/threads/' + id + '?post=private',
     '/fr/search?q=' + 'x'.repeat(513),
   ]) {
     expect(productExit(new URL(invalid, origin), website)).toBeUndefined();

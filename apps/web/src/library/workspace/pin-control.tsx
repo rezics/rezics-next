@@ -482,10 +482,12 @@ export function PinControlView({
   control: ReturnType<typeof usePinControlActions>;
   target?: PinLabel | undefined;
 }) {
-  if (!control.canUpdate && !control.notice) return null;
+  // Keep the menu's return target while a confirmed write waits for the current list.
+  const showTrigger = control.canUpdate || control.pending;
+  if (!showTrigger && !control.notice) return null;
   return (
     <span className="inline-flex flex-col items-end gap-1">
-      {control.canUpdate ? (
+      {showTrigger ? (
         <Menu
           title={m.library_pin_actions()}
           sheetDescription={
@@ -499,8 +501,10 @@ export function PinControlView({
           trigger={
             <Button
               className="ui-touch-target"
+              data-pin-trigger
               aria-label={[m.library_pin_actions(), target?.title, target?.detail].filter(Boolean).join(' · ')}
               disabled={control.pending}
+              focusableWhenDisabled
               size="icon-sm"
               variant="ghost"
             >
