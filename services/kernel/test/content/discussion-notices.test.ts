@@ -40,7 +40,9 @@ test('one report, one author and one watcher follow only actual, readable decisi
       },
       200,
     );
-    const { fields, policyRevision } = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
+    const definition = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
+    const fields = definition.fields;
+    let policyRevision = definition.policyRevision;
     const fixed = fields[0].options[0].id;
     const area = fields[1].options[0].id;
     const publish = { visibility: 'published', licence: 'MIT' };
@@ -143,7 +145,14 @@ test('one report, one author and one watcher follow only actual, readable decisi
     expect(await notices(author, 'answer_change')).toMatchObject([{ postId: post.id }]);
     expect(await notices(watcher, 'answer_change')).toEqual([]);
 
-    const file = async (choices: string[]) => {
+    const designate = async (enabled: boolean, label = 'Fixed') => {
+      const next = structuredClone(fields);
+      if (!enabled) delete next[0].status;
+      next[0].options[0].label = label;
+      const saved = await w.checked('PUT', base + '/discussionFields', { policyRevision, fields: next }, 200);
+      policyRevision = saved.revision;
+    };
+    const file = async (choices: string[], manager = w.owner) => {
       const { thread: current } = await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200);
       return w.checked(
         'PUT',
@@ -156,6 +165,7 @@ test('one report, one author and one watcher follow only actual, readable decisi
           choices,
         },
         200,
+        { bearer: manager.bearer },
       );
     };
     await file([fixed]);
@@ -168,10 +178,61 @@ test('one report, one author and one watcher follow only actual, readable decisi
       { target: { status: 'Fixed' }, postId: thread.firstPost.id },
     ]);
     expect(await notices(author, 'status_change')).toEqual([]);
+    await designate(true, 'Resolved');
+    expect(await notices(watcher, 'status_change')).toMatchObject([{ target: { status: 'Resolved' } }]);
+
+    // Another manager clears and restores the same choice while it is ordinary filing.
+    // The original actor and event must never become current again.
+    await w.checked('POST', '/v1/grants', {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: author.accountId },
+      actions: ['gate:realm_discussion_classification'],
+      valid: '(,)',
+    });
+    await w.checked('POST', '/v1/grants', {
+      resource: { route: routeOf(realmId), id: realmId },
+      subject: { kind: 'account', id: author.accountId },
+      actions: ['realm:manage'],
+      valid: '(,)',
+    });
+    await designate(false);
+    expect(await notices(watcher, 'status_change')).toEqual([]);
+    await file([area], author);
+    await file([fixed, area], author);
+    await designate(true);
+    expect((await latest('status')).id).toBe(changed.id);
+    expect(await notices(watcher, 'status_change')).toEqual([]);
+
     await file([area]);
     expect(await notices(watcher, 'status_change')).toEqual([]);
+    const cleared = await latest('status');
+    await effect.run(cleared);
+    expect(await notices(watcher, 'status_change')).toMatchObject([{ summary: 'cleared the discussion status' }]);
+
+    // Removing and restoring the designation alone also retires a clear.
+    await designate(false);
+    await designate(true);
+    expect((await latest('status')).id).toBe(cleared.id);
+    expect(await notices(watcher, 'status_change')).toEqual([]);
+
+    // A delayed selection from a previous designation must never reach storage.
+    await file([fixed]);
+    const stale = await latest('status');
+    await designate(false);
+    await designate(true);
+    await effect.run(stale);
+    expect(
+      (
+        await w.db.admin.query(
+          'SELECT notice_id FROM content.notice WHERE route=$1 AND recipient_id=$2 AND kind=$3 AND source_id=$4',
+          [routeOf(watcher.accountId), watcher.accountId, 'status_change', stale.data.selectionId],
+        )
+      ).rows,
+    ).toEqual([]);
+    await file([area]);
     await effect.run(await latest('status'));
     expect(await notices(watcher, 'status_change')).toMatchObject([{ summary: 'cleared the discussion status' }]);
+
     // Lose the publication between Thread admission and the independent Realm lookup.
     // Exercise the real missing-row error without removing the Thread's own access evidence.
     const policy = classifications.classificationPolicy;

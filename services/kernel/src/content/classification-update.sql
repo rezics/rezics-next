@@ -11,7 +11,8 @@ UPDATE content.thread AS t
 SET classification_choices = :choices::uuid[],
     -- An unrelated filing must leave the last status decision intact, including a clear.
     status_selection_id = coalesce(:status_selection::nullable(uuid), t.status_selection_id),
-    status_field_id = CASE WHEN :status_selection::nullable(uuid) IS NULL THEN t.status_field_id ELSE :status_field::nullable(uuid) END,
+    status_since_revision = CASE WHEN :status_selection::nullable(uuid) IS NULL
+      THEN t.status_since_revision ELSE :status_since_revision::nullable(integer) END,
     status_choice_id = CASE WHEN :status_selection::nullable(uuid) IS NULL THEN t.status_choice_id ELSE :status_choice::nullable(uuid) END,
     -- Only uninterrupted first-publication assignments can justify a pending watch notice.
     publication_choices = ARRAY(

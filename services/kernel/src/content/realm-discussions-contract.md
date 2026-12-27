@@ -55,7 +55,10 @@ with `status: true`. Its maximum must be one and every option must have a local 
 require manager control. Designation and retirement change the policy without changing any
 Thread. Only a change to the direct choice or its removal records a fresh status decision
 and emits a [notification event](notifications-contract.md#notify-a-participant-about-a-decision).
-Unrelated filing preserves that decision. Renaming an option keeps its identity.
+Each uninterrupted designation starts at the policy revision that enabled it. Store that revision
+on each status decision, including a clear. Unrelated filing and renaming preserve the decision.
+Removing or switching the designation ends its lifetime without visiting the Realm's Threads.
+Restoring even the same field can never reactivate earlier notices or pending deliveries.
 
 Parents stay in one field. Reject missing parents and cycles. A selected child implies its
 ancestors for inherited restrictions and optional descendant discovery. Count only explicit

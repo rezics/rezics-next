@@ -36,7 +36,8 @@ clear. Repeating the same command or changing unrelated assignments produces no 
 - [Current disclosure](discussion-notice-source.ts) requires the opening, current place policy and
   exact live decision. For an answer require both the reply head and the selected revision. A clear
   points at the opening. Status additionally requires classification admission, the designated
-  field and the exact current assignment or absence. No prior label, answer or text travels in the notice.
+  field, the [same uninterrupted designation](realm-discussions-contract.md#which-changes-are-valid)
+  and the exact current assignment or absence. No prior label, answer or text travels in the notice.
 - `discussion_view` defaults on behind an explicit saved-view subscription. The matching owner supplies
   one recipient and a final active-enrollment guard. Use the opening Post as source. Serialize with
   [publication watches](watches-contract.md#deliver-one-opening-notice) and other notices for that

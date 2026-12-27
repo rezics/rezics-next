@@ -1,7 +1,7 @@
 -- Only a still-current decision is a source. Never use a later answer or filing in its place.
 SELECT t.board_id, t.publication_place_id, t.question, opening.post_id AS opening_id,
        t.accepted_answer_post_id, t.accepted_answer_revision_id, reply.author_account_id AS answer_author,
-       t.status_field_id, t.status_choice_id, t.classification_choices
+       t.status_since_revision, t.status_choice_id, t.classification_choices
 FROM content.thread t
 JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
                              (t.route, t.thread_id, t.first_post_id)

@@ -70,7 +70,7 @@ export function policyOf(row: {
 export async function classificationPolicy(client: AccessClient, realm: Resource) {
   const row = await policy.run(client, { route: realm.route, realm_id: realm.id });
   if (!row) throw new ContentNotFoundError();
-  return { boardId: row.board_id, ...policyOf(row) };
+  return { boardId: row.board_id, statusSinceRevision: row.status_since_revision, ...policyOf(row) };
 }
 
 /** Evaluate the real caller and the public floor independently. A Realm need not own a catalogue. */

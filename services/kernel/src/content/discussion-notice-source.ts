@@ -54,7 +54,7 @@ export async function changeSource(deps: ContentCommandDependencies, change: Cha
     postId: answer && row.accepted_answer_post_id ? row.accepted_answer_post_id : row.opening_id,
     revisionId: answer ? row.accepted_answer_revision_id : null,
     authorId: answer ? row.answer_author : null,
-    fieldId: row.status_field_id,
+    statusSinceRevision: row.status_since_revision,
     choiceId: row.status_choice_id,
     choices: row.classification_choices,
   };
@@ -75,8 +75,13 @@ async function presentation(
   }
   const realm = classificationRealm(current.placeId);
   const { value } = await snapshot(deps, realm.id, { deadline }, (client) => classificationPolicy(client, realm));
-  if (value.boardId !== current.boardId) return null;
-  const field = value.fields.find((item) => item.status && item.id === current.fieldId);
+  if (
+    value.boardId !== current.boardId ||
+    value.statusSinceRevision === null ||
+    value.statusSinceRevision !== current.statusSinceRevision
+  )
+    return null;
+  const field = value.fields.find((item) => item.status);
   if (!field) return null;
   const assigned = field.options.filter((option) => current.choices.includes(option.id));
   if (current.choiceId === null)

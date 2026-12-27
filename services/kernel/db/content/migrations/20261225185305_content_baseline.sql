@@ -4306,6 +4306,7 @@ CREATE TABLE content.publication_policy (
     pin_revision bigint DEFAULT 0 CONSTRAINT board_pin_revision_not_null NOT NULL,
     classification_revision integer DEFAULT 0 NOT NULL,
     classification_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status_since_revision integer CHECK (status_since_revision BETWEEN 1 AND classification_revision),
     CONSTRAINT board_classification_check CHECK (classification_revision >= 0 AND jsonb_typeof(classification_fields) = 'array' AND jsonb_array_length(classification_fields) <= 8 AND octet_length(classification_fields::text) <= 65536 AND ((realm_id IS NOT NULL AND purpose = 'discussion') OR (classification_revision = 0 AND classification_fields = '[]'::jsonb))),
     CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
@@ -5346,11 +5347,11 @@ CREATE TABLE content.thread (
     reply_lock_reason text,
     answer_selection_id uuid,
     status_selection_id uuid,
-    status_field_id uuid,
+    status_since_revision integer CHECK (status_since_revision > 0),
     status_choice_id uuid,
     CONSTRAINT thread_status_selection_check CHECK (
-      (status_selection_id IS NULL AND status_field_id IS NULL AND status_choice_id IS NULL) OR
-      (status_selection_id IS NOT NULL AND status_field_id IS NOT NULL AND kind = 'discussion')
+      (status_selection_id IS NULL AND status_since_revision IS NULL AND status_choice_id IS NULL) OR
+      (status_selection_id IS NOT NULL AND status_since_revision IS NOT NULL AND kind = 'discussion')
     ),
     accepted_answer_post_id uuid,
     accepted_answer_revision_id uuid,
