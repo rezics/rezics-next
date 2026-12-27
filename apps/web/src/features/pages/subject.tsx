@@ -2072,6 +2072,7 @@ export function SubjectPage({
     !read.account &&
     read.subject.context === factsContext && (
       <ChapterOverview
+        title={subjectPageTitle(page, locale)}
         preferencesPending={readerPreferencesPending}
         subject={read.subject}
         scope={{
@@ -2082,7 +2083,7 @@ export function SubjectPage({
           spoiler: publicationReader.spoilerLevel,
         }}
         origin={visitReturn}
-        workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
+        workReturn={finiteWorkRegionAddress ?? workReturn}
         editor={(placement, allowUnqualified) => (
           <HostedChapterEditor
             placement={placement}
@@ -2124,9 +2125,11 @@ export function SubjectPage({
     detailTop && read && !bookTop
       ? {
           family,
-          inspection: assetReading?.inspect && (
-            <AssetLead key={detailScope} reading={assetReading} showOverview={() => select('overview')} />
-          ),
+          inspection:
+            chapterOverview ||
+            (assetReading?.inspect && (
+              <AssetLead key={detailScope} reading={assetReading} showOverview={() => select('overview')} />
+            )),
           eventPlaces:
             music && !page.account && !read.account && read.subject.context === factsContext
               ? eventPlaces(read, page.catalogue, publicationReader, locale, realm)
@@ -2171,15 +2174,12 @@ export function SubjectPage({
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (
-            <>
-              {chapterOverview}
-              <CompositionRender
-                document={summaryDocument}
-                definitions={pageDefinitions}
-                components={pageComponents(framed)}
-                root={CompositionRoot}
-              />
-            </>
+            <CompositionRender
+              document={summaryDocument}
+              definitions={pageDefinitions}
+              components={pageComponents(framed)}
+              root={CompositionRoot}
+            />
           ),
           tags: tagDestination ? overviewTags : null,
           destinations: peopleFamily ? (

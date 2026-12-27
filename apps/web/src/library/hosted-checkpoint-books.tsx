@@ -1,4 +1,4 @@
-import { ActivityTime } from '@rezics/ui/relative-time';
+import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
@@ -281,13 +281,13 @@ export function HostedCheckpointBooksView({
   if (preview && empty && !continuation && !requested) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
-  // A chapter title or body language cannot distinguish two editions of a work.
+  // A failed title batch can leave several unrelated saves displaying just "Chapter 2".
   const peers = identityPeers(
-    items.filter((item): item is AvailableChapter => item.availability === 'available' && !!item.work),
+    items.filter((item): item is AvailableChapter => item.availability === 'available'),
     (item) => item.subjectId,
-    (item) => [item.work?.value, item.work?.edition?.value],
+    (item) => [item.work?.value ?? item.title, item.work?.edition?.value],
   );
-  function editionClue(item: AvailableChapter) {
+  function subjectClue(item: AvailableChapter) {
     const tied = peers.get(item.subjectId);
     const edition = item.work?.edition;
     return tied ? (
@@ -295,6 +295,20 @@ export function HostedCheckpointBooksView({
     ) : edition ? (
       <bdi lang={edition.language}>{edition.value}</bdi>
     ) : null;
+  }
+  function saveTime(item: AvailableChapter) {
+    const value = item.activityAt;
+    const className = 'text-xs text-muted-foreground';
+    // Two saves on different days can otherwise both say "1mo" beside the same chapter title.
+    if (!item.work && peers.has(item.subjectId) && Number.isFinite(Date.parse(value))) {
+      const exact = fullDateTime(value, locale);
+      return (
+        <time className={className} dateTime={value} title={exact} aria-label={exact}>
+          {new Date(value).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}
+        </time>
+      );
+    }
+    return <ActivityTime value={value} locale={locale} className={className} />;
   }
   // A narrow shelf leads with one readable save. A live return can point at another row
   // after a save, reordering, or a change from a wide to a narrow window.
@@ -306,7 +320,7 @@ export function HostedCheckpointBooksView({
     const item = featured;
     if (!item || item.availability !== 'available') return null;
     const language = item.bodyLanguage ?? item.resolvedLanguage;
-    const clue = editionClue(item);
+    const clue = subjectClue(item);
     return (
       <ul ref={listRef} className="min-w-0 border-b">
         <li>
@@ -321,12 +335,13 @@ export function HostedCheckpointBooksView({
               <bdi className="line-clamp-1 font-semibold group-hover:underline" lang={item.work?.language ?? language}>
                 {item.work?.value ?? item.title}
               </bdi>
-              {item.work && (
+              {(item.work || clue) && (
                 <span
                   className={clue ? 'block wrap-anywhere text-muted-foreground' : 'line-clamp-1 text-muted-foreground'}
                 >
-                  {clue && <>{clue} · </>}
-                  <bdi lang={language}>{item.title}</bdi>
+                  {clue}
+                  {clue && item.work ? ' · ' : null}
+                  {item.work && <bdi lang={language}>{item.title}</bdi>}
                 </span>
               )}
             </span>
@@ -390,7 +405,7 @@ export function HostedCheckpointBooksView({
           {items.map((item, index) => {
             const language =
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
-            const clue = item.availability === 'available' ? editionClue(item) : null;
+            const clue = item.availability === 'available' ? subjectClue(item) : null;
             const open = item === expanded;
             const panel = panelId + '-' + index;
             return (
@@ -418,14 +433,17 @@ export function HostedCheckpointBooksView({
                       className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="min-w-0 flex-1">
-                        <bdi
-                          className="block font-semibold leading-snug text-foreground group-hover:underline"
-                          lang={item.work?.language ?? language}
-                        >
-                          {item.work?.value ?? item.title}
-                        </bdi>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <bdi
+                            className="font-semibold leading-snug text-foreground group-hover:underline"
+                            lang={item.work?.language ?? language}
+                          >
+                            {item.work?.value ?? item.title}
+                          </bdi>
+                          {!item.work && clue && <span className="text-xs text-muted-foreground">{clue}</span>}
+                        </span>
                         <span className="block text-sm text-muted-foreground">
-                          {clue && <>{clue} · </>}
+                          {clue && item.work && <>{clue} · </>}
                           {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
                           {language ? (
                             <>
@@ -441,13 +459,7 @@ export function HostedCheckpointBooksView({
                               ? m.book_reader_checkpoint_resume({}, options)
                               : m.library_hosted_chapter_start({}, options)}
                           </span>
-                          {(!preview || !item.work) && (
-                            <ActivityTime
-                              value={item.activityAt}
-                              locale={locale}
-                              className="text-xs text-muted-foreground"
-                            />
-                          )}
+                          {(!preview || !item.work) && saveTime(item)}
                         </span>
                       </span>
                     </a>

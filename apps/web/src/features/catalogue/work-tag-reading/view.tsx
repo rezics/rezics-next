@@ -18,12 +18,28 @@ function queryHref(path: string, params: URLSearchParams): string {
   return query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path;
 }
 
+function hasWeight(row: WorkTagAssertion) {
+  return row.statement.qualifiers.some(({ property }) => SOURCE_TAG_WEIGHT_PROPERTIES.has(property.id));
+}
+
+function tagName(label: string, concept: string | undefined, association: string | undefined, locale: string) {
+  const o = { locale: locale as never };
+  return [
+    label,
+    concept && m.bd_names_concept({}, o) + ' ' + concept,
+    association && m.subject_classification_association({}, o) + ' ' + association,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function TagDetails({
   row,
   variant,
   conceptHint,
   associationHint,
   controls,
+  editing,
   related,
   definitions,
   locale,
@@ -34,6 +50,7 @@ function TagDetails({
   conceptHint?: string | undefined;
   associationHint?: string | undefined;
   controls?: ReturnType<WorkTagAssessment['row']>;
+  editing?: boolean;
   variant?: 'preview' | 'classification' | undefined;
   related: Related;
   definitions?: Pick<Release, 'types' | 'properties'> | undefined;
@@ -42,6 +59,7 @@ function TagDetails({
   returnToFor: (selection: WorkTagReturn) => string;
 }) {
   const o = { locale: locale as never };
+  const evidence = useId();
   const label = definitions ? conceptLabel(row.targetId, related, definitions, locale) : undefined;
   if (!label) {
     return (
@@ -68,11 +86,16 @@ function TagDetails({
     conceptQuery.set('spoiler', String(spoilerThreshold));
   }
 
+  const name = tagName(label.text, conceptHint, associationHint, locale);
+  const descriptions = [row.hasSpoilerQualifier && evidence + '-spoiler', hasWeight(row) && evidence + '-weight']
+    .filter(Boolean)
+    .join(' ');
   const link = (
     <a
       data-tag-action="browse"
+      aria-label={associationHint ? name : undefined}
+      aria-describedby={variant !== 'preview' && descriptions ? descriptions : undefined}
       href={queryHref(concept.href, conceptQuery)}
-      lang={label.lang ?? undefined}
       dir="auto"
       className={
         variant
@@ -80,7 +103,9 @@ function TagDetails({
           : 'ui-touch-target inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
-      <span className="min-w-0 wrap-anywhere">{label.text}</span>
+      <bdi lang={label.lang ?? undefined} className="min-w-0 wrap-anywhere">
+        {label.text}
+      </bdi>
       {conceptHint && (
         <span className="ms-1 inline-flex items-baseline gap-1 text-xs font-normal text-muted-foreground">
           {m.bd_names_concept({}, o)} <code dir="ltr">{conceptHint}</code>
@@ -89,26 +114,41 @@ function TagDetails({
     </a>
   );
   if (variant === 'preview') return link;
+  const reference = associationHint && (
+    <span className="inline-flex flex-wrap items-baseline gap-1 text-xs">
+      {m.subject_classification_association({}, o)} <code dir="ltr">{associationHint}</code>
+    </span>
+  );
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          {link}
-          {associationHint && (
-            <span className="inline-flex items-baseline gap-1 text-xs text-muted-foreground">
-              {m.subject_classification_association({}, o)} <code dir="ltr">{associationHint}</code>
-            </span>
-          )}
-          <SourceTagWeight statement={row.statement} locale={locale} />
+      <div className="flex min-w-0 items-center gap-x-3 py-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+            {link}
+            {reference &&
+              (!editing && controls?.inspectHref ? (
+                <a
+                  href={controls.inspectHref}
+                  aria-label={m.subject_classification_statement({}, o) + ' · ' + name}
+                  className="ui-touch-target inline-flex items-center text-destination underline underline-offset-4 focus-visible:outline-ring"
+                >
+                  {reference}
+                </a>
+              ) : (
+                <span className="text-muted-foreground">{reference}</span>
+              ))}
+          </div>
           {row.hasSpoilerQualifier && (
-            <span className="text-xs text-muted-foreground">
+            <span id={evidence + '-spoiler'} className="text-xs font-medium wrap-anywhere">
               {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
             </span>
           )}
+          <SourceTagWeight statement={row.statement} locale={locale} tag={name} descriptionId={evidence + '-weight'} />
+          {!editing && conceptHint && controls?.meaning}
         </div>
-        {controls?.trigger}
+        {editing && controls?.trigger}
       </div>
-      {controls?.detail}
+      {editing && controls?.detail}
     </>
   );
 }
@@ -186,6 +226,10 @@ export function WorkTagReadingView({
     const peers = conceptPeers.get(row.targetId);
     return peers && shortenIdentifier(row.targetId, peers);
   }
+  function associationHint(row: WorkTagAssertion) {
+    const peers = statementPeers.get(row.statement.id);
+    return peers && shortenIdentifier(row.statement.id, peers);
+  }
   if (previewHref) {
     if (!definitions || !model.disclosedCount) return null;
     const seen = new Set<string>();
@@ -204,11 +248,7 @@ export function WorkTagReadingView({
         complex = true;
         continue;
       }
-      if (
-        row.hasSpoilerQualifier ||
-        row.statement.qualifiers.some(({ property }) => SOURCE_TAG_WEIGHT_PROPERTIES.has(property.id))
-      )
-        complex = true;
+      if (row.hasSpoilerQualifier || hasWeight(row)) complex = true;
       if (index === selectedIndex && tags.length >= limit) selectedBeyondPreview = true;
       seen.add(row.targetId);
       tags.push(
@@ -285,15 +325,10 @@ export function WorkTagReadingView({
     for (const row of visible) {
       const label = conceptLabel(row.targetId, related, definitions, locale)?.text;
       if (!label) continue;
-      const peers = statementPeers.get(row.statement.id);
       const concept = conceptHint(row);
-      const name = [
-        label,
-        concept && m.bd_names_concept({}, o) + ' ' + concept,
-        peers && m.subject_classification_association({}, o) + ' ' + shortenIdentifier(row.statement.id, peers),
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      const association = associationHint(row);
+      if (!assessing && controls.size && !concept && !association) continue;
+      const name = tagName(label, concept, association, locale);
       const item = assessment.row(
         row.statement,
         name,
@@ -303,10 +338,7 @@ export function WorkTagReadingView({
           spoiler: spoilerThreshold === 1 || spoilerThreshold === 2 ? spoilerThreshold : 0,
         }),
       );
-      if (item) {
-        controls.set(row.key, item);
-        if (!assessing) break;
-      }
+      if (item) controls.set(row.key, item);
     }
   }
   const editing = assessing && controls.size > 0;
@@ -370,35 +402,42 @@ export function WorkTagReadingView({
             >
               {facet.label.text}
             </dt>
-            <dd>
+            <dd className="min-w-0">
               <ul
                 aria-label={facet.label.text}
                 className={
                   classification && !editing
-                    ? 'flex min-w-0 flex-wrap gap-x-5 gap-y-1'
+                    ? 'flex min-w-0 flex-wrap items-center gap-x-5'
                     : 'min-w-0 divide-y divide-border/60 text-sm'
                 }
               >
-                {facet.rows.map(([index, row]) => (
-                  <li key={row.key} data-tag-index={index} className="min-w-0">
-                    <TagDetails
-                      variant={classification ? 'classification' : undefined}
-                      conceptHint={conceptHint(row)}
-                      associationHint={
-                        statementPeers.has(row.statement.id)
-                          ? shortenIdentifier(row.statement.id, statementPeers.get(row.statement.id))
-                          : undefined
-                      }
-                      controls={editing ? controls.get(row.key) : undefined}
-                      row={row}
-                      related={related}
-                      definitions={definitions}
-                      locale={locale}
-                      spoilerThreshold={spoilerThreshold}
-                      returnToFor={returnToFor}
-                    />
-                  </li>
-                ))}
+                {facet.rows.map(([index, row]) => {
+                  const concept = conceptHint(row);
+                  const association = associationHint(row);
+                  const ownLine =
+                    classification && !editing && (concept || association || hasWeight(row) || row.hasSpoilerQualifier);
+                  return (
+                    <li
+                      key={row.key}
+                      data-tag-index={index}
+                      className={ownLine ? 'min-w-0 basis-full border-b border-border/60 last:border-b-0' : 'min-w-0'}
+                    >
+                      <TagDetails
+                        variant={classification ? 'classification' : undefined}
+                        conceptHint={concept}
+                        associationHint={association}
+                        controls={controls.get(row.key)}
+                        editing={editing}
+                        row={row}
+                        related={related}
+                        definitions={definitions}
+                        locale={locale}
+                        spoilerThreshold={spoilerThreshold}
+                        returnToFor={returnToFor}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             </dd>
           </div>

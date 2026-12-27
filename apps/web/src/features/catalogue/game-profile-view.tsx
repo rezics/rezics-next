@@ -397,6 +397,7 @@ function GameProfileLive({
           profile={{
             title: m.game_profile_title({}, o),
             scope: 'game',
+            reviewRevision: read.digest,
             intro: m.game_profile_grain({}, o),
             href: `/${locale}/catalogue/game`,
             control: (pointer, type) => gameCreationAddress(pointer, drafts[type] ?? [], read.release, locale),

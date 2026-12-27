@@ -3,7 +3,10 @@ import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
 import type { PublicFilterCost, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
-import type { PublicFilterSourceBinding } from '../semantic/public-filter-source-binding.ts';
+import type {
+  PublicFilterSourceBinding,
+  PublicFilterSourceDefinition,
+} from '../semantic/public-filter-source-binding.ts';
 import type { PrivacyReductionStart } from '../semantic/public-filter-source-contract.ts';
 import { subjectPartition, type SubjectSource } from './source.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
@@ -262,6 +265,7 @@ export function createFacetNativeOperations(
       }
       const observation = prepared.queried.snapshot.observation;
       let retained = executions.get(observation);
+      let preparedDefinition: PublicFilterSourceDefinition | undefined;
       if (!retained) {
         const query = await config.query(prepared.queried, context, property);
         record(query.cost);
@@ -278,6 +282,7 @@ export function createFacetNativeOperations(
           !query.start?.observation
         )
           return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
+        if (property) preparedDefinition = query.preparedDefinition;
         retained = { start: query.start, execution: query.execution };
         executions.set(observation, retained);
       }
@@ -298,6 +303,7 @@ export function createFacetNativeOperations(
             plan.text ? readTextObservation : undefined,
             retained,
             preparation ? record : undefined,
+            step === 0 ? preparedDefinition : undefined,
           );
           if (charged.frontierWrites) record(charged);
           else add(meter, charged);

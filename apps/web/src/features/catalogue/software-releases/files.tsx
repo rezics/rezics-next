@@ -3,7 +3,7 @@ import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ChevronDown } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
@@ -13,6 +13,9 @@ import { createConnectionWindow } from '../../pages/subject-connections-window';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { isRecord } from '../../pages/shared';
 import { StatementReferenceGroups } from '../statement-reference-groups';
+import { candidateContext } from '../candidate-context';
+import { catalogueEntries } from '../catalogue-entry';
+import { fileDescriptionHref } from '../subject-terms-link';
 import { fileStream, fileWindow, technicalFacts, type FileScope } from './file-model';
 import { SubjectLink, type Reading } from './links';
 import type { ReleaseDestination, ReleaseLinks } from './model';
@@ -21,6 +24,8 @@ export type { FileScope };
 type Props = Reading & { files: ReleaseLinks; scope?: FileScope | undefined };
 type Visit = Props & { scope: FileScope; viewer?: string | undefined };
 type Item = Reading & { target: ReleaseDestination; peers?: readonly string[] | undefined };
+type OpenedFile = { id: string; peers: Item['peers']; refreshed?: boolean };
+type Editing = { opened?: OpenedFile | undefined; onEdit?: ((file: OpenedFile) => void) | undefined };
 
 function Evidence({
   row,
@@ -130,7 +135,7 @@ function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof tec
 }
 
 /** A disabled observer only reads on an explicit press, including after an error or a reopen. */
-function FileRow({ scope, target, peers, ...reading }: Item & { scope: FileScope }) {
+function FileRow({ scope, target, peers, onEdit, opened, ...reading }: Item & Editing & { scope: FileScope }) {
   const { locale, realm } = reading;
   const o = { locale: locale as never };
   const panel = useId();
@@ -168,27 +173,62 @@ function FileRow({ scope, target, peers, ...reading }: Item & { scope: FileScope
   const name = [target.label, peers && shortenIdentifier(target.id, peers), target.description?.text]
     .filter(Boolean)
     .join(' · ');
+  const lang = target.description?.lang;
   return (
     <>
       <div className="grid min-w-0 items-start gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <FileIdentity target={target} peers={peers} compared {...reading} />
-        <Button
-          ref={action}
-          type="button"
-          variant="ghost"
-          className="ui-touch-target justify-self-start px-1"
-          aria-controls={panel}
-          aria-expanded={open}
-          onClick={() => {
-            restore.current = document.activeElement === action.current;
-            if (!open || retry) void query.refetch();
-            setOpen(!open || retry);
-          }}
-        >
-          {retry ? m.release_fidelity_reload({}, o) : m.catalogue_file_technical({}, o)}
-          <span className="sr-only"> {name}</span>
-          <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
-        </Button>
+        <div className="min-w-0">
+          {opened?.refreshed && opened.id === target.id && (
+            <p role="status" className="text-xs font-medium">
+              {m.software_file_opened({}, o)}
+            </p>
+          )}
+          <FileIdentity target={target} peers={peers} compared {...reading} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 sm:flex-col sm:items-end">
+          <Button
+            ref={action}
+            type="button"
+            variant="ghost"
+            className="ui-touch-target justify-self-start px-1"
+            aria-controls={panel}
+            aria-expanded={open}
+            onClick={() => {
+              restore.current = document.activeElement === action.current;
+              if (!open || retry) void query.refetch();
+              setOpen(!open || retry);
+            }}
+          >
+            {retry ? m.release_fidelity_reload({}, o) : m.catalogue_file_technical({}, o)}
+            <span className="sr-only"> {name}</span>
+            <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
+          </Button>
+          {onEdit && (
+            <a
+              className="ui-touch-target inline-flex items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
+              href={fileDescriptionHref(
+                catalogueEntries.terms({ id: target.id, label: target.label, locale }).href,
+                peers ? 'same-name' : 'file',
+                lang,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onEdit({ id: target.id, peers })}
+            >
+              {target.description ? m.software_file_description_edit({}, o) : m.software_file_description_add({}, o)}
+              {lang && (
+                <span className="text-xs text-muted-foreground">
+                  · <bdi>{lang}</bdi>
+                </span>
+              )}
+              <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+              <span className="sr-only">
+                {' '}
+                {name} · {m.catalogue_context_new_tab({}, o)}
+              </span>
+            </a>
+          )}
+        </div>
       </div>
       <div hidden={!open} id={panel}>
         {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
@@ -199,7 +239,7 @@ function FileRow({ scope, target, peers, ...reading }: Item & { scope: FileScope
   );
 }
 
-function List({ files, scope, ...reading }: Props) {
+function List({ files, scope, opened, onEdit, ...reading }: Props & Editing) {
   const peers = identityPeers(
     files.targets,
     (t) => t.id,
@@ -212,7 +252,14 @@ function List({ files, scope, ...reading }: Props) {
         {files.targets.map((target) => (
           <li key={target.id} className="min-w-0 py-2">
             {scope ? (
-              <FileRow scope={scope} target={target} peers={peers.get(target.id)} {...reading} />
+              <FileRow
+                scope={scope}
+                target={target}
+                peers={peers.get(target.id) ?? (opened?.peers?.includes(target.id) ? opened.peers : undefined)}
+                onEdit={onEdit}
+                opened={opened}
+                {...reading}
+              />
             ) : (
               <FileIdentity target={target} peers={peers.get(target.id)} {...reading} />
             )}
@@ -265,10 +312,27 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
   const current = snapshot.visit?.sections.relations?.section;
   const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);
   const initial = !snapshot.visit && !snapshot.failure && !busy;
-  const first = () => visit.load('relations', { stream: fileStream });
+  const [opened, setOpened] = useState<OpenedFile>();
+  const canEdit =
+    viewer &&
+    !realm &&
+    !scope.board &&
+    scope.context.population.kind === 'global' &&
+    scope.context.id === candidateContext;
+  const restart = failure === 409 || (!busy && !initial && !loaded && !page?.failed);
+  const refresh = () => {
+    if (busy) return;
+    if (restart) setOpened(undefined);
+    else if (opened) setOpened({ ...opened, refreshed: true });
+    if (!restart && page?.failed) return void visit.retry('relations');
+    // Re-read this cursor without replaying the old page fingerprint after a possible edit.
+    const cursor = loaded && page?.history[page.index]?.cursor;
+    void visit.load('relations', { stream: fileStream, ...(cursor ? { cursor } : {}) });
+  };
   const action = useRef<HTMLButtonElement>(null);
   const list = useId();
   const move = (direction: 'next' | 'previous') => {
+    setOpened(undefined);
     action.current?.focus();
     void visit[direction]('relations');
   };
@@ -283,9 +347,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
           className="ui-touch-target h-auto max-w-full py-2 whitespace-normal"
           aria-controls={list}
           aria-disabled={busy}
-          onClick={() => {
-            if (!busy) void first();
-          }}
+          onClick={refresh}
         >
           {initial
             ? files.targets.length === 1 && !files.partial
@@ -293,7 +355,9 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
               : m.software_files_compare({}, o)
             : loaded || busy
               ? m.software_files_refresh({}, o)
-              : m.release_fidelity_reload({}, o)}
+              : restart
+                ? m.release_fidelity_restart({}, o)
+                : m.release_fidelity_reload({}, o)}
         </Button>
       </div>
       <div id={list} aria-busy={busy}>
@@ -312,10 +376,22 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
                 {m.software_files_requirements({}, o)}
               </p>
             )}
+            {opened && !opened.refreshed && (
+              <p role="status" className="mt-2">
+                {m.software_file_description_return({}, o)}
+              </p>
+            )}
+            {opened?.refreshed && !loaded.targets.some((target) => target.id === opened.id) && (
+              <p role="status" className="mt-2">
+                {m.software_file_missing({}, o)}
+              </p>
+            )}
             <List
               key={snapshot.visit?.sections.relations?.reading}
               files={{ ...files, ...loaded }}
               scope={scope}
+              onEdit={canEdit ? setOpened : undefined}
+              opened={opened}
               {...reading}
             />
             {(!!page?.index || loaded.next || (page?.page ?? 1) > 1) && (

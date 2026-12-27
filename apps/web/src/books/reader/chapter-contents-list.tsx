@@ -3,7 +3,36 @@ import { locales, type Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+
+export const chapterRowLink =
+  'ui-control-sm flex min-w-0 scroll-my-28 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted/60 aria-[current=location]:border-s-2 aria-[current=location]:border-foreground aria-[current=location]:bg-muted aria-[current=location]:font-semibold focus-visible:ring-2 focus-visible:ring-ring';
+
+/** The shell may still own focus on return. Leave any deliberate move alone. */
+export function useChapterReturnFocus<T extends HTMLElement>(active: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!active) return;
+    const frame = requestAnimationFrame(() => {
+      const target = ref.current;
+      if (!target?.getClientRects().length) return;
+      if (document.activeElement !== document.body && document.activeElement !== target.closest('main')) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  return ref;
+}
+
+export function MissingChapterEntry({ locale }: { locale: Locale }) {
+  const status = useChapterReturnFocus<HTMLParagraphElement>(true);
+  return (
+    <p ref={status} tabIndex={-1} role="status" className="scroll-my-28 p-2 text-sm text-muted-foreground">
+      {m.book_catalogue_missing({}, { locale })}
+    </p>
+  );
+}
 
 export function ChapterContentsList({ children, start }: { children: ReactNode; start?: number }) {
   return (
@@ -102,6 +131,10 @@ export function ChapterContentsRow({
   );
 }
 
+export function isChapterNumberLabel(title: string, position: string, locale: Locale) {
+  return title.replaceAll(' ', '') === m.atlas_reader_chapter({ chapter: position }, { locale }).replaceAll(' ', '');
+}
+
 export function PlacementLabel({
   row,
   locale,
@@ -112,10 +145,7 @@ export function PlacementLabel({
   locale: Locale;
 }) {
   const language = locales.find((code) => code === row.lang) ?? locale;
-  const numbered =
-    row.position &&
-    row.label.replaceAll(' ', '') !==
-      m.atlas_reader_chapter({ chapter: row.position }, { locale: language }).replaceAll(' ', '');
+  const numbered = row.position && !isChapterNumberLabel(row.label, row.position, language);
   return (
     <>
       {numbered && (

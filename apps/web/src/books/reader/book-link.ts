@@ -9,5 +9,6 @@ export function bookReadLink(details: string, subject: { type: string; types?: r
 }
 
 export const editionReadingFragment = '#edition-reading';
+export const chapterRecordFragment = '#chapter-record';
 export const bookContentsFragment = '#book-contents';
 export const bookContentsChaptersFragment = '#book-contents-chapters';

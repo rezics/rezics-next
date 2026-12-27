@@ -11837,8 +11837,26 @@ CREATE TABLE semantic.facet_selection_revision (
     partition_no integer NOT NULL,
     property text NOT NULL COLLATE pg_catalog."C",
     revision bigint NOT NULL,
+    sealed_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT facet_selection_revision_check CHECK (((sealed_revision >= 0) AND (sealed_revision <= revision))),
     CONSTRAINT facet_selection_revision_partition_no_check CHECK ((((partition_no >= 0) AND (partition_no <= 4095)) AND ((partition_no % 64) = 0))),
     CONSTRAINT facet_selection_revision_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: facet_selection_seal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.facet_selection_seal (
+    partition_no integer NOT NULL,
+    property text NOT NULL COLLATE pg_catalog."C",
+    generation numeric(21,0) NOT NULL,
+    reset_revision bigint NOT NULL,
+    CONSTRAINT facet_selection_seal_generation_check CHECK ((generation >= (0)::numeric)),
+    CONSTRAINT facet_selection_seal_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT facet_selection_seal_property_check CHECK ((property <> ''::text)),
+    CONSTRAINT facet_selection_seal_reset_revision_check CHECK ((reset_revision >= 0))
 );
 
 
@@ -16375,6 +16393,14 @@ ALTER TABLE ONLY semantic.facet_selection_revision
 
 
 --
+-- Name: facet_selection_seal facet_selection_seal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.facet_selection_seal
+    ADD CONSTRAINT facet_selection_seal_pkey PRIMARY KEY (partition_no, property);
+
+
+--
 -- Name: fact fact_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -18594,6 +18620,13 @@ CREATE INDEX facet_population_expiry ON semantic.facet_population_frontier USING
 --
 
 CREATE UNIQUE INDEX facet_population_successor ON semantic.facet_population_frontier USING btree (partition_no, predecessor) WHERE (predecessor IS NOT NULL);
+
+
+--
+-- Name: facet_selection_changed_range; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX facet_selection_changed_range ON semantic.facet_selection_revision USING btree (property) WHERE (sealed_revision <> revision);
 
 
 --

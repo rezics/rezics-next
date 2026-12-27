@@ -296,8 +296,11 @@ export async function readFacetDiscovery(
   positions: readonly (Position | undefined)[],
 ): Promise<FacetDiscovery200Response> {
   const charge = ledger(input.facets);
+  // HTTP carries a live scope reader even on unscoped requests. The native
+  // population copies this context. Authority belongs to the admitted plan.
+  const context = { deadline: input.context.deadline };
   const checkDeadline = () => {
-    if (Date.now() >= input.context.deadline) throw new ProblemError('deadline_exceeded');
+    if (Date.now() >= context.deadline) throw new ProblemError('deadline_exceeded');
   };
   checkDeadline();
   const scopeIdentity = input.scope ? scopedFacetIdentityKey(input.scope.identity) : undefined;
@@ -325,7 +328,7 @@ export async function readFacetDiscovery(
       ...(input.kinds ? { kinds: input.kinds } : {}),
       ...(input.scope ? { scope: input.scope } : {}),
     };
-    const captured = await provider.operations.captureFacet({ plan }, input.context);
+    const captured = await provider.operations.captureFacet({ plan }, context);
     charge(captured.cost, captured.preparation);
     if (captured.status !== 'captured') {
       if (
@@ -361,7 +364,7 @@ export async function readFacetDiscovery(
   }
   if (preparing || reads.length !== input.facets.length) throw ready();
   checkDeadline();
-  const page = await provider.operations.pageFacets({ reads }, input.context);
+  const page = await provider.operations.pageFacets({ reads }, context);
   charge(page.cost);
   if (page.status !== 'ready') {
     if (

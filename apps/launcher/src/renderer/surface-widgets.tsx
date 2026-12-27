@@ -29,6 +29,7 @@ type WidgetApi = MinecraftAccountApi &
   >;
 
 export type WidgetHost = {
+  openMods?: (() => void) | undefined;
   journals?: import('./library-model').ReadingIndex | undefined;
   selectPanel: (panel: string, focusId: string) => void;
   api: WidgetApi;
@@ -53,7 +54,7 @@ function NovelInstallation({ api, instance }: WidgetHost) {
   );
 }
 
-function ModFiles({ api, instance, sessionActive }: WidgetHost) {
+function ModFiles({ api, instance, sessionActive, openMods }: WidgetHost) {
   const { id } = instance;
   const { data, error, pending, reload } = useRemote(useCallback(() => api.readMinecraftModFolder(id), [api, id]));
   useEffect(
@@ -71,6 +72,7 @@ function ModFiles({ api, instance, sessionActive }: WidgetHost) {
       error={error}
       pending={pending}
       running={sessionActive}
+      openMods={openMods}
       rescan={reload}
       open={() => api.openMinecraftModFolder(id)}
       setEnabled={(...args) => api.setMinecraftManualModEnabled(id, ...args)}
