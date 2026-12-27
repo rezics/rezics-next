@@ -14,12 +14,15 @@ Keep Start and the notification bell beside the heading. Group secondary actions
 search and question filters on demand. A filtered address always exposes its form and reset. Reply search
 has a separate scope and remains independently reachable. Show a single question state and a compact byline.
 Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
-two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
+two lines. Both listings offer New, Hot, Latest visible activity and Oldest, opening search and a question status selector
 when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
 retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
-Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
-first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
-Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
+The first window waits for the current browser session. Global keeps the committed rows and selection together
+while loading a different window. Content can return up to five first-page pins and twenty ordinary results
+with one batched identity read. Only Hot displays the rank refresh time. On these pages, `sort=active`
+requests Content's `sort=recent`, ordered by the latest contribution visible to this reader. Follow the latest
+reply link to its exact post and return to the same window. A private unread lookup starts only on request.
+A repeated title adds no excerpt.
 Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
 first readable reply in the current order and restores focus on return. When activity is withheld, keep
 the jump without a count. The reply bar starts or resumes the single discussion draft.
@@ -102,13 +105,13 @@ unconfirmed changes in the picker. Refresh reads the owner record before another
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
-to explicit questions at any place, with or without text or an answer status. The native reader applies
-this before paging. Selecting an answer status alone retains all qualifying discussions.
+observation supplies the accepted answer and filter. Select **Questions only** to restrict results and pins
+to explicit questions at any place. Choosing a question status also selects Questions only. Clearing
+Questions only clears that status. Both conditions go to Content before paging.
 
-Mixed results keep the status. When the reader selects Answered, offer a separate link from each
-question to its publicly admitted exact answer revision. Keep the title link to the discussion.
-The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
+Mixed results distinguish no visible replies, replies without an accepted answer and an accepted answer.
+An unresolved reply window stays unknown. When Content supplies a readable exact answer revision, link to it separately.
+Keep the title link to the discussion. The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
 If access changes before arrival, the exact reader can withhold that version without exposing a replacement.
 
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title

@@ -34,7 +34,7 @@ export function realmDiscussionsHref(
   if (sort !== 'new') params.set('sort', sort);
   if (filters.query) params.set('query', filters.query);
   if (filters.questionStatus) params.set('questionStatus', filters.questionStatus);
-  if (filters.questionsOnly === 'yes') params.set('questionsOnly', filters.questionsOnly);
+  if (filters.questionsOnly === 'yes' || filters.questionStatus) params.set('questionsOnly', 'yes');
   if (cursor) params.set('cursor', cursor);
   return params.size ? `${path}?${params}` : path;
 }

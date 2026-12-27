@@ -6,9 +6,11 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { problemCode } from '../../kernel/problem-code';
 import {
   matchesBoardQuestionStatus,
+  receiveBoardActivity,
   receiveBoardQuestions,
   type BoardQuestion,
 } from '../../threads/board-question-status';
+import { boardRequestSort } from '../../threads/discussion-filter-values';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { confirmedRealmAddress } from '../realm-address-read';
 import { isRealmContextId } from '../realm-context';
@@ -56,6 +58,9 @@ function project(realmId: string, row: NativeDiscussion) {
       ? { publishedByDelegate: true as const }
       : {}),
     createdAt: row.createdAt,
+    ...(row.firstPost.availability === 'available' && row.activity !== undefined
+      ? { activity: receiveBoardActivity(row.activity) }
+      : {}),
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
   };
 }
@@ -77,10 +82,10 @@ export async function readRealmDiscussions(
       client['publication-places']({ placeId: realmId }).threads.get({
         query: {
           kind: 'discussion',
-          sort: search.sort === 'new' ? 'newest' : search.sort,
+          sort: boardRequestSort(search.sort),
           ...(search.query ? { query: search.query } : {}),
           ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
-          ...(search.questionsOnly ? { questionsOnly: search.questionsOnly } : {}),
+          ...(search.questionsOnly || search.questionStatus ? { questionsOnly: 'yes' as const } : {}),
           ...(search.cursor ? { cursor: search.cursor } : {}),
           limit,
         },
@@ -122,7 +127,7 @@ export async function readRealmDiscussions(
     function rows(entries: readonly NativeDiscussion[]) {
       return entries.flatMap((entry) => {
         const row = project(realmId, entry);
-        if (search.questionsOnly === 'yes' && row.question !== true)
+        if ((search.questionsOnly || search.questionStatus) && row.question !== true)
           throw new TypeError('Expected a disclosed Realm question');
         if (seen.has(row.id)) return [];
         seen.add(row.id);

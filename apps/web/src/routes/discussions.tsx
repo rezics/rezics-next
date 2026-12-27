@@ -6,13 +6,21 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { getRequest } from '@tanstack/react-start/server';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { GlobeIcon } from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { browserObservation, browserSessionOwner, readerSessionSource, useReaderVisit } from '../reader/lifetime';
+import {
+  browserObservation,
+  browserSessionOwner,
+  useReaderVisit,
+  type BrowserObservationSnapshot,
+} from '../reader/lifetime';
+import { useSession } from '../session/query';
+import type { SessionEnv } from '../session/client';
+import { discussionListReader } from '../threads/discussion-reader-session';
 import { reportVerificationConfig } from '../report/verification-config';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { pageHead } from '../shell/head';
@@ -37,31 +45,48 @@ import {
 } from '../threads/publication-discussions';
 
 const readDiscussions = createServerFn({ method: 'GET' })
-  .validator(discussionSearch)
+  .validator((input: { search: DiscussionSearch; viewer: string | null }) => {
+    if (input.viewer !== null && (typeof input.viewer !== 'string' || !input.viewer || input.viewer.length > 256))
+      throw new TypeError('Invalid discussion reader');
+    return { search: discussionSearch(input.search), viewer: input.viewer };
+  })
   .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
     const { env } = await import('cloudflare:workers');
+    const verification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);
+    const reader = await discussionListReader(request, env as Partial<SessionEnv>, data.viewer);
+    if (reader.kind !== 'ready') return { page: { state: 'unavailable' as const }, verification };
     return {
-      page: await readGlobalDiscussions(kernelClient(), data, getRequest().signal),
-      verification: reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
+      page: await readGlobalDiscussions(kernelClient(undefined, reader.authorization), data.search, request.signal),
+      verification,
     };
   });
 
-const discussionQuery = (search: DiscussionSearch) =>
-  queryOptions({
-    queryKey: ['global-discussions', getLocale(), search],
-    queryFn: ({ signal }) => readDiscussions({ data: search, signal }),
+function discussionQuery(search: DiscussionSearch, reader: BrowserObservationSnapshot, entry: string | undefined) {
+  const viewer = reader.state === 'signed-in' ? reader.observation : null;
+  return queryOptions({
+    queryKey: ['global-discussions', getLocale(), search, entry, viewer, reader.state],
+    queryFn: ({ signal }) => readDiscussions({ data: { search, viewer: viewer?.subject ?? null }, signal }),
+    enabled: reader.state === 'signed-out' || reader.state === 'signed-in',
     retry: false,
-    refetchOnMount: false,
+    staleTime: 0,
+    gcTime: 0,
   });
+}
 
 export const Route = createFileRoute('/discussions')({
-  staticData: { readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
+  gcTime: 0,
+  staticData: { publicCache: false, readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
   validateSearch: discussionSearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => ({
-    search: deps,
-    result: await context.queryClient.fetchQuery(discussionQuery(deps)),
-  }),
+  loader: async ({ context, deps, location }) => {
+    // Keep the committed list on screen during navigation. A cold visit waits for the browser reader.
+    const reader = browserObservation(context.queryClient).getSnapshot();
+    if (reader.state === 'signed-in' || reader.state === 'signed-out')
+      await context.queryClient.prefetchQuery(discussionQuery(deps, reader, location.state.__TSR_key));
+    return { search: deps, entry: location.state.__TSR_key };
+  },
   head: ({ match }) => pageHead({ title: m.board_directory_discussion() }, pageHeadContext(match.pathname)),
   component: GlobalDiscussions,
 });
@@ -100,43 +125,43 @@ function emptyResults(search: DiscussionSearch, next: string | null) {
 
 function GlobalDiscussions() {
   const generation = useDiscussionRestoration();
-  return <GlobalWindow key={generation} />;
+  return <GlobalWindow key={generation} restored={generation > 0} />;
 }
 
-function GlobalWindow() {
+function GlobalWindow({ restored }: { restored: boolean }) {
   // Keep the rows, filters and order on the committed window until the new loader settles.
-  const { search, result } = Route.useLoaderData();
+  const { search, entry } = Route.useLoaderData();
   const updating = useContext(ReadingUpdateContext);
   const client = useQueryClient();
-  const options = discussionQuery(search);
-  const { data = result, dataUpdatedAt, refetch, isFetching, isError } = useQuery(options);
-  const page = data.page;
+  const location = useLocation();
+  const session = useSession();
+  const readers = browserObservation(client);
+  const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
+  const options = discussionQuery(search, reader, entry);
+  const { data, dataUpdatedAt, refetch, isFetching, isError } = useQuery({ ...options, refetchOnMount: restored });
+  const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
+  const identified = viewer
+    ? session.state === 'signed-in' && session.subject === viewer.subject
+    : reader.state === 'signed-out' && session.state === 'signed-out';
+  const page = identified && data && !isFetching ? data.page : { state: 'loading' as const };
   const locale = getLocale();
   const sort = search.sort ?? 'new';
   const filters = discussionFilters(search);
   const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
   const firstPage = { sort, ...filters };
-  const state = isError ? 'unavailable' : page.state;
+  const state = isError || session.state === 'unavailable' ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';
   useLoadingFeedback(retrying);
   const router = useRouter();
-  const location = useLocation();
   const hash = location.hash.replace(/^#/, '');
   const region = useRef<HTMLElement>(null);
   const returnHref = discussionWindowHref(locale, search);
-  // The public window and both row groups share one browser observation. No personal row reads on mount.
+  // The window and both row groups share one reader. No marker or watch reads on mount.
   const owner = useSyncExternalStore(
     browserSessionOwner.subscribe,
     browserSessionOwner.getSnapshot,
     browserSessionOwner.getServerSnapshot,
   );
-  const readers = browserObservation(client);
-  const reader = readers.getSnapshot();
-  const session = readerSessionSource(client).read();
-  const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
-  const identified = viewer
-    ? session?.state === 'signed-in' && session.subject === viewer.subject && !!session.csrfToken
-    : reader.state === 'signed-out' && session?.state === 'signed-out';
   const key = JSON.stringify([returnHref, location.state.__TSR_key, dataUpdatedAt, owner.revision, viewer?.id]);
   const visit = useReaderVisit(key, locale, getLocale);
   const isCurrent = () => {
@@ -144,6 +169,7 @@ function GlobalWindow() {
       updating ||
       state !== 'ready' ||
       !identified ||
+      (viewer && !session.csrfToken) ||
       owner.client !== client ||
       browserSessionOwner.getSnapshot() !== owner ||
       readers.getSnapshot() !== reader ||
@@ -176,7 +202,8 @@ function GlobalWindow() {
     () => !updating && state === 'ready',
   );
 
-  const rowLinks = 'a[data-content-item-link="discussion"], a[data-history-return-key^="accepted-"]';
+  const rowLinks =
+    'a[data-content-item-link="discussion"], a[data-history-return-key^="answer-"], a[data-discussion-activity]';
   const pages =
     state === 'ready' && page.state === 'ready'
       ? {
@@ -187,7 +214,7 @@ function GlobalWindow() {
         }
       : null;
   useEffect(() => {
-    if (updating || !region.current) return;
+    if (updating || state === 'loading' || !region.current) return;
     const cursorChanged = trail.takeFocus();
     const returning = hash.startsWith('discussion-');
     if (!cursorChanged) {
@@ -213,7 +240,7 @@ function GlobalWindow() {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [hash, returnHref, updating, router]);
+  }, [hash, returnHref, updating, router, state]);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl py-3 text-foreground [overflow-wrap:anywhere]">
@@ -312,10 +339,11 @@ function GlobalWindow() {
           void router.navigate({ href });
         }}
         tabIndex={-1}
-        aria-busy={updating || retrying}
+        aria-busy={updating || retrying || state === 'loading'}
         aria-labelledby="global-discussions-title"
         className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] focus-visible:outline-2 focus-visible:outline-ring"
       >
+        {state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}
         {state === 'closed' ? (
           <p className="py-6" role="status">
             {m.platform_closed_message()}
@@ -346,14 +374,15 @@ function GlobalWindow() {
               disabled={isFetching}
               onClick={() => {
                 region.current?.focus({ preventScroll: true });
-                void refetch();
+                if (session.state === 'unavailable') window.location.reload();
+                else void refetch();
               }}
             >
               {m.subject_section_retry()}
             </Button>
           </div>
         ) : null}
-        {state === 'ready' && page.state === 'ready' ? (
+        {state === 'ready' && page.state === 'ready' && data ? (
           <>
             {filtered && page.pinnedThreads.length === 0 && page.threads.length === 0 ? (
               replies.empty(emptyResults(search, trail.next))

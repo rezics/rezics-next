@@ -17,7 +17,7 @@ export function DiscussionSort({
   const labels = {
     new: m.board_sort_new(),
     hot: m.board_sort_hot(),
-    active: m.board_sort_active(),
+    active: m.discussion_sort_active(),
     oldest: m.board_sort_oldest(),
   };
   return (

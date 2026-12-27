@@ -8,7 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { QuestionStatus } from './question-status';
@@ -93,38 +93,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
           <Input type="search" name="query" id={id} defaultValue={value.query ?? ''} maxLength={discussionQueryLimit} />
         </Field>
       )}
-      <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
-        <Checkbox
-          id={`${id}-questions`}
-          name="questionsOnly"
-          value="yes"
-          defaultChecked={value.questionsOnly === 'yes'}
-        />
-        <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
-          {m.board_discussion_questions_only({}, options)}
-        </FieldLabel>
-      </Field>
-      {questionsEnabled ? (
-        <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
-          <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
-          <ChoiceField
-            id={`${id}-status`}
-            name="questionStatus"
-            defaultValue={value.questionStatus ?? ''}
-            items={[
-              { value: '', label: m.board_discussion_any_status({}, options) },
-              { value: 'no-public-replies', label: m.board_question_no_public_replies({}, options) },
-              { value: 'unaccepted', label: m.board_question_unaccepted({}, options) },
-              { value: 'answered', label: m.board_question_answered({}, options) },
-            ]}
-          />
-        </Field>
-      ) : value.questionStatus ? (
-        <div className="flex min-h-9 min-w-0 items-center">
-          <input type="hidden" name="questionStatus" value={value.questionStatus} />
-          <QuestionStatus status={value.questionStatus} />
-        </div>
-      ) : null}
+      <QuestionFilters id={id} value={value} questionsEnabled={questionsEnabled} locale={locale} />
       <Button type="submit" className="ui-control">
         {mounted ? m.search_apply({}, options) : m.search_submit({}, options)}
       </Button>
@@ -179,6 +148,61 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
           {form}
         </NativeDisclosure>
       )}
+    </>
+  );
+}
+
+function QuestionFilters({
+  id,
+  value,
+  questionsEnabled,
+  locale,
+}: Pick<Props, 'value' | 'questionsEnabled' | 'locale'> & { id: string }) {
+  const options = { locale: locale as Locale };
+  const [questionsOnly, setQuestionsOnly] = useState(value.questionsOnly === 'yes');
+  const [status, setStatus] = useState(value.questionStatus ?? '');
+  return (
+    <>
+      <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
+        <Checkbox
+          id={`${id}-questions`}
+          name="questionsOnly"
+          value="yes"
+          checked={questionsOnly}
+          onCheckedChange={(checked) => {
+            setQuestionsOnly(checked);
+            if (!checked) setStatus('');
+          }}
+        />
+        <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
+          {m.board_discussion_questions_only({}, options)}
+        </FieldLabel>
+      </Field>
+      {questionsEnabled ? (
+        <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
+          <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
+          <ChoiceField
+            id={`${id}-status`}
+            name="questionStatus"
+            value={status}
+            onValueChange={(next) => {
+              setStatus(next);
+              if (next) setQuestionsOnly(true);
+            }}
+            items={[
+              { value: '', label: m.board_discussion_any_status({}, options) },
+              { value: 'no-public-replies', label: m.discussion_no_replies({}, options) },
+              { value: 'unaccepted', label: m.discussion_with_replies({}, options) },
+              { value: 'answered', label: m.board_question_answered({}, options) },
+            ]}
+          />
+        </Field>
+      ) : status && value.questionStatus ? (
+        <div className="flex min-h-9 min-w-0 items-center">
+          <input type="hidden" name="questionStatus" value={value.questionStatus} />
+          <QuestionStatus status={value.questionStatus} />
+        </div>
+      ) : null}
     </>
   );
 }

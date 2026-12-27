@@ -12,8 +12,8 @@ export function QuestionStatus({ status }: { status: BoardQuestionStatus }) {
       {answered
         ? m.board_question_answered()
         : status === 'no-public-replies'
-          ? m.board_question_no_public_replies()
-          : m.board_question_unaccepted()}
+          ? m.discussion_no_replies()
+          : m.discussion_with_replies()}
     </span>
   );
 }
