@@ -30,6 +30,7 @@ import { EditorialEntry, FirstSubjectCorrections } from '../catalogue/editorial-
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
 import { SubjectChangesLink, SubjectHistoryLink } from '../catalogue/subject-changes-link';
+import { SoftwareAlternatives } from '../catalogue/software-alternatives/entry';
 import { SubjectComparison } from '../catalogue/subject-comparison/entry';
 import { CreateSubjectEntry } from '../catalogue/create-subject-entry';
 import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
@@ -1084,6 +1085,24 @@ export function SubjectPage({
           returnTo={readingOrigin}
           sourcesInFooter
         />
+        {ratingTarget &&
+          read?.subject.type === 'rezics:SoftwareRelease' &&
+          !framed &&
+          !readerPreferencesPending &&
+          !realm &&
+          !page.requestedBoard &&
+          !page.requestedReader &&
+          page.context?.population.kind !== 'realm' &&
+          read.subject.context === candidateContext && (
+            <SoftwareAlternatives
+              source={page}
+              queryKey={communityQueryKey}
+              id={ratingTarget.id}
+              title={ratingTarget.title}
+              fields={softwareFacts}
+              locale={locale}
+            />
+          )}
         {ratingTarget && read?.subject.type === 'rezics:SoftwareRelease' && (
           <ReleaseRatings
             target={{ ...ratingTarget, type: read.subject.type, facts: softwareRatingFacts(softwareFacts, locale) }}
