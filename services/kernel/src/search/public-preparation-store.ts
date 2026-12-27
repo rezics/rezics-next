@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { BookFacetProperty } from './facet-discovery-native.ts';
+import { bookFacetOperand, type BookFacetProperty } from './facet-discovery-native.ts';
 import type { StockBookRankExpiry } from './stock-book-rank-window.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -12,6 +12,7 @@ import { SearchUnavailableError } from './opensearch.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import type {
   BookViewSettlement,
+  PublicCanonicalCaptureInput,
   PublicFilterQueriedObservation,
   PublicFilterConsumerJob,
 } from './public-filter-consumer-contract.ts';
@@ -326,7 +327,9 @@ export async function readExpiredPreparedRepair(
   const match = /^(0|[1-9][0-9]{0,3}):(bootstrap:)?(.+)$/.exec(job.job);
   if (!match) return;
   const bootstrap = match[2] ? decodeURIComponent(match[3]!) : undefined;
-  if (match[1] === '0' && bootstrap && /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(bootstrap)) {
+  const subjectBootstrap =
+    match[1] === '0' && !!bootstrap && /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(bootstrap);
+  if (subjectBootstrap) {
     const retired = await withBoundedReadConnection(
       pool,
       deadline,
@@ -355,8 +358,18 @@ export async function readExpiredPreparedRepair(
           consumer_work: string;
           bootstrap: string;
           before_expiry: boolean;
+          observation: string;
+          registration: string;
+          generation: string;
+          closed_capture: string | null;
         }>(
-          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap,o.expires_at>$3 AS before_expiry
+          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap,o.expires_at>$3 AS before_expiry,
+       o.observation,o.registration,o.prepared_generation::text AS generation,
+       CASE WHEN o.expires_at>$3 THEN (
+         SELECT d.capture FROM semantic.public_filter_read_definition d
+         WHERE (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
+           AND d.read_definition::text=($5::jsonb->>'readDefinition') AND d.release_digest=($5::jsonb->>'meaningDigest')
+       ) END AS closed_capture
      FROM search.public_filter_observation o
      JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
@@ -368,7 +381,7 @@ export async function readExpiredPreparedRepair(
        AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
        AND p.population_job IS NULL AND b.publication_job IS NULL AND b.coverage_publication IS NULL
        AND b.snapshot_kind='prepared' AND b.state IN ('adopted','aborting','aborted')`,
-          [Number(match[1]), bootstrap ?? job.job, Date.now(), !!bootstrap && !!bookFacet, job.consumer],
+          [Number(match[1]), bootstrap ?? job.job, Date.now(), subjectBootstrap, job.consumer],
         ),
       lifetimeOptions,
     )
@@ -376,7 +389,8 @@ export async function readExpiredPreparedRepair(
   if (!row) return;
   const queried = decode<PublicFilterQueriedObservation>(row.queried);
   const work = decode<{
-    bootstrap: { id: string };
+    registration: { id: string; partition: number };
+    bootstrap: { id: string; consumer: PublicFilterConsumerJob['consumer']; snapshot: string };
     adopted: boolean;
     facetPopulation?: string;
     queried: PublicFilterQueriedObservation;
@@ -392,9 +406,25 @@ export async function readExpiredPreparedRepair(
   )
     return;
   const input = work.materializing;
-  // A reader can close the original before the next value batch. Only drop
-  // its obsolete wake-up when Search and Source both attest retirement.
-  if (row.before_expiry) return input === null && work.facetPopulation === bookFacet ? [] : undefined;
+  // A pending reader can requeue the original after its value job finished.
+  // Recover the operand from the closed observation even without a stage marker.
+  if (row.before_expiry) {
+    if (
+      input !== null ||
+      !row.closed_capture ||
+      work.registration?.partition !== 0 ||
+      work.registration.id !== row.registration ||
+      row.observation !== queried.snapshot.observation ||
+      typeof queried.snapshot.generation !== 'bigint' ||
+      row.generation !== queried.snapshot.generation.toString() ||
+      work.bootstrap.snapshot !== 'prepared' ||
+      encode(work.bootstrap.consumer) !== encode(job.consumer)
+    )
+      return;
+    const property = bookFacetOperand(decode<PublicCanonicalCaptureInput>(row.closed_capture));
+    if (property && property === work.facetPopulation && (bookFacet === undefined || bookFacet === property)) return [];
+    return;
+  }
   if (input && (input.snapshot.kind !== 'pit' || encode(input.consumer) !== encode(job.consumer))) return;
   return input ? [input, queried] : [queried];
 }
