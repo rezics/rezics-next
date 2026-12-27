@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import initializeResource from '../../src/access/resource-initialization.sql';
 import initializeSubjectBirth from '../../src/access/resource-initialization-subject-birth.sql';
+import { composeBirthCanonicalCoverage } from '../../src/composition/rating.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { jsonParameter } from '../../src/database/json.ts';
+import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { revisionResource } from '../../src/semantic/authorship.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
@@ -37,6 +39,7 @@ const resourceGrantSql = initializeResource['~standard'].query.text;
 test('authored Book birth confirms one native name and captures its full erasure inventory without a Subject update', async () => {
   const fixture = await openIsolatedGrowthDatabase();
   const { pool, admin } = fixture.database;
+  const orderedPool = createPool(fixture.database.url, { pipeline: true });
   try {
     await bootstrapRelease(pool, bundledRelease);
     const writer = newId(0x6b63);
@@ -44,13 +47,15 @@ test('authored Book birth confirms one native name and captures its full erasure
     const access = await createRealAccess(admin, { writer }, ['subject:create', 'subject:read', 'statement:propose'], {
       credentialClock: () => new Date(Date.now() - 1_000),
     });
-    const app = createKernel({
-      pool,
+    const options = {
       access: access.access,
       receiptKeys: testReceiptKeys(),
       routeKey,
       writeRate: access.writeRate,
-    });
+    };
+    const app = createKernel({ ...options, pool });
+    composeBirthCanonicalCoverage(orderedPool);
+    const orderedApp = createKernel({ ...options, pool: orderedPool });
     const global = { route: routeOf(GLOBAL_CONTEXT)!, id: GLOBAL_CONTEXT };
     await access.grant(global, 'writer', 'subject:create');
     await access.grant(global, 'writer', 'statement:propose');
@@ -88,7 +93,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_partition();
       CREATE FUNCTION public.seed_book_birth_page() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
-        IF NEW.canonical_name='一冊' THEN
+        IF NEW.canonical_name IN ('一冊', 'Retained point') THEN
           INSERT INTO semantic.subject_page_publication(route, subject_id, generation, readiness)
           VALUES (NEW.route,NEW.subject_id,2,'ready');
         ELSIF NEW.canonical_name IN ('Retained dependency', 'Retained multi component') THEN
@@ -104,8 +109,15 @@ test('authored Book birth confirms one native name and captures its full erasure
       CREATE TRIGGER seed_book_birth_page AFTER INSERT ON semantic.subject
       FOR EACH ROW EXECUTE FUNCTION public.seed_book_birth_page();
     `);
-    const request = (method: string, path: string, body: unknown, key = crypto.randomUUID(), revision?: string) =>
-      app.handle(
+    const request = (
+      method: string,
+      path: string,
+      body: unknown,
+      key = crypto.randomUUID(),
+      revision?: string,
+      server = app,
+    ) =>
+      server.handle(
         new Request(`http://kernel.test${path}`, {
           method,
           body: JSON.stringify(body),
@@ -122,8 +134,27 @@ test('authored Book birth confirms one native name and captures its full erasure
       return response.json();
     };
 
+    const history = async (route: number, id: string) =>
+      (
+        await admin.query(
+          `SELECT s.sealed, s.members,
+                  count(*) FILTER (WHERE c.artifact_type='command-receipt/v1')::int AS receipts,
+                  count(*) FILTER (WHERE c.artifact_type='outbox-event/v1')::int AS events,
+                  bool_and(c.original_position IS NOT DISTINCT FROM r.position) AS exact_positions
+           FROM semantic.subject b
+           JOIN semantic.record_source_set s ON (s.partition_no,s.transaction_id)=(b.route/16,b.recorded_transaction_id)
+           JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.partition_no,s.transaction_id)
+           JOIN core.record_history_source_set_copy c
+             ON (c.partition_no,c.original_transaction)=(r.partition_no,r.transaction_id)
+            AND (c.source_partition,c.set_incarnation)=(s.partition_no,s.incarnation)
+           WHERE (b.route,b.subject_id)=($1,$2)
+           GROUP BY s.sealed,s.members`,
+          [route, id],
+        )
+      ).rows;
     const cases = [
       { labels: { en: 'Initial label' }, erasureCount: 15 },
+      { labels: { en: 'Retained point' }, erasureCount: 15, seed: 'generation' },
       { labels: { ja: '一冊' }, erasureCount: 15, seed: 'generation' },
       { labels: { en: 'Retained dependency' }, erasureCount: 15, seed: 'dependency' },
       { labels: { ja: '二冊', en: 'The first native name' }, erasureCount: 19 },
@@ -134,17 +165,43 @@ test('authored Book birth confirms one native name and captures its full erasure
       const idempotency = crypto.randomUUID();
       const input = { type: 'schema:Book', labels };
       const seed = 'seed' in scenario ? scenario.seed : undefined;
-      const trace = observeSql(pool);
-      const created = await request('POST', '/v1/subjects', input, idempotency).finally(() => trace.close());
+      const labelCount = Object.keys(labels).length;
+      const ordered = labelCount === 1 && 'en' in labels;
+      const writerPool = ordered ? orderedPool : pool;
+      const submit = () => request('POST', '/v1/subjects', input, idempotency, undefined, ordered ? orderedApp : app);
+      const trace = observeSql(writerPool, true);
+      const created = await submit().finally(() => trace.close());
       const body = await accepted(created, 201);
       const id = body.subject.id as string;
       const route = routeOf(id)!;
       const revision = revisionResource(id, 1);
-      const labelCount = Object.keys(labels).length;
-      const submissions = trace.records.map(({ statement }) => statement);
+      let settled = trace.records;
+      if (ordered) {
+        const plans = trace.records.map(({ preparedName }) => preparedName);
+        expect(plans).toContain('core_open_subject_v1');
+        expect(plans).toContain('semantic_initial_label_v1');
+        expect(plans).toContain('core_book_fence_v1');
+        expect(plans.some((name) => name?.startsWith('semantic_book_birth_canonical_'))).toBe(false);
+        const first = plans.indexOf('core_open_subject_v1');
+        const rollback = trace.records.findIndex(({ statement }, i) => i > first && statement === 'ROLLBACK');
+        expect(rollback >= 0).toBe(seed !== undefined);
+        if (rollback >= 0) {
+          // A retained point or dependency needs the ordinary Page path after rollback.
+          const attempted = trace.records.slice(first, rollback);
+          expect(attempted.some(({ statement }) => statement === 'COMMIT')).toBe(false);
+          settled = trace.records.slice(rollback + 1);
+          expect(settled.some(({ preparedName }) => preparedName === 'core_open_subject_v1')).toBe(false);
+        }
+      }
+      const submissions = settled.map(({ statement }) => statement);
       const nativeLabelSeal = labelCount === 1 && !seed;
       const scopedHistorySeal = nativeLabelSeal || labelCount > 1;
-      expect(submissions.filter((statement) => statement === birthGrantSql)).toHaveLength(1);
+      expect(
+        settled.filter(
+          ({ statement, preparedName }) =>
+            statement === birthGrantSql || preparedName === 'access_subject_birth_grants_v1',
+        ),
+      ).toHaveLength(1);
       expect(submissions.filter((statement) => statement === resourceGrantSql)).toHaveLength(0);
       expect(
         submissions.filter((statement) => statement.includes('FROM semantic.create_subject_and_revision(')),
@@ -155,7 +212,12 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(submissions.filter((statement) => statement.startsWith('INSERT INTO semantic.revision ('))).toHaveLength(
         0,
       );
-      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(0);
+      expect(
+        settled.filter(
+          ({ statement, preparedName }) =>
+            preparedName !== 'core_open_subject_v1' && statement.includes('AS agent_verified'),
+        ),
+      ).toHaveLength(0);
       expect(
         submissions.filter(
           (statement) =>
@@ -204,6 +266,10 @@ test('authored Book birth confirms one native name and captures its full erasure
         [route, id],
       );
       expect(sourceSet.rows).toEqual([{ sealed: true, members: labelCount, languages: Object.keys(labels).sort() }]);
+      if (ordered)
+        expect(await history(route, id)).toEqual([
+          { sealed: true, members: 1, receipts: 1, events: seed === 'dependency' ? 2 : 1, exact_positions: true },
+        ]);
       const initialGrants = await admin.query(
         `SELECT i.resource_type, i.creator_id,
                 coalesce(i.ballot_role_transaction=b.recorded_transaction_id AND i.ballot_role_key IS NOT NULL
@@ -263,6 +329,10 @@ test('authored Book birth confirms one native name and captures its full erasure
         admin
           .query(
             `SELECT b.canonical_name AS name,b.current_revision,k.version::text AS kind_version,
+            (SELECT jsonb_agg(o.type ORDER BY o.event_seq)
+             FROM core.receipt r JOIN core.outbox o USING (partition_no,epoch,position)
+             WHERE (r.partition_no,r.transaction_id,r.principal_id)=(b.route/16,b.recorded_transaction_id,$3)
+               AND r.command_kind='subject.create') AS events,
             (SELECT count(*)::int FROM public.book_birth_updates u WHERE u.subject_id=b.subject_id) AS updates,
             (SELECT count(*)::int FROM public.book_birth_authority_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS authority_writes,
@@ -290,6 +360,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const before = await state();
       expect(before).toEqual({
         name: 'en' in labels ? labels.en : labels.ja,
+        events: ['com.rezics.subject.created.v1', ...(seed === 'dependency' ? [SUBJECT_PAGE_DEPENDENCIES_CHANGED] : [])],
         current_revision: 1,
         kind_version: String(2 + labelCount),
         updates: 0,
@@ -303,9 +374,16 @@ test('authored Book birth confirms one native name and captures its full erasure
         locators: erasureCount,
         sources: erasureCount,
       });
-      const replayTrace = observeSql(pool);
-      const replay = await request('POST', '/v1/subjects', input, idempotency).finally(() => replayTrace.close());
+      const replayTrace = observeSql(writerPool, true);
+      const replay = await submit().finally(() => replayTrace.close());
       expect(await accepted(replay, 201)).toEqual(body);
+      if (ordered) {
+        const plans = replayTrace.records.map(({ preparedName }) => preparedName);
+        expect(plans).toContain('core_open_subject_v1');
+        expect(plans).not.toContain('access_subject_birth_grants_v1');
+        expect(plans).not.toContain('semantic_initial_label_v1');
+        expect(plans).not.toContain('core_book_fence_v1');
+      }
       expect(
         replayTrace.records.filter(({ statement }) => statement === birthGrantSql || statement === resourceGrantSql),
       ).toHaveLength(0);
@@ -478,24 +556,6 @@ test('authored Book birth confirms one native name and captures its full erasure
         ...(!batched ? [{ owner_key: id, present: false, version: '2', exact_event: true, exact_owner: true }] : []),
         { owner_key: tag, present: true, version: '1', exact_event: true, exact_owner: true },
       ]);
-      const source = await admin.query(
-        `SELECT s.sealed, s.members,
-                count(*) FILTER (WHERE c.artifact_type='command-receipt/v1')::int AS receipts,
-                count(*) FILTER (WHERE c.artifact_type='outbox-event/v1')::int AS events,
-                bool_and(c.original_position IS NOT DISTINCT FROM r.position) AS exact_positions
-         FROM semantic.subject b
-         JOIN semantic.record_source_set s ON (s.partition_no,s.transaction_id)=(b.route/16,b.recorded_transaction_id)
-         JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.partition_no,s.transaction_id)
-         JOIN core.record_history_source_set_copy c
-           ON (c.partition_no,c.original_transaction)=(r.partition_no,r.transaction_id)
-          AND (c.source_partition,c.set_incarnation)=(s.partition_no,s.incarnation)
-         WHERE (b.route,b.subject_id)=($1,$2)
-         GROUP BY s.sealed,s.members`,
-        [route, id],
-      );
-      expect(source.rows).toEqual([
-        { sealed: true, members: 3, receipts: 1, events: expect.any(Number), exact_positions: true },
-      ]);
       const committed = await admin.query(
         `SELECT EXISTS(
                   SELECT FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
@@ -549,7 +609,9 @@ test('authored Book birth confirms one native name and captures its full erasure
         LINKS_CHANGED,
         SUBJECT_PAGE_DEPENDENCIES_CHANGED,
       ]);
-      expect(source.rows[0]?.events).toBe(committed.rows[0]?.events.length);
+      expect(await history(route, id)).toEqual([
+        { sealed: true, members: 3, receipts: 1, events: committed.rows[0]?.events.length, exact_positions: true },
+      ]);
       const term = { kind: 'terms', subjectId: id, revision: 1, field: 'labels', language: 'en' } as const;
       const lookup = (frontier: string | null) =>
         pageSemanticRecordSourceSets({ pool }, term, { frontier, limit: 1, deadline: Date.now() + 5000 });
@@ -659,6 +721,7 @@ test('authored Book birth confirms one native name and captures its full erasure
     const retried = await accepted(await request('POST', '/v1/subjects', rejectedInput, key), 201);
     expect(await accepted(await request('POST', '/v1/subjects', rejectedInput, key), 201)).toEqual(retried);
   } finally {
+    await orderedPool.end();
     await fixture.close();
   }
 }, 180_000);

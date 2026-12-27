@@ -10694,10 +10694,10 @@ $$;
 
 
 --
--- Name: write_initial_subject_label_body(integer, uuid, uuid, uuid, jsonb, uuid, integer, text, jsonb, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: write_initial_subject_label_body(integer, uuid, uuid, uuid, jsonb, uuid, integer, text, jsonb, text, timestamp with time zone, boolean); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone) RETURNS jsonb
+CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone, p_ordered boolean) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -10741,6 +10741,9 @@ BEGIN
   -- A retained publication point or dependency returns to the Page owner before sealing.
   IF publication->>'stage' = 'done' THEN
     PERFORM semantic.seal_record_source_set(home, p_tx, p_incarnation);
+  ELSIF p_ordered AND publication->>'stage' IN ('initialized', 'owners') THEN
+    -- The submitted fence cannot include additional Page events. Abort before it can run.
+    RAISE EXCEPTION 'Initial label requires the Page owner' USING ERRCODE = 'PBR02';
   END IF;
   RETURN publication;
 END;
