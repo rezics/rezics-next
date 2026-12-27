@@ -49,7 +49,7 @@ export function SheetEvents({
   function add() {
     const event = newEvent(sheet, definition.initial, marker?.value, sheets);
     update({ ...definition, events: [...events, event] });
-    select({ ...active, event: event.key });
+    select({ sheet: event.sheet, marker: event.marker, event: event.key });
   }
   function edit(next: AtlasEvent) {
     update({ ...definition, events: events.map((event) => (event.key === next.key ? next : event)) });
@@ -91,7 +91,9 @@ export function SheetEvents({
               ' · ' +
               (event.title.trim() || m.library_collection_title()),
           }))}
-          change={(key) => select({ ...active, event: key })}
+          change={(key) =>
+            select({ sheet: sheet.key, event: key, marker: here.find((item) => item.key === key)?.marker })
+          }
         />
       ) : null}
       {current ? (
@@ -135,12 +137,15 @@ export function SheetEvents({
                 value={current.marker}
                 options={options}
                 empty={m.atlas_studio_whole_sheet()}
-                change={(marker) => edit(changeOptional(current, 'marker', marker))}
+                change={(marker) => {
+                  edit(changeOptional(current, 'marker', marker));
+                  select({ ...active, marker });
+                }}
               />
             ) : null}
           </FormFields>
           <label className={fieldStyle}>
-            {m.library_member_note()}
+            {m.atlas_world_event_note()}
             <Textarea
               dir="auto"
               value={current.note ?? ''}

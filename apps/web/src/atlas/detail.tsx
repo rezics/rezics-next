@@ -1,6 +1,7 @@
 import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
 import { ContentActionMenu } from '@rezics/ui/content-actions';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, Copy, History, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -23,6 +24,7 @@ import {
   versionLabel,
 } from './gallery-parts';
 import { useGalleryReturn } from './gallery-navigation';
+import { PublicationReview } from './publication';
 import { AtlasReader } from './reader';
 
 function AtlasMetadata({
@@ -30,7 +32,9 @@ function AtlasMetadata({
   writable,
   guest,
   selected,
+  management,
 }: {
+  management?: React.ReactNode;
   atlas: AtlasDetail;
   writable: boolean;
   guest: boolean;
@@ -98,6 +102,7 @@ function AtlasMetadata({
       <PageHeading>{atlas.title}</PageHeading>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <AtlasStatus atlas={atlas} />
+        {management}
         {atlas.latest !== atlas.revision && atlas.latest !== atlas.published ? (
           <a className={link} href={atlasHref({ id: atlas.id, revision: atlas.latest })}>
             {m.tpl_gallery_latest()} · {versionLabel(atlas.latest)}
@@ -248,6 +253,48 @@ export function Versions({ atlas, writable, pending, before, turn, write, refres
   );
 }
 
+function Publication(props: ReleaseProps) {
+  const { atlas, write } = props;
+  const [open, show] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={trigger}
+        variant="outline"
+        type="button"
+        size="sm"
+        className="ui-control-sm"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => show(true)}
+      >
+        <History aria-hidden />
+        {m.atlas_world_publication()}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!write.busy) show(next);
+        }}
+        title={<bdi>{atlas.title}</bdi>}
+        description={m.atlas_world_disclosure()}
+        closeLabel={m.post_sections_close()}
+        className="sm:max-w-2xl"
+        finalFocus={() => trigger.current ?? false}
+      >
+        {open ? (
+          <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+            <AtlasStatus atlas={atlas} />
+            <Versions {...props} />
+            {!atlas.retired ? <PublicationReview atlas={atlas} /> : null}
+          </div>
+        ) : null}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
 type PageProps = { view: AtlasReference };
 
 function Selection({ view, session }: PageProps & { session: ReturnType<typeof useAtlasSession> }) {
@@ -326,7 +373,13 @@ export function AtlasBody({ view, guest, ...release }: PageProps & ReleaseProps 
         atlas={atlas}
         view={view}
         header={(selected) => (
-          <AtlasMetadata atlas={atlas} writable={release.writable} guest={guest} selected={selected} />
+          <AtlasMetadata
+            atlas={atlas}
+            writable={release.writable}
+            guest={guest}
+            selected={selected}
+            management={atlas.editable && release.writable ? <Publication key={atlas.version} {...release} /> : null}
+          />
         )}
       />
       {atlas.description ? <p className="leading-7 whitespace-pre-wrap wrap-anywhere">{atlas.description}</p> : null}
@@ -337,7 +390,7 @@ export function AtlasBody({ view, guest, ...release }: PageProps & ReleaseProps 
           ))}
         </div>
       ) : null}
-      <Versions key={atlas.version} {...release} />
+      {!atlas.editable || !release.writable ? <Versions key={atlas.version} {...release} /> : null}
     </>
   );
 }

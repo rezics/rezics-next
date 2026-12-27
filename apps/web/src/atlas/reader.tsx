@@ -28,9 +28,10 @@ import { MapExplorer, MapFrame } from '../threads/subject-boards/map-reader';
 import type { MapView } from '../threads/subject-boards/map-reading';
 import { Preview } from '../threads/subject-boards/preview';
 import { PreviewScope, usePreviews } from '../threads/subject-boards/preview-scope';
-import { atlasHref, useAtlasDetail, useAtlasSession } from './api';
+import { atlasHref, useAtlasSession } from './api';
 import { useAtlasDisclosure } from './disclosure';
-import { matchesRelease, releaseQuery } from './embed-model';
+import { matchesRelease } from './embed-model';
+import { useAtlasRelease } from './release';
 import { versionLabel } from './gallery-parts';
 import { useExploration } from './progress';
 import {
@@ -59,7 +60,7 @@ import {
 import { useAtlasSource } from './sources';
 
 type ReaderProps = {
-  header?: (ref: AtlasReference) => React.ReactNode;
+  header?: (ref: AtlasReference, hasDrawing: boolean) => React.ReactNode;
   atlas: AtlasDetail;
   view?: AtlasReference | undefined;
   embedded?: boolean | undefined;
@@ -84,7 +85,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const progress = useExploration(preview ? null : atlas.id);
   const { at, branch } = visit;
   const [fullTimeline, showFullTimeline] = useState(false);
-  const openingDate = embedded || preview ? undefined : sharedDate(definition, view);
+  const openingDate = embedded ? undefined : sharedDate(definition, view);
   const through = fullTimeline ? undefined : openingDate;
   const index = useMemo(
     () => atlasIndex(definition, { at, branch }, context, through),
@@ -205,7 +206,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   );
   return (
     <>
-      {header?.(ref)}
+      {header?.(ref, !!drawing)}
       <PreviewScope identity={source.data}>
         <MapFrame
           title={title}
@@ -486,7 +487,7 @@ function PlaceLink(props: PlaceProps) {
 
 function PlacePreview({ atlas, address, source }: PlaceProps) {
   // Editors can see unpublished drafts between releases. Ask for this exact revision as a reader.
-  const remote = useAtlasDetail(atlas.editable ? releaseQuery(address) : null);
+  const remote = useAtlasRelease(atlas.editable ? address : null);
   const release = atlas.editable ? remote.data : atlas;
   if (atlas.editable && (remote.status === 'loading' || remote.status === 'idle'))
     return <p role="status">{m.candidate_loading()}</p>;

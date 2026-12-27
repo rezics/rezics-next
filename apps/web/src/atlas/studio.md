@@ -1,6 +1,7 @@
 # Authoring an atlas
 
-Start with a published [interactive map](../threads/subject-boards/maps.md) or choose **New atlas**.
+Open **My atlases** in [Worlds](gallery.md) to edit an exact saved version. A Realm manager
+starts from the corresponding Realm gallery. Start with a published [interactive map](../threads/subject-boards/maps.md) or choose **New atlas**.
 For a new drawing, follow **Start a new thread**, use Blocks, add an interactive map and publish
 the Post. Return to **Add sheet** and paste the link to that exact Post revision. You can paste
 several links, one per line, and choose individual maps from each Post.
@@ -34,6 +35,12 @@ the map or remove the sheet.
    chapter appears. **Remove link** clears the condition. The picker reads the wording while you
    have access to the draft. The atlas stores the reference, so translating the option keeps the link.
 
+**Sheets and events** switches between the ordered sheets and all events in calendar order.
+Search either list across the current draft, including branch names and event notes. Each page shows
+up to eight choices. Selecting an event switches to its sheet, selects its marker if present and
+focuses its title. Choosing a marker directly returns to editing that place. Authored event notes
+are part of the release. They are separate from a reader's private playthrough notes.
+
 A chapter number can also guide reveals. Readers can reveal items themselves. The spoiler checkbox
 always requires an explicit reveal. A source map’s own spoiler layers stay separate. Keep sensitive
 details out of independently authored text.
@@ -55,10 +62,18 @@ above the title returns to that view on the original revision. Preview and save 
 sheet and marker being edited. If a window changed, they use the nearest valid date and the
 branch required by the marker or its ancestors. The reader still checks access and spoilers.
 
-**Preview** opens the [reader](reader.tsx) with the same validated draft used by **Save draft**.
-Preview leaves the reader’s exploration records alone. Save opens the exact saved revision on
-the [atlas page](gallery.md), where publication is a separate decision. Editing a historical
-revision appends a draft using the head version observed on entry. Copying pins the chosen
+Choosing an event sets the scene to its sheet, date, branch and marker, dropping unrelated layer
+choices. An undated event uses the incoming or opening date within the event and marker windows.
+The saved link identifies a place and a date. Events that coincide never acquire a shared event ID.
+
+**Preview** uses the same validated draft as both save commands. The [reader](reader.md) starts
+at that scene with later and undated events behind **Show full timeline**. Preview leaves the
+reader’s exploration records alone. **Save & continue** replaces the editor address with the exact
+saved version and reads it again. The active selection survives in memory for this router and viewer
+only. No draft content or event key is persisted in that handoff. **Save & review** opens the exact
+saved revision on the [atlas page](gallery.md) for comparison and publication.
+Editing a historical revision appends a draft using the head version observed on entry.
+Copying pins the chosen
 atlas revision and preserves the original Post references in the same kind of home. A Realm
 copy stays in that Realm under current management.
 
@@ -78,5 +93,7 @@ reader without Post access never sees the underlying drawing or its labels.
 
 The [Atlas editor stories](../stories/community/authoring/atlas-editor.stories.tsx) use local
 drawings and simulated saves. Copy the source link above a drawing to try **Add sheet**.
-In **Edit**, save a draft and compare publishing version 5 with withdrawing version 3.
+In **Edit**, find the last ferry under **Sheets and events**, change its title, preview,
+save and continue, then change the title again and save for review. Compare with version 3,
+publish the selection, share the scene, then withdraw.
 In **Missing map and conflict**, try replacing the drawing or saving the edits as a new atlas.

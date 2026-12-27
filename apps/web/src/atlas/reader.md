@@ -8,6 +8,10 @@ The last 64 visits retain date, branch, layers, marker search, selection, visite
 Returning to a different drawing requests its exact Post again. When the same portal remains available,
 Back returns focus to that portal. A new gesture during the read takes precedence.
 
+The [Worlds directory](gallery.md) offers a release preview without a playthrough. Opening the
+selected place there uses the same dated scene as a shared link. A [Studio preview](studio.md)
+starts at the chosen date with later events withheld. Neither preview can copy a share link.
+
 Use **Find a place** on the active drawing. For example, a search for a platform name can find the
 station that leads to it, even if several stations share a name. The arrow identifies the destination
 when its name is visible. **Locate** brings the selection into view. **Source post** opens the exact

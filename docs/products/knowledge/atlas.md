@@ -1,24 +1,28 @@
 ---
-title: "Atlas"
+title: "Worlds"
 description: "Navigate linked maps, follow a story over time and keep a private record of places visited."
 ---
 
-An atlas lets you move from a city map to a station plan and then to a particular platform.
-The drawings can come from different Posts. Atlas is in development and has no confirmed
-first public release date.
+In **Worlds**, an atlas connects places and events. Follow a character from a city map to a
+station plan and stand on the platform five minutes before the train leaves. Each map can come
+from a different Post. Worlds is in development and has no confirmed first public release date.
 
 ## Explore a world
 
-Open **Atlases** or **Realm atlases** and search the titles and descriptions. Choose a
-release, then **Expand map**. Use **Find a place** or follow a marker into a linked drawing.
+Open **Worlds** at `/atlases` or **Realm atlases** from your Realm. Search titles and
+descriptions, or filter by Subject. Choose **Preview** beside a release to try the map
+without changing your playthrough. Select a marker and choose **Open this view** to continue
+there. The link above the title takes you back to the same results.
+
+Use **Expand map**, **Find a place** or follow a marker into a linked drawing.
 **Back** retraces the route you took, including jumps between maps.
 
 Open **Timeline** to choose a date or jump to an event. A location may exist only on one
 branch of the story. You decide whether to reveal spoilers. Exploring the atlas leaves your
 story choices and chapter progress alone.
 
-Record notes and visited places for each playthrough. Return through **Library** under
-**Exploration**. Guests keep a journal in the current tab. Signed-in readers keep a local
+Record notes and visited places for each playthrough. Signed-in readers can reopen
+**Exploration** from Worlds or Library. Guests keep a journal in the current tab. Signed-in readers keep a local
 browser copy that survives sign-out. Clear it before leaving a shared device. Optional sync
 requires separate access.
 
@@ -30,16 +34,34 @@ Readers can choose **Show full timeline** to
 see later events and events without dates. **Return to shared view** brings them back to the
 place and time you chose. Your private notes, playthrough and spoiler choices stay with you.
 
+In a Blocks editor, choose **Atlas** to pin the release or follow future releases.
 The link includes place identifiers. Use neutral names for secrets. The timeline controls what
 appears first. Anyone with access to the release can inspect its text.
 
-## Connect two drawings
+## Create a world
 
-1. Publish an [interactive map](../community/boards.md) in a Post and choose **Start an atlas
-   with this map**. Add a second sheet from an exact Post revision link.
-2. Set the station plan's parent to the city map. Link the station marker to the plan, add
-   any dates and preview the route. Save a draft, then publish the chosen version.
-3. Insert **Atlas** in a Blocks editor to share a particular release or follow future releases.
+1. Choose **New atlas**. If you have a published [interactive map](../community/boards.md),
+   choose **Add sheet** and paste the exact Post revision link. You can also start from
+   the map in the Post. To reuse an existing atlas, open a public release and choose
+   **Make a copy**. The copy has its own version history.
+2. Give the sheet a name. Add the station plan, choose the city as its parent under
+   **Sheet settings**, then select the station marker in the city and link it to the plan.
+3. In **Timeline and branches**, set the calendar and opening date. Choose a marker and add
+   an event there. Use **Sheets and events** to find another sheet or search the **Events**
+   tab by title, date, branch or note. **Preview** opens at the selected event’s place and
+   time with the same reveal choices as a dated link.
+4. **Save & continue** keeps you in the editor. **Save & review** opens the saved version.
+   Either choice leaves publication unchanged. Save before closing the tab. Find your
+   latest saved work under **My atlases**, or return to **Realm atlases** for Realm work.
+
+## Review and publish
+
+Open **Publication and versions** on the saved atlas. Expand a change to compare the selected
+version with the current release. When there is no release, inspect the whole selection.
+A personal draft belongs to its author. Realm managers can see drafts in their Realm.
+Confirm the version and audience when publishing. A personal release is public. A Realm
+release is for its members. Choose **Withdraw current publication** to close reader access
+to every release. Publishing again makes earlier releases readable again.
 
 Readers need access to each source Post to see its drawing. Check the atlas's own titles,
 notes and events before publishing. Readers can see those even when a drawing is unavailable.
