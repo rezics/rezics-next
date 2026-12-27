@@ -5,6 +5,7 @@ import type { SelectionSearchPage } from '../../src/content/selection-search-sch
 import { routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { replayDiscussionEvents } from './support/discussion-place-seed.ts';
 
 test('public browsing requires an opening, keeps actual denials and reveals only currently readable paths', async () => {
   const w = await realmBoardWorld();
@@ -424,13 +425,29 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     const byTitle = await w.checked('GET', realm + '/discussionClassifications?query=cache%20recovery', undefined, 200);
     expect(byTitle.discussions.map((row: { id: string }) => row.id)).toEqual([first.id]);
 
-    // Twelve newer openings put the long discussion behind a signed directory boundary.
-    for (let index = 1; index <= 12; index++) await publish('Follow-up ' + index);
+    // Twelve newer openings contain the phrase but have no replies. The selected
+    // discussion lies behind a signed publication boundary even in an active visit.
+    for (let index = 1; index <= 12; index++) await publish('Follow-up attempt ' + index);
+    const route = routeOf(fifth.id)!;
+    await replayDiscussionEvents(w.db.pool, route);
     const managed = realm + '/discussionSearch';
-    const query = { selection: { ...selection, sort: 'newest' }, phrase: 'attempt' };
+    const query = {
+      selection: { ...selection, sort: 'active', replyStatus: 'unaccepted' },
+      phrase: 'attempt',
+      includeOpenings: true,
+    };
     const prefix = await w.checked('POST', managed, query, 200);
     expect(prefix.matches).toEqual([]);
     expect(prefix.nextCursor).toBeString();
+    // Newest and active share a traversal but never a search position.
+    const changed = { ...query, selection: { ...query.selection, sort: 'newest' }, cursor: prefix.nextCursor };
+    expect((await w.checked('POST', managed, changed, 400)).code).toBe('invalid_cursor');
+    await w.checked('POST', '/v1/threads/' + fifth.id + '/posts', {
+      body: fromMarkdown('Private attempt.'),
+      licence: 'MIT',
+      visibility: 'draft',
+    });
+    await replayDiscussionEvents(w.db.pool, route);
     const pause = 9 * 60_000;
     let expired: string | undefined;
     const continued = await collect(
@@ -446,7 +463,7 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
         }
         return result;
       },
-      31 + 12,
+      31 + 12 + 1,
     );
     expect(continued.matches.map((match) => match.postId)).toEqual(attempts);
     expect((await w.checked('POST', managed, { ...query, cursor: expired }, 400)).code).toBe('invalid_cursor');
