@@ -21,6 +21,21 @@ The appended `geo_subscription` fact phase removes saved areas and radius center
 Access fence prevents new native subscription commands after account deletion. The phase receipt and outbox event
 record only the counts and last opaque subscription ID used as a cursor.
 
+## Members preparation
+
+Both modes use the same [A5 phases](erasure-owned-graph.ts) and [native probe](erasure-probe.sql).
+Neither filters by mode, state, seal or lease. Delete [results](erasure-owned-members-preparation-result.sql)
+by the preparing owner's route and account even when the original or terminal Subject lives elsewhere.
+Remove [headers](erasure-owned-members-preparation.sql) only after their last child and
+[owner control](erasure-owned-members-preparation-owner.sql) after the last header. These phases remove
+the ordered keys, witnesses, request binding, watermark, frontier, reader and claim with their native rows.
+They preserve the existing child-first order and numeric checkpoints.
+
+The [ordered sweep](retention-inventory.md#ordered-preparation-expiry) owns idle work only while the account
+is active. Terminal deletion waits for any held account share and prevents a new cleanup transaction.
+Queued SDK copies remain a separate shared-history obligation. Local ordered disposal cannot establish
+shared completion or authorize a participant ACK.
+
 ## Current outcome
 
 The worker now performs bounded local cleanup of entry episodes, copies, follows, progress sessions and history,

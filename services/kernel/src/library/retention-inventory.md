@@ -98,3 +98,30 @@ requires that no history rows remain before account erasure can acknowledge comp
 Library cleanup does not run broad SQL over shared stores. `core.receipt` can retain command request/response payloads; `core.outbox` must keep tombstone and projection events deliverable until durable custody is established; `core.consumer_checkpoint` is a shared stream position, not per-account state. `editorial.write_basis` and DBOS status/input/output/step/event/message histories follow their owners' retention and minimization rules. Existing age-based workflow history collection does not establish Library erasure. Exact event, receipt, workflow and payload locators, account-specific cleanup and some consumer-custody acknowledgements are still missing; do not delete shared stores by broad principal or JSON scans. No claim extends beyond the demonstrated native locators. Logs, caches, exports, replicas and backups remain explicit custody gaps.
 
 Logs, caches, exports, replicas and backups have no complete Library-specific inventory or enforced account-erasure deadline. These are explicit custody gaps. A tombstone, `state = 'deleted'`, or exhaustion of Library-native rows does not support a blanket physical-erasure claim while those gaps remain. See the [Access deletion policy](../access/erasure-contract.md#account-deletion-policy) and [Access retention inventory](../access/retention-contract.md#retention-inventory) for the shared authority boundary and shared-store coverage; the detailed Library table/locator inventory remains here.
+
+## Ordered preparation expiry
+
+The existing ten-minute [Members schedule](members-preparation-work.ts) appends one ordered cleanup step
+after the root segment. The [queued ranges](members-preparation-idle.sql) exclude ordered rows before
+limiting either range. The ordered step receives only the common cutoff and returns no data. Discovery,
+locators, epoch, child keys and driver errors stay inside that step. No ordered continuation enters DBOS.
+
+[Discovery](members-preparation-ordered-idle.sql) reads at most two live headers idle for at least 24 hours
+and two retired headers. To reach later owners even if those accounts remain suspended, a second index
+orders all ordered headers by an episode hash used only for scheduling. [Reversing the ten-minute tick
+bits](members-preparation-expiry.ts) rotates the start across the index. Each aligned block of 2ⁿ ticks
+visits every n-bit interval once. Two seeks of four keys each wrap at the end. Filter the first four keys
+for due work **after** limiting the scan. One statement examines at most twelve header keys and probes
+at most eight active partitions. Hash order establishes neither identity nor permission.
+
+Release discovery before each native work-step transaction. The page shares one five-second deadline
+across at most eight attempts at distinct episodes, with a share of the remaining time for each.
+Core holds the current partition and active account. Lock the owner control, then
+[lock and recheck](members-preparation-cleanup.sql) the exact mode, episode, observed epoch and native
+expiry. A successful touch before expiry can defeat an old selection. Only the live-to-retired transition
+decrements the shared count and clears the reader and lease. Already retired rows remain eligible.
+Drain at most [100 keys](members-preparation-results-drain.sql) per transaction and
+[delete the empty header](members-preparation-drain.sql). The four body statements cover the control,
+retirement, drain and header check on each native attempt. A crash, failed attempt or partial drain leaves
+the residual work indexed for the next tick. No fixed completion time follows from the idle deadline.
+[Terminal disposal](erasure-participant.md#members-preparation) remains independent.
