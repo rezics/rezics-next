@@ -1,5 +1,6 @@
 -- One exact existing Source scope and its native capture/committed receipt. No global population scan.
-SELECT scope.identity, scope.frontier, scope.capture_id::text AS capture,
+-- Release retries can still need a detached binding. Only active rows can be adopted.
+SELECT scope.detached, scope.identity, scope.frontier, scope.capture_id::text AS capture,
        scope.committed_revision::text AS revision,
        capture.capture_id::text AS "nativeCaptureId", capture.scanned::text AS scanned, capture.complete,
        receipt.transaction_id::text AS "transactionId",

@@ -79,7 +79,7 @@ export const MEMBERS_SEARCH_QUERY_SQL = Object.freeze({
   snapshotScope: `SELECT s.identity,s.capture_id::text AS capture,s.committed_revision::text AS revision
      FROM library.canonical_source_scope s JOIN library.canonical_source_head h
        ON h.route=s.route AND h.collection_id=s.collection_id AND h.generation=$4
-     WHERE s.route=$1 AND s.collection_id=$2 AND s.source_fence=$3`,
+     WHERE s.route=$1 AND s.collection_id=$2 AND s.source_fence=$3 AND NOT s.detached`,
   terminal: `SELECT f.directory_group::text AS terminal,f.ticket,s.registration::text
      FROM semantic.identity_scope_summary s JOIN semantic.identity_scope_forward f
        ON (f.partition_no,f.source_key,f.scope_id,f.registration)=(s.partition_no,s.source_key,s.scope_id,s.registration)

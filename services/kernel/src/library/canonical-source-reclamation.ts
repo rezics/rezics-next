@@ -3,6 +3,7 @@ import { sumBounds } from '@rezics/bounds';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
 import { commandTime } from '../command/command.ts';
 import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
+import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
@@ -25,6 +26,7 @@ import lock from './canonical-source-reclaim-lock.sql';
 import unlink from './canonical-source-reclaim-unlink.sql';
 import drain from './canonical-source-reclaim-generation.sql';
 import empty from './canonical-source-reclaim-empty.sql';
+import detach from './canonical-source-reclaim-detach.sql';
 import dropScope from './canonical-source-reclaim-scope.sql';
 
 // One serializable attempt, including owner reads, three capped prefixes,
@@ -62,12 +64,13 @@ async function advance(
   tx: OperationalTransaction,
   work: NativeCollectionWork,
   key: { route: number; collection_id: string; account_id: string },
+  accountRoute: number,
   basis?: CanonicalBasis,
 ) {
   const parent = await lock.run(tx, key);
-  if (!parent) return null;
+  if (!parent || typeof parent.retainNative !== 'boolean') return null;
   const { route, collection_id: collectionId, account_id: accountId } = key;
-  const owner = { route, collectionId, accountId, ...parent };
+  const owner = { route, collectionId, accountId, accountRoute, ...parent, retainNative: parent.retainNative };
   const { incarnation } = owner;
   const source = libraryScopeSourceKey({ route, collectionId, incarnation, scope: 'curated' }, { accountId });
   for await (const { row, identity, capture } of curatedDispositions(tx, work, owner, source, !basis)) {
@@ -87,6 +90,19 @@ async function advance(
       continue;
     }
     const target = { route, collection_id: collectionId, fence: row.fence };
+    if (owner.retainNative) {
+      // The old key and native provenance remain independently addressable.
+      if (row.generation) return drainGeneration(tx, owner, row);
+      const values = nativeQueryValues(detach, {
+        ...target,
+        identity: jsonParameter(identity),
+        frontier: jsonParameter(row.frontier),
+        capture: row.capture,
+        revision: row.revision,
+      });
+      if ((await tx.query(detach.sql, values)).rowCount !== 1) throw new Error('Retained scope changed');
+      return ['detach', row.fence];
+    }
     if (capture) {
       const at = commandTime(tx);
       if (!at) throw new Error('Missing native supersession time');
@@ -173,6 +189,7 @@ export async function reclaimCuratedSourcePage(
           tx,
           work,
           { route, collection_id: input.collectionId, account_id: account },
+          accountRoute,
           basis,
         );
         if (!progress) return false;

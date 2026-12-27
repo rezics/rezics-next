@@ -175,18 +175,30 @@ and the current `sourceGeneration`. Cleanup commands use `{kind:'deleted', delet
 for the exact deleted Collection episode and its original 720-hour deadline at command T, or `{kind:'terminal'}`
 for the actual current native account erasure obligation. Values are lookup hints, never authority.
 
-The [canonical worker](../../services/kernel/src/library/canonical-source-reclamation.ts) alone admits
-`{kind:'superseded'}` on a live, fenced operational transaction. It locks the active never-public stored curated
-Collection after a capacity refusal. Both scopes and generations stay capped at two. Each page checks both
-prefixes and the two plan keys (a third row refuses), the stable Semantic registration and consumer fences.
-Any retained plan including its old head, label evidence, a live hold or unresolved native proof preserves custody.
-A selected predecessor needs a newer registered capture on this Source. An interrupted, unregistered successor
-may go first. A newer committed revision of the same capture permits only a stale non-head generation to drain.
+After a capacity refusal the [canonical worker](../../services/kernel/src/library/canonical-source-reclamation.ts)
+locks the active stored curated Collection on a fenced operational transaction. An explicit output blocks this
+path. Active scopes and ordinary generations each have two slots. Each page checks both prefixes and the two
+plan keys (a third row refuses), the stable Semantic registration and consumer fences. Any retained plan
+including its old head, label evidence or live capture hold preserves custody. A selected predecessor needs
+a newer registered capture on this Source. An interrupted, unregistered successor may go first. A newer
+committed revision of the same capture permits only a stale non-head generation to drain.
 
-A single serializable attempt seeks the first remaining exact native identity capture, including a first page
-committed before its frontier. It retires at most 80 released holds under the native declaration, clearing the
-matching frontier with the final receipt and capture. Later pages abandon the obsolete generation by version,
-delete at most 100 references in primary-key order, then remove its empty header and finally the empty scope.
+Only never-public turnover uses `{kind:'superseded'}`. A single serializable attempt seeks the first remaining
+exact native identity capture, including a first page committed before its frontier. It retires at most 80
+released holds under the native declaration, clearing the matching frontier with the final receipt and capture.
+
+Public visibility, an earlier public listing or listing history requires retention. The worker verifies each
+candidate's existing anchor under the native controls, including committed proof for completed captures.
+It preserves all native captures (including interrupted opens), receipts, controls, holds and public evidence.
+A same-generation writer change can clear only the exact unfinished cursor without receipt, plan or hold.
+The old native scan stays in custody.
+
+Both paths abandon the obsolete generation by version, delete at most 100 ordinary references in primary-key
+order per page and then remove the empty header. Never-public turnover can then drop the empty scope.
+Public turnover instead matches the original identity, frontier, capture and revision and marks the scope
+`detached`. Capacity, predecessor selection, current reads and writes use the active index. Exact historical
+release retries and the erasure inventory still use the full key. Metadata retention grows with source edits.
+
 Local work reserves 100 candidate keys, 1,024 rows, points and empty seeks each, 32 identity metadata rows,
 48 statements and 256 KiB including rollback and one transactional maintenance intent. Each committed change
 queues the same owner and Collection locator once. A blocked page leaves recovery to the existing sweep.

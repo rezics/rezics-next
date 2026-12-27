@@ -217,13 +217,13 @@ const identityGenerationHold = `CASE WHEN g.basis ? 'identityPlan' THEN ${foreig
 
 export const CANONICAL_SOURCE_SQL = Object.freeze({
   scope: `SELECT identity,frontier,capture_id::text AS capture,committed_revision::text AS revision
-  FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence=$3`,
+  FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached AND source_fence=$3`,
   headGeneration: `SELECT g.generation::text,COALESCE(g.serving_basis,g.basis) AS basis,g.source_exhausted,g.state,
         g.query_capture_id::text,g.query_capture_revision::text
       FROM library.canonical_source_head h JOIN library.canonical_source_generation g USING (route,collection_id,generation)
       WHERE h.route=$1 AND h.collection_id=$2`,
   predecessorScope: `SELECT identity,frontier,capture_id::text AS capture,committed_revision::text AS revision
-  FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence<>$3 ORDER BY source_fence LIMIT 1`,
+  FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached AND source_fence<>$3 ORDER BY source_fence LIMIT 1`,
   head: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2',
   generation: `SELECT query_capture_id::text,query_capture_revision::text,generation::text,COALESCE(serving_basis,basis) AS basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
   FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 AND generation=$3`,
@@ -295,7 +295,7 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
       AND source_exhausted AND driver='done' AND basis->>'identityPlan'=$7 RETURNING generation`,
   publishHead: `INSERT INTO library.canonical_source_head(route,collection_id,generation) VALUES($1,$2,$3)
       ON CONFLICT(route,collection_id) DO UPDATE SET generation=EXCLUDED.generation`,
-  retainedScopes: `SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 2`,
+  retainedScopes: `SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached ORDER BY source_fence LIMIT 2`,
   retireEmptyLogicalScope: `WITH older AS MATERIALIZED (
     SELECT s.source_fence,
       CASE WHEN s.identity->>'generation' ~ '^(0|[1-9][0-9]{0,18})$'
@@ -322,23 +322,50 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   RETURNING s.source_fence`,
   insertScope: `INSERT INTO library.canonical_source_scope(route,collection_id,source_fence,identity,logical_owner_id) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT DO NOTHING`,
   updateScopeFrontier: `UPDATE library.canonical_source_scope SET frontier=$4::jsonb
-        WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier IS NOT DISTINCT FROM $5::jsonb RETURNING collection_id`,
+        WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND NOT detached AND frontier IS NOT DISTINCT FROM $5::jsonb RETURNING collection_id`,
   restartScopeCapture: `WITH selected AS MATERIALIZED (
-    SELECT route,collection_id,source_fence FROM library.canonical_source_scope
-    WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier=$4::jsonb
-      AND capture_id IS NULL AND committed_revision IS NULL FOR UPDATE
-  ), discarded AS (
-    DELETE FROM library.native_source_capture c USING selected s
-    WHERE c.route=s.route AND c.collection_id=s.collection_id AND c.capture_id=$5
-      AND c.effect_key='collection-source:' || s.source_fence AND NOT c.complete
+    SELECT s.route,s.collection_id,s.source_fence,n.capture_id,
+      COALESCE(c.visibility='public' OR c.listing_ever_public,false) OR EXISTS (
+        SELECT 1 FROM library.collection_listing_history h
+        WHERE (h.route,h.collection_id)=(s.route,s.collection_id)
+      ) OR EXISTS (
+        SELECT 1 FROM library.collection_source_output o
+        WHERE (o.route,o.collection_id)=(s.route,s.collection_id)
+      ) AS preserve
+    FROM library.canonical_source_scope s
+    JOIN library.native_source_capture n
+      ON (n.route,n.collection_id,n.capture_id)=(s.route,s.collection_id,$5)
+    JOIN core.partition p ON p.partition_no=(n.route >> 4) AND p.epoch=n.owner_epoch
+    JOIN library.native_source_fence cf ON (cf.route,cf.kind,cf.owner_id)=(n.route,'collection',n.collection_id)
+    JOIN library.native_source_fence af ON (af.route,af.kind,af.owner_id)=($6,'account',n.account_id)
+    LEFT JOIN library.collection c ON (c.route,c.collection_id)=(s.route,s.collection_id)
+    WHERE s.route=$1 AND s.collection_id=$2 AND s.source_fence=$3 AND NOT s.detached
+      AND s.frontier=$4::jsonb AND s.frontier->>'captureId'=n.capture_id::text
+      AND s.capture_id IS NULL AND s.committed_revision IS NULL AND NOT n.complete
+      AND (s.logical_owner_id IS NOT NULL OR c.collection_id IS NOT NULL)
+      AND n.effect_key='collection-source:' || s.source_fence AND n.scope=s.identity->>'scope'
+      AND n.account_id::text=s.identity->>'accountId' AND n.incarnation=s.identity->>'incarnation'
+      AND n.generation::text=s.identity->>'generation' AND n.owner_epoch::text=s.identity->>'ownerEpoch'
+      AND n.receiving_epoch::text=s.identity->>'receivingEpoch'
+      AND p.write_state='active' AND p.moved_to IS NULL
+      AND cf.identity_writer_guard IS NULL AND af.identity_writer_guard IS NULL
+      AND (cf.generation<>n.collection_fence OR af.generation<>n.account_fence)
       AND NOT EXISTS (SELECT 1 FROM library.native_source_receipt r
-        WHERE r.route=c.route AND r.capture_id=c.capture_id)
-      AND NOT EXISTS (SELECT 1 FROM library.identity_scope_plan p
-        WHERE p.route=c.route AND p.capture_id=c.capture_id AND p.collection_id=c.collection_id)
-    RETURNING c.route,c.collection_id
+        WHERE r.route=n.route AND r.capture_id=n.capture_id)
+      AND NOT EXISTS (SELECT 1 FROM library.native_source_hold h
+        WHERE h.route=n.route AND h.capture_id=n.capture_id AND NOT h.released)
+      AND NOT EXISTS (SELECT 1 FROM library.identity_scope_plan plan
+        WHERE plan.route=n.route AND plan.collection_id=n.collection_id
+          AND (plan.capture_id=n.capture_id OR plan.source_identity=s.identity))
+    FOR SHARE OF cf,af FOR UPDATE OF s,n
+  ), discarded AS (
+    DELETE FROM library.native_source_capture n USING selected d
+    WHERE (n.route,n.capture_id)=(d.route,d.capture_id) AND NOT d.preserve
+    RETURNING n.capture_id
   )
-  UPDATE library.canonical_source_scope s SET frontier=NULL FROM discarded d
-  WHERE s.route=d.route AND s.collection_id=d.collection_id AND s.source_fence=$3
+  UPDATE library.canonical_source_scope s SET frontier=NULL FROM selected d
+  WHERE (s.route,s.collection_id,s.source_fence)=(d.route,d.collection_id,d.source_fence)
+    AND (d.preserve OR EXISTS (SELECT 1 FROM discarded WHERE capture_id=d.capture_id))
   RETURNING s.collection_id`,
 });
 
@@ -389,7 +416,7 @@ const completeForeignServingCutValues = [...completeGenerationValues, maxBasisJs
 const insertGenerationValues = [maxRoute, maxUuid, maxUuid, maxBasisJson, 'member', maxUuid];
 const updateFrontierValues = [maxRoute, maxUuid, maxUuid, 'session', maxUuid, maxUuid, true];
 const updateScopeFrontierValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxFrontierString];
-const restartScopeCaptureValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxUuid];
+const restartScopeCaptureValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxUuid, maxRoute];
 const retireEmptyLogicalScopeValues = [
   maxRoute,
   maxUuid,
@@ -660,8 +687,8 @@ export function CANONICAL_SOURCE_STATEMENTS() {
           restartScopeCaptureValues,
           jsonBytes([{ collection_id: maxUuid }]),
           1,
-          24,
-          5,
+          56,
+          14,
         ),
       ),
     }),

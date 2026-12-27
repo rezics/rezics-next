@@ -3463,7 +3463,9 @@ CASE
     WHEN (logical_owner_id IS NULL) THEN collection_id
     ELSE NULL::uuid
 END) STORED,
+    detached boolean DEFAULT false NOT NULL,
     CONSTRAINT canonical_source_scope_check CHECK (((logical_owner_id IS NULL) OR ((collection_id = library.everything_source_id(logical_owner_id)) AND (NOT ((identity ->> 'scope'::text) IS DISTINCT FROM 'private_builtin'::text)) AND (NOT ((identity ->> 'accountId'::text) IS DISTINCT FROM (logical_owner_id)::text))))),
+    CONSTRAINT canonical_source_scope_detached_check CHECK (((NOT detached) OR ((logical_owner_id IS NULL) AND (NOT ((identity ->> 'scope'::text) IS DISTINCT FROM 'curated'::text))))),
     CONSTRAINT canonical_source_scope_frontier_check CHECK ((octet_length((frontier)::text) <= 4096)),
     CONSTRAINT canonical_source_scope_identity_check CHECK ((octet_length((identity)::text) <= 4096))
 );
@@ -10171,6 +10173,13 @@ CREATE INDEX canonical_source_identity_old_fact ON library.canonical_source_fact
 --
 
 CREATE INDEX canonical_source_identity_raw ON library.canonical_source_reference USING btree (route, collection_id, generation, driver, stored_subject_id, fact_id);
+
+
+--
+-- Name: canonical_source_scope_active; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX canonical_source_scope_active ON library.canonical_source_scope USING btree (route, collection_id, source_fence) WHERE (NOT detached);
 
 
 --

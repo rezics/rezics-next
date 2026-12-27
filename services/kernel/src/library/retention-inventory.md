@@ -15,6 +15,11 @@ Undo leaves `rule_filter`, `rule_sort`, `rule_release_digest` and `rule_revision
 Publication operation/source/episode references use the participant's existing publication phase; members
 preparation results/headers/owner associations use its existing appended owned-graph phases.
 
+[Curated turnover](../../../../docs/library/collection-source.md#native-capture-retirement) may detach an old
+public working scope from the active index. Its full primary key, identity, frontier, committed revision and
+native receipts remain in custody. Exact release retries and the bounded erasure walk include detached rows.
+An empty active index supplies no evidence of public disposition or account erasure.
+
 Only actual committed active-PUBLIC output A enters `collection_retained_output` at `(route, collection_id)`:
 its generation, source generation, cardinality, member fence and original native publication proof contain no account,
 rule or private fact. It preserves A's original ID and subjects; pending B never supplies membership. Frozen

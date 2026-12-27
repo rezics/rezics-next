@@ -14,11 +14,14 @@ export type CuratedOwner = {
   incarnation: string;
   generation: string;
   epoch: number;
+  accountRoute: number;
+  retainNative: boolean;
 };
 
 export type DetachedSlot = {
   fence: string;
   identity: unknown;
+  frontier: unknown;
   anchor: string | null;
   capture: string | null;
   revision: string | null;
@@ -91,6 +94,9 @@ export async function* curatedDispositions(
       incarnation,
       source,
       need_scope: needScope,
+      retain_native: owner.retainNative,
+      account_route: owner.accountRoute,
+      account_id: accountId,
     }),
   );
   for (const row of rows.rows) {
@@ -98,7 +104,7 @@ export async function* curatedDispositions(
     if (!identity || (!needScope && !row.generation)) continue;
     Object.freeze(identity);
     const capture =
-      identity.generation === owner.generation
+      owner.retainNative || identity.generation === owner.generation
         ? null
         : await firstCapture.run(tx, {
             route,

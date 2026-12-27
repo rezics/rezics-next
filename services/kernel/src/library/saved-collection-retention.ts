@@ -28,6 +28,7 @@ const privatePages = [
     WHERE route=$1 AND collection_id=$2 ORDER BY generation LIMIT 100)
    DELETE FROM library.canonical_source_generation r USING keys k
     WHERE r.route=$1 AND r.collection_id=$2 AND r.generation=k.generation`,
+  // Erasure follows the full primary key, including detached historical bindings.
   `WITH keys AS (SELECT source_fence FROM library.canonical_source_scope
     WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 100)
    DELETE FROM library.canonical_source_scope r USING keys k
