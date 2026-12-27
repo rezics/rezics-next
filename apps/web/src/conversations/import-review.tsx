@@ -10,6 +10,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { ArchiveRow, Imported } from './archive.worker';
+import { PickButton, type PickControl } from './archive-picks';
 import { help, row } from './common';
 import { downloadConversation } from './download';
 import { archiveReader } from './import-read';
@@ -29,7 +30,13 @@ export function importDeparture() {
   };
 }
 
-export function ImportWarnings({ warnings, item }: { warnings: string[]; item?: Imported }) {
+export function ImportWarnings({
+  warnings,
+  item,
+}: {
+  warnings: string[];
+  item?: Pick<Imported, 'warnings' | 'media'>;
+}) {
   const notes = item?.warnings ?? [];
   if (!warnings.length && !notes.length && !item?.media) return null;
   return (
@@ -94,6 +101,8 @@ type Props = {
   item: Imported;
   entry: ArchiveRow | undefined;
   matched: boolean;
+  control: PickControl | undefined;
+  review: { index: number; turns: number[] } | undefined;
   warnings: string[];
   back: () => void;
   action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
@@ -112,10 +121,19 @@ function initialSelection(
   };
 }
 
-export function ImportReview({ item, entry, matched, warnings, back, action }: Props) {
+export function ImportReview({ item, entry, matched, warnings, back, action, control, review }: Props) {
   const { conversation, currentId } = item;
   const visitor = 'clear' in action;
-  const [initial] = useState(() => initialSelection(item, visitor, matched));
+  const [initial] = useState(() => {
+    const selection = initialSelection(item, visitor || !!review, matched);
+    if (review) selection.messageIds = review.turns.map((turn) => conversation.messages[turn]!.id);
+    return selection;
+  });
+  const leave = useRef(back);
+  function depart(next: () => void) {
+    leave.current = next;
+    requestDiscard(next);
+  }
   const [selection, update] = useState(initial);
   const [preview, show] = useState<Conversation>();
   const [working, wait] = useState(false);
@@ -127,7 +145,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action }: P
     selection !== initial,
     false,
     'selection',
-    back,
+    () => leave.current(),
     reader.stop,
     undefined,
     importDeparture(),
@@ -155,6 +173,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action }: P
     reader.read(
       {
         kind: 'preview',
+        visibleOnly: !!review,
         conversation,
         selection: {
           ...selection,
@@ -221,7 +240,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action }: P
           </div>
           {exportError && <p role="alert">{m.conversation_import_download_failed()}</p>}
           <p className={help}>
-            {m.conversation_txt_full()}{' '}
+            {review ? m.conversation_pair_visible() : m.conversation_txt_full()}{' '}
             {selection.anonymous
               ? visitor
                 ? m.conversation_visitor_aliases()
@@ -257,13 +276,16 @@ export function ImportReview({ item, entry, matched, warnings, back, action }: P
           }}
           heading={
             <span className="min-w-0 flex-1 basis-48">
+              {review && <span className="text-muted-foreground">#{review.index + 1} · </span>}
               {entry && <span className="text-muted-foreground">#{entry.index + 1} · </span>}
               <bdi>{conversation.title}</bdi>
             </span>
           }
           description={
             <div className="grid gap-2">
-              {matched && entry ? (
+              {review ? (
+                <p>{m.conversation_pair_visible()}</p>
+              ) : matched && entry ? (
                 <div className="grid gap-1">
                   <ArchiveTurn entry={entry} />
                   <p>{m.conversation_archive_review()}</p>
@@ -286,11 +308,27 @@ export function ImportReview({ item, entry, matched, warnings, back, action }: P
           titleLabel={m.thread_title_label()}
           previewTitle={m.conversation_local_preview()}
           cancelLabel={entry && !matched ? m.conversation_all() : m.contribute_back()}
-          imported={{ currentId, match: matched ? entry?.turn : undefined }}
+          imported={{
+            currentId,
+            match: review?.turns.at(-1) ?? (matched ? entry?.turn : undefined),
+            ...(entry &&
+              control && {
+                compare: (turn: number) => (
+                  <PickButton
+                    disabled={false}
+                    target={{ index: entry.index, turn }}
+                    control={{
+                      ...control,
+                      choose: (target) => depart(() => control.choose(target)),
+                    }}
+                  />
+                ),
+              }),
+          }}
           disabled={false}
           error={error}
           prepare={prepare}
-          cancel={() => requestDiscard(back)}
+          cancel={() => depart(back)}
         />
       )}
     </div>

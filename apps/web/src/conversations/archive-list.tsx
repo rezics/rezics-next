@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import type { ArchivePage, ArchiveRequest } from './archive.worker';
+import { PickButton, type PickControl } from './archive-picks';
 import { field, row } from './common';
 import { ArchiveTurn, ImportWarnings } from './import-review';
 
@@ -15,12 +16,16 @@ export function ArchiveList({
   disabled,
   read,
   clear,
+  control,
+  choices,
 }: {
   page: ArchivePage;
   warnings: string[];
   disabled: boolean;
   read: (request: ArchiveRequest) => void;
   clear: () => void;
+  control: PickControl;
+  choices: React.ReactNode;
 }) {
   const [query, search] = useState(page.query);
   const [phrase, find] = useState(page.phrase);
@@ -41,6 +46,7 @@ export function ArchiveList({
           {disabled ? m.action_cancel() : m.conversation_import_clear()}
         </Button>
       </header>
+      {choices}
       <ImportWarnings warnings={warnings} />
       <form
         className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
@@ -104,13 +110,13 @@ export function ArchiveList({
       {!page.total && <p role="status">{m.search_no_results()}</p>}
       <ol className="min-w-0 divide-y">
         {page.rows.map((entry) => (
-          <li key={entry.position}>
+          <li key={entry.position} className="flex min-w-0 items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               data-entry={entry.position}
               disabled={disabled}
-              className="h-auto w-full justify-start gap-3 rounded-lg px-2 py-3 text-start whitespace-normal"
+              className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-lg px-2 py-3 text-start whitespace-normal"
               onClick={() => read({ kind: 'open', position: entry.position })}
             >
               <span className="self-start shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
@@ -122,6 +128,7 @@ export function ArchiveList({
               </span>
               <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
             </Button>
+            <PickButton target={entry} control={control} disabled={disabled} />
           </li>
         ))}
       </ol>

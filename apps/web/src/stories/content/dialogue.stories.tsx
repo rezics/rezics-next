@@ -288,3 +288,44 @@ export const LeaveVisitorReview: Story = {
     await expect(canvasElement).not.toHaveTextContent(exchange.title);
   },
 };
+
+// Identical titles and local message IDs cannot establish a shared prompt.
+export const CompareExports: Story = {
+  ...Visitor,
+  play: async ({ canvas }) => {
+    const records = ['east', 'west'].map((direction, i) => ({
+      ...exchange,
+      title: 'Restoring the harbour map',
+      source: i ? 'Claude' : 'ChatGPT',
+      messages: [
+        {
+          ...exchange.messages[0]!,
+          body: fromMarkdown('Where was the buoy in ' + (1910 + i) + '? >!Notebook number 331.!<'),
+        },
+        exchange.messages[1],
+        {
+          ...exchange.messages[2]!,
+          body: fromPlainText(
+            'Marta placed the buoy ' + (i ? 'six' : 'four') + ' metres ' + direction + ' of the pier.',
+          ),
+          ...(i && { attachments: [{ title: 'Survey notes', url: 'https://example.invalid/survey' }] }),
+        },
+      ],
+    }));
+    const file = await canvas.findByLabelText(m.conversation_file(), {}, { timeout: 15000 });
+    await userEvent.upload(file, new File([JSON.stringify(records)], 'survey.json', { type: 'application/json' }));
+    await userEvent.type(
+      await canvas.findByLabelText(m.conversation_archive_text(), {}, { timeout: 15000 }),
+      'metres{Enter}',
+    );
+    await canvas.findByRole('heading', { name: m.conversation_archive_hits() + ' · 2' });
+    for (const n of [1, 2]) {
+      await userEvent.click(
+        canvas.getByRole('button', {
+          name: m.board_compare_action() + ' · #' + n + ' · ' + m.conversation_message() + ' #3',
+        }),
+      );
+    }
+    await expect(await canvas.findByRole('heading', { name: m.conversation_compare() })).toBeVisible();
+  },
+};
