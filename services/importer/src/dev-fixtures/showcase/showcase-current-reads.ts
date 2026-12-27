@@ -2,7 +2,7 @@ import { Type, type Static } from 'typebox';
 import { Check } from 'typebox/schema';
 import type { BatchCommand, BatchStatement } from '@rezics/definitions/bulk';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { isTargetSlottedClassification } from '@rezics/definitions/contract';
+import { statementRelationSlot } from '@rezics/definitions/contract';
 import { ImportTransportError, type MediaVariantDecision, type ReviewedSubjectRead } from '../../api/import-client.ts';
 import { GLOBAL_CONTEXT } from '../../api/public-bulk-client.ts';
 import { observePersonIdentity, personIdentityForSource } from './showcase-person-identity.ts';
@@ -11,19 +11,12 @@ import { showcaseDigest, showcaseLimits, type ShowcaseRecord, type ShowcaseRevie
 import type { CandidateListingCheckpoint, ShowcaseJournal } from './showcase-journal.ts';
 import type { ShowcaseRelationSlot } from './showcase-publication-contract.ts';
 
-/** Native relation reads and adoptions address the target and any declared qualifier key. */
+/** Native reads and adoptions address the same statement. */
 export function relationSlot(statement: BatchStatement): ShowcaseRelationSlot | undefined {
-  const relation = bundledRelease.properties[statement.property.id]?.relation;
-  const target = statement.value.type === 'value' ? statement.value.content : undefined;
-  if (
-    !relation ||
-    (relation.group === 'classification' && !isTargetSlottedClassification(statement.property.id, relation))
-  )
-    return;
-  if (typeof target !== 'string' || !nativeUuid.test(target)) return;
-  const qualifier = statement.qualifiers?.find(({ property }) => property.id === relation.slotKey);
-  const key = qualifier?.value.type === 'value' ? qualifier.value.content : undefined;
-  return { target, ...(typeof key === 'string' ? { key } : {}) };
+  const property = statement.property.id;
+  return statementRelationSlot(property, bundledRelease.properties[property]?.relation, statement, (id) =>
+    nativeUuid.test(id),
+  );
 }
 
 export type CandidateRank = 'normal' | 'preferred' | 'deprecated';

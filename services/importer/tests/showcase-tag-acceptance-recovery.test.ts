@@ -174,6 +174,10 @@ function acceptanceReview(target: 'scheme' | 'concept') {
       row.rank = null;
       current.candidates.unshift(row);
     },
+    addAccepted(count: number) {
+      for (let i = 0; i < count; i++)
+        current.candidates.push({ ...candidate(crypto.randomUUID(), `g${i}`), rank: null });
+    },
     rejectCurrent() {
       original.decision = 'rejected';
       original.rank = 'deprecated';
@@ -289,6 +293,20 @@ test('a failed historical replay stays unknown, then its successful receipt pres
   } finally {
     journal.close();
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('one selected scheme plus 32 accepted alternatives fits a read page but cannot replace the slot', async () => {
+  const native = acceptanceReview('concept');
+  native.addAccepted(32);
+  const journal = new ShowcaseJournal(':memory:');
+  try {
+    const result = await adoptAcceptedReviewedTagSelection(native.review, conceptId, native.property, journal);
+    expect(result.complete).toBe(false);
+    expect(result.adoption?.selection).toEqual([{ candidate: editorialId, rank: 'preferred' }]);
+    expect(native.adoptCalls).toHaveLength(0);
+  } finally {
+    journal.close();
   }
 });
 

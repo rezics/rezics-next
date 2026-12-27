@@ -295,19 +295,14 @@ export function createShowcaseBangumiGameGenreLookup(
   async function missingAssociation(
     run: LookupRun,
     id: string,
-    property: string,
+    property: 'schema:url' | 'skos:inScheme',
     value: string,
   ): Promise<BindingFailure['state']> {
-    const key = `${id}\0${property}\0${value}`;
+    // Scheme URLs and memberships share a property listing. Match the exact value after reading it.
+    const key = `${id}\0${property}`;
     let pending = run.associationReads.get(key);
     if (!pending) {
-      pending = readCurrentCandidatePages(
-        {
-          reviewedCandidates: (subjectId, query) => port.reviewedCandidates(subjectId, { ...query, target: value }),
-        },
-        id,
-        property,
-      ).then(
+      pending = readCurrentCandidatePages(port, id, property).then(
         (page) => ({ page }),
         (error) => ({ error }),
       );

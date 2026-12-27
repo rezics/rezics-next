@@ -1,6 +1,7 @@
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
 import type { Release } from '@rezics/definitions';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import { readRelease } from '../../subject/definitions';
 import type { CandidateCommand, CandidateRead, CandidateResult } from '../../subject/candidates';
@@ -71,7 +72,8 @@ function command(input: unknown): CandidateCommand & { context: string } {
   if (!['replace', 'inherit', 'suppress'].includes(String(mode))) throw new Error('Invalid selection mode');
   let selection: CandidateCommand['selection'];
   if (value.operation === 'adopt') {
-    if (!Array.isArray(value.selection) || value.selection.length > 32) throw new Error('Invalid selection');
+    if (!Array.isArray(value.selection) || value.selection.length > MAX_SLOT_SELECTION)
+      throw new Error('Invalid selection');
     selection = value.selection.map((input: unknown) => {
       const entry = record(input);
       if (

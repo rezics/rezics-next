@@ -1,5 +1,5 @@
 import { expectedCandidateReader } from '../../subject/candidate-admission';
-import { relationHasTargetSlot } from '../../subject/relation-candidates';
+import { MAX_SLOT_SELECTION, relationHasTargetSlot } from '@rezics/definitions/contract';
 import { platformRegistry, profileDigest, validateProfile, type PresentationProfile } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -349,7 +349,7 @@ export const confirmSubjectCandidate = createServerFn({ method: 'POST', strict: 
       throw new Error('Invalid candidate confirmation');
     let selection: CandidateSelection[] | undefined;
     if (value.selection !== undefined) {
-      if (value.operation !== 'adopt' || !Array.isArray(value.selection) || value.selection.length > 32)
+      if (value.operation !== 'adopt' || !Array.isArray(value.selection) || value.selection.length > MAX_SLOT_SELECTION)
         throw new Error('Invalid selection');
       selection = value.selection.map((entry: unknown) => {
         if (

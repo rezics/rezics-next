@@ -3,13 +3,19 @@ import {
   CATALOGUE_CREATE_PARENT_TYPE,
   allowedCreateAuthority,
 } from '../../features/catalogue/identity-intake';
-import { candidateContext } from '../../subject/candidates';
+import { candidateContext, type CandidateSlot } from '../../subject/candidates';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 
 export const catalogueContributor = '01939240-28a1-7c61-870c-f64ca28d03f1';
 
 type Resource = { type: string; id: string };
+
+/** Compare a candidate query or adoption body with the address derived from a statement. */
+export function fixtureSlot(property: string, slot?: CandidateSlot | URLSearchParams) {
+  const part = (key: keyof CandidateSlot) => (slot instanceof URLSearchParams ? slot.get(key) : slot?.[key]);
+  return JSON.stringify([property, part('target'), part('key'), part('sameAs')]);
+}
 
 export const routes: FakeRoute[] = [
   {

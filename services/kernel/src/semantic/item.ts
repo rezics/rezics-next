@@ -4,7 +4,6 @@ import { memoizedValue } from '../memoized.ts';
 import type { ItemFact, ItemFactRow, Item as ContractItem, ItemSourceRecord } from './contract/item-values.ts';
 import { ITEM_SLOT_NAMESPACE, ITEM_STATEMENT_NAMESPACE } from './contract/item-values.ts';
 import { createItemApplication, SubjectInputError } from './application/index.ts';
-import { RELATION_GROUPS } from './core/index.ts';
 import { nativeHashing } from './adapters/hashing.ts';
 import { nativeRouting } from './adapters/routing.ts';
 import { defaultSemanticDomain } from './adapters/registry.ts';
@@ -28,7 +27,7 @@ export type Item = Omit<ContractItem, 'sourceRecords' | 'statements'> & {
 };
 export type Fact = ItemFact;
 export type FactRow = ItemFactRow;
-export { SubjectInputError, RELATION_GROUPS };
+export { SubjectInputError };
 export const SLOT_NS = ITEM_SLOT_NAMESPACE;
 export const STATEMENT_NS = ITEM_STATEMENT_NAMESPACE;
 

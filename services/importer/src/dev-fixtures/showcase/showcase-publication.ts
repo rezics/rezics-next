@@ -5,6 +5,7 @@ import { showcaseFranchiseFence } from './showcase-franchise.ts';
 import { showcaseTagParentSourceFence } from './showcase-cross-provider-tags.ts';
 import type { BatchCommand, BatchStatement } from '@rezics/definitions/bulk';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { ImportTransportError, importCommandPages, type ReviewedSubjectRead } from '../../api/import-client.ts';
 import { MAX_IMPORT_DEADLINE_MS } from '../../api/import-fetch.ts';
 import type { CrossMediaSeedResult, VndbWorkRelationOutcome } from '../seed/cross-media-seed.ts';
@@ -111,6 +112,7 @@ export type { ShowcasePublicationResult } from './showcase-publication-contract.
 export type { ShowcaseReviewPort };
 
 function groupKey(subject: string, property: string, slot?: ShowcaseRelationSlot): string {
+  if (slot?.sameAs !== undefined) return `${subject}\0${property}\0external\0${slot.sameAs}`;
   return slot ? `${subject}\0${property}\0${slot.target}\0${slot.key ?? ''}` : `${subject}\0${property}`;
 }
 
@@ -2464,9 +2466,9 @@ async function publishShowcasePhases(
         }
         for (const { assertion } of currentEdges)
           selections.set(assertion.candidateId, priorRanks.get(assertion.candidateId) ?? 'normal');
-        if (selections.size > showcaseLimits.reviewPage) {
+        if (selections.size > MAX_SLOT_SELECTION) {
           for (const { binding, assertion } of group.edges)
-            setParentOutcome(binding, 'withheld', assertion.candidateId, 'parent selection exceeds the review page');
+            setParentOutcome(binding, 'withheld', assertion.candidateId, 'parent selection exceeds the slot limit');
           withheldParentTags.add(refresh?.tagId ?? group.edges[0]?.binding.child ?? '');
           return null;
         }
@@ -2874,7 +2876,7 @@ async function publishShowcasePhases(
           if (dependencyState === undefined || dependencyState === 'current')
             selections.set(candidateId, selections.get(candidateId) ?? priorRanks.get(candidateId) ?? 'normal');
         }
-        if (selections.size > showcaseLimits.reviewPage) {
+        if (selections.size > MAX_SLOT_SELECTION) {
           groupOmissions.push({
             provider: group.record.provider,
             sourceKey: group.record.sourceKey,
