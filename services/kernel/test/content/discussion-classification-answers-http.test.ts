@@ -146,20 +146,9 @@ test('managed filters combine the Thread question flag with public acceptance of
     expect(await ids(accepted)).toEqual([]);
     expect(await ids('filters=' + general + '&' + open)).toEqual([ordinary.id]);
 
-    // A rejected raw window must preserve the next question and bind both independent filters.
-    const boardId = (await list(realmId, 'threadId=' + question.id)).thread.boardId;
-    const stale = Array.from({ length: 12 }, () => newId(routeOf(question.id)!));
-    await w.db.admin.query(
-      `WITH obsolete AS (
-         INSERT INTO content.publication_policy_classification
-           (route, board_id, thread_id, created_at, classification_revision)
-         SELECT $1, $2, id, '2199-01-01T00:00:00Z', 1 FROM unnest($3::uuid[]) AS input(id)
-         RETURNING route, board_id, thread_id, created_at
-       )
-       INSERT INTO content.publication_policy_choice(route, board_id, thread_id, choice_id, created_at)
-       SELECT route, board_id, thread_id, $4, created_at FROM obsolete`,
-      [routeOf(boardId), boardId, stale, bugs],
-    );
+    // Together with the ordinary Thread, these publish a full rejected window on
+    // both indexes. A shorter linked-Subject path would otherwise skip the prefix.
+    for (let index = 0; index < 11; index++) await publish(general, false);
     const query = 'questionsOnly=yes&' + open;
     const sparse = await list(realmId, query);
     expect(sparse.discussions).toEqual([]);
