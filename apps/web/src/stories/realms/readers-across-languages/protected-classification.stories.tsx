@@ -49,19 +49,46 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Member: Story = {};
-export const ComparingEditions: Story = { render: render(selection) };
+export const Member: Story = {
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('link', { name: m.realm_view_classification() }, { timeout: 8000 });
+  },
+};
+export const ComparingEditions: Story = {
+  render: render(selection),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole(
+      'link',
+      { name: interfaceRealmDiscussionThreads[0]!.title! },
+      { timeout: 8000 },
+    );
+  },
+};
 export const PostingOnly: Story = {
   parameters: { admitted: ['realm_discussion_directory'] },
   render: render('/discussions/new/' + interfaceRealmId),
+  play: async (context) => {
+    await newThreadReady(context);
+    await within(context.canvasElement).findByText(
+      m.rfc_missing(),
+      { exact: false, selector: 'summary span' },
+      { timeout: 8000 },
+    );
+  },
 };
 export const Manager: Story = {
   parameters: { admitted: ['realm.discussion_classifications', 'realm.discussion_fields_set'] },
   render: render(home + '/manage?section=classification', true),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', { name: m.rfm_add_field() }, { timeout: 8000 });
+  },
 };
 export const PrivateDirectoryClosed: Story = {
   parameters: { admitted: ['realm_discussion_directory'] },
   render: render(selection),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.rcm_denied(), {}, { timeout: 8000 });
+  },
 };
 
 // The operation remains open. Only this account's access to the Realm changes.
