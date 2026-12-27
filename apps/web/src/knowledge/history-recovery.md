@@ -7,6 +7,36 @@ record to decide whether editing or recovery is available. The
 [native contract](../../../../docs/knowledge/objects.md#native-first-loop-contract)
 owns the saved object and its identity.
 
+## Keep unsaved writing
+
+While editing an existing note you own, open **Draft recovery** before leaving.
+Review the changes and choose **Download changes**. Check the file on disk.
+When downloads are blocked, expand the manual option and copy the entire JSON
+to a private UTF-8 file. Anyone with it can read the text and account ID.
+Keep it somewhere private and delete it after checking the recovered save.
+
+* The [file](draft-file.ts) contains the changed title, edits to ordinary
+  top-level paragraphs or headings and new plain paragraphs. Only unmarked
+  single runs of text or empty blocks qualify. Review the list for missing
+  writing. Formatting, nested content, rich blocks, references, metadata,
+  deletions and moves need separate care. The limit is 10,000 changes and
+  2 MiB. A file of changes cannot restore a lost notebook.
+* Keep a page with an uncertain save open when possible. Downloading the
+  changes leaves the original retry available. Only that retry uses the
+  original command. The file carries no operation, receipt or session.
+* Return to the same account, notebook and note with no unsaved edits.
+  Open **Draft recovery** and choose your own file. The editor checks the
+  base revision ID and digest. A later version requires history and comparison
+  access to check the exact pair. The file is editable and cannot prove authorship.
+* [Compare](draft-recovery.tsx) the file and current wording. Matching text
+  needs no action. A changed destination starts unchecked. A missing block,
+  incompatible formatting or lost insertion anchor prevents automatic placement.
+  Review six changes at a time. Selections apply across pages.
+* **Use in draft** checks the saved version again. If the note changes during
+  review, reopen it before trying again. Inspect Preview, then return to editing
+  or choose **Save revision**. A matching read after an uncertain save never
+  confirms what happened to the earlier command.
+
 ## Revision history navigation
 
 If the history check or operation is unavailable, return to the open document. No history page has been

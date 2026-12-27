@@ -5,6 +5,7 @@ import {
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
+import type { KnowledgeHistoryBinding, KnowledgeHistoryOperations } from './history';
 import { compareIndexedBlocks } from './block-comparison';
 import { isKnowledgeId, type KnowledgePrivateHead } from './private-knowledge';
 import { admitReferenceManifest } from './reference-model';
@@ -37,14 +38,22 @@ function plain(block?: DocumentNode) {
 }
 
 // Capture changed writing only. Never serialize the head, rich nodes, reference targets or a pending command.
-export function captureWriting(head: KnowledgePrivateHead, draft: Pick<KnowledgePrivateHead, 'title' | 'body'>) {
+export function captureWriting(
+  head: KnowledgePrivateHead,
+  draft: Pick<KnowledgePrivateHead, 'title' | 'body' | 'language' | 'licence' | 'references' | 'subjectIds'>,
+) {
   const { accountId, notebookId, documentId, revisionId, sha256 } = head;
   const edits: Edit[] = [];
   if (draft.title !== head.title) edits.push(['', draft.title]);
   const base = index(head.body);
   const local = index(draft.body);
   const { pairs } = compareIndexedBlocks(base, local);
-  let partial = pairs.some(({ reordered, right }) => reordered || !right);
+  let partial =
+    head.language !== draft.language ||
+    head.licence !== draft.licence ||
+    JSON.stringify(head.subjectIds) !== JSON.stringify(draft.subjectIds) ||
+    JSON.stringify(head.references ?? []) !== JSON.stringify(draft.references ?? []) ||
+    pairs.some(({ reordered, right }) => reordered || !right);
   let after = '';
   for (const [id, { block }] of local) {
     const before = base.get(id)?.block;
@@ -100,6 +109,35 @@ function parseWriting(json: string, head: KnowledgePrivateHead): WritingFile | n
 export async function readWriting(file: File, head: KnowledgePrivateHead) {
   if (file.size > limit) return null;
   return parseWriting(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()), head);
+}
+
+/** Only the two revision IDs go to comparison. Never use an address or an access decision from a file. */
+export async function verifyWritingBase(
+  head: KnowledgePrivateHead,
+  file: WritingFile,
+  history: KnowledgeHistoryOperations | undefined,
+  expected: KnowledgeHistoryBinding,
+): Promise<Pick<KnowledgePrivateHead, 'title' | 'body'> | 'invalid' | 'unavailable' | 'retired' | 'signed-out'> {
+  if (file.revisionId === head.revisionId) return file.sha256 === head.sha256 ? head : 'invalid';
+  if (!history) return 'unavailable';
+  const pair = { leftRevisionId: file.revisionId, rightRevisionId: head.revisionId };
+  const compared = await history.compare({ notebookId: head.notebookId, documentId: head.documentId }, pair, expected);
+  if (compared.state !== 'ready') {
+    if (compared.state === 'retired' || compared.state === 'signed-out') return compared.state;
+    return 'unavailable';
+  }
+  const { documentId, left, right } = compared.comparison;
+  if (
+    documentId !== head.documentId ||
+    left.documentId !== documentId ||
+    right.documentId !== documentId ||
+    left.revisionId !== file.revisionId ||
+    right.revisionId !== head.revisionId ||
+    left.sha256 !== file.sha256 ||
+    right.sha256 !== head.sha256
+  )
+    return 'invalid';
+  return left;
 }
 
 export function reviewWriting(

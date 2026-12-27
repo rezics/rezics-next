@@ -42,7 +42,7 @@ export function paragraphFixture(
   blocks.splice(2, 0, fromPlainText('Use the new ramp at high tide.').doc.content![0]!);
   const rescue = scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace';
   if (rescue) {
-    for (const [i, block] of blocks.entries()) block.attrs = { ...block.attrs, id: 'ferry-' + i };
+    for (const [i, block] of blocks.entries()) blocks[i] = { ...block, attrs: { ...block.attrs, id: 'ferry-' + i } };
   }
   const second = { ...first, revisionId: knowledgeOtherRevisionId, body: parseDocument(revised) };
   const saves: KnowledgePrivateHead[] = [second, first];

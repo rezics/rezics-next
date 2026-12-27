@@ -1,3 +1,4 @@
+import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { ExtractPage } from './extract-page-panel';
@@ -898,12 +899,14 @@ function PrivateKnowledgeEditor({
   useLayoutEffect(() => {
     const id = recoveredBlock.current;
     recoveredBlock.current = null;
-    if (!id || !active.current) return;
+    if (id === null || !active.current) return;
     if (reviewHeading.current) {
       reviewHeading.current.focus();
       reviewHeading.current.scrollIntoView({ block: 'center' });
-    } else if (previewArticle.current && !focusPassage(previewArticle.current, id)) {
-      previewArticle.current.querySelector('h1')?.focus();
+    } else if (previewArticle.current && (!id || !focusPassage(previewArticle.current, id))) {
+      const title = previewArticle.current.querySelector('h1');
+      title?.focus();
+      title?.scrollIntoView({ block: 'center' });
     }
   }, [draft, reviewHead]);
   useLayoutEffect(() => reviewFocus.cancel, [reviewFocus]);
@@ -3050,7 +3053,7 @@ function PrivateKnowledgeEditor({
             className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
           >
             <div
-              className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${versionRestored === 'paragraph' ? 'max-sm:basis-full' : ''}`}
+              className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${(versionRestored === 'paragraph' || versionRestored === 'file') ? 'max-sm:basis-full' : ''}`}
             >
               {fromPassage && returnLink}
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
@@ -3089,24 +3092,17 @@ function PrivateKnowledgeEditor({
                       if (!address || !canRestoreVersion || !currentPassage()) return 'unavailable';
                       const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
                       try {
-                        let base: Pick<KnowledgePrivateHead, 'title' | 'body'> = head;
-                        if (file.revisionId !== head.revisionId) {
-                          if (access.compare !== 'available' || access.history !== 'available' || !operations.history)
-                            return 'unavailable';
-                          const pair = { leftRevisionId: file.revisionId, rightRevisionId: head.revisionId };
-                          const compared = await operations.history.compare(address, pair, expected);
-                          if (!current() || !currentPassage()) return 'unavailable';
-                          if (compared.state !== 'ready') {
-                            if (compared.state === 'retired' || compared.state === 'signed-out') retire(compared.state);
+                        const history = access.compare === 'available' && access.history === 'available'
+                          ? operations.history : undefined;
+                        const base = await verifyWritingBase(head, file, history, expected);
+                        if (!current() || !currentPassage()) return 'unavailable';
+                        if (typeof base === 'string') {
+                          if (base === 'retired' || base === 'signed-out') {
+                            retire(base);
                             return 'unavailable';
                           }
-                          const { documentId, left, right } = compared.comparison;
-                          if (documentId !== head.documentId || left.documentId !== documentId ||
-                            right.documentId !== documentId || left.revisionId !== file.revisionId ||
-                            right.revisionId !== head.revisionId || left.sha256 !== file.sha256 ||
-                            right.sha256 !== head.sha256) return 'invalid';
-                          base = left;
-                        } else if (file.sha256 !== head.sha256) return 'invalid';
+                          return base;
+                        }
                         const read = await operations.read(address, expected);
                         if (!current() || !currentPassage()) return 'unavailable';
                         const result = admitVisitRead(read, access, address);
@@ -3126,7 +3122,7 @@ function PrivateKnowledgeEditor({
                     apply={(writing, first) => {
                       if (!canRestoreVersion || !currentPassage() || !sameDraft(draftRef.current, copyDraft(head)))
                         return false;
-                      recoveredBlock.current = first ?? 'title';
+                      recoveredBlock.current = first ?? '';
                       setJump(null);
                       setDraft({ ...draft, ...writing });
                       setEditorGeneration(version => version + 1);
@@ -3342,7 +3338,7 @@ function PrivateKnowledgeEditor({
             <article
               ref={previewArticle}
               aria-label={readOnly ? head.title : m.authored_draft_preview({}, options)}
-              className={`mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed ${versionRestored === 'paragraph' ? '[&_[data-block-id]:focus]:bg-muted [&_[data-block-id]:focus]:ring-2 [&_[data-block-id]:focus]:ring-ring' : ''}`}
+              className={`mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed ${(versionRestored === 'paragraph' || versionRestored === 'file') ? '[&_[data-block-id]:focus]:bg-muted [&_[data-block-id]:focus]:ring-2 [&_[data-block-id]:focus]:ring-ring' : ''}`}
               lang={draft.language ?? undefined}
             >
               <PageHeading tabIndex={-1}>
@@ -3382,7 +3378,7 @@ function PrivateKnowledgeEditor({
                 referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
                 disabled={formLocked}
                 onChange={(next) => {
-                  if (versionRestored === 'paragraph') setVersionRestored(false);
+                  if (versionRestored === 'paragraph' || versionRestored === 'file') setVersionRestored(false);
                   setDraft(next);
                 }}
                 onPendingChange={setEditorPending}
