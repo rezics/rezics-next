@@ -10,11 +10,14 @@ import { readerSessionSource } from '../../reader/lifetime';
 import { exactChapter, hostedBookHref, parseCanonicalChapterHref, type HostedBookVisitInput } from './address';
 import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
+import { downloadedChapterSchema, type DownloadedChapter, type DownloadReviewPort } from './download-selection';
 import { BookReaderSurface } from './book-reader-surface';
 import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
 import type { BookPage } from './source';
 
-type NativeOfflineBookBridge = {
+export type { DownloadedChapter } from './download-selection';
+
+type NativeOfflineBookBridge = DownloadReviewPort & {
   readExactChapter(input: { href: string }): Promise<unknown>;
   listExactChapters?(): Promise<unknown>;
   downloadExactChapter?(input: { href: string }): Promise<void>;
@@ -66,15 +69,9 @@ export function offlineChapterHref(input: HostedBookVisitInput): string | undefi
   if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
 }
 
-const downloadedChapterSchema = v.strictObject({
-  href: v.pipe(v.string(), v.maxLength(1024)),
-  publicationTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(512)),
-  chapterTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
-});
 const downloadedChaptersSchema = v.strictObject({
   chapters: v.pipe(v.array(downloadedChapterSchema), v.maxLength(8)),
 });
-export type DownloadedChapter = v.InferOutput<typeof downloadedChapterSchema>;
 
 export function readDownloadedChapters(value: unknown): DownloadedChapter[] | undefined {
   const result = v.safeParse(downloadedChaptersSchema, value, { abortEarly: true, abortPipeEarly: true });

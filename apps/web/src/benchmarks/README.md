@@ -40,6 +40,11 @@ use the unfiltered version.
   restores the original pair at the link you followed. **Start a new comparison with this report**
   makes the open report A and lists reports for its benchmark. Returning from a comparison to
   the directory restores the selected report, page and comparison link.
+- **Compare releases** on a report or report pair opens two choices from the disclosed results.
+  A selected score starts in A. Apply the ordered pair to open a dedicated comparison.
+  The Web-only `releaseA` and `releaseB` keys retain the choice. **Change releases** edits
+  it and **All model releases** restores the full report scope. Follow a score or report
+  and return to the same decision. [Rules](../../../../docs/benchmarks.md#comparing-releases)
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -125,6 +130,8 @@ in percent. Check the conditions, table references and releases before choosing 
 **Compared Reports** shows two sources with
 partial overlap. **Same Release Names** has two Kestrel 3.2 releases. Open the zero,
 check its short reference against the other release, then return to that score.
+**Translation Releases** opens two tables with opposite conclusions about error rate.
+Swap the releases and check which one has fewer errors in each source.
 **Same Publisher** pairs two tables with close scores and sample counts
 under one long publisher name. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
 uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample

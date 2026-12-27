@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { fits, line } from './format';
+import { fits, line } from './render';
 
 export const authorLimit = 8;
 const name = v.pipe(

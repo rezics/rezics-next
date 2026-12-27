@@ -5,7 +5,7 @@
     {
       "topic": "api",
       "name": "rezics-api",
-      "description": "Discover available REZICS tools and inspect the installed Kernel API for the current viewer.",
+      "description": "Find enabled REZICS tools, selected exports in a trusted host and installed Kernel operations for the current viewer.",
       "href": "/agents/skills/rezics-api/SKILL.md"
     },
     {

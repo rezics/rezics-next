@@ -8,7 +8,7 @@ import {
 import type { SubjectRead } from '@rezics/client';
 import type { Subject, Related, Summary } from '../../subject/read-contract';
 import { pageContext, type SubjectPageData } from './page-model';
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 
 /** A successful planned projection must name the page's already admitted Subject. */
 export function subjectRead(page: SubjectPageData): { subject: Subject; body: Record<string, unknown> } | undefined {

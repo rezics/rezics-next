@@ -1,6 +1,6 @@
 ---
 name: rezics-api
-description: Discover the tools available to a REZICS agent, look up a Kernel operation for the current viewer, or interpret its inputs, access and response format.
+description: Discover available tools and host exports, or inspect a Kernel operation for the current viewer and interpret its inputs, access and response.
 ---
 
 # Find a REZICS operation
@@ -29,10 +29,34 @@ Kernel tool list. Use them only when that host has been connected for this task.
   inspect both `verification` fields after `saveCopy`. Never supply a path in a request.
 - On Browser MCP, check `browser_status` before asking for a read or source review. Respect
   a changed profile, declined request or stop.
-- On Launcher MCP, use `agent_discover` for an offered installation. Ask the player to
-  review the plan. Check `agent_status` before continuing an interrupted action.
+- On Launcher MCP, inspect `available` in `agent_discover`. For `repair`, send only
+  `{"offerId":"…"}` to `agent_plan`. The player chooses the program and approves the
+  locations. Use `agent_apply` with the approved plan ID and `agent_status` to reconcile.
+  For `overlay`, send the offer ID to `agent_overlay` for that session's recovery advice.
+  Stop on withdrawal or expiry. Never substitute a path or a different session.
 - Vault can share a limited status from its existing authorized client. Keep unlock, recovery
   and any item disclosure with the person and the trusted Vault host.
+
+## Work with a selected item
+
+These TypeScript entries run in a trusted host with the operator's selection. Check that
+the host supports the entry and has permission for the specific output and recipient.
+Keep unsent content and preview handles private. Passing a name to the Kernel or the
+general MCP server cannot connect a device. The repository's
+[entry point map](https://github.com/rezics/rezics-next/blob/dev/docs/architecture/agent-native.md#find-an-entry-point)
+links each operation to its owner and import path.
+
+| Selection | Host call | What to check |
+| --- | --- | --- |
+| Markdown for Studio | `previewHostedImport` | Pass selected files in reading order. Saving the preview needs separate approval. |
+| Original Book | `createManuscriptExport` | Continue `prepare` until it returns a review. Exclude by original chapter number. Confirm the exact `preview` before `deliver`. |
+| Unlocked Studio device draft | `exportStudioDeviceDraft` | Select one saved local version. Review the title, projected text or JSON and any repairs. Reselect after a change. |
+| One downloaded chapter | `exportDownloadedChapterInfo` | Confirm its exact address and titles. Only the admitted reader can reopen the body. |
+| Visitor note | `prepareVisitorMemoExport` | Use one approved snapshot. Stop for concealed text. Only `ready` supplies an importable TXT file. |
+| Research assessments | `researchDraft` | Match each public revision and cited block. Save only with approval, using the typed Knowledge client and `requireUnshared`. |
+| Two public Subjects | `exportComparison` | Keep left and right in order. Pass back the review for a fresh comparison before sharing. |
+| Cite project | `createCiteReader`, `prepareCiteExport` | Keep each location and the ordered credits. Resolve missing or changed entries before using the formatted bibliography or CSL-JSON. |
+| Rank board | `exportSelectedRank` or `exportSavedRank` | Select one ID and version and choose editable or template. A file does not authorize a Post. |
 
 ## Look up one contract
 

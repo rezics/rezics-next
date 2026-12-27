@@ -3,8 +3,10 @@ import type { RegisteredAutomationHandler } from './automation-types';
 import { record } from './rpc-values';
 
 export const agentOperations = {
-  'agent-discover': 'List available actions and public matches for the visual novel offered in Launcher.',
-  'agent-plan': 'Propose a match and exact actions. Only the player can approve in Launcher.',
+  'agent-discover': 'Find the current player offer for a local repair, visual novel match or read-only Overlay status.',
+  'agent-plan':
+    'Propose the offered repair with offerId alone, or a visual novel match and exact actions. The player approves in Launcher.',
+  'agent-overlay': 'Read only the offered live session’s Overlay state and recovery advice by offerId.',
   'agent-status': 'Read the progress of one plan by planId.',
   'agent-apply': 'Run a player-approved plan once. Retry a blocked step only after fresh approval.',
 } as const;
@@ -36,6 +38,7 @@ function entry(command: AgentCommand): RegisteredAutomationHandler {
 export const agentCommands = {
   'agent-discover': entry('agent-discover'),
   'agent-plan': entry('agent-plan'),
+  'agent-overlay': entry('agent-overlay'),
   'agent-status': entry('agent-status'),
   'agent-apply': entry('agent-apply'),
 } satisfies Record<AgentCommand, RegisteredAutomationHandler>;

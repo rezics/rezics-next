@@ -1,0 +1,46 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PageStory } from '../../page';
+import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { preparePlaylog } from '../../../kernel/fake/game-playlog';
+import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
+import { chapterReaderId } from '../../../kernel/fake/library-checkpoint-story';
+
+const meta = {
+  title: 'Library/Shelf/Game play log',
+  id: 'pages-library-game-playlog',
+  parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress', 'collections'] },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+function prepare() {
+  const catalogue = prepareGameShowcase('rich');
+  const shelf = preparePlaylog();
+  setContinueStorySize(0);
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  return () => {
+    shelf();
+    catalogue();
+    setContinueStorySize(6);
+    setLibraryNavigationStoryState({});
+  };
+}
+function visit(query: string): Story {
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={chapterReaderId}
+        credentialMode="session"
+        path={'/library?' + query}
+        prepareFixture={prepare}
+      />
+    ),
+  };
+}
+
+export const Releases = visit('type=wd%3AQ20631656');
+export const Games = visit('type=schema%3AVideoGame');
+export const Covers = visit('type=wd%3AQ20631656&layout=grid');
+export const Empty = visit('type=schema%3AVideoGame&state=paused');

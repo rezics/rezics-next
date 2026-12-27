@@ -14,10 +14,18 @@ import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
-import { exportCopy } from './manuscript-export-copy';
-import { ManuscriptExportJob, type CopyProgress, type ManuscriptReview } from './manuscript-export-job';
+import { hostedBookNative, hostedOutlineWindowNative, readHostedDraftLanguages } from './hosted-actions';
+import { readPointVersion } from './hosted-draft-point-version';
+import { manuscriptNative } from './manuscript-actions';
+import { exportCopy, webManuscriptFormat } from './manuscript-export-copy';
+import {
+  ManuscriptExportJob,
+  type CopyProgress,
+  type ManuscriptPreview,
+  type ManuscriptReview,
+} from './manuscript-export-job';
 import { ManuscriptSelection } from './manuscript-export-selection';
-import { ExportStopped, type ExportIssue, type manuscriptFile } from './manuscript-export-text';
+import { ExportStopped, type ExportIssue } from './manuscript-export-text';
 
 type Props = { owner: HostedOwnedBook; title: string | undefined; binding: ManuscriptBinding; current: () => boolean };
 
@@ -102,7 +110,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
   }
 
-  async function run(attempt: ManuscriptExportJob, ready?: ReturnType<typeof manuscriptFile>) {
+  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview) {
     if (!current() || request.current) return;
     const operation = new AbortController();
     const { signal } = operation;
@@ -113,11 +121,11 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
     try {
       if (ready) {
-        await attempt.verify(signal);
+        const file = await attempt.deliver(ready, signal);
         if (signal.aborted || !current()) return;
         try {
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
-          downloadLocalBlob(ready.blob, ready.filename);
+          downloadLocalBlob(file.blob, file.filename);
           setDelivery('requested');
         } catch {
           setDelivery('failed');
@@ -146,18 +154,41 @@ function ExportVisit({ owner, title, binding, current }: Props) {
   function prepare() {
     if (invalidLanguage || !validRange) return;
     setProgress(initialProgress);
-    void run(
-      new ManuscriptExportJob(
-        owner.item.catalogueId,
-        binding,
-        {
-          byline: byline.trim(),
-          language,
-          range: range ? { first: Number(first), last: Number(last) } : null,
-        },
-        current,
-      ),
-    );
+    try {
+      void run(
+        new ManuscriptExportJob(
+          owner.item.catalogueId,
+          binding.viewer,
+          {
+            byline: byline.trim(),
+            language,
+            range: range ? { first: Number(first), last: Number(last) } : null,
+          },
+          current,
+          {
+            readOwn: (viewer, id, signal) => hostedBookNative.readOwn(viewer.accountId, id, signal, viewer),
+            readOutline: (data, signal) => hostedOutlineWindowNative.readOutlineWindow(data, signal),
+            readLanguage: (data, signal) => readHostedDraftLanguages({ data: { ...data, locale }, signal }),
+            async readDocument(target, signal) {
+              if (!('sha256' in target))
+                return manuscriptNative.readDocument({ ...target, expectedViewer: binding.viewer, locale }, signal);
+              const pinned = await readPointVersion(
+                { owner, locale, manuscripts: manuscriptNative },
+                target,
+                undefined,
+                signal,
+              );
+              if (!pinned.ok) return pinned;
+              if (!('view' in pinned.value)) throw new ExportStopped('missing');
+              return { ok: true, value: pinned.value.view };
+            },
+          },
+          webManuscriptFormat(locale),
+        ),
+      );
+    } catch (error) {
+      setIssue(error instanceof ExportStopped ? error.issue : 'unavailable');
+    }
   }
 
   function pause() {
@@ -262,7 +293,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
         <ManuscriptSelection
           review={review}
           locale={locale}
-          options={job.options}
+          job={job}
           busy={busy}
           onSettings={reset}
           onReturn={() => {

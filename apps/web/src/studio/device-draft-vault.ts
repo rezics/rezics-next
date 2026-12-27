@@ -18,7 +18,7 @@ import {
   type SealedDeviceDraft,
 } from './device-draft-storage';
 
-type ReadFailure = Readonly<{ state: 'locked' | 'corrupt' | 'unavailable' }>;
+type ReadFailure = Readonly<{ state: 'locked' | 'changed' | 'corrupt' | 'unavailable' }>;
 export type DeviceDraftRead = Readonly<{ state: 'ready'; entry: DeviceDraftEntry | null }> | ReadFailure;
 export type DeviceDraftWrite =
   | Readonly<{ state: 'saved'; token: string }>
@@ -26,14 +26,21 @@ export type DeviceDraftWrite =
 export type DeviceDraftRemove = Readonly<{ state: 'removed' | 'changed' | 'corrupt' | 'unavailable' }>;
 
 export type StudioDeviceDraftVault = Readonly<{
-  read(signal?: AbortSignal): Promise<DeviceDraftRead>;
+  read(signal?: AbortSignal, expectedToken?: string): Promise<DeviceDraftRead>;
   write(draft: DeviceDraft, expectedToken: string | null, signal?: AbortSignal): Promise<DeviceDraftWrite>;
   remove(expectedToken: string, signal?: AbortSignal): Promise<DeviceDraftRemove>;
   close(): void;
 }>;
 
+export type StudioDeviceDraftReader = Pick<StudioDeviceDraftVault, 'read'> & {
+  readonly signal: AbortSignal;
+  unlockedFor(scope: DeviceDraftScope): boolean;
+};
+
+type MountedVault = StudioDeviceDraftVault & StudioDeviceDraftReader;
+
 type DeviceDraftOpen =
-  | Readonly<{ state: 'ready'; vault: StudioDeviceDraftVault; entry: DeviceDraftEntry | null }>
+  | Readonly<{ state: 'ready'; vault: MountedVault; entry: DeviceDraftEntry | null }>
   | ReadFailure;
 
 const encoder = new TextEncoder();
@@ -44,6 +51,7 @@ const workFactor = 600_000;
 const locked = { state: 'locked' } as const;
 const corrupt = { state: 'corrupt' } as const;
 const unavailable = { state: 'unavailable' } as const;
+const changed = { state: 'changed' } as const;
 
 async function deviceDraftKey(address: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify([purpose, address])));
@@ -119,6 +127,13 @@ async function sealDraft(
   }
 }
 
+// A write or quarantine can commit in another tab while decryption is pending.
+function checkStoredVersion(latest: unknown, token: string, signal: AbortSignal): ReadFailure | null {
+  if (signal.aborted) return unavailable;
+  if (quarantinedDeviceDraft(latest)) return locked;
+  return sealedDeviceDraft(latest)?.token === token ? null : changed;
+}
+
 function mountedVault(input: {
   address: string;
   postId: string;
@@ -126,7 +141,7 @@ function mountedVault(input: {
   salt: ArrayBuffer;
   key: CryptoKey;
   storage: DeviceDraftStorage;
-}): StudioDeviceDraftVault {
+}): MountedVault {
   const { address, postId, storageKey, salt, storage } = input;
   const lifetime = new AbortController();
   let key: CryptoKey | null = input.key;
@@ -134,16 +149,25 @@ function mountedVault(input: {
     signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal;
 
   return {
-    async read(signal) {
+    signal: lifetime.signal,
+    unlockedFor(scope) {
+      return key !== null && deviceDraftAddress(scope) === address;
+    },
+    async read(signal, expectedToken) {
       const current = currentSignal(signal);
       if (!key || current.aborted) return unavailable;
       try {
         const stored = await storage.read(storageKey, current);
         if (!key || current.aborted) return unavailable;
-        if (stored === undefined) return { state: 'ready', entry: null };
+        if (stored === undefined) return expectedToken === undefined ? { state: 'ready', entry: null } : changed;
         if (quarantinedDeviceDraft(stored)) return locked;
         const sealed = sealedDeviceDraft(stored);
-        return sealed ? await openDraft(sealed, address, postId, key, current) : corrupt;
+        if (!sealed) return corrupt;
+        if (expectedToken !== undefined && sealed.token !== expectedToken) return changed;
+        const read = await openDraft(sealed, address, postId, key, current);
+        if (read.state !== 'ready') return read;
+        const latest = await storage.read(storageKey, current);
+        return checkStoredVersion(latest, sealed.token, current) ?? read;
       } catch {
         return unavailable;
       }
@@ -226,9 +250,8 @@ async function openDeviceDraft(
       if (entry && replacement) entry = { ...entry, token: replacement.token };
     } else if (sealed) {
       const latest = await storage.read(storageKey, signal);
-      if (signal.aborted) return unavailable;
-      if (quarantinedDeviceDraft(latest)) return locked;
-      if (sealedDeviceDraft(latest)?.token !== sealed.token) return unavailable;
+      const failure = checkStoredVersion(latest, sealed.token, signal);
+      if (failure) return failure;
     }
     const vault = mountedVault({ address, postId, storageKey, salt, key, storage });
     return { state: 'ready', vault, entry };

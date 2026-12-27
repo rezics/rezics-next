@@ -1,22 +1,16 @@
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
 import {
-  documentText,
   documentTextWithoutSpoilers,
   fromPlainText,
   normalizeDocument,
   parseDocument,
   serializeDocument,
-  type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
-import {
-  HostedImportError,
-  hostedImportLimits as limits,
-  openHostedEpubArchive,
-  readUtf8,
-} from '../studio/hosted-import-archive';
+import { HostedImportError, hostedImportLimits as limits, openHostedEpubArchive } from '../studio/hosted-import-archive';
 import { admitWriting } from '../threads/portable-writing';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
+import { admitMemoBody, inert, readMemoText } from './memo-import-text';
 import { memoPortableBytes, memoPortableLimit, memoPortableVersion } from './memo-portable-format';
 import { isKnowledgeId } from './private-knowledge';
 
@@ -109,24 +103,11 @@ export function importFailure(error: unknown): ImportIssue {
   return error instanceof HostedImportError && error.code === 'limit' ? 'limit' : 'invalid';
 }
 
-function inert(node: DocumentNode, depth = 0): boolean {
-  return (
-    depth <= limits.documentDepth &&
-    node.type !== 'mention' &&
-    !node.marks?.some((mark) => mark.type === 'link') &&
-    (!node.content || node.content.every((child) => inert(child, depth + 1)))
-  );
-}
-
 /** A link label, stripped image or swallowed reference definition could hide part of the original.
  * Keep the entire source as inert text when the shared Markdown codec can't carry it faithfully. */
 function localBody(source: Source, bytes: Uint8Array<ArrayBuffer>) {
-  if (bytes.length > limits.sourceBytes) tooLarge();
-  const text = readUtf8(bytes);
-  if (text.includes('\0')) invalid();
-  if (!text.trim()) return null;
-  if (text.split(/\r\n?|\n/u, 10001).length > 10000) tooLarge();
-  if (/\.(md|markdown)$/i.test(source.name)) {
+  if (!/\.(md|markdown)$/i.test(source.name)) return readMemoText(bytes);
+  return readMemoText(bytes, (text) => {
     const embedded = /!\[|<(?:img|video|audio|source|iframe)\b/iu.test(text);
     if (embedded) source.attachment = true;
     if (
@@ -149,8 +130,8 @@ function localBody(source: Source, bytes: Uint8Array<ArrayBuffer>) {
       }
     }
     source.literal = true;
-  }
-  return fromPlainText(text);
+    return undefined;
+  });
 }
 
 export function sourceLine(row: ImportRow) {
@@ -177,10 +158,8 @@ class Review {
   add(source: Source, body: DocumentSnapshot | null, issue?: ImportIssue) {
     const row: ImportRow = { ...source, number: this.rows.length + 1 };
     if (body) {
-      const text = documentText(body).trim();
-      if (body.profile !== 'text' || !text || text.includes('\0') || !inert(body.doc)) invalid();
-      const byteLength = new TextEncoder().encode(serializeDocument(body)).length;
-      if (byteLength > limits.documentBytes || this.bytes + byteLength > limits.expandedBytes) tooLarge();
+      const { text: original, byteLength } = admitMemoBody(body, this.bytes);
+      const text = original.trim();
       this.bytes += byteLength;
       const first = this.first.get(text);
       if (first) {

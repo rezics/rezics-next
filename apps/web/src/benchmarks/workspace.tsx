@@ -27,6 +27,8 @@ type Address = Omit<BenchmarkQuery, 'cursor'> & {
   compare?: string;
   baseline?: string;
   scoreFor?: string;
+  releaseA?: string;
+  releaseB?: string;
 };
 type Intent = Readonly<{
   command: BenchmarkCommand;
@@ -118,7 +120,7 @@ function Workspace({
   accountId: string | null;
   viewer: Viewer | null;
 }) {
-  const { publish, compare, baseline, scoreFor, ...filter } = search;
+  const { publish, compare, baseline, scoreFor, releaseA, releaseB, ...filter } = search;
   const router = useRouter();
   const [visit] = useState(() => (search.id && !search.view ? versionReturn(router, accountId) : undefined));
   const selection = useResultSelection(origin(router, accountId)?.cohort, visit?.choices);
@@ -354,6 +356,7 @@ function Workspace({
             reports={page.reports}
             comparison={page.comparison}
             scoreFor={scoreFor}
+            pair={releaseA && releaseB ? [releaseA, releaseB] : undefined}
             send={viewer ? send : null}
             locked={locked}
           />

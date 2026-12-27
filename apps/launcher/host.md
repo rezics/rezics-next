@@ -70,8 +70,9 @@ The desktop opens local games with or without a Subject link. In **REZICS online
 storage is optional. The command line never reads the desktop credential.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
-With a connected desktop, [Agent review](../../docs/launcher/agent-sdk.md#review-a-visual-novel-with-a-local-agent)
-offers a single installation to the scoped CLI and `agent-mcp` server. Players approve each plan in Launcher.
+With a connected desktop, [Agent review](../../docs/launcher/commands.md#player-reviewed-agent-commands)
+offers a visual novel match, a player-selected local repair or read-only Overlay status for a single
+session to the scoped CLI and `agent-mcp` server. Players approve each write plan in Launcher.
 
 The Library query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
 an optional `installedOnly` boolean. An optional `installPlatform` such as `steam`, `standalone` or `unknown`

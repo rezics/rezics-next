@@ -95,7 +95,7 @@ Tick an ingredient once used, untick it to undo or choose **Start over** to rest
 servings and clear the list. Changing servings clears checks. Closing the list keeps them until
 the current reading is replaced or the visit ends. **View original** focuses that exact assertion
 with its qualifiers, citations and existing correction control. Corrections still start at the
-original amount. The checklist never creates a candidate, writes to storage or changes access.
+original amount. The checklist never creates a candidate, saves automatically or changes access.
 
 - Use the [structured materials](../../packages/definitions/docs/evidence.md#how-to-documents)
   in the current read, preserving separate occurrences and their order. Without a materials list,
@@ -116,20 +116,34 @@ original amount. The checklist never creates a candidate, writes to storage or c
   with at most 127 characters per signed decimal and 126 digits per target. Checks are keyed by
   statement in this reading. Unrelated recipe and candidate growth adds no work or requests.
 
-### Design evidence
+### Compare family versions
 
-[Paprika’s iOS guide](https://www.paprikaapp.com/help/v4/ios/viewingrecipes/#scalingingredients)
-places scaling beside ingredients and describes reversible [crossing off](https://www.paprikaapp.com/help/v4/ios/viewingrecipes/#crossingoffingredients).
-[Mealie’s planner](https://docs.mealie.io/documentation/getting-started/features/#meal-planner) keeps a
-meal’s yield separate from the recipe. Its [serving control](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/components/Domain/Recipe/RecipeScaleEditButton.vue#L135-L161)
-requires a positive base and its [ingredient list](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/components/Domain/Recipe/RecipeIngredients.vue#L82-L131)
-can remember checks. Its [amount calculation](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/composables/recipes/use-scaled-amount.ts)
-rounds to three decimal places before display.
+On a Global Recipe follow **Cooking checklist** under Ingredients or choose **Cook or correct recipe**
+in the contribution menu. Expand **Cooking checklist → Compare versions** under Selected now.
+Name A and B and add family notes. Each personal amount replaces the original quantity and its
+bounds for that version only. Enter a positive decimal in the recorded unit at the original yield.
+Both columns scale from that yield to the same requested servings. Clear a field to recover the
+source amount and bounds. Wording-only lists support notes and checks without numeric overrides.
 
-REZICS adopts local servings and reversible checks. Preserve exact proportions because rounding
-can erase a small amount or collapse different bounds. Keep checks within this reading because a
-later visit can withdraw a statement. No unit conversion, recipe import or persistent shopping list
-follows from the selected facts.
+**Cook A** or **Cook B** returns to the checklist with that version’s amounts and notes.
+**Use original** keeps the requested servings. **Start over** also resets servings. Both retain
+the two drafts until the reading changes. Changing the active version or its amounts clears checks.
+The [comparison study](../research/product-visits/kitchen.md) explains why the cook supplies
+the regional names and why these choices remain separate from catalogue evidence.
+
+Download before leaving or refreshing. Both files include both versions and family notes.
+
+- **Download text** includes visible ingredients, source quantities, both results, the recipe
+  revision and a clean link back. Partial readings keep their warning. The link opens a current
+  reading subject to access. The file carries no method, evidence groups or return state.
+- **Save JSON** records the Subject and revision, original yield, partial status, ordered visible
+  statement IDs, servings and personal entries. **Open JSON** checks these against the current
+  reading. Refuse a changed source, unavailable measurement or malformed file before replacing
+  anything. Confirm replacement to clear checks and review both versions. Cancel keeps the draft.
+  Files stay with the cook. Neither download includes checkmarks or loads a remote recipe.
+- Each version holds an 80-character name, 2,000 characters of notes and at most one 126-character
+  decimal per eligible occurrence. Opening reads one file of at most 128 KiB. Calculation, export
+  and restore use the existing preview limits above, with no added requests or candidate reads.
 
 ## Original recipe composition and correction
 

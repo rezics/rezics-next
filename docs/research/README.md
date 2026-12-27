@@ -4,6 +4,11 @@ Use these comparisons to see how a design behaves in another product, how to rep
 or which example would show a rule to be incomplete. Each study links to the **current contract** for the
 REZICS decision. [Engineering reference](../reference.md) · [How to contribute evidence](../development/documentation.md#research)
 
+## Choose a product for a task
+
+- **Which jobs can move?** Review [forty worked decisions](product-visits/replacement.md),
+  then check [what survives a change of product or client](index/product-visits.md).
+
 ## Find and identify a record
 
 - **Which task deserves its own address?** Compare [notes, shared guides and specialist tools](index/product-entries.md).

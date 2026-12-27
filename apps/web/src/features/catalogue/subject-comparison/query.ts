@@ -1,15 +1,11 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isLocale } from '../../../paraglide/runtime.js';
-import { fieldLabel, pageText } from '../../pages/shared';
-import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import { loadSubjectPage } from '../../pages/subject-page-load';
-import { subjectBody } from '../../pages/subject-read';
 import { candidateContext } from '../candidate-context';
-import { encodedBytes } from '../release-fidelity/encoding';
-import { softwareReadingKind } from '../software-releases/model';
 import { requirementFields } from './address';
-import { comparisonRecord, subjectId, type ComparisonAddress, type ComparisonRecord, type Pair } from './model';
+import { comparisonOverview } from './projection';
+import { comparisonLabels, subjectId, type ComparisonAddress, type ComparisonRecord, type Pair } from './model';
 
 function comparisonAddress(input: ComparisonAddress): ComparisonAddress {
   const uuid = (value: unknown) => typeof value === 'string' && subjectId.test(value);
@@ -44,57 +40,7 @@ async function overviewReader(
       includeTermsAuthority: false,
     });
     if (loaded.kind !== 'page') return;
-    const { page } = loaded;
-    const body = subjectBody(page);
-    if (
-      !body ||
-      page.account ||
-      body.account ||
-      page.subject !== expected ||
-      body.subject.id !== expected ||
-      body.subject.context !== context ||
-      (page.context && page.context.id !== context) ||
-      (page.context?.population.kind === 'realm' ? page.context.population.id : undefined) !== realm
-    )
-      return;
-    const release = subjectCatalogueTagDefinitions(body.subject, page.catalogue);
-    const type = pageText(release?.types[body.subject.type]?.labels, locale);
-    const kind = body.subject.type;
-    const software = release && softwareReadingKind(release, kind);
-    const eligible = !realm && !!release && (!!software || kind === 'bf:Instance');
-    const record = comparisonRecord(
-      body.subject,
-      body.related,
-      type,
-      locale,
-      eligible ? release.properties : undefined,
-    );
-    // Field names come from the pinned schema even when neither reading discloses a value.
-    if (eligible) {
-      if (kind === 'bf:Instance') {
-        record.edition = {
-          release: body.subject.release,
-          chapters: !!page.catalogue?.directions?.some(
-            (direction) =>
-              direction.property === 'rezics:chapter' &&
-              direction.direction === 'forward' &&
-              direction.state === 'admitted' &&
-              direction.release === body.subject.release,
-          ),
-        };
-      }
-      if (software) record.software = true;
-      const fields: NonNullable<ComparisonRecord['fields']> = {};
-      const properties = new Set(release.types[kind]?.properties);
-      for (const [code, property] of Object.entries(requirementFields)) {
-        if (!properties.has(property)) continue;
-        const label = fieldLabel(pageText(release.properties[property]?.labels, locale), locale);
-        if (label.text) fields[code] = label;
-      }
-      if (Object.keys(fields).length) record.fields = fields;
-    }
-    if (record.facts.length > 512 || encodedBytes(record) > 512 * 1024) return;
-    return record;
+    return comparisonOverview(loaded.page, expected, { locale, context, realm }, comparisonLabels)?.record;
   };
 }
 

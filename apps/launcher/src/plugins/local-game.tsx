@@ -10,6 +10,7 @@ import { CircleAlert, CircleCheck, FolderOpen, Gamepad2, RefreshCw } from 'lucid
 import { useCallback, useEffect, useId } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
+import type { OfferRepair } from '../shared/agent-cloud';
 import { LocalGameForm } from './local-game-settings';
 import { ModProfiles, LocalGameSetup } from './thunderstore';
 
@@ -170,12 +171,14 @@ function LocalGameSettingsPanel({
   api,
   instance,
   selectPanel,
+  offerRepair,
   running,
   refresh,
   resolveLaunchIssue,
 }: PanelProps & {
   selectPanel: (panel: string, focus: string) => void;
   refresh: () => void;
+  offerRepair?: OfferRepair | undefined;
   resolveLaunchIssue?: (kind: 'executable') => Promise<void>;
 }) {
   const heading = 'local-settings-heading';
@@ -197,6 +200,7 @@ function LocalGameSettingsPanel({
             api={api}
             instanceId={instance.id}
             settings={data}
+            offerRepair={offerRepair}
             running={running}
             loading={remote.pending}
             reload={remote.reload}

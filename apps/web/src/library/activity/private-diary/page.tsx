@@ -12,6 +12,8 @@ import type { useSession } from '../../application';
 import type { DiaryPage } from '@rezics/client';
 import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
+import { shelfHref } from '../../shelf/shelf-params';
+import { plannedFilms } from '../progress/film-viewings';
 import { filmViewings } from './film-journal';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
@@ -53,6 +55,7 @@ export function PrivateDiaryPage({
   const router = useRouter();
   const location = useLocation();
   const allowed = useOperation('progress_session.list');
+  const shelfAllowed = useOperation('library_entry.list');
   const canOpenSession = useOperation('progress_session.read');
   const live = useRef(true);
   useEffect(() => {
@@ -378,6 +381,17 @@ export function PrivateDiaryPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>
           <div className="flex flex-wrap gap-2">
+            {authenticated && !retired && shelfAllowed && !activeCloseRetry && (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="ghost"
+                disabled={closing}
+                onClick={() => void closeDiary(shelfHref(getLocale(), plannedFilms))}
+              >
+                {m.library_film_planned()}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

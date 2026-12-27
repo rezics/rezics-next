@@ -346,7 +346,15 @@ export function SubjectFrame({
               )}
               {authoredEntry}
               <SubjectFactsEntry id={frame.id} label={title} locale={locale} origin={factsOrigin} />
-              {frame.type === 'schema:Recipe' && <RecipeEditorEntry id={frame.id} label={title} locale={locale} />}
+              {frame.type === 'schema:Recipe' && (
+                <RecipeEditorEntry
+                  id={frame.id}
+                  label={title}
+                  locale={locale}
+                  context={observedContext}
+                  previous={returnTo}
+                />
+              )}
               {isScreenType(frame.type) && <ScreenProfileEntry id={frame.id} label={title} locale={locale} />}
               {(frame.type === 'schema:ComicSeries' || frame.type === 'schema:PublicationVolume') && (
                 <MangaProfileEntry

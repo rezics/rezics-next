@@ -157,24 +157,51 @@ an external agent without reviewing the content first.
 
 ## Player-reviewed agent commands
 
-Start with the [visual novel walkthrough](agent-sdk.md#review-a-visual-novel-with-a-local-agent).
-Use `--commands` to discover installed operations. These four commands use the running desktop's
-authenticated automation connection. The separate `agent-mcp` command takes no argument and serves
-only their MCP equivalents. Use `tools/list` for the installed schemas.
+Use `--commands` to discover installed operations. These commands use the connected desktop's
+authenticated automation connection. The [player MCP server](agent-sdk.md#use-the-player-mcp-server)
+runs with `agent-mcp` and exposes only the tools below. Use `tools/list` for their schemas.
+The player offers one resource for up to ten minutes. Check `available` before proposing a plan or
+reading status. The offer is local to this account session and profile.
 
 | CLI | MCP tool | Request and result |
 | --- | --- | --- |
-| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns installed plan operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `subjectIds` and `available` actions. |
-| `agent-plan` | `agent_plan` | `{"offerId":"…","subjectId":"…","favorite":true,"backup":true,"library":false}`. One offered Subject plus explicit booleans. Returns a plan ID and receipt. The same proposal returns the same plan. A different proposal needs another offer. |
+| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `available` actions and public `subjectIds` for a visual novel. Includes the current `planId` if proposed. |
+| `agent-plan` | `agent_plan` | For `repair` send only `{"offerId":"…"}`. For a visual novel send `{"offerId":"…","subjectId":"…","favorite":true,"backup":true,"library":false}`. Repeating the same proposal returns its plan ID and receipt. A different proposal needs another offer. |
 | `agent-status` | `agent_status` | `{"planId":"…"}`. Returns the plan state, ordered actions, completed steps and, when applicable, the current or blocked step in `stoppedAt`. |
 | `agent-apply` | `agent_apply` | `{"planId":"…"}`. Only an approved plan can start. A concurrent or repeated call returns progress or the previous outcome. |
+| `agent-overlay` | `agent_overlay` | Only for `overlay`. Send `{"offerId":"…"}` to read `state`, recovery guidance in `next` and a `reason` for failure. No plan or write. |
 
-`desktop-required` means to open Agent review in the connected desktop. `offer-required` means
-the player must select an installation and share matches. `review` and `blocked` require a desktop
+`desktop-required` means to open **Agent review** in the connected desktop. For `offer-required`,
+ask the player to offer the intended resource. A plan in `review` or `blocked` needs a desktop
 decision. Only `approved` can transition to `running`. Check for `done` before reporting success.
-A `stale`, `expired`, `unknown` or `withdrawn` plan cannot run. Invalid proposals and unauthorized
-options return `unavailable`. Do not infer success from an exit code alone.
+A `stale`, `expired`, `unknown` or `withdrawn` plan cannot run. After a lost reply check
+`agent-status` with the same plan ID. If its receipt is gone, inspect the installation in Launcher
+before requesting a new offer. Invalid proposals and unauthorized options return `unavailable`
+or a tool input error.
 
+### Local repair
+
+Start from [the selected installation and reviewed locations](local-game.md#offer-a-repair).
+The host keeps the game ID, selected paths, settings revision and file evidence private.
+When `available` is `["repair"]`, propose the offer, wait for **Approve plan**, then apply it.
+The only action is `repair`. The desktop rechecks the picker selection and file evidence.
+The core checks the revision and program ownership under the same locks as a manual save.
+A refusal requires a fresh location review. A successful receipt contains `completed: ["repair"]`.
+Closing the account session prevents new work. A write already submitted to the core can finish.
+
+### Read Overlay status
+
+With the game running, select its installation in **REZICS online → Agent review**. Check the session
+start time and choose **Share Overlay status**. For `available: ["overlay"]`, use `agent-overlay`
+with the offered ID. It reports `starting`, `ready`, `disabled` or `failed` for that exact session.
+Follow `next` in Launcher. The agent cannot open Overlay, restart it, change a shortcut or take focus.
+**Stop sharing**, session end or replacement, expiry and disconnection end access.
+A new launch of the same game needs a fresh offer. A missing or mismatched grant returns
+`offer-required` without details about any other session.
+
+### Visual novel plans
+
+Start with the [visual novel walkthrough](agent-sdk.md#review-a-visual-novel-with-a-local-agent).
 The plan checks the current public Subject and the selected installation's settings revision.
 It applies the link through the VN settings lock, checks the collection revision for Favorites,
 and checks the installation again inside the save lock for a local backup. The final optional

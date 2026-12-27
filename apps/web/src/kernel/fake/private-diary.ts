@@ -1,3 +1,4 @@
+import { watchlist, newViewing } from './film-watchlist';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import type { ProgressSessionJournal, ProgressSessionJournalPatch } from '@rezics/progress';
@@ -133,6 +134,7 @@ type State = {
   failed: boolean;
   conflicted: boolean;
   reopened?: string;
+  viewings: DiaryOccurrence[];
 };
 let state: State | undefined;
 export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
@@ -142,6 +144,7 @@ export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
       : {
           scenario,
           journals: new Map(),
+          viewings: [],
           reads: 0,
           patches: [],
           replays: new Map(),
@@ -282,7 +285,7 @@ function scenarioRows(scenario?: PrivateDiaryScenario) {
 function journal(current: State, id: string): ProgressSessionJournal {
   const saved = current.journals.get(id);
   if (saved) return saved;
-  const row = scenarioRows(current.scenario).find((item) => item.id === id)!;
+  const row = occurrences(current).find((item) => item.id === id)!;
   const dates = row.reportedDates.availability === 'available' ? row.reportedDates : null;
   return {
     sessionId: id,
@@ -302,7 +305,7 @@ function journal(current: State, id: string): ProgressSessionJournal {
 }
 function occurrences(current: State): DiaryOccurrence[] {
   if (current.scenario === 'first-use') return [];
-  return scenarioRows(current.scenario).map((original) => {
+  return [...current.viewings, ...scenarioRows(current.scenario)].map((original) => {
     const row =
       current.reopened && original.id === diarySessionId
         ? { ...original, state: 'active' as const, recordedCompletedAt: null, revision: original.revision + 1 }
@@ -314,7 +317,7 @@ function occurrences(current: State): DiaryOccurrence[] {
   });
 }
 function rowFor(id: string) {
-  return (state?.reopened ? occurrences(state) : scenarioRows(state?.scenario)).find((row) => row.id === id);
+  return (state ? occurrences(state) : originalRows()).find((row) => row.id === id);
 }
 function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
@@ -322,6 +325,8 @@ function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request
     return {
       ...baseSession,
       id,
+      state: row.state,
+      subjectId: row.subjectId,
       revision: row.revision,
       startedAt: row.recordedStartedAt,
       completedAt: row.recordedCompletedAt,
@@ -443,23 +448,54 @@ const headers = { 'cache-control': 'private, no-store' };
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: '/v1/progressSessionDiscovery',
+    path: /^\/v1\/(progressSessions|progressSessionDiscovery)$/,
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
-      if (state?.scenario !== 'film' || query.get('subjectId') !== subjectId || query.get('state') !== 'completed')
-        return;
+      const work = query.get('subjectId');
+      if (state?.scenario !== 'film' || !watchlist.some((film) => film.id === work)) return;
       const progressSessions = occurrences(state)
-        .filter((row) => row.subjectId === subjectId && row.state === 'completed')
-        .map((row) => ({
-          ...sessionFor(row.id, 'film', request),
-          allowedActions: {
-            open: { allowed: true, reason: null },
-            edit: { allowed: true, reason: null },
-            complete: { allowed: false, reason: 'session_not_active' },
-            abandon: { allowed: false, reason: 'session_not_active' },
-          },
-        }));
+        .filter((row) => row.subjectId === work && (!query.has('state') || row.state === query.get('state')))
+        .map((row) => {
+          const finish =
+            row.state === 'active' ? { allowed: true, reason: null } : { allowed: false, reason: 'session_not_active' };
+          return {
+            ...sessionFor(row.id, 'film', request),
+            allowedActions: {
+              open: { allowed: true, reason: null },
+              edit: { allowed: true, reason: null },
+              complete: finish,
+              abandon: finish,
+            },
+          };
+        });
       return { status: 200, viewerState: 'signed_in', progressSessions, next: null, headers };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/progressSessions',
+    story: async ({ request }) => {
+      const current = state;
+      if (current?.scenario !== 'film') return;
+      const body = (await request.json()) as Parameters<typeof newViewing>[0];
+      const row = newViewing(body, occurrences(current));
+      if (!row) return { status: 400, code: 'invalid_request', headers };
+      current.viewings.unshift(row);
+      return { status: 201, progressSession: sessionFor(row.id, 'film', request), headers };
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/progressSessions\/([^/]+):(complete|abandon)$/,
+    story: async ({ request, match }) => {
+      const row = state?.viewings.find((item) => item.id === match?.[1]);
+      if (!row) return;
+      const { revision } = (await request.json()) as { revision: number };
+      if (row.revision !== revision || row.state !== 'active') return { status: 409, code: 'conflict', headers };
+      row.state = match?.[2] === 'complete' ? 'completed' : 'abandoned';
+      row.revision++;
+      row.recordedCompletedAt = row.state === 'completed' ? new Date().toISOString() : null;
+      return { status: 200, progressSession: sessionFor(row.id, 'film', request), headers };
     },
   },
   {

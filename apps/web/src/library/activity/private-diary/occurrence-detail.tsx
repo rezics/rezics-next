@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import {
   buildJournalDraftPatch,
   emptyJournalDraft,
@@ -304,6 +305,8 @@ function OccurrenceControls({
   const [editing, setEditing] = useState(Boolean(retained));
   const refreshButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const reactionButton = useRef<HTMLButtonElement>(null);
+  const reactionEntry = useRef(false);
   const journalForm = useRef<HTMLFormElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -330,7 +333,7 @@ function OccurrenceControls({
   useEffect(() => {
     if (!editing && returningToRead.current && !query.isFetching) {
       returningToRead.current = false;
-      (editButton.current ?? refreshButton.current)?.focus();
+      ((reactionEntry.current && reactionButton.current) || editButton.current || refreshButton.current)?.focus();
     }
   }, [editing, query.isFetching, journal]);
   const working = journal
@@ -793,6 +796,18 @@ function OccurrenceControls({
     );
   }
 
+  const filmReturn =
+    film && listAllowed ? (
+      <Link
+        to="/library/progress"
+        search={{ subjectId: session.subjectId, state: 'completed' }}
+        preload={false}
+        className="ui-touch-target flex w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
+      >
+        {m.library_diary_film_all()}
+      </Link>
+    ) : null;
+
   return (
     <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere]">
       <div>
@@ -814,16 +829,7 @@ function OccurrenceControls({
           {m.library_diary_heading()}
         </Link>
       ) : null}
-      {film && listAllowed && !editing ? (
-        <Link
-          to="/library/progress"
-          search={{ subjectId: session.subjectId, state: 'completed' }}
-          preload={false}
-          className="ui-touch-target flex w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
-        >
-          {m.library_diary_film_all()}
-        </Link>
-      ) : null}
+      {!editing && filmReturn}
       {query.isPending ? <p role="status">{m.library_occurrence_loading()}</p> : null}
       {journal && rejected && !editing ? (
         <div className="space-y-2">
@@ -852,21 +858,42 @@ function OccurrenceControls({
       ) : null}
 
       {journal && !editing && !rejected ? (
-        <Button
-          ref={editButton}
-          type="button"
-          variant="outline"
-          className="ui-control w-full sm:w-auto"
-          disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
-          onClick={() => {
-            if (!enabled || !isCurrent() || rejected) return;
-            setConflictRevision(null);
-            editField.current = fields[0];
-            setEditing(true);
-          }}
-        >
-          {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={editButton}
+            type="button"
+            variant="outline"
+            className="ui-control w-full sm:w-auto"
+            disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
+            onClick={() => {
+              if (!enabled || !isCurrent() || rejected) return;
+              setConflictRevision(null);
+              reactionEntry.current = false;
+              editField.current = fields[0];
+              setEditing(true);
+            }}
+          >
+            {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
+          </Button>
+          {film && (
+            <Button
+              ref={reactionButton}
+              type="button"
+              variant="ghost"
+              className="ui-control w-full sm:w-auto"
+              disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
+              onClick={() => {
+                if (!enabled || !isCurrent() || rejected) return;
+                setConflictRevision(null);
+                reactionEntry.current = true;
+                editField.current = 'reflection';
+                setEditing(true);
+              }}
+            >
+              {m.library_film_reaction()}
+            </Button>
+          )}
+        </div>
       ) : null}
       {journal && editing ? (
         <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
@@ -1042,6 +1069,7 @@ function OccurrenceControls({
                   {m.library_diary_show_entry()} · {diaryPeriodTitle(savedPeriod)}
                 </Link>
               ) : null}
+              {!firstUnsaved && filmReturn}
             </div>
           ) : null}
           {needsComparison ? (
@@ -1248,6 +1276,9 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
           ) : (
             m.library_diary_subject_unavailable()
           )}
+          {film && (
+            <ResourceIdentifier className="ms-2" value={session.subjectId} label={m.library_progress_subject()} />
+          )}
         </p>
         {session.versionSubjectId !== null ? (
           <p>
@@ -1255,7 +1286,16 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
               <span className="text-muted-foreground">{m.library_diary_film_edition()} · </span>
             ) : null}
             {session.versionSubject ? (
-              <LibraryTitle label={session.versionSubject.label} locale={locale} />
+              <>
+                <LibraryTitle label={session.versionSubject.label} locale={locale} />
+                {film && (
+                  <ResourceIdentifier
+                    className="ms-2"
+                    value={session.versionSubjectId}
+                    label={m.library_diary_film_edition()}
+                  />
+                )}
+              </>
             ) : film ? (
               m.library_diary_film_unavailable()
             ) : (

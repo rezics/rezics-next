@@ -11,6 +11,7 @@ import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-ch
 import type { ChangeDetail, DetailRead } from './subject-changes';
 import { referenceId as uuid } from '../../subject/pasted-reference';
 import { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
+import { valueLink } from './value-link';
 export { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
@@ -52,10 +53,8 @@ export function valueExplanationHref(
   locale: string,
   realm = address.realm,
 ): string {
-  const query = new URLSearchParams({ property: address.property, statement: address.statement });
-  if (address.context) query.set('context', address.context);
-  if (realm && uuid.test(realm)) query.set('realm', realm);
-  return `${subjectHref({ id: address.id, label: address.title }, locale).href}/value?${query}`;
+  const overview = subjectHref({ id: address.id, label: address.title }, locale).href;
+  return valueLink(overview, address, realm && uuid.test(realm) ? realm : undefined);
 }
 
 export function selectedStatement(subject: SubjectRead['subject'], address: ValueAddress): Statement | undefined {

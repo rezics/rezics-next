@@ -26,6 +26,28 @@ A changed or missing memo stops the whole file. Select its current version or re
 Retrying a failed read checks the selection again. Neither action writes to the originals.
 For notebooks, use the separate [native backup and restore](restore-panel.tsx) controls.
 
+## Keep a visitor's note
+
+**Keep a copy** in the [visitor editor](memo-visitor.tsx) prepares one unsaved note as
+plain text. Reveal hidden text before reviewing the full copy. If the download is blocked,
+copy the text and check that it arrived before confirming. Signing in leaves the draft behind.
+Use **Import & export** to review the saved TXT file separately.
+
+A trusted local host can call [`prepareVisitorMemoExport(select, signal)`](memo-visitor-export.ts)
+without React, a DOM or generated messages. It reads no open page, clipboard or account and
+writes no file. Supply a selector for one user-approved, immutable Text snapshot. It is called
+at most once per request with the abort signal and returns `null` to decline or
+`{ draft, revealSpoilers, current }`. Set `revealSpoilers` only with the writer's approval for
+that revision. Abort on edit or departure and check `current()` again before delivery.
+
+- `concealed` requires a new selection with explicit reveal approval. Like `cancelled` and
+  `invalid`, it returns no contents.
+- `ready` includes the reviewed text, exact UTF-8 bytes, filename and media type. The
+  [import reader](memo-import-text.ts) must recover the same text including whitespace
+  within 1 MiB of input, 10,000 lines and 2 MiB of serialized document data.
+- `copy-only` preserves the complete reviewed text when the file would exceed a limit or
+  change during import. Leave the choice of destination and confirmation to the writer.
+
 ## What the Web visit reads
 
 [Selection](memo-export-panel.tsx) reuses the workspace list, its explicit continuation and

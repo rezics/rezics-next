@@ -107,14 +107,30 @@ private document title is inserted into the writing. A change of reader retires 
 
 Open [Research](../routes/knowledge/research.tsx) at `/knowledge/research` or choose **Compare sources**
 in a published note. Add a link from the public reader or select a published contribution by Subject.
-A live address becomes an exact citation on its first successful public read. Add a cited source to follow
-the evidence one step. Two sources with the same title can have different revisions or passages.
+A live address becomes an exact citation on its first successful public read. Use **Add a cited source** for a direct addition.
+Two sources with the same title can have different revisions or passages.
 Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.
 Whole-document previews show the first three visible text blocks. The reader handles images and other
 material outside the text preview. Searching a long document narrows the passage choices locally.
 Only changing the selected passage changes what will be cited. **Add another passage** keeps the
 original assessment and adds a separately checked selection from the same revision. The second picker
 preserves document numbering and omits passages already on the workbench.
+
+**Trace references** follows [outgoing references](../../../../docs/research/product-visits/paperpath.md)
+even when the comparison is full. It considers each selected revision's entire public manifest.
+The same destination document, revision, source digest and optional block form one group.
+Groups shared by more distinct citing revisions appear first, then first encounter in comparison
+and manifest order. Two passages of one revision count once. Each mention keeps its role and
+source attachment. A label belongs to the citing author. Open the source title to see the passage
+in context. Missing targets stay separate and have no destination action. Live links, facts,
+Subjects and conversation messages stay with the ordinary reader.
+
+**Read reference** checks one target anonymously and pins its returned publication for this visit.
+Follow another reference from that reading or add just this selection to the comparison.
+Back checks the previous exact selection again and returns to the same list position when available.
+Retry an interruption there. A missing target requires returning to the citing reading before
+following a newly disclosed link. Returning to the comparison checks its admitted sources again.
+The trail lives only inside this Research visit and never enters a share, sign-in return or draft.
 
 **Check versions and review** checks the current public selection for each admitted document.
 A matching document, revision, publication, source digest and optional block verify the pin.
@@ -174,6 +190,81 @@ time plus the selected passage. Each input is limited to 4,096 characters and th
 to 6,400. Oversized sets must be split explicitly for a combined link. Building the list uses
 only the reviewed set of at most four citations. Before selection, sending two of three meant removing
 and later adding the third again. Changing the output now needs no further reads or assessment edits.
+
+Previously, following another step from four sources required removing one or leaving Research.
+The [reference index](research/reference-index.ts) scans at most four admitted documents
+(2 MiB each, 64 references each), groups at most 256 occurrences and sorts at most 256 groups.
+Search covers all groups before paging by six. After the first step only one inspected body supplies
+the next list. Each step or return to a paper costs one exact read. Four steps keep only addresses
+and list positions including the local filter. At the limit continue in the exact reader.
+Returning to the combined list or comparison costs up to four exact checks. An explicit addition
+also pays the normal add cost. No target prefetch or reverse lookup.
+
+### Prepare a private research draft from a trusted host
+
+Call [`researchDraft`](research/draft.ts) with the writer’s explicit selection. The
+[workbench](research/workspace.tsx) uses the same local function. It reads no session or editor
+buffer and performs no network operation. Supply a claim (up to 256 characters), a conclusion
+(up to 4,000) and one to four ordered assessments. A Bun host can import the function from the
+repository root without generating Web messages.
+
+```ts
+import { researchDraft } from './apps/web/src/knowledge/research/draft.ts';
+
+const prepared = researchDraft(
+  { claim, conclusion, sources: [{ request, document, finding: 'challenges', comment }] },
+  {
+    supports: 'Supports',
+    challenges: 'Challenges',
+    unclear: 'Inconclusive',
+    passage: 'Cited passage',
+    whole: 'Whole document',
+  },
+);
+```
+
+Bind each `request` to the reviewed `documentId`, `revisionId` and `citation` with `publicationId`,
+`sha256` and optional `blockId`. Supply the corresponding freshly admitted public `document` from
+[`knowledge_get`](../../../../packages/client/src/agent/knowledge.ts) or the public reader.
+The host verifies disclosure and the body digest. Use `document.sourceSha256` as the citation’s
+`sha256`. Reconfirm the assessment if the disclosure changed. Pass an empty comment or up to
+1,200 characters of reasoning. The host supplies the five display labels.
+
+A missing finding, failed read, mismatched pin, absent block, repeated passage or invalid input
+returns `null` for the entire selection. Resolve it and review again. Two blocks in one revision
+remain distinct. Success gives the first Subject, `requireUnshared: true` and an unsaved `draft`
+with title, native body and ordered references. Each reference points to its assessment’s first
+paragraph, including when earlier comments span several lines.
+
+Only after confirming the destination and obtaining `account:update`, use the existing
+[typed first save](private-knowledge.ts) on the authorized client. Keep the writer’s language,
+licence, notebook and observed structure revision. Use `null` for a root placement.
+The Markdown-only `knowledge_create` tool cannot carry these paragraph anchors or the audience guard.
+
+```ts
+if (prepared && confirmed) {
+  const { draft, subjectId, requireUnshared } = prepared;
+  const result = await client.knowledge.notebooks({ id: notebookId }).documents.post(
+    {
+      ...draft,
+      references: [...draft.references],
+      subjectIds: [subjectId],
+      language,
+      licence,
+      expectedStructureRevisionId,
+      parentPlacementId,
+      requireUnshared,
+    },
+    { headers: { 'idempotency-key': JSON.stringify(key) } },
+  );
+}
+```
+
+A [shared notebook or stale placement](../../../../services/kernel/src/content/knowledge-commands.ts)
+blocks insertion. Keep the draft and confirm a fresh location. Never drop the guard. An uncertain
+reply requires the identical command and key, including generated IDs. Read the acknowledged revision
+back with `knowledge_draft` under `account:read` and verify the body and reference anchors. Subsequent
+notebook grants can change readership. Publication requires a separate decision.
 
 ### Papers and editorial changes
 
