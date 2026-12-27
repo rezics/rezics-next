@@ -243,15 +243,6 @@ function trackListing(row: Edition, locale: string) {
   const position = row.assertion?.qualifiers.find(
     (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
   )?.value;
-  const number = admittedProperty(definitions, body.subject.type, 'schema:catalogNumber')
-    ? selectedStatements(body.subject.statements['schema:catalogNumber']).find(
-        (s) =>
-          s.property.id === 'schema:catalogNumber' &&
-          spoilerLevel(s) <= reader.spoilerLevel &&
-          s.value.type === 'value' &&
-          typeof s.value.content === 'string',
-      )?.value
-    : undefined;
   const track =
     position?.type === 'value' && typeof position.content === 'string'
       ? m.music_listing_track({ position: position.content }, o)
