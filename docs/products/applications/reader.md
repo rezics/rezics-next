@@ -26,8 +26,9 @@ to check the full outline if a search misses it.
 - **To resume later**, sign in and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
-- **To keep several passages**, sign in and open **Tools** at the paragraph, check the excerpt,
-  name it and choose **Save this passage**. If you close Tools while naming a bookmark and reopen
+- **To keep several passages**, sign in and open **Tools** → **Account bookmarks** at the paragraph.
+  Check the excerpt, name it and choose **Save this passage**.
+  If you close Tools while naming a bookmark and reopen
   it farther down the chapter, the original passage stays selected. Choose the other excerpt to
   switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
@@ -76,8 +77,8 @@ itself is still unconfirmed, use **Retry and verify save** to check the same dec
 Open **Chapters** for the full outline or **Read full chapter** for the text you’re
 reading. Reading ahead or saving an ordinary chapter position leaves your story where
 you last played. Choose **Interactive reading** by the chapter title to return. The back
-arrow above the story reopens the chapter you were browsing. **Read full chapter** always
-opens the chapter for your current visit.
+arrow above the story names the chapter you were browsing when it’s still available.
+Use it to go back there. **Read full chapter** opens the chapter for your current visit.
 
 Expand **Read alternate passages** to see other versions of a paragraph. To save a
 quotation from one, open **Tools** and **Device bookmarks**, enter a name and the words

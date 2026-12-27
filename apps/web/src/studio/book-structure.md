@@ -190,8 +190,11 @@ then the source chapter and language. Studio reads the latest saved manuscript o
 authorized Post. Review each [story block](../../../../packages/narrata/src/choice.ts) alongside
 its source. Each alternative shows when readers see it. A remembered choice uses the source label
 only if it belongs to this chapter placement. **Previous choice** stands in for an unresolved reference.
-Look for changed rules, reordered options and **Needs translation**. Write the missing lines or
-choose **Use source text**. Confirm any removal of translated lines.
+Look for changed rules, reordered options and **Needs translation**. Compare numbered destinations
+when one source appears in several places. The editor uses the current Book revision's loaded
+outline pages. If a destination only shows its action, look up the chapter in the destination
+picker. Write the missing lines or choose **Use source text**. Confirm any removal of
+translated lines.
 
 Apply the entire set of story blocks from any block in the review. The button shows the number of
 blocks when there are several. Studio copies their order, destinations, limits, memories, conditions

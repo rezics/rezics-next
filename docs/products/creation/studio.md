@@ -54,7 +54,9 @@ choose **Review outline change** and **Use this version in the outline**.
 
 Open or start a chapter draft for the new language. Choose **Translate**, then the source
 chapter and language. Studio brings over the decisions and rules and keeps the lines you
-already translated. Fill in each line marked **Needs translation**, review any removals,
+already translated. If two destinations have the same title, compare their chapter numbers.
+Moving a choice from chapter 4 to chapter 3 changes where readers go, even if both chapters
+use the same draft. Fill in each line marked **Needs translation**, review any removals,
 apply and save. In the original chapter’s outline menu, open **Chapter body languages**
 and attach the saved translation. Check both languages before
 [releasing the Gamebook](publishing.md#release-a-gamebook).
