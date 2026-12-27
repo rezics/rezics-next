@@ -37,6 +37,7 @@ probe AS (
     EXISTS (SELECT 1 FROM library.owner_identity_candidate WHERE partition_no = (input.route >> 4) AND owner_id = input.account_id) AS owner_identity_candidate,
     EXISTS (SELECT 1 FROM library.builtin_collection_reference WHERE route = input.route AND account_id = input.account_id) AS builtin_collection_reference,
     EXISTS (SELECT 1 FROM library.builtin_state_reference_source WHERE route = input.route AND account_id = input.account_id) AS builtin_state_reference_source,
+    EXISTS (SELECT 1 FROM library.collection_title_index WHERE route=input.route AND owner_account_id=input.account_id) AS collection_title_index,
     EXISTS (SELECT 1 FROM library.collection WHERE route = input.route AND curator_account_id = input.account_id) AS collection,
     EXISTS (SELECT 1 FROM library.collection_listing_history
       WHERE route = input.route AND curator_account_id = input.account_id) AS collection_listing_history,
@@ -107,6 +108,8 @@ CROSS JOIN LATERAL (VALUES
   (owner_identity_candidate, 'owner_identity_candidate'::text),
   (builtin_collection_reference, 'builtin_collection_reference'::text),
   (builtin_state_reference_source, 'builtin_state_reference_source'::text),
+  (collection_title_index, 'collection_title_index'::text),
+  (collection_title_index, 'collection_title_key'::text),
   (collection, 'collection'::text),
   (collection_listing_history, 'collection_listing_history'::text),
   (bangumi_upload, 'bangumi_upload'::text),

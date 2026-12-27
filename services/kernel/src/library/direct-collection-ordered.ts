@@ -1,20 +1,16 @@
 /** Request-local access to the committed curated population. The episode retains keys only.
  * Search fences changes to off-page disclosure and predicate/order inputs across requests. */
-import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { ApprovalIdentityDeniedError, verifiedBearerExpiry } from '../access/adapters/collection-reader.ts';
 import { collectionBatchProfile, collectionViewerPoint } from '../access/collection-reader-cut.ts';
 import { systemClock } from '../clock.ts';
 import { authoritativeTimeValue, commandTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, type OperationalTransaction } from '../command/operational.ts';
-import { jsonParameter } from '../database/json.ts';
-import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
 import { observePrivateSubjectDisclosure } from '../semantic/private-subject-disclosure.ts';
 import { accessRoot } from './access-port.ts';
-import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
 import { unbuiltCollectionSource } from './canonical-source-wake.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
@@ -27,14 +23,13 @@ import {
   type OrderedCollectionSource,
   type WorkAllowance,
 } from './contract/index.ts';
+import { cutCost, readCuratedHead } from './direct-collection-head.ts';
 import affected from './direct-collection-affected.sql';
-import cut from './direct-collection-cut.sql';
 import { collectionPoints, resumeCollection, settleCollection } from './direct-collection-groups.ts';
 import points from './direct-collection-points.sql';
 import { digest, unavailable } from './direct-collection-proof.ts';
 import range from './direct-collection-range.sql';
 import { type CollectionInput, visitCollection } from './direct-collection-read.ts';
-import { nativeSourceFence } from './native-source-fence.ts';
 
 type Owner = CollectionInput & { actor: LibraryAccountActor };
 function requireReader({ pool, actor, access, deadline }: Owner) {
@@ -47,60 +42,23 @@ function requireReader({ pool, actor, access, deadline }: Owner) {
   }
 }
 
-type Head = {
-  generation: string;
-  basis: unknown;
-  captureId: string;
-  committedRevision: string;
-};
-const cutCost = { nativePoints: 8, nativeRows: 32, emptySeeks: 1, statements: 1, bytes: 12288 };
-const lockCut = cut.sql.trimEnd().replace(/;$/, '') + ' FOR SHARE OF c,p,a,h,g,s,i';
-
 async function readHead(
   client: Pick<PoolClient, 'query'>,
   metadata: NativeCollectionMetadata,
   actor: CollectionInput['actor'],
   lock: boolean,
 ) {
-  const identity = nativeSourceIdentity(metadata);
-  const key = { source: { kind: 'library', identity }, scopeId: 'collection-source' } as const;
-  const address = identityScopeAddress(key);
-  const values = nativeQueryValues(cut, {
-    route: metadata.route,
-    collection_id: metadata.collectionId,
-    owner_id: metadata.curatorAccountId ?? unavailable(),
-    visibility: metadata.visibility,
-    source_generation: metadata.sourceGeneration,
-    revision: metadata.revision,
-    incarnation: metadata.incarnation,
-    epoch: metadata.stamp.epoch,
-    source_fence: nativeSourceFence(metadata),
-    source_key: address.source,
-    scope_id: address.scope,
-    identity: jsonParameter(identity),
-  });
-  const row = (await client.query<Head>(lock ? lockCut : cut.sql, values)).rows[0];
+  const row = await readCuratedHead(client, metadata, lock);
   if (!row) return null;
-  if (!row.captureId || !row.committedRevision || !row.generation) unavailable();
-  const basis = observedBasis(metadata, {
-    key,
-    captureId: row.captureId,
-    committedRevision: BigInt(row.committedRevision),
-  });
-  if (!isDeepStrictEqual(row.basis, basis)) return null;
   return {
-    values,
-    basis,
-    captureId: row.captureId,
-    committedRevision: row.committedRevision,
-    generation: row.generation,
+    ...row,
     digest: digest([
       metadata.collectionId,
       metadata.stamp.epoch,
       metadata.revision,
       metadata.visibility,
       row.generation,
-      basis.digest,
+      row.basis.digest,
       ...(actor.kind === 'account'
         ? [actor.accountId, actor.clientId, actor.requestedBy, actor.authnEpoch, [...new Set(actor.scopes)].sort()]
         : [null]),

@@ -4314,6 +4314,49 @@ CREATE TABLE library.collection_structure_pending_change (
 
 
 --
+-- Name: collection_title_index; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.collection_title_index (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    basis text NOT NULL,
+    build uuid NOT NULL,
+    state text NOT NULL,
+    format text,
+    lineage text,
+    stamp bigint,
+    revision bigint DEFAULT 0 NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    frontier text,
+    due_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collection_title_index_basis_check CHECK ((octet_length(basis) = 64)),
+    CONSTRAINT collection_title_index_check CHECK (((state = ANY (ARRAY['pending'::text, 'drain'::text])) OR ((format IS NOT NULL) AND (lineage IS NOT NULL) AND (stamp IS NOT NULL)))),
+    CONSTRAINT collection_title_index_format_check CHECK ((octet_length(format) = 64)),
+    CONSTRAINT collection_title_index_frontier_check CHECK ((octet_length(frontier) <= 2048)),
+    CONSTRAINT collection_title_index_lineage_check CHECK ((octet_length(lineage) = 64)),
+    CONSTRAINT collection_title_index_stamp_check CHECK ((stamp > 0)),
+    CONSTRAINT collection_title_index_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'scan'::text, 'repair'::text, 'ready'::text, 'drain'::text])))
+);
+
+
+--
+-- Name: collection_title_key; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.collection_title_key (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    build uuid NOT NULL,
+    terminal uuid NOT NULL,
+    name_key bytea NOT NULL,
+    CONSTRAINT collection_title_key_name_key_check CHECK (((octet_length(name_key) >= 1) AND (octet_length(name_key) <= 1537)))
+);
+
+
+--
 -- Name: consumption_statistics_installation; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8599,6 +8642,30 @@ ALTER TABLE ONLY library.collection_structure_pending_change
 
 
 --
+-- Name: collection_title_index collection_title_index_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_index
+    ADD CONSTRAINT collection_title_index_pkey PRIMARY KEY (route, collection_id);
+
+
+--
+-- Name: collection_title_index collection_title_index_route_collection_id_build_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_index
+    ADD CONSTRAINT collection_title_index_route_collection_id_build_key UNIQUE (route, collection_id, build);
+
+
+--
+-- Name: collection_title_key collection_title_key_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_key
+    ADD CONSTRAINT collection_title_key_pkey PRIMARY KEY (route, collection_id, build, terminal);
+
+
+--
 -- Name: consumption_statistics_installation consumption_statistics_installation_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10544,6 +10611,27 @@ CREATE INDEX collection_source_output_publication_account ON library.collection_
 --
 
 CREATE INDEX collection_structure_history_member_operation ON library.collection_structure_history USING btree (route, member_id, recorded_at DESC, transaction_id, collection_id, change_no);
+
+
+--
+-- Name: collection_title_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_title_due ON library.collection_title_index USING btree (due_at, route, collection_id);
+
+
+--
+-- Name: collection_title_order; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_title_order ON library.collection_title_key USING btree (route, collection_id, build, name_key, terminal);
+
+
+--
+-- Name: collection_title_owner; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_title_owner ON library.collection_title_index USING btree (route, owner_account_id, collection_id);
 
 
 --
@@ -13308,6 +13396,22 @@ ALTER TABLE ONLY library.collection_structure_history_head
 
 ALTER TABLE ONLY library.collection_structure_history
     ADD CONSTRAINT collection_structure_history_route_collection_id_fkey FOREIGN KEY (route, collection_id) REFERENCES library.collection_structure_history_head(route, collection_id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_title_index collection_title_index_route_collection_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_index
+    ADD CONSTRAINT collection_title_index_route_collection_id_fkey FOREIGN KEY (route, collection_id) REFERENCES library.collection(route, collection_id);
+
+
+--
+-- Name: collection_title_key collection_title_key_route_collection_id_build_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_title_key
+    ADD CONSTRAINT collection_title_key_route_collection_id_build_fkey FOREIGN KEY (route, collection_id, build) REFERENCES library.collection_title_index(route, collection_id, build);
 
 
 --

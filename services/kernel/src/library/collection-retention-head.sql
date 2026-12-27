@@ -7,6 +7,7 @@ WHERE victim.route = input.route AND victim.collection_id = input.collection_id
   AND curator_account_id = :account_id::uuid AND revision = :revision::integer
   AND source_generation = :source_generation::bigint
   AND visibility <> 'public' AND NOT listing_ever_public
+  AND NOT EXISTS (SELECT 1 FROM library.collection_title_index WHERE route=input.route AND collection_id=input.collection_id)
   AND NOT EXISTS (SELECT 1 FROM library.collection_member WHERE route = input.route AND collection_id = input.collection_id)
   AND NOT EXISTS (SELECT 1 FROM library.canonical_source_fact WHERE route = input.route AND collection_id = input.collection_id)
   AND NOT EXISTS (SELECT 1 FROM library.canonical_source_state WHERE route = input.route AND collection_id = input.collection_id)

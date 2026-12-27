@@ -284,12 +284,33 @@ test('private pin cleanup advances its retained preference revision once and pre
   expect(after).toEqual({ revision: String(Number(before.revision) + 1), ids: [other.id] });
 }, 120000);
 
-test('public custody stays explicitly retained until actual Source and destination disposition are bound', async () => {
+test('public custody retains the source after draining the last two title pages and their header', async () => {
   const row = await make('public');
+  await f.pool.query(
+    `WITH h AS (
+       INSERT INTO library.collection_title_index
+         (route,collection_id,owner_account_id,generation,basis,build,state,format,lineage,stamp)
+       VALUES ($1,$2,$3,gen_random_uuid(),repeat('a',64),gen_random_uuid(),'ready',repeat('b',64),repeat('c',64),1)
+       RETURNING route,collection_id,build
+     )
+     INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key)
+     SELECT h.*, gen_random_uuid(), decode('7a','hex') FROM h CROSS JOIN generate_series(1,65)`,
+    [routeOf(row.id), row.id, owner.actor.accountId],
+  );
   await remove(row.id, row.revision);
   const key = await locator(row.id),
     before = await snapshot(row.id);
   now += 720 * 3600 * 1000;
+  for (const removed of [64, 1, 1])
+    expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({ status: 'progress', removed });
+  expect(
+    (
+      await f.pool.query('SELECT 1 FROM library.collection_title_index WHERE route=$1 AND collection_id=$2', [
+        key.route,
+        row.id,
+      ])
+    ).rows,
+  ).toHaveLength(0);
   expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({
     status: 'retained',
     removed: 0,

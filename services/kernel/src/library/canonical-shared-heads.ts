@@ -20,6 +20,8 @@ import { CollectionSourceLedger } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { readNativeCollectionWorkingMetadata } from './collection-source-native.ts';
 import cut from './direct-collection-cut.sql';
+import { readCuratedHead, cutCost } from './direct-collection-head.ts';
+import seed from './collection-title-seed.sql';
 import { accountSourceIdentity, nativeSourceFence } from './native-source-fence.ts';
 
 const width = 20;
@@ -44,6 +46,8 @@ export function sharedSweep(root: string, at: Date, lane: 'recent' | 'recovery')
 // Only a skip optimization. Use the same point proof as the read path to
 // avoid one owner transaction for every already-current shared Collection.
 const current = `SELECT x.id, x.fence, r."captureId", r."committedRevision",
+       EXISTS (SELECT 1 FROM library.collection_title_index t
+         WHERE (t.route,t.collection_id)=(x.route,x.id)) AS scheduled,
        r.basis->>'sourceFence' AS published, r.basis->'identity'->>'digest' AS observation
 FROM jsonb_to_recordset($1::jsonb) AS x(id uuid, route integer, owner uuid, visibility text,
   generation text, revision integer, incarnation text, epoch integer, fence text, source text, identity jsonb)
@@ -70,6 +74,7 @@ type Current = {
   committedRevision: string;
   published: string;
   observation: string;
+  scheduled: boolean;
 };
 
 export async function discoverSharedHeads(context: WorkContext, { after, cutoff }: SharedSweep) {
@@ -80,7 +85,7 @@ export async function discoverSharedHeads(context: WorkContext, { after, cutoff 
     ...selectedCost(16 * width + 8, 2 * width + 1, 1, statementBytes(headers) + 512 * (width + 1)),
     candidateKeys: width,
   };
-  const points = selectedCost(40 * width, 8 * width, 1, statementBytes(current) + 6144 * width);
+  const points = selectedCost(44 * width, 9 * width, 1, statementBytes(current) + 6144 * width);
   const ledger = new CollectionSourceLedger(
     { reservationId: randomUUID(), remaining: sumBounds(scan, points) },
     deadline,
@@ -135,6 +140,7 @@ export async function discoverSharedHeads(context: WorkContext, { after, cutoff 
       );
       for (const row of matches) {
         if (
+          row.scheduled &&
           row.published === row.fence &&
           row.observation === canonicalObservationDigest(row.captureId, row.committedRevision)
         )
@@ -154,11 +160,15 @@ export async function discoverSharedHeads(context: WorkContext, { after, cutoff 
 
 /** One bounded native attempt. Rediscover the current owner before the
  * operational fence and repeat the exact shared header under that fence. */
-export async function wakeSharedHead(context: WorkContext, collectionId: string) {
+export async function wakeSharedHead(context: WorkContext, collectionId: string, deadline = workStepDeadline()) {
   const route = routeOf(collectionId);
   if (route === null) throw new TypeError('Invalid shared Collection locator');
-  const deadline = workStepDeadline();
-  const command = canonicalWakeCost();
+  if (Date.now() >= deadline) return;
+  const command = sumBounds(
+    canonicalWakeCost(),
+    selectedCost(cutCost.nativeRows, cutCost.nativePoints, 1, cutCost.bytes),
+    selectedCost(16, 7, 1, statementBytes(seed) + 512),
+  );
   const ledger = new CollectionSourceLedger(
     {
       reservationId: randomUUID(),
@@ -195,10 +205,25 @@ export async function wakeSharedHead(context: WorkContext, collectionId: string)
           clock: context.clock,
           attemptLimit: 1,
         },
-        (tx) =>
-          enqueueCanonicalWake(tx, metadata, 0, () => {
+        async (tx) => {
+          // A complete head that predates the title order still needs a first appointment.
+          // The scheduled locator grants no membership or reader authority.
+          const head = await readCuratedHead(tx, metadata, true);
+          if (head) {
+            await nativeSourceQuery(tx, seed, {
+              route,
+              collection_id: collectionId,
+              owner,
+              generation: head.generation,
+              basis: head.basis.digest,
+              build: randomUUID(),
+            });
+            return;
+          }
+          await enqueueCanonicalWake(tx, metadata, 0, () => {
             if (Date.now() >= deadline) throw new ProblemError('dependency_unavailable');
-          }),
+          });
+        },
       ),
     );
   } catch (error) {
