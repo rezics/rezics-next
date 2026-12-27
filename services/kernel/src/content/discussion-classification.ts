@@ -197,15 +197,33 @@ export function matchesClassification(
   return filter.every((key) => values.has(key));
 }
 
-export function classificationSeeds(fields: ClassificationField[], first: string, descendants: boolean) {
-  return fields.flatMap((field) =>
-    field.options
-      .filter(
-        (value) =>
-          value.id === first || (descendants && ancestors(field, value).some((ancestor) => ancestor.id === first)),
-      )
-      .map((value) => value.id),
-  );
+/** An intersection requires each group. ANY and descendant branches within a group are a union. */
+export function classificationGroups(
+  fields: ClassificationField[],
+  filters: readonly string[],
+  available: ReadonlySet<string>,
+  { descendants, any }: { descendants: boolean; any: boolean },
+) {
+  if (!filters.length) return [];
+  const requested = new Set(filters);
+  const implied = new Set<string>();
+  const groups = new Map<string, string[]>();
+  for (const field of fields) {
+    for (const option of field.options) {
+      if (!available.has(option.id)) continue;
+      const path = descendants ? ancestors(field, option) : [option];
+      const [nearest, ...parents] = path.filter((item) => requested.has(item.id));
+      if (!nearest) continue;
+      // A required descendant already satisfies any requested ancestors. The
+      // remaining subtrees are disjoint, so every choice needs at most one seek.
+      if (!any) for (const parent of parents) implied.add(parent.id);
+      const group = any ? filters[0]! : nearest.id;
+      const choices = groups.get(group) ?? [];
+      choices.push(option.id);
+      groups.set(group, choices);
+    }
+  }
+  return [...groups].flatMap(([key, choices]) => (implied.has(key) ? [] : [choices]));
 }
 
 export function checkClassificationChange(

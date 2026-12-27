@@ -14,7 +14,7 @@ import {
 } from './classification-evidence.ts';
 import {
   ancestors,
-  classificationSeeds,
+  classificationGroups,
   currentChoices,
   matchesClassification,
   subjectTargets,
@@ -29,6 +29,8 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
+import { createRealmSubjectCandidates } from './realm-subject-candidates.ts';
+import { observeRealmSubjectPopulation } from './realm-subject-lifecycle.ts';
 import page from './classification-page.sql';
 import source from './classification-source.sql';
 import readiness from './classification-ready.sql';
@@ -62,15 +64,11 @@ function selection(fields: ClassificationField[], query: DiscussionQuery, eligib
     invalid();
   if (query.subjectId && !eligible.has(query.subjectId)) throw new ContentNotFoundError();
   if (emptyField?.options.some((option) => !available.has(option.id))) throw new ContentNotFoundError();
-  const sets = filters.map((key) => classificationSeeds(fields, key, descendants).filter((id) => available.has(id)));
-  const seeds =
-    query.match === 'any'
-      ? [...new Set(sets.flat())]
-      : (sets.sort((left, right) => left.length - right.length)[0] ?? []);
+  const groups = classificationGroups(fields, filters, available, { descendants, any: query.match === 'any' });
   return {
     filters,
     descendants,
-    seeds,
+    groups,
     available,
     matches(choices: string[], opening: NativePostMetadata) {
       if (query.subjectId && !opening.subjectIds.includes(query.subjectId)) return false;
@@ -123,6 +121,19 @@ export async function currentOpening(
   return { opening, assignment };
 }
 
+/** The Subject index is an optional ordered source. An incomplete population cannot exclude a Thread. */
+async function linkedPopulation(deps: ClassificationDependencies, realmId: string, epoch: number, deadline: number) {
+  try {
+    const coverage = await createRealmSubjectCandidates(deps.pool).observe(realmId, deadline);
+    if (!coverage || coverage.ownerEpoch !== epoch || coverage.unresolved !== '0') return null;
+    const population = await observeRealmSubjectPopulation(deps.pool, realmId, coverage, deadline);
+    return population.complete ? population.revision : null;
+  } catch (error) {
+    if (error instanceof ProblemError && error.code === 'dependency_unavailable') return null;
+    throw error;
+  }
+}
+
 export async function readDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
@@ -168,6 +179,10 @@ export async function readDiscussionClassifications(
   const ids = [...new Set([...subjectTargets(fields), ...(query.subjectId ? [query.subjectId] : [])])];
   const labels = await classificationLabels(deps, context, ids);
   const filter = selection(fields, query, labels.eligible);
+  const linkedRevision =
+    query.subjectId && fields.length && initial.value.ready
+      ? await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)
+      : null;
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
     route: 'realm.discussion_classifications',
@@ -181,6 +196,7 @@ export async function readDiscussionClassifications(
       match: query.match ?? 'all',
       emptyFieldId: query.emptyFieldId ?? null,
       subjectId: query.subjectId ?? null,
+      linkedRevision,
       ascending,
     },
   };
@@ -203,11 +219,19 @@ export async function readDiscussionClassifications(
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
   else if (!fieldsOnly && fields.length) {
+    // During board repair keep the prior partial-read path. In particular, an
+    // unpopulated second group cannot displace a source with verifiable rows.
+    const groups = initial.value.ready
+      ? filter.groups
+      : filter.groups.toSorted((a, b) => a.length - b.length).slice(0, 1);
     const candidates = await snapshot(deps, realmId, context, (client) =>
       page.run(client, {
         route: realm.route,
         board_id: boardId,
-        choices: filter.seeds,
+        realm_id: realmId,
+        subject_id: linkedRevision ? query.subjectId! : null,
+        choices: groups.flat(),
+        groups: groups.flatMap((group, index) => group.map(() => index + 1)),
         ascending,
         ...after,
         limit: PAGE_SIZE + 1,
@@ -218,10 +242,11 @@ export async function readDiscussionClassifications(
   }
   const discussions: DiscussionResponse['discussions'] = [];
   let thread: DiscussionResponse['thread'] = null;
-  for (const { thread_id: id } of rows.slice(0, PAGE_SIZE)) {
+  for (const { thread_id: id, cursor_time } of rows.slice(0, PAGE_SIZE)) {
     const observed = await currentOpening(deps, context, realmId, boardId, id);
     if (!observed) continue;
     const { opening, assignment } = observed;
+    if (cursor_time && cursor_time !== assignment.created_at) throw new ProblemError('dependency_unavailable');
     const current = currentChoices(
       fields,
       assignment.classification_choices.filter((id): id is string => id !== null),
@@ -256,6 +281,8 @@ export async function readDiscussionClassifications(
   }
   if (query.threadId && !thread) throw new ContentNotFoundError();
   await labels.verify();
+  if (linkedRevision && (await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)) !== linkedRevision)
+    throw new ProblemError('dependency_unavailable');
   const last = rows[PAGE_SIZE - 1];
   // Advance the raw frontier even when all twelve candidates are obsolete or no longer match.
   const nextCursor =

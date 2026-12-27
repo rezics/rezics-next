@@ -4510,6 +4510,7 @@ CREATE TABLE content.realm_discovery_operation (
 
 CREATE TABLE content.realm_subject_candidate (
     route integer NOT NULL,
+    thread_created_at timestamp with time zone NOT NULL CHECK (isfinite(thread_created_at)),
     realm_id uuid NOT NULL,
     original_id uuid NOT NULL,
     thread_id uuid NOT NULL,
@@ -5522,6 +5523,8 @@ CREATE INDEX reaction_likes ON content.reaction (route, actor_account_id, update
 CREATE INDEX reaction_likes_audience ON content.reaction (route, actor_account_id, audience, updated_at, target_id) WHERE (kind = ANY (ARRAY['like'::text, 'love'::text]));
 
 CREATE INDEX realm_discovery_operation_recovery ON content.realm_discovery_operation (route, intent, generation) WHERE ((NOT projected) AND (phase = ANY (ARRAY['applied'::text, 'aborted'::text])));
+
+CREATE INDEX realm_subject_discussion_created ON content.realm_subject_candidate (route, realm_id, board_id, original_id, thread_created_at, thread_id) WHERE (active AND kind = 'discussion');
 
 CREATE INDEX realm_subject_candidate_original ON content.realm_subject_candidate (original_id, route, realm_id, thread_id);
 

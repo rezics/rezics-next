@@ -111,6 +111,12 @@ test.serial(
     const store = createRealmSubjectCandidates(world.db.pool);
     const actual = await store.thread(world.realm.realmId, discussion.threadId, null, deadline());
     expect(actual).toHaveLength(2);
+    const creation = await world.db.admin.query<{ at: string }>(
+      `SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+       FROM content.thread WHERE route=$1 AND thread_id=$2`,
+      [routeOf(discussion.threadId), discussion.threadId],
+    );
+    expect(actual.every((candidate) => candidate.createdAt === creation.rows[0]!.at)).toBe(true);
     expect(actual.every((c) => c.opening === rows.find((r) => r.thread_id === c.thread)!.opening_id)).toBe(true);
     // A completed structural cut cannot fabricate the separately owned capabilities.
     const reader = {
@@ -141,6 +147,7 @@ test.serial(
       thread,
       original,
       terminal: original,
+      createdAt: '2026-12-27T14:30:45.731829Z',
       identityEpoch: '9007199254740993',
       opening: newId(0x1234),
       revision: newId(0x1234),

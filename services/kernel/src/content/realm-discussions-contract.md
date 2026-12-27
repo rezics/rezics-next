@@ -53,6 +53,41 @@ available and offer another read. Never present that state as a complete negativ
   covers sparse traversal and withdrawal. First and late plan costs with independent growth in
   other Realms, values and stale openings remain unmeasured.
 
+## Cost of intersecting managed choices and opening links
+
+With one report about NLLB and 1,200 newer reports in Bugs, reading twelve Bugs at a time
+can put the first match on request 101. The [managed reader](classification-reader.ts) can
+start at the single original Subject link instead. With current coverage, this example reads
+thirteen Bugs keys and one NLLB key, then checks one opening on the first request.
+
+- **Order.** The live Subject writer and census copy the Thread creation instant, including
+  microseconds, into the existing Realm Subject candidate. A partial index orders discussions
+  by Realm, board, original Subject, creation time and Thread ID. Publishing a draft, revising
+  its opening or receiving a reply leaves the creation key unchanged.
+- **Coverage.** A Subject can supply the ordered keys only with current board coverage, a
+  matching owner epoch and a complete [population observation](realm-subject-lifecycle.ts).
+  Bind that observation to the cursor and check again before returning. Each observation
+  takes at most four bounded reads for the generation, Realm, scope and maintenance state.
+  With an unfinished census or identity repair, start from the choices or board and check
+  the exact reference on each opening. During board repair the list can be incomplete.
+- **Selection.** [Group the choices](discussion-classification.ts) into required sets.
+  A required child already implies an included parent. An any-of selection forms a single
+  union. Each [seek](classification-page.sql) reads up to thirteen keys in either direction.
+  At most 64 distinct choices and one linked Subject supply 845 raw keys in one statement.
+  Merge and deduplicate within each group before reserving lookahead. Prefer the shortest
+  exhausted group, otherwise the one whose thirteenth key reaches farthest in this order.
+  Every match must occur in the chosen group. Verify all conditions on the live source.
+- **Progress.** Return at most thirteen keys from SQL and check at most twelve openings.
+  Resume strictly past key twelve. Key thirteen is still eligible on the next page, even
+  when the selected group changes. If the chosen source itself has 1,200 rejected keys
+  before one live match, the first match can still require 101 requests. An empty page
+  with a continuation cannot establish absence.
+- **Evidence.** The [native query fixture](../../test/content/classification-page.test.ts)
+  covers the rare link, overlapping descendants, a tied boundary and both orders. The
+  [HTTP fixture](../../test/content/discussion-classification-http.test.ts) exercises direct
+  references without a completed census. These bounds describe source work. Production
+  latency and throughput remain unmeasured.
+
 ## Realm Subject exact-candidate disclosure
 
 [`realm-subject-disclosure.ts`](realm-subject-disclosure.ts) exports `prepareRealmSubjectDisclosure(dependencies, input, context)`.

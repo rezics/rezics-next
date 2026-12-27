@@ -133,6 +133,7 @@ export function createRealmSubjectCensus(pool: Pool) {
           {
             realm: pending.realm,
             thread: pending.thread,
+            createdAt: pending.createdAt,
             opening: pending.opening,
             revision: pending.revision,
             board: pending.board,
@@ -152,6 +153,7 @@ export function createRealmSubjectCensus(pool: Pool) {
       }
       const next = await point<{
         thread: string;
+        createdAt: string;
         opening: string | null;
         revision: string | null;
         board: string;
@@ -162,9 +164,10 @@ export function createRealmSubjectCensus(pool: Pool) {
         route,
         deadline,
         `WITH next AS MATERIALIZED (
-          SELECT thread_id,first_post_id,board_id,kind,visibility,availability FROM content.thread
+          SELECT thread_id,created_at,first_post_id,board_id,kind,visibility,availability FROM content.thread
           WHERE route=$1 AND thread_id>$2::uuid AND thread_id<=$3::uuid ORDER BY thread_id LIMIT 1
         ) SELECT n.thread_id AS thread,n.first_post_id AS opening,p.head_revision_id AS revision,
+          to_char(n.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
           n.board_id AS board,n.kind,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects,
           n.kind='discussion' AND n.visibility='published' AND n.availability='available'
             AND p.visibility='published' AND p.availability='available' AND p.deleted_at IS NULL
@@ -199,6 +202,7 @@ export function createRealmSubjectCensus(pool: Pool) {
           deadline,
           {
             thread: next.thread,
+            createdAt: next.createdAt,
             opening: next.opening,
             revision: next.revision,
             board: next.board,
