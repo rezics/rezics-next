@@ -5,7 +5,7 @@ import { sourceLine, type ImportRow } from './memo-import-preview';
 export type Candidate = {
   memo: MemoSummary;
   difference?: { file: string; saved: string };
-  check?: 'same' | 'different' | 'unavailable' | 'changed';
+  check?: 'same' | 'appended' | 'different' | 'unavailable' | 'changed';
 };
 export type Comparison = {
   checked: number;
@@ -47,7 +47,7 @@ export function compareExcerpts(
     for (const row of index.get(memo.excerpt) ?? []) {
       const previous = matches.get(row.number);
       if (previous) {
-        if (!row.created || previous.check === 'same') continue;
+        if (!row.created || previous.check === 'same' || previous.check === 'appended') continue;
         const instant = Date.parse(row.created);
         if (Date.parse(memoCapturedAt(previous.memo)) === instant || Date.parse(memoCapturedAt(memo)) !== instant)
           continue;
@@ -75,7 +75,8 @@ export function compareText(row: ImportRow, memo: MemoSummary, result: MemoResul
   const text = documentText(original);
   const file = text.trim();
   const saved = documentText(body).trim();
-  if (saved === file || saved === (text + '\n' + sourceLine(row)).trim()) return { memo, check: 'same' };
+  if (saved === file) return { memo, check: 'same' };
+  if (saved === (text + '\n' + sourceLine(row)).trim()) return { memo, check: 'appended' };
   // Never locate or quote a difference inside concealed content.
   if (documentTextWithoutSpoilers(original).trim() !== file || documentTextWithoutSpoilers(body).trim() !== saved)
     return { memo, check: 'different' };

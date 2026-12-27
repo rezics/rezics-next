@@ -12062,6 +12062,7 @@
   "nav_orders": "Bestellungen",
   "nav_search": "Suche",
   "notes_import_all": "Alle ({count})",
+  "notes_import_appended": "Gleicher Text mit zusätzlicher Quellenzeile",
   "notes_import_archived": "In Memos archiviert",
   "notes_import_attachment": "Anhänge bleiben in der Quelle",
   "notes_import_bad_date": "Ungültige und zukünftige Daten ausgelassen",

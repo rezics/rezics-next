@@ -102,19 +102,22 @@ function ReviewedRow({
   const match = row.duplicate ?? row.repeatedBy;
   const candidate = state.comparison?.matches.get(row.number);
   const check = candidate?.check;
+  const verdict =
+    check &&
+    {
+      same: m.notes_import_same(),
+      appended: m.notes_import_appended(),
+      different: m.notes_import_different(),
+      changed: m.notes_import_changed(),
+      unavailable: m.notes_import_compare_failed(),
+    }[check];
   useLayoutEffect(() => {
     if (check) comparison.current?.scrollIntoView({ block: 'nearest' });
   }, [check]);
   const warnings = [
     row.issue && issueText(row.issue),
     match && m.notes_import_duplicate({ number: match }),
-    candidate &&
-      !open &&
-      (check === 'same'
-        ? m.notes_import_same()
-        : check === 'different'
-          ? m.notes_import_different()
-          : m.notes_import_possible()),
+    candidate && !open && (verdict || m.notes_import_possible()),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
     row.attachment && m.notes_import_attachment(),
@@ -257,15 +260,7 @@ function ReviewedRow({
                 </Button>
               )}
               <p role="status" className="w-full text-sm font-medium empty:hidden">
-                {check === 'unavailable'
-                  ? m.notes_import_compare_failed()
-                  : check === 'changed'
-                    ? m.notes_import_changed()
-                    : check === 'same'
-                      ? m.notes_import_same()
-                      : check === 'different'
-                        ? m.notes_import_different()
-                        : null}
+                {verdict}
               </p>
               {candidate.difference && (
                 <dl className="mt-2 grid w-full min-w-0 gap-2 text-sm sm:grid-cols-2">

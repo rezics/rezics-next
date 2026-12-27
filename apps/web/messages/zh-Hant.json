@@ -12062,6 +12062,7 @@
   "nav_orders": "訂單",
   "nav_search": "搜尋",
   "notes_import_all": "全部（{count}）",
+  "notes_import_appended": "內文相同，另附一行來源資訊",
   "notes_import_archived": "已在 Memos 中封存",
   "notes_import_attachment": "附件保留在原始檔案中",
   "notes_import_bad_date": "已略過無效或未來的日期",

@@ -12062,6 +12062,7 @@
   "nav_orders": "注文",
   "nav_search": "検索",
   "notes_import_all": "すべて（{count} 件）",
+  "notes_import_appended": "同じ本文に出典の行が追加されています",
   "notes_import_archived": "Memos でアーカイブ済み",
   "notes_import_attachment": "添付ファイルは元の場所に残ります",
   "notes_import_bad_date": "無効な日付や未来の日付は除外されます",

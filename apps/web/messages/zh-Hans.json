@@ -12062,6 +12062,7 @@
   "nav_orders": "订单",
   "nav_search": "搜索",
   "notes_import_all": "全部（{count}）",
+  "notes_import_appended": "正文相同，另附一行来源信息",
   "notes_import_archived": "已在 Memos 中归档",
   "notes_import_attachment": "附件留在原文件中",
   "notes_import_bad_date": "已跳过无效或未来的日期",
