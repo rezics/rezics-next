@@ -19,7 +19,7 @@ no operational effect.
 
 | Product and native start | First useful result | How someone returns or takes the work away |
 | --- | --- | --- |
-| [Notes](products/personal/knowledge.md) `/knowledge` | Write a line without a title or account. Download a text copy or sign in to save a private memo | Retrieve it by text, date, pin or tag. Review an older version, export selected notes or develop one passage in a notebook |
+| [Notes](products/personal/knowledge.md) `/knowledge` | Write a line without a title or account. Keep a file before signing in and import it as a private memo | Retrieve it by text, date, pin or tag. Review an older version, export selected notes or develop one passage in a notebook |
 | [Studio](products/creation/studio.md) `/studio` | Write the first chapter without creating a public record | Resume that manuscript, review a disputed save and take a copy in outline order |
 | [Dialogue](products/personal/conversations.md) `/studio/conversations` | Review an export on the device, remove personal details and keep the selected messages | Find the draft again. Preview the selected publication, cite a precise reply and withdraw the publication without exposing the draft |
 | [Research](knowledge/references.md) `/knowledge/research` | Assess how published documents or passages support a claim | Send only the public sources, or review a private interpretation and its notebook location before saving |
@@ -129,16 +129,16 @@ release readiness.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Topic notes](research/reading-and-writing/references.md) | Find a notebook page by the beginning of its title, then move the second of two identically named sections and review incoming links | A section stays in its document. A page link leaves its target in the original notebook |
-| [Quick capture](products/personal/knowledge.md) | Save an untitled memo or bring selected observations from an older notebook. Check apparent repeats against the full text and return to an interrupted save | Keep the archive. Closing the import loses its working selection and progress |
-| [Journal](../apps/web/src/knowledge/writing.md) | Jump to a day with entries. Choose memos from the seven days ending there and edit a private weekly note | Only saving the new entry gives it a date. Editing the original preserves its day |
-| [Web clipping](products/applications/connect.md) | Save a passage and its address in Connect. Review the location and your own note before taking an excerpt into Notes | A citation alone holds no reading copy. A handoff creates no notebook entry until the writer saves it |
-| [Highlight review](../apps/web/src/library/continue/study.md) | Compare two account bookmarks from different editions and open either passage in its own chapter | A missing or changed source needs review before credit |
-| [Read later](../apps/browser-extension/README.md#read-later) | Resume a saved article, mark a repeated sentence and choose whether your comment goes into a new notebook note | The reading copy stays in the browser profile. Further marks cannot update the note |
-| [Research](../apps/web/src/knowledge/public-reading.md) | Write separate interpretations of two passages and choose which public sources to share | A matching block ID can contain different words. A private interpretation stays out of a shared link |
-| [Conversation archive](conversations.md) | Choose a prompt and its intended reply, redact selected text and inspect the excerpt before sharing | A text replacement cannot detect all private information. Sibling replies and the original archive stay separate |
-| [Study cards](../apps/web/src/library/continue/study.md) | Rehearse missed cards, return from a source and resume the round without grading | A change in another tab ends practice. Reload the deck before trusting its schedule |
-| [Team knowledge](knowledge/access.md) | Find the right manual among namesakes, confirm the next editor can open it and check direct and Realm access before a contributor leaves | A notebook editor cannot replace an absent owner. The collaboration pilot still applies |
+| [Topic notes](products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook) | Import linked Markdown notes into an unshared notebook. After edits, [recover one paragraph](../apps/web/src/knowledge/history-recovery.md#recover-one-paragraph) from an earlier save | The 32-page limit includes folder and link pages. Ambiguous links stay as text. Recovery skips locally edited paragraphs |
+| [Quick capture](products/personal/knowledge.md) | Keep a formatted visitor note as JSON, import it after sign-in and use **Show match** to find a phrase beyond the opening line | Signing in clears the draft. The file is readable by anyone who has it. Search covers current private memos in batches |
+| [Journal](../apps/web/src/knowledge/writing.md#journal-in-notes) | Skip empty months, open a day and choose up to ten memos from the week ending there for a new reflection | Counts use local capture dates. Two days marked **20+** can have very different totals |
+| [Web clipping](products/applications/connect.md#move-saved-clips) | Back up Connect clips and ordered sets. Restore them in another browser and find the second highlight in a saved copy | The backup includes private notes and full addresses. It cannot sync later edits or deletions |
+| [Highlight review](../apps/web/src/library/continue/parallel-reading.md#keep-an-observation) | Compare two account bookmarks and save an observation about the translation. Search your own words to reopen the pair | The note stays in this browser with the original A and B order. Library checks each passage again |
+| [Read later](../apps/browser-extension/README.md#read-later) | Resume an article offline or take one passage and its position to another device. Choose annotations separately in [Notes](products/applications/connect.md#start-a-notebook-note) | The passage file includes the full address. Annotations and surrounding text stay behind |
+| [Research](../apps/web/src/knowledge/public-reading.md#research-a-claim) | Inspect a cited revision beside the current publication, assess each passage and choose the public sources to share | The same passage ID can hold different words. A shared link leaves out private assessments |
+| [Conversation archive](conversations.md#find-an-exchange-across-branches) | Search an export for a phrase across branches. Open a matching reply, select its path and review the redacted excerpt | Search covers readable text. The selected path may still expose private details in earlier prompts |
+| [Study cards](../apps/web/src/library/continue/study.md#transfer-cards) | Transfer your deck to another browser, choose which version of each card to keep and practice missed questions | Use the same account. The schedule travels with each question. Answers still require source access |
+| [Team knowledge](knowledge/access.md#before-the-notebook-owner-leaves) | Before leaving, give one approved manual to a direct editor. Ask them to save and reopen an update in their own notebook | Both accounts need access in this test-only pilot. Child pages, history and grants stay with the original |
 
 ### Find, read and discuss a work
 
@@ -146,12 +146,12 @@ release readiness.
 | --- | --- | --- |
 | [Books](book-discovery.md) | Choose a printing from a mixed Zone list and follow the edition to its published chapters. Return to the same occurrence | Each record still opens on its Subject. The theme grants no source access |
 | [Edition comparison](products/knowledge/analytics.md) | Compare editions, inspect chapter order and choose the right passage to try in another text | Neither a title match nor the same chapter number proves that passages correspond |
-| [Citations](products/knowledge/cite.md) | Distinguish two editions and cite a page in each. Compare the old and revised lists before changing the numbers in a manuscript | Cite can reconstruct the markers in two saved projects. It cannot locate the places where you pasted them |
-| [Personal shelves](library/loans.md) | Plan which copy to get back by Wednesday. Record the return and open its receipt beside another copy | A personal shelf has no lending desk or reservation queue |
+| [Citations](products/knowledge/cite.md#bring-books-back-from-zotero) | Open a Zotero CSL-JSON file. Check a book’s ISBN, choose a printing and add the page quoted. Compare saved projects after reordering | A citation key cannot identify the printing. Cite cannot locate pasted markers in the manuscript |
+| [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | Choose up to eight editions per batch from a [Goodreads CSV](library/import-goodreads.md). Export up to 100 loan dates to your calendar | Import adds private statuses only. Reading history and copies stay behind. Update calendar events yourself |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | Check the latest release or try a chapter in another publication of the same work, then return to the saved passage | A follow can include several editions. Readers choose the counterpart themselves |
 | [Reading guides](products/personal/collections.md) | Follow a guide with the same book twice. Choose up to ten readings and write a different question for each in a new private Collection | The original guide and your copy can diverge. Changes need another review |
 | [Ranking](products/community/boards.md) | Choose a shuffled pool, answer independently and compare two sets of placements, including ties | The files travel between readers. An exchange cannot enforce blind voting |
-| [Reading clubs](library/collections.md) | Find the next dated reading, check the assigned chapter and open the exact discussion or post | Hiding a prompt avoids spoilers. It grants no access to a private discussion |
+| [Reading clubs](library/collections.md#a-calendar-for-selected-readings) | Export up to twelve readings from a public guide. Save the plan in this browser to spot moved or missing dates | The calendar file omits prompts and discussions. Readers must correct old events themselves |
 | [Questions](research/communities/accepted-answers.md) | Find the discussion in its publication place, identify the proposed answer and follow its evidence | The place determines who may accept an answer. Selection alone cannot change a fact |
 | [Corrections](products/knowledge/wiki.md) | Open the precise claim and review the source for a proposed change to that edition | A reviewer still decides whether the evidence supports the change |
 
@@ -159,37 +159,41 @@ release readiness.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Long-form writing](../apps/web/src/studio/manuscript-contract.md) | Find a passage in a saved chapter, choose what goes to the reader and inspect a paper proof. Add a blank page before a chapter if needed | Check facing pages in print preview. The printer and browser determine the final layout |
-| [Branching stories](../apps/web/src/narrata/README.md) | Find a broken destination, repair it in the draft and try the route again | A sample playthrough cannot prove that every conditional route reaches an ending |
-| [Worlds](../apps/web/src/atlas/reader.md) | Check whether a reader can discover a transfer on a given day without the station plan | An author’s rehearsal cannot grant access to hidden maps or events |
+| [Long-form writing](../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter) | Send a numbered text copy of one saved chapter for review. Apply selected corrections to the draft | A new save ends the comparison. Locally edited paragraphs and the manuscript outline stay intact |
+| [Branching stories](../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection) | Save a private playtest report. Reopen it after an edit, replay to the first difference and try the repair | Reports cover up to 128 moves. Matching choices and endings can hide a change to the prose |
+| [Worlds](../apps/web/src/atlas/studio.md#follow-one-subject) | Follow one Subject across draft sheets, compare places on the same date and return to the scene to correct it | An event can mention an absent person. A display window cannot supply a missing date |
 | [Public notebooks](knowledge/public-notebooks.md) | Share two to four publications in order. When a correction appears, review the replacement and issue a new link | The original link keeps its selection. A curator cannot republish withdrawn text or change an address already in print |
-| [Guide sites](zones/configuration.md#check-a-whole-guide) | Check guest access, search the guide for a passage and open the correct heading on one of two identically named pages | The visitor checks up to 16 published prose pages. A missing page can still hold the answer |
-| [Author letters](feeds.md#author-updates) | Catch up on a writer’s earlier issue before reading the newest opening, then resume from that writer’s saved point | The in-app subscription creates no email list, sending job or delivery receipt |
+| [Guide sites](zones/configuration.md#rename-or-remove-a-path) | Review incoming links before removing a page. Repair a heading link, save and [check the main paths as a guest](zones/configuration.md#check-a-whole-guide) | Each check covers one saved main path. Old aliases, printed links and exact headings need separate review |
+| [Author letters](feeds.md#author-updates) | Save a place in one author’s letters. Read a later issue out of order and return to the saved opening | Only saving a place moves it. The subscription sends no email |
 | [Author pages](../apps/web/src/accounts/public-profile/README.md) | Choose the public list or essay that introduces your work. Review the links as a guest | A credited work cannot establish who wrote a post. Every link still needs its own access |
 | [Tables and boards](knowledge/research-table.md) | Open a research table, follow a cited passage and compare it with the current note. Find other rows referring to that note | A file holds up to 200 records. Passing it to a colleague does not grant access to the notebook |
 | [Forums](research/communities/forum-replacement.md) | Find a thread by place and classification, read the replies and return to the relevant list | A Realm governs membership and discussion. A guide page can introduce the group |
-| [Feeds](products/personal/feeds.md) | Compare the next letters from two writers and return to the right account even when their names match | An author checkpoint cannot represent independent unread flags across external feeds |
+| [Feeds](feeds.md#reading-queue) | Skip an earlier letter in Reading queue. Mark a later one read and find it again across up to 16 authors | Read marks stay in this browser. An unavailable writer can leave gaps in the queue |
 
 ### Follow the evidence across media
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | Inspect possible starting points after an episode. Check the cited overlap and open the exact volume and chapter | An episode can combine distant scenes. A plan alone cannot establish which chapters it covers |
-| [Film journal](library/consumption-diary.md) | Plan a second screening, log the chosen cut, then correct the earlier viewing | A private screening diary and a public review have separate audiences |
+| [Film journal](library/consumption-diary.md#transfer-a-letterboxd-diary-row) | Import one Letterboxd screening, choose the film and optional cut, then reopen that viewing to correct its date | The date logged can differ from the viewing date. Ratings, tags and reviews stay behind |
 | [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | Find the second use of a recording in one episode and return to the cue | A composition credit alone cannot establish which performance was heard |
 | [Record collections](research/index/recordings-and-copies.md) | Choose a recording and compare its track positions across pressings. Inspect the listing and check the copies you own | An indexed position alone cannot identify the physical disc in your hand |
 | [Games](catalogue/games.md) | Switch platforms and return to a particular release with its own play time and progress | Logging play cannot transfer a game save between platforms |
-| [Software alternatives](../apps/web/src/features/catalogue/README.md) | Find a candidate release, compare licence and distribution evidence and return to the shortlist | A partial result cannot confirm an unrecorded feature or platform. Search access is still required |
+| [Software alternatives](../apps/web/src/features/catalogue/software-releases/README.md#choosing-one-file) | Keep up to four releases in one tab. Check licence sources and choose one file for your system and CPU | Discovery requires Search access. A platform mention or file digest cannot establish compatibility |
 | [Model reports](research/index/model-reports.md) | Compare two releases for a specific task. Follow the measure, direction, method and conditions behind a reported advantage | Missing or incompatible evidence leaves the decision open. The report runs no model |
 | [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Compare two translation packages for the same release, including a choice from another page | The publisher still has to confirm the exact build and region. A listed language says nothing about translation quality |
-| [Paper trails](products/personal/knowledge.md) | Follow two papers to the same disputed source, inspect the exact revision and return to the comparison | Only references in the inspected publications are searchable. A correction can change the conclusion |
-| [Recipes](catalogue/recipes.md#cook-a-different-number-of-servings) | Scale a recipe, save two household versions and compare quantities while cooking | The versions use the same recorded method. The checklist makes no substitution or safety judgment |
+| [Paper trails](products/personal/knowledge.md#follow-the-evidence) | Check a DOI or versioned arXiv link externally. Find the publication by Subject and trace two papers to a shared passage | An external ID cannot select a REZICS revision. A later version alone cannot establish a retraction |
+| [Recipes](catalogue/recipes.md#shop-for-several-dishes) | Scale a dish, choose ingredients and reopen the shopping file to add another recipe. Check off the garnish separately | One file holds up to eight recipes. Repeated ingredients stay separate and purchases never sync |
 
 ### Choose a client
 
 Use [Desktop](products/applications/desktop.md) shortcuts for a recurring workspace,
 [Browser](products/applications/browser.md) for a saved research layout and
-[Local Editor](products/applications/local-editor.md) for a Markdown file on disk.
+[Local Editor](products/applications/local-editor.md#replace-a-name-across-chapters)
+to rename a character across chapters in one Markdown file. Review up to 1,000
+matches together, undo the group in one step and save to disk separately.
+The [Mira example](research/product-visits/replacepass.md) shows which matches to skip.
+
 [Mobile](products/applications/mobile.md) can retry the chosen chapter when a hosted
 page fails. [Launcher](products/applications/launcher.md) identifies one installation
 and [Overlay](products/applications/overlay.md) helps someone return to the game.
