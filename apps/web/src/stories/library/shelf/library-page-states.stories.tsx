@@ -126,7 +126,7 @@ export const FirstSave: Story = {
     });
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     await expect(main().queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
-    await expect(main().getByRole('button', {name:m.library_view()})).toBeVisible();
+    await expect(main().getByRole('button', { name: m.library_view() })).toBeVisible();
     await userEvent.click(main().getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) }));
     const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
     await userEvent.click(await within(document.body).findByRole(role, { name: m.library_sort_created() }));

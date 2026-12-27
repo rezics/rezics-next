@@ -94,7 +94,8 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   const originTrigger = (visit: ReceivedEntryVisit, entry: PersonalLibraryEntry) => {
     const original = focusOrigin.current;
     if (
-      original && currentRow(original.visit, latest.current) &&
+      original &&
+      currentRow(original.visit, latest.current) &&
       original.element.isConnected &&
       !original.element.disabled
     )
@@ -160,7 +161,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     const visit = captureReceivedEntryVisit(latest.current, row);
     if (!visit) return;
     if (active) active.visit.active = false;
-    if(opener) focusOrigin.current = { visit, element: opener };
+    if (opener) focusOrigin.current = { visit, element: opener };
     workspace.inspect('entry');
     readingRef.current = { visit, row };
     setReading(readingRef.current);
@@ -206,11 +207,14 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
         type="button"
         variant={placement === 'table' ? 'link' : 'ghost'}
         size={placement === 'table' ? 'sm' : 'icon-sm'}
-        title={m.library_entry_reading_heading({},options)}
-        className={placement === 'cover'
-          ? 'ui-touch-target absolute! start-0 z-20 size-9 items-end justify-start rounded-none rounded-es-lg border-none bg-[radial-gradient(farthest-corner_at_20%_80%,#000a,transparent_76%)] ps-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 bottom-0 @max-[88px]/cover-controls:hidden md:pointer-fine:opacity-0 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:in-[[data-slot=cover-card]:is(:hover,:focus-within)]:opacity-100'
-          : placement === 'list' ? 'ui-touch-target relative z-20 text-muted-foreground'
-          : 'ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere'}
+        title={m.library_entry_reading_heading({}, options)}
+        className={
+          placement === 'cover'
+            ? 'ui-touch-target absolute! start-0 z-20 size-9 items-end justify-start rounded-none rounded-es-lg border-none bg-[radial-gradient(farthest-corner_at_20%_80%,#000a,transparent_76%)] ps-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 bottom-0 @max-[88px]/cover-controls:hidden md:pointer-fine:opacity-0 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:in-[[data-slot=cover-card]:is(:hover,:focus-within)]:opacity-100'
+            : placement === 'list'
+              ? 'ui-touch-target relative z-20 text-muted-foreground'
+              : 'ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere'
+        }
         aria-label={m.library_entry_reading_open_named({ position, title: titleText }, options)}
         aria-controls={reading && selected ? readerId : undefined}
         aria-expanded={!!selected}
@@ -220,7 +224,13 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
           open(row, event.currentTarget);
         }}
       >
-        {placement !== 'table' ? <PanelRightOpenIcon aria-hidden className="size-4" /> : selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
+        {placement !== 'table' ? (
+          <PanelRightOpenIcon aria-hidden className="size-4" />
+        ) : selected ? (
+          m.library_entry_reading_selected({}, options)
+        ) : (
+          m.library_entry_reading_open({}, options)
+        )}
       </Button>
     );
   };
@@ -243,16 +253,25 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   };
 
   // The Collection only names the subject. Eligibility and local row reconciliation stay on the shelf.
-  const matched = workspace?.active === 'member' && workspace.summary && currentSource.isCurrent() ?
-    currentSource.rows.find(({entry})=>entry.subject?.id===workspace.summary?.subjectId) : null;
+  const matched =
+    workspace?.active === 'member' && workspace.summary && currentSource.isCurrent()
+      ? currentSource.rows.find(({ entry }) => entry.subject?.id === workspace.summary?.subjectId)
+      : null;
   const entry = matched && !matched.conflict && !matched.unknownIntent && !matched.unknownRemove ? matched.entry : null;
-  const details = entry && workspace?.summary ? createPortal(
-    <div className="min-w-0 space-y-2 text-sm">
-      <p className="text-muted-foreground">{[entry.subject?.typeLabel,entry.stateLabel].filter(Boolean).join(' · ')}</p>
-      {currentSource.progressAdmitted() && entry.activeProgressSession ?
-        <ReceivedEntryProgress progress={entry.activeProgressSession} locale={currentSource.locale}/> : null}
-    </div>,workspace.summary.element
-  ) : null;
+  const details =
+    entry && workspace?.summary
+      ? createPortal(
+          <div className="min-w-0 space-y-2 text-sm">
+            <p className="text-muted-foreground">
+              {[entry.subject?.typeLabel, entry.stateLabel].filter(Boolean).join(' · ')}
+            </p>
+            {currentSource.progressAdmitted() && entry.activeProgressSession ? (
+              <ReceivedEntryProgress progress={entry.activeProgressSession} locale={currentSource.locale} />
+            ) : null}
+          </div>,
+          workspace.summary.element,
+        )
+      : null;
   return {
     shelf,
     editionPeers,
@@ -261,32 +280,45 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     surface: (openChapter: OpenShelfChapter) =>
       active && activeRow && workspace?.pane ? (
         <>
-          {workspace.rail ? createPortal(
-            <ShelfSourceList rows={currentSource.rows} current={activeRow} choose={choose} locale={currentSource.locale} peers={editionPeers}/>,
-            workspace.rail
-          ) : null}
-          {createPortal(<ReceivedEntryReader
-            position={{index:currentSource.rows.indexOf(activeRow), count:currentSource.rows.length, choose}}
-            key={focusRequest}
-            peers={editionPeers.get(activeRow.entry.subjectId)}
-            chapters={
-              <EntryChapters
-                row={activeRow}
-                locale={currentSource.locale as Locale}
-                isCurrent={() => visitCurrent(active.visit)}
-                openChapter={openChapter}
-              />
-            }
-            id={readerId}
-            headingRef={heading}
-            row={activeRow}
-            locale={currentSource.locale}
-            isCurrent={() => visitCurrent(active.visit)}
-            progressAdmitted={currentSource.progressAdmitted()}
-            close={close}
-            openProgress={() => openProgress(active.visit, active.row.entry)}
-          />, workspace.pane)}
+          {workspace.rail
+            ? createPortal(
+                <ShelfSourceList
+                  rows={currentSource.rows}
+                  current={activeRow}
+                  choose={choose}
+                  locale={currentSource.locale}
+                  peers={editionPeers}
+                />,
+                workspace.rail,
+              )
+            : null}
+          {createPortal(
+            <ReceivedEntryReader
+              position={{ index: currentSource.rows.indexOf(activeRow), count: currentSource.rows.length, choose }}
+              key={focusRequest}
+              peers={editionPeers.get(activeRow.entry.subjectId)}
+              chapters={
+                <EntryChapters
+                  row={activeRow}
+                  locale={currentSource.locale as Locale}
+                  isCurrent={() => visitCurrent(active.visit)}
+                  openChapter={openChapter}
+                />
+              }
+              id={readerId}
+              headingRef={heading}
+              row={activeRow}
+              locale={currentSource.locale}
+              isCurrent={() => visitCurrent(active.visit)}
+              progressAdmitted={currentSource.progressAdmitted()}
+              close={close}
+              openProgress={() => openProgress(active.visit, active.row.entry)}
+            />,
+            workspace.pane,
+          )}
         </>
-      ) : details,
+      ) : (
+        details
+      ),
   };
 }

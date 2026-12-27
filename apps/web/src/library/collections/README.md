@@ -299,7 +299,8 @@ saved condition. Return closes the review unchanged; clearing a condition opens 
 explicit edits use current native admission and retain an incompatible draft. Public readers never receive the
 predicate.
 
-Current value labels reuse the default Collection-scoped count-free Search reader in collection-facet-values.ts.
+Current value labels reuse the [Collection-scoped Search reader](reader/collection-facet-values.ts)
+without requesting counts.
 It queries the exact saved Collection through the installed scoped operation and keeps returned value pages,
 preparing results, empty pages, refusals and unavailability distinct. Exact saved operands remain inspectable in
 every outcome; labels never come from Global values or one-chip hydration. Search owns native facet production and

@@ -113,9 +113,11 @@ export const ShelfRecord: Story = {
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Kokoro' })).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(opener).toHaveFocus());
-    await enterLinkOrButton(await canvas.findByRole('button', {
-      name: m.library_entry_reading_open_named({ position: 1, title: 'Kokoro' }),
-    }));
+    await enterLinkOrButton(
+      await canvas.findByRole('button', {
+        name: m.library_entry_reading_open_named({ position: 1, title: 'Kokoro' }),
+      }),
+    );
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Kokoro' })).toHaveFocus());
   },
 };

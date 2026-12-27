@@ -230,7 +230,12 @@ function SavedQueryManagementLifetime({
       return (
         <div className="space-y-2" role="alert">
           <p>{m.library_collection_conflict()}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={(event) => openDialog(event, controller.requestReconcile)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => openDialog(event, controller.requestReconcile)}
+          >
             {m.library_saved_query_management_read_current()}
           </Button>
         </div>
@@ -239,7 +244,12 @@ function SavedQueryManagementLifetime({
       return (
         <div className="space-y-2" role="alert">
           <p>{m.library_saved_query_management_refused()}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={(event) => openDialog(event, controller.requestReconcile)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => openDialog(event, controller.requestReconcile)}
+          >
             {m.library_saved_query_management_read_current()}
           </Button>
         </div>
@@ -254,7 +264,12 @@ function SavedQueryManagementLifetime({
           <Button className="ui-control" type="button" disabled={!retryAllowed} onClick={controller.retryOriginal}>
             {m.library_saved_query_management_retry_original()}
           </Button>
-          <Button className="ui-control" type="button" variant="outline" onClick={(event) => openDialog(event, controller.requestReconcile)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => openDialog(event, controller.requestReconcile)}
+          >
             {m.library_saved_query_management_read_current()}
           </Button>
         </div>
@@ -311,7 +326,12 @@ function SavedQueryManagementLifetime({
         <div className="space-y-2" role="alert">
           {state.confirmedNotice === 'saved' ? <p>{m.library_saved_query_management_saved()}</p> : null}
           <p>{m.library_saved_query_management_unavailable()}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={(event) => launchRead(event, controller.retryRead)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => launchRead(event, controller.retryRead)}
+          >
             {m.library_collections_retry()}
           </Button>
         </div>
@@ -319,7 +339,12 @@ function SavedQueryManagementLifetime({
       {state.phase === 'denied' ? (
         <div className="space-y-2">
           <p role="status">{m.library_saved_query_management_denied()}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={(event) => launchRead(event, controller.retryRead)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => launchRead(event, controller.retryRead)}
+          >
             {m.library_collections_retry()}
           </Button>
         </div>
@@ -439,11 +464,7 @@ function SavedQueryManagementLifetime({
           if (!open) controller.cancelDialog();
         }}
       >
-        <AlertDialogContent
-          size="sm"
-          finalFocus={returnDialogFocus}
-          className="h-auto"
-        >
+        <AlertDialogContent size="sm" finalFocus={returnDialogFocus} className="h-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_collection_delete_title()}</AlertDialogTitle>
             <AlertDialogDescription>{m.library_saved_query_management_delete_description()}</AlertDialogDescription>
@@ -457,7 +478,9 @@ function SavedQueryManagementLifetime({
             </div>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control" disabled={state.busy}>{m.library_collection_cancel()}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control" disabled={state.busy}>
+              {m.library_collection_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               className="ui-control"
               variant="destructive"
@@ -482,17 +505,15 @@ function SavedQueryManagementLifetime({
           if (!open) controller.cancelDialog();
         }}
       >
-        <AlertDialogContent
-          size="sm"
-          finalFocus={returnDialogFocus}
-          className="h-auto"
-        >
+        <AlertDialogContent size="sm" finalFocus={returnDialogFocus} className="h-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_saved_query_management_leave_title()}</AlertDialogTitle>
             <AlertDialogDescription>{m.library_saved_query_management_leave_description()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control" disabled={state.busy}>{m.library_collection_cancel()}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control" disabled={state.busy}>
+              {m.library_collection_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction className="ui-control" variant="destructive" onClick={controller.confirmDeparture}>
               {m.library_saved_query_management_leave_confirm()}
             </AlertDialogAction>
@@ -510,18 +531,19 @@ function SavedQueryManagementLifetime({
           if (!open) controller.cancelDialog();
         }}
       >
-        <AlertDialogContent
-          size="sm"
-          finalFocus={returnDialogFocus}
-          className="h-auto"
-        >
+        <AlertDialogContent size="sm" finalFocus={returnDialogFocus} className="h-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_saved_query_management_reconcile_title()}</AlertDialogTitle>
             <AlertDialogDescription>{m.library_saved_query_management_reconcile_description()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control" disabled={state.busy}>{m.library_collection_cancel()}</AlertDialogCancel>
-            <AlertDialogAction className="ui-control" onClick={(event) => launchRead(event, controller.confirmReconcile)}>
+            <AlertDialogCancel className="ui-control" disabled={state.busy}>
+              {m.library_collection_cancel()}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="ui-control"
+              onClick={(event) => launchRead(event, controller.confirmReconcile)}
+            >
               {m.library_saved_query_management_reconcile_confirm()}
             </AlertDialogAction>
           </AlertDialogFooter>

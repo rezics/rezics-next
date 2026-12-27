@@ -3,7 +3,15 @@ import type { FakeRoute } from '../fake-modules.ts';
 import collectionsRecording from '../recorded/library-collections.json';
 import collectionRecording from '../recorded/library-collection.json';
 import membersRecording from '../recorded/library-collection-members.json';
-import { bookReviewMembers, readingGroupMembers, reviewArchiveBook, reviewArchiveSize, reviewBooks, reviewId, reviewMember } from '../fixtures/collection-showcase';
+import {
+  bookReviewMembers,
+  readingGroupMembers,
+  reviewArchiveBook,
+  reviewArchiveSize,
+  reviewBooks,
+  reviewId,
+  reviewMember,
+} from '../fixtures/collection-showcase';
 import entries from '../recorded/library-entries.json';
 import { shelfArtwork } from '../fixtures/library-artwork';
 import type { CollectionPreview } from '../../library/collections/directory/collection-preview';
@@ -142,9 +150,10 @@ export function mixedShelfCollections(locale: string) {
     note: null,
   }));
   const novels = bookReviewMembers(locale);
-  const club = [...readingGroupMembers(locale), ...novels.filter(({ subjectId }) =>
-    subjectId !== reviewBooks[0]!.id && subjectId !== reviewBooks[2]!.id,
-  )];
+  const club = [
+    ...readingGroupMembers(locale),
+    ...novels.filter(({ subjectId }) => subjectId !== reviewBooks[0]!.id && subjectId !== reviewBooks[2]!.id),
+  ];
   const dynamic = [...books, ...novels].map(({ subjectId, subject }) => ({ kind: 'dynamic', subjectId, subject }));
   return [
     { title: 'Japanese literature', members: books },
@@ -248,8 +257,9 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
       ? { previewStatus: 'pending', previewMembers: [] }
       : {}),
   }));
-  const directory = state.shelfCollections?.map(({ collection }) => collection)
-    ?? (state.directoryPages ? [...directoryHeaders, recorded[1]!] : recorded);
+  const directory =
+    state.shelfCollections?.map(({ collection }) => collection) ??
+    (state.directoryPages ? [...directoryHeaders, recorded[1]!] : recorded);
   const key = (title: string) => title.normalize('NFKC').toLowerCase();
   const needle = key(params.get('title') ?? '');
   const stored = needle
@@ -272,7 +282,9 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
       ...collection,
       previewStatus: 'ready',
       previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({
-        target: { family: 'subject' as const, id: subjectId }, subjectId, subject,
+        target: { family: 'subject' as const, id: subjectId },
+        subjectId,
+        subject,
       })),
     };
   });
@@ -404,7 +416,11 @@ function builtinMembersRecord(request: Request): KernelRecording | undefined {
     const offset = cursor ? Number(cursor.match(/^group-(\d+)$/)?.[1]) : 0;
     if (!Number.isSafeInteger(offset)) return { status: 409, code: 'stale_cursor' };
     const end = offset + Number(query.get('limit') ?? 100);
-    return { status: 200, members: group.members.slice(offset, end), next: end < group.members.length ? 'group-' + end : null };
+    return {
+      status: 200,
+      members: group.members.slice(offset, end),
+      next: end < group.members.length ? 'group-' + end : null,
+    };
   }
   const aliasKind = id === 'dynamic-everything' ? 'everything' : id === 'dynamic-liked' ? 'liked' : undefined;
   if (id === 'story-builtin-liked' && state.likedVisit) {

@@ -44,7 +44,7 @@ import {
 import type { ShelfPresentationResolution } from './shelf-preferences';
 import { ShelfEntries, ShelfScoreUnavailable } from './shelf-view';
 import { useShelfSortReturn } from './shelf-return';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../workspace/panes';
+import { LibraryWorkspace } from '../workspace/panes';
 import { LibrarySections } from '../workspace/sections';
 import { DisplayControls, SortControls, PresentationNotice, EntriesFirstPage } from './entries-current';
 import { useHydrated, shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
@@ -389,14 +389,28 @@ export function PersonalLibraryPage({
         shelfPreview
       />
     );
-  const recent = !continueAdmitted || continueAbsent ? undefined :
-    currentContinue ? (currentContinue.state === 'loaded' ? currentContinue.entries : undefined) : continueEntries;
+  const recent =
+    !continueAdmitted || continueAbsent
+      ? undefined
+      : currentContinue
+        ? currentContinue.state === 'loaded'
+          ? currentContinue.entries
+          : undefined
+        : continueEntries;
   const organization = (
     <div className="ui-menu-list min-w-0">
-      {landing ? <Exposure operation="progress_session.list">
-        <a className="ui-menu-row md:hidden" href={`/${locale}/library/continue#account-bookmarks`}>{m.book_reader_bookmarks()}</a>
-      </Exposure> : null}
-      {!offerDiscovery ? <a className="ui-menu-row min-[24rem]:hidden" href={`/${locale}/catalogue`}>{m.library_browse()}</a> : null}
+      {landing ? (
+        <Exposure operation="progress_session.list">
+          <a className="ui-menu-row md:hidden" href={`/${locale}/library/continue#account-bookmarks`}>
+            {m.book_reader_bookmarks()}
+          </a>
+        </Exposure>
+      ) : null}
+      {!offerDiscovery ? (
+        <a className="ui-menu-row min-[24rem]:hidden" href={`/${locale}/catalogue`}>
+          {m.library_browse()}
+        </a>
+      ) : null}
       <Exposure operation="library_label.list">
         <a className="ui-menu-row" href={`/${locale}/library/labels`}>
           {m.library_nav_labels()}
@@ -410,7 +424,9 @@ export function PersonalLibraryPage({
       <a className="ui-menu-row" href={assetShelfHref(locale)}>
         {m.library_asset_library()}
       </a>
-      <a className="ui-menu-row" href={`/${locale}/library/records`}>{m.library_records()}</a>
+      <a className="ui-menu-row" href={`/${locale}/library/records`}>
+        {m.library_records()}
+      </a>
       {entriesAdmitted && !titleTerm && !page.readState && page.entries.length ? (
         <ManageRecordVisibility
           menu
@@ -418,11 +434,17 @@ export function PersonalLibraryPage({
         />
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
-      <a className="ui-menu-row border-t" href={`/${locale}/settings#shelf`}>{m.settings_shelf_heading()}</a>
-      {presentation ? <details>
-        <summary className="ui-menu-row cursor-pointer">{m.library_shelf_view_details()}</summary>
-        <div className="max-w-xs px-3 py-2"><PresentationNotice display={shelfDisplay} presentation={presentation}/></div>
-      </details> : null}
+      <a className="ui-menu-row border-t" href={`/${locale}/settings#shelf`}>
+        {m.settings_shelf_heading()}
+      </a>
+      {presentation ? (
+        <details>
+          <summary className="ui-menu-row cursor-pointer">{m.library_shelf_view_details()}</summary>
+          <div className="max-w-xs px-3 py-2">
+            <PresentationNotice display={shelfDisplay} presentation={presentation} />
+          </div>
+        </details>
+      ) : null}
     </div>
   );
   const displayControls =
@@ -549,15 +571,15 @@ export function PersonalLibraryPage({
     return (
       <>
         <ListToolbar
-            label={heading}
-            scopeClassName="max-lg:w-full max-lg:mb-0.5"
-            className="max-[23rem]:gap-x-0.5"
-            scope={scope}
-            filters={firstUse ? null : filters}
-            sort={sortControls}
-            view={displayControls}
-            actions={selection}
-          />
+          label={heading}
+          scopeClassName="max-lg:w-full max-lg:mb-0.5"
+          className="max-[23rem]:gap-x-0.5"
+          scope={scope}
+          filters={firstUse ? null : filters}
+          sort={sortControls}
+          view={displayControls}
+          actions={selection}
+        />
         {entriesAdmitted && !firstUse && (
           <ShelfTitleSearch
             view={firstPage}
@@ -588,7 +610,9 @@ export function PersonalLibraryPage({
           className="gap-x-1 [&>div:first-child]:flex-1 [&>div:first-child]:flex-nowrap [&>div:first-child]:gap-1"
           context={
             <>
-              <PageHeading tabIndex={-1} className="sr-only">{m.library_heading()}</PageHeading>
+              <PageHeading tabIndex={-1} className="sr-only">
+                {m.library_heading()}
+              </PageHeading>
               <LibraryNavigation
                 resume={recent?.slice(0, 8)}
                 besideTitle
@@ -669,19 +693,22 @@ export function PersonalLibraryPage({
     );
   }
   return (
-    <LibraryWorkspace>
-    <div className="group/library mx-auto w-full min-w-0 max-w-6xl space-y-1.5 md:space-y-3" data-personal-library-page>
-      <header className="min-w-0 space-y-2 border-b">
-        {currentNavigation.collectionsState === 'unavailable' ||
-        (acceptedNavigation && currentNavigation.collectionsState === 'preparing') ? (
-          <ShelfCollectionRecovery href={currentHref} isCurrent={isCurrent} source={currentNavigation}>
-            {destinations}
-          </ShelfCollectionRecovery>
-        ) : (
-          destinations(currentNavigation)
-        )}
-      </header>
-      <LibraryWorkspaceBody>
+    <LibraryWorkspace
+      className="group/library mx-auto w-full min-w-0 max-w-6xl space-y-1.5 md:space-y-3"
+      data-personal-library-page
+      header={
+        <header className="min-w-0 space-y-2 border-b">
+          {currentNavigation.collectionsState === 'unavailable' ||
+          (acceptedNavigation && currentNavigation.collectionsState === 'preparing') ? (
+            <ShelfCollectionRecovery href={currentHref} isCurrent={isCurrent} source={currentNavigation}>
+              {destinations}
+            </ShelfCollectionRecovery>
+          ) : (
+            destinations(currentNavigation)
+          )}
+        </header>
+      }
+    >
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
       {summary && !titleTerm ? <ShelfSummaryNotice summary={summary} /> : null}
@@ -836,8 +863,6 @@ export function PersonalLibraryPage({
         </div>
       ) : null}
       {landing || titleTerm ? null : activity}
-      </LibraryWorkspaceBody>
-    </div>
     </LibraryWorkspace>
   );
 }

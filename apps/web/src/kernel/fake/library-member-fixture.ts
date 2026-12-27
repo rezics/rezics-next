@@ -347,9 +347,14 @@ export function createMemberShelfFixture() {
         states.map((bucket) => [
           bucket,
           {
-            total: bucket === 'collections' ? collectionCount : all.filter((row) => bucket === 'all' || row.state === bucket).length,
+            total:
+              bucket === 'collections'
+                ? collectionCount
+                : all.filter((row) => bucket === 'all' || row.state === bucket).length,
             shown:
-              bucket === 'collections' ? collectionCount : selected.filter((row) => bucket === 'all' || row.state === bucket).length,
+              bucket === 'collections'
+                ? collectionCount
+                : selected.filter((row) => bucket === 'all' || row.state === bucket).length,
           },
         ]),
       ),

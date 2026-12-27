@@ -15,7 +15,10 @@ import { useReadingAuthority } from './reading-detail-current-origin';
 import type { GatedOperation } from '../../../kernel/exposure';
 import type { ProgressDetail, ProgressDetailAddress } from './progress-detail-server';
 import { ProgressLogs } from '../logs/logs-progress';
-import { PublicationNoteDraftNavigation, usePublicationNoteDraftNavigation } from '../../publication-note-draft-navigation';
+import {
+  PublicationNoteDraftNavigation,
+  usePublicationNoteDraftNavigation,
+} from '../../publication-note-draft-navigation';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { MouseEvent, ReactNode } from 'react';

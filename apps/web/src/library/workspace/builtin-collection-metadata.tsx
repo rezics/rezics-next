@@ -197,7 +197,11 @@ export function BuiltinCollectionMetadata({
             {m.library_collection_reload()}
           </Button>
         ) : (
-          <Button className="ui-control" type="submit" disabled={busy || (!intent.current && (!validDraft || !changed))}>
+          <Button
+            className="ui-control"
+            type="submit"
+            disabled={busy || (!intent.current && (!validDraft || !changed))}
+          >
             {busy
               ? m.library_collection_save_pending()
               : state === 'uncertain'

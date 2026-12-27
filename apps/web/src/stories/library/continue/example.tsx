@@ -3,7 +3,7 @@ import { ContinueSection } from '../../../library/continue/continue';
 import { continueProgress } from '../../../library/continue/continue-read';
 import type { ContinueEntry, ContinueView } from '../../../library/continue/continue-source';
 import { LibraryNavigation } from '../../../library/workspace/library-nav';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../../../library/workspace/panes';
+import { LibraryWorkspace } from '../../../library/workspace/panes';
 import { LibrarySections } from '../../../library/workspace/sections';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
@@ -61,8 +61,9 @@ export function ContinueExample({ state, navigation = false }: { state: Continue
   );
   if (!navigation) return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">{region}</div>;
   return (
-    <LibraryWorkspace>
-      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
+    <LibraryWorkspace
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-5"
+      header={
         <header className="flex min-w-0 items-center gap-2 border-b">
           <LibraryNavigation
             besideTitle
@@ -73,11 +74,10 @@ export function ContinueExample({ state, navigation = false }: { state: Continue
           />
           <LibrarySections active="shelf" locale={locale} />
         </header>
-        <LibraryWorkspaceBody>
-          <PageHeading>{m.library_continue()}</PageHeading>
-          {region}
-        </LibraryWorkspaceBody>
-      </div>
+      }
+    >
+      <PageHeading>{m.library_continue()}</PageHeading>
+      {region}
     </LibraryWorkspace>
   );
 }

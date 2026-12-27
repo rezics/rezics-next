@@ -158,11 +158,7 @@ export function ViewMenu<T extends string>({
                     if (option.value === value) close();
                   }}
                 >
-                  <RadioGroupItem
-                    id={`${id}-${option.value}`}
-                    value={option.value}
-                    className={menuRadioClass}
-                  />
+                  <RadioGroupItem id={`${id}-${option.value}`} value={option.value} className={menuRadioClass} />
                   <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center">
                     {option.icon}
                   </span>

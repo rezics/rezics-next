@@ -32,7 +32,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageHeading } from '../../../shell/page-heading';
 import { CollectionSections } from '../../workspace/collection-sections';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../../workspace/panes';
+import { LibraryWorkspace } from '../../workspace/panes';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { PinControl } from '../../workspace/pin-control';
 import { matchesPinsOrigin, type LibraryPinsRead } from '../../workspace/pins-read';
@@ -606,24 +606,26 @@ export function MineCollectionsPageView({
         </>
       ) : (
         <ListToolbar
-        label={m.library_collections_heading()}
-        scope={
-          <PageHeading id="mine-collections-directory-heading" className="text-lg sm:text-xl">
-            <Link to={path} search={{ layout }} className="hover:underline">
-              {m.library_collections_heading()}
-            </Link>
-          </PageHeading>
-        }
-        filters={loaded && page.collections.length ? (
-            <Exposure operation="library_label.list">
-              <Link to="/library/labels" className={buttonVariants({ variant: 'ghost' })}>
-                {m.library_labels_heading()}
+          label={m.library_collections_heading()}
+          scope={
+            <PageHeading id="mine-collections-directory-heading" className="text-lg sm:text-xl">
+              <Link to={path} search={{ layout }} className="hover:underline">
+                {m.library_collections_heading()}
               </Link>
-            </Exposure>
-          ) : null}
-        view={loaded && !firstPageEmpty ? <CollectionViewPair layout={layout} onLayoutChange={setLayout} /> : null}
-        actions={firstPageEmpty ? null : createAction}
-      />
+            </PageHeading>
+          }
+          filters={
+            loaded && page.collections.length ? (
+              <Exposure operation="library_label.list">
+                <Link to="/library/labels" className={buttonVariants({ variant: 'ghost' })}>
+                  {m.library_labels_heading()}
+                </Link>
+              </Exposure>
+            ) : null
+          }
+          view={loaded && !firstPageEmpty ? <CollectionViewPair layout={layout} onLayoutChange={setLayout} /> : null}
+          actions={firstPageEmpty ? null : createAction}
+        />
       )}
       {preset && !inHeader ? (
         <form
@@ -810,23 +812,31 @@ export function MineCollectionsPageView({
     </section>
   );
   return (
-    <LibraryWorkspace>
-    {!lists && page.signedIn ? <CollectionSections directoryHref={title || currentCursor || layout !== 'rows' ? currentHref : undefined}
-      pins={pins} collections={navigationCollections} comparisons={comparisons}
-      collectionsState={page.state ?? 'loaded'} showCollectionsNotice={false} /> : null}
-    <LibraryWorkspaceBody>
-    <MineCollectionsWorkspace
-      directory={directory}
-      pins={pins}
-      pinLabels={pinLabels}
-      pinsOrigin={pinsOrigin}
-      signedIn={page.signedIn}
-      returnTo={loaded && viewerId ? returnHref : undefined}
-      onVisit={(event) => {
-        if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref, returnHref);
-      }}
-    />
-    </LibraryWorkspaceBody>
+    <LibraryWorkspace
+      header={
+        !lists && page.signedIn ? (
+          <CollectionSections
+            directoryHref={title || currentCursor || layout !== 'rows' ? currentHref : undefined}
+            pins={pins}
+            collections={navigationCollections}
+            comparisons={comparisons}
+            collectionsState={page.state ?? 'loaded'}
+            showCollectionsNotice={false}
+          />
+        ) : null
+      }
+    >
+      <MineCollectionsWorkspace
+        directory={directory}
+        pins={pins}
+        pinLabels={pinLabels}
+        pinsOrigin={pinsOrigin}
+        signedIn={page.signedIn}
+        returnTo={loaded && viewerId ? returnHref : undefined}
+        onVisit={(event) => {
+          if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref, returnHref);
+        }}
+      />
     </LibraryWorkspace>
   );
 }

@@ -101,7 +101,7 @@ import {
 import { collectionRequestVariant, type CollectionPageResult, type EditableCollectionPage } from './collection-load';
 import { admitsCollectionOperation, type CollectionMemberUndo } from '../collection-records';
 import type { CollectionMember, CollectionVisibility } from '../../reads';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../../workspace/panes';
+import { LibraryWorkspace } from '../../workspace/panes';
 import { CollectionSections } from '../../workspace/collection-sections';
 import { LibraryNavigationNotice, libraryNavigationMenuEntries } from '../../workspace/library-nav';
 import { useCurrentLibraryNavigation } from '../../workspace/pins-current';
@@ -126,7 +126,11 @@ import { filteredOccurrenceRemovalSender } from '../../bulk-filtered-occurrence-
 import { FilteredOccurrenceRemovalReview } from '../../bulk-filtered-occurrence-removal-view';
 import { readBulkOperation } from '../../bulk-operation-recovery-server';
 import { receiveUndoEvidence } from '../../bulk-operation-undo-evidence';
-import { CollectionMemberList, CollectionMetadataEditor, CollectionPresentationFields } from '../editor/collection-editor';
+import {
+  CollectionMemberList,
+  CollectionMetadataEditor,
+  CollectionPresentationFields,
+} from '../editor/collection-editor';
 import { CollectionAuthoringWorkspace } from '../editor/collection-authoring-workspace';
 import {
   buildCollectionSaveReviewPlan,
@@ -1884,14 +1888,32 @@ function CollectionPageLifetime({
       </footer>
     </section>
   ) : null;
-  const inLibrary = !!(returnTo && !listsReturnTo(returnTo) && viewerId && page.provenance?.mode !== 'anonymous' && !editing && !showingPublicOrder);
+  const inLibrary = !!(
+    returnTo &&
+    !listsReturnTo(returnTo) &&
+    viewerId &&
+    page.provenance?.mode !== 'anonymous' &&
+    !editing &&
+    !showingPublicOrder
+  );
   return (
-    <LibraryWorkspace>
-    <div className="w-full min-w-0 text-foreground">
-      {draftNavigation}
-      {inLibrary && <CollectionSections id={page.id} directoryHref={returnTo} pins={pins} collections={navigationCollections}
-        collectionsState={navigation.data?.collectionsState ?? 'loaded'} />}
-      <LibraryWorkspaceBody>
+    <LibraryWorkspace
+      className="w-full min-w-0 text-foreground"
+      header={
+        <>
+          {draftNavigation}
+          {inLibrary && (
+            <CollectionSections
+              id={page.id}
+              directoryHref={returnTo}
+              pins={pins}
+              collections={navigationCollections}
+              collectionsState={navigation.data?.collectionsState ?? 'loaded'}
+            />
+          )}
+        </>
+      }
+    >
       {publicView}
       {/* Retain independent owner drafts and uncertain commands while the anonymous list is visible. */}
       <article
@@ -1949,16 +1971,20 @@ function CollectionPageLifetime({
                       ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
                       : []),
                     ...pinActions.entries,
-                    ...(viewerId && !inLibrary ? [{
-                      type: 'submenu' as const,
-                      label: m.library_nav_selector(),
-                      entries: libraryNavigationMenuEntries(
-                        { collectionId: page.id },
-                        pins,
-                        navigationCollections,
-                        getLocale(),
-                      ),
-                    }] : []),
+                    ...(viewerId && !inLibrary
+                      ? [
+                          {
+                            type: 'submenu' as const,
+                            label: m.library_nav_selector(),
+                            entries: libraryNavigationMenuEntries(
+                              { collectionId: page.id },
+                              pins,
+                              navigationCollections,
+                              getLocale(),
+                            ),
+                          },
+                        ]
+                      : []),
                     ...(deleteAdmitted
                       ? [
                           {
@@ -2033,7 +2059,9 @@ function CollectionPageLifetime({
                 </>
               }
             />
-            {viewerId && !inLibrary ? <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} /> : null}
+            {viewerId && !inLibrary ? (
+              <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+            ) : null}
           </>
         ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
@@ -3122,8 +3150,6 @@ function CollectionPageLifetime({
         ) : null}
         {!editing ? <CoverSources cover={page.cover} locale={getLocale()} /> : null}
       </article>
-      </LibraryWorkspaceBody>
-    </div>
     </LibraryWorkspace>
   );
 }

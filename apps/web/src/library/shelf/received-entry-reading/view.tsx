@@ -31,7 +31,7 @@ export function ReceivedEntryReader({
   isCurrent: () => boolean;
   progressAdmitted: boolean;
   close: () => void;
-  position: {index: number; count: number; choose: (index: number) => void};
+  position: { index: number; count: number; choose: (index: number) => void };
   openProgress: () => void;
   chapters?: ReactNode;
   peers?: readonly string[] | undefined;
@@ -56,45 +56,52 @@ export function ReceivedEntryReader({
         close();
       }}
     >
-      <InspectionControls label={m.library_workspace_shelf({},options)} close={close} {...position}/>
+      <InspectionControls label={m.library_workspace_shelf({}, options)} close={close} {...position} />
       <div className="grid min-w-0 grid-cols-[minmax(0,30%)_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[minmax(0,min(30%,13rem))_minmax(0,1fr)] sm:gap-6">
         <div className="sm:row-span-2">
-          <Cover {...shelfCover(row.entry.subject)} decorative size="fill"/>
+          <Cover {...shelfCover(row.entry.subject)} decorative size="fill" />
         </div>
         <header className="space-y-2 wrap-anywhere">
-          <p className="text-xs font-medium text-muted-foreground">{m.library_entry_reading_heading({},options)}</p>
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="scroll-mt-44 text-xl font-semibold tracking-tight outline-none md:text-3xl" lang={title?.lang} dir="auto">
+          <p className="text-xs font-medium text-muted-foreground">{m.library_entry_reading_heading({}, options)}</p>
+          <h2
+            id={titleId}
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-44 text-xl font-semibold tracking-tight outline-none md:text-3xl"
+            lang={title?.lang}
+            dir="auto"
+          >
             {title?.text ?? m.library_subject_unavailable({}, options)}
           </h2>
-        {edition && (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-            {row.entry.subject?.typeLabel && (
-              <span className="text-muted-foreground">{row.entry.subject.typeLabel}</span>
-            )}
-            {edition.peers && (
-              <ResourceIdentifier value={edition.id} label={edition.title} peers={edition.peers} locale={locale} />
-            )}
-            {edition.description && <bdi lang={edition.description.language}>{edition.description.value}</bdi>}
-          </div>
-        )}
-        {edition?.context?.facts.length ? (
-          <ShelfWorkContextView entry={row.entry} locale={locale} isCurrent={isCurrent} />
-        ) : null}
-      </header>
-      <div className="min-w-0 border-t pt-3 max-sm:col-span-2">
-      <p id={scopeId} className="sr-only">
-        {m.library_entry_reading_scope({}, options)}
-      </p>
-      <ReceivedEntryRecord
-        row={row}
-        edition={edition}
-        locale={locale}
-        isCurrent={isCurrent}
-        progressAdmitted={progressAdmitted}
-        openProgress={openProgress}
-        chapters={chapters}
-      />
-      </div>
+          {edition && (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+              {row.entry.subject?.typeLabel && (
+                <span className="text-muted-foreground">{row.entry.subject.typeLabel}</span>
+              )}
+              {edition.peers && (
+                <ResourceIdentifier value={edition.id} label={edition.title} peers={edition.peers} locale={locale} />
+              )}
+              {edition.description && <bdi lang={edition.description.language}>{edition.description.value}</bdi>}
+            </div>
+          )}
+          {edition?.context?.facts.length ? (
+            <ShelfWorkContextView entry={row.entry} locale={locale} isCurrent={isCurrent} />
+          ) : null}
+        </header>
+        <div className="min-w-0 border-t pt-3 max-sm:col-span-2">
+          <p id={scopeId} className="sr-only">
+            {m.library_entry_reading_scope({}, options)}
+          </p>
+          <ReceivedEntryRecord
+            row={row}
+            edition={edition}
+            locale={locale}
+            isCurrent={isCurrent}
+            progressAdmitted={progressAdmitted}
+            openProgress={openProgress}
+            chapters={chapters}
+          />
+        </div>
       </div>
     </section>
   );

@@ -15,7 +15,10 @@ function selections(page: Extract<RailPage, { state: 'loaded' }>, offset: number
   const { collectionId, locale, cursor } = address;
   return page.members.slice(offset, offset + railSize).map((member, index): RailSelection | null => {
     if (!member) return null;
-    const url = new URL(collectionFindHref(locale, collectionId, member.subjectId ?? '', member.id), 'https://rezics.invalid');
+    const url = new URL(
+      collectionFindHref(locale, collectionId, member.subjectId ?? '', member.id),
+      'https://rezics.invalid',
+    );
     if (cursor) url.searchParams.set('cursor', cursor);
     return {
       collectionId,
@@ -64,9 +67,9 @@ export function useRailMembers(
       source.store.read() === source.value;
     async function load() {
       if (!current()) return;
-      const page = await readRailMembers({ data: address, signal: request.signal }).catch(
-        (): RailPage => ({ state: 'unavailable' }),
-      );
+      const page = await readRailMembers({ data: address, signal: request.signal }).catch((): RailPage => ({
+        state: 'unavailable',
+      }));
       if (!current()) return;
       if (
         page.state === 'loaded' &&

@@ -1,6 +1,11 @@
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { ResourcePicker, type ResourceChoice, type ResourcePickerProps, type PickerSource } from '../../resource-picker';
+import {
+  ResourcePicker,
+  type ResourceChoice,
+  type ResourcePickerProps,
+  type PickerSource,
+} from '../../resource-picker';
 import { collectionFromLink } from './collection-list-link';
 import { dynamicCollectionTitle } from './reader/dynamic-collection';
 

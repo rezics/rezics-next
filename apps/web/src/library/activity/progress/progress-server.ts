@@ -173,9 +173,7 @@ export const readCurrentViewerProgressIndex = createServerFn({ method: 'GET' })
     // credential/subject pair. Explicit bearer requests have no such subject association;
     // missing cookies/configuration must never reuse WeakMap state left on a retained request.
     const associated =
-      configured(env as Partial<SessionEnv>) &&
-      hasValidSessionCookie(request) &&
-      !request.headers.has('authorization');
+      configured(env as Partial<SessionEnv>) && hasValidSessionCookie(request) && !request.headers.has('authorization');
     const empty = (idempotencyKey: string): CurrentViewerProgressIndex => ({
       viewer: null,
       requested,

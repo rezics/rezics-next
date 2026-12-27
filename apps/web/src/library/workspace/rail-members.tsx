@@ -73,8 +73,11 @@ export function RailMembers({
     const root = host.current;
     if (!root || !moving.current) return;
     const active = root.ownerDocument.activeElement;
-    if (!moving.current.contains(root) || !model.current() ||
-      (active !== root.ownerDocument.body && active !== root && active !== root.closest('[role="dialog"]'))) {
+    if (
+      !moving.current.contains(root) ||
+      !model.current() ||
+      (active !== root.ownerDocument.body && active !== root && active !== root.closest('[role="dialog"]'))
+    ) {
       moving.current = null;
       return;
     }
@@ -118,7 +121,11 @@ export function RailMembers({
           <LibraryRailItem
             key={key}
             thumbnail={<Thumbnail member={member} />}
-            label={<bdi className="line-clamp-2" lang={member.subject?.labelLanguage}>{title}</bdi>}
+            label={
+              <bdi className="line-clamp-2" lang={member.subject?.labelLanguage}>
+                {title}
+              </bdi>
+            }
             detail={repeated ? m.library_collection_position_on_page({ position }) : undefined}
             current={selected}
             render={(content) =>

@@ -14,7 +14,7 @@ import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynam
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
 import { PinControlView, usePinControlActions } from '../../workspace/pin-control';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../../workspace/panes';
+import { LibraryWorkspace } from '../../workspace/panes';
 import { CollectionSections } from '../../workspace/collection-sections';
 import { LibraryNavigation } from '../../workspace/library-nav';
 import { useCurrentLibraryNavigation } from '../../workspace/pins-current';
@@ -34,7 +34,10 @@ import { admitsCollectionOperation } from '../collection-records';
 import { CollectionAccessState, CollectionDirectoryLink } from '../collection-access';
 import { listsReturnTo } from '../directory/mine-collections-return';
 import { SavedQueryManagement } from '../editor/saved-query-management';
-import { SavedQueryPublicationAction, savedQueryPublicationActionClassName } from '../editor/publication/saved-query-publication';
+import {
+  SavedQueryPublicationAction,
+  savedQueryPublicationActionClassName,
+} from '../editor/publication/saved-query-publication';
 import { publicationHref } from '../editor/publication/collection-publication-link';
 import { useOperationAdmission } from '../../../kernel/exposure';
 import { BuiltinCollectionMetadata } from '../../workspace/builtin-collection-metadata';
@@ -324,20 +327,27 @@ function DynamicCollectionPageLifetime({
         }
       : null;
   return (
-    <LibraryWorkspace>
-    <div className="w-full min-w-0 space-y-3 text-foreground sm:space-y-4">
-      {viewerId && !listsDirectory ? (
-        returnTo ? <CollectionSections id={current.id} directoryHref={returnTo} pins={pins} collections={collections} />
-        : <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
-      ) : null}
-      <LibraryWorkspaceBody>
+    <LibraryWorkspace
+      className="w-full min-w-0 space-y-3 text-foreground sm:space-y-4"
+      header={
+        viewerId && !listsDirectory ? (
+          returnTo ? (
+            <CollectionSections id={current.id} directoryHref={returnTo} pins={pins} collections={collections} />
+          ) : (
+            <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
+          )
+        ) : null
+      }
+    >
       <article
         className={cn(
           'mx-auto w-full min-w-0 space-y-3 text-foreground sm:space-y-4',
           layout === 'grid' ? 'max-w-6xl' : 'max-w-4xl',
         )}
       >
-        {listsDirectory && !ownerResults ? <CollectionDirectoryLink returnTo={listsDirectory} viewer={viewerId} /> : null}
+        {listsDirectory && !ownerResults ? (
+          <CollectionDirectoryLink returnTo={listsDirectory} viewer={viewerId} />
+        ) : null}
         {ownerResults && (
           <SavedQueryResultsContext
             id={current.id}
@@ -619,8 +629,6 @@ function DynamicCollectionPageLifetime({
         />
         <CoverSources cover={current.cover} locale={locale} />
       </article>
-      </LibraryWorkspaceBody>
-    </div>
     </LibraryWorkspace>
   );
 }

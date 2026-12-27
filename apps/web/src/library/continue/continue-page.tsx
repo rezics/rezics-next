@@ -26,7 +26,7 @@ import {
   type ContinueWindowVisit,
 } from './continue-window-navigation';
 import { LibrarySections } from '../workspace/sections';
-import { LibraryWorkspace, LibraryWorkspaceBody } from '../workspace/panes';
+import { LibraryWorkspace } from '../workspace/panes';
 import { LibraryNavigation } from '../workspace/library-nav';
 import { useCurrentLibraryNavigation } from '../workspace/pins-current';
 import { m } from '../../paraglide/messages.js';
@@ -41,7 +41,10 @@ type ContinueLoaderData = {
 // Keep the producer identity with in-process loader results, outside serialized route data.
 const loaderOwners = new WeakMap<ContinueLoaderData, ReturnType<typeof continueWindowOwner>>();
 
-export async function loadContinuePage(queryClient: QueryClient, deps: { cursor?: unknown }): Promise<ContinueLoaderData> {
+export async function loadContinuePage(
+  queryClient: QueryClient,
+  deps: { cursor?: unknown },
+): Promise<ContinueLoaderData> {
   const owner = continueWindowOwner(queryClient, getLocale(), readContinueEntries);
   const data = { address: continueAddress(deps), result: await readContinueEntries({ data: deps }) };
   loaderOwners.set(data, owner);
@@ -88,10 +91,13 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
   const initial = loaderAddressMatches && loaderOwnerMatches && !savedVisitOwnerChanged ? loaderData.result : undefined;
   const ownerChangedForLoader = !loaderOwnerMatches || savedVisitOwnerChanged;
 
-  const read = useCallback((position?: string) => {
-    if (address.malformed) return Promise.resolve({ state: 'unavailable', reason: 'invalid-address' } as const);
-    return readContinueEntries({ data: { cursor: position ?? address.cursor } });
-  }, [address.cursor, address.malformed]);
+  const read = useCallback(
+    (position?: string) => {
+      if (address.malformed) return Promise.resolve({ state: 'unavailable', reason: 'invalid-address' } as const);
+      return readContinueEntries({ data: { cursor: position ?? address.cursor } });
+    },
+    [address.cursor, address.malformed],
+  );
   const scope = useMemo(
     () => ({ queryClient, owner, address: `${locale}:${location.searchStr}` }),
     [queryClient, owner, locale, location.searchStr],
@@ -292,27 +298,30 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
   const navigationAddress = `${locale}:${location.searchStr}`;
   const navigation = useCurrentLibraryNavigation(locale, 8, navigationAddress);
   return (
-    <LibraryWorkspace>
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
-      <header className="flex min-w-0 items-center gap-2 border-b">
-        <LibraryNavigation besideTitle
-          current="continue"
-          currentHref={continueCursorHref(locale, location.searchStr, location.hash, currentCursor)}
-          locale={locale}
-          pins={navigation.data?.pins ?? { state: 'closed' }}
-          collections={navigation.data?.collections ?? []}
-          collectionsState={navigation.data?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
-        />
-        <LibrarySections active="shelf" locale={locale} />
-      </header>
-      <LibraryWorkspaceBody>
+    <LibraryWorkspace
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-5"
+      header={
+        <header className="flex min-w-0 items-center gap-2 border-b">
+          <LibraryNavigation
+            besideTitle
+            current="continue"
+            currentHref={continueCursorHref(locale, location.searchStr, location.hash, currentCursor)}
+            locale={locale}
+            pins={navigation.data?.pins ?? { state: 'closed' }}
+            collections={navigation.data?.collections ?? []}
+            collectionsState={navigation.data?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
+          />
+          <LibrarySections active="shelf" locale={locale} />
+        </header>
+      }
+    >
       <PageHeading
-          ref={heading}
-          tabIndex={-1}
-          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {m.library_continue()}
-        </PageHeading>
+        ref={heading}
+        tabIndex={-1}
+        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {m.library_continue()}
+      </PageHeading>
       {progressAvailable && (
         <AccountPassageDirectory locale={locale} linked={location.hash.replace(/^#/, '') === 'account-bookmarks'} />
       )}
@@ -346,8 +355,6 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
           setMoving(false);
         }}
       />
-      </LibraryWorkspaceBody>
-    </div>
     </LibraryWorkspace>
   );
 }

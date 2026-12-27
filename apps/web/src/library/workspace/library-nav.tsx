@@ -20,7 +20,7 @@ export type LibraryNavigationEntry = {
   label: string;
   href?: string;
   current: boolean;
-  collection?: {dynamic:boolean; liked?:boolean; count?:number|undefined};
+  collection?: { dynamic: boolean; liked?: boolean; count?: number | undefined };
   pin?: { collectionId: string; available: boolean };
 };
 type CollectionsState = 'loaded' | 'preparing' | 'denied' | 'unavailable' | 'error';
@@ -38,7 +38,7 @@ export function libraryNavigationEntries(
   const overflow: LibraryNavigationEntry[] = [];
   const collectionEntry = (collection: BuiltinCollectionRecord): LibraryNavigationEntry => ({
     id: collection.id,
-    collection: {dynamic:collection.membershipKind==='dynamic',count:collection.memberCount},
+    collection: { dynamic: collection.membershipKind === 'dynamic', count: collection.memberCount },
     label:
       collection.title ??
       (collection.membershipKind === 'dynamic' && collection.builtinKind
@@ -88,7 +88,7 @@ export function libraryNavigationEntries(
     seen.add(builtin.id);
     primary.push({
       id: builtin.id,
-      collection: { dynamic:true, liked:builtin.kind==='liked' },
+      collection: { dynamic: true, liked: builtin.kind === 'liked' },
       label: builtin.title,
       href: `/${locale}/collections/${encodeURIComponent(builtin.id)}`,
       current: typeof current === 'object' && current.collectionId === builtin.id,
@@ -131,12 +131,7 @@ export function libraryNavigationMenuEntries(
   collections: readonly BuiltinCollectionRecord[],
   locale = getLocale(),
 ): MenuEntry[] {
-  const { primary, pinned, overflow } = libraryNavigationEntries(
-    current,
-    pins,
-    collections,
-    locale,
-  );
+  const { primary, pinned, overflow } = libraryNavigationEntries(current, pins, collections, locale);
   return destinationMenuEntries([...primary, ...pinned, ...overflow]);
 }
 
@@ -193,9 +188,9 @@ export function LibraryNavigation({
   showCollectionsNotice = true,
 }: {
   collectionsCount?: ReactNode;
-  resume?:readonly ContinueEntry[]|undefined;
-  workspace?:boolean;
-  directoryHref?:string|undefined;
+  resume?: readonly ContinueEntry[] | undefined;
+  workspace?: boolean;
+  directoryHref?: string | undefined;
   current: LibraryDestination;
   /** The active personal page owns its admitted filters, display and window. */
   currentHref?: string | undefined;
@@ -210,30 +205,44 @@ export function LibraryNavigation({
 }) {
   const templateMode = useTemplateMode();
   const mobile = useIsMobile();
-  const { primary, pinned, overflow } = libraryNavigationEntries(
-    current,
-    pins,
-    collections,
-    locale,
-    comparisons,
-  );
+  const { primary, pinned, overflow } = libraryNavigationEntries(current, pins, collections, locale, comparisons);
   const reader = typeof current === 'object' && !workspace;
-  const selected = [...primary,...pinned,...overflow].find(entry=>entry.current);
-  const pages=primary.map(entry=>
-     entry.current && typeof current==='string' && currentHref ? {...entry,href:currentHref}:entry
+  const selected = [...primary, ...pinned, ...overflow].find((entry) => entry.current);
+  const pages = primary.map((entry) =>
+    entry.current && typeof current === 'string' && currentHref ? { ...entry, href: currentHref } : entry,
   );
-  const notice=<LibraryNavigationNotice pins={pins} collectionsState={collectionsState} showCollectionsNotice={showCollectionsNotice}/>;
-  const host=(content:ReactNode)=>{
-    const template=templateMode!=='off' ? <a className="ui-control mt-2 flex min-w-0 items-center border-t px-2 text-sm hover:underline" href={`/${locale}/templates?scope=saved`}>{m.tpl_gallery_saved_title()}</a> : null;
-    if(mobile||reader)return (
-      <nav aria-label={m.library_nav_sidebar_label()} data-library-navigation data-collections-state={collectionsState} className="min-w-0">
-        <DestinationMenu current={selected?.label} besideTitle={besideTitle}>
-          {content}
-          {template}
-        </DestinationMenu>
-        {notice}
-      </nav>
-    );
+  const notice = (
+    <LibraryNavigationNotice
+      pins={pins}
+      collectionsState={collectionsState}
+      showCollectionsNotice={showCollectionsNotice}
+    />
+  );
+  const host = (content: ReactNode) => {
+    const template =
+      templateMode !== 'off' ? (
+        <a
+          className="ui-control mt-2 flex min-w-0 items-center border-t px-2 text-sm hover:underline"
+          href={`/${locale}/templates?scope=saved`}
+        >
+          {m.tpl_gallery_saved_title()}
+        </a>
+      ) : null;
+    if (mobile || reader)
+      return (
+        <nav
+          aria-label={m.library_nav_sidebar_label()}
+          data-library-navigation
+          data-collections-state={collectionsState}
+          className="min-w-0"
+        >
+          <DestinationMenu current={selected?.label} besideTitle={besideTitle}>
+            {content}
+            {template}
+          </DestinationMenu>
+          {notice}
+        </nav>
+      );
     return (
       <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
         <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
@@ -244,17 +253,19 @@ export function LibraryNavigation({
       </ShellContextNavigation>
     );
   };
-  return <CollectionRail
-    locale={locale}
-    pages={pages}
-    pins={pinned}
-    collections={overflow}
-    count={collectionsCount}
-    resume={resume}
-    currentDirectory={current==='collections'?currentHref:directoryHref}
-    privateLinks={!reader}
-    host={host}
-  />;
+  return (
+    <CollectionRail
+      locale={locale}
+      pages={pages}
+      pins={pinned}
+      collections={overflow}
+      count={collectionsCount}
+      resume={resume}
+      currentDirectory={current === 'collections' ? currentHref : directoryHref}
+      privateLinks={!reader}
+      host={host}
+    />
+  );
 }
 
 export function LibraryNavigationNotice({
