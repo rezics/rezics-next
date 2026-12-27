@@ -13,10 +13,18 @@ import type { NativeCollectionMetadata } from './collection-source-native.ts';
 import { ORDINARY_COLLECTION_PAGE_LIMIT, type WorkDimensions } from './contract/index.ts';
 import key from './direct-collection-guest-key.sql';
 import decision from './direct-collection-guest.sql';
+import {
+  guestDecisionCost,
+  pairGuestTitle,
+  type Available,
+  type GuestQuery,
+  type GuestTitlePair,
+} from './direct-collection-guest-title.ts';
 import { curatedHeadPoint, cutCost } from './direct-collection-head.ts';
 import { pinCuratedHead } from './direct-collection-ordered.ts';
 import { admitPopulation, unavailable, visitorWindow } from './direct-collection-proof.ts';
 import type { CollectionInput } from './direct-collection-read.ts';
+import { titleHeadCost, type TitleHead } from './direct-collection-title.ts';
 import { admittedOwnerWorkingSource } from './owner-filter-working-source.ts';
 
 type Authority = NonNullable<ReturnType<typeof guestCollectionAuthority>>;
@@ -47,7 +55,7 @@ async function lease<T>(
     charge({ nativePoints: 1 });
     settle();
     return await withCollectionReadConnection(input.pool, admission.expires, (client) =>
-      read(client, { charge, settle, bytes: () => work.available('bytes') }),
+      read(client, { charge, settle, available: (axis) => work.available(axis) }),
     );
   } finally {
     settle();
@@ -59,7 +67,7 @@ async function lease<T>(
 type Visit = {
   charge(cost: Partial<WorkDimensions>): void;
   settle(actual?: Partial<WorkDimensions>): void;
-  bytes(): number;
+  available: Available;
 };
 
 /** The arbitrary Global handoff address is fetched only within a prepaid
@@ -71,26 +79,37 @@ async function observe(
   admission: Admission,
   metadata: NativeCollectionMetadata,
   count: number,
+  pair?: GuestTitlePair,
 ) {
   const point = curatedHeadPoint(metadata);
-  const fixed = statementBytes(decision) + cutCost.bytes;
-  const limit = Math.max(0, Math.min(2147483647, Math.floor((work.bytes() - fixed) / 6)));
+  const { decisionBytes, decisionPoints, decisionRows } = guestDecisionCost();
+  // The opening title and Global handoff are mutually exclusive. Closing
+  // always pays for the independent title check before the parent decision.
+  const fixed = decisionBytes + (pair?.closing ? titleHeadCost.bytes : 0);
+  const limit = Math.max(0, Math.min(2147483647, Math.floor((work.available('bytes') - fixed) / 6)));
   work.charge({
     statements: 1,
-    nativePoints: cutCost.nativePoints + 2,
-    nativeRows: cutCost.nativeRows + 24,
-    emptySeeks: cutCost.nativePoints + 2,
-    bytes: fixed + 6 * limit,
+    nativePoints: pair?.points ?? decisionPoints,
+    nativeRows: pair?.rows ?? decisionRows,
+    emptySeeks: pair?.misses ?? decisionPoints,
+    bytes: Math.max(fixed + 6 * limit, decisionBytes + (pair ? titleHeadCost.bytes : 0)),
   });
+  const query: GuestQuery = pair?.query ?? decision;
+  const parameters: Omit<(typeof decision)['~reylo']['input'], 'at'> = { ...point.input, locator_bytes: limit };
   return withNativeReadTime(
     client,
-    decision,
-    { ...point.input, locator_bytes: limit },
-    { clock: input.clock ?? systemClock, name: 'library_guest_collection_v1' },
+    query,
+    parameters,
+    { clock: input.clock ?? systemClock, name: pair?.name ?? 'library_guest_collection_v1' },
     async (row, time) => {
-      const bytes = fixed + 6 * Buffer.byteLength(row.movedTo ?? '');
       const complete = !!row.generation && row.matched && row.opened;
-      work.settle({ bytes, ...(complete && { emptySeeks: 1 }) });
+      const probed = pair && (pair.closing || (complete && row.eligible));
+      const bytes = decisionBytes + 6 * Buffer.byteLength(row.movedTo ?? '') + (probed ? titleHeadCost.bytes : 0);
+      const emptySeeks = (complete ? cutCost.emptySeeks : decisionPoints) + (probed ? titleHeadCost.emptySeeks : 0);
+      work.settle({ bytes, emptySeeks });
+      // Standalone close checked this pin before any parent rejection.
+      const readTitle = row.readTitle ?? unavailable;
+      if (pair?.closing) pair.closing.verify(readTitle());
       if (row.present && (!row.homeState || row.homeState === 'moved')) throw new ProblemError('partition_unavailable');
       const allowed = admission.decide(client, time, row);
       if (
@@ -101,7 +120,9 @@ async function observe(
       )
         throw new ProblemError('not_found');
       if (!row.matched || row.memberCount !== count) throw new ProblemError('stale_cursor');
-      return pinCuratedHead(metadata, input.actor, point.verify(row)) ?? unavailable();
+      const pinned = pinCuratedHead(metadata, input.actor, point.verify(row)) ?? unavailable();
+      const title = pair && !pair.closing ? { format: pair.format, row: readTitle() } : undefined;
+      return { pinned, title };
     },
   );
 }
@@ -160,21 +181,32 @@ export async function openGuestCollection(input: CollectionInput, ledger: Collec
       outputPublication: null,
       factFence: null,
     });
-    const pinned = await observe(client, input, work, admission, metadata, memberCount);
+    const format = input.visitorTitleFormat?.();
+    const pair = format ? pairGuestTitle(work.available, format) : undefined;
+    const { pinned, title } = await observe(client, input, work, admission, metadata, memberCount, pair);
     const population = admitPopulation(metadata, { memberCount, lostCurator: false }, input.limit, false, window, true);
     if (!population.visitor) unavailable();
+    const current = () => accessRoot(access) === root && actor.kind === 'anonymous';
+    const close = async (closing: CollectionSourceLedger, joint?: GuestTitlePair) => {
+      if (!current()) unavailable();
+      const fresh = authority.prepare();
+      const head = await lease(input, closing, fresh, (connection, next) =>
+        observe(connection, input, next, fresh, metadata, memberCount, joint),
+      );
+      if (head.pinned.digest !== pinned.digest) throw new ProblemError('stale_cursor');
+    };
     return {
       metadata,
       count: population.count,
       pinned,
+      title,
       bind: authority.bind,
-      async close(closing: CollectionSourceLedger) {
-        if (accessRoot(access) !== root || actor.kind !== 'anonymous') unavailable();
-        const fresh = authority.prepare();
-        const head = await lease(input, closing, fresh, (connection, next) =>
-          observe(connection, input, next, fresh, metadata, memberCount),
-        );
-        if (head.digest !== pinned.digest) throw new ProblemError('stale_cursor');
+      close: (ledger: CollectionSourceLedger) => close(ledger),
+      jointClose(available: Available, verify: (row: TitleHead) => void) {
+        if (!title || !current()) return;
+        const { generation, basis } = pinned;
+        const joint = pairGuestTitle(available, title.format, { generation, basis, verify });
+        if (joint) return (ledger: CollectionSourceLedger) => close(ledger, joint);
       },
     };
   });

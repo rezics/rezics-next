@@ -1,8 +1,17 @@
 import type { Pool, PoolClient } from 'pg';
+import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from './command.ts';
 
 type Operation = () => Promise<unknown>;
-type Owner = 'grants' | 'identity' | 'facts' | 'components' | 'history' | 'canonicalCoverage' | 'initialHolder';
+type Owner =
+  | 'grants'
+  | 'identity'
+  | 'facts'
+  | 'components'
+  | 'factsAndComponents'
+  | 'history'
+  | 'canonicalCoverage'
+  | 'initialHolder';
 type Installation = {
   readonly epoch: number;
   readonly position: bigint;
@@ -43,8 +52,14 @@ export function subjectBirthInstall(tx: CommandTransaction) {
 }
 
 export function orderedSubjectBirth(operations: Partial<Record<Owner, Operation>>): Operation[] {
-  const { grants, identity, facts, components, history } = operations;
-  if (!grants || !identity || !facts || !components || !history) throw new TypeError('Incomplete Subject installation');
+  const { grants, identity, facts, components, factsAndComponents, history } = operations;
+  if (!grants || !identity || !history) throw new TypeError('Incomplete Subject installation');
+  if (factsAndComponents) {
+    if (facts || components || operations.canonicalCoverage || operations.initialHolder)
+      throw new TypeError('Conflicting Subject installation');
+    return [grants, identity, factsAndComponents, history];
+  }
+  if (!facts || !components) throw new TypeError('Incomplete Subject installation');
   return [grants, identity, facts, components, history];
 }
 
@@ -68,6 +83,14 @@ export async function submitSubjectBirth(operations: readonly Operation[]): Prom
   let indirect: IndirectSubjectBirth | undefined;
   for (const outcome of await Promise.allSettled(issued)) {
     if (outcome.status !== 'rejected') continue;
+    // Only a native rejection already classified by the owner explains subsequent
+    // aborted statements. A client-side decline cannot excuse a server failure.
+    if (
+      isPostgresServerError(indirect?.cause) &&
+      isPostgresServerError(outcome.reason) &&
+      outcome.reason.code === '25P02'
+    )
+      continue;
     if (!(outcome.reason instanceof IndirectSubjectBirth)) throw outcome.reason;
     indirect ??= outcome.reason;
   }

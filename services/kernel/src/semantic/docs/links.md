@@ -6,7 +6,7 @@ Use the original Subject and revision to check outbound and inverse assertions. 
 
 ## Links projection write
 
-- Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
+- Touches: per changed statement, `1 + distinct values across both filter qualifiers + one for a Character inverse when present` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue [bounded re-emission](cost-reads.md#key-change-re-emission-page) over the matching degree. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
 - Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
@@ -15,6 +15,45 @@ distinct Quotation holders in one statement, using at most 100 exact route and S
 It makes no such read for other holders. Group local writes once by route. Match erasure roles
 by original page position before filtering redirected rows. A forwarded page resolves its own roles.
 
+### Cast credits
+
+The actor is the forward target. A released cast statement with a Character qualifier
+also has an inverse at that Character. Keep the extra address only on the unfiltered
+forward membership and in its repair input. This lets a later hide reach both inverses
+even when the assertion payload is no longer readable. Role filters create no additional
+Character work. One holder refresh page of 100 base credits can therefore name 200 inverse
+updates, subject to the usual 100-change receiver limit. A key refresh never adds a membership.
+Display still needs the original authorized selection and its current qualifiers.
+
+### Outbound membership
+
+The [holder writer](../upsert-outbound-links.sql) and [mapping writer](../identity-epoch-mapping-outbound.sql)
+share one primary key across present and absent rows. It contains route, holder, Context, property,
+filter and statement. A continuing assertion keeps its slot and erasure key. Display order and target
+can move. Live reads still break order ties by target and statement.
+
+[Fold the forward diff](../links.ts) before receiver paging and role assignment. Compare source revision,
+security revision and envelope position. Keep the final occurrence for the same address. A replacement
+can sort ahead of its removal in the same envelope. Install the new address once and deliver both inverse
+addresses independently. Conflicting slots or simultaneous positive destinations for one membership
+invalidate the batch.
+
+Each serializable command gates the Source and updates an existing member or inserts a missing member,
+including an initial absence. An insert collision on the membership key rolls back capture and the page
+claim. [Retry the command](../outbound-membership.ts) within its existing deadline. Only applied Global
+changes contribute the difference between the new and previous live relation flags. Holder and target
+refreshes require the observed slot and membership, advance only their own key and cannot create a row.
+
+### Editorial revision at an endpoint
+
+Use the [committed revision](cost-model.md#editorial-revision-head) on the original Subject.
+When the number is null or this transaction already has an assigned ID, read the latest history
+at the same address. With no revision, omit the [endpoint](../link-endpoints.sql),
+[date point](../link-date-points.sql), [scalar date head](../link-date-head.sql) or
+[merge head](../merges-read-latest-revision.sql). A missing date point still gets the full read.
+[Holder repair](../read-holder-facts.sql) keeps a Subject with missing history and returns a null
+revision and release together. Derive each label's revision and release from its recording transaction.
+
 ### Date order and membership
 
 For a date-ordered inverse such as a Work's editions, the earliest disclosed, nondeprecated Global publication date of each holder determines its position. A missing date sorts last. The forward order uses the target's corresponding key. The [native Page diff](../subject-page-publication-native.ts) advances the owning Subject's date clock with the public minimum. Whole-Subject visibility changes and the first delivery of a relevant imported Source withdrawal also advance that clock. Removal of an already fenced date covers a concurrent loss of the reverse dependency. Creation starts at zero.
@@ -22,6 +61,44 @@ For a date-ordered inverse such as a Work's editions, the earliest disclosed, no
 For initial positive copies, each [receiving page](../link-date-points.sql) deduplicates exact routed endpoints. A visible original with no date slot uses its actual type, revision and clock with a missing key. A single compact birth assertion also needs one matching native recording revision, no retained imported owner or separate candidate, and current public disclosure in that snapshot. Every other address goes through the complete reader after the page snapshot closes, including expanded slots, redirected originals and missing owners. The new result supplies both the date and its clock. See [mixed-page costs](cost-reads.md#key-change-re-emission-page).
 
 [Links](../links.ts) rereads the current public slot and retained Source fences with the [clock](../link-date.ts). A sort proposal must match the current positive endpoint, Context, property, statement, filter, suppression, order and membership revision/security pair. Only a newer endpoint key version can win. A key change leaves membership and counts alone, including on retry after supersession. A positive installation, move or restore owes an [exact check](../link-date-check.sql) of both addresses. Whichever copy arrives last can catch a walk that passed before its reverse path existed. An absent counterpart stays absent. The operation converges through Page delivery and Links continuations. A checkpoint for the first page alone cannot certify a later page.
+
+### Name and type installation
+
+[Read the original endpoint](../link-endpoints.sql) with its visible type, current revision and,
+only for name order, labels. Membership revision and security still belong to the holder.
+A fresh positive must compete with the previous target clock even on an absent membership.
+A hidden or redirected endpoint cannot supply a fresh key. Preserve the original address.
+On a direct visibility restoration, the initial event starts one target type walk. A visibility
+continuation only advances its holder range. The type walk can repair a missing target key with
+unchanged editorial revision because the unavailable observation supplied no newer clock.
+Date checks also compare the current type when the date generation is unchanged.
+
+After both mirrors commit, [compare actual installed copies](../link-installed.sql) before
+acknowledging the ordinary, sparse or visible page. This includes pages completed on a previous
+attempt. Direct initial holders already matched inside the inverse command need no further
+probe. A split publication, forwarded inverse or identity move carries an address-only check in
+its own commit. A later positive can catch a rename that drained before its inverse existed.
+A refresh requires a strictly newer clock and the exact live membership. A missing mirror stays
+absent. The [ordinary two-keyword case](../../../test/semantic/links.test.ts) interrupts the first
+installation and then changes the name again during withdrawal.
+
+[Mapping undo](../identity-epoch-mapping.ts) takes the address and roles from the admitted
+withdrawal. Read the current holder and target on their respective homes. A redirect changes
+only the receiving address. Never assign the terminal revision to the original key. A retained
+Character on the unfiltered cast row takes one more inverse step per withdrawal or restoration.
+The original Character remains the filter. [Account reversal](../account-agent-reversal-page.sql)
+retains the source key revision and date version with the first prepared value across retries.
+
+Budget one endpoint read per ordinary positive forward page with local targets and one check
+per 100 distinct non-date addresses. A check probes up to 100 members in each direction and
+200 distinct revision heads. A newer head can cost one further batch of endpoint reads plus
+label rows. Only mismatches need receiving writes, at most two holder updates and one target
+update per pair. For D live inbound rows, visibility restoration adds max(1, ceil(D/100))
+target pages on a fixed cut, with up to 101 reads and 100 exact forward probes per page.
+A lost reply after enqueue can repeat that page and its remaining suffix. Membership counts
+are unchanged throughout key repair.
+
+### Receiver ownership
 
 Each inbound receiving command [reads the latest redirect heads](../read-link-redirects.sql) once for
 the distinct targets in its page of at most 100 changes. A null head restores the original target.

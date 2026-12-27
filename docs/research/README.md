@@ -26,6 +26,7 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
   and [language and version](reading-and-writing/language-and-version.md).
 - **Can someone pick up where they stopped?** Check [offline edits](reading-and-writing/offline-editing.md),
   [reflowed text](reading-and-writing/reflow.md) and [interactive maps](reading-and-writing/maps.md).
+- **Can one community organize discussions by both section and tag?** Compare [forum navigation and sparse results](communities/forum-classification.md).
 - **Where does the conversation continue?** Follow [a community card](communities/community-cards.md),
   [a work discussion](communities/discussions.md), [an unavailable answer](communities/accepted-answers.md)
   and [the return to notifications](communities/notifications.md).

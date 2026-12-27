@@ -105,6 +105,15 @@ async function propose(subject: string, content: string) {
   });
 }
 
+async function slotHeads(subject: string) {
+  const slots = await admin.query(
+    `SELECT head, EXISTS (SELECT FROM semantic.search_selected WHERE route=$1 AND subject_id=$2) AS selected
+     FROM semantic.search_selection_slot WHERE route=$1 AND subject_id=$2`,
+    [routeOf(subject), subject],
+  );
+  return slots.rows;
+}
+
 test('the mounted source reads current selected nonrelation heads without obsolete history', async () => {
   const book = await created({
     type: 'schema:Book',
@@ -119,6 +128,7 @@ test('the mounted source reads current selected nonrelation heads without obsole
   const compactId = statementId(book, 'schema:inLanguage');
   const dateId = statementId(book, 'schema:datePublished');
   const partition = subjectPartition(book.id);
+  expect(await slotHeads(book.id)).toEqual([]);
 
   const preferred = await propose(book.id, 'en');
   const competing = await propose(book.id, 'fr');
@@ -137,24 +147,30 @@ test('the mounted source reads current selected nonrelation heads without obsole
       expectedHead: null,
     });
   }
-  const adoptKey = randomUUID();
-  await adoptCandidates(pool, {
-    subject: book.id,
-    actor: await actor(),
-    idempotencyKey: adoptKey,
-    digest: digest(adoptKey),
-    authorization: await authorization('context:adopt'),
-    deadline: deadline(),
-    context: GLOBAL_CONTEXT,
-    property: 'schema:inLanguage',
-    mode: 'replace',
-    selection: [
-      { candidate: preferred.candidate, rank: 'preferred' },
-      { candidate: competing.candidate, rank: 'normal' },
-    ],
-    expectedHead: 1,
-    release: { digest: bundledDigest, release: bundledRelease },
-  });
+  async function replaceLanguages(
+    expectedHead: number,
+    selection: { candidate: string; rank: 'preferred' | 'normal' }[],
+  ) {
+    const adoptKey = randomUUID();
+    await adoptCandidates(pool, {
+      subject: book.id,
+      actor: await actor(),
+      idempotencyKey: adoptKey,
+      digest: digest(adoptKey),
+      authorization: await authorization('context:adopt'),
+      deadline: deadline(),
+      context: GLOBAL_CONTEXT,
+      property: 'schema:inLanguage',
+      mode: 'replace',
+      selection,
+      expectedHead,
+      release: { digest: bundledDigest, release: bundledRelease },
+    });
+  }
+  await replaceLanguages(1, [
+    { candidate: preferred.candidate, rank: 'preferred' },
+    { candidate: competing.candidate, rank: 'normal' },
+  ]);
 
   const neighbor = await created({
     type: 'schema:Book',
@@ -253,6 +269,23 @@ test('the mounted source reads current selected nonrelation heads without obsole
   );
   const afterLate = (await source.read(partition, [book.id])).subjects[0]!;
   expect(afterLate.statements.some((row) => row.property === 'schema:datePublished')).toBe(false);
+
+  // Resume behind both live changes. Neither slot has a selected row to reject an older assertion.
+  await replaceLanguages(2, []);
+  const subjectKey = [routeOf(book.id), book.id];
+  await admin.query(
+    `UPDATE semantic.search_selection_state SET ready=false, phase='facts', after_slot=DEFAULT, after_seq=DEFAULT
+     WHERE route=$1 AND subject_id=$2`,
+    subjectKey,
+  );
+  await admin.query('DELETE FROM semantic.search_selected WHERE route=$1 AND subject_id=$2 AND NOT active', subjectKey);
+  // Five statement facts, three Global adoptions and two phase transitions.
+  for (let step = 0; step < 10; step++) {
+    const fold = await admin.query('SELECT semantic.search_rebuild_one($1,$2) AS ready', subjectKey);
+    expect(await slotHeads(book.id)).toEqual([{ head: 3, selected: false }]);
+    expect(fold.rows[0]!.ready).toBe(step === 9);
+  }
+  expect((await source.read(partition, [book.id])).subjects[0]!.statements).toEqual([]);
 });
 
 test('candidate reads keep an empty home in the original snapshot and refuse its later owner move', async () => {
@@ -441,6 +474,10 @@ test('lifecycle, disclosure, qualifier change and unreadied coverage stay distin
   const readyEmpty = await source.read(subjectPartition(empty.id), [empty.id]);
   expect(readyEmpty.subjects[0]!.statements).toEqual([]);
   expect(readyEmpty.subjects[0]!.labels).toEqual([{ language: 'en', value: 'Ready empty' }]);
+
+  // An unadopted proposal expands an empty slot without installing a Global head.
+  await propose(empty.id, 'de');
+  expect(await slotHeads(empty.id)).toEqual([{ head: 0, selected: false }]);
 
   await admin.query(
     `UPDATE semantic.search_selection_state

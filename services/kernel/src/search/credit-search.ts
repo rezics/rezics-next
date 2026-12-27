@@ -103,7 +103,7 @@ const bounded = (value: string, max = 256) =>
   value.isWellFormed() &&
   encoder.encode(value).byteLength <= max;
 
-function validEntry(entry: CreditSearchEntry, workId: string): boolean {
+export function validCreditSearchEntry(entry: CreditSearchEntry, workId: string): boolean {
   const w = entry.witness;
   return (
     w.workId === workId &&
@@ -129,7 +129,7 @@ function collectCreditNames(
       entry.witness.qualifiers.length > CREDIT_SEARCH_LIMITS.qualifiersPerCredit
     )
       return 'incomplete';
-    if (!validEntry(entry, workId)) return 'unavailable';
+    if (!validCreditSearchEntry(entry, workId)) return 'unavailable';
     if (!entry.namesComplete) return 'incomplete';
     if (collected.statements.has(entry.witness.statementId)) return 'unavailable';
     collected.statements.add(entry.witness.statementId);

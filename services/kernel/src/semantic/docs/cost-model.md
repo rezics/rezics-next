@@ -25,6 +25,28 @@ after reading and validating the complete suffix against the Link worker's input
 same-home session or an uncovered foreign component remains a blocker. Polls refresh this evidence in
 their next snapshot.
 
+## Editorial revision head
+
+Native creation stores revision 1 on the routed Subject. Writers advance the number in the same
+holder mutation as the release, identity or terms. The [consent retraction](../statement-disclosure-retract-security.sql)
+uses the security update and clears the head when the candidate's release differs from the holder's.
+Security revisions, source loss, identity versions and release activation retain independent authority.
+
+The [deferred guards](../../../db/semantic/schema.sql) require a managed head to start at 1, stay
+at the same number or advance one step, and match its exact immutable revision and release.
+Every later revision also probes the final holder. A separate history append beyond its head clears
+the shortcut in the same transaction. A null head stays null. Such holders can lack history or have a
+placeholder release. Readers use the [exact history lookup](subject-reading.md#current-editorial-revision)
+in that case. The same lookup applies inside a writer before its deferred checks run.
+
+One native birth adds one deferred Subject trigger and one revision key probe. The revision trigger's
+predicate excludes revision 1. There is no second Subject write, new index, worker or client statement.
+A normal numbered edit adds one deferred trigger per head and one per append, each probing one key.
+The append's conditional update writes zero rows on a matched head. A separate unpaired append can
+invalidate one holder, including its ordinary update triggers. A replay or no-effect edit advances neither
+side. [Book birth and correction](../../../test/semantic/book-canonical-birth.test.ts) cover the holder
+write count, failed advance and a separate append with rollback.
+
 ## Anonymous Book preview
 
 An anonymous Global Book Detail without caller session components can supply one incomplete position from the
@@ -45,12 +67,38 @@ backoff of up to 100 ms with no attempt-count cap. Fence waits and extra constan
 partition polls remain charged. The default deadline and executor behavior do not
 change.
 
+For a fresh mounted Book on an idle home, count driver submissions and sequential waits separately.
+Assume a warm base release, unmetered native pipeline, current actor with complete empty inverse,
+Global authority, no terminal mapping, mounted Rating and the [ordered writer](../../command/docs/execution.md).
+Rate and release cost two submissions in two waits. Add [time and actor preparation](../../access/subject-birth-admission.ts)
+and [Global authorization](../../access/resource-authorization.ts) in two waits,
+then three submissions together for the home probe, BEGIN and lock transfer.
+Receipt lookup with guarded allocation and enrollment take two submissions together.
+
+* A single English label takes eight more submissions in one wait. They refresh the timeout,
+  install grants and identity, write the Fact and Page together, guard History accounts, fence the
+  event and receipt, record positioned History and force deferred constraints.
+* An English label with a same-home keyword and word count takes ten in that wait. It separates
+  Facts from Page and includes native canonical coverage. A qualifying foreign name can add one holder.
+
+Each pays a separate COMMIT. Inside the writer slot this totals 16 or 18 submissions plus Access,
+eight waits and three pool checkouts with the retained native account session. Before the slot,
+bearer authentication adds one submission, wait and checkout. The release and clock batches include
+three additional SQL instructions. Triggers and server execution still count. A retained Page can
+consume the entire label submission budget with ROLLBACK in place of COMMIT before a fresh ordinary
+attempt. Charge waits inside the slot, retries, cleanup and handoff to occupancy. These counts imply no latency bound.
+
 A fresh Book writes one [erasure index entry](cost-erasure.md#distinct-origins-in-the-erasure-source-directory)
 each for Subject and revision. Combining the former two entries per table adds one four-byte integer
 to each retained key and removes a two-field key per table. A label also avoids one statement retention
-entry. Both a single label and a label with a keyword and word count save three index entries with
-unchanged row counts. Additional statement Facts still pay for retention. These are logical key costs
-before tuple overhead, alignment and page occupancy.
+entry. These erasure and retention changes save three index entries for either Book example.
+Additional statement Facts still pay for retention.
+
+[Selection maintenance](../search-source-cost.md#selection-writes-and-cold-fold) writes one ready
+state row for either Book. A label alone needs no selection slots. A compact keyword and word count
+write two selected rows and avoid two empty slot rows and their two primary key entries. The omitted
+fields total 82 bytes of row data and 72 bytes of index keys before tuple overhead, alignment and
+page occupancy. A first expansion or Global adoption still writes a slot marker.
 
 Each [native Source set](lifecycle.md#native-command-record-sources) costs one insert and one UUID
 generation inside its existing trigger. A rolled-back attempt still pays that work. Receipt replay skips

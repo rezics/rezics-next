@@ -73,12 +73,12 @@ LEFT JOIN LATERAL (
     WHERE l.route = s.route AND l.subject_id = s.subject_id AND l.candidate_id = s.candidate_id
       AND l.state IN ('deleted', 'purging', 'purged')
     UNION ALL
+    SELECT 1 FROM semantic.retraction r
+    WHERE r.route = s.route AND r.subject_id = s.subject_id AND r.candidate_id = s.candidate_id
+    UNION ALL
     SELECT 1 FROM semantic.statement_disclosure d
     WHERE d.route = s.route AND d.subject_id = s.subject_id AND d.candidate_id = s.candidate_id
-      AND (NOT d.disclosed OR EXISTS (
-        SELECT 1 FROM semantic.retraction t
-        WHERE t.route = d.route AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id
-      ))
+      AND NOT d.disclosed
   )
 ) languages ON true
 ORDER BY wanted.ordinal;

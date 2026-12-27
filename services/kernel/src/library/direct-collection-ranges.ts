@@ -24,7 +24,7 @@ import {
   visitCollectionClock,
   withCollectionLedger,
 } from './direct-collection-read.ts';
-import { openTitleOrder } from './direct-collection-title.ts';
+import { openTitleOrder, titleHeadCost } from './direct-collection-title.ts';
 import { observeVisitorPairs } from './direct-collection-visitor.ts';
 
 type Check = (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<void>;
@@ -108,19 +108,22 @@ export async function openVisitorSource(
     // needs four seeks instead of a reference plus an order insertion.
     // Reserve both title seeds (including the lookahead batch), the closing
     // header and the worst-case private slot claim.
-    const titlePoints = title ? 2 * 6 + 3 + 264 : 0;
-    const fixed = initial.used.nativePoints + closingReader + lateChanges + observations + 32 + titlePoints;
+    const titlePoints = title ? 2 * 6 + titleHeadCost.nativePoints + 264 : 0;
+    // The opening receipt already paid a paired header, including a miss.
+    // Only the parent part estimates the later source close.
+    const parent = initial.used.nativePoints - (guest?.title ? titleHeadCost.nativePoints : 0);
+    const fixed = parent + closingReader + lateChanges + observations + 32 + titlePoints;
     const perPair = (title ? 4 : 1 + 7) + 2 + 4 * (6 + (roles?.probeCount ?? 0));
     const limit = Math.min(requested, Math.floor((ledger.allowance().remaining.nativePoints - fixed) / perPair));
     if (limit < 1) unavailable();
     return limit;
   }
 
-  async function titles(format: string, allowance: WorkAllowance) {
+  async function titles(format: string, allowance: WorkAllowance, installation?: string) {
     if (!curated || titleState !== 'unused') unavailable();
     titleState = 'busy';
     const { result: order, work } = await visit('structure', allowance, (ledger) =>
-      openTitleOrder(input, metadata, curated.pinned, format, ledger),
+      openTitleOrder(input, metadata, curated.pinned, format, ledger, installation, guest?.title),
     );
     if (!order) {
       titleState = 'done';
@@ -128,6 +131,8 @@ export async function openVisitorSource(
     }
     titleState = 'open';
     const index: CollectionTitleIndex = {
+      build: order.build,
+      installation: order.installation,
       digest: order.digest,
       lineage: order.lineage,
       stamp: order.stamp,
@@ -136,12 +141,40 @@ export async function openVisitorSource(
         titleState = 'busy';
         const { result, work } = await visit('packet', allowance, async (ledger, at) => {
           const page = await order.range(ledger, start, width(requested, reader, at, ledger, true));
-          const readable = await observeVisitorPairs(input, ledger, at, page.rows, source, reader);
+          const readable = await observeVisitorPairs(input, ledger, at, page.pairs, source, reader);
           return page.settle(readable);
         });
         titleState = 'open';
         return { ...result, work };
       },
+      async hydrate(witnesses, allowance, reader) {
+        if (titleState !== 'open') unavailable();
+        titleState = 'busy';
+        const { result, work } = await visit('packet', allowance, async (ledger, at) => {
+          const keys = collectionPoints(witnesses, metadata.route);
+          profile(reader, at);
+          const settle = await order.hydrate(ledger, keys);
+          const readable = await observeVisitorPairs(input, ledger, at, keys, source, reader);
+          return settle(readable);
+        });
+        titleState = 'open';
+        return { witnesses: result, work };
+      },
+      ...(guest?.title && {
+        closeWithSource(owner: VisitorCollectionSource, allowance: WorkAllowance) {
+          if (owner !== source || titleState !== 'open') unavailable();
+          const { remaining } = current(allowance);
+          const close = guest.jointClose((axis) => remaining[axis], order.verify);
+          if (!close) return;
+          titleState = 'busy';
+          closed = true;
+          return visitCollectionClock(input, allowance, async (ledger) => {
+            await close(ledger);
+            titleState = 'done';
+            return ledger.receipt();
+          });
+        },
+      }),
       async close(allowance) {
         if (titleState !== 'open') unavailable();
         titleState = 'busy';

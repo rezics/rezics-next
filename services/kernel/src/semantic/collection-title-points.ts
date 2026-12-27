@@ -5,7 +5,11 @@ import { hasPretransactionReadSession, withBoundedReadConnection } from '../data
 import { routeOf } from '../route/route.ts';
 import points from './collection-title-points.sql';
 
-const maxBytes = 8192;
+export const MAX_COLLECTION_TITLE_BYTES = 8192;
+
+export type CollectionTitlePoint =
+  | Readonly<{ kind: 'withheld' }>
+  | Readonly<{ kind: 'visible'; title: string | null }>;
 
 /** A completed native observation lost its title authority. Transport failures
  * and expired checkouts never establish that distinction. */
@@ -35,7 +39,7 @@ export async function readCollectionTitlePoints(
   pool: Pool,
   terminals: readonly string[],
   deadline: number,
-): Promise<readonly (string | null)[]> {
+): Promise<readonly CollectionTitlePoint[]> {
   requireCollectionTitleRead(pool, deadline);
   if (terminals.length > 100) incomplete();
   if (!terminals.length) return [];
@@ -46,18 +50,21 @@ export async function readCollectionTitlePoints(
     deadline,
     (client) => {
       if (client.getTransactionStatus() !== 'I') incomplete();
-      return nativeSourceQuery(client, points, { routes, terminals: ids, max_bytes: maxBytes });
+      return nativeSourceQuery(client, points, { routes, terminals: ids, max_bytes: MAX_COLLECTION_TITLE_BYTES });
     },
     readLifetimeOptions,
   );
   requireCollectionTitleRead(pool, deadline);
   if (rows.length !== ids.length) missing();
-  return rows.map(({ id, visibility, title }, i) => {
+  return rows.map(({ id, visibility, title }, i): CollectionTitlePoint => {
     if (id !== ids[i]) missing();
-    if (visibility === 'hidden' || visibility === 'taken_down') return null;
+    if (visibility === 'hidden' || visibility === 'taken_down') return { kind: 'withheld' };
     if (visibility !== 'visible') missing();
-    if (title !== null && (typeof title !== 'string' || !title.isWellFormed() || Buffer.byteLength(title) > maxBytes))
+    if (
+      title !== null &&
+      (typeof title !== 'string' || !title.isWellFormed() || Buffer.byteLength(title) > MAX_COLLECTION_TITLE_BYTES)
+    )
       missing();
-    return title;
+    return { kind: 'visible', title };
   });
 }

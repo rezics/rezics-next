@@ -33,6 +33,7 @@ import readDisclosure from './statement-disclosure-read.sql';
 import updateDisclosure from './statement-disclosure-update.sql';
 import readPrivateLinks from './private-links.sql';
 import bumpSecurity from './moderation-bump-security.sql';
+import retractSecurity from './statement-disclosure-retract-security.sql';
 import readVisibility from './read-visibility.sql';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 
@@ -460,7 +461,8 @@ export async function changeStatementDisclosure(
           ],
         });
         const visibility = await readVisibility.run(tx, { route, subject_id: row.subject_id });
-        const security = await bumpSecurity.run(tx, {
+        const security = await retractSecurity.run(tx, {
+          release: row.release,
           route,
           subject_id: row.subject_id,
           expected_security_revision: visibility!.securityRevision,

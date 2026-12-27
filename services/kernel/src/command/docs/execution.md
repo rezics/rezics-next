@@ -90,7 +90,15 @@ receipt cannot evaluate the allocation. Only the initial Subject revision with t
 unsealed Source set can enroll. The opening returns the set's [incarnation](../../semantic/docs/lifecycle.md#native-command-record-sources)
 for the later body and seal checks. The ordered installation submits creator grants, identity, facts,
 Page components, account guard, fence, History and deferred constraints on that same writer.
-The installed native receiver can
+For a Book whose only Fact is one English label with no targets, the [existing label writer](../../semantic/record-source-set.ts)
+handles the Fact, Page and seal in one statement. A retained publication point or live dependency
+can require further Page work and change the event list. In that case the writer raises `PBR02`
+before the submitted fence can run. [Drain the replies](../subject-birth.ts), accepting subsequent
+server `25P02` errors only as consequences of that classified abort. After confirmed rollback,
+reauthorize and use ordinary Page processing to declare all events and their History scopes.
+Unexpected replies and cleanup failures cannot authorize that fallback.
+
+For Books with statements the installed native receiver can
 finish [empty canonical coverage](../../semantic/canonical-birth-coverage.ts) and prepare a
 [local named Link holder](../../semantic/docs/links.md#links-projection-write) at the end of that flight.
 Only the original home writes. The independent Links checkpoint and target still follow commit.

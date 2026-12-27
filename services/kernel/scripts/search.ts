@@ -9,6 +9,7 @@ import {
   runDocker,
 } from '../../../scripts/compiler-database.ts';
 import { workerLocalContainerError } from '../../../scripts/stack-run.ts';
+import base from '../db/search/opensearch/image.json';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const imageDirectory = resolve(directory, 'db/search/opensearch');
@@ -43,6 +44,18 @@ export function searchImageTag(context = imageDirectory): string {
 }
 
 export function buildSearchImage(): string {
+  // Check the actual inputs even on a cache hit. The reader and the native
+  // growth comparison both depend on this version and base-image digest.
+  const dockerfile = readFileSync(resolve(imageDirectory, 'Dockerfile'), 'utf8');
+  const descriptor = readFileSync(resolve(imageDirectory, 'book-rank-receiver/plugin-descriptor.properties'), 'utf8');
+  const firstStage = dockerfile.match(/^[ \t]*FROM[ \t]+(\S+)[ \t]+AS[ \t]+search-base[ \t]*$/im);
+  const versions = descriptor.match(/^opensearch\.version=.*$/gm);
+  if (
+    firstStage?.[1] !== `opensearchproject/opensearch:${base.version}@${base.digest}` ||
+    versions?.length !== 1 ||
+    versions[0] !== 'opensearch.version=' + base.version
+  )
+    throw new Error('Align the OpenSearch Dockerfile and receiver descriptor with db/search/opensearch/image.json');
   const image = searchImageTag();
   const existing = spawnSync('docker', ['image', 'inspect', image], {
     cwd: imageDirectory,

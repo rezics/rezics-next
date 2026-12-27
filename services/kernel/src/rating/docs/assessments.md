@@ -2,64 +2,90 @@
 
 [Kernel Rating](../README.md)
 
-Use [native ballots](../classification-ballot.ts) to assess disclosed associations. [Own assessments](my-assessments.md) supports return and withdrawal. A [provider observation](source-classifications.md) is independent.
+Use a [native ballot](../classification-ballot.ts) to say whether a tag fits.
+[My classification assessments](my-assessments.md) lets the voter return or withdraw it.
+[Provider observations](source-classifications.md) supply separate evidence.
 
-A classification association is the exact current Semantic statement, not its display label. The first native reader supports only disclosed Global associations whose released property is in the `classification` group and targets `skos:Concept`. Realm-local candidates are unavailable until their disclosure contract is adopted. Association identity binds the original candidate, release and revision, subject, target, Global context and qualifiers, including spoiler qualifiers. The actor home retains the association identifiers and a digest of that immutable binding, not a copied Semantic statement. Reads do not follow redirects. A replacement or redirected candidate stays unavailable until a native rebind policy exists. Source confidence, source voter counts and inferred source ballots never seed these native totals.
+## What a ballot establishes
 
-The mounted APIs are:
+A reader supports the statement “this novel is hard science fiction.” Three votes in favor
+and two against give 60% support **among the five eligible ballots on that statement**.
+Adding a false-positive flag leaves that fraction unchanged. The result says nothing about
+the reader's enjoyment of the novel or the views of silent members of a book club.
 
-- `PUT /v1/subjects/{id}/classification-associations/{associationId}/assessment` with `{ "assessment": "support" | "oppose", "falsePositive": boolean }`.
-- `DELETE /v1/subjects/{id}/classification-associations/{associationId}/assessment` withdraws the whole ballot.
-- `GET /v1/subjects/{id}/classification-associations/{associationId}/assessment` reads only the authenticated person's slot.
-- `GET /v1/subjects/{id}/classification-associations/{associationId}/aggregate` reads the privacy-qualified native aggregate.
+[Semantic](../../semantic/classification-association.ts) resolves the exact currently selected,
+disclosed Global statement. Its released property must belong to the `classification` group
+and target a `skos:Concept`. The binding includes the Subject, candidate (`associationId`),
+slot, property, Concept, Global Context, release, revision, qualifiers including spoilers and
+statement digest. The actor's partition stores the identifiers and a digest of this binding.
+Reads never follow redirects. A replacement candidate with the same label must qualify on its
+own and inherits no ballots. A changed binding cannot silently reuse the old slot.
 
-Their mounted action labels are `classification_ballot:set`, `classification_ballot:read_own` and `classification_ballot:read_aggregate`.
-One current slot belongs to the account and exact association. A set response contains `associationId`, `revision` and `delivery`. The own-state response contains `hasBallot`, `assessment`, `falsePositive`, `revision` and `pending`; `pending` compares only that person's slot revision with their retained target contribution. A changed write returns `delivery: "enqueued"`; an unchanged write returns `delivery: "unchanged"`. Neither response claims that the public aggregate has changed.
+The ballot writes no [editorial verdict or selection](../../../../../docs/catalogue/relationships.md#compare-and-decide-an-exact-slot).
+It also leaves ratings, reaction counts and rankings alone. Source confidence and imported
+counts never seed a native tally. **Club ballots are a proposal.** The current aggregate has
+no Realm electorate and the reader admits no Realm-local statement. To claim that a club
+endorsed an association, establish [who speaks for the group](../../../../../docs/relationships.md#who-speaks-for-a-group).
 
-Below five eligible current ballots, the aggregate is `{ "associationId": "…", "state": "suppressed", "pending": "unknown" }` and includes no numeric count, fraction, voter identifier or ordering clue. At five or more, `state: "published"` includes support and oppose counts, an independent false-positive count, `supportFraction = supportCount / (supportCount + opposeCount)`, `asOf`, `generation` and `pending: "unknown"`. The fraction is defined only when support plus oppose has a denominator. The public pending state is unknown because an exact association-home read does not scan actor homes. Published values describe the last delivered target-home generation; current Semantic subject, target, association, spoiler and moderation disclosure gates apply on every own-state and aggregate read. Loss of current association disclosure hides the aggregate immediately without erasing private ballot provenance.
+## Write and read a ballot
 
-The default worker consumes the actor-home outbox with `projectBatch`, preserves source route, epoch and position, and applies each actor slot revision once at the association home. It subtracts the exact retained contribution before adding the next eligible contribution. Account suspension, reinstatement and tombstone events use the existing Access lifecycle producer; cleanup advances through indexed pages of at most 50 ballots per actor. An empty page still emits `classification-ballot.cleanup` after writing `cleanup_pending=false`, because that write cannot be noEffect; the follow-up envelope is then no-effect. Exact replay of either command is receipt-only. Charge the lifecycle command, empty cleanup fence, follow-up no-effect fence and receipt replays separately. A redirect or replacement never transfers a contribution. These totals are separate from `rating.vote`, rating figures, reaction counts, semantic acceptance and imported source statistics. Web owns the following subject classification reader/editor; this slice adds no second presentation owner.
+The [mounted routes](../routes.ts) use the prefix
+`/v1/subjects/{id}/classification-associations/{associationId}`.
+One current slot belongs to the authenticated account and exact association.
 
-Support fraction is support divided by support plus oppose, false-positive flags count independently, public pending is unknown without an actor-home scan, own pending compares only the caller's slot revision with its retained contribution, changed writes say enqueued and unchanged writes say unchanged.
+| Request | Action | Result |
+| --- | --- | --- |
+| `PUT /assessment` | `classification_ballot:set` | Set `assessment` to `support` or `oppose` and supply the independent `falsePositive` boolean. The response gives `associationId`, `revision` and `delivery` (`enqueued` for a change, `unchanged` otherwise). |
+| `DELETE /assessment` | `classification_ballot:set` | Withdraw the entire ballot. Success returns 204. |
+| `GET /assessment` | `classification_ballot:read_own` | Return the caller's slot. Own `pending` compares only its revision with the retained contribution at the association home. |
+| `GET /aggregate` | `classification_ballot:read_aggregate` | Return the last delivered generation subject to current disclosure and the threshold below. |
 
-The source factory is `createClassificationBallotCommands({ pool, access, clock? })`, exported with the input and
-mounted response schemas from `rating/register.ts`. Its `set`, `clear`, `readOwn` and `readAggregate` methods back
-the existing Subject receiver. Client publication must derive methods and aliases from these mounted declarations.
-The native source does not supply a replacement Client DTO or a second presentation.
+Both writes require an `Idempotency-Key`. The optional query `expectedRevision` must match the
+locked slot revision. An acknowledgement cannot establish the public result.
+Use the [mounted schemas](../schemas.ts) for response types. The generated Client and
+[Subject controls](../../../../../docs/catalogue/scores.md#classification-assessment-on-pages)
+consume the methods backed by `createClassificationBallotCommands` in [Rating](../register.ts).
 
-The Subject receiver derives ballot methods and successful response types directly from the admitted
-mounted Client declarations, retaining its existing runtime validation and unavailable fallbacks.
+Below five eligible ballots, suppress all numbers, progress and ordering clues. At five or more,
+publish support and oppose counts, `supportFraction = supportCount / (supportCount + opposeCount)`,
+the independent flag count, `asOf` and `generation`. Public `pending` stays `"unknown"` because
+an aggregate read does not check every actor's current slot. Each read rechecks Subject,
+target, association, spoiler and moderation disclosure. Loss of visibility hides the aggregate
+without erasing the private ballot.
 
-Retain each represented actor partition as an aggregate source witness and return retryable unavailability
-while its native relay checkpoint trails its current head, including unrelated pending work, rather than publish
-potentially ineligible ballots during lifecycle cleanup.
+These examples show a write acknowledgement, an own read and the two aggregate states.
 
-Every accepted contribution revision advances the aggregate generation, including changes that leave numeric totals
-unchanged. Each target transaction also retains that source partition's greatest native epoch/position. Aggregate
-reads collect the exact aggregate and its source prefix twice. For each represented source, its current native epoch
-must match the delivered epoch and its relay checkpoint must equal its current log head. The initial and final
-collections must agree, including aggregate generation and source membership. Missing, moved, unavailable or changed
-witnesses fail the read without a partial result. Cleanup remains bounded and asynchronous; its unfinished events
-keep the source frontier behind the head. No currentness check enumerates voters or joins foreign partitions.
-Both the point reader and the existing own-page aggregate receiver apply this same witness.
-
-Own-state reads repeat the current account, actor lifecycle generation, exact private slot and actor-home witness
-after reading delivery state. Both point readers repeat Semantic's current exact association and native Access
-after payload selection. A visibility loss returns the same 404 as absence; a changed binding or witness returns a
-retryable failure. An own slot whose retained binding already differs returns the ordinary 404, never a false empty slot. A visible mismatched binding cannot be edited or silently rebound. Withdrawing after lost
-visibility still returns only 204 under the existing own-account rule.
-
-The existing receiver can represent these responses without new UI:
-
-```json
+```jsonl
 { "associationId": "019a1b2c-3d4e-7f00-8a00-5ab1ec702102", "revision": "2", "delivery": "enqueued" }
 { "associationId": "019a1b2c-3d4e-7f00-8a00-5ab1ec702102", "hasBallot": true, "assessment": "oppose", "falsePositive": true, "revision": "2", "pending": true }
 { "associationId": "019a1b2c-3d4e-7f00-8a00-5ab1ec702102", "state": "suppressed", "pending": "unknown" }
 { "associationId": "019a1b2c-3d4e-7f00-8a00-5ab1ec702102", "state": "published", "supportCount": 3, "opposeCount": 2, "falsePositiveCount": 4, "supportFraction": 0.6, "asOf": "2026-11-03T23:00:00.000Z", "generation": "8", "pending": "unknown" }
 ```
 
-A withheld association returns the ordinary `not_found` problem, with no retained state or aggregate. A dependency,
-source backlog or changing witness returns the existing retryable unavailable problem and no count or new frontier.
+## Delivery and disclosure
+
+The default worker consumes the actor-home outbox with `projectBatch`, preserves source route,
+epoch and position, and applies each actor slot revision once at the association home. It
+subtracts the retained contribution before adding the next eligible one. Account suspension,
+reinstatement and tombstone events use the Access lifecycle producer. [Cleanup](#cost-lifecycle-cleanup)
+advances through indexed pages of at most 50 ballots per actor.
+
+Every accepted contribution revision advances the aggregate generation, including changes that leave numeric totals
+unchanged. Each target transaction also retains that source partition's greatest native epoch/position. Aggregate
+reads collect the exact aggregate and its source prefix twice. For each represented source, its current native epoch
+must match the delivered epoch and its relay checkpoint must equal its current log head. The initial and final
+collections must agree, including aggregate generation and source membership. Missing, moved, unavailable or changed
+witnesses fail the read without a partial result. Unfinished cleanup events keep the source frontier
+behind the head. Even unrelated work on a represented partition can delay the read. Both the point
+reader and the own-page aggregate receiver apply this check without enumerating voters or joining
+foreign partitions.
+
+Own-state reads repeat the current account, actor lifecycle generation, exact private slot and actor-home witness
+after reading delivery state. Both point readers repeat Semantic's current exact association and native Access
+after payload selection. A withheld association or an own slot whose retained binding already differs
+returns the same 404 as absence. A voter can still withdraw a hidden ballot under the own-account
+rule and receive only 204. A dependency failure, source backlog or binding change during the read
+returns retryable unavailability with no count or new frontier.
 Retry the original read. An uncertain command retains its original method, body, key, credentials and receipt
 component; retry that exact command before separately refreshing current own state. An exact receipt replay returns
 the original response only after current admission, even if a later command has changed the slot.

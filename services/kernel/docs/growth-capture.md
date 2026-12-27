@@ -11,7 +11,8 @@ Use the public API in [growth.ts](../test/support/growth.ts).
 
 - A raw `capture` keeps native notices and their plans. Choose it to inspect every tree
   or [combine databases](#combine-databases). Set `includeBackends` to record backend PIDs
-  on statements and plans. `checkGrowth` requests these for measured operations.
+  on statements and plans and count [foreground checkout attempts](growth-verdicts.md#counted-units).
+  `checkGrowth` requests these for measured operations.
 - `captureWithFoldedCost` or `captureMode: 'cost-folded'` runs the same complete caller and
   returns `CostFoldedCapture`. [Folding](../test/support/growth-cost-fold.ts) retains bounded
   occurrence costs and provenance. Each processed notice releases its reserved bytes and

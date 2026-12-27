@@ -1,38 +1,43 @@
 import { expect, test } from 'bun:test';
 import { openGrowthDatabase } from '../support/growth.ts';
 
-type Estimate = {
-  records: string;
-  documents_per_subject_projection: string;
-  floor_without_book_inventory_bytes: string;
-  fixed_floor_bytes: string;
-  rejects_nominal_tib: boolean;
-  units_and_fixed_bytes_per_object: Record<string, [number, number]>;
+// Independent fixture counts per kind. Each triple gives units, listed rows and fixed bytes per unit.
+const committedMix = {
+  book: [6, 15, 838],
+  cited_subject: [4, 5, 298],
+  thread_with_opening: [4, 3, 315],
+  reply: [20, 2, 196],
+  retained_post_revision: [10, 1, 92],
+  active_vote: [40, 1, 49],
+  private_checkpoint: [12, 2, 184],
+  adoption: [2, 2, 136],
+  chapter_release: [2, 2, 136],
 };
 
-// Only a negative result is conclusive. A small floor says nothing about peak storage or throughput.
-test('mixed placement counts retained revisions, independent votes and both Subject projections', async () => {
+test('mixed placement separates committed Books from expanded roles and counts both Subject projections', async () => {
   const sql = await Bun.file(
     new URL('../../../../scripts/performance/mixed-record-placement.sql', import.meta.url),
   ).text();
   const db = await openGrowthDatabase();
   try {
-    const { rows } = await db.admin.query<Estimate>(sql);
-    expect(rows.map(({ records }) => Number(records))).toEqual([1e9, 3e9, 1e10]);
-    for (const row of rows) {
-      const costs = row.units_and_fixed_bytes_per_object;
-      const entries = Object.values(costs);
-      expect(entries.length).toBe(9);
-      expect(entries.reduce((n, [units]) => n + units, 0)).toBe(100);
-      expect(entries.every(([, width]) => width > 0)).toBe(true);
-      const baskets = Number(row.records) / 100;
-      const bytes = baskets * entries.reduce((n, [units, width]) => n + units * width, 0);
-      expect(Number.isSafeInteger(bytes)).toBe(true);
-      expect(Number(row.fixed_floor_bytes)).toBe(bytes);
-      expect(Number(row.floor_without_book_inventory_bytes)).toBeLessThan(bytes);
-      expect(Number(row.documents_per_subject_projection)).toBe(baskets * (costs.book![0] + costs.cited_subject![0]));
-      expect(row.rejects_nominal_tib).toBe(bytes > 2 ** 40);
-    }
+    const { rows } = await db.admin.query(sql);
+    // Compare pg bigint strings directly. A missing inventory sum must never become zero.
+    const expected = [1e9, 3e9, 1e10].map((records) => {
+      const baskets = records / 100;
+      return {
+        records: String(records),
+        documents_per_subject_projection: String(baskets * 10),
+        rows_without_book_inventory: String(baskets * 238),
+        floor_without_book_inventory_bytes: String(baskets * 16_528),
+        committed_listed_rows: String(baskets * 244),
+        fixed_floor_bytes: String(baskets * 17_032),
+        expanded_listed_rows: String(baskets * (238 + 6 * 30)),
+        expanded_fixed_bytes: String(baskets * (16_528 + 6 * 30 * 37)),
+        rejects_nominal_tib: records === 1e10,
+        committed_mix: committedMix,
+      };
+    });
+    expect(rows).toEqual(expected);
     console.info('mixed-placement', JSON.stringify(rows));
   } finally {
     await db.close();

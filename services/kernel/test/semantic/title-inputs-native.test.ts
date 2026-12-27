@@ -5,8 +5,12 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { createSemanticTitleInputsAdapter } from '../../src/semantic/adapters/title-inputs.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../../src/semantic/collection-changes.ts';
 import { readCollectionTitlePoints } from '../../src/semantic/collection-title-points.ts';
+import { readSubjectPageStates } from '../../src/semantic/public-subject-facts.ts';
+import { slotId } from '../../src/semantic/slots.ts';
+import readTitleInputs from '../../src/semantic/title-inputs-read.sql';
+import readProvenance from '../../src/semantic/title-inputs-provenance-read.sql';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from './outcome-driver.ts';
 
 let driver: SemanticOutcomeDriver;
@@ -83,11 +87,13 @@ test('ordered Collection changes exclude rolled back writes and preserve a repla
     expect((await readCollectionChanges(since)).changes.some((row) => row.id === id)).toBe(false);
 
     await setVisibility('hidden');
-    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([null]);
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([{ kind: 'withheld' }]);
     const closing = await openCollectionBarrier(input);
     if (!closing.stamp) throw new Error('Expected a drained writer');
     await setVisibility('visible');
-    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual(['Mutation coverage']);
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([
+      { kind: 'visible', title: 'Mutation coverage' },
+    ]);
     const result = await readCollectionChanges(since);
     expect(result.reset).toBe(false);
     expect(result.lineage).toBe(opening.lineage);
@@ -350,6 +356,51 @@ test('native title triggers touch only the distinct typed homes without serializ
   }
 });
 
+test('display and shelf reads see a pending revision and preserve missing history', async () => {
+  const id = await createSubject('Display revision');
+  const route = routeOf(id)!;
+  const home = partitionOf(route);
+  const writer = await driver.fixtures.pool.connect();
+  const observe = async (subject: string, revision: number | null) => {
+    const key = { route, id: subject };
+    const input = { partition_no: home, context_id: driver.globalContext };
+    const language = slotId(subject, 'schema:inLanguage');
+    const labels: Record<string, string> = subject === id ? { en: 'Display revision' } : {};
+    const expected = { id: subject, revision: revision === null ? null : String(revision) };
+    expect(await readSubjectPageStates(writer, home, [subject])).toMatchObject([{ id: subject, revision }]);
+    const titles = await readTitleInputs.run(writer, { ...input, subjects: [{ ...key, original: language }] });
+    expect(titles).toMatchObject([{ ...expected, labels }]);
+    const sources = await readProvenance.run(writer, {
+      ...input,
+      subjects: [{ ...key, language_slot: language, labels, original: null }],
+    });
+    expect(sources).toMatchObject([expected]);
+    if (subject === id) expect(sources).toMatchObject([{ labelBindings: { en: { revision: '1' } } }]);
+  };
+  try {
+    await observe(id, 1);
+    await writer.query('BEGIN');
+    // Before deferred validation the head still says 1. The label keeps its original support.
+    await writer.query(
+      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+       SELECT route,subject_id,2,'propose',current_release,gen_random_uuid()
+       FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
+      [route, id],
+    );
+    await observe(id, 2);
+    const placeholder = newId(route);
+    await writer.query(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id)
+       VALUES ($1,$2,'schema:Book',gen_random_uuid())`,
+      [route, placeholder],
+    );
+    await observe(placeholder, null);
+  } finally {
+    if (writer.getTransactionStatus() !== 'I') await writer.query('ROLLBACK');
+    writer.release();
+  }
+});
+
 test('native title currentness follows term and original-language writers', async () => {
   const subjectId = await createSubject(`Title input ${randomUUID()}`);
   const beforeTitle = await currentTitle(subjectId);
@@ -418,7 +469,7 @@ test('native title currentness follows term and original-language writers', asyn
   expect(afterLanguage.entries[0]).toMatchObject({ originalLanguage: 'ja' });
   // The shared order follows the first language, independent of original-language presentation.
   expect(await readCollectionTitlePoints(driver.fixtures.pool, [subjectId], Date.now() + 10_000)).toEqual([
-    'Zweiter Titel',
+    { kind: 'visible', title: 'Zweiter Titel' },
   ]);
 });
 

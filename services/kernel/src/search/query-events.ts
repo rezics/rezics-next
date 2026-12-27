@@ -16,3 +16,9 @@ export const SEARCH_ERASURE_PROGRESS = 'com.rezics.search.erasure.progress.v1';
 export const SEARCH_ERASURE_EVENTS = {
   [SEARCH_ERASURE_PROGRESS]: Type.Object({}, { additionalProperties: false }),
 };
+
+/** A home advanced its external version. This carries no Subject change or completion receipt. */
+export const DISCOVERY_CREDIT_POSITION_ADVANCED = 'com.rezics.search.discovery.credit-position-advanced.v1';
+export const DISCOVERY_CREDIT_EVENTS = {
+  [DISCOVERY_CREDIT_POSITION_ADVANCED]: Type.Object({}, { additionalProperties: false }),
+};

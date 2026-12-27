@@ -8,10 +8,10 @@ WITH installed AS (
   RETURNING epoch
 ), advanced AS (
   UPDATE library.collection_title_publication
-  SET epoch=:epoch, version=version+1, lineage=:lineage, stamp=:stamp::text::bigint,
+  SET epoch=:epoch::uuid, version=version+1, lineage=:lineage::text, stamp=:stamp::text::bigint,
       pending_subject=:subject::nullable(uuid), pending_stamp=:mark::nullable(text)::bigint,
       pending_through=:through::nullable(text)::bigint, resume_build=:resume::nullable(uuid)
-  WHERE singleton AND epoch=:prior AND version=:version::nullable(text)::bigint
+  WHERE singleton AND epoch=:prior::nullable(uuid) AND version=:version::nullable(text)::bigint
   RETURNING epoch
 ), moved AS (
   SELECT epoch FROM installed UNION ALL SELECT epoch FROM advanced
@@ -26,12 +26,12 @@ WITH installed AS (
       due_at=CASE WHEN h.state='ready' THEN clock_timestamp() ELSE h.due_at END,
       version=h.version+(h.state='ready')::integer
   FROM (SELECT DISTINCT build FROM targets) t
-  WHERE cardinality(:builds)>0 AND h.build=t.build AND h.publication=:epoch AND h.state<>'drain'
+  WHERE cardinality(:builds::uuid[])>0 AND h.build=t.build AND h.publication=:epoch::uuid AND h.state<>'drain'
   RETURNING h.build
 ), marked AS (
   UPDATE library.collection_title_interest i SET dirty=greatest(i.dirty,t.mark)
   FROM targets t JOIN awake a USING(build)
-  WHERE cardinality(:builds)>0 AND (i.subject,i.build)=(t.subject,t.build)
+  WHERE cardinality(:builds::uuid[])>0 AND (i.subject,i.build)=(t.subject,t.build)
   RETURNING true
 )
 SELECT EXISTS(SELECT 1 FROM moved) AS moved, (SELECT count(*)::integer FROM marked) AS marked LIMIT 1;

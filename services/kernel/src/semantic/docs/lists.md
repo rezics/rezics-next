@@ -133,7 +133,6 @@ invoked. A retained body cannot renew a permission or restore a principal.
 
 ## List presentation cost
 
-
 - Touches: at most 100 raw originals, native current identity/control points, original and terminal
   Access/source headers, active Type metadata, at most four configured properties and three output
   values per property, their bounded selected slots, exact candidate/revision/author/consent/account/tuple points, bounded related
@@ -150,6 +149,39 @@ invoked. A retained body cannot renew a permission or restore a principal.
   greater-than-eight-pages access-path guard. Native privacy cases are in
   `list-presentation-privacy.test.ts`; released book/film/recipe and withholding cases remain in
   `list-presentation-facts.test.ts`. Verify native execution and quantitative fit independently.
+
+### Standalone public Books responses
+
+The [catalogue adapter](../../search/http/catalogue.ts) can open List on the anonymous Summary
+snapshot for 1–100 distinct, fully disclosed original Books from an exact Book query with
+descriptions. The installed guest reader, actor, pool, deadline, requested IDs and Types must match.
+The Summary rows prove visibility for the native permission formula on that snapshot. Its activation
+must match the request's digest and head, including when no row survives. Only the observed activation
+and an active route-zero home on that same snapshot replace the List pointer read. An activation
+change requires a Search restart. The singleton language query remains restricted to one Subject.
+
+Capture the guarded self mappings and selected facts before Summary commits. Release the connection
+before foreign preparation and publish only the result of the ordinary List close. A changed close or
+`semantic_not_ready` withholds optional facts. Mixed Editions, incomplete disclosure, derived readers,
+metered work, composed pages, previews and missing mapping guards keep the independent List path.
+
+For a warm First or Next page of 20 such Books in English, count SQL statements including transaction
+controls from response fill only. Assume stable guarded self mappings, covered editorial writes and
+no media, selected values, links, account dependencies or fences. Ranking, admission, the route's
+initial release and the final Search checks have separate costs.
+
+| Observation | Independent | Shared |
+| --- | ---: | ---: |
+| Summary including representative slots, requested language, Access and homes | 9 | 9 |
+| List opening including homes and headers, mapping and relation checkpoint with scalar heads | 8 | 3 |
+| List close including fresh floors, Access, guarded headers, relation checkpoint and current release | 8 | 8 |
+| Total with editorial write positions | 25 | 20 |
+| Total with pristine creation proofs on both observations | 27 | 22 |
+
+The warm Summary pointer replaces the separate visibility read. Sharing saves five statements per
+response by removing the opening release and floors query, permission time and formula, BEGIN and
+COMMIT. These are source counts. The [focused case](../../../test/search/book-summary-opening.test.ts)
+compares both paths with a disclosed count and checks a security revision change before closing.
 
 ## Qualified list work context
 

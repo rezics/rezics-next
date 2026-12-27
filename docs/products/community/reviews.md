@@ -8,20 +8,36 @@ which you can explain your answer. You can do either one on its own.
 
 ## Rate a work
 
-Open the work or edition and check the question. The standard scale runs from 0 to 10
-in half-point steps. Choose a score and its audience, then save. A new rating starts
-private. Revisit it in **Library** under **My ratings**.
+Open the work and check the question. On a book page, find the overall rating beside
+the cover. It runs from 0 to 10 in half-point steps. Choose a score and its audience,
+then save. Your starting audience is private unless you changed the default in
+**Settings → Privacy**.
+
+You might give a novel 8 overall and 6 for characterization. If a book club offers
+that question on the page, choose **Answer this question** beside it. Check its
+wording and scale, then save your answer. Changing the 6 leaves the 8 beside the
+cover intact. To rate a translation, open the exact edition and choose
+**Rate this edition** if a suitable question is available.
+
+Revisit your answers in **Library** under **My ratings**.
 
 If two answers have the same title and question, use the short reference beside the
 title or question to tell them apart. Choose **Manage answer** and open the information
 button to copy the original references. Two older answers may now open the same work
 after a merge. The original answers stay separate.
 
-Private and public answers both count anonymously in eligible group scores. Clear your
-answer to stop counting it. Zero is a valid rating. A work or release needs five votes
-before its average appears. Read the group name beside the score to distinguish Global
-from a particular [Realm](realms.md). If two Realms have the same name, match the short
-reference in the comparison list to the one beside the score before removing a group.
+## Whose ratings count?
+
+Read the question and group name beside each average. Your overall rating can count
+both in Global and among members of a [Realm](realms.md) you join. You only need to
+answer once. Leaving the club removes your contribution to its average after the
+recount. You keep your answer, though you may lose access to a protected question.
+If two Realms have the same name, match their short references before removing one
+from a comparison.
+
+Private and public answers both count anonymously in eligible averages. Clear an
+answer to withdraw it. Zero is a valid overall rating. Each work or release average
+needs five eligible votes for that question and group.
 
 ## Write a review
 

@@ -3,8 +3,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import {
   ORDINARY_COLLECTION_PAGE_LIMIT,
   type CollectionTitleIndex,
-  type CollectionWitness,
-  type OrderedCollectionRow,
+  type CollectionTitleKey,
+  type CollectionTitleRow,
   type VisitorCollectionSource,
 } from '../library/contract/index.ts';
 import { routeOf } from '../route/contract.ts';
@@ -12,7 +12,6 @@ import { CollectionCoverageProgress, openCollectionCoverage } from './collection
 import type { captureTitlePackets, CollectionSelection } from './collection-order.ts';
 import type { titleCollectionIdentity } from './collection-ordered-page.ts';
 import type { openTitleWindow, TitleLocator, TitleWindowState } from './collection-title-window.ts';
-import { scopeOrderedNameKey } from './scope-ordered.ts';
 import type { PublicSearchPage } from './service-contract.ts';
 
 type Input = {
@@ -22,10 +21,12 @@ type Input = {
   identity: ReturnType<typeof titleCollectionIdentity>;
   window: Awaited<ReturnType<typeof openTitleWindow>>;
   limit: number;
-  capture(batches: readonly (readonly CollectionWitness[])[], display: boolean): ReturnType<typeof captureTitlePackets>;
+  capture(batches: readonly (readonly TitleLocator[])[], display: boolean): ReturnType<typeof captureTitlePackets>;
+  verify(point: CollectionTitleKey, original: string | null): string | null;
   project(points: CollectionSelection['point'][], next: string | null): Promise<PublicSearchPage>;
   checkCatalogue(): Promise<void>;
-  authorize(requireLive: () => void): Promise<void>;
+  /** Close this index and its source, then reauthorize the visit. */
+  authorize(requireLive: () => void, index: CollectionTitleIndex): Promise<void>;
   settleFailure(error: unknown): never;
 };
 
@@ -46,14 +47,16 @@ function follows(a: Uint8Array, id: string, b: Uint8Array, previous: string) {
   return difference > 0 || (difference === 0 && id > previous);
 }
 
-function locate({ terminal, original, occurrence, key }: OrderedCollectionRow): TitleLocator {
+function locate({ terminal, original, occurrence, key, proof }: CollectionTitleRow): TitleLocator {
   if (
+    !(proof instanceof Uint8Array) ||
+    proof.length !== 32 ||
     !(key instanceof Uint8Array) ||
     !key.length ||
     key.length > 1537 ||
     (key[0] !== 0x73 && !(key[0] === 0x7a && key.length === 1))
   )
-    unavailable();
+    changed();
   return { terminal, original, occurrence, keyDigest: digest(key) };
 }
 
@@ -65,6 +68,18 @@ function matches(a: TitleLocator | undefined, b: TitleLocator) {
     a.occurrence === b.occurrence &&
     a.keyDigest === b.keyDigest
   );
+}
+
+type TitleInputs = Awaited<ReturnType<typeof captureTitlePackets>>['packets'][number]['inputs'];
+
+function confirm(input: Input, keys: readonly CollectionTitleRow[], inputs: TitleInputs) {
+  if (inputs.length !== keys.length) changed();
+  for (const [i, { terminal, label, live }] of inputs.entries()) {
+    const key = keys[i]!;
+    if (key.terminal !== terminal) changed();
+    const name = input.verify(key, label);
+    if (live !== undefined && live !== name) changed();
+  }
 }
 
 /** Select only a bounded prefix of the exact title order. A short packet can
@@ -81,11 +96,24 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
   const batches: (readonly TitleLocator[])[] = [];
   let after = state?.after ?? null;
   const retained = state && !state.ready ? state.rows : [];
+  // Only live, disclosed keys enter this request. Windows and cursors keep
+  // fixed locators, never the normalized title or its input proof.
+  const disclosed: (readonly CollectionTitleRow[])[] = [];
+  let last: CollectionTitleKey | undefined;
+  function locateBatch(witnesses: readonly CollectionTitleRow[], saved?: readonly TitleLocator[]) {
+    if (saved && saved.length !== witnesses.length) changed();
+    return witnesses.map((row, i) => {
+      const locator = locate(row);
+      if (saved && !matches(saved[i], locator)) changed();
+      if (last && !follows(row.key, row.terminal, last.key, last.terminal)) changed();
+      last = row;
+      return locator;
+    });
+  }
   if (state?.ready) {
     batches.push(state.rows.slice(0, limit));
     if (state.rows.length > limit) batches.push(state.rows.slice(limit));
   } else {
-    let last: OrderedCollectionRow | undefined;
     const advance = async (width: number) => {
       const start = after !== null ? { after } : identity.at && { at: identity.at, keyDigest: identity.at.keyDigest };
       const slice = await index.advance(start, width, work.remaining(), cut.reader).catch(settleFailure);
@@ -95,15 +123,10 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
         (slice.next !== null && (!slice.next || slice.next === after || Buffer.byteLength(slice.next) > 2048))
       )
         unavailable();
-      const rows = slice.witnesses.map((row) => {
-        const locator = locate(row);
-        if (last && !follows(row.key, row.terminal, last.key, last.terminal)) changed();
-        last = row;
-        return locator;
-      });
-      batches.push(rows);
       after = slice.next;
-      return rows.length;
+      batches.push(locateBatch(slice.witnesses));
+      disclosed.push(slice.witnesses);
+      return slice.witnesses.length;
     };
     const width = ORDINARY_COLLECTION_PAGE_LIMIT;
     const n = await advance(state ? width : Math.min(width, limit + 1));
@@ -128,27 +151,21 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
   const selected = [...retained];
   const points: CollectionSelection['point'][] = [];
   const capture = await input.capture(batches, !state || state.ready);
-  let prior: Buffer | undefined;
-  for (const [packet, batch] of batches.entries()) {
-    const result = capture.packets[packet]!;
-    // Compare in source order. Sorting the witnesses to fit a fresh
-    // selection would conceal a missed rename or inverted boundary.
-    const included = new Set(result.rows.map((row) => row.point.subject.id));
-    const passing = batch.filter((row) => included.has(row.terminal));
-    if (passing.length !== result.rows.length || (state?.ready && passing.length !== batch.length)) changed();
-    for (const [i, row] of passing.entries()) {
-      const point = result.rows[i]!.point;
-      const key = scopeOrderedNameKey(point.name);
-      if (
-        point.subject.id !== row.terminal ||
-        digest(key) !== row.keyDigest ||
-        (prior && !follows(key, row.terminal, prior, points.at(-1)!.subject.id))
-      )
-        changed();
-      prior = key;
-      points.push(point);
+  for (const [i, batch] of batches.entries()) {
+    const packet = capture.packets[i]!;
+    if (!state?.ready) confirm(input, disclosed[i]!, packet.inputs);
+    let passing = 0;
+    for (const row of batch) {
+      const point = packet.rows[passing]?.point;
+      if (!point || point.subject.id !== row.terminal) {
+        if (state?.ready) changed();
+        continue;
+      }
+      passing++;
       selected.push(row);
+      points.push(point);
     }
+    if (passing !== packet.rows.length) changed();
   }
   if (identity.at && !matches(selected[0], identity.at)) changed();
   const rows = selected.slice(0, limit + 1);
@@ -159,9 +176,21 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
     const next = extra ? await identity.next(extra, cut.watermark) : null;
     response = await input.project(points.slice(0, limit), next);
   }
-  await capture.finalize();
-  for (const batch of batches)
-    work.native(await input.source.prove(batch, work.remaining(), cut.reader).catch(settleFailure));
+  const closing = await capture.finalize();
+  for (const [i, batch] of batches.entries()) {
+    if (state?.ready) {
+      // The authorized lookup is the final pair proof on replay. Check both
+      // private captures against its keys before any page or progress escapes.
+      const page = await index.hydrate(batch, work.remaining(), cut.reader).catch(settleFailure);
+      work.native(page.work);
+      locateBatch(page.witnesses, batch);
+      confirm(input, page.witnesses, capture.packets[i]!.inputs);
+      confirm(input, page.witnesses, closing[i]!);
+    } else {
+      confirm(input, disclosed[i]!, closing[i]!);
+      work.native(await input.source.prove(batch, work.remaining(), cut.reader).catch(settleFailure));
+    }
+  }
   await input.checkCatalogue();
   const watermark = await cut.close();
   if (watermark !== cut.watermark) changed();
@@ -177,15 +206,14 @@ export async function readTitlePage(input: Input) {
   let settling = false;
   async function close(requireLive: () => void) {
     requireLive();
-    coverage.work.native(await index.close(coverage.work.remaining()).catch(input.settleFailure));
-    await input.authorize(requireLive);
+    await input.authorize(requireLive, index);
     settling = true;
   }
   async function advance(next: TitleWindowState, requireLive: () => void) {
     await close(requireLive);
     await window.save(next);
     requireLive();
-    return { kind: 'advanced', title: true, episode: window.episode, digest: identity.observation } as const;
+    return { kind: 'advanced', title: true, episode: window.episode, digest: identity.basis } as const;
   }
   try {
     let cut;

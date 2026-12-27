@@ -438,7 +438,7 @@ BEGIN
       CASE WHEN revocation IS NOT NULL THEN previous END);
   INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
     VALUES(r,id,coalesce(sequence_no,0)+1,nullif(destination,id),tid);
-  UPDATE semantic.subject SET current_release=release_digest,projection_pending=true
+  UPDATE semantic.subject SET current_release=release_digest,current_revision=current_revision+1,projection_pending=true
     WHERE route=r AND subject_id=id;
   IF s.visibility='visible' AND previous=id THEN
     UPDATE semantic.partition_subjects SET visible=visible-1 WHERE partition_no=r/16;
@@ -1113,18 +1113,24 @@ BEGIN
     END IF;
     IF seeded_name THEN
       extra:=owner.changes;
-    ELSIF TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
+    ELSIF TG_TABLE_NAME='term_head' AND TG_OP IN ('INSERT','UPDATE')
         AND edit_tx IS NOT NULL
         AND EXISTS (
           SELECT FROM semantic.subject s JOIN semantic.revision r USING (route,subject_id)
           WHERE s.route=owner.route AND s.subject_id=owner.subject_id
             AND r.recorded_transaction_id=edit_tx AND r.kind='terms'
+            AND (s.current_revision IS NULL OR s.current_revision=r.revision)
             AND r.xmin=pg_current_xact_id()::xid AND s.xmin=r.xmin
             AND s.canonical_name IS NOT DISTINCT FROM semantic.canonical_subject_name_from_heads(s.route,s.subject_id)
         ) THEN
-      -- A mixed upsert runs UPDATE before INSERT. Both see the final heads.
-      -- Retain each real label's witnesses without rewriting the same Subject.
+      -- The term writer supplied the final canonical name with the count
+      -- and revision. An unchanged count lets that one holder write supply
+      -- the first label's witnesses. A mixed upsert fires UPDATE before INSERT.
       extra:=owner.changes;
+      IF current_setting('semantic.term_label_witness',true)=edit_tx::text THEN
+        extra:=extra-1;
+        PERFORM set_config('semantic.term_label_witness','',true);
+      END IF;
     ELSE
       PERFORM semantic.refresh_canonical_subject_name(owner.route,owner.subject_id);
       extra:=owner.changes-1;
@@ -1302,10 +1308,15 @@ CREATE FUNCTION semantic.capture_copy_erasure() RETURNS trigger
     AS $$
 DECLARE r record; existing_key bigint;
 BEGIN
+ -- A different slot cannot inherit the current assertion's erasure key.
+ IF TG_TABLE_NAME='outbound_link' AND TG_OP='UPDATE' THEN
+  IF OLD.slot_id IS DISTINCT FROM NEW.slot_id THEN
+   RAISE EXCEPTION 'Outbound membership cannot change slot' USING ERRCODE='23514';
+  END IF;
+ END IF;
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
- -- The candidate key is used only to attach incoming roles. Each native
- -- ON CONFLICT keeps the stored key, and deferred capture still runs for
- -- both the native basis and any later inherited roles.
+ -- Updates already carry the stored key. Deferred capture still checks
+ -- the native basis and later inherited roles even without explicit roles.
  IF NEW.erasure_roles='[]'::jsonb THEN RETURN NEW; END IF;
  -- BEFORE INSERT also runs for ON CONFLICT. Use the exact receiving native key, never the discarded sequence value.
  IF TG_OP='INSERT' THEN
@@ -1314,8 +1325,10 @@ BEGIN
     AND x.context_id=NEW.context_id AND x.property=NEW.property AND x.source_subject_id=NEW.source_subject_id
     AND x.statement_id=NEW.statement_id AND x.filter_value=NEW.filter_value;
   ELSE
+   -- A rename or remapped target keeps the same outbound membership.
    SELECT erasure_key INTO existing_key FROM semantic.outbound_link x WHERE x.route=NEW.route AND x.subject_id=NEW.subject_id
-    AND x.context_id=NEW.context_id AND x.property=NEW.property AND x.statement_id=NEW.statement_id AND x.filter_value=NEW.filter_value AND x.order_key=NEW.order_key AND x.target_subject_id=NEW.target_subject_id;
+    AND x.context_id=NEW.context_id AND x.property=NEW.property
+    AND x.filter_value=NEW.filter_value AND x.statement_id=NEW.statement_id;
   END IF;
   IF existing_key IS NOT NULL THEN NEW.erasure_key:=existing_key; END IF;
  END IF;
@@ -3015,8 +3028,8 @@ BEGIN
     WHERE NOT (SELECT blocked_agent.denied FROM blocked_agent)
   ), created AS (
     INSERT INTO semantic.subject
-      (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage, canonical_name)
-    SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,
+      (route, subject_id, type, recorded_transaction_id, current_facts, current_release, current_revision, book_birth_lineage, canonical_name)
+    SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,1,
            CASE WHEN input.type='schema:Book' THEN (
              SELECT core.subject_retention_store_v1()||'/'||restore.restore_generation::text
              FROM dbos.workflow_writer_fence_domain restore WHERE restore.singleton
@@ -4475,6 +4488,38 @@ BEGIN
   NEW.captured_shared_v1:=false;
   RETURN NEW;
 END $$;
+
+CREATE FUNCTION semantic.guard_subject_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Native creation starts at one. Unversioned inputs retain the historical
+  -- lookup even if their placeholder current_release happens to match.
+  IF TG_TABLE_NAME='revision' THEN
+    -- Ordinary writers advance the holder in their own mutation. An
+    -- independent history append invalidates the shortcut once. Never
+    -- manufacture a release or change the authoritative history.
+    UPDATE semantic.subject SET current_revision=NULL
+      WHERE route=NEW.route AND subject_id=NEW.subject_id AND current_revision<NEW.revision;
+  ELSIF NEW.current_revision IS NOT NULL THEN
+    IF TG_OP='INSERT' THEN
+      IF NEW.current_revision<>1 THEN
+        RAISE EXCEPTION 'Invalid initial Subject revision' USING ERRCODE='23514';
+      END IF;
+    ELSIF OLD.current_revision IS NULL OR NEW.current_revision<OLD.current_revision
+       OR NEW.current_revision::bigint>OLD.current_revision::bigint+1 THEN
+      RAISE EXCEPTION 'Invalid Subject revision advance' USING ERRCODE='23514';
+    END IF;
+    -- Creation and identity changes can write the holder before its history.
+    IF NOT EXISTS (SELECT FROM semantic.revision r
+                   WHERE (r.route,r.subject_id,r.revision)=(NEW.route,NEW.subject_id,NEW.current_revision)
+                     AND r.release=NEW.current_release) THEN
+      RAISE EXCEPTION 'Missing Subject revision or mismatched release' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
 
 CREATE FUNCTION semantic.guard_subject_security() RETURNS trigger
     LANGUAGE plpgsql
@@ -7360,9 +7405,10 @@ CREATE FUNCTION semantic.search_project_adoption(a semantic.adoption) RETURNS vo
     AS $$
 BEGIN
   IF a.context_id <> '00000000-0000-8000-8000-000000000000'::uuid THEN RETURN; END IF;
-  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id, expanded, head)
-    VALUES (a.route, a.subject_id, a.slot_id, true, a.head)
-    ON CONFLICT (route, subject_id, slot_id) DO UPDATE SET expanded = true, head = EXCLUDED.head
+  -- Even an empty Global selection must fence older heads and compact replay.
+  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id, head)
+    VALUES (a.route, a.subject_id, a.slot_id, a.head)
+    ON CONFLICT (route, subject_id, slot_id) DO UPDATE SET head = EXCLUDED.head
       WHERE semantic.search_selection_slot.head < EXCLUDED.head;
   IF NOT FOUND THEN RETURN; END IF;
   DELETE FROM semantic.search_selected WHERE route = a.route AND subject_id = a.subject_id AND slot_id = a.slot_id;
@@ -7406,21 +7452,19 @@ CREATE TABLE semantic.fact (
 CREATE FUNCTION semantic.search_project_fact(f semantic.fact) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE expanded_slot boolean; r semantic.revision%ROWTYPE;
+DECLARE r semantic.revision%ROWTYPE;
 BEGIN
   IF f.kind <> 'statement' THEN RETURN; END IF;
-  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id)
-    VALUES (f.route, f.subject_id, f.slot_id) ON CONFLICT DO NOTHING;
   IF f.operation = 'expand' THEN
-    UPDATE semantic.search_selection_slot SET expanded = true
-      WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id;
+    -- Only expanded slots have rows. Replaying expansion must preserve a later Global head.
+    INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id)
+      VALUES (f.route, f.subject_id, f.slot_id) ON CONFLICT DO NOTHING;
     DELETE FROM semantic.search_selected WHERE route = f.route AND subject_id = f.subject_id
       AND slot_id = f.slot_id AND compact;
     RETURN;
   END IF;
-  SELECT expanded INTO expanded_slot FROM semantic.search_selection_slot
-    WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id;
-  IF expanded_slot THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM semantic.search_selection_slot
+    WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id) THEN RETURN; END IF;
   IF f.operation = 'retract' THEN
     INSERT INTO semantic.search_selection_retraction VALUES (f.route, f.subject_id, f.slot_id, f.statement_id, f.log_seq)
       ON CONFLICT (route, subject_id, slot_id, candidate_id) DO UPDATE
@@ -7457,10 +7501,14 @@ CREATE FUNCTION semantic.search_project_insert() RETURNS trigger
     AS $$
 DECLARE f semantic.fact%ROWTYPE; a semantic.adoption%ROWTYPE;
 BEGIN
-  INSERT INTO semantic.search_selection_state (route, subject_id)
-    VALUES (NEW.route, NEW.subject_id) ON CONFLICT DO NOTHING;
-  -- Serialize cold folding against only this source's native maintenance, never other homes.
+  -- Serialize with the cold fold before reading any slot. New Subjects already have a state row.
   PERFORM 1 FROM semantic.search_selection_state WHERE route = NEW.route AND subject_id = NEW.subject_id FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO semantic.search_selection_state (route, subject_id)
+      VALUES (NEW.route, NEW.subject_id) ON CONFLICT DO NOTHING;
+    PERFORM 1 FROM semantic.search_selection_state WHERE route = NEW.route AND subject_id = NEW.subject_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'selection state changed during projection' USING ERRCODE = '40001'; END IF;
+  END IF;
   IF TG_ARGV[0] = 'fact' THEN f := NEW; PERFORM semantic.search_project_fact(f);
   ELSE a := NEW; PERFORM semantic.search_project_adoption(a); END IF;
   RETURN NEW;
@@ -7482,10 +7530,13 @@ CREATE FUNCTION semantic.search_rebuild_one(r integer, s uuid) RETURNS boolean
     AS $$
 DECLARE state semantic.search_selection_state%ROWTYPE; f semantic.fact%ROWTYPE; a semantic.adoption%ROWTYPE;
 BEGIN
-  INSERT INTO semantic.search_selection_state (route, subject_id)
-    SELECT r, s FROM semantic.subject WHERE route = r AND subject_id = s ON CONFLICT DO NOTHING;
   SELECT * INTO state FROM semantic.search_selection_state WHERE route = r AND subject_id = s FOR UPDATE;
-  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT FOUND THEN
+    INSERT INTO semantic.search_selection_state (route, subject_id)
+      SELECT r, s FROM semantic.subject WHERE route = r AND subject_id = s ON CONFLICT DO NOTHING;
+    SELECT * INTO state FROM semantic.search_selection_state WHERE route = r AND subject_id = s FOR UPDATE;
+    IF NOT FOUND THEN RETURN false; END IF;
+  END IF;
   IF state.ready THEN RETURN true; END IF;
   IF state.phase = 'facts' THEN
     SELECT * INTO f FROM semantic.fact WHERE route = r AND subject_id = s AND kind = 'statement'
@@ -8677,7 +8728,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone) RETURNS jsonb
+CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone, p_ordered boolean) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -8721,6 +8772,9 @@ BEGIN
   -- A retained publication point or dependency returns to the Page owner before sealing.
   IF publication->>'stage' = 'done' THEN
     PERFORM semantic.seal_record_source_set(home, p_tx, p_incarnation);
+  ELSIF p_ordered AND publication->>'stage' IN ('initialized', 'owners') THEN
+    -- The submitted fence cannot include additional Page events. Abort before it can run.
+    RAISE EXCEPTION 'Initial label requires the Page owner' USING ERRCODE = 'PBR02';
   END IF;
   RETURN publication;
 END;
@@ -8853,6 +8907,8 @@ CREATE TABLE semantic.account_agent_moved_link (
     context_id uuid DEFAULT '00000000-0000-8000-8000-000000000000'::uuid NOT NULL,
     source_revision integer,
     source_security_revision bigint,
+    source_key_revision integer,
+    source_date_version bigint,
     present boolean,
     source_type text,
     order_key text,
@@ -11751,6 +11807,8 @@ CREATE TABLE semantic.outbound_link (
     source_key_revision integer DEFAULT 0 NOT NULL,
     source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
     target_date_version bigint DEFAULT '-1'::bigint NOT NULL,
+    character_target uuid,
+    CONSTRAINT outbound_link_character_check CHECK (((character_target IS NULL) OR (relation AND (filter_value = '00000000-0000-0000-0000-000000000000'::uuid) AND (target_subject_id <> '00000000-0000-0000-0000-000000000000'::uuid)))),
     CONSTRAINT outbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT outbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT outbound_link_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -11759,7 +11817,7 @@ CREATE TABLE semantic.outbound_link (
     CONSTRAINT outbound_link_source_security_revision_check CHECK ((source_security_revision >= 0)),
     CONSTRAINT outbound_link_target_revision_check CHECK ((target_revision >= 0)),
     CONSTRAINT outbound_link_value_check CHECK ((value = ANY (ARRAY['value'::text, 'somevalue'::text, 'novalue'::text]))),
-    CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id)
+    CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, statement_id)
 );
 
 CREATE TABLE semantic.outbound_link_count (
@@ -12658,8 +12716,8 @@ CREATE TABLE semantic.search_selection_slot (
     route integer NOT NULL,
     subject_id uuid NOT NULL,
     slot_id uuid NOT NULL,
-    expanded boolean DEFAULT false NOT NULL,
     head integer DEFAULT 0 NOT NULL,
+    CONSTRAINT search_selection_slot_head_check CHECK ((head >= 0)),
     CONSTRAINT search_selection_slot_pkey PRIMARY KEY (route, subject_id, slot_id)
 );
 
@@ -12688,6 +12746,7 @@ CREATE TABLE semantic.subject (
     canonical_name text COLLATE pg_catalog."C",
     book_birth_lineage text,
     first_book_listing_transaction_id uuid,
+    current_revision integer,
     CONSTRAINT subject_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT subject_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT subject_security_revision_check CHECK ((security_revision >= 0)),
@@ -12705,7 +12764,8 @@ CREATE VIEW semantic.search_subject AS
         CASE
             WHEN semantic.search_agent_erased(route, subject_id) THEN 'hidden'::text
             ELSE visibility
-        END AS visibility
+        END AS visibility,
+    current_revision
    FROM semantic.subject s;
 
 CREATE TABLE semantic.source_candidate (
@@ -13135,7 +13195,7 @@ CREATE INDEX erasure_inbox_unsettled ON semantic.erasure_inbox (route, account_i
 
 CREATE INDEX erasure_locator_event ON semantic.erasure_locator (partition_no, delivery_position, store, record_key, account_id, role);
 
-CREATE INDEX erasure_locator_source ON semantic.erasure_locator (partition_no, source_transaction_id, store, record_key, account_id, role);
+CREATE INDEX erasure_locator_source ON semantic.erasure_locator (partition_no, source_transaction_id, store, record_key, account_id, role) WHERE (store = 'write_basis'::text);
 
 CREATE INDEX erasure_locator_work ON semantic.erasure_locator (partition_no, account_id, priority, store, record_key, role) WHERE (state = 'pending'::text);
 
@@ -13386,8 +13446,6 @@ CREATE INDEX outbound_link_maintenance ON semantic.outbound_link (route, subject
 CREATE INDEX outbound_link_present ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id) INCLUDE (relation, target_type, suppressed) WHERE present;
 
 CREATE INDEX outbound_link_source_rows ON semantic.outbound_link (route, subject_id, statement_id, erasure_key);
-
-CREATE INDEX outbound_link_statement ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, statement_id, source_revision DESC, source_security_revision DESC, present DESC, target_date_version DESC, target_revision DESC);
 
 CREATE INDEX partition_subjects_canonical_delivery ON semantic.partition_subjects (partition_no) WHERE canonical_delivery_pending;
 
@@ -14667,6 +14725,8 @@ CREATE TRIGGER retraction_immutable_truncate BEFORE TRUNCATE ON semantic.retract
 CREATE CONSTRAINT TRIGGER revision_erasure_capture AFTER INSERT OR UPDATE ON semantic.revision DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION semantic.capture_revision_erasure();
 
+CREATE CONSTRAINT TRIGGER revision_head AFTER INSERT ON semantic.revision DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.revision > 1)) EXECUTE FUNCTION semantic.guard_subject_revision();
+
 CREATE TRIGGER revision_immutable BEFORE DELETE OR UPDATE ON semantic.revision
     FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
 
@@ -14823,6 +14883,8 @@ CREATE TRIGGER subject_retention_truncate BEFORE TRUNCATE ON semantic.public_fil
     FOR EACH STATEMENT EXECUTE FUNCTION core.guard_subject_retention_v1();
 
 ALTER TABLE semantic.public_filter_privacy_log ENABLE ALWAYS TRIGGER subject_retention_truncate;
+
+CREATE CONSTRAINT TRIGGER subject_revision_head AFTER INSERT OR UPDATE OF current_revision, current_release ON semantic.subject DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.current_revision IS NOT NULL)) EXECUTE FUNCTION semantic.guard_subject_revision();
 
 CREATE TRIGGER subject_search_canonical_generation AFTER INSERT OR DELETE OR UPDATE ON semantic.subject
     FOR EACH ROW EXECUTE FUNCTION semantic.bump_search_canonical_generation();

@@ -3,7 +3,7 @@
 WITH parent AS MATERIALIZED (
   SELECT route, collection_id, build FROM library.collection_title_index
   WHERE (route,collection_id)=(:route::integer,:collection_id::uuid)
-    AND (:build::nullable(uuid) IS NULL OR (build,version)=(:build,:version::nullable(text)::bigint))
+    AND (:build::nullable(uuid) IS NULL OR (build,version)=(:build::nullable(uuid),:version::nullable(text)::bigint))
   FOR UPDATE
 ), keys AS MATERIALIZED (
   SELECT k.terminal FROM parent h CROSS JOIN LATERAL (

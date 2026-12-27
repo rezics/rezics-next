@@ -17,6 +17,6 @@
     "@noble/hashes": "2.5.1",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@tauri-apps/api": "2.13.0",
-    "tldts": "7.4.10"
+    "tldts": "7.6.10"
   }
 }

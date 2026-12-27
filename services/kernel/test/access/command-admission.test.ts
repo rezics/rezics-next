@@ -1,4 +1,6 @@
-import { subjectAdmission } from '../../src/command/subject-birth.ts';
+import { subjectAdmission, subjectSession } from '../../src/command/subject-birth.ts';
+import { offerSubjectPreparation } from '../../src/access/subject-birth-admission.ts';
+import { GrantDeniedError } from '../../src/access/resource-access-errors.ts';
 import { createResourceCreationManifest } from '../../src/access/creation-manifest.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
@@ -7,7 +9,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { PoolClient } from 'pg';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withConnection, withPretransactionReads } from '../../src/database/pool.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createResourceAnonymousEligibility } from '../../src/access/eligibility.ts';
 import { AccessUnavailableError, createAccess } from '../../src/access/index.ts';
@@ -26,8 +28,11 @@ import {
 } from '../../src/request/access.ts';
 import {
   authoritativeTimeValue,
+  mintReadTime,
   principalCommandIdentity,
+  releaseOperationalTime,
   runCommand,
+  type AuthoritativeTime,
   type CommandAuthorization,
 } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -68,7 +73,7 @@ let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: object;
 let fetches = 0;
 const access = createAccess({
-  actions,
+  actions: new Map(actions).set('subject:create', { anonymous: false }),
   auth: {
     issuer,
     audience,
@@ -314,8 +319,7 @@ test('captured lifecycle check stays stable while evidence refreshes per attempt
     ),
   );
 });
-test('prepared Subject admission cannot substitute a writer pool or a wrapped finalizer', async () => {
-  const f = await fixture();
+function subjectAuthorization(f: Fixture) {
   const creation = {
     async validate() {
       return true;
@@ -326,7 +330,7 @@ test('prepared Subject admission cannot substitute a writer pool or a wrapped fi
     { resource: f.resource, type: 'semantic.subject', creator: f.id, creation },
     { resource: revision, type: 'semantic.revision', creator: f.id, creation },
   ]);
-  const authorization = parentCreationAuthorization({
+  return parentCreationAuthorization({
     access,
     actor: f.actor,
     action: 'subject:create',
@@ -338,9 +342,80 @@ test('prepared Subject admission cannot substitute a writer pool or a wrapped fi
     },
     context: { ...f.context, resource: f.resource, creation, manifest },
   });
+}
+test('prepared Subject admission cannot substitute a writer pool or a wrapped finalizer', async () => {
+  const authorization = subjectAuthorization(await fixture());
   expect(typeof subjectAdmission(authorization, pool)).toBe('function');
   expect(subjectAdmission(authorization, admin)).toBeUndefined();
   expect(subjectAdmission({ ...authorization }, pool)).toBeUndefined();
+});
+async function subjectPreparation(id: string, resource: Fixture['resource']) {
+  const context = { pool, deadline: Date.now() + 180_000 };
+  const token = await signed(id, { scope: 'subject:create' });
+  const actor = await access.authenticate(token, context);
+  const authorization = subjectAuthorization({ id, resource, context, token, actor });
+  offerSubjectPreparation(authorization, access, actor, pool);
+  const admit = subjectAdmission(authorization, pool)!;
+  const local = subjectSession(admit)!;
+  await admin.query(
+    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+     VALUES (0,$1,$2,'subject:create','(,)',$2)`,
+    [GLOBAL_CONTEXT.id, id],
+  );
+  const prepare = async (time: AuthoritativeTime) => {
+    try {
+      await authorization.prepare!({
+        time,
+        partition: partitionOf(resource.route),
+        basis: { actorAccountId: id, clientId: actor.clientId, requestedBy: null },
+      });
+    } finally {
+      releaseOperationalTime(time);
+    }
+  };
+  return async (empty: boolean) => {
+    const released = await withConnection(pool, async (client) => {
+      const start = statements.length;
+      const time = await admit(client, mintReadTime(client));
+      // The executor clock and a single actor-home observation.
+      expect(statements.length - start).toBe(2);
+      const retain = local(time);
+      expect(retain).toBe(empty);
+      if (!retain) return time;
+      await withPretransactionReads(pool, client, () => prepare(time));
+    });
+    if (released) await prepare(released);
+  };
+}
+test('Subject admission rechecks the bearer floor and requires complete inverse coverage', async () => {
+  const f = await fixture();
+  const actorKey = [routeOf(f.id), f.id];
+  const prepare = await subjectPreparation(f.id, f.resource);
+  await prepare(true);
+  await admin.query(
+    'UPDATE access.account SET membership_inverse_complete=false WHERE route=$1 AND account_id=$2',
+    actorKey,
+  );
+  await expect(prepare(false)).rejects.toBeInstanceOf(GrantDeniedError);
+  // The account is still active and the bearer epoch is 9, but its original floor was 1.
+  await admin.query(
+    'UPDATE access.account SET membership_inverse_complete=true, minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2',
+    actorKey,
+  );
+  await expect(prepare(true)).rejects.toBeInstanceOf(GrantDeniedError);
+  await admin.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', actorKey);
+  await expect(prepare(false)).rejects.toBeInstanceOf(GrantDeniedError);
+});
+test('Subject admission falls back to owner evidence when a group denial can veto the direct grant', async () => {
+  const group = await actorFixture(pool, admin);
+  const prepare = await subjectPreparation(group.actorId, group.resource);
+  await prepare(false);
+  await admin.query(
+    `INSERT INTO access.resource_denial(route,resource_id,subject_id,subject_role,action,reason,valid,transaction_id)
+     VALUES (0,$1,$2,'owner','subject:create','resource','(,)',$3)`,
+    [GLOBAL_CONTEXT.id, group.organizationId, group.transactionId],
+  );
+  await expect(prepare(false)).rejects.toBeInstanceOf(GrantDeniedError);
 });
 test('parent creation forwards trusted attempt admission without duplicate refresh', async () => {
   const f = await fixture();

@@ -1,6 +1,7 @@
 -- An empty dirty prefix under the same publication certifies the common
 -- structural floor only. Readers still close their own fresh change suffix.
-SELECT h.build::text AS build, h.revision::text AS revision, p.lineage, p.stamp::text AS stamp
+SELECT h.build::text AS build, h.revision::text AS revision, h.installation,
+       p.epoch::text AS publication, p.lineage, p.stamp::text AS stamp
 FROM library.collection_title_index h
 JOIN library.collection_title_publication p ON p.singleton AND p.epoch=h.publication
 WHERE (h.route,h.collection_id)=(:route::integer,:collection_id::uuid)

@@ -1,4 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { Client } from 'pg';
+import { completeBookContinuationWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
+import delivery from '../../src/search/subject-literal-delivery.sql';
+import seek from '../../src/search/public-filter-literal-read.sql';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryKey } from '../support/released-discovery.ts';
 import { publishBookOriginals } from './support/book-composition.ts';
@@ -49,10 +53,66 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
       const body = (await response.json()) as { code?: string; next: string | null; subjects: { id: string }[] };
       return { status: response.status, body };
     }
+    // Corrupt one received frontier without touching the worker's sealed build.
+    // The failed attempt must leave exactly that delivery available for retry.
+    let interrupted: string | undefined;
+    let retried = false;
+    async function observePage(cursor?: string) {
+      type Call = { name?: string; text?: string; values?: unknown[] };
+      const native = Client.prototype.query;
+      const sql = spyOn(Client.prototype, 'query');
+      try {
+        let refused = false;
+        if (!interrupted)
+          sql.mockImplementation(function (this: Client, ...args: unknown[]) {
+            const reply = Reflect.apply(native, this, args);
+            const query = args[0] as Call | string;
+            if (!(typeof query === 'string' ? query : query.text)?.includes(delivery.sql)) return reply;
+            return Promise.resolve(reply).then((result: unknown) => {
+              const row = (result as { rows: { queried: string; source_cursor: string }[] }).rows[0];
+              if (row) {
+                interrupted = row.queried;
+                refused = true;
+                row.source_cursor = 'incomplete';
+              }
+              return result;
+            });
+          });
+        const result = await read(cursor);
+        if (refused) expect(result.status).toBe(503);
+        if (result.status !== 200) return result;
+        const calls = sql.mock.calls.map(([query]: readonly unknown[]): Call =>
+          typeof query === 'string' ? { text: query } : (query as Call),
+        );
+        const claim = calls.findIndex(({ text }) => text?.includes(delivery.sql));
+        const window = calls.findIndex(({ text }) => text?.includes(seek.sql));
+        expect(calls.filter(({ text }) => text?.includes(delivery.sql))).toHaveLength(cursor ? 0 : 1);
+        expect(window).toBeGreaterThan(claim);
+        if (claim >= 0) {
+          const opening = calls.slice(claim, window);
+          if (!retried) {
+            expect(interrupted).toBeString();
+            expect(opening[0]?.values?.includes(interrupted)).toBe(true);
+            retried = true;
+          }
+          expect(opening.filter(({ name }) => name === 'semantic_filter_bootstrap_v2')).toHaveLength(1);
+          expect(opening.filter(({ name }) => name === 'semantic_filter_source_definition_v2')).toHaveLength(1);
+        }
+        const closing = calls.slice(window + 1);
+        expect(closing.some(({ name }) => name === completeBookContinuationWindow.name)).toBe(true);
+        expect(closing.some(({ name }) => name === singlePageControls.consume.name)).toBe(false);
+        // All 41 candidates were paid. Only 20 enter the finished tail.
+        expect(closing.find(({ name }) => name === singlePageControls.seal.name)?.values?.[5]).toBe(20);
+        expect(closing.some(({ name }) => name === 'semantic_filter_bootstrap_v2')).toBe(true);
+        return result;
+      } finally {
+        sql.mockRestore();
+      }
+    }
     async function first() {
       const until = Date.now() + 180_000;
       for (;;) {
-        const result = await read();
+        const result = await observePage();
         if (result.status === 200) return result;
         expect(result.status).toBe(503);
         expect(['index_not_ready', 'semantic_not_ready']).toContain(result.body.code);
@@ -91,7 +151,7 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
         expect(rows).toEqual([{ pages: 50, ceiling: 42, charged: 41, rounds: 1, consumed: 20 }]);
       }
       if (!cursor) throw new Error('The sealed order ended early');
-      current = await read(cursor);
+      current = offset === 0 ? await observePage(cursor) : await read(cursor);
       if (offset === 0) {
         // The replay must not consume or retire the successful second page.
         expect(await read(cursor)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });

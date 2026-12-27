@@ -1,4 +1,4 @@
-import { checkPasskey } from './passkey';
+import { checkPasskey, checkStoredPasskey } from './passkey';
 import { credentialOrigin } from './credentials';
 import { chunkCount, type Revision } from './protocol';
 import { categories, itemKinds, type Content } from './client';
@@ -58,9 +58,17 @@ function organization(value: unknown) {
   }
 }
 
+export function content(v: unknown): asserts v is Content {
+  validate(v, checkPasskey);
+}
+
+export function storedContent(v: unknown): asserts v is Content {
+  validate(v, checkStoredPasskey);
+}
+
 // The signer can be a different client version or a team member. Never pass arbitrary
 // decrypted JSON to an editor, download handler, authenticator or credential consumer.
-export function content(v: unknown): asserts v is Content {
+function validate(v: unknown, validatePasskey: typeof checkPasskey): asserts v is Content {
   const invalid = () => Error('Unsupported item format.');
   if (!record(v) || !text(v.title) || !v.title.trim()) throw invalid();
   if (v.kind === 'organization') {
@@ -100,7 +108,7 @@ export function content(v: unknown): asserts v is Content {
       v.file !== undefined
     )
       throw invalid();
-    checkPasskey(v.passkey as NonNullable<Content['passkey']>, v.url);
+    validatePasskey(v.passkey as NonNullable<Content['passkey']>, v.url);
   } else if (v.passkey !== undefined) throw invalid();
   if (v.spent !== undefined && (!Array.isArray(v.spent) || !v.spent.every(text))) throw invalid();
   if (

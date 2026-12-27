@@ -1,5 +1,5 @@
 import type { Client, Content, Edit, Entry, State, View } from '@rezics/vault';
-import { checkOrigin, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
+import { checkOrigin, eligiblePasskeySite, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
 import { group, itemAudience, writable } from './model';
 import { blocked } from './site-exceptions';
 import { logins, matchesLogin, type Login } from './site-logins';
@@ -48,9 +48,9 @@ function readable(view: View, profile: string, row: Entry) {
 
 const expired = () => Error('This request changed. Return to the website and try again.');
 
-export function excluded(state: State, request: CredentialRequest) {
+function matchesExclusion(state: State, request: PasskeyRequest) {
   return (
-    request.kind === 'create' &&
+    request.ids.length > 0 &&
     state.vaults.some((v) =>
       v.heads.some(
         (row) =>
@@ -58,6 +58,10 @@ export function excluded(state: State, request: CredentialRequest) {
       ),
     )
   );
+}
+
+export function excluded(state: State, request: CredentialRequest) {
+  return request.kind === 'create' && eligiblePasskeySite(request) && matchesExclusion(state, request);
 }
 
 export function choices(state: State, request: CredentialRequest): Choice[] {
@@ -70,7 +74,9 @@ export function choices(state: State, request: CredentialRequest): Choice[] {
     blocked(state, request.origin)
   )
     return [];
-  checkOrigin(request.origin);
+  if (request.kind === 'create' || request.kind === 'get') {
+    if (!eligiblePasskeySite(request) || (request.kind === 'create' && matchesExclusion(state, request))) return [];
+  } else checkOrigin(request.origin);
   if (request.kind === 'password') {
     return logins(state, request.origin)
       .filter((l) => !request.allowed?.length || request.allowed.includes(l.username))
@@ -85,7 +91,6 @@ export function choices(state: State, request: CredentialRequest): Choice[] {
         shared: l.audience.readers,
       }));
   }
-  if (excluded(state, request)) return [];
   const results: Choice[] = [];
   const updates = new Map<string, Login[]>();
   if (request.kind === 'save') {

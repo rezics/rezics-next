@@ -14,7 +14,7 @@ WITH input AS NOT MATERIALIZED (
   RETURNING fact.slot_id
 ), changed AS (
   UPDATE semantic.subject subject
-  SET type = input.type, current_release = input.release,
+  SET type = input.type, current_release = input.release, current_revision = current_revision + 1,
       current_facts = subject.current_facts - (SELECT count(*) FROM removed) + (SELECT count(*) FROM labels)
   FROM input
   WHERE subject.route = input.route AND subject.subject_id = input.subject_id

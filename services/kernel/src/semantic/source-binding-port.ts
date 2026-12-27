@@ -253,6 +253,12 @@ export type PublicFilterSearchBindingPort = Readonly<{
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,
     context: PublicFilterConsumerContext,
   ): Promise<SourceBindingCustodyResult>;
+  /** The transferred, sealed Subject literal before First claims its pointer. */
+  readLiteralDelivery?(
+    pool: Pool,
+    request: Readonly<{ queried: PublicFilterQueriedObservation; registration: string }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<SourceBindingCustodyResult>;
   readBookRegistrations?(
     pool: Pool,
     members: readonly { consumer: PublicFilterConsumer; definition: SourceBindingCustodyDefinition }[],

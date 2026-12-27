@@ -22,6 +22,7 @@ type CatalogueInput = {
   actor: Actor;
   authorize: (resource: Resource) => Promise<AccessCheck>;
   catalogue: Catalogue;
+  standaloneBooks?: boolean;
   topicSample?: () => boolean;
   context: Omit<PublicSearchReadContext, 'complete'>;
 };
@@ -83,6 +84,7 @@ async function execute(input: CatalogueInput, pool?: Pool): Promise<SearchHttpRe
         await catalogue.fill(page, input.authorize, body.languages, active, {
           deadline: context.deadline,
           bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
+          shareBookOpening: input.standaloneBooks === true && context.scope?.actor === actor,
           ...(authority ? { authority } : {}),
           ...(input.topicSample && { topicSample: input.topicSample }),
           ...(context.bookPage ? { bookPage: context.bookPage } : {}),

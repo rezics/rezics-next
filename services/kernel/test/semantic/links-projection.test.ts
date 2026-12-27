@@ -2,16 +2,17 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
-import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
+import { applyRelationProjection, LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import deleteMovedAgentLinks from '../../src/semantic/account-agent-reversal-delete-links.sql';
 import { runSemanticCopyCommand } from '../../src/semantic/erasure-producer.ts';
+import listInboundKeyReemit from '../../src/semantic/list-inbound-key-reemit.sql';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
 import readOutboundForTargetReemit from '../../src/semantic/read-outbound-for-target-reemit.sql';
 import { linkCursor } from '../../src/semantic/link-cursor.ts';
 import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
-import { linkScanLimit } from '../../src/semantic/link-window.ts';
+import { linkScanLimit, linkWindow, type LinkKey } from '../../src/semantic/link-window.ts';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
@@ -236,6 +237,7 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
     });
     const inverse = await listInboundPage.run(pool, {
       ...parameters,
+      mutable_order: false,
       route: targetRoute,
       subject_id: target,
       after_source: zero,
@@ -314,7 +316,7 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
   }
 });
 
-test('outbound mirror re-emission retires moved Context keys and ignores stale revisions', async () => {
+test('one Context membership survives reordering, endpoint replacement and replay after removal', async () => {
   const sourcePartition = nextPartition++;
   const route = sourcePartition << 4;
   const source = newId(route);
@@ -418,7 +420,6 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
     })),
   ).toEqual([
     { context_id: GLOBAL_CONTEXT, target_subject_id: globalTarget, order_key: '0base', present: true },
-    { context_id: context, target_subject_id: oldContextTarget, order_key: '0context', present: false },
     { context_id: context, target_subject_id: oldContextTarget, order_key: '0new-context', present: true },
   ]);
 
@@ -441,12 +442,43 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
   });
   expect(await globalCount()).toBe(1);
 
-  await append(sourcePartition, [change(6, oldContextTarget, '0new-context', false)]);
+  // A target-sorted diff can put the positive first and split the old inverse
+  // removal into the next event of the same envelope.
+  const replacement = newId(route);
+  await append(sourcePartition, [
+    change(6, replacement, '0context'),
+    change(6, oldContextTarget, '0new-context', false),
+  ]);
   await projection.run(sourcePartition);
-  expect((await readRows()).find((row) => row.order_key === '0new-context')).toMatchObject({
-    present: false,
-    source_revision: 6,
-  });
+  rows = await readRows();
+  expect(rows.filter((row) => row.context_id === context)).toMatchObject([
+    { target_subject_id: replacement, order_key: '0context', present: true, source_revision: 6 },
+  ]);
+  const inverses = await admin.query(
+    `SELECT subject_id::text, present FROM semantic.inbound_link
+     WHERE route=$1 AND source_subject_id=$2 AND context_id=$3 AND statement_id=$4 ORDER BY present`,
+    [route, source, context, statement],
+  );
+  expect(inverses.rows).toEqual([
+    { subject_id: oldContextTarget, present: false },
+    { subject_id: replacement, present: true },
+  ]);
+
+  await append(sourcePartition, [change(7, replacement, '0context', false)]);
+  await projection.run(sourcePartition);
+  await append(sourcePartition, [change(6, oldContextTarget, '0late')]);
+  await projection.run(sourcePartition);
+  rows = await readRows();
+  expect(rows.filter((row) => row.context_id === context)).toMatchObject([
+    { target_subject_id: replacement, order_key: '0context', present: false, source_revision: 7 },
+  ]);
+  const first = change(8, replacement, '0first');
+  const conflict = change(8, oldContextTarget, '0other');
+  const conflictingBatch = () => applyRelationProjection(pool, [{ position: 1n, events: [first, conflict] }]);
+  await expect(conflictingBatch()).rejects.toThrow('Conflicting outbound membership values');
+  conflict.data.changes[0]!.slot_id = newId(route);
+  await expect(conflictingBatch()).rejects.toThrow('Outbound membership cannot change slot');
+  expect(await readRows()).toEqual(rows);
   expect(await globalCount()).toBe(1);
 });
 
@@ -472,6 +504,7 @@ test('holder key source pages preserve payloads and every filter and Context cur
         statement_id: statement,
         slot_id: slot,
         target: index % 3 ? target : null,
+        character_target: null,
         filter_value: filter,
         order_key: `0${55 - index}`,
         relation: true,
@@ -557,6 +590,130 @@ test('holder key source pages preserve payloads and every filter and Context cur
       const remaining = rows.slice(after + 1).filter((row) => cause === 'type' || row.outbound_order === cause);
       expect(page).toEqual(remaining.slice(0, 101));
     }
+  }
+});
+
+test('a split name refresh charges the suppressed Global key only to the raw window in both directions', async () => {
+  const route = nextPartition++ << 4;
+  const context = newId(route);
+  const nil = '00000000-0000-0000-0000-000000000000';
+  const property = 'schema:keywords';
+  const budget = linkScanLimit(1);
+  const peers = () => Array.from({ length: 102 + budget }, () => newId(route)).sort();
+  const holders = peers();
+  const targets = peers();
+  const h = holders[99]!;
+  const x = targets[99]!;
+  await admin.query(
+    `INSERT INTO semantic.context(route,context_id,kind,labels,recorded_transaction_id)
+     VALUES ($1,$2,'community','{"en":"Split refresh"}',$3)`,
+    [route, context, randomUUID()],
+  );
+
+  // H → X is the intersection of two stars. Simulate both independent Z → A cuts.
+  // Maintenance orders by UUID, so the 99 earlier peers sort first there and last on display.
+  const edge = (source: string, target: string, index: number) => {
+    const statement = newId(route);
+    const slot = newId(route);
+    const copy = (layer: string, key: string, suppressed: boolean, present = true) => ({
+      source,
+      target,
+      statement,
+      slot,
+      layer,
+      suppressed,
+      present,
+      holder_key: source === h && target !== x ? '0a' : key,
+      target_key: target === x && source !== h ? '0a' : key,
+    });
+    if (index < 99) return [copy(GLOBAL_CONTEXT, '0zz', false)];
+    if (index === 99) return [copy(GLOBAL_CONTEXT, '0a', false), copy(context, '0z', true)];
+    // The other A has only a local tombstone. A positive override wins at its own key.
+    if (index === 100) return [copy(GLOBAL_CONTEXT, '0a', false), copy(context, '0z', false, false)];
+    if (index === 101) return [copy(GLOBAL_CONTEXT, '0zb', false), copy(context, '0za', false)];
+    return [copy(GLOBAL_CONTEXT, '00', false), copy(context, '00', true)];
+  };
+  const seed = async (start: number, end: number) => {
+    const rows = [];
+    for (let i = start; i < end; i++) {
+      rows.push(...edge(h, targets[i]!, i));
+      if (i !== 99) rows.push(...edge(holders[i]!, x, i));
+    }
+    await admin.query(
+      `WITH inserted AS (
+         INSERT INTO semantic.outbound_link(route,subject_id,context_id,property,filter_value,order_key,
+           target_subject_id,statement_id,slot_id,relation,source_type,source_order_key,outbound_order,
+           source_revision,target_type,value,suppressed,present,recorded_transaction_id)
+         SELECT $1,r.source,r.layer,$2,$3,r.target_key,r.target,r.statement,r.slot,true,'schema:Book',
+                r.holder_key,'name',1,'skos:Concept','value',r.suppressed,r.present,$4
+         FROM jsonb_to_recordset($5::jsonb) r(source uuid,target uuid,layer uuid,statement uuid,slot uuid,
+           holder_key text,target_key text,suppressed boolean,present boolean)
+         RETURNING *
+       )
+       INSERT INTO semantic.inbound_link(route,subject_id,context_id,property,filter_value,order_key,
+         source_subject_id,statement_id,source_revision,source_type,outbound_order,suppressed,present,recorded_transaction_id)
+       SELECT route,target_subject_id,context_id,property,filter_value,source_order_key,subject_id,statement_id,
+              source_revision,source_type,outbound_order,suppressed,present,recorded_transaction_id FROM inserted`,
+      [route, property, nil, randomUUID(), JSON.stringify(rows)],
+    );
+  };
+  await seed(0, 102);
+  const seek = { route, cause: 'name', after_property: '', after_statement: nil, after_filter: nil, after_context: nil };
+  const outbound = await listOutboundKeyReemit.run(pool, { ...seek, subject_id: h, after_target: nil });
+  const inbound = await listInboundKeyReemit.run(pool, { ...seek, subject_id: x, after_source: nil });
+  const split = outbound[99]!.statement_id!;
+  const boundary = [
+    [GLOBAL_CONTEXT, split],
+    [context, split],
+  ];
+  expect(outbound.slice(99).map((r) => [r.context_id, r.statement_id])).toEqual(boundary);
+  expect(inbound.slice(99).map((r) => [r.context_id, r.statement])).toEqual(boundary);
+
+  const read = async (inverse: boolean, after: LinkKey = ['', nil, nil]) => {
+    const parameters = {
+      route,
+      context_id: context,
+      property,
+      filter_value: nil,
+      after_order: after[0],
+      after_statement: after[2],
+      page_limit: budget + 1,
+    };
+    const raw = inverse
+      ? await listInboundPage.run(pool, { ...parameters, subject_id: x, after_source: after[1], mutable_order: true })
+      : await listOutboundPage.run(pool, { ...parameters, subject_id: h, after_target: after[1] });
+    const rows = raw.map((row) => ({
+      key: [row.order_key, 'subject' in row ? row.subject : row.target, row.statement] as LinkKey,
+      suppressed: row.suppressed === true,
+    }));
+    return { raw: rows, ...linkWindow(rows, [], (row) => row.key, budget, 1) };
+  };
+  for (const inverse of [false, true]) {
+    const ids = inverse ? holders : targets;
+    const first = await read(inverse);
+    expect(first.raw.slice(0, 5).map(({ key, suppressed }) => [key[0], key[1], suppressed])).toEqual([
+      ['0a', ids[99]!, true],
+      ['0a', ids[100]!, false],
+      ['0z', ids[99]!, true],
+      ['0za', ids[101]!, false],
+      ['0zb', ids[101]!, true],
+    ]);
+    expect(first.rows.map((r) => r.key[1])).toEqual([ids[100]!]);
+    expect(first.next?.key).toEqual(['0z', ids[99]!, split]);
+  }
+
+  // A full raw window of settled suppressions still requires a continuation.
+  await seed(102, targets.length);
+  for (const inverse of [false, true]) {
+    const first = await read(inverse);
+    expect(first.rows).toEqual([]);
+    expect(first.capped).toBe(true);
+    expect(first.next?.key).toEqual(first.raw[budget - 1]!.key);
+    // The old Context key lies beyond the merged limit, even for the lookahead.
+    expect(first.raw[budget]!.suppressed).toBe(true);
+    const resumed = await read(inverse, first.next!.key);
+    expect(resumed.raw[0]).toEqual(first.raw[budget]);
+    expect(resumed.rows.map((r) => r.key[1])).toEqual([(inverse ? holders : targets)[100]!]);
   }
 });
 
@@ -666,7 +823,7 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
             const raw =
               direction === 'outbound'
                 ? await listOutboundPage.run(pool, { ...parameters, after_target: after[1]! })
-                : await listInboundPage.run(pool, { ...parameters, after_source: after[1]! });
+                : await listInboundPage.run(pool, { ...parameters, after_source: after[1]!, mutable_order: false });
             const page = raw
               .filter((row) => !row.suppressed)
               .slice(0, pageLimit)

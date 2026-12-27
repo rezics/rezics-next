@@ -81,6 +81,13 @@ function appendCapture(previous: Capture, next: Capture): Capture {
     'statementErrorMessages',
     () => null,
   );
+  // A participant without checkout telemetry leaves a combined total unknown.
+  const checkoutAttempts =
+    previous.checkoutAttempts === undefined || next.checkoutAttempts === undefined
+      ? undefined
+      : previous.checkoutAttempts + next.checkoutAttempts;
+  if (checkoutAttempts !== undefined && !Number.isSafeInteger(checkoutAttempts))
+    throw new RangeError('Combined checkout attempts exceed the safe integer range');
   const statementBackends = appendOptional(
     previous.statementBackends,
     next.statementBackends,
@@ -188,6 +195,7 @@ function appendCapture(previous: Capture, next: Capture): Capture {
     ...(planStatements === undefined ? {} : { planStatements }),
     ...(statementErrors === undefined ? {} : { statementErrors }),
     ...(statementErrorMessages === undefined ? {} : { statementErrorMessages }),
+    ...(checkoutAttempts === undefined ? {} : { checkoutAttempts }),
     ...(statementBackends === undefined ? {} : { statementBackends }),
     ...(planBackends === undefined ? {} : { planBackends }),
     ...(planDatabases === undefined ? {} : { planDatabases }),

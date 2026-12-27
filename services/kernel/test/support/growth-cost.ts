@@ -36,6 +36,8 @@ export type Capture = {
   readonly planStatements?: readonly (number | undefined)[];
   readonly statementErrors?: readonly (string | null)[];
   readonly statementErrorMessages?: readonly (string | null)[];
+  /** Foreground pool.connect attempts, including clients used without issuing a statement. */
+  readonly checkoutAttempts?: number;
   /** Backend process ID parallel to each statement and plan when capture(..., { includeBackends: true }) is used. */
   readonly statementBackends?: readonly (number | undefined)[];
   readonly planBackends?: readonly (number | undefined)[];
