@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "전체",
   "subject_discussion_linked": "연결된 토론",
   "subject_discussion_linked_in": "{realm}에서 이 항목을 연결한 토론",
-  "subject_discussion_only": "토론만 표시합니다. 질문, 리뷰, 인용은 제외됩니다.",
+  "subject_discussion_only": "질문, 리뷰, 인용은 제외됩니다.",
   "subject_discussion_realm_official": "공식",
   "subject_discussion_realms": "관련 렐름",
   "subject_discussion_realms_empty": "관련 렐름이 없습니다.",

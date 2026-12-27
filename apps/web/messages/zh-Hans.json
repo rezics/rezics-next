@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "全站",
   "subject_discussion_linked": "相关讨论",
   "subject_discussion_linked_in": "{realm} 中关联此条目的讨论",
-  "subject_discussion_only": "仅显示讨论，不含问题、评论和引文。",
+  "subject_discussion_only": "不含问题、评论和引文。",
   "subject_discussion_realm_official": "官方",
   "subject_discussion_realms": "相关领域",
   "subject_discussion_realms_empty": "目前没有相关领域。",

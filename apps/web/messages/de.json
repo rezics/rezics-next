@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "Global",
   "subject_discussion_linked": "Verknüpfte Diskussionen",
   "subject_discussion_linked_in": "Diskussionen in {realm} mit Verweis auf diesen Eintrag",
-  "subject_discussion_only": "Nur Diskussionen. Fragen, Rezensionen und Zitate sind in dieser Ansicht ausgeblendet.",
+  "subject_discussion_only": "Ohne Fragen, Rezensionen und Zitate.",
   "subject_discussion_realm_official": "Offiziell",
   "subject_discussion_realms": "Verwandte Realms",
   "subject_discussion_realms_empty": "Es sind keine verwandten Realms verfügbar.",

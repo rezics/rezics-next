@@ -105,7 +105,9 @@ function CommunityControls({
       <SortSelector
         icon={<ListFilter />}
         label={m.discussion_reply_filter({}, options)}
-        current={replyStatus ? replyLabel(replyStatus) : anyStatus}
+        current={
+          replyStatus === 'answered' ? m.rcm_acceptance({}, options) : replyStatus ? replyLabel(replyStatus) : anyStatus
+        }
       >
         {[undefined, ...subjectReplyStatuses].map((status) => (
           <SortOption

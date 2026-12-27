@@ -250,6 +250,14 @@ selection across all windows. A sparse first page still offers the search. The S
 feed can include reviews from the same reading. Quotations have no replies. Choosing a
 Realm in which to ask a question leaves the Subject-wide search intact.
 
+On a Subject, use **Any status** beside the order to choose **No visible replies**,
+**Replies, no accepted answer** or **Has a visible accepted answer**. Filtering Discussion
+shows ordinary discussions only. Use Questions for directly linked questions across publication
+places. Clear the filter and use either publication order to restore the mixed Discussion feed.
+The order and status stay with the list when opening a hit. A question can show the accepted
+revision below its opening while the latest reply and a private search lead to different posts.
+[Compare two readers of the same question](../stories/subjects/community/composed-discussion-review.stories.tsx).
+
 A submitted title or opening phrase narrows the eligible discussions. Searching replies
 adds a separate condition on those discussions. When an opening search misses, **Search
 replies instead** removes just the opening phrase, starts at the beginning and offers

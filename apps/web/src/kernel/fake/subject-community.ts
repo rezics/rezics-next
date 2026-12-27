@@ -750,6 +750,15 @@ const discussions = [
 ];
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      // Opening the selected revision loads its byline outside the Thread page.
+      if (new URL(request.url).searchParams.get('ids') === visitor.id)
+        return { status: 200, accounts: [{ ...communityAuthor, ...visitor }], next: null };
+    },
+  },
   ...discussions.flatMap((thread): FakeRoute[] => [
     ...discussionEvidence(thread).replies.flatMap((reply): FakeRoute[] => [
       {

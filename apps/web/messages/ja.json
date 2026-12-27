@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "グローバル",
   "subject_discussion_linked": "関連する議論",
   "subject_discussion_linked_in": "{realm} でこの項目を参照している議論",
-  "subject_discussion_only": "ディスカッションのみ表示しています。質問、レビュー、引用は含まれません。",
+  "subject_discussion_only": "質問、レビュー、引用は含まれません。",
   "subject_discussion_realm_official": "公式",
   "subject_discussion_realms": "関連レルム",
   "subject_discussion_realms_empty": "関連レルムはありません。",

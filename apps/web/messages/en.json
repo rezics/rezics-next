@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "Global",
   "subject_discussion_linked": "Linked discussions",
   "subject_discussion_linked_in": "Discussions linking to this entry in {realm}",
-  "subject_discussion_only": "Discussions only. This view excludes questions, reviews and quotations.",
+  "subject_discussion_only": "Excludes questions, reviews and quotations.",
   "subject_discussion_realm_official": "Official",
   "subject_discussion_realms": "Related Realms",
   "subject_discussion_realms_empty": "No related Realms are available.",

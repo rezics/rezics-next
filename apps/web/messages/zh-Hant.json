@@ -17805,7 +17805,7 @@
   "subject_discussion_global": "全站",
   "subject_discussion_linked": "相關討論",
   "subject_discussion_linked_in": "{realm} 中關聯此條目的討論",
-  "subject_discussion_only": "僅顯示討論，不含問題、評論和引文。",
+  "subject_discussion_only": "不含問題、評論和引文。",
   "subject_discussion_realm_official": "官方",
   "subject_discussion_realms": "相關領域",
   "subject_discussion_realms_empty": "目前沒有相關領域。",

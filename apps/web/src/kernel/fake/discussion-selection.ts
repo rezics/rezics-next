@@ -28,8 +28,8 @@ function match(post: Post, phrase: string) {
   }
 }
 
-function subjectWindow<T>({ entries, prefix }: { entries: { thread: T }[]; prefix: string }) {
-  return { threads: entries.map(({ thread }) => thread), prefix: 'search:' + prefix };
+function subjectWindow<T>({ entries, prefix }: { entries: { thread: T }[]; prefix: string }, sort: string) {
+  return { threads: entries.map(({ thread }) => thread), prefix: 'search:' + sort + ':' + prefix };
 }
 
 /** The opening and replies come from the same admitted fixtures as their destinations. */
@@ -42,11 +42,13 @@ export async function searchExampleDiscussions<T extends Opening>(
   const phrase = normalizeReplyText(input.phrase).toLowerCase();
   const { selection } = input;
   const openingQuery = normalizeReplyText(selection.query ?? '').toLowerCase();
-  const params = new URLSearchParams({ sort: selection.sort ?? 'newest' });
+  // Keep the selected order in the cursor while walking stable publication keys.
+  const sort = selection.sort ?? 'newest';
+  const params = new URLSearchParams({ sort: sort === 'oldest' ? 'oldest' : 'newest' });
   if (selection.replyStatus) params.set('replyStatus', selection.replyStatus);
   const { threads, prefix } =
     typeof discussions === 'function'
-      ? subjectWindow(discussions(params, selection.kind ?? 'all'))
+      ? subjectWindow(discussions(params, selection.kind ?? 'all'), sort)
       : { threads: discussions, prefix: '' };
   const candidates = threads.flatMap((thread) => {
     if (openingQuery && !visibleTextExcerpt(thread.title ?? '', openingQuery) && !match(thread.firstPost, openingQuery))
