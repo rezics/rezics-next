@@ -22,7 +22,12 @@ results. This path needs no task, prompt, answer key, provider account or REZICS
 exact model release or the directory. A missing score leaves that pair unmeasured by this source.
 The [analysis contract](entity-analysis.md) applies to the visible reports and the exact releases.
 The selected method or release survives switching between Reports and Versions. A release filter
-selects matching reports and highlights its row. Opening the report preserves the whole table.
+selects matching reports. Opening a score preserves the exact release and the rest of its report.
+
+A [score link](research/index/model-reports.md) uses `/{locale}/benchmarks?view=reports&id=…&scoreFor=…`.
+Web reads the report by ID under the recipient's access and matches the release ID only within
+that response. An absent release has no selected score. The link never supplies a label, score
+or extra permission. Follow **Reports for this release** to compare other claims about that model.
 
 ## Reports
 
@@ -40,6 +45,11 @@ Web defaults publication to private. Only the contributor can inspect a private 
 the claim. A correction withdraws and replaces the report. Neither operation requires votes or charges.
 
 ### Comparison rules
+
+When choosing a second report, check the [same fields](../packages/document/src/benchmark-reports.ts)
+used for comparison. The preview uses the selected report and this page's disclosed candidates,
+each with at most eight observations. Shared releases count exact IDs. Matching conditions alone
+cannot establish distinct sources. The paired read determines attribution and differences.
 
 Where the same release appears in both, the difference is the second value minus the first in the
 original unit. A change from 84% to 86% is two percentage points. With one distinct release in

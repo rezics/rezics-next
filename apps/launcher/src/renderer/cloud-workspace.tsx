@@ -13,7 +13,7 @@ import { CloudPanel as Sources } from './library/sources/library-cloud';
 import { CloudPanel as Profiles } from './profiles-cloud';
 import { CloudPanel as Saves } from './saves-cloud';
 import { CloudPanel as Sync } from './sync-cloud';
-import { instanceMetadata } from './library/shelf/installed-games';
+import { installationMetadata } from './library/shelf/installed-games';
 import type { CloudProps } from './cloud-props';
 
 const destinations = [
@@ -82,9 +82,7 @@ export function CloudWorkspace({
             <div className="grid min-w-0 gap-1 wrap-anywhere">
               <strong>{instance.name}</strong>
               <span className="muted text-xs">
-                {[
-                  ...new Set([...instanceMetadata(instance), editionNames(instances).get(instance.id)].filter(Boolean)),
-                ].join(' · ')}
+                {installationMetadata(instance, editionNames(instances).get(instance.id)).join(' · ')}
               </span>
             </div>
             <div className="actions">

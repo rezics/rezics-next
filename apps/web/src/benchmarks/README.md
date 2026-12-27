@@ -19,8 +19,13 @@ use the unfiltered version.
   draft with that filter preselected. Record a score for each distinct release and include a
   citation or HTTPS link for an external claim. A saved report opens its sources and results.
   Only the contributing account can withdraw the report.
+- Open a score in the directory, comparison or report to see its release above the method and
+  source. Matching names have short references. **Copy score link** on a public report includes
+  the selected release. Web strips `scoreFor` before the Kernel read and selects only a returned
+  observation. **Reports for this release** opens the release directory.
 - Use **Compare** to select A, then **Compare reports** to select B on this or a later page.
-  A stays above the other reports with its method, conditions and source. Expand its scores
+  A stays above the other reports with its method, conditions and source. Each candidate shows
+  which fields prevent a difference or how the releases overlap. Check the sources in the comparison. Expand its scores
   to check multiple model releases. **Cancel** restores its original row if it is on this page.
   A public comparison link includes `id` and `against`. Both reports require fresh access.
   Each publisher heads a column of scores and sample counts. If the names match, use the
@@ -118,7 +123,9 @@ In **Reports**, select Station Lab’s **Service disruption notices** on page tw
 page one and compare it with the same publisher’s **Timetable extraction**. Both use accuracy
 in percent. Check the conditions, table references and releases before choosing the second report.
 **Compared Reports** shows two sources with
-partial overlap. **Same Publisher** pairs two tables with close scores and sample counts
+partial overlap. **Same Release Names** has two Kestrel 3.2 releases. Open the zero,
+check its short reference against the other release, then return to that score.
+**Same Publisher** pairs two tables with close scores and sample counts
 under one long publisher name. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
 uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
 size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.

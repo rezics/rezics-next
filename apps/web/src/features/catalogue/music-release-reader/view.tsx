@@ -323,6 +323,14 @@ export function MusicReleaseWindow({
   const [selectedKey, setSelectedKey] = useState<string | null>(
     initialReturn ? musicReleaseOccurrenceKey(initialReturn) : null,
   );
+  // An inverse listing supplies the exact statement but cannot supply a forward cursor.
+  // Keep looking only on pages the reader requests, under the original observation.
+  const [locator, setLocator] = useState(initialReturn ? undefined : returnLocator);
+  const locating =
+    locator?.holder === id &&
+    startingAddress.stream === 'forward:schema:track' &&
+    startingAddress.expectedRevision !== undefined &&
+    !startingAddress.cursor;
   const [previousCount, setPreviousCount] = useState(0);
   const inspectionId = useId();
   const listHeading = useId();
@@ -360,6 +368,10 @@ export function MusicReleaseWindow({
     if (!mounted.current || !current() || inFlight.current) return;
     inFlight.current = true;
     const turn = ++sequence.current;
+    if (locating && address.stream !== base.stream) setLocator(undefined);
+    else if (locating && base.expectedRevision !== undefined && base.expectedDigest) {
+      address = { ...address, expectedRevision: base.expectedRevision, expectedDigest: base.expectedDigest };
+    }
     navigation.current = requestMusicReleaseAddress(navigation.current, address, intent);
     if (intent === 'start' && address.stream !== page?.stream?.key) clearSelection();
     setBusy(true);
@@ -379,11 +391,12 @@ export function MusicReleaseWindow({
       setPreviousCount(navigation.current.previous.length);
       clearSelection();
       setPage(result);
-      if (address.expectedRevision !== undefined && returnLocator) {
+      if (address.expectedRevision !== undefined && locator) {
         const returned = result.rows.find(
-          (row) => row.summary && row.holder === returnLocator.holder && row.statementId === returnLocator.statementId,
+          (row) => row.summary && row.holder === locator.holder && row.statementId === locator.statementId,
         );
         if (returned) {
+          setLocator(undefined);
           const key = musicReleaseOccurrenceKey(returned);
           setSelectedKey(key);
           keyboardSelection.current = true;
@@ -461,6 +474,11 @@ export function MusicReleaseWindow({
           <p role="status" className={page.caughtUp ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {page.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
+          {locating && page.rows.length > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.music_edition_track_missing({}, o)}
+            </p>
+          )}
           {!page.rows.length ? (
             <p role="status">{page.next ? m.music_release_empty_continued({}, o) : m.work_parts_empty({}, o)}</p>
           ) : null}
@@ -507,6 +525,7 @@ export function MusicReleaseWindow({
                         onClose={closeInspection}
                         onInspect={(event) => {
                           if (!current() || busy) return;
+                          setLocator(undefined);
                           keyboardSelection.current = event.detail === 0;
                           setSelectedKey(key);
                         }}

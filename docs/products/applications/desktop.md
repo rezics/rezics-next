@@ -1,6 +1,6 @@
 ---
 title: "REZICS Desktop"
-description: "Find a product, open it beside your draft, choose where to start or keep a chapter offline."
+description: "Open a product beside your draft, create a Windows shortcut, choose where to start or keep a chapter offline."
 ---
 
 Desktop is a development app for Linux, macOS and Windows. It opens the
@@ -26,6 +26,31 @@ current page. Use **K** for Notes (Knowledge), **S** for Studio or **C** for Dia
 
 Desktop opens each product on the configured website in the current page’s language
 when available. Otherwise the website chooses.
+
+## Return from Windows
+
+1. Choose **Workspace → Create Windows Shortcut → Compare…**. You can also
+   choose another product or **All Products**. For Compare, press **Alt+W**,
+   then **U**, then **M**.
+2. Select a folder and choose **Create Shortcut**. Cancel leaves your page alone.
+   If the name is taken, rename the existing file or choose another folder.
+3. Open the shortcut in Windows. It takes you straight to Compare, even if
+   **At Startup** normally opens Notes. Your next ordinary launch still opens Notes.
+
+If Compare is already open at that exact start and language, Desktop brings the
+window forward with its fields intact. Otherwise it opens a separate window when
+you're working. Use the Notes shortcut to switch back to an open Notes start,
+or return to your original window with **Alt+Tab**.
+
+The shortcut remembers the product and, when available, the website language.
+It cannot reopen a specific private note or recover unsaved text after you close
+the window. Keep a copy before closing. Anyone who sees the shortcut can see
+the product and language. Delete the shortcut in Windows when you no longer need it.
+
+If the site is unreachable, reconnect and choose **Try again**. In the main
+window you can also choose **Downloaded chapters** to check for offline reading.
+From the download list, choose **View → Reload** to try the workspace again.
+In a separate window, **Close Window** returns you to your other work.
 
 ## Choose where to start
 

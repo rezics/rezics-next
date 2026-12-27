@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { BoardLabel, destinationName, Dimensions } from './layout-labels';
 import { groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
 import { PlacementTools, TextCandidate } from './layout-tools';
+import { RankFinder } from './rank-finder';
 import { boardNames } from './model';
 
 export { resetBoard } from './layout-model';
@@ -97,15 +98,25 @@ export function BoardLayout({
   const select = onSelect ?? setLocal;
   const dragging = useRef<ReadonlySet<string> | null>(null);
   const single = useRef<HTMLButtonElement>(null);
+  const placed = useRef(false);
   const stepped = useRef<HTMLButtonElement | null>(null);
   // Moving a focused DOM node keeps focus but can slide it underneath the sticky tools.
   useLayoutEffect(() => {
+    if (placed.current) {
+      placed.current = false;
+      single.current?.focus({ preventScroll: true });
+      single.current?.scrollIntoView({ block: 'center' });
+    }
     const item = stepped.current;
     stepped.current = null;
     if (item?.isConnected) item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [board.items]);
   const [hover, setHover] = useState<Destination | null>(null);
   const { cells, pool } = groupedItems(board);
+  const candidate =
+    standalone && board.kind === 'ranking' && selection.size === 1
+      ? board.items.find((entry) => selection.has(entry.key))
+      : undefined;
   const order = cells
     .flat()
     .concat(pool)
@@ -361,6 +372,22 @@ export function BoardLayout({
           {standalone ? <TextCandidate board={board} update={onChange} direct /> : null}
           {!standalone || board.items.length ? (
             <PlacementTools
+              rankFinder={
+                candidate && cells[0]!.some((entry) => entry !== candidate) ? (
+                  <RankFinder
+                    key={candidate.key}
+                    item={candidate}
+                    selected={single}
+                    ranked={cells[0]!}
+                    pool={pool}
+                    renderItem={renderItem}
+                    place={(before) => {
+                      placed.current = true;
+                      onChange(placeItems(board, selection, before ? { cell: 0, anchor: before.key } : { cell: 0 }));
+                    }}
+                  />
+                ) : null
+              }
               standalone={standalone}
               placementOnly={placementOnly}
               board={board}

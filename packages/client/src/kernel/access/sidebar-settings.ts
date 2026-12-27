@@ -144,6 +144,9 @@ export const sidebarSettingsSchema = Type.Object(
     topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
     searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
     zoneFeeds: Type.Optional(Type.Array(zoneFeed, { maxItems: 32 })),
+    authorUpdates: Type.Optional(
+      Type.Array(Type.Object({ accountId: uuid, threadId: Type.Optional(uuid) }, closed), { maxItems: 16 }),
+    ),
     bookShelfPins: Type.Optional(Type.Array(uuid, { maxItems: 2, uniqueItems: true })),
     feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
     feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
@@ -228,6 +231,8 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
     if (title !== undefined && (!title.trim() || !validText(title))) return false;
     ids.add(id);
   }
+  const subscriptions = value.authorUpdates ?? [];
+  if (new Set(subscriptions.map(({ accountId }) => accountId)).size !== subscriptions.length) return false;
   const feedIds = new Set<string>();
   for (const { id, title, sources, events, collectionId, collectionSources } of value.feeds ?? []) {
     if (feedIds.has(id) || !title.trim() || !validText(title)) return false;

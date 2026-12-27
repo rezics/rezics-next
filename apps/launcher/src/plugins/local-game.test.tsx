@@ -49,21 +49,31 @@ function desktop() {
       { id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' },
     ]),
     readLocalGameSettings: mock(async () => current),
-    updateLocalGameSettings: mock(async (_id: string, patch: LocalGameSettingsPatch, _revision: string) => {
-      const { installSource, subjectId, ...fields } = patch;
-      current = {
-        ...current,
-        ...fields,
-        ...(installSource && { installSource }),
-        ...(subjectId && { subjectId }),
-        workingDirectory: current.workingDirectory,
-        saveDirectory: current.saveDirectory,
-        revision: 'c'.repeat(64),
-      };
-      if (installSource === null) delete current.installSource;
-      if (subjectId === null) delete current.subjectId;
-      return game;
-    }),
+    reviewLocalGameLocations: mock(async () => ({
+      revision: 'reviewed-paths',
+      executable: '/Moved/play.exe',
+      workingDirectory: '/Moved',
+      saveDirectory: '/Moved/saves',
+      saveAvailable: true,
+      archiveUnchecked: false,
+    })),
+    updateLocalGameSettings: mock(
+      async (_id: string, patch: LocalGameSettingsPatch, _revision: string, _locations?: string) => {
+        const { installSource, subjectId, ...fields } = patch;
+        current = {
+          ...current,
+          ...fields,
+          ...(installSource && { installSource }),
+          ...(subjectId && { subjectId }),
+          workingDirectory: current.workingDirectory,
+          saveDirectory: current.saveDirectory,
+          revision: 'c'.repeat(64),
+        };
+        if (installSource === null) delete current.installSource;
+        if (subjectId === null) delete current.subjectId;
+        return game;
+      },
+    ),
     onInstalledChanged: (listener: () => void) => {
       notify = listener;
       return () => {
@@ -106,8 +116,8 @@ test('Overview checks the game again, opens the saved folder by ID and leads to 
     await click('Check again');
     expect(text()).toContain('Game missing');
     expect(button('Open working folder')?.disabled).toBe(true);
-    await click('Fix launch settings');
-    expect(props.selectPanel).toHaveBeenCalledWith('settings', 'game-panel-settings');
+    await click('Locate game');
+    expect(props.selectPanel).toHaveBeenCalledWith('settings', 'local-settings-heading');
   }));
 
 test('an optional public lookup sends just typed text and saves the selected platform on this installation', () =>
@@ -171,9 +181,15 @@ test('Settings selects a replacement file and preserves spaces in individual arg
         field!.dispatchEvent(new window.Event('input', { bubbles: true }));
       });
     await type('a'.repeat(1025));
-    expect(button('Save settings')?.disabled).toBe(true);
+    expect(button('Review locations')?.disabled).toBe(true);
     expect(text()).toContain('1024 characters');
     await type('--profile\nPlayer One\n');
+    await click('Review locations');
+    expect(text()).toContain(settings.saveDirectory);
+    expect(text()).toContain('/Moved/saves');
+    await click('Back to settings');
+    expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
+    await click('Review locations');
     await click('Save settings');
     expect(props.api.updateLocalGameSettings).toHaveBeenCalledWith(
       game.id,
@@ -183,10 +199,13 @@ test('Settings selects a replacement file and preserves spaces in individual arg
         launchArguments: ['--profile', 'Player One'],
       },
       settings.revision,
+      'reviewed-paths',
     );
     expect(props.refresh).toHaveBeenCalledTimes(1);
     expect(props.resolveLaunchIssue).toHaveBeenCalledWith('executable');
-    expect(text()).toContain('Settings saved.');
+    expect(text()).toContain('Locations saved.');
+    await click('Open save history');
+    expect(props.selectPanel).toHaveBeenCalledWith('saves', 'saves-heading');
     await click('Clear arguments');
     await click('Save settings');
     expect(props.api.updateLocalGameSettings).toHaveBeenLastCalledWith(
@@ -226,11 +245,13 @@ test('a failed edit keeps the name and selected folders for correction and retry
     props.api.pickPath.mockResolvedValueOnce('/Moved');
     await click('Choose save folder');
     expect(text()).toContain('Protected play requires the saves folder beside the game executable.');
+    await click('Review locations');
     await click('Save settings');
     expect(text()).toContain('Choose a dedicated save folder.');
     expect(props.refresh).not.toHaveBeenCalled();
     expect(text()).toContain('/Moved');
     await click('Clear save folder');
+    await click('Review locations');
     await click('Save settings');
     expect(props.api.updateLocalGameSettings).toHaveBeenLastCalledWith(
       game.id,
@@ -240,8 +261,9 @@ test('a failed edit keeps the name and selected folders for correction and retry
         saveDirectory: null,
       },
       settings.revision,
+      'reviewed-paths',
     );
-    expect(text()).toContain('Settings saved.');
+    expect(text()).toContain('Locations saved.');
   }));
 
 test('only imported games register editable local settings, and managed games retain Overview and Logs', async () => {

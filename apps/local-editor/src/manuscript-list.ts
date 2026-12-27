@@ -39,7 +39,8 @@ export function useManuscriptList({
   }
 
   function navigate(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing) return;
+    if (event.defaultPrevented || event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node))
+      return;
     if (event.key === 'Escape' && onClose) {
       event.preventDefault();
       onClose();

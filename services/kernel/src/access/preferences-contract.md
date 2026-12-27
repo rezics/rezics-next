@@ -68,6 +68,10 @@ records. Each record has its own revision and uses dedicated application permiss
     a locator stores no results, cursor, filters or rights. It does not follow the Zone.
   - Each `searchFeeds` entry stores a UUID, title, sidebar pin and serialized Search query of up to
     4096 characters. Queries must be distinct. A continuation cannot be part of the saved predicate.
+  - Optional [authorUpdates](../../../../docs/feeds.md#author-updates) stores up to 16 unique
+    account UUIDs in subscription order. Each record has `accountId` and an optional `threadId`
+    for the reader’s chosen place. Neither key proves attribution or access. Removing one record
+    drops its place and leaves follows, notifications and other subscriptions unchanged.
   - Optional `bookShelfPins` contains up to two distinct saved feed UUIDs in display order. Each
     references a topic feed or a catalogue search admitted by [`bookShelfSearch`](sidebar-settings.ts).
     A catalogue pin requires the Book type and one display language. It can also include one literal

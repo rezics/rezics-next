@@ -253,9 +253,9 @@ One visit has at most 12 ordered citations. A reader may use one record at diffe
 Opening, undoing removal and preparing output each require at most 12 fresh overview reads,
 one per distinct ID, with at most two in flight. Each follows normal descriptor admission,
 skips editing advice and returns at most 32 KiB of projected data. No related-item fan-out.
-The first extra citation requires another list. Both formats use the same checked preview,
+The first extra citation requires another list. All exports use the same checked preview,
 which expires after two minutes. A changed revision or disclosure, including a change to fields
-used only in CSL-JSON, requires review. Withhold both outputs on a missing record. Retain the
+used only in CSL-JSON, requires review. Withhold all exports on a missing record. Retain the
 ID and reader’s location for repair.
 
 The [local project](../../apps/web/src/features/catalogue/cite/project.ts) stores order, IDs,
@@ -263,6 +263,40 @@ observed revisions, pending review flags, locations and numbering in an explicit
 file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
 one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
 of browser storage, query strings and session handoffs. A new reader starts a separate visit.
+
+#### In-text references
+
+A writer cites the hardback on page 10, the paperback on page 10 and the hardback again
+on page 45. Numbering the rows makes the last page look like a third source. Exporting
+items alone loses all three locations.
+
+- [ZoteroBib’s FAQ](https://zbib.org/faq) describes copying a citation from a bibliography
+  entry with a page range or section. Its [copy dialog](https://github.com/zotero/zoterobib/blob/69bbc9e12d36e8725ae81dd43e73ba3fa6fb3147/src/js/components/copy-citation-dialog.jsx#L176-L205)
+  has separate controls for the locator label (initially page) and value.
+  [Zotero’s Word plugin](https://www.zotero.org/support/word_processor_plugin_usage#citations_with_multiple_cited_items)
+  can also cite multiple items together and refresh fields in the document.
+- Zotero 7.0.15 [indexes citations by item ID](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/integration.js#L2057-L2079).
+  Its [processor call](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/integration.js#L2153-L2161)
+  includes surrounding citations and reports bibliography changes.
+- The [CSL citation schema](https://github.com/citation-style-language/schema/blob/v1.0.2/schemas/input/csl-citation.json#L19-L75)
+  places the locator and its label on each cited item. The [CSL specification](https://docs.citationstyles.org/en/stable/specification.html#number-variables)
+  distinguishes a bibliography number from a location within a source.
+
+**Cite’s decision.** Produce simple text for pasting. Assign numbers once in first-use
+order on the full checked list, using the same Subject IDs as CSL-JSON. Selecting passages
+for a sentence filters the markers in list order. The example gives `[1, p. 10]`,
+`[2, p. 10]` and `[1, p. 45]`. A whole source has just its bracketed number. Keep the
+writer’s wording, including timestamps. Guessing a locator type could change the meaning.
+Changing IDs with a location requires editing, clearing or explicitly accepting it before
+copy or save. Preserve this check through retries.
+
+Keep one numbered reference per source, with the observed revision, public entry URL and
+current Sources link. A link lets readers check evidence as it stands when opened. Selecting
+a passage changes neither the references nor their numbering. This costs one marker per row
+and one additional formatted reference per distinct ID, with no new requests. Retire the
+selection with the checked preview. Reordering can change the numbers, so writers need to
+replace pasted text. Cite has no document connection or style processor. For publisher
+styles, take the items to a citation manager.
 
 #### Citation manager exchange
 
@@ -285,7 +319,7 @@ first appearance while preserving IDs. Keep reader locations and numbering out o
   and the observed revision and type in `custom.rezics`. Importers may discard custom fields.
 
 The [source projection](../../apps/web/src/features/catalogue/cite/source.ts) shares the existing
-32 KiB per-record limit across both representations. If structured fields would exceed it, keep
+32 KiB per-record limit across formats. If structured fields would exceed it, keep
 the fitting plain text and identify the blocking citation in the CSL-JSON panel. Never trim a credit
 list or skip a source to manufacture a file. Switching format, copying and downloading need no reads.
 Grouping and serialization take work proportional to the checked rows and exported bytes.

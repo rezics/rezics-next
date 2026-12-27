@@ -1,3 +1,5 @@
+import { readingTarget } from '../reading-schedule';
+import { NextReading, ReadingAssignment } from './reading-schedule';
 import { MusicPlayback, PlayRecording } from '../../../features/catalogue/music-playback';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -327,7 +329,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           : [];
       })
     : [];
-  const items = positions.map((index) => {
+  const targets = positions.map((index) => {
+    const member = members[index]!;
+    return member.id && (member.subject || member.resource) ? readingTarget(member.note) : undefined;
+  });
+  const items = positions.map((index, position) => {
+    const target = targets[position];
     const member = members[index]!;
     const subject = member.subject;
     const occurrenceHref = memberReturnHref?.(member) ?? currentHref;
@@ -360,7 +367,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             comparisonDefinitions={comparisonDefinitions}
             share={shareMembers}
             onCopy={onCopy}
-            showNote={!exactOccurrence}
+            showNote={!exactOccurrence && !target}
             onReferenceNavigate={(anchor) => {
               admitReferenceReturn(anchor);
               onReferenceNavigate?.(anchor);
@@ -401,11 +408,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             showType={!homogeneous}
             listPresentations={listPresentations}
             comparisonDefinitions={comparisonDefinitions}
-            showNote={!exactOccurrence}
+            showNote={!exactOccurrence && !target}
           />
         }
         evidence={
           <>
+            {target && !exactOccurrence && <ReadingAssignment key={pageKey} target={target} />}
             {member.id && <PlayRecording occurrence={member.id} />}
             {savedItem && savedItem.id === member.id ? (
               <div className="flex flex-wrap items-center gap-x-3 text-sm font-medium">
@@ -633,6 +641,16 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           )}
         </div>
       ) : null}
+      {pageReady && targets.length > 1 && targets.some(Boolean) && (
+        <NextReading
+          targets={targets}
+          jump={(position) => {
+            const row = findRow(position);
+            row?.focus({ preventScroll: true });
+            row?.scrollIntoView({ block: 'center' });
+          }}
+        />
+      )}
       {playlist && !exactOccurrence && (
         <h2 className="text-xl font-semibold">{m.music_playback_playlist({}, { locale: locale as never })}</h2>
       )}

@@ -40,6 +40,7 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { languageName } from '../subject/language';
+import { AuthorUpdates, ChannelUpdates } from './author-updates';
 import { FeedEditor, type Edit } from './editor';
 import { SourceSummary } from './source-summary';
 import { FeedNavigation } from './navigation';
@@ -153,7 +154,19 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           )}
         </div>
       </header>
-      <p className="mt-2 text-sm text-muted-foreground">{m.feeds_intro()}</p>
+      <ShellPathLink
+        path="/feeds/updates"
+        href={'/' + locale + '/feeds/updates'}
+        className="group mt-4 flex items-center gap-3 border-y py-3"
+      >
+        <Radio className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="font-semibold group-hover:underline">{m.feeds_author_updates_title()}</span>
+          <span className="block text-sm text-muted-foreground">{m.feeds_author_updates_intro()}</span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+      </ShellPathLink>
+      <p className="mt-4 text-sm text-muted-foreground">{m.feeds_intro()}</p>
       <section className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{m.feeds_search_heading()}</h2>
@@ -931,10 +944,14 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       <TabsContent value="sources" aria-busy={busy}>
         <ul className="divide-y">
           {directory.map((source) => (
-            <li key={source.kind + source.id} data-entry={source.kind + source.id}>
+            <li
+              key={source.kind + source.id}
+              data-entry={source.kind + source.id}
+              className="flex flex-wrap items-center gap-x-2"
+            >
               <a
                 href={source.href}
-                className="flex items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
+                className="flex min-w-0 flex-1 basis-44 items-center justify-between gap-2 py-3 font-medium wrap-anywhere hover:underline"
               >
                 <span className="grid min-w-0 gap-1">
                   <bdi>{source.title}</bdi>
@@ -942,6 +959,9 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
                 </span>
                 <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               </a>
+              {source.accountId && source.roles?.includes('channels') && (
+                <ChannelUpdates accountId={source.accountId} title={source.title} />
+              )}
             </li>
           ))}
         </ul>
@@ -1044,7 +1064,9 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
               </div>
             )}
           </div>
-          {search ? (
+          {id === 'updates' ? (
+            <AuthorUpdates />
+          ) : search ? (
             <div className="min-w-0 px-3 sm:px-0">
               <PageHeading>
                 <bdi>{search.title}</bdi>

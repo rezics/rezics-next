@@ -17,6 +17,7 @@ type PanelProps = {
   api: Pick<
     DesktopApi,
     | 'readLocalGameSettings'
+    | 'reviewLocalGameLocations'
     | 'updateLocalGameSettings'
     | 'previewProviderSave'
     | 'applyProviderSave'
@@ -151,8 +152,8 @@ function LocalGameOverview({
             <FolderOpen aria-hidden="true" data-icon="inline-start" /> Open working folder
           </Button>
           {!managed && (
-            <Button size="sm" variant="outline" onClick={() => selectPanel('settings', 'game-panel-settings')}>
-              {data?.issues.executable || data?.issues.workingDirectory ? 'Fix launch settings' : 'Edit settings'}
+            <Button size="sm" variant="outline" onClick={() => selectPanel('settings', 'local-settings-heading')}>
+              {data?.issues.executable || data?.issues.workingDirectory ? 'Locate game' : 'Edit settings'}
             </Button>
           )}
         </div>
@@ -168,19 +169,23 @@ function LocalGameOverview({
 function LocalGameSettingsPanel({
   api,
   instance,
+  selectPanel,
   running,
   refresh,
   resolveLaunchIssue,
 }: PanelProps & {
+  selectPanel: (panel: string, focus: string) => void;
   refresh: () => void;
   resolveLaunchIssue?: (kind: 'executable') => Promise<void>;
 }) {
-  const heading = useId();
+  const heading = 'local-settings-heading';
   const remote = useSettings(api, instance.id);
   const data = remote.data;
   return (
     <section className="stack min-w-0" aria-labelledby={heading}>
-      <h2 id={heading}>Local game settings</h2>
+      <h2 id={heading} tabIndex={-1}>
+        Local game settings
+      </h2>
       {remote.pending && !data && <Pending>Loading game settings…</Pending>}
       <Failure error={remote.error} retry={remote.reload} />
       {data &&
@@ -195,6 +200,7 @@ function LocalGameSettingsPanel({
             running={running}
             loading={remote.pending}
             reload={remote.reload}
+            openSaves={() => selectPanel('saves', 'saves-heading')}
             refresh={(launchChanged) => {
               if (launchChanged) void resolveLaunchIssue?.('executable');
               refresh();

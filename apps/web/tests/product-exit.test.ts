@@ -73,9 +73,14 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   };
   const input = new URL(create + '&body=private', research.entry.origin);
   expect(productLink(input, research)).toBe(website + create + '#');
+  const first = knowledgeExactHref('fr', id, revision, { sha256: digest, publicationId: publication });
+  const second = knowledgeExactHref('fr', revision, id, { sha256: digest, publicationId: id });
+  const series = '/fr/knowledge/series?' + new URLSearchParams({ notes: ['2', first, second].join('|') });
   for (const location of [
     '/fr/knowledge?view=notebooks',
     '/fr/knowledge?view=table',
+    series,
+    '/fr/knowledge/series?' + new URLSearchParams({ start: [id, revision, publication].join('|') }),
     '/fr/knowledge/new?destination=notebook',
     '/fr/knowledge/new?' + new URLSearchParams({ chapter }),
   ]) {
@@ -83,6 +88,8 @@ test('the Worker and router reconstruct public pins without workspace fields', a
       website + location + '#',
     );
   }
+  expect(productExit(new URL(series + '&start=' + id, research.entry.origin), website)).toBeUndefined();
+  expect(productExit(new URL(series + '&notes=private', research.entry.origin), website)).toBeUndefined();
   const own = new URL(document + '&returnTo=local#local', research.entry.origin);
   expect(productLink(own, research)).toBe(own.href);
   expect(productLink(input, undefined)).toBe(input.href);

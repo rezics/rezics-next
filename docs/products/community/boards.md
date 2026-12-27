@@ -22,6 +22,17 @@ You can update a saved board or save a separately named copy. Browser data can b
 For a backup, choose **Review board** and **Download editable board**. Open the file in Rank
 to continue with its notes and placements. A PNG is for viewing. None of these choices rates a Subject.
 
+### Find a place in a long ranking
+
+Select one entry, including one in **Unplaced**, then choose **Find rank**. You need at
+least one other ranked entry. Choose which of the two entries should come first. Each choice
+narrows the possible positions. Even with 200 items, it takes at most eight choices.
+Use **Undo choice** to reconsider, or enter an exact rank and choose **Preview**.
+
+Check the proposed position and its neighbours. Close to leave the board alone, or choose
+**Move to** with the new rank. The other entries keep their relative order. One **Undo**
+reverses the whole move. To keep a saved original as well, choose **Save** and **Save a copy**.
+
 ### Bring a board to a discussion
 
 Choose **Review board** and **Start a new thread** when signed in. Keep a backup before leaving

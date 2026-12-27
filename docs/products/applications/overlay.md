@@ -10,13 +10,20 @@ the game in the Catalogue.
 
 ## Open the panel
 
-Press **Ctrl+Shift+Space** by default. Check the game title and any panels supplied
-by enabled extensions. If the game offers a guide or community link, choose it
-under **Open in browser**. The destination checks access using your browser session.
+With the game in front, press **Ctrl+Shift+Space** or the shortcut you chose in
+Launcher. Focus starts on the game title. **Tab** moves to **Return to game**.
+**Shift+Tab** goes straight to the last control. Keep pressing either shortcut
+to cycle through the panel. Press **Enter** or **Space** to choose a button.
+When the content area has focus, use the arrow keys to scroll through extension notes.
 
-Press **Escape** or choose **Return to game** to hide the panel. The interactive
-panel also closes when you switch away. If the shortcut is unavailable, choose
-a different one in Launcher’s active game panel or retry there while the game runs.
+Under **Open in browser**, choose an available destination such as a guide or
+the game's Atlas. The destination checks access using your browser session.
+If an update removes the selected link, focus returns to the title. Press
+**Tab** to choose again.
+
+Press **Escape**, use the shortcut again or choose **Return to game** to close
+the panel and return to the window you opened it from. Switching to another
+window closes the panel and leaves that window in front.
 
 ## Keep the shortcut visible
 
@@ -25,5 +32,16 @@ through to the game. Use the same shortcut to reopen the full panel.
 
 Minimizing, switching windows or opening a game prompt suspends the pinned view.
 Return to the original game window to see it again. Closing that window clears
-the pin. A session that relies on manual confirmation because Launcher cannot
-track the running game has no Overlay.
+the pin.
+
+## If the shortcut does nothing
+
+Restore the game window and finish any prompt first. A pinned view only reopens
+on its original window, even if another window belongs to the same game.
+Without a running game that Launcher can track, the shortcut leaves the current
+window alone. This includes sessions that require manual confirmation.
+
+Check the active game in Launcher. If Overlay is off, turn it on in
+**Extensions**. If the shortcut is busy, choose another **Overlay shortcut**
+or free the shortcut and select **Retry Overlay**. If Launcher reports a
+WebView2 problem, follow its runtime instructions and retry while the game runs.

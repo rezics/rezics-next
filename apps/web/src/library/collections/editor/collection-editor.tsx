@@ -1,3 +1,5 @@
+import { readingTarget } from '../reading-schedule';
+import { ReadingScheduleEditor } from './reading-schedule-editor';
 import { memberHref, memberLabel, memberTitle } from '../collection-resource';
 import { ResourceVisual } from '../collection-resource-visual';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -569,7 +571,7 @@ export function CollectionMemberList({
               data-content-item-slot="actions"
               className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:not-has-[details[open]]:col-start-4 @min-[44rem]/rows:not-has-[details[open]]:row-start-1' : 'col-start-2'}`}
             >
-              {editing && canEditNote && href ? (
+              {editing && canEditNote && href && !readingTarget(member.note) ? (
                 <details
                   className="min-w-0 open:basis-full"
                   data-collection-note-editor
@@ -600,6 +602,14 @@ export function CollectionMemberList({
                   </Field>
                 </details>
               ) : null}
+              {editing && canEditNote && href && onNoteChange && (
+                <ReadingScheduleEditor
+                  occurrence={actionContext}
+                  note={member.note}
+                  disabled={busy}
+                  onChange={(value) => onNoteChange(member.id, value)}
+                />
+              )}
               {savedNoteIds.has(member.id) ? <CollectionMemberNoteSaved memberId={member.id} /> : null}
               {href && (onCopy || (member.subject && openApplications) || (editing && onBoundaryMove)) ? (
                 <Menu

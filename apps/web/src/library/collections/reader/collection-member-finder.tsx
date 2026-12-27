@@ -1,3 +1,4 @@
+import { notePreview } from '../reading-schedule';
 import { memberType } from '../collection-resource';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -71,7 +72,7 @@ export function CollectionMemberFinder({
             const details = [memberType(member)?.label, ...facts.map(({ text }) => text)].filter(
               (value): value is string => !!value,
             );
-            return { title, position, index, note, details };
+            return { title, position, index, note: note ? notePreview(note) : null, details };
           })
         : [],
     [open, items, listPresentations, comparisonDefinitions, locale],

@@ -6,6 +6,41 @@ audio is available.
 
 [Catalogue guide](README.md) · [Source coverage](sources.md#citation-coverage) · [Correct a credit](relationships.md#add-an-artist-or-correct-a-credit) · [Screen profiles](screen.md)
 
+## Trace a scene to an edition
+
+In **Works and parts**, select **Music used**. Compare the supplied time, scene, version,
+role and credit on each occurrence. Two cuts can give different answers at the same time.
+Open **Citations** on the placement. Liner notes can identify a recording without
+confirming its use in a scene. A composition, album or edition leaves the specific recording unresolved.
+Open a recording to check its performers. The inverse **Music heard in** list returns to
+the works that used it. [Evidence and alternatives](../research/index/recordings-and-copies.md#from-an-episode-to-a-pressing)
+
+Under **Albums and releases**, album rows describe the work. On an edition row,
+**Check edition** rereads the chosen release. Display its identifiers only if the reader,
+Context, definitions and admitted forward track statement still match this recording or
+composition. An absent, changed or withheld statement leaves the check unavailable.
+**Find this track on the edition** follows that exact statement. If the first page has
+another occurrence of the same recording, use Next page. Keep checking the selected
+statement against the pinned release revision and definitions until found, or until the
+reader switches relationships or inspects another track. A changed observation requires a
+fresh visit. Use [Copies](../library/copies.md) on the chosen edition for private holdings.
+The metadata path needs no audio or media entitlement.
+
+The [scene example](../../apps/web/src/stories/subjects/music/music-showcase.stories.tsx)
+puts a composition and a live recording at 04:12 in different cuts. The closing credits
+repeat the take on the second page. One download lists it at positions 1 and 21.
+A return to the episode addresses the original cue and window, subject to a fresh read.
+
+### Lookup cost
+
+The cue layout uses the existing 12-row, 1 MiB connection window. Cue 13 requires an
+explicit next read. Each inverse listing uses a 20-row links window with eight previous
+addresses. Checking a row adds one Subject overview read and keeps at most three checks
+open on this page. A fourth replaces the oldest. No sibling editions are prefetched.
+Each requested [release window](#music-edition-cost) checks a single holder and statement
+against its current rows. The inverse cursor never becomes a forward cursor. Neither
+list scans other pages to find a match.
+
 ## Imported albums and their editions
 
 Use the [imported profile rules](imports.md#imported-music-and-screen-profiles) to distinguish
@@ -25,8 +60,7 @@ The edition page defaults to the admitted `schema:track` window; listing-occurre
 medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release.
 
-An album reader can choose an edition before reading the full credits. The
-Give each pressing a destination of its own.
+An album reader can choose an edition before reading the full credits. Each pressing has its own destination.
 The edition keeps its format and date beside its album relationship. Album contents and music releases share
 [listing rows](../../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
 in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
@@ -85,9 +119,9 @@ exact statement focus in the current Subject address with at most one validated 
 
 ### Recording cost
 
-The reader uses the existing Subject page read plus one read of its exact immutable definition release. It adds no
-Subject, provider, playback or per-association reads; an incomplete relation window continues through the ordinary
-bounded Relations view.
+Recording facts use the existing Subject page read plus one read of its exact immutable definition release.
+The separate [edition list](#lookup-cost) rereads the current Subject and definitions before its links
+window. No provider or playback requests are needed. Other incomplete relation windows continue through Relations.
 
 ## Create and correct an album
 

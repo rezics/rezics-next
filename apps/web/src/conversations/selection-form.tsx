@@ -49,6 +49,7 @@ export function SelectionForm({
   const current = useMemo(() => (currentId ? branchIds(messages, currentId) : []), [currentId, messages]);
   const original =
     current.length === selection.messageIds.length && current.every((id, i) => id === selection.messageIds[i]);
+  const summary = useRef<HTMLSpanElement>(null);
   const nextField = useRef<number | undefined>(undefined);
   const rules = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
@@ -242,14 +243,32 @@ export function SelectionForm({
         >
           {previewTitle}
         </Button>
-        <span className={help} role="status">
+        <span className={help} ref={summary} tabIndex={-1} role="status">
           {m.conversation_import_selected({ count: String(selected.size), total: String(messages.length) })}
+          {selected.size > 0 && selected.size <= 3 && selected.size < messages.length && (
+            <bdi>
+              {' '}
+              · {messages.flatMap((message, i) => (selected.has(message.id) ? ['#' + (i + 1)] : [])).join(' + ')}
+            </bdi>
+          )}
         </span>
         {!imported && cancelButton}
       </FormActions>
       <Transcript
         conversation={conversation}
         heading={false}
+        selection={
+          disabled
+            ? undefined
+            : {
+                kind: 'select',
+                choose(messageIds) {
+                  change({ messageIds });
+                  summary.current?.focus({ preventScroll: true });
+                  summary.current?.scrollIntoView({ block: 'center' });
+                },
+              }
+        }
         actions={(message, index) => (
           <div className={row}>
             <CheckField

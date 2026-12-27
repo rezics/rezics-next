@@ -10,6 +10,12 @@ export function GameReleaseAction() {
   return useContext(GamePlayContext);
 }
 
+export const GamePackagesContext = createContext<ReactNode>(null);
+
+export function GameReleasePackages() {
+  return useContext(GamePackagesContext);
+}
+
 export const gameColumns =
   'grid min-w-0 items-start gap-y-5 [--game-rail:clamp(16rem,31%,24rem)] @2xl/game:gap-x-6 @5xl/game:gap-x-10';
 

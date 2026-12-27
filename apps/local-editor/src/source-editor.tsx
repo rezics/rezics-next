@@ -1,7 +1,17 @@
 import { defaultKeymap, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView, keymap, placeholder } from '@codemirror/view';
-import { lazy, Suspense, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+} from 'react';
 import type { LocalSession } from './local-session.ts';
 import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.tsx';
 import type { PreviewTarget } from './manuscript-preview.tsx';
@@ -10,6 +20,12 @@ import { FindDialog } from './find-dialog.tsx';
 import type { ManuscriptNavigation, Place, PreviewPosition } from './manuscript-navigation.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
+
+function keepNavigationLocal(event: MouseEvent<HTMLElement>) {
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest('a');
+  if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
+}
 
 export type ManuscriptControls = {
   focusOutline: () => void;
@@ -43,7 +59,7 @@ export function SourceEditor({
   const container = useRef<HTMLDivElement>(null);
   const sheets = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const reading = useRef<Pick<PreviewPosition, 'at' | 'previous'> | null>(null);
+  const reading = useRef<PreviewPosition | null>(null);
   const outline = useRef<OutlineControls>(null);
   const [view, setView] = useState<EditorView>();
   const [target, setTarget] = useState<PreviewTarget | null>(null);
@@ -63,6 +79,8 @@ export function SourceEditor({
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
           EditorView.lineWrapping,
+          lineNumbers(),
+          highlightActiveLineGutter(),
           placeholder('Start writing Markdown…'),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.selectionSet) {
@@ -121,7 +139,7 @@ export function SourceEditor({
         ? {
             at: position?.at ?? view.state.doc.lineAt(view.state.selection.main.head).from,
             previous: position?.previous ?? false,
-            scrollTop: panel.current?.scrollTop ?? 0,
+            scrollTop: panel.current?.clientHeight ? panel.current.scrollTop : (position?.scrollTop ?? 0),
           }
         : undefined,
     };
@@ -191,7 +209,7 @@ export function SourceEditor({
         <FindDialog view={view} onCancel={cancelFind} onJump={(from, to) => jump(EditorSelection.single(from, to))} />
       )}
       {missing ? (
-        <p role="status" className="notice">
+        <p role="status" className="border-b bg-muted px-4 py-2">
           This heading looks different in Live Preview. Showing its source.
         </p>
       ) : null}
@@ -210,23 +228,31 @@ export function SourceEditor({
         <div ref={sheets} className="sheets">
           <div ref={container} className="source-editor" />
           {preview && view ? (
-            <Suspense
-              fallback={
-                <p className="preview" role="status">
-                  Preparing preview…
-                </p>
-              }
+            <section
+              ref={panel}
+              className="preview"
+              tabIndex={0}
+              aria-label="Markdown preview"
+              onScroll={({ currentTarget }) => {
+                // The compact outline hides this panel and reports zero for scrollTop.
+                if (reading.current && currentTarget.clientHeight) reading.current.scrollTop = currentTarget.scrollTop;
+              }}
+              onClick={keepNavigationLocal}
+              onAuxClick={keepNavigationLocal}
+              onContextMenu={keepNavigationLocal}
             >
-              <ManuscriptPreview
-                panel={panel}
-                position={reading}
-                doc={view.state.doc}
-                visit={session.visit}
-                caret={view.state.selection.main.head}
-                target={target?.doc === view.state.doc ? target : null}
-                onMissing={fallback}
-              />
-            </Suspense>
+              <Suspense fallback={<p role="status">Preparing preview…</p>}>
+                <ManuscriptPreview
+                  panel={panel}
+                  position={reading}
+                  doc={view.state.doc}
+                  visit={session.visit}
+                  caret={view.state.selection.main.head}
+                  target={target?.doc === view.state.doc ? target : null}
+                  onMissing={fallback}
+                />
+              </Suspense>
+            </section>
           ) : null}
         </div>
       </div>

@@ -47,6 +47,20 @@ public final class OfflineChapterLinkTest {
     }
 
     @Test
+    public void restoresReturnCoordinatesOnlyForTheRequestedDownload() {
+        MobileLinks links = new MobileLinks(ORIGIN);
+        String download = PATH + "?view=chapter" + PIN;
+        String request = PATH + "?returnCursor=a%2Fb%3D" + PIN;
+        assertEquals(request, links.retryPath(ORIGIN + download, request));
+
+        String otherRelease = download.replace(RELEASE, "01800000-0000-7000-8000-000000000003");
+        assertEquals(otherRelease, links.retryPath(ORIGIN + otherRelease, request));
+        String otherLanguage = download.replace("zh-Hant", "fr");
+        assertEquals(otherLanguage, links.retryPath(ORIGIN + otherLanguage, request));
+        assertNull(links.retryPath("https://elsewhere.test" + download, request));
+    }
+
+    @Test
     public void boundsLookupsToAnExactChapterAtTheConfiguredOrigin() {
         String href = PATH + "?view=chapter" + PIN;
         assertEquals(href, OfflineChapterStore.parseHref(ORIGIN, ORIGIN + href).href());

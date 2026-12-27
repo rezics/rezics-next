@@ -30,6 +30,29 @@ guest sign-in, it opens the picker without reading device boards. Only the admit
 accept Apply. Publication stays a separate action.
 See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
 
+### Placing one entry
+
+On a phone, putting the last of 200 entries first by stepping takes 199 edits. That outlasts
+the 50-step history. **Find rank** in the standalone selection toolbar treats the remaining
+ranked occurrences as an established order. A selected pool entry can join it. There must be
+at least one ranked peer. Group moves, other layouts and Post workshops keep their existing tools.
+
+The [Pub Meeple Ranking Engine](https://www.pubmeeple.com/ranking-engine) offered a comparison
+estimate for a four-line list, then pairs, undo and keyboard selection. At phone width the two
+choices stacked. Its Rank help describes signing in to save progress. [Sort Anything](https://github.com/hamproductions/sort-anything#features)
+describes extending a ranked list. Its [insertion engine](https://github.com/hamproductions/sort-anything/blob/main/src/lib/engine.ts)
+compares pending entries against the middle ranked group and permits ties. Here one existing
+occurrence is the unit of work. This avoids a full sorting session, separate progress storage
+and new tie semantics for a numbered board. A known destination can skip the comparisons.
+
+Number the gaps around the remaining entries from 1. Each choice retains the gaps on one side
+of the middle peer, including the gap immediately beside it. At most 200 gaps take at most
+eight choices. Only these ranges need local undo. Both exact and guided placement preview the
+neighbours before one call to `placeItems` with the selected key and next anchor, or append
+after the last peer. Each render and commit scans at most one bounded board in linear time.
+Use the mounted previews and the existing save and export contracts. A cancelled choice or
+an unchanged position leaves history and the saved version intact.
+
 ## Writing
 
 In a quick reply, open **Aa** and choose **Full editor** to see the insertion tools. Typed shortcuts
@@ -121,7 +144,9 @@ a board. There is no automatic listing outside the discussion.
 ## Acceptance
 
 Begin at `/rank` as a guest. Try pasting multiple labels, adding a Subject and moving the last of 200
-items by keyboard. On a phone, tap a candidate, move it earlier and undo. In the comparison, filter
+items by keyboard. Try **Find rank** from the last row and from **Unplaced** with a duplicate
+title in `pages-rank--find-rank`. Check the note and neighbours, cancel, then apply and undo.
+On a phone, tap a candidate, move it earlier and undo. In the comparison, filter
 changes and adopt one trial. Download the result, explicitly save a local copy and open it again.
 Check the sign-in return offers a picker. With a signed-in handoff, inspect the board before Apply
 and confirm that insertion keeps the discussion unpublished.

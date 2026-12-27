@@ -78,6 +78,48 @@ export const ReadInOrder: Story = {
   render: () => <PageStory visitor="Signed Out" path={point + '?view=context'} prepareFixture={guide.prepare} />,
 };
 
+const readings = [
+  '[readalong 2026-12-01] Chapter 1\nWhy do the adults see a hat?',
+  '[readalong 2027-01-12] Chapter 2\nWhat makes the last drawing of the sheep different?',
+] as const;
+const club = exactCollectionShareFixture({ readings });
+const weekly = exactCollectionShareFixture({ readings, paginated: true });
+
+export const ReadingClub: Story = {
+  render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={club.prepare} />,
+};
+
+export const ClubByChapter: Story = {
+  render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={weekly.prepare} />,
+};
+
+export const OpenClubEntry: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/collections" prepareFixture={club.prepare} />,
+};
+
+export const RevealFirstChapter: Story = {
+  ...OpenClubEntry,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    const form = within(await canvas.findByRole('form', { name: m.collection_lists_open() }));
+    await userEvent.type(form.getByRole('textbox'), point);
+    await userEvent.click(form.getByRole('button', { name: m.collection_lists_go() }));
+    const prompt = 'What makes the last drawing of the sheep different?';
+    await canvas.findByText('Chapter 2');
+    await expect(canvas.queryByText(prompt)).toBeNull();
+    await userEvent.click(canvas.getByText(m.collection_lists_reading_reveal(), { selector: 'summary' }));
+    await expect(await canvas.findByText(prompt)).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: m.collection_reading_find_in_collection() }));
+    await canvas.findByText('Chapter 1');
+    await expect(canvas.queryByText(prompt)).toBeNull();
+    const [first] = canvas.getAllByText(m.collection_lists_reading_reveal(), { selector: 'summary' });
+    await userEvent.click(first!);
+    await expect(await canvas.findByText('Why do the adults see a hat?')).toBeVisible();
+    await expect(canvas.queryByText(prompt)).toBeNull();
+    await expect(club.listCursors).toHaveLength(0);
+  },
+};
+
 export const ContinueSharedList: Story = {
   ...OpenSharedList,
   tags: ['!dev', 'interaction'],

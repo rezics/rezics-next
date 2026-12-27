@@ -9,7 +9,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Command, Preview } from './actions';
-import { branchIds } from './addresses';
 import { SelectionForm } from './selection-form';
 import { help, row } from './common';
 import { CheckField } from './fields';
@@ -17,12 +16,12 @@ import { ExportConversation, Transcript } from './transcript';
 
 type Props = {
   source: { draft: ConversationDraft; preview: Preview | undefined; clear: () => void } | { local: Conversation };
-  initialBranchId?: string | undefined;
+  initialSelection?: string[] | undefined;
   disabled: boolean;
   send: (action: Command) => void;
   cancel: () => void;
 };
-export function Publication({ source, initialBranchId, disabled, send, cancel }: Props) {
+export function Publication({ source, initialSelection, disabled, send, cancel }: Props) {
   const [localPreview, setLocalPreview] = useState<Conversation>();
   const [invalid, setInvalid] = useState(false);
   const conversation = 'local' in source ? source.local : source.draft.conversation;
@@ -33,11 +32,12 @@ export function Publication({ source, initialBranchId, disabled, send, cancel }:
     title: conversation.title,
     anonymous: true,
     edited: !!conversation.edited,
-    messageIds: initialBranchId ? branchIds(messages, initialBranchId) : messages.map((message) => message.id),
+    messageIds: initialSelection ?? messages.map((message) => message.id),
   }));
   const [permission, confirm] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    top.current?.focus({ preventScroll: true });
     top.current?.scrollIntoView({ block: 'start' });
   }, [preview]);
   function prepare() {
@@ -65,7 +65,7 @@ export function Publication({ source, initialBranchId, disabled, send, cancel }:
     });
   }
   return (
-    <div ref={top} className="scroll-mt-24">
+    <div ref={top} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
       {preview ? (
         <FormSection title={previewTitle} description={m.conversation_review_warning()}>
           <div className={row}>

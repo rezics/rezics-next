@@ -39,8 +39,8 @@ $Report = [ordered]@{
 }
 $PackagedRun = $null
 $NoWindow = [IntPtr]::Zero
-$Hotkey = [ushort[]]@(0x11, 0x10, 0x20)
-$AlternateHotkey = [ushort[]]@(0x11, 0x10, 0x78)
+$Hotkey = [uint16[]]@(0x11, 0x10, 0x20)
+$AlternateHotkey = [uint16[]]@(0x11, 0x10, 0x78)
 Write-Host "Qualification evidence will be written to $RunRoot."
 
 function Assert-Observed($Condition, [string] $Message) {
@@ -52,14 +52,14 @@ function Write-Observation([string] $Id, [string] $Name) {
     Write-Host "PASS $Name"
 }
 
-function Wait-Observed([string] $Name, [scriptblock] $Probe, [int] $Seconds = 10) {
+function Wait-Observed([string] $Description, [scriptblock] $Probe, [int] $Seconds = 10) {
     $Clock = [Diagnostics.Stopwatch]::StartNew()
     do {
         $Value = & $Probe
         if ($Value) { return $Value }
         Start-Sleep -Milliseconds 100
     } while ($Clock.Elapsed.TotalSeconds -lt $Seconds)
-    throw "Timed out waiting for $Name."
+    throw "Timed out waiting for $Description."
 }
 
 function Confirm-For([string] $Message, [scriptblock] $Invariant) {
@@ -116,7 +116,7 @@ function Focus-Controlled([IntPtr] $Window) {
     $null = Wait-Observed 'controlled foreground window' { [QualificationWindows]::Foreground() -eq $Window }
 }
 
-function Open-Overlay([IntPtr] $GameWindow, [IntPtr] $OverlayWindow, [ushort[]] $Keys = $Hotkey) {
+function Open-Overlay([IntPtr] $GameWindow, [IntPtr] $OverlayWindow, [uint16[]] $Keys = $Hotkey) {
     Focus-Controlled $GameWindow
     $Clock = [Diagnostics.Stopwatch]::StartNew()
     $LastPress = -1000
@@ -139,7 +139,7 @@ function Wait-Returned([IntPtr] $GameWindow, [IntPtr] $OverlayWindow) {
 }
 
 function Test-GameModal($Game, [IntPtr] $GameWindow, [IntPtr] $OverlayWindow) {
-    [QualificationWindows]::Press($GameWindow, [ushort[]]@(0x77))
+    [QualificationWindows]::Press($GameWindow, [uint16[]]@(0x77))
     $Prompt = Get-Window $Game 'REZICS qualification game prompt' -Visible
     $null = Wait-Observed 'modal prompt with Overlay hidden' {
         [QualificationWindows]::Foreground() -eq $Prompt -and
@@ -150,7 +150,7 @@ function Test-GameModal($Game, [IntPtr] $GameWindow, [IntPtr] $OverlayWindow) {
         [QualificationWindows]::Foreground() -eq $Prompt -and
             -not [QualificationWindows]::IsWindowVisible($OverlayWindow)
     }
-    [QualificationWindows]::Press($Prompt, [ushort[]]@(0x0D))
+    [QualificationWindows]::Press($Prompt, [uint16[]]@(0x0D))
     $null = Wait-Observed 'dismissed modal prompt and returned game focus' {
         -not [QualificationWindows]::IsWindowVisible($Prompt) -and
             [QualificationWindows]::Foreground() -eq $GameWindow
@@ -221,7 +221,7 @@ function Read-ClickCount([string] $Directory, [switch] $Sibling) {
 
 function Test-BorderlessHud([IntPtr] $GameWindow, [IntPtr] $OverlayWindow, [string] $Title, [string] $FixtureHome) {
     $Client = [QualificationWindows]::Bounds($GameWindow, $true).ToString()
-    [QualificationWindows]::Press($GameWindow, [ushort[]]@(0x76))
+    [QualificationWindows]::Press($GameWindow, [uint16[]]@(0x76))
     try {
         $null = Wait-Observed 'HUD remains above the borderless game with unchanged client bounds' {
             [QualificationWindows]::IsTopmost($GameWindow) -and
@@ -245,7 +245,7 @@ function Test-BorderlessHud([IntPtr] $GameWindow, [IntPtr] $OverlayWindow, [stri
         }
     } finally {
         if ([QualificationWindows]::Foreground() -eq $GameWindow -and [QualificationWindows]::IsTopmost($GameWindow)) {
-            [QualificationWindows]::Press($GameWindow, [ushort[]]@(0x76))
+            [QualificationWindows]::Press($GameWindow, [uint16[]]@(0x76))
         }
     }
     $null = Wait-Observed 'HUD remains above the restored windowed game' {
@@ -362,17 +362,17 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
         $Focused = [System.Windows.Automation.AutomationElement]::FocusedElement
         $Focused -and $Focused.Current.Name.StartsWith('Return to game')
     }
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x09))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x09))
     $null = Wait-Observed 'keyboard focus on Return to game' $ReturnFocus
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x1B))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
     Write-Observation 'tab-escape' 'Tab focus and Escape return to the game'
 
     Open-Overlay $GameWindow $OverlayWindow
     $null = Get-Control $OverlayWindow $Session.title
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x09))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x09))
     $null = Wait-Observed 'keyboard focus on Return to game' $ReturnFocus
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x0D))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x0D))
     Wait-Returned $GameWindow $OverlayWindow
     Write-Observation 'return-to-game' 'Return to game is reachable by keyboard'
 
@@ -454,7 +454,7 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
 
     Open-Overlay $GameWindow $OverlayWindow
     $null = Get-Control $OverlayWindow $Session.title
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x09))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x09))
     $null = Wait-Observed 'keyboard focus inside the Overlay WebView' $ReturnFocus
     Focus-Controlled $PeerWindow
     $null = Wait-Observed 'interactive Overlay hid while the other window kept focus' {
@@ -472,7 +472,7 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
         [QualificationWindows]::Bounds($OverlayWindow, $false).ToString() -eq
             [QualificationWindows]::Bounds($SiblingWindow, $true).ToString()
     }
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x1B))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $SiblingWindow $OverlayWindow
     $Before = Read-ClickCount $FixtureHome -Sibling
     Click-Center $SiblingWindow
@@ -493,6 +493,13 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
     Send-Session $Native $Session
     Assert-SessionStatus $Native $Session $true
     Open-Overlay $GameWindow $OverlayWindow
+    $null = Get-Control $OverlayWindow 'Qualification guide'
+    $GuideFocus = {
+        $Focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        $Focused -and $Focused.Current.Name -ceq 'Qualification guide'
+    }
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x10, 0x09))
+    $null = Wait-Observed 'reverse tab to the last available link' $GuideFocus
     $LargeSession = $Session.Clone()
     $LargeSession.panels = @(1..8 | ForEach-Object {
         @{ id = "fixture.panel-$_"; title = "Qualification panel $_"; text = 'Guide ' + ([string] [char] 1 * 390); destination = 'guide' }
@@ -502,8 +509,19 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
     Assert-Observed ($Size -gt 16384 -and $Size -le $Ready.sessionFrameLimit) 'The fixture did not construct a session frame above the legacy limit.'
     Send-Session $Native $LargeSession
     $null = Get-Control $OverlayWindow 'Qualification panel 8'
-    Assert-Observed ([QualificationWindows]::Foreground() -eq $OverlayWindow) 'The panel update changed game or Overlay focus.'
-    Write-Observation 'large-panel-snapshot' 'the same visible session received all eight panels above the legacy frame limit'
+    Assert-Observed ([QualificationWindows]::Foreground() -eq $OverlayWindow -and (& $GuideFocus)) 'The update moved focus off the available guide.'
+    Write-Observation 'large-panel-snapshot' 'the same session received all eight panels above the legacy frame limit and kept the focused guide'
+
+    $WithoutGuide = $Session.Clone()
+    $WithoutGuide.destinations = @()
+    Send-Session $Native $WithoutGuide
+    $null = Wait-Observed 'title focus after the selected link disappeared' {
+        $Focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        [QualificationWindows]::Foreground() -eq $OverlayWindow -and $Focused -and $Focused.Current.Name -ceq $Session.title
+    }
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x09))
+    $null = Wait-Observed 'Return to game after link removal' $ReturnFocus
+    Write-Observation 'removed-link-focus' 'removing the focused link returned to the title and Tab reached Return to game'
 
     [QualificationWindows]::Close($GameWindow)
     Assert-Observed ($Game.WaitForExit(5000) -and $Game.ExitCode -eq 0) 'The controlled window did not exit normally.'
@@ -600,7 +618,7 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     Assert-Observed ((Get-EvidenceField $Preference 'shortcut') -ceq 'ctrl-shift-f9') 'Launcher did not save the alternate shortcut.'
     Assert-Observed (-not $Reservation.HasExited) 'The fixture released Ctrl+Shift+Space before the switch was verified.'
     Open-Overlay $GameWindow $OverlayWindow $AlternateHotkey
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x1B))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
     Write-Observation 'packaged-session' 'packaged Launcher forwarded the exact live game session to Overlay'
 
@@ -612,7 +630,7 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     $Native = Wait-Observed 'packaged sidecar with the restored default shortcut' { Get-OwnedChild $Owner $Sidecar } 30
     $OverlayWindow = Get-Window $Native 'REZICS Overlay'
     Open-Overlay $GameWindow $OverlayWindow
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x1B))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
     Write-Observation 'shortcut-recovery' 'reserved default reported a conflict, F9 opened Overlay over the same game, and the released default worked again'
 
@@ -634,7 +652,7 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     $null = Get-Control $LauncherWindow 'Restart Overlay' 30
     Open-Overlay $GameWindow $OverlayWindow
     $null = Get-Control $OverlayWindow 'Pin compact view'
-    [QualificationWindows]::Press($OverlayWindow, [ushort[]]@(0x1B))
+    [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
     Write-Observation 'webview2-process-recovery' 'WebView2 failure returned game focus and Launcher attached a replacement to the same game'
 

@@ -1,13 +1,14 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
+import { editionNames } from './library/model/library-model';
 import { isVisualNovelSaveRoot, type Instance, type RestorePreview, type Snapshot } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   privateSaveKind,
   saveKindNames,
@@ -29,12 +30,14 @@ function details(save: StoredSave) {
 function TransferReview({
   review,
   instance,
+  edition,
   disabled,
   apply,
   cancel,
 }: {
   review: SaveReview;
   instance: Instance;
+  edition: string | undefined;
   disabled: boolean;
   apply(parentId: string | null, confirmedFolder: boolean): void;
   cancel(): void;
@@ -54,7 +57,7 @@ function TransferReview({
   return (
     <div className="version-list stack wrap-anywhere" aria-label="Cloud backup review">
       <h3>{remove ? 'Delete cloud copy?' : upload ? 'Review upload' : 'Review download'}</h3>
-      <bdi>{instance.name}</bdi>
+      <bdi>{[instance.name, edition].filter(Boolean).join(' · ')}</bdi>
       <NativeDisclosure label="Verify backup">
         <p>
           Profile <Identifier value={review.profileId} label="Profile" full />
@@ -173,8 +176,9 @@ function TransferReview({
   );
 }
 
-function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: Instance }) {
+function Backups({ api, instance, instances, openGame, refresh }: CloudProps & { instance: Instance }) {
   const instanceId = instance.id;
+  const edition = useMemo(() => editionNames(instances).get(instanceId), [instances, instanceId]);
   const inventory = useRemote(useCallback(() => api.listCloudSaves(instanceId), [api, instanceId]));
   const data = inventory.data;
   const [review, setReview] = useState<SaveReview>();
@@ -237,6 +241,7 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
           key={review.ticket}
           review={review}
           instance={instance}
+          edition={edition}
           disabled={disabled}
           apply={apply}
           cancel={() => setReview(undefined)}
@@ -249,6 +254,7 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
               <RestoreReview
                 api={api}
                 instance={instance}
+                edition={edition}
                 preview={preview}
                 savesBusy={false}
                 action={action}

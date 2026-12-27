@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { FormActions } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,6 +12,7 @@ export function Dialog({
   label = 'Save',
   danger = false,
   disabled = false,
+  formClassName = '',
 }: {
   title: string;
   children: ReactNode;
@@ -20,11 +21,13 @@ export function Dialog({
   disabled?: boolean;
   label?: string;
   danger?: boolean;
+  formClassName?: string;
 }) {
   const [trigger] = useState(() => document.activeElement);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => setError(''), [title]);
   return (
     <ResponsiveDialog
       title={title}
@@ -46,7 +49,7 @@ export function Dialog({
       }}
     >
       <form
-        className="workspace-form"
+        className={'workspace-form ' + formClassName}
         onSubmit={async (event) => {
           event.preventDefault();
           if (!open || !save || busy || disabled) return;

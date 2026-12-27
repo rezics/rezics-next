@@ -1,6 +1,10 @@
 import type { EditorView } from '@codemirror/view';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EditorDialog } from './editor-dialog.tsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Toggle } from '@rezics/ui/shadcn/toggle';
+import { PassageNavigation } from './passage-navigation.tsx';
 import { PassageSearch, queryLimit } from './passage-search.ts';
 import { useManuscriptList } from './manuscript-list.ts';
 
@@ -14,13 +18,13 @@ function Passage({ search, from }: { search: PassageSearch; from: number }) {
   const after = doc.sliceString(to, Math.min(to + 64, line.to));
   return (
     <>
-      <span>
+      <span className="text-xs text-muted-foreground tabular-nums">
         Line {line.number} · Col {from - line.from + 1}
       </span>
       <bdi>
         {from - before.length > line.from && '…'}
         {before.replace(/^[\uDC00-\uDFFF]/, '')}
-        <mark>{doc.sliceString(from, to)}</mark>
+        <mark className="bg-destination/20 font-bold text-foreground">{doc.sliceString(from, to)}</mark>
         {after.replace(/[\uD800-\uDBFF]$/, '')}
         {to + after.length < line.to && '…'}
       </bdi>
@@ -60,7 +64,7 @@ export function FindDialog({
     onEnter: () => jump(offsets[active - start]!),
   });
 
-  useLayoutEffect(() => search.current?.select(), [search]);
+  const jumping = useRef(false);
 
   useEffect(() => {
     if (!query || query.length > queryLimit) return;
@@ -83,7 +87,9 @@ export function FindDialog({
   }, [doc, from, query, matchCase, retry]);
 
   function jump(offset: number) {
-    if (view.state.doc === ready?.doc && !view.composing && !view.state.readOnly) onJump(offset, offset + query.length);
+    if (view.state.doc !== ready?.doc || view.composing || view.state.readOnly) return;
+    jumping.current = true;
+    onJump(offset, offset + query.length);
   }
 
   function status() {
@@ -93,7 +99,9 @@ export function FindDialog({
       return (
         <>
           Couldn’t search this draft.{' '}
-          <button
+          <Button
+            variant="link"
+            size="sm"
             type="button"
             onClick={() => {
               setResult(undefined);
@@ -101,7 +109,7 @@ export function FindDialog({
             }}
           >
             Retry
-          </button>
+          </Button>
         </>
       );
     if (!ready) return 'Searching…';
@@ -114,73 +122,91 @@ export function FindDialog({
   }
 
   return (
-    <EditorDialog title="Find in manuscript" onCancel={onCancel} wide>
-      <div className="find-body" onKeyDown={navigate}>
-        <div className="find-tools">
-          <input
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <DialogContent
+        className="top-[max(0.5rem,calc(50dvh-18rem))] flex translate-y-0 max-h-[min(36rem,calc(100dvh-1rem))] max-w-[calc(100%-1rem)] flex-col gap-3 p-4 sm:max-w-[min(48rem,calc(100%-2rem))] sm:p-6"
+        showCloseButton={false}
+        initialFocus={search}
+        finalFocus={() => !jumping.current}
+        onKeyDown={navigate}
+      >
+        <DialogTitle className="font-semibold">Find in manuscript</DialogTitle>
+        <div className="flex items-center gap-2">
+          <Input
             ref={search}
-            autoFocus
-            role="searchbox"
+            type="search"
             aria-label="Find in manuscript"
             placeholder="Find words in your draft"
             value={query}
+            onFocus={(event) => event.currentTarget.select()}
             onChange={(event) => {
               setResult(undefined);
               setQuery(event.target.value);
             }}
           />
-          <button
-            type="button"
-            aria-pressed={matchCase}
-            onClick={() => {
+          <Toggle
+            className="ui-touch-target shrink-0 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            variant="outline"
+            pressed={matchCase}
+            onPressedChange={(pressed) => {
               setResult(undefined);
-              setMatchCase(!matchCase);
+              setMatchCase(pressed);
               search.current?.focus();
             }}
           >
             Match case
-          </button>
+          </Toggle>
         </div>
-        <p role="status">{status()}</p>
-        <ol className="passage-list" ref={list} start={start + 1} aria-label="Matches">
+        <p role="status" className="text-sm text-muted-foreground tabular-nums">
+          {status()}
+        </p>
+        <ol
+          className="min-h-16 overflow-auto overscroll-contain border-y py-1 empty:hidden"
+          ref={list}
+          start={start + 1}
+          aria-label="Matches"
+        >
           {ready &&
             offsets.map((offset, index) => (
               <li key={offset}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  className="ui-control grid w-full grid-cols-1 items-baseline gap-1 rounded-lg p-2 text-start font-normal ring-inset aria-current:bg-muted min-[34rem]:grid-cols-[8rem_minmax(0,1fr)]"
                   tabIndex={active === start + index ? 0 : -1}
                   aria-current={active === start + index || undefined}
                   onClick={() => jump(offset)}
                 >
                   <Passage search={ready} from={offset} />
-                </button>
+                </Button>
               </li>
             ))}
         </ol>
-        <div className="dialog-actions">
+        <DialogFooter className="flex-row flex-wrap items-center justify-end">
           {total > pageSize && (
-            <>
-              <button type="button" disabled={!start} onClick={() => move(start - pageSize)}>
-                Previous
-              </button>
-              <button
-                className="next-page"
-                type="button"
-                disabled={start + pageSize >= total}
-                onClick={() => move(start + pageSize)}
+            <div className="me-auto basis-full min-[34rem]:basis-auto">
+              <PassageNavigation
+                previous="Previous matches"
+                next="Next matches"
+                onPrevious={start ? () => move(start - pageSize) : undefined}
+                onNext={start + pageSize < total ? () => move(start + pageSize) : undefined}
               >
-                Next
-              </button>
-            </>
+                {start + 1}–{start + offsets.length} of {total}
+              </PassageNavigation>
+            </div>
           )}
-          <button type="button" onClick={onCancel}>
+          <Button className="ui-control" variant="outline" onClick={onCancel}>
             Cancel
-          </button>
-          <button type="button" className="primary" disabled={!total} onClick={() => jump(offsets[active - start]!)}>
+          </Button>
+          <Button className="ui-control" disabled={!total} onClick={() => jump(offsets[active - start]!)}>
             Go to Source
-          </button>
-        </div>
-      </div>
-    </EditorDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
