@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "Beiträge",
   "favorites_finish_edit": "Speichere deine Notiz oder brich die Bearbeitung ab, bevor du die Seite verlässt oder die Liste änderst.",
   "favorites_heading": "Favoriten",
+  "favorites_last_save": "Zuletzt in diesem Tab gespeichert",
   "favorites_links_copied": "Links in Listenreihenfolge kopiert ({count})",
   "favorites_links_copy": "Verfügbare Links kopieren ({count} von {total} ausgewählten)",
   "favorites_links_manual": "Zwischenablage nicht verfügbar. Markiere und kopiere die folgenden Links.",

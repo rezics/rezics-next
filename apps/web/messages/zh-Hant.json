@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "貼文",
   "favorites_finish_edit": "請先儲存備註或取消編輯，再離開頁面或變更清單。",
   "favorites_heading": "收藏",
+  "favorites_last_save": "此分頁上次收藏的連結",
   "favorites_links_copied": "已依清單順序複製連結（{count} 個）",
   "favorites_links_copy": "複製可存取的連結（已選 {total} 筆，可複製 {count} 筆）",
   "favorites_links_manual": "無法使用剪貼簿。請選取並複製下方的連結。",

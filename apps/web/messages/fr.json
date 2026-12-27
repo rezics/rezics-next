@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "Publications",
   "favorites_finish_edit": "Enregistrez la note ou annulez la modification avant de quitter la page ou de modifier la liste.",
   "favorites_heading": "Favoris",
+  "favorites_last_save": "Dernier lien enregistré dans cet onglet",
   "favorites_links_copied": "Liens copiés dans l’ordre de la liste ({count})",
   "favorites_links_copy": "Copier les liens accessibles ({count} sur {total} éléments sélectionnés)",
   "favorites_links_manual": "Presse-papiers indisponible. Sélectionnez et copiez les liens ci-dessous.",

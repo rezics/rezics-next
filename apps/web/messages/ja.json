@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "投稿",
   "favorites_finish_edit": "ページを離れたり一覧を変更したりする前に、メモを保存するか編集をキャンセルしてください。",
   "favorites_heading": "お気に入り",
+  "favorites_last_save": "このタブで最後に保存したリンク",
   "favorites_links_copied": "一覧の順にリンクをコピーしました（{count}件）",
   "favorites_links_copy": "閲覧できるリンクをコピー（選択した{total}件中{count}件）",
   "favorites_links_manual": "クリップボードを使用できません。以下のリンクを選択してコピーしてください。",

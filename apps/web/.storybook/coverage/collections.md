@@ -6,11 +6,15 @@ Use either toolbar width throughout. This [coverage map](README.md) locates exam
 
 ## Revisit someone else’s Collection
 
-The reader saved **Books I come back to** with a reminder. **Private** on the row describes who can see the
-save. The author’s Collection starts public. Open the title to read the whole list. A separate shared link
-points to the second placement of **The Little Prince**.
+To start before the save, open [Mira’s reading list](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--save-public-collection).
+Choose **More actions → Save link**, then **Favorites** in the account menu. Avery already saved another
+list with the same title. **Last saved in this tab** identifies Mira’s list even if the other one moves to the top.
+**Private** describes the save. Both lists start public.
 
-The interaction opens that link before and after the author withdraws access. Back returns to Favorites in
+The paired visits above start with an existing save of **Books I come back to** and a private reminder.
+Open the title to read the whole list. A separate shared link points to the second placement of **The Little Prince**.
+
+`ReturnToSavedCollection` opens that link before and after the author withdraws access. Back returns to Favorites in
 the same visit. The reader can still edit the reminder or open the book they saved separately.
 
 | Route | Decision | Viewer | Story |
@@ -18,14 +22,15 @@ the same visit. The reader can still edit the reminder or open the book they sav
 | apps/web/src/routes/favorites.tsx | Saved title opens the parent Collection, alongside a separate save of the book | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#SavedCollection |
 | apps/web/src/routes/favorites.tsx | Unavailable source keeps the private note and loses its title and link | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#SavedCollectionNowPrivate |
 | apps/web/src/routes/favorites.tsx | Open the parent, return with focus, read the shared placement, lose access and recover the same save | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#ReturnToSavedCollection |
-| apps/web/src/routes/favorites.tsx | Save a Collection from its menu and find the newly created entry in Favorites | Signed-in non-curator | missing |
+| apps/web/src/routes/collections/$id.tsx | Choose Save link on another reader’s public list | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#SavePublicCollection |
+| apps/web/src/routes/favorites.tsx | Save from the menu, find and reopen the exact list beside a namesake, then return after withdrawal | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#SaveAndFindCollection |
 | apps/web/src/routes/favorites.tsx | Browse mixed saves including a Collection owned by this account | Signed-in curator | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#SavedItems |
 | apps/web/src/routes/favorites.tsx | Make an unavailable public save private and keep its note | Owner of the save | apps/web/src/stories/community/favorites/private-favorites.stories.tsx#HideUnavailableLink |
 | apps/web/src/routes/library/records.tsx | Manage audiences of saved links | Owner of the saves | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#ManageFavorites |
 | apps/web/src/routes/library/records.tsx | See only the account’s disclosed public links | Guest | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#SharedLinks |
 
 The [Favorites contract](../../../../services/kernel/src/content/private-favorites.md) keeps the reader’s
-note private even when they share a link. The paired visits start with an existing save.
+note private even when they share a link. The new save and the change in order use one simulated account visit.
 
 ## Share a particular occurrence
 

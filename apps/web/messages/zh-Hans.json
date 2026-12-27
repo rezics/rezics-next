@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "帖子",
   "favorites_finish_edit": "请先保存备注或取消编辑，再离开页面或更改列表。",
   "favorites_heading": "收藏",
+  "favorites_last_save": "此标签页上次收藏的链接",
   "favorites_links_copied": "已按列表顺序复制链接（{count} 个）",
   "favorites_links_copy": "复制可访问的链接（已选 {total} 项，可复制 {count} 项）",
   "favorites_links_manual": "无法访问剪贴板。请选择并复制下方的链接。",

@@ -5033,6 +5033,7 @@
   "favorites_filter_posts": "Publicaciones",
   "favorites_finish_edit": "Guarda la nota o cancela la edición antes de salir o cambiar la lista.",
   "favorites_heading": "Favoritos",
+  "favorites_last_save": "Último enlace guardado en esta pestaña",
   "favorites_links_copied": "Enlaces copiados en el orden de la lista ({count})",
   "favorites_links_copy": "Copiar enlaces disponibles ({count} de {total} seleccionados)",
   "favorites_links_manual": "Portapapeles no disponible. Selecciona y copia los siguientes enlaces.",
