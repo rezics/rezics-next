@@ -165,7 +165,9 @@ export function FollowingInspection({
                 <bdi className="mt-1 block text-sm font-normal text-muted-foreground">{selection.row.handle}</bdi>
               )}
               {selection.row.reference && (
-                <bdi className="ms-2 font-mono text-sm text-muted-foreground">{selection.row.reference}</bdi>
+                <bdi className="ms-2 inline-block max-w-[calc(100%-0.5rem)] font-mono text-sm text-muted-foreground">
+                  {selection.row.reference}
+                </bdi>
               )}
             </h2>
             <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
