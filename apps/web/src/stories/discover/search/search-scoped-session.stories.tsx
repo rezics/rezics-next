@@ -95,6 +95,7 @@ function selectCollection(
 
 function collectionFixture(outcome: CollectionSearchOutcome, privateReads?: PrivateCollectionReads) {
   return () => {
+    const requests = prepareStoryServerRequests();
     const close = prepareCollectionVisit('books', getLocale());
     const leave = prepareRealmParticipationFixture(true);
     const release = prepareHistory();
@@ -105,6 +106,7 @@ function collectionFixture(outcome: CollectionSearchOutcome, privateReads?: Priv
       release();
       leave();
       close();
+      requests();
     };
   };
 }
@@ -577,7 +579,6 @@ const saved = {
 };
 function savedFixture(feed: typeof saved, prepare: typeof complete) {
   return () => {
-    const requests = prepareStoryServerRequests();
     const preferences = prepareRoutedReadingFixture(
       searchHistoryAccount,
       readingFixture('default', {
@@ -588,7 +589,6 @@ function savedFixture(feed: typeof saved, prepare: typeof complete) {
     return () => {
       leave();
       preferences();
-      requests();
     };
   };
 }
@@ -719,6 +719,83 @@ export const PreparedCollectionReturn: Story = {
       await waitFor(() => expect(restored[0]).toHaveFocus());
       expect(router.state.location.publicHref).toBe(current);
       expect(activeReads.at(-1)!.input).toEqual({ ...first.input, cursor });
+    });
+  },
+};
+
+// Retain only a count for the story. The synthetic server checks continuity without printing the visit.
+let sharedReads = 0;
+function prepareSharedVisit() {
+  const requests = prepareStoryServerRequests();
+  const close = prepareCollectionVisit('books', getLocale());
+  sharedReads = 0;
+  let first: string | undefined;
+  selectBookListReview({
+    collection: 'books',
+    accountId: searchHistoryAccount,
+    query: '',
+    outcome: 'prepared',
+    sharedVisit(visit) {
+      first ??= visit;
+      if (visit !== first) return 'changed';
+      sharedReads++;
+      if (sharedReads === 9) return 'interrupted';
+      // Eight committed steps, an unmarked outage, then 120 more steps before the first complete page.
+      return sharedReads <= 129 ? 'progress' : 'ready';
+    },
+  });
+  return () => {
+    selectBookListReview(undefined, false);
+    close();
+    requests();
+  };
+}
+
+export const SharedCollectionVisit: Story = {
+  name: 'Check a shared Collection without signing in',
+  render: () => (
+    <PageStory visitor="Signed Out" path={preparedPath} prepareFixture={prepareSharedVisit} onReady={enter} />
+  ),
+};
+
+export const SharedCollectionContinuation: Story = {
+  name: 'Resume a shared Collection after an interruption and reach the second author',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  render: SharedCollectionVisit.render!,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const start = await canvas.findByRole('button', checkButton());
+    const { router } = visit!;
+    const origin = router.state.location;
+    await step('Stop on an unmarked 503 even with zero delay', async () => {
+      expect(sharedReads).toBe(1);
+      await userEvent.click(start);
+      const retry = await canvas.findByRole('button', { name: m.search_facet_retry() }, { timeout: 8000 });
+      await waitFor(() => expect(retry).toBeEnabled());
+      expect(canvas.queryByRole('button', checkButton())).toBeNull();
+      expect(sharedReads).toBe(9);
+      await userEvent.click(retry);
+      await expect(await canvas.findByRole('button', checkButton())).toBeEnabled();
+      expect(sharedReads).toBe(10);
+      expect(canvasElement.querySelector('[data-search-results] a')).toBeNull();
+    });
+    await step('Renew consent once for 120 committed steps in the same visit', async () => {
+      await userEvent.click(canvas.getByRole('button', checkButton()));
+      await waitFor(() => expect(sharedReads).toBe(130), { timeout: 60000, interval: 200 });
+      const rows = await preparedRows(canvasElement, 0);
+      expect(rows[99]!.href).toContain('/subjects/' + preparedBook(99).id + '/');
+      expect(router.state.location.publicHref).toBe(origin.publicHref);
+      expect(router.state.location.state.__TSR_key).toBe(origin.state.__TSR_key);
+    });
+    await step('Use the native cursor and restore the same author on Back', async () => {
+      await userEvent.click(canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!);
+      const [second] = await preparedRows(canvasElement, 100);
+      expect(second!.closest('[data-slot="list-row"]')).toHaveTextContent(preparedBook(100).creator!.label);
+      await userEvent.click(second!);
+      await expect(await canvas.findByRole('heading', { name: preparedBook(100).labels.en!, level: 1 })).toBeVisible();
+      router.history.back();
+      const restored = await preparedRows(canvasElement, 100);
+      await waitFor(() => expect(restored[0]).toHaveFocus());
+      expect(sharedReads).toBe(132);
     });
   },
 };

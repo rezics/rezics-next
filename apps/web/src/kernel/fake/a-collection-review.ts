@@ -102,6 +102,7 @@ export type BookListScenario =
       accountId: string;
       query: string;
       outcome: CollectionSearchOutcome;
+      sharedVisit?: (visit: string) => 'changed' | 'progress' | 'interrupted' | 'ready';
       privateReads?: PrivateCollectionReads | undefined;
       releaseResponse?: Promise<void> | undefined;
     };
@@ -143,8 +144,9 @@ function canReadCollection(request: Request, input: SearchInput) {
   const id = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
   return (
     search.outcome !== 'denied' &&
-    request.headers.has('authorization') &&
-    storyAccountId() === search.accountId &&
+    (search.sharedVisit
+      ? !request.headers.has('authorization')
+      : request.headers.has('authorization') && storyAccountId() === search.accountId) &&
     (search.outcome === 'standalone'
       ? !id && input.population?.realm === interfaceRealmId
       : id === collectionReviewIds[search.collection])
@@ -744,6 +746,22 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ![1, 3, scoped.outcome === 'standalone' ? 20 : 100].includes(input.limit ?? 0)
     )
       return { status: 422, code: 'unsupported_query' };
+    if (scoped.sharedVisit && input.limit === 100) {
+      const visit = request.headers.get('Search-Visit');
+      if (!visit || !/^[0-9a-f]{64}$/.test(visit)) return { status: 400, code: 'invalid_request' };
+      const step = scoped.sharedVisit(visit);
+      if (step === 'changed') return { status: 409, code: 'search_restart_required' };
+      if (step !== 'ready')
+        return {
+          status: 503,
+          code: 'index_not_ready',
+          headers: {
+            'cache-control': 'private, no-store',
+            'retry-after': '0',
+            ...(step === 'progress' ? { 'search-preparation': 'visitor' } : {}),
+          },
+        };
+    }
     if (scoped.outcome === 'interrupted') return { status: 503, code: 'dependency_unavailable' };
     if (scoped.outcome === 'preparing' || scoped.outcome === 'index-wait' || scoped.outcome === 'invalid-delay')
       return {

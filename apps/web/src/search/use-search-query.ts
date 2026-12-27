@@ -15,6 +15,7 @@ import {
   type SearchLoaderDeps,
 } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
+import { useCollectionVisit } from './use-collection-visit';
 import { isGeneralSearchPath } from './search-address';
 
 const operations = [] as const;
@@ -84,10 +85,23 @@ export function useSearchQuery(
   const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
   const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(params, routeOwner, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
-  const options = searchQueryOptions(locale, params, reader, queryKey, {
-    ...(routeOwner?.standalone && { standalone: true, deferBookFacets: true }),
-    ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
-  });
+  const visit = useCollectionVisit(
+    router,
+    routeOwner?.standalone && params.resourceScope?.kind === 'collection'
+      ? (admission.value.observation?.id.toString() ?? reader)
+      : undefined,
+  );
+  const options = searchQueryOptions(
+    locale,
+    params,
+    reader,
+    queryKey,
+    {
+      ...(routeOwner?.standalone && { standalone: true, deferBookFacets: true }),
+      ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
+    },
+    visit,
+  );
   // Open the result page with a fresh read, including when Back restores its earlier address.
   const query = useQuery({
     ...options,
