@@ -5431,7 +5431,7 @@ CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.publication_policy_
 
 CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);
 
-CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision, choice_id) WHERE watching;
+CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision, choice_ids) WHERE watching;
 
 CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND cardinality(choice_ids) = 0;
 
