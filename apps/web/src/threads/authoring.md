@@ -238,6 +238,29 @@ selection. Opening discussions, reviews and replies have a single editable body 
 This preserves the order of the first keystrokes and avoids replacing a focused textbox mid-composition.
 Explicit focus requests still follow the active target and yield to later keyboard navigation.
 
+## Linked Subjects on a published opening
+
+In the opening Post menu, choose **Edit** and expand **Linked subjects**. Remove a link by its numbered
+position or add a Subject from search. Undo restores the original position. For a replacement, remove the old
+link and choose the new one. The new link goes after the retained originals. The fixed primary counts toward
+128. A confirmed opening without a primary can be cleared by removing every link.
+
+The [editor](opening-links.tsx) reads eight positions at a time. Keep names, type labels and distinctions
+only for disclosed originals. A missing or redirected Subject keeps its numbered position and can be removed
+explicitly. Keep every untouched ID, including any outside the current window. Search checks original IDs
+against the same author's preview reader. The first four reading previews never supply the editable list.
+
+Only a changed ordered selection sends `subjectIds`, including an explicit empty array after the final removal.
+The existing revision, departure prompt and idempotency key cover a links-only edit. An uncertain request
+locks the selection and retries the original payload. For an empty poll or Text opening the server compares
+the original body and media against the exact pinned revision before saving links. Replacing a stale draft
+reads the current opening again before another edit.
+
+Saving any opening change ends approval of the previous revision. Independent classification decisions remain.
+The current Thread read supplies the new revision, links and approval context. Inspect the
+[phone and desktop examples](../stories/community/threads/opening-links.stories.tsx) and
+[selection cases](../../tests/opening-references.test.ts).
+
 ## Discussion titles
 
 The author's Edit action includes the title on a published discussion or review opening. Save sends a changed
