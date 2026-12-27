@@ -180,7 +180,8 @@ function current(request: Request) {
 }
 
 async function resolveChapter(subjectId: string, address: CheckpointAddress, request: Request) {
-  if (subjectId !== harborBook.id) return savedStoryChapter(subjectId, address.occurrenceId, request);
+  if (subjectId !== harborBook.id)
+    return savedStoryChapter(subjectId, address.occurrenceId, request, address.publicationRevisionId);
   const earlier = await frenchChapter('earlier');
   return address.publicationRevisionId === earlier.publication.revisionId ? earlier : frenchChapter('current');
 }

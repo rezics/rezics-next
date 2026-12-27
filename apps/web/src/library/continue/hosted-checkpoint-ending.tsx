@@ -1,6 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ShellPathLink } from '../../shell/path-link';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HostedCheckpointComparison, type CheckChapter } from './hosted-checkpoint-comparison';
@@ -14,6 +15,7 @@ type Props = {
   locale: Locale;
   isCurrent: () => boolean;
   refresh: () => void;
+  returnToList: (() => void) | undefined;
   navigate: ((href: string, keyboard?: boolean) => void) | undefined;
 };
 
@@ -26,6 +28,7 @@ export function SavedChapterEnding({
   locale,
   isCurrent,
   refresh,
+  returnToList,
   navigate,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -62,6 +65,18 @@ export function SavedChapterEnding({
   return (
     <div
       ref={panel}
+      onKeyDown={(event) => {
+        if (
+          open &&
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          event.preventDefault();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
       className="grid min-w-0 justify-items-start gap-1 scroll-mb-[calc(3rem+env(safe-area-inset-bottom))] text-sm wrap-anywhere"
     >
       <div className="flex flex-wrap items-center gap-x-4">
@@ -79,12 +94,29 @@ export function SavedChapterEnding({
           {m.library_serial_check({}, { locale })}
           <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
         </Button>
-        <a
+        <ShellPathLink
+          path="/library/continue"
+          hash="library-hosted-books"
+          onClick={(event) => {
+            if (!isCurrent()) return event.preventDefault();
+            if (
+              returnToList &&
+              !event.defaultPrevented &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey
+            ) {
+              event.preventDefault();
+              returnToList();
+            }
+          }}
           className="ui-control-sm inline-flex items-center rounded-sm text-destination underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           href={`/${locale}/library/continue#library-hosted-books`}
         >
           {m.library_hosted_title({}, { locale })}
-        </a>
+        </ShellPathLink>
       </div>
       <div id={id} aria-live="polite" className="grid min-w-0 w-full justify-items-start gap-1 empty:hidden">
         {open && (

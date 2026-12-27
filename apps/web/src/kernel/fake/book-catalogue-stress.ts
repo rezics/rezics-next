@@ -254,9 +254,16 @@ export function prepareNumberedChapters() {
 }
 
 /** The reader and Library fixtures disclose the same placement in the same publication. */
-export async function savedStoryChapter(subject: string, occurrenceId: string | number, request: Request) {
+export async function savedStoryChapter(
+  subject: string,
+  occurrenceId: string | number,
+  request: Request,
+  release?: string,
+) {
   const catalogue =
-    serialVisit && subject === serialSubject && occurrenceId === 4 ? previousSerial : storyCatalogue(subject);
+    serialVisit && subject === serialSubject && (occurrenceId === 4 || release === previousSerial.revision.revisionId)
+      ? previousSerial
+      : storyCatalogue(subject);
   if (!catalogue) return;
   const placements = cataloguePlacements(catalogue);
   const placement =
@@ -621,7 +628,15 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       return {
         status: 200,
         ...identity,
-        items: [{ kind: 'chapter', availability: 'unavailable', occurrenceId: adjacent.id }],
+        items: [
+          {
+            kind: 'chapter',
+            availability: 'unavailable',
+            occurrenceId: adjacent.id,
+            parentId: adjacent.parent,
+            position: adjacent.ordinal,
+          },
+        ],
         nextCursor: null,
       };
     return {

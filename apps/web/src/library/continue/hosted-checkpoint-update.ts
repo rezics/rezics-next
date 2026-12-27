@@ -13,7 +13,7 @@ export type CheckpointUpdate =
   | { state: 'stale' | 'language' }
   | {
       state: 'ready';
-      follow?: { kind: 'book' | 'edition' | 'series'; title: string; language: string };
+      follow?: { kind: 'book' | 'edition' | 'series'; edition?: string; title: string; language: string };
       chapter: { state: 'current' } | { state: 'same' | 'revised'; href: string };
       next:
         | { state: 'end'; books?: RelatedBook[] }
