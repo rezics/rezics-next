@@ -41,6 +41,26 @@ to continue with its notes and placements. A PNG is for viewing. None of these c
    names and Subject IDs ranked by both people count. Missing and unplaced entries
    stay visible. Return to **Your answer** to compare another file.
 
+### Compare a group's answers
+
+Open the board with the choices you want to compare. A blank challenge works.
+Choose **Challenge** → **Group comparison** → **Add answer files**. Select up
+to 16 files. Check **Your answer** only if you want to count your own placements.
+Check the numbered filenames and any entries outside this board. A repeated
+download can count twice if it has new keys. Rank cannot verify who answered.
+
+Choose **View comparison**. Names appear alphabetically. Each row counts
+opponents. A choice leads an opponent when more answers put it first in that
+pair. Equal counts leave them level. If no answer places both, they stay
+unpaired. **Withdraw** leaves a choice out of every comparison. **Restore**
+brings it back. The original files stay intact.
+
+Open a name, then another to see the original placements. A shared tier is a
+tie. Missing, ambiguous and unplaced entries supply no preference. **Differences
+only** finds pairs where the answers disagree, including a tie against a
+preference. Choose **Sources** to uncheck or remove a file. **View comparison**
+returns to the same pair. Closing Challenge clears the comparison.
+
 ### Find a place in a long ranking
 
 Select one entry, including one in **Unplaced**, then choose **Find rank**. You need at
