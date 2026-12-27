@@ -1,0 +1,109 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  knowledgeCreateAccount,
+  knowledgeCreateAdmission,
+  prepareKnowledgeCreateFixture,
+} from '../../../kernel/fake/knowledge-create-entry';
+import { conflictingSourcesFixture, researchReports } from '../../../kernel/fake/knowledge-public-document';
+import { researchHref } from '../../../knowledge/research/evidence';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory } from '../../page';
+import { chooseSelectOptionByName } from '../../support/select-option';
+import { knowledgeSubjectId } from './knowledge-document-fixtures';
+
+const meta = {
+  title: 'Content/Knowledge/Research',
+  id: 'pages-knowledge-research',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+function selection() {
+  const locale = getLocale();
+  return researchHref(
+    locale,
+    researchReports.map(({ documentId, revisionId, ...citation }) => ({ locale, documentId, revisionId, citation })),
+  )!;
+}
+
+function prepareComparison(mode: 'steady' | 'interrupt') {
+  const reports = conflictingSourcesFixture(mode);
+  return () => {
+    const releaseRequests = prepareStoryServerRequests();
+    const releaseNotebook = prepareKnowledgeCreateFixture(true, knowledgeSubjectId);
+    const releaseReports = reports.prepare();
+    return () => {
+      releaseReports();
+      releaseNotebook();
+      releaseRequests();
+    };
+  };
+}
+
+const prepareReview = prepareComparison('steady');
+const interrupted = prepareComparison('interrupt');
+const missing = conflictingSourcesFixture('withdrawn');
+const guest = conflictingSourcesFixture('steady');
+
+export const Start: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/knowledge/research" prepareFixture={guest.prepare} />,
+};
+export const CompareEvidence: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path={selection()}
+      prepareFixture={prepareReview}
+    />
+  ),
+};
+export const InterruptedReview: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path={selection()}
+      prepareFixture={interrupted}
+    />
+  ),
+};
+export const WithdrawnSource: Story = {
+  render: () => <PageStory visitor="Signed Out" path={selection()} prepareFixture={missing.prepare} />,
+  play: async ({ canvas }) => {
+    const main = within(await canvas.findByRole('main'));
+    await expect(await main.findByText(m.research_missing())).toBeVisible();
+    await expect(main.getAllByRole('link', { name: /Translation notes/ })).toHaveLength(1);
+    await expect(main.queryByText(/Ana Bell/)).toBeNull();
+    await expect(main.queryByRole('button', { name: m.research_copy() })).toBeNull();
+  },
+};
+export const SharedSources: Story = {
+  render: () => <PageStory visitor="Signed Out" path={selection()} prepareFixture={guest.prepare} />,
+  play: async ({ canvas, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const names = await main.findAllByRole('link', { name: /Translation notes/ });
+    await expect(names).toHaveLength(2);
+    await expect(names[1]!).toHaveAttribute('href', expect.stringContaining('blockId=errata'));
+    const choice = main.getAllByRole('combobox', { name: m.knowledge_block_citation_choose() })[1]!;
+    await chooseSelectOptionByName(choice, /Second printing, September/);
+    await expect(names[1]!).toHaveAttribute('href', expect.stringContaining('blockId=imprint'));
+    await userEvent.click(main.getByRole('button', { name: m.research_review() }));
+    const link = await main.findByRole('link', { name: m.research_link() });
+    const destination = new URL(link.getAttribute('href')!, window.location.origin);
+    const citations = destination.searchParams.get('evidence')!;
+    await expect(citations).toContain('blockId=imprint');
+    await expect(citations).not.toContain('errata');
+    await expect(citations).not.toContain('Translation notes');
+  },
+};
