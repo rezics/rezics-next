@@ -7,6 +7,32 @@ The [developer guide](src/developer-guide.tsx) at
 `server.ts` example, with the callback and Bun commands beside it. The build packages the example as
 public text. No session data, application identifier or deployment secret is embedded in that file.
 
+## Offer a save link
+
+Choose **Create a Save to REZICS link** at the top of the guide. You can also
+[open the generator directly](https://rezics.com/en/save) without signing in or registering an app.
+For a book with multiple editions, check the format, publication date and ISBN on the
+[public destination](../web/save-to-rezics.md) before copying. Changing the link language keeps
+the selected edition. Readers decide whether to save it. Your site receives no confirmation.
+
+### Why offer a plain link?
+
+[Google Books static links](https://developers.google.com/books/docs/static-links) distinguish a title search
+from a link to a particular edition. [Telegram’s sharing button](https://core.telegram.org/widgets/share)
+shows the generated embed alongside a preview and documents a separate URL for custom buttons. The person
+following the link still chooses where to send it.
+
+[Sharingbuttons.io](https://sharingbuttons.io/) renders a [sample page](https://github.com/mxstbr/sharingbuttons.io/blob/master/js/components/GeneratorPreview.react.js)
+and makes the generated [HTML and CSS selectable](https://github.com/mxstbr/sharingbuttons.io/blob/master/js/components/GeneratorCode.react.js).
+[Shariff](https://github.com/heiseonline/shariff#readme) separates the language and URL settings, can infer
+a URL from the current page and offers counts through an optional backend.
+
+Keep the public action ahead of client setup, including for signed-out publishers. Link directly to
+the [generator](../web/src/routes/save.tsx) in the current language. It can show the verified edition
+and generate a plain anchor without a widget script or a separate stylesheet. Inferring the target
+from a title or the publisher’s page could select the wrong edition. A click count would tell the
+publisher nothing about the reader’s final choice.
+
 ## Choose a publisher
 
 Personal apps belong to the signed-in account. On the organization’s membership page, owners can open
@@ -38,9 +64,6 @@ at most 512 characters, without credentials, a query or a fragment. A bare origi
 Use the exact registered URI at sign-in. The issuer is the current origin followed by `/connect`. Discovery is at
 `/connect/.well-known/openid-configuration`. Follow the [working sign-in example](../../examples/connect/README.md)
 to set up a local callback and validate the returned identity.
-
-For a catalogue or book page, use [Save to REZICS](../web/save-to-rezics.md). It opens a private review for the
-reader. The publisher needs no app registration or sign-in client.
 
 ## Read one book’s status offline
 

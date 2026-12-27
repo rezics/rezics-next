@@ -1,4 +1,4 @@
-import { CodeXml, Download, FileJson } from 'lucide-react';
+import { CodeXml, Download, FileJson, LinkIcon } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
 import { useHydrated } from './button';
@@ -35,6 +35,20 @@ export function DeveloperGuide() {
         <CodeXml aria-hidden="true" size={20} />
         {t.guide}
       </h2>
+      {origin ? (
+        <div className="grid gap-1 border-b pb-4">
+          <a
+            href={`${origin}/${locale}/save`}
+            referrerPolicy="no-referrer"
+            aria-describedby="save-link-guide"
+            className={guideLink + ' gap-2 font-semibold'}
+          >
+            <LinkIcon aria-hidden="true" className="size-4 shrink-0" />
+            {t.saveLink}
+          </a>
+          <p id="save-link-guide">{t.saveLinkGuide}</p>
+        </div>
+      ) : null}
       {reader ? (
         <NativeDisclosure label={t.tryLogin}>
           <div className="grid min-w-0 gap-3 py-2">
@@ -149,11 +163,6 @@ export function DeveloperGuide() {
           </a>
           <p>{t.openStatus}</p>
         </section>
-      ) : null}
-      {origin ? (
-        <a href={`${origin}/${locale}/save`} referrerPolicy="no-referrer" className={guideLink}>
-          {t.saveLink}
-        </a>
       ) : null}
     </aside>
   );
