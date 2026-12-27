@@ -36,7 +36,9 @@ with every version of an export.
 
 Open [Products](../../../apps/web/src/products/directory.tsx) and choose
 **Imports**. Type CSV. One file is [a reading list](shelftransfer.md), the
-other [a film diary](screenmove.md). Only the latter needs a viewing date.
+other [a film diary](screenmove.md). A third choice opens a
+[spreadsheet](tablemove.md) to map columns into a research table.
+Only the diary needs a viewing date.
 Now try ZIP. A [Memos archive](importreview.md) holds captures. A
 [Markdown folder](vaultimport.md) needs a destination notebook. Neither
 choice should move the whole archive into one note.

@@ -1,8 +1,9 @@
 import type { Locale } from '../../paraglide/runtime.js';
+import { tableFileActions } from './file-actions';
 
 export const csvCopy = {
   en: {
-    action: 'Import CSV',
+    action: tableFileActions.en.action,
     choose: 'Choose CSV file',
     hint: 'Choose the extracted CSV from a Notion database or spreadsheet. Use commas and a header row. The file stays on this page.',
     limits: 'UTF-8 · 3 MiB · 32 columns · 200 records · 160 characters per header, 4,096 per cell',
@@ -20,7 +21,7 @@ export const csvCopy = {
     newCount: 'New count property',
   },
   'zh-Hans': {
-    action: '导入 CSV',
+    action: tableFileActions['zh-Hans'].action,
     choose: '选择 CSV 文件',
     hint: '选择解压后的 Notion 数据库或电子表格 CSV。使用逗号分隔，首行为表头。文件只留在此页。',
     limits: 'UTF-8 · 3 MiB · 32 列 · 200 条记录 · 每个表头 160 字，每格 4096 字',
@@ -37,7 +38,7 @@ export const csvCopy = {
     newCount: '新增计数属性',
   },
   'zh-Hant': {
-    action: '匯入 CSV',
+    action: tableFileActions['zh-Hant'].action,
     choose: '選擇 CSV 檔案',
     hint: '選擇解壓縮後的 Notion 資料庫或試算表 CSV。使用逗號分隔，首列為標題列。檔案只留在此頁。',
     limits: 'UTF-8 · 3 MiB · 32 欄 · 200 筆紀錄 · 每個欄名 160 字，每格 4096 字',
@@ -54,7 +55,7 @@ export const csvCopy = {
     newCount: '新增計數屬性',
   },
   ja: {
-    action: 'CSV を読み込む',
+    action: tableFileActions.ja.action,
     choose: 'CSV ファイルを選択',
     hint: 'Notion データベースや表計算ソフトから取り出した CSV を選びます。カンマ区切りで先頭行は見出しです。ファイルはこのページ内に留まります。',
     limits: 'UTF-8 · 3 MiB · 32 列 · 200 件 · 見出し 160 文字、セル 4096 文字まで',
@@ -71,7 +72,7 @@ export const csvCopy = {
     newCount: '個数の列を追加',
   },
   ko: {
-    action: 'CSV 가져오기',
+    action: tableFileActions.ko.action,
     choose: 'CSV 파일 선택',
     hint: 'Notion 데이터베이스나 스프레드시트에서 추출한 CSV를 선택하세요. 쉼표로 구분하고 첫 행에 열 이름을 넣으세요. 파일은 이 페이지에만 남습니다.',
     limits: 'UTF-8 · 3 MiB · 열 32개 · 기록 200개 · 열 이름 160자, 셀 4096자까지',
@@ -88,7 +89,7 @@ export const csvCopy = {
     newCount: '새 수량 속성',
   },
   de: {
-    action: 'CSV importieren',
+    action: tableFileActions.de.action,
     choose: 'CSV-Datei auswählen',
     hint: 'Entpackte CSV aus einer Notion-Datenbank oder Tabelle wählen. Kommas und eine Kopfzeile verwenden. Die Datei bleibt auf dieser Seite.',
     limits: 'UTF-8 · 3 MiB · 32 Spalten · 200 Einträge · 160 Zeichen je Überschrift, 4.096 je Zelle',
@@ -107,7 +108,7 @@ export const csvCopy = {
     newCount: 'Neue Anzahl',
   },
   fr: {
-    action: 'Importer un CSV',
+    action: tableFileActions.fr.action,
     choose: 'Choisir un fichier CSV',
     hint: 'Sélectionnez le CSV extrait d’une base Notion ou d’un tableur. Utilisez des virgules et une ligne d’en-tête. Le fichier reste sur cette page.',
     limits: 'UTF-8 · 3 Mio · 32 colonnes · 200 fiches · 160 caractères par en-tête, 4 096 par cellule',
@@ -125,7 +126,7 @@ export const csvCopy = {
     newCount: 'Nouvelle quantité',
   },
   es: {
-    action: 'Importar CSV',
+    action: tableFileActions.es.action,
     choose: 'Elegir archivo CSV',
     hint: 'Elige el CSV extraído de una base de Notion o una hoja de cálculo. Usa comas y una fila de encabezados. El archivo se queda en esta página.',
     limits: 'UTF-8 · 3 MiB · 32 columnas · 200 registros · 160 caracteres por encabezado, 4096 por celda',

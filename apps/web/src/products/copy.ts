@@ -20,7 +20,6 @@ type DirectoryCopy = {
   filter: string;
   noSource: string;
   folder: string;
-  table: string;
   project: string;
   tasks: Record<ProductId, string>;
 };
@@ -34,7 +33,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: 'Filter by source or format',
     noSource: 'No matching source. Try a file type such as CSV or JSON.',
     folder: 'Markdown folder',
-    table: 'Research table',
     project: 'Cite project',
     reading: 'Reading',
     community: 'Community',
@@ -71,7 +69,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: '依來源或格式篩選',
     noSource: '找不到相符的來源。試試 CSV 或 JSON 等檔案格式。',
     folder: 'Markdown 資料夾',
-    table: '研究資料表',
     project: '引用專案',
     reading: '閱讀',
     community: '社群',
@@ -104,7 +101,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: '按来源或格式筛选',
     noSource: '找不到相符的来源。试试 CSV 或 JSON 等文件格式。',
     folder: 'Markdown 文件夹',
-    table: '研究表格',
     project: '引用项目',
     reading: '阅读',
     community: '社区',
@@ -137,7 +133,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: '移行元や形式で絞り込む',
     noSource: '一致する移行元がありません。CSV や JSON などの形式でお試しください。',
     folder: 'Markdown フォルダ',
-    table: '調査テーブル',
     project: '引用プロジェクト',
     reading: '読書',
     community: 'コミュニティ',
@@ -174,7 +169,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: '출처 또는 형식으로 필터링',
     noSource: '일치하는 출처가 없어요. CSV나 JSON 같은 파일 형식을 입력해 보세요.',
     folder: 'Markdown 폴더',
-    table: '연구 표',
     project: '인용 프로젝트',
     reading: '독서',
     community: '커뮤니티',
@@ -211,7 +205,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: 'Nach Quelle oder Format filtern',
     noSource: 'Keine passende Quelle. Versuche es mit einem Format wie CSV oder JSON.',
     folder: 'Markdown-Ordner',
-    table: 'Recherche-Tabelle',
     project: 'Zitationsprojekt',
     reading: 'Lesen',
     community: 'Community',
@@ -249,7 +242,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: 'Filtrer par source ou format',
     noSource: 'Aucune source ne correspond. Essayez un format comme CSV ou JSON.',
     folder: 'Dossier Markdown',
-    table: 'Table de recherche',
     project: 'Projet de citations',
     reading: 'Lecture',
     community: 'Communauté',
@@ -287,7 +279,6 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     filter: 'Filtrar por origen o formato',
     noSource: 'No hay coincidencias. Prueba con un formato como CSV o JSON.',
     folder: 'Carpeta Markdown',
-    table: 'Tabla de investigación',
     project: 'Proyecto de citas',
     reading: 'Lectura',
     community: 'Comunidad',

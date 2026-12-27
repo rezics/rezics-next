@@ -3,6 +3,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, ListFilter, LockKeyhole, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { tableFileActions } from '../knowledge/table/file-actions';
 import { listImportFormats } from '../library/personal-list-import/formats';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -30,6 +31,7 @@ function sources(locale: Locale): Source[] {
   const copy = directoryCopy[locale];
   const notes = productName('notes', locale);
   const cite = productName('cite', locale);
+  const table = tableFileActions[locale];
   const memo = {
     path: productPaths.notes,
     next: notes + ' · ' + m.notes_transfer_title({}, o),
@@ -73,12 +75,21 @@ function sources(locale: Locale): Source[] {
     },
     {
       id: 'table',
-      name: copy.table,
+      name: table.name,
       path: productPaths.notes,
       search: { view: 'table' },
-      next: notes,
+      next: notes + ' · ' + table.open,
       format: 'JSON',
       terms: 'research-table REZICS',
+    },
+    {
+      id: 'csv',
+      name: 'Notion · Excel · Google Sheets',
+      format: 'CSV',
+      path: productPaths.notes,
+      search: { view: 'table' },
+      next: table.name + ' · ' + table.action,
+      terms: 'spreadsheet research table',
     },
     {
       id: 'rank',

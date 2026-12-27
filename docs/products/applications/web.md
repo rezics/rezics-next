@@ -43,7 +43,9 @@ that device unless you move them.
 
 Under **Products → Imports**, enter a source such as Zotero or a format such as
 CSV. Choose by what the file contains. For example, open a Goodreads list in
-Library and a Letterboxd diary in History. In [Notes](../personal/knowledge.md)
+Library and a Letterboxd diary in History. For a CSV exported from a Notion
+database or spreadsheet, use [Research table](../../knowledge/research-table.md)
+to match up the columns. In [Notes](../personal/knowledge.md)
 choose **Import & export** for a Memos ZIP. For a folder of Markdown pages,
 choose a notebook under **Your notebooks** first.
 
