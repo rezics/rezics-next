@@ -165,6 +165,7 @@ async function readOpening(
       return {
         signal,
         added,
+        earlierApprovals: (row.earlier_approvals ?? []).filter((id): id is string => id !== null),
         approvalLineage,
         source: row.activity_source,
         ...(signal === 'reply' ? { reply: { postId: input.source.itemId, revisionId: input.source.revisionId! } } : {}),

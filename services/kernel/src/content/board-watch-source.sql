@@ -12,6 +12,10 @@ SELECT t.board_id, t.published_at::text AS published_at, t.publication_place_id 
          SELECT choice FROM jsonb_array_elements_text(o.data->'added') AS approved(choice)
          WHERE t.approval_revisions->>choice = o.data->>'revision'
        ) ELSE '{}'::text[] END AS new_approvals,
+       CASE WHEN o.type = 'com.rezics.content.thread.classified.v1' THEN ARRAY(
+         SELECT choice FROM jsonb_each_text(t.approval_revisions) AS approved(choice, started)
+         WHERE started::integer < (o.data->>'revision')::integer
+       ) ELSE '{}'::text[] END AS earlier_approvals,
        t.question, t.publication_choices, p.head_revision_id,
        CASE WHEN :for_views::boolean THEN t.publication_lineage ELSE '{}'::jsonb END AS lineage,
        CASE WHEN :for_views::boolean THEN t.classification_choices ELSE '{}'::uuid[] END AS assigned,

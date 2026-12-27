@@ -64,7 +64,7 @@ export async function readViewActivity(
 
   const { source, rows } = await select();
   const readable = (postId: string, revisionId?: string) =>
-    postReadableByAccount(deps, accountId, threadId, postId, { deadline }, revisionId);
+    postReadableByAccount(deps, accountId, threadId, postId, { deadline, purpose: 'reply-activity' }, revisionId);
   const exact = async (postId: string, revisionId: string) =>
     (await readable(postId)) && (await readable(postId, revisionId));
   const accepted = !!(

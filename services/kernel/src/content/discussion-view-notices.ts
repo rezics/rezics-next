@@ -46,6 +46,7 @@ export type ViewOpening = {
   source: string | null;
   reply?: { postId: string; revisionId: string };
   added: string[];
+  earlierApprovals: string[];
   approvalLineage: ReadonlyMap<string, string>;
   approvedRevision: string | null;
   headSubjectIds: string[];
@@ -89,7 +90,7 @@ function visibleChoices(
   opening: ViewOpening,
   available: ReadonlySet<string>,
   descendants: boolean,
-  beforeApproval = false,
+  approvalIds?: readonly string[],
 ) {
   const approvals =
     opening.signal === 'opening'
@@ -109,7 +110,7 @@ function visibleChoices(
       if (!available.has(option.id) || !lineage.has(option.id)) continue;
       if (
         approval
-          ? !approvals.includes(option.id) || (beforeApproval && opening.added.includes(option.id))
+          ? !approvals.includes(option.id) || (approvalIds && !approvalIds.includes(option.id))
           : !opening.choices.includes(option.id)
       )
         continue;
@@ -182,10 +183,13 @@ async function qualifying(
             ).length > 0)
         )
           return false;
-        const matches = (before: boolean) =>
-          filter.matches(visibleChoices(fields, current, filter.available, !!descendants, before), current);
-        // An unrelated manager edit must not wake an already satisfied alternative.
-        return matches(false) && (current.signal !== 'approval' || !matches(true));
+        const matches = (approvalIds?: readonly string[]) =>
+          filter.matches(visibleChoices(fields, current, filter.available, !!descendants, approvalIds), current);
+        if (!matches()) return false;
+        if (current.signal !== 'approval') return true;
+        // A delayed event can only use surviving approvals through its own revision.
+        // ANY first qualifies on the first alternative, ALL on the last required approval.
+        return !matches(current.earlierApprovals) && matches([...current.earlierApprovals, ...current.added]);
       };
       return accepts(opening) ? [{ viewId, revision, query, accepts, term: openingTerm(query.query) }] : [];
     });
@@ -336,7 +340,7 @@ export async function dispatchDiscussionViewPage(
     }
     // A later positive event may supply the first match. Only a proven match can spend the shared guard.
     if (!matched.length) continue;
-    await finalizeDiscussionViewNotice(
+    const decision = await finalizeDiscussionViewNotice(
       pool,
       { recipientId, actorId, threadId, postId, createdAt: input.time, readable: true },
       deadline,
@@ -348,6 +352,8 @@ export async function dispatchDiscussionViewPage(
         })),
       clock,
     );
+    // Leave the cursor and any reply window intact. A still-enrolled view may need more evidence.
+    if (decision === 'reconsider') return { done: false, scanned: index + 1 };
   }
   const last = rows[index - 1];
   const done = !pending && rows.length < VIEW_ENROLLMENT_BUDGET;

@@ -189,7 +189,7 @@ type NoticeWatch = Readonly<
 
 type RecipientNoticeGuard = (client: Pick<PoolClient, 'query'>) => Promise<boolean>;
 
-export function finalizeOptionalNotice(
+export async function finalizeOptionalNotice(
   pool: Pool,
   notice: NoticeInput & { kind: Exclude<OptionalNoticeKind, 'geo_subscription' | 'discussion_view'> },
   readable: boolean,
@@ -197,7 +197,7 @@ export function finalizeOptionalNotice(
   clock: KernelClock = systemClock,
   watch?: NoticeWatch,
 ): Promise<void> {
-  return finalizeRecipientNotice(pool, notice, readable, deadline, clock, watch);
+  await finalizeRecipientNotice(pool, notice, readable, deadline, clock, watch);
 }
 
 type OpeningMatch = Pick<NoticeInput, 'recipientId' | 'createdAt'> & {
@@ -207,14 +207,15 @@ type OpeningMatch = Pick<NoticeInput, 'recipientId' | 'createdAt'> & {
   readable: boolean;
 };
 
-/** Saved views supply one current match across all active enrollments for this recipient. */
+/** Losing the last qualified enrollment invalidates this attempt, including a possible refusal.
+ * Reconsider the surviving views before advancing the event's recipient cursor. */
 export function finalizeDiscussionViewNotice(
   pool: Pool,
   { readable, ...match }: OpeningMatch,
   deadline: number,
   guard: RecipientNoticeGuard,
   clock: KernelClock = systemClock,
-): Promise<void> {
+): Promise<'reconsider' | void> {
   if (match.actorId === match.recipientId) return Promise.resolve();
   return finalizeRecipientNotice(
     pool,
@@ -230,12 +231,12 @@ export function finalizeDiscussionViewNotice(
     deadline,
     clock,
     undefined,
-    guard,
+    { beforeDecision: guard },
   );
 }
 
 /** Geo owns the immutable transition and checks its current enrollment at the recipient commit. */
-export function finalizeGeoNotice(
+export async function finalizeGeoNotice(
   pool: Pool,
   {
     readable,
@@ -248,7 +249,7 @@ export function finalizeGeoNotice(
   guard: RecipientNoticeGuard,
   clock: KernelClock = systemClock,
 ): Promise<void> {
-  return finalizeRecipientNotice(
+  await finalizeRecipientNotice(
     pool,
     {
       ...notice,
@@ -263,7 +264,7 @@ export function finalizeGeoNotice(
     deadline,
     clock,
     undefined,
-    guard,
+    { beforeSend: guard },
   );
 }
 
@@ -292,12 +293,12 @@ async function finalizeRecipientNotice(
   deadline: number,
   clock: KernelClock,
   watch?: NoticeWatch,
-  guard?: RecipientNoticeGuard,
-): Promise<void> {
+  guards?: { beforeDecision?: RecipientNoticeGuard; beforeSend?: RecipientNoticeGuard },
+): Promise<'reconsider' | void> {
   const route = validateNotice(notice);
   // A redrive older than the retained decision horizon cannot reopen a send.
   if (notice.createdAt.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return;
-  await within(deadline, () =>
+  return within(deadline, () =>
     withConnection(pool, async (connection) => {
       const client = deadlineClient(connection, deadline);
       await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -326,6 +327,10 @@ async function finalizeRecipientNotice(
           // authority. Do not recreate recipient records after account erasure.
           const account = await readAccount(client, route, notice.recipientId);
           if (account && account.state !== 'deleted') {
+            if (guards?.beforeDecision && !(await guards.beforeDecision(client))) {
+              await client.query('COMMIT');
+              return 'reconsider' as const;
+            }
             const allowed = await notificationAllowed(client, {
               recipient: notice.recipientId,
               kind: notice.kind,
@@ -375,7 +380,7 @@ async function finalizeRecipientNotice(
               !muted &&
               watching &&
               !overlapping &&
-              (guard === undefined || (await guard(client)));
+              (!guards?.beforeSend || (await guards.beforeSend(client)));
             const claimed = await recordFinalization.run(client, {
               ...key,
               sent,

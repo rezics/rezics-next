@@ -3245,6 +3245,21 @@ export async function realmReadableByAccount(
   }
 }
 
+/** An erased public parent can stand in the path to a reply. Access must still
+ * admit the placeholder, the reply itself and every other row in the chain. */
+function isErasedReplyAncestor(thread: Row, post: Row, ancestor: Row): boolean {
+  return (
+    ancestor.kind === 'post' &&
+    ancestor !== post &&
+    ancestor.id !== thread.first_post_id &&
+    ancestor.availability === 'erased' &&
+    ancestor.visibility === 'published' &&
+    ancestor.revision_restriction === null &&
+    post.availability === 'available' &&
+    (post.visibility === 'published' || post.visibility === 'protected')
+  );
+}
+
 /** Send-time disclosure uses the ordinary read resources and current account standing,
  * without constructing a bearer principal. Release every observation before Access checks. */
 export async function postReadableByAccount(
@@ -3252,7 +3267,7 @@ export async function postReadableByAccount(
   accountId: string,
   threadId: string,
   postId: string,
-  context: Pick<ReadContext, 'deadline'>,
+  context: Pick<ReadContext, 'deadline'> & { purpose?: 'reply-activity' },
   revisionId?: string,
 ): Promise<boolean> {
   try {
@@ -3265,18 +3280,21 @@ export async function postReadableByAccount(
     if (revisionId && initial.revision?.availability !== 'available') return false;
     const realmId = publicationRealm(initial.thread);
     if (realmId === undefined) return false;
+    const post = initial.posts[0];
     const check = async (row: Row) => {
+      const placeholder =
+        context.purpose === 'reply-activity' && !!post?.head_id && isErasedReplyAncestor(initial.thread, post, row);
       const decisions = await accountStandingCheck(dependencies.access, {
         accountId,
         action: `${row.kind}:read`,
         target: readResource(
           row,
           observed,
-          false,
-          false,
+          placeholder,
+          placeholder,
           false,
           undefined,
-          row === initial.posts[0] && initial.revision?.revision_restriction === 'public',
+          row === post && initial.revision?.revision_restriction === 'public',
         ),
         context: { pool: dependencies.pool, deadline: context.deadline },
       });
@@ -5238,21 +5256,7 @@ async function readPostReferenceContexts<T>(
               while (current && chain.length < 33 && !seen.has(current.id)) {
                 if (current.thread_id !== thread.id) break;
                 if (!permitted.has(current) && !(exactHead && current === post)) {
-                  // Posts belong to the thread checked above. Only that thread carries
-                  // the board. For either visitor a deleted public parent can nominate
-                  // the child for exact metadata disclosure, never grant it access.
-                  if (
-                    !requireOpening ||
-                    current === post ||
-                    current.id === thread.first_post_id ||
-                    current.availability !== 'erased' ||
-                    current.visibility !== 'published' ||
-                    current.revision_restriction !== null ||
-                    post.availability !== 'available' ||
-                    (post.visibility !== 'published' && post.visibility !== 'protected') ||
-                    !post.head_id
-                  )
-                    break;
+                  if (!requireOpening || !post.head_id || !isErasedReplyAncestor(thread, post, current)) break;
                   exactHead = { threadId: thread.id, postId: post.id, revisionId: post.head_id };
                 }
                 seen.add(current.id);

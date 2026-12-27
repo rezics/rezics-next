@@ -343,11 +343,16 @@ test('current recipient preference or eligibility before commit suppresses perma
   }
 }, 120_000);
 
-test('overlapping saved views and publication watches send once in either order, ignoring a withdrawn view', async () => {
+test('a withdrawn view spends no decision, even with delivery off, and surviving matches send only once', async () => {
   const f = await replyNoticeFixture();
   try {
     const { principal: recipientId, recipient: actorId } = f.accounts;
-    for (const first of ['discussion_view', 'publication_activity', 'withdrawn']) {
+    const preference = (expectedVersion: number, enabled: boolean) =>
+      f.call(recipientId, 'PATCH', `/v1/accounts/${recipientId}/preferences`, {
+        expectedVersion,
+        notifications: { discussion_view: enabled },
+      });
+    for (const first of ['discussion_view', 'publication_activity', 'withdrawn', 'withdrawn-while-disabled']) {
       const {
         id: threadId,
         firstPost: { id: postId },
@@ -370,14 +375,23 @@ test('overlapping saved views and publication watches send once in either order,
           true,
           deadline,
         );
-      if (first === 'publication_activity') await place();
-      await view(first !== 'withdrawn');
+      if (first === 'withdrawn-while-disabled') {
+        const disabled = await preference(0, false);
+        expect(disabled.status).toBe(200);
+        expect(await view(false)).toBe('reconsider');
+        expect((await preference(disabled.value.version, true)).status).toBe(200);
+      } else if (first === 'withdrawn') {
+        expect(await view(false)).toBe('reconsider');
+      }
+      if (first === 'publication_activity' || first === 'withdrawn') await place();
+      // A surviving subscription can qualify on a later answer. A prior real decision still wins.
+      await view(true);
       await view(true);
       await place();
       expect(await f.notices(postId)).toMatchObject([
         {
           recipient_id: recipientId,
-          kind: first === 'discussion_view' ? 'discussion_view' : 'publication_activity',
+          kind: first === 'publication_activity' || first === 'withdrawn' ? 'publication_activity' : 'discussion_view',
         },
       ]);
     }
