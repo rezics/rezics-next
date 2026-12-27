@@ -157,7 +157,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
   const release = 'version' in target ? target : undefined;
   const type = 'type' in target ? target.type : release ? softwareReleaseType : softwareApplicationType;
-  const saved = savedFiles.get(target.id);
+  const saved = savedTerms.get(target.id);
   const labels = saved?.labels ?? (rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label });
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
@@ -328,7 +328,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
               }
             : build >= 0 && release
               ? { en: release.version + ' · Preview of the offline notebook editor.' }
-              : fileChoices
+              : fileChoices || target === paperClock
                 ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
                 : {},
       statements: grouped,
@@ -546,7 +546,8 @@ export function softwareShowcasePage(
 let pagedHistory = false;
 let fileChoices = false;
 let pagedFiles = false;
-const savedFiles = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
+let paperClockTerms: 'allowed' | 'denied' | undefined;
+const savedTerms = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
 export const fileActivity = { lists: 0, reads: [] as string[], withdrawn: false, failNext: false };
 let failArtwork = false;
 let longAbout = false;
@@ -564,6 +565,7 @@ export function prepareSoftwareShowcase(
     pagedHistory?: boolean;
     fileChoices?: boolean;
     pagedFiles?: boolean;
+    paperClockTerms?: 'allowed' | 'denied' | undefined;
     current?: typeof currentMode;
     suitability?: 'show' | 'blur';
   } = {},
@@ -571,7 +573,8 @@ export function prepareSoftwareShowcase(
   pagedHistory = !!settings.pagedHistory;
   fileChoices = !!settings.fileChoices;
   pagedFiles = !!settings.pagedFiles;
-  savedFiles.clear();
+  paperClockTerms = settings.paperClockTerms;
+  savedTerms.clear();
   fileActivity.lists = 0;
   fileActivity.reads = [];
   fileActivity.withdrawn = false;
@@ -585,7 +588,8 @@ export function prepareSoftwareShowcase(
     pagedHistory = false;
     fileChoices = false;
     pagedFiles = false;
-    savedFiles.clear();
+    paperClockTerms = undefined;
+    savedTerms.clear();
     longAbout = false;
     currentMode = 'available';
     suitability = undefined;
@@ -597,14 +601,18 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
-      if (!pagedFiles || !request.headers.has('authorization')) return;
+      if ((!pagedFiles && !paperClockTerms) || !request.headers.has('authorization')) return;
       const { resources } = (await request.json()) as { resources?: { type: string; id: string }[] };
       if (resources?.length !== 1 || resources[0]?.id !== context.id || resources[0].type !== 'semantic.context')
         return;
       return {
         status: 200,
         resources: [
-          { ...resources[0], viewerActions: [{ action: 'statement:propose', operations: ['subject.terms'] }] },
+          {
+            ...resources[0],
+            viewerActions:
+              paperClockTerms === 'denied' ? [] : [{ action: 'statement:propose', operations: ['subject.terms'] }],
+          },
         ],
       };
     },
@@ -613,16 +621,21 @@ export const routes: FakeRoute[] = [
     method: 'PATCH',
     path: /^\/v1\/subjects\/([^/]+)\/terms$/,
     story: async ({ request, match }) => {
-      const file = winterFiles.find((item) => item.id === match?.[1]);
-      if (!pagedFiles || !file) return;
-      if (file === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
-      const { subject } = subjectRead(file, 'en');
+      const target =
+        paperClockTerms && match?.[1] === paperClock.id
+          ? paperClock
+          : pagedFiles && winterFiles.find((item) => item.id === match?.[1]);
+      if (!target) return;
+      if (target === paperClock && (paperClockTerms !== 'allowed' || !request.headers.has('authorization')))
+        return { status: 403, code: 'forbidden' };
+      if (target === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+      const { subject } = subjectRead(target, 'en');
       if (request.headers.get('if-match') !== `"${subject.revision}"`)
         return { status: 412, code: 'precondition_failed' };
       const patch = (await request.json()) as TermsPatch;
       const revision = subject.revision + 1;
-      savedFiles.set(file.id, { revision, ...patchedTerms(subject, patch) });
-      return { status: 200, headers: { etag: `"${revision}"` }, subject: file.id, revision };
+      savedTerms.set(target.id, { revision, ...patchedTerms(subject, patch) });
+      return { status: 200, headers: { etag: `"${revision}"` }, subject: target.id, revision };
     },
   },
   {
@@ -711,7 +724,7 @@ export const routes: FakeRoute[] = [
       if (target) {
         if (target === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
         const read = subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en');
-        if (pagedFiles && winterFiles.some((file) => file.id === target.id))
+        if (target === paperClock || (pagedFiles && winterFiles.some((file) => file.id === target.id)))
           return { status: 200, ...read, headers: { etag: `"${read.subject.revision}"` } };
         return { status: 200, ...read };
       }

@@ -34,6 +34,7 @@ function SoftwareShowcase({
   release = false,
   fileChoices = false,
   pagedFiles = false,
+  paperClockTerms,
   onReady,
   pagedHistory = false,
   longAbout = false,
@@ -47,6 +48,7 @@ function SoftwareShowcase({
   release?: boolean;
   fileChoices?: boolean;
   pagedFiles?: boolean;
+  paperClockTerms?: 'allowed' | 'denied';
   onReady?: (visit: PageStoryContext) => void;
   pagedHistory?: boolean;
   longAbout?: boolean;
@@ -61,12 +63,13 @@ function SoftwareShowcase({
         artworkRetry,
         fileChoices,
         pagedFiles,
+        paperClockTerms,
         longAbout,
         pagedHistory,
         current,
         ...(member ? { suitability: 'show' } : {}),
       }),
-    [artworkRetry, fileChoices, pagedFiles, longAbout, pagedHistory, current, member],
+    [artworkRetry, fileChoices, pagedFiles, paperClockTerms, longAbout, pagedHistory, current, member],
   );
   const target = { id: item.id, label };
   return (
@@ -412,6 +415,18 @@ export const Sparse: Story = {
     await expect(slot(context, 'view-tabs').querySelector('[data-view="credits"]')).toBeNull();
     const gallery = (await subjectViews(context)).getByRole('link', { name: m.subject_gallery() });
     await expect(gallery).toHaveAttribute('href', subjectViewHref(paperClock, getLocale(), 'gallery'));
+  },
+};
+
+export const FirstSummary: Story = {
+  args: { rich: false, member: true, paperClockTerms: 'allowed' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Add the first summary to Paper Clock and return to the same entry. Choose denied for paperClockTerms to inspect a read-only visit.',
+      },
+    },
   },
 };
 

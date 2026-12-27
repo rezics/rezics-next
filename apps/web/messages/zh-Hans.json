@@ -16790,6 +16790,8 @@
   "subject_discussion_unavailable": "无法加载社群帖子。",
   "subject_editions": "版次",
   "subject_empty": "这个主题目前只有标题。",
+  "subject_empty_credits": "作者及其他署名",
+  "subject_empty_sign_in": "登录后可查看你能编辑的内容。",
   "subject_gallery": "媒体库",
   "subject_gallery_add_watch": "添加观看链接",
   "subject_gallery_artwork": "美术作品",

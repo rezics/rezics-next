@@ -16790,6 +16790,8 @@
   "subject_discussion_unavailable": "커뮤니티 게시물을 불러올 수 없습니다.",
   "subject_editions": "판본",
   "subject_empty": "이 항목에는 아직 제목만 있습니다.",
+  "subject_empty_credits": "저자 및 기타 참여자",
+  "subject_empty_sign_in": "로그인하면 수정할 수 있는 항목을 확인할 수 있습니다.",
   "subject_gallery": "갤러리",
   "subject_gallery_add_watch": "시청 링크 추가",
   "subject_gallery_artwork": "아트워크",

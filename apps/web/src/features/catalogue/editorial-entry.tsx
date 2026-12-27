@@ -24,6 +24,7 @@ import { SubjectChangesLink, SubjectHistoryLink } from './subject-changes-link';
 import { ReleaseFidelityEntry } from './release-fidelity/entry';
 import { CatalogueFileProfileEntry } from './catalogue-file-profile/entry';
 import { catalogueEntries, contributionHref, subjectContributionEntries, type CatalogueEntry } from './catalogue-entry';
+import type { FactsPublicOrigin } from './facts-public-visit';
 
 function match<Props>(
   node: ReactNode,
@@ -102,6 +103,49 @@ export function contributionMenu(entries: CatalogueEntry[], locale: string, sign
   if (edit.length) menu.push({ type: 'submenu', label: m.contribute_edit({}, o), entries: edit });
   if (create.length) menu.push({ type: 'submenu', label: m.contribute_create({}, o), entries: create });
   return menu;
+}
+
+/** Only links to this public Subject. Each destination checks its own current operation. */
+export function FirstSubjectCorrections({
+  origin,
+  label,
+  locale,
+  authorCredit,
+}: {
+  origin: FactsPublicOrigin;
+  label: string;
+  locale: string;
+  authorCredit: boolean;
+}) {
+  const { state } = useSession();
+  const signedOut = state === 'signed-out';
+  const o = { locale: locale as never };
+  const address = { id: origin.subject, label, locale };
+  const credits = catalogueEntries.relations({ ...address, context: origin.context });
+  const entries = [
+    catalogueEntries.terms({
+      ...address,
+      origin: { ...origin, locale, returnHref: `${origin.returnHref}?context=${origin.context}#connections` },
+    }),
+    catalogueEntries.facts({ ...address, origin }),
+    authorCredit ? { ...credits, label: m.subject_empty_credits({}, o) } : credits,
+  ];
+  return (
+    <nav aria-label={m.contribute_title({}, o)} className="min-w-0 max-w-full text-sm">
+      {signedOut && <p className="mb-1 text-muted-foreground">{m.subject_empty_sign_in({}, o)}</p>}
+      <div className="flex flex-wrap justify-center gap-x-5">
+        {entries.map((entry) => (
+          <a
+            key={entry.href}
+            className="inline-flex min-h-11 min-w-0 items-center font-medium underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            href={contributionHref(entry, signedOut)}
+          >
+            {entry.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
 }
 
 /** One existing-shell entry; navigation performs no producer reads or permission mirroring. */

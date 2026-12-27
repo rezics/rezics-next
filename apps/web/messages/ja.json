@@ -16790,6 +16790,8 @@
   "subject_discussion_unavailable": "コミュニティの投稿を表示できません。",
   "subject_editions": "版",
   "subject_empty": "この項目にはまだタイトルしかありません。",
+  "subject_empty_credits": "著者・その他のクレジット",
+  "subject_empty_sign_in": "ログインすると、編集できる項目を確認できます。",
   "subject_gallery": "ギャラリー",
   "subject_gallery_add_watch": "視聴リンクを追加",
   "subject_gallery_artwork": "アートワーク",
