@@ -64,7 +64,7 @@ function Option({
   const id = useId();
   return (
     <div className="flex items-start gap-3 ps-1">
-      <Checkbox id={id} className="mt-3.5" checked={checked} onCheckedChange={change} />
+      <Checkbox id={id} className="mt-3" checked={checked} onCheckedChange={change} />
       <label htmlFor={id} className="min-h-11 min-w-0 flex-1 cursor-pointer content-center py-2">
         {children}
       </label>
@@ -74,7 +74,7 @@ function Option({
 
 function Source({ clip, index, update }: { clip: ReviewedClip; index: number; update: (clip: ReviewedClip) => void }) {
   return (
-    <fieldset className="min-w-0 space-y-1">
+    <fieldset className="min-w-0 space-y-1 pb-2">
       <legend className="w-full text-sm font-medium">
         <span className="me-2 tabular-nums text-muted-foreground">{index + 1}.</span>
         <bdi>{clip.citation}</bdi>
@@ -151,7 +151,8 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
         ? back.current
         : list.current?.querySelectorAll('fieldset')[focus.current]?.querySelector<HTMLElement>('[role=checkbox]');
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'nearest' });
+    const region = target?.closest('fieldset') ?? target;
+    region?.scrollIntoView({ block: 'start' });
   }, [pasting, preview]);
 
   function choose() {
@@ -177,7 +178,7 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
               spellCheck={false}
               autoComplete="off"
               dir="auto"
-              className="min-h-36 max-h-[32dvh] overflow-auto"
+              className="min-h-36 max-h-[28dvh] overflow-auto"
               onChange={(event) => {
                 setInput(event.currentTarget.value);
                 setError('');
@@ -217,7 +218,10 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
             <ArrowLeft aria-hidden />
             {m.notes_week_edit()}
           </Button>
-          <div tabIndex={0} className="max-h-[34dvh] space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2">
+          <div
+            tabIndex={0}
+            className="max-h-[28dvh] sm:max-h-[40dvh] space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2"
+          >
             <h3 dir="auto" className="text-xl font-semibold">
               {preview.title}
             </h3>
@@ -240,7 +244,7 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
       ) : (
         <>
           <p>{m.knowledge_clip_hint()}</p>
-          <div ref={list} className="max-h-[47dvh] space-y-3 divide-y divide-border overflow-auto px-1 py-1">
+          <div ref={list} className="max-h-[40dvh] space-y-3 divide-y divide-border overflow-auto px-1 py-1">
             {clips.map((clip, index) => (
               <Source
                 key={index}

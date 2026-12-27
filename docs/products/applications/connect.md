@@ -62,9 +62,32 @@ to the copy.
 - Choose **Copy Markdown** or **Save .md**. If clipboard access fails, copy
   the selected text manually. After a correction, copy again.
 - **New private memo** opens [Notes](../personal/knowledge.md) at
-  `/knowledge/new`. When every clip is explicitly linked to the same Subject,
-  **New notebook note** opens its notebook route with only the Subject ID.
-  Neither link sends the clips. Sign in if asked, paste and save on the website.
+  `/knowledge/new`. Paste the reviewed text there and save.
+
+### Start a notebook note
+
+1. For marked passages, open the saved copy and choose **Copy highlights**.
+   Check the part and character for repeated words. Choose each annotation
+   and the full source address separately. **Copy Markdown** also works
+   from the review of one clip or a set.
+2. Choose **New notebook note**. When every clip links to the same Subject,
+   the link carries only that Subject ID. **Choose another Subject** opens
+   the same picker you get for unlinked clips. Neither link sends the text.
+   Sign in if asked. Select a notebook and location or create a notebook.
+3. In the blank note choose **Paste from Connect**. Paste the full Markdown,
+   then **Choose passages**. Check the words you want. The citation travels
+   with them. Include an annotation or the source address only if you
+   want it saved. Check the text itself for private links.
+4. **Paste more** adds to this review. A matching citation or address can
+   refer to a different capture. Compare the numbered copies before choosing
+   both. **Preview draft** shows the text and destination. Use **Edit selection**
+   to correct it. Closing the review clears the choices. Return to Connect
+   to copy again if interrupted.
+5. **Insert into draft** leaves the text editable. Choose **Save** separately.
+   The first save requires an unshared notebook. If access changed, choose
+   another location. If the response was lost, retry the same save.
+   Anyone given notebook access later can read the note. Future edits to the
+   original clip stay in Connect.
 
 ## Compare model answers
 

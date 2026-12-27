@@ -107,6 +107,27 @@ export const CreateFromSubject: Story = {
   ),
 };
 
+export const FromConnect: Story = {
+  parameters: {
+    admitted: knowledgeCreateAdmission,
+    docs: {
+      description: {
+        story:
+          'Use the notebook link from an unlinked clip. Choose The Little Prince and create a notebook. Paste reviewed Markdown from Connect into the blank note. Compare two copies, select the later mark and save.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge/new?destination=notebook"
+      prepareFixture={admittedAuthoring}
+    />
+  ),
+};
+
 export const ChooseMarkdownPage: Story = {
   ...CreateFromSubject,
   parameters: {
