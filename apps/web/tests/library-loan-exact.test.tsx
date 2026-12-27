@@ -163,7 +163,9 @@ async function mount(initialPath = `/library/loans/${loanId}`) {
 }
 
 test('an exact loan retries its original return and refreshes the same record into terminal history', async () => {
-  const page = await mount();
+  const page = await mount(`/library/loans/${loanId}?filter=open&direction=lent&dueThrough=2026-11-14&cursor=next`);
+  const back = () =>
+    new URL(page.host.querySelector<HTMLAnchorElement>('a[href^="/library/loans?"]')!.href).searchParams;
   try {
     expect(page.requests.map(({ data }) => data)).toEqual([{ id: loanId }]);
     await page.settle(0, ready());
@@ -173,6 +175,7 @@ test('an exact loan retries its original return and refreshes the same record in
     await page.click(page.button(m.library_loans_return()));
     await page.submitReturn();
     expect(page.host.textContent).toContain(m.library_loans_unknown());
+    expect(back().get('cursor')).toBe('next');
     expect(page.requests).toHaveLength(1);
     await page.click(page.button(m.library_loans_retry_exact()));
 
@@ -188,6 +191,7 @@ test('an exact loan retries its original return and refreshes the same record in
     expect(new Headers(first![0].headers).get('x-csrf-token')).toBe('csrf-reader-a');
     expect(new Headers(retry![0].headers).get('x-csrf-token')).toBe('csrf-reader-a');
     expect(page.host.textContent).toContain(m.library_loans_receipt());
+    expect(Object.fromEntries(back())).toEqual({ filter: 'open', direction: 'lent', dueThrough: '2026-11-14' });
     expect(page.requests).toHaveLength(1);
     await page.click(page.button(m.library_loan_exact_refresh()));
     expect(page.requests.map(({ data }) => data)).toEqual([{ id: loanId }, { id: loanId }]);
