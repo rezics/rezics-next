@@ -25,7 +25,7 @@ import { originalLanguage } from '../../subject/language';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../catalogue/game-reader/model';
-import { EditorialEntry } from '../catalogue/editorial-entry';
+import { EditorialEntry, FirstSubjectCorrections } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
 import { SubjectChangesLink } from '../catalogue/subject-changes-link';
@@ -338,8 +338,14 @@ function hasOnlyTitle(page: SubjectPageData): boolean {
     !read ||
     // Chapter membership is read independently of the generic Subject preview.
     read.subject.type === 'schema:Chapter' ||
+    page.catalogue?.state === 'unavailable' ||
+    !Object.values(read.subject.labels).some((label) => label.trim()) ||
+    // A suppressed or unresolved selection can have no visible statements.
+    !isRecord(read.subject.resolution) ||
+    Object.keys(read.subject.resolution).length > 0 ||
     Object.values(read.subject.statements).some((statements) => statements?.length) ||
-    Object.values(read.subject.relationCounts ?? {}).some((count) => count > 0) ||
+    !isRecord(read.subject.relationCounts) ||
+    Object.values(read.subject.relationCounts).some((count) => count !== 0) ||
     Object.values(read.subject.descriptions).some((description) => description.trim())
   )
     return false;
@@ -1406,12 +1412,38 @@ export function SubjectPage({
         }
       : undefined;
   const titleOnly = overview && (invitation || peopleFamily === 'person') && hasOnlyTitle(page);
+  const firstCorrection =
+    titleOnly &&
+    editorialActions &&
+    read &&
+    !read.account &&
+    !page.board &&
+    !page.requestedBoard &&
+    page.requestedReader == null &&
+    !page.continuation &&
+    (!page.catalogue || (page.catalogue.state === 'released' && page.catalogue.type === read.subject.type)) &&
+    read.subject.context === candidateContext &&
+    factsOrigin?.context === candidateContext &&
+    !factsOrigin.realm
+      ? factsOrigin
+      : undefined;
   const invite =
     titleOnly && invitation ? (
-      <Empty data-slot="invitation" className="bg-muted/40 p-6">
+      <Empty data-slot="invitation" className="gap-1 bg-muted/40 px-4 py-5">
         <EmptyHeader>
           <EmptyTitle className="text-sm font-normal text-muted-foreground">{invitation}</EmptyTitle>
         </EmptyHeader>
+        {firstCorrection && read && (
+          <FirstSubjectCorrections
+            origin={firstCorrection}
+            label={subjectPageTitle(page, locale)}
+            locale={locale}
+            authorCredit={
+              !!releasedDefinitions?.types[read.subject.type]?.properties.includes('schema:author') &&
+              !!releasedDefinitions.properties['schema:author']?.relation
+            }
+          />
+        )}
       </Empty>
     ) : null;
   const header = placesSlot(page.document.content, 'header');

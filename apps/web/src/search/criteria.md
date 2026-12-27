@@ -115,7 +115,10 @@ has no such label. Keep its exact value in technical details. These names establ
 or filter availability.
 
 [Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
-for a single model or sprite kind. Share the Filters draft, option recovery and submission.
+for a single model or sprite kind. If value options are still preparing or temporarily unavailable,
+keep triangle limits or a square grid editable when every selected type supports the released
+fields and units. Leave the option failure and retry in the shared picker. Share the Filters
+draft, option recovery and submission.
 Keep the original code when a value has no label. The [artist stories](../stories/discover/search/creative-assets.stories.tsx)
 check the submitted request and the return to the selected result.
 

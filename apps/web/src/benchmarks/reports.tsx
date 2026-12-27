@@ -6,7 +6,8 @@ import {
   type BenchmarkReportComparison,
   type BenchmarkReportQuery,
 } from '@rezics/document/benchmark-reports';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -18,7 +19,7 @@ import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-la
 import { readBenchmarks } from './api';
 import { DirectoryControls, DirectoryLookups } from './directory-controls';
 import { originName, Remove, CopyBenchmarkLink, SourceLink } from './evidence-controls';
-import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
+import { openBenchmark, origin, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { columns, date, heading, help, href, link, number, row, type Send } from './shared';
 
 function direction(report: BenchmarkReport) {
@@ -56,16 +57,22 @@ function Score({ result, unit }: { result: BenchmarkObservation | undefined; uni
   );
 }
 
+function ReportByline({ report }: { report: BenchmarkReport }) {
+  return (
+    <p className={help}>
+      {originName(report.origin)} · <bdi>{report.publisher}</bdi> ·{' '}
+      <time dateTime={report.createdAt}>{date(report.createdAt)}</time>
+      {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
+    </p>
+  );
+}
+
 function Attribution({ report }: { report: BenchmarkReport }) {
   const citation = catalogueWebUrl(report.citation?.trim());
   const linkedCitation = citation?.protocol === 'https:';
   return (
     <div className="grid min-w-0 gap-1">
-      <p className={help}>
-        {originName(report.origin)} · <bdi>{report.publisher}</bdi> ·{' '}
-        <time dateTime={report.createdAt}>{date(report.createdAt)}</time>
-        {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
-      </p>
+      <ReportByline report={report} />
       {report.citation && !linkedCitation && (
         <p className="text-sm">
           <bdi>{report.citation}</bdi>
@@ -77,13 +84,45 @@ function Attribution({ report }: { report: BenchmarkReport }) {
   );
 }
 
+function reportSubjects(report: BenchmarkReport) {
+  return [report.subjectId, ...report.results.map((result) => result.releaseId)];
+}
+
 function useReportLabels(reports: BenchmarkReport[], selected?: string) {
-  return useSubjectLabels([
-    ...new Set([
-      ...(selected ? [selected] : []),
-      ...reports.flatMap((r) => [r.subjectId, ...r.results.map((o) => o.releaseId)]),
-    ]),
-  ]);
+  return useSubjectLabels([...new Set([...(selected ? [selected] : []), ...reports.flatMap(reportSubjects)])]);
+}
+
+function ReportText({ value }: { value: string }) {
+  const text = (
+    <p className={help}>
+      <bdi>{value}</bdi>
+    </p>
+  );
+  return value.length > 160 ? (
+    <NativeTextDisclosure
+      moreLabel={m.disclosure_show_more()}
+      lessLabel={m.disclosure_show_less()}
+      preview={<div className="line-clamp-2">{text}</div>}
+    >
+      {text}
+    </NativeTextDisclosure>
+  ) : (
+    text
+  );
+}
+
+function ReportFacts({ report, id }: { report: BenchmarkReport; id: string }) {
+  return (
+    <div id={id} className="col-span-full grid min-w-0 gap-0.5 @3xl:col-span-1">
+      <p className="text-sm">
+        <bdi>{report.method}</bdi> · <bdi>{report.metric}</bdi> (<bdi>{report.unit}</bdi>) · {direction(report)}
+      </p>
+      <ReportText value={report.conditions ?? m.benchmark_unspecified()} />
+      <ReportByline report={report} />
+      {report.citation && <ReportText value={report.citation} />}
+      {report.source && report.source !== report.citation && <ReportText value={report.source} />}
+    </div>
+  );
 }
 
 type DirectoryProps = {
@@ -116,7 +155,6 @@ export function ReportDirectory({
   const router = useRouter();
   const directory = { ...query, view: 'reports' as const };
   const scope = query.subjectId ?? query.releaseId;
-  const labels = useReportLabels(reports, scope);
   const selectedHere = reports.find((item) => item.id === first);
   // Only keep the ID across pages. An off-page contributor must still be visible to this reader.
   const pinned = useQuery({
@@ -126,8 +164,66 @@ export function ReportDirectory({
     gcTime: 0,
     retry: false,
   });
-  const selectedReport = selectedHere ?? (pinned.data?.ok ? pinned.data.value.reports?.[0] : undefined);
+  const selectedReport =
+    selectedHere ?? (pinned.isSuccess && pinned.data.ok ? pinned.data.value.reports?.[0] : undefined);
   const unavailable = !!first && !selectedReport && !pinned.isPending;
+  const candidates = reports.filter((report) => report.id !== first);
+  const visible = selectedReport && !selectedHere ? [selectedReport, ...reports] : reports;
+  const labels = useReportLabels(visible, scope);
+  const peers = identityPeers(
+    visible.flatMap(reportSubjects),
+    (id) => id,
+    (id) => [labels.get(id)],
+  );
+  function subjectName(id: string) {
+    const label = labels.get(id);
+    const sameName = peers.get(id);
+    return label && !sameName ? label : [label, shortenIdentifier(id, sameName)].filter(Boolean).join(' · ');
+  }
+  function scores(report: BenchmarkReport, compact = false) {
+    const results = query.releaseId ? report.results.filter((r) => r.releaseId === query.releaseId) : report.results;
+    const list = (
+      <ul className="min-w-0 divide-y divide-border/60">
+        {results.map((result) => (
+          <li key={result.releaseId} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
+            <div className="min-w-0">
+              <SubjectLink id={result.releaseId} labels={labels} />
+              {labels.has(result.releaseId) && peers.has(result.releaseId) && (
+                <bdi className={help}> {shortenIdentifier(result.releaseId, peers.get(result.releaseId))}</bdi>
+              )}
+            </div>
+            <span className="max-w-[48%] shrink-0 text-right tabular-nums">
+              <strong className="font-semibold">
+                {precision(result.score)} <bdi>{report.unit}</bdi>
+              </strong>
+              {result.samples !== undefined && (
+                <span className={'block ' + help}>
+                  {m.benchmark_samples()} {number(result.samples)}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+    return compact && results.length > 1 ? (
+      <NativeDisclosure label={m.benchmark_report_scores() + ' · ' + number(results.length)}>{list}</NativeDisclosure>
+    ) : (
+      list
+    );
+  }
+  function choose(id: string | undefined) {
+    setFirst(id);
+    // Moving A out of the list replaces its button. Follow it in either direction.
+    requestAnimationFrame(() => {
+      const root = pageStart.current;
+      if (!root) return;
+      const selector = id ? '[data-history-return-key="selected-report"]' : `[data-compare-report="${first}"]`;
+      const target = root.querySelector<HTMLElement>(selector) ?? root;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    });
+  }
   const open: MouseEventHandler<HTMLAnchorElement> = (event) =>
     openBenchmark(router, event, accountId, {
       history,
@@ -166,44 +262,49 @@ export function ReportDirectory({
       />
       <DirectoryLookups query={directory} canPublish={canPublish} />
       {first ? (
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
           <a
             href={href({ view: 'reports', id: first })}
             onClick={open}
             ref={restore}
             data-history-return-key="selected-report"
-            className={link + ' justify-self-start'}
+            className="ui-touch-target min-w-0 scroll-my-24 justify-self-start text-base font-semibold underline underline-offset-4"
+            aria-describedby={selectedReport ? 'selected-report-facts' : undefined}
           >
             <span>
-              A ·{' '}
-              {selectedReport ? (
-                <>
-                  <bdi>{selectedReport.publisher}</bdi> · <bdi>{selectedReport.metric}</bdi> (
-                  <bdi>{selectedReport.unit}</bdi>)
-                </>
-              ) : (
-                m.benchmark_report()
-              )}
+              A · <bdi>{selectedReport ? subjectName(selectedReport.subjectId) : m.benchmark_report()}</bdi>
             </span>
           </a>
-          <Button variant="ghost" size="sm" onClick={() => setFirst(undefined)}>
+          <Button variant="ghost" size="sm" className="ui-control-sm" onClick={() => choose(undefined)}>
             {m.action_cancel()}
           </Button>
+          {selectedReport && (
+            <div
+              className="col-span-full grid min-w-0 items-start gap-x-6 gap-y-1 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+              key={selectedReport.id}
+            >
+              <ReportFacts report={selectedReport} id="selected-report-facts" />
+              {scores(selectedReport, true)}
+            </div>
+          )}
           <p role="status" className={help + ' col-span-full'}>
-            {unavailable ? m.benchmark_report_missing() : m.benchmark_choose_report()}
+            {selectedReport
+              ? candidates.length
+                ? m.benchmark_choose_report()
+                : m.benchmark_no_other_reports()
+              : unavailable
+                ? m.benchmark_report_missing()
+                : m.candidate_loading()}
           </p>
         </div>
       ) : (
         <p className={help}>{m.benchmark_reports_help()}</p>
       )}
-      {!reports.length && <p className={help}>{m.benchmark_empty()}</p>}
-      <ul className="divide-y border-y">
-        {reports.map((report) => {
-          const results = query.releaseId
-            ? report.results.filter((r) => r.releaseId === query.releaseId)
-            : report.results;
+      {!first && !reports.length && <p className={help}>{m.benchmark_empty()}</p>}
+      <ul className="divide-y border-y empty:hidden">
+        {candidates.map((report) => {
           const titleId = 'report-' + report.id;
-          const selected = first === report.id;
+          const description = [titleId, titleId + '-facts', titleId + '-scores'].join(' ');
           return (
             <li
               key={report.id}
@@ -212,71 +313,44 @@ export function ReportDirectory({
               <div className="contents @3xl:grid min-w-0 content-start gap-1">
                 <a
                   id={titleId}
+                  aria-describedby={titleId + '-facts'}
                   className="ui-touch-target text-lg font-semibold underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
                   ref={restore}
                   data-history-return-key={report.id}
                   onClick={open}
                   href={href({ view: 'reports', id: report.id })}
                 >
-                  <bdi>{labels.get(report.subjectId) ?? shortenIdentifier(report.subjectId)}</bdi>
-                  <span className="sr-only">
-                    {' '}
-                    · {report.metric} · {report.publisher} · {report.method}
-                  </span>
+                  <bdi>{subjectName(report.subjectId)}</bdi>
                 </a>
-                <div className="col-span-full grid min-w-0 gap-0.5">
-                  <p className="text-sm">
-                    <bdi>{report.metric}</bdi> · <bdi>{report.method}</bdi> · {direction(report)}
-                  </p>
-                  <p className={help + ' line-clamp-2'}>
-                    <bdi>{report.conditions ?? m.benchmark_unspecified()}</bdi>
-                  </p>
-                  <p className={help}>
-                    {originName(report.origin)} · <bdi>{report.publisher}</bdi>
-                    {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
-                  </p>
-                  {(report.citation || report.source) && (
-                    <p className={help + ' line-clamp-1'}>
-                      <bdi>{report.citation ?? report.source}</bdi>
-                    </p>
-                  )}
-                </div>
+                <ReportFacts report={report} id={titleId + '-facts'} />
               </div>
-              <ul className="col-span-full min-w-0 divide-y divide-border/60 @3xl:col-span-1">
-                {results.map((result) => (
-                  <li key={result.releaseId} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
-                    <div className="min-w-0">
-                      <SubjectLink id={result.releaseId} labels={labels} />
-                    </div>
-                    <span className="max-w-[48%] shrink-0 text-right font-semibold tabular-nums">
-                      {precision(result.score)} <bdi>{report.unit}</bdi>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {first && !unavailable && !selected ? (
+              <div className="col-span-full min-w-0 @3xl:col-span-1" id={titleId + '-scores'}>
+                {scores(report)}
+              </div>
+              {selectedReport ? (
                 <a
                   className={buttonVariants({
                     className:
-                      'row-start-1 col-start-2 @3xl:col-start-3 justify-self-end max-w-40 whitespace-normal text-center scroll-my-24',
+                      'ui-control row-start-1 col-start-2 @3xl:col-start-3 justify-self-end max-w-40 text-center scroll-my-24',
                   })}
-                  href={href({ view: 'reports', id: first, against: report.id })}
+                  href={href({ view: 'reports', id: selectedReport.id, against: report.id })}
                   ref={restore}
                   data-history-return-key={'against-' + report.id}
                   onClick={open}
-                  aria-describedby={titleId}
+                  aria-describedby={description}
                 >
                   {m.benchmark_compare_reports()}
                 </a>
               ) : (
                 <Button
-                  className="row-start-1 col-start-2 @3xl:col-start-3 justify-self-end scroll-my-24"
-                  variant={selected ? 'default' : 'outline'}
-                  aria-pressed={selected}
-                  aria-describedby={titleId}
-                  onClick={() => setFirst(selected ? undefined : report.id)}
+                  className="ui-control row-start-1 col-start-2 @3xl:col-start-3 justify-self-end scroll-my-24"
+                  variant="outline"
+                  disabled={!!first && pinned.isPending}
+                  data-compare-report={report.id}
+                  aria-describedby={description}
+                  onClick={() => choose(report.id)}
                 >
-                  {selected ? 'A · ' + m.condition_remove() : m.board_compare_action()}
+                  {m.board_compare_action()}
                 </Button>
               )}
             </li>
@@ -485,6 +559,7 @@ export function ReportDetail({
   send: Send | null;
   locked: boolean;
 }) {
+  const router = useRouter();
   const labels = useReportLabels(reports);
   const first = reports[0]!;
   if (comparison)
@@ -525,10 +600,13 @@ export function ReportDetail({
       </section>
       <div className={row}>
         <a
-          className={buttonVariants()}
+          className={buttonVariants({
+            variant: origin(router, accountId)?.scope === 'benchmark-comparison' ? 'outline' : 'default',
+            className: 'ui-control',
+          })}
           href={href({ view: 'reports', subjectId: first.subjectId, baseline: first.id })}
         >
-          {m.benchmark_compare_reports()}
+          {m.benchmark_new_report_comparison()}
         </a>
         <a className={link} href={href({ subjectId: first.subjectId })}>
           {m.benchmark_versions()}

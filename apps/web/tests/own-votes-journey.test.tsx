@@ -585,6 +585,42 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   }
 });
 
+test('a stale clear reloads only the selected vote and needs fresh confirmation before removal', async () => {
+  const newer = { ...row().own, revision: 8, audience: 'public' as const };
+  const view = await setup(
+    pageOf(row(true)),
+    async ({ data }) =>
+      data.method === 'DELETE' && data.query.expectedRevision === newer.revision
+        ? { kind: 'acknowledged', readback: { kind: 'cleared' } }
+        : { kind: 'conflict' },
+    { review: async () => ({ kind: 'current', ...newer }) },
+  );
+  const confirm = async () => {
+    await click(view, button(view, m.library_my_ratings_clear()));
+    const action = [...view.window.document.body.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent === m.library_my_ratings_confirm_clear(),
+    )!;
+    await click(view, action);
+  };
+  try {
+    await click(view, button(view, m.library_my_ratings_view()));
+    await confirm();
+    expect(view.host.textContent).toContain(m.rating_conflict_notice());
+    expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
+    expect(view.reviewCalls).toHaveLength(0);
+    await click(view, button(view, m.library_my_ratings_review_original()));
+    expect(view.reviewCalls).toEqual([view.calls[0]!]);
+    expect(view.calls).toHaveLength(1);
+    expect(view.host.textContent).toContain(m.library_visibility_public());
+    await confirm();
+    expect(view.calls.map((call) => call.method === 'DELETE' && call.query.expectedRevision)).toEqual([1, 8]);
+    expect(view.calls[1]!.key).not.toBe(view.calls[0]!.key);
+    expect(view.host.textContent).toContain(m.library_my_ratings_cleared());
+  } finally {
+    await view.close();
+  }
+});
+
 test('confirmed rating clear recovers focus without moving a user who has already focused elsewhere', async () => {
   for (const moveOutside of [false, true]) {
     const reply = deferred<OwnVoteCommandResult>();

@@ -5,6 +5,11 @@ export type RatingQuestion = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['rating-questions']>['get']>>['data']
 >;
 
+/** Only an observed, visible vote can supply a revision for a conditional clear. */
+export function validVoteRevision(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 2_147_483_647;
+}
+
 /** PublicFigure numbers already use this documented display domain, rather than vote units. */
 export const PUBLIC_RATING_SCALE = { min: 0, max: 10 } as const;
 

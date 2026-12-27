@@ -68,8 +68,11 @@ Draft navigation stays with the editor. Details leads with the full note before 
 ### Filter and share a destination
 
 The owner's applied Subject filter opens a separate entity picker only on request. Keep the active results
-while searching for a replacement. Follow supplied continuation through sparse pages and retry the failed
-position. Locate only an exact available occurrence on this page and return focus to its matching action.
+while searching for a replacement. Name match pages separately from Collection item pages. A match request
+keeps its Subject and requested page through loading, failure and an empty last page. Retry reads that same
+position. Only a supplied continuation can advance the matches, including through a sparse page. Match navigation
+returns focus to the filter heading and leaves the Collection page in place.
+Locate only an exact available occurrence on this page and return focus to its matching action.
 A shared title or Subject ID cannot stand in for an off-page occurrence.
 
 Use the [shared item count](../shell/collection-item-count.ts) for a supplied total in the header, directory,
