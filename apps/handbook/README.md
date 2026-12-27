@@ -5,6 +5,13 @@ The site serves [repository development](../../docs/development/documentation.md
 The [engineering reference](../../docs/reference.md) links product decisions to code and verification.
 The [product guide](../../docs/products/index.md) describes the interfaces used in those journeys.
 
+## Tool application
+
+Handbook is a documentation tool. During development, skip standalone Handbook checks,
+builds, previews, screenshots and deployment rehearsals. Do not assign a separate verifier
+or queue a later run. Use the procedures below only for an explicit request or to diagnose
+a concrete publication failure. Keep the existing checks in a requested publication.
+
 ## Choose a page
 
 - **Explain or implement a rule.** Start with [the owner guide](../../docs/development/documentation.md#documents).

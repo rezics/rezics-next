@@ -81,10 +81,8 @@ The enclosed content must match its source bytes.
 
 ### The documentation check
 
-`bun scripts/docs-check.ts [--changed <base>]` reports caps, owner links, relative targets,
-headings, generated text and tracked `.temp/` files. The changed check includes incoming
-links to edited documents. Research and measurement pages use the same link rules as other pages.
-A smaller size exception is informational until the next baseline update.
+The repository's [documentation check](../../scripts/docs-check.ts) covers size, links,
+headings, generated text and tracked `.temp/` files. `--changed <base>` includes incoming links.
 
 ### Local operating state
 

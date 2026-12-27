@@ -11,6 +11,7 @@ This is the default for development on `dev`. It takes precedence over routine d
   The manager resolves routine decisions, handles small shared edits and integrates ready commits manually
   while other owners continue.
 - [Reuse the decision](#reuse-a-decision) and investigate the uncertainty that could change the fix.
+- Skip separate checks for the [Handbook tool](../../apps/handbook/README.md#tool-application).
 - For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
   are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
   and release checks out of the merge path.
