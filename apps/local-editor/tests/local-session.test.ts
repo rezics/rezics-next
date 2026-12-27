@@ -107,16 +107,28 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
     saveAs: async () => null,
   });
   await session.open();
-  session.edit('Submitted');
+  let reads = 0;
+  session.edit({
+    length: 9,
+    read: () => {
+      reads++;
+      return 'Submitted';
+    },
+  });
+  expect(session.dirty).toBe(true);
+  expect(reads).toBe(0);
   const pending = session.save();
+  expect(reads).toBe(1);
   await session.newManuscript(true);
   expect(session.pending).toBe('save');
-  session.edit('Typed after Save');
+  session.edit({ length: 16, read: () => 'Typed after Save' });
   written.resolve({ status: 'saved', file });
   await pending;
   expect(session.source).toBe('Typed after Save');
   expect(session.dirty).toBe(true);
-  session.edit('Submitted');
+  session.edit({ length: 9, read: () => 'submitted' });
+  expect(session.dirty).toBe(true);
+  session.edit({ length: 9, read: () => 'Submitted' });
   expect(session.dirty).toBe(false);
 });
 

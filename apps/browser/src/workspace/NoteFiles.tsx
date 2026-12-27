@@ -1,0 +1,367 @@
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Label } from '@rezics/ui/shadcn/label';
+import { ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { errorText, type Workspace } from './library';
+import { downloadNotes, noteFileLimit, readNoteFile, restoreNotes, reviewNotes } from './note-files';
+import { noteDisplay, noteMatch, type ResearchNote } from './note-library';
+
+type FileReview = ReturnType<typeof reviewNotes>;
+
+function FileList({
+  notes,
+  selected,
+  select,
+  review,
+}: {
+  notes: (ResearchNote | FileReview[number])[];
+  selected: Set<number>;
+  select: (indices: Set<number>) => void;
+  review: boolean;
+}) {
+  const [expanded, expand] = useState<number>();
+  const [query, search] = useState('');
+  const [start, setStart] = useState(0);
+  const needle = review ? '' : query.trim().toLowerCase();
+  const visible = notes.flatMap((note, index) => {
+    if (review && !selected.has(index)) return [];
+    const { title, detail } = noteDisplay(note);
+    const match = needle && noteMatch(note, needle);
+    if (needle && !match && !title.toLowerCase().includes(needle)) return [];
+    return [{ note, index, title, detail: match || detail }];
+  });
+  const page = review ? visible : visible.slice(start, start + noteFileLimit);
+  const paged = visible.length > noteFileLimit;
+
+  return (
+    <>
+      {!review && notes.length > 6 && (
+        <Input
+          type="search"
+          autoComplete="off"
+          aria-label="Find notes by title or text"
+          placeholder="Find notes by title or text"
+          value={query}
+          onChange={(event) => {
+            search(event.target.value);
+            setStart(0);
+          }}
+        />
+      )}
+      {!review && (
+        <div className="actions justify-between">
+          <strong role="status">
+            {selected.size} of {notes.length} selected
+          </strong>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!page.length && !selected.size}
+            onClick={() => select(new Set(selected.size ? [] : page.map(({ index }) => index)))}
+          >
+            {selected.size ? 'Clear selection' : paged ? 'Select page' : needle ? 'Select matches' : 'Select all'}
+          </Button>
+        </div>
+      )}
+      {!review && paged && (
+        <div className="actions justify-between">
+          <Button size="sm" variant="outline" disabled={!start} onClick={() => setStart(start - noteFileLimit)}>
+            Previous
+          </Button>
+          <small>
+            {start + 1}–{start + page.length} of {visible.length}
+          </small>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={start + page.length >= visible.length}
+            onClick={() => setStart(start + noteFileLimit)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+      <div key={review ? 'review' : start} className="source-links min-h-24 min-w-0 divide-y px-1">
+        {page.map(({ note, index, title, detail }) => {
+          const checked = selected.has(index);
+          const full = expanded === index;
+          const label = (
+            <span className="min-w-0">
+              <span className="text-muted-foreground tabular-nums">{index + 1}. </span>
+              <bdi>{full && !note.name ? 'Untitled' : title}</bdi>
+              {'references' in note && note.references.length > 0 && (
+                <small>
+                  {' '}
+                  · {note.references.length} {note.references.length === 1 ? 'link' : 'links'} excluded
+                </small>
+              )}
+              {!full && (
+                <small className="block" dir="auto">
+                  {detail}
+                </small>
+              )}
+              {'duplicate' in note && note.duplicate && <strong className="block text-xs">{note.duplicate}</strong>}
+            </span>
+          );
+          return (
+            <div key={index} className="py-1">
+              <div className="flex items-center gap-2">
+                {review ? (
+                  <div className="min-w-0 flex-1 py-2 font-medium">{label}</div>
+                ) : (
+                  <Label className="grid min-w-0 flex-1 leading-snug">
+                    <Checkbox
+                      checked={checked}
+                      disabled={!checked && selected.size >= noteFileLimit}
+                      onCheckedChange={(next) => {
+                        const updated = new Set(selected);
+                        if (next) updated.add(index);
+                        else updated.delete(index);
+                        select(updated);
+                      }}
+                    />
+                    {label}
+                  </Label>
+                )}
+                {note.body && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="ui-touch-target"
+                    aria-expanded={full}
+                    aria-label={(full ? 'Hide' : 'Read') + ' full text of note ' + (index + 1)}
+                    onClick={() => expand(full ? undefined : index)}
+                  >
+                    <ChevronDown className={full ? 'rotate-180' : ''} />
+                  </Button>
+                )}
+              </div>
+              {full && (
+                <div className="mb-2 bg-muted p-2 whitespace-pre-wrap select-text" dir="auto">
+                  {note.body}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!visible.length && <p>No notes match this search.</p>}
+      </div>
+    </>
+  );
+}
+
+export function NoteFiles({
+  space,
+  importing,
+  close,
+  onImport,
+}: {
+  space: Workspace;
+  importing: boolean;
+  close: () => void;
+  onImport: () => void;
+}) {
+  const [trigger] = useState(() => document.activeElement);
+  const [open, setOpen] = useState(true);
+  const [snapshot] = useState(space);
+  const [saved] = useState(() => (importing ? [] : (snapshot.notes ?? []).toSorted((a, b) => b.updated - a.updated)));
+  const [file, setFile] = useState<{ name: string; notes: FileReview }>();
+  const incoming = file?.notes;
+  const [selected, select] = useState(new Set<number>());
+  const [review, setReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, report] = useState('');
+  const [result, setResult] = useState('');
+  const pending = useRef<AbortController | undefined>(undefined);
+  const step = useRef<HTMLParagraphElement>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  function dismiss() {
+    pending.current?.abort();
+    setOpen(false);
+  }
+
+  function changeStep(next: boolean) {
+    setReview(next);
+    report('');
+    setResult('');
+    step.current?.focus();
+  }
+
+  const notes = importing ? (incoming ?? []) : saved;
+  const matches = incoming?.filter((note) => note.duplicate).length ?? 0;
+  const copies = incoming?.filter((note, index) => selected.has(index) && note.duplicate).length ?? 0;
+
+  async function choose(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) return;
+    report('');
+    setBusy(true);
+    try {
+      const rows = reviewNotes(space, await readNoteFile(file));
+      setFile({ name: file.name, notes: rows });
+      step.current?.focus();
+      select(new Set(rows.flatMap((note, index) => (note.duplicate ? [] : [index]))));
+    } catch (error) {
+      report(errorText(error));
+      input.value = '';
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm(backup = false) {
+    if (pending.current || !selected.size) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    report('');
+    setResult('');
+    try {
+      if (incoming) {
+        await restoreNotes(snapshot, incoming, selected, controller.signal);
+        setResult('Imported ' + count + '. Skipped ' + (incoming.length - selected.size) + '.');
+        onImport();
+        step.current?.focus();
+      } else {
+        await downloadNotes(
+          snapshot,
+          saved.filter((_, i) => selected.has(i)),
+          backup,
+          controller.signal,
+        );
+        setResult((backup ? 'Backup' : 'Text file') + ' requested for ' + count + '. Check Downloads for progress.');
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const message = errorText(error);
+      report(
+        importing && /quota/i.test(message)
+          ? 'This browser profile is full. Go back and select fewer notes or free up space.'
+          : message,
+      );
+    } finally {
+      pending.current = undefined;
+      setBusy(false);
+    }
+  }
+
+  const done = !!result && importing;
+  const action = importing ? 'Import' : 'Export';
+  const count = selected.size + (selected.size === 1 ? ' note' : ' notes');
+  return (
+    <ResponsiveDialog
+      title={done ? 'Import complete' : review ? 'Review ' + count : action + ' notes'}
+      description={null}
+      closeLabel={review && !importing ? (result ? 'Done' : 'Cancel') : 'Close'}
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) dismiss();
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) close();
+      }}
+      finalFocus={() => trigger instanceof HTMLElement && trigger}
+    >
+      <div className="workspace-form flex max-h-[calc(85dvh-7.5rem)] flex-col gap-3 md:max-h-[calc(100dvh-10rem)] [&>*:not(.source-links)]:shrink-0">
+        <p ref={step} tabIndex={-1} className="outline-none">
+          {done ? 'Saved in ' : importing ? 'Add independent notes to ' : 'Saved notes from '}
+          <bdi className="font-semibold text-foreground">{snapshot.name}</bdi>
+          {done
+            ? '. Open a note to edit it or add links.'
+            : importing
+              ? '. Existing notes stay unchanged.'
+              : '. Unsaved edits and linked resources stay here.'}
+        </p>
+        {importing && !file && (
+          <Label className="grid min-w-0 gap-2">
+            Browser notes backup (.json, up to 2 MiB)
+            <Input
+              type="file"
+              accept=".json,application/json"
+              disabled={busy}
+              onChange={(event) => void choose(event.currentTarget)}
+            />
+          </Label>
+        )}
+        {!done && file && (
+          <div className="actions">
+            <bdi className="min-w-0 flex-1 truncate font-medium">{file.name}</bdi>
+            {!review && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFile(undefined);
+                  select(new Set());
+                  step.current?.focus();
+                }}
+              >
+                Change file
+              </Button>
+            )}
+          </div>
+        )}
+        {!done && !review && matches > 0 && (
+          <p>
+            {matches} {matches === 1 ? 'entry matches' : 'entries match'} earlier imports or existing notes. Select a
+            match to make another copy.
+          </p>
+        )}
+        {!done && review && copies > 0 && (
+          <strong>
+            This will add {copies} extra {copies === 1 ? 'copy' : 'copies'} of previously imported or matching notes.
+          </strong>
+        )}
+        {!review && notes.length > noteFileLimit && <p>Choose up to {noteFileLimit} notes per file.</p>}
+        {!done && notes.length > 0 && <FileList notes={notes} selected={selected} select={select} review={review} />}
+        {!done && review && (
+          <p>
+            {importing
+              ? 'Only titles and text will be added. Use Add links in each note to choose references.'
+              : 'Check for private details in your text. Both files are unencrypted. Save text for reading or a JSON backup to import later.'}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {busy && !review && <p role="status">Reading backup…</p>}
+        {result && <p role="status">{result}</p>}
+        <footer className="actions">
+          {(!review || importing) && (
+            <Button variant="ghost" className="ui-control" onClick={dismiss}>
+              {done ? 'Done' : 'Cancel'}
+            </Button>
+          )}
+          {!review && !!notes.length && (
+            <Button className="ui-control" disabled={!selected.size || busy} onClick={() => changeStep(true)}>
+              Review selection
+            </Button>
+          )}
+          {review && !done && (
+            <>
+              <Button variant="ghost" className="ui-control" disabled={busy} onClick={() => changeStep(false)}>
+                Back
+              </Button>
+              {importing ? (
+                <Button className="ui-control" disabled={busy} onClick={() => void confirm()}>
+                  {busy ? 'Importing…' : 'Import ' + selected.size}
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" className="ui-control" disabled={busy} onClick={() => void confirm()}>
+                    Save text
+                  </Button>
+                  <Button className="ui-control" disabled={busy} onClick={() => void confirm(true)}>
+                    Save backup
+                  </Button>
+                </>
+              )}
+            </>
+          )}
+        </footer>
+      </div>
+    </ResponsiveDialog>
+  );
+}

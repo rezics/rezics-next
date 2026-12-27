@@ -17,6 +17,28 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
+## Find a scene
+
+Choose **Outline** or press **Ctrl+Shift+O** (**Command+Shift+O** on macOS).
+Type part of a heading, including Japanese text, to search the whole manuscript.
+Choose **H1–H2** to see just the first two levels, or **All levels** to include
+every scene. Use the source line number to tell two chapters with the same name apart.
+
+- Press **Down** to enter the list. Use **Up** and **Down** to move, **Home** and
+  **End** to reach the first and last match, or **Page Up** and **Page Down** to
+  skip a page. Press **Enter** to jump. **Esc** closes the outline.
+- In **Source**, continue writing at the chosen heading. In **Live Preview**,
+  inspect the heading, then choose **Source** to edit there. If a heading has no
+  reliable preview match, the editor takes you to its source. In a compact window
+  the outline closes when you jump.
+- The outline updates after you pause typing. Add a heading with `# Chapter` or
+  `## Scene` on its own line. Underlined Markdown headings also work. Examples
+  inside code fences and HTML blocks stay out of the list.
+
+For long manuscripts, Live Preview shows an excerpt with its line range. Use
+**Previous** and **Next** to read nearby passages. Formatting that crosses an
+excerpt boundary can look different. Source, undo and saving still cover the whole file.
+
 ## Start another manuscript
 
 Choose **New** or press **Ctrl+N** (**Command+N** on macOS). If you have unsaved
