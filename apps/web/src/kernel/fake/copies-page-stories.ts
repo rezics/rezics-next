@@ -1,3 +1,4 @@
+import { shelfWalkFixture, type WalkMode } from './shelf-walk';
 import { scanFixture, type ScanMode } from './shelf-scan';
 import accounts from '../recorded/accounts.json';
 import { resetCopyKindsStory } from './copies-kinds';
@@ -6,6 +7,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import recording from '../recorded/library-copies.json';
 
 export type CopiesStoryMode =
+  | WalkMode
   | ScanMode
   | 'none'
   | 'one'
@@ -21,6 +23,7 @@ export type CopiesStoryMode =
   | 'platforms'
   | 'exact-copy';
 const created = new Map<string, { id: string; subjectId: string; subject: unknown }>();
+let walk: ReturnType<typeof shelfWalkFixture> | undefined;
 let scan: ReturnType<typeof scanFixture> | undefined;
 let mode: CopiesStoryMode = 'many';
 let exactCopyRead: { accountId: string; id: string; status: number } | undefined;
@@ -32,6 +35,7 @@ export function setCopiesStoryMode(
 ): void {
   resetCopyKindsStory();
   mode = next;
+  walk = next.startsWith('walk') ? shelfWalkFixture(next as WalkMode) : undefined;
   scan = next.startsWith('scan') ? scanFixture(next as ScanMode) : undefined;
   holdings = inventory;
   created.clear();
@@ -161,7 +165,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/copy-loans',
-    story: ({ request }) => (mode === 'scan-retry' ? scan?.(request) : undefined),
+    story: ({ request }) => (mode === 'scan-retry' ? scan?.(request) : walk?.(request)),
   },
   {
     method: 'GET',
@@ -185,6 +189,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/copies',
     story: ({ request }) => {
+      if (walk) return walk(request);
       if (scan) return scan(request);
       if (mode === 'platforms') return platformInventory(request);
       if (mode === 'exact-copy') return { status: 200, copies: exactStoryCopies(), next: null };
@@ -227,6 +232,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/copies\/[^/]+$/,
     story: ({ request }) => {
+      if (walk) return walk(request);
       if (scan) return scan(request);
       if (mode === 'denied-detail') return { status: 403, code: 'forbidden' };
       const id = new URL(request.url).pathname.split('/').at(-1);
