@@ -1,6 +1,6 @@
 # Can Connect take a reader back to the right sentence?
 
-[Web clipper and Read later](../../../apps/browser-extension/README.md#highlights)
+[Current contract](../../../apps/browser-extension/README.md#highlights)
 
 **Use Connect for private close reading of a saved copy in one browser profile.**
 Imagine a field recording transcribed as “Two knocks, then silence.” Three takes

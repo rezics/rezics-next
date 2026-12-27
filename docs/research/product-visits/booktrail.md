@@ -1,6 +1,6 @@
 # Can I read the printing I found?
 
-[Book, series and edition pages](../../catalogue/books.md)
+[Current contract](../../catalogue/books.md)
 
 **Use REZICS to check a particular printing and open its published chapters. Keep
 a bibliographic catalogue for finding every translation or locating a loan.** A

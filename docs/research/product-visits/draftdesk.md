@@ -1,6 +1,6 @@
 # Can Studio prepare a private copy for a first reader?
 
-[Writing an original Book in Studio](../../../apps/web/src/studio/manuscript-workspace.md#prepare-a-reading-copy)
+[Current contract](../../../apps/web/src/studio/manuscript-workspace.md#prepare-a-reading-copy)
 
 **Use Studio for a one-off plain-text reading copy of a placed manuscript.** Keep a
 separate compilation tool when a writer needs reusable editions, print layout or a
