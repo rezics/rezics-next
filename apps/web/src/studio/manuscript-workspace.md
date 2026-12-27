@@ -328,9 +328,11 @@ In **Publication history**, open the Book history and inspect the dated release 
 Check reader access from the current release when an available chapter is present. Closing
 inspection returns to the selected row. An empty release records withdrawal.
 
-To take down just the current table of contents, choose **Withdraw current chapter release…** and confirm
-the displayed release. This keeps the opening visible. Existing links to earlier releases still require
-current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.
+To take down just the current table of contents, choose **Withdraw current chapter release…**. Check the
+published name and [current release](book-history.md#author-book-withdrawal) before confirming. A different
+saved name belongs to the private draft. If the name is unavailable, check the Book and release IDs.
+The opening stays visible. Earlier links still require current access. Withdrawal is available even if an
+unavailable chapter prevents editing the whole outline.
 
 ## Permanent erasure
 

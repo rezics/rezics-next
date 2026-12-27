@@ -27,6 +27,7 @@ import type {
 } from './hosted-contract';
 import { HostedBookAdapter } from './hosted-adapter';
 import { hostedFailure } from './hosted-native';
+import { withdrawalOpening } from './hosted-withdrawal-opening';
 import { bookTocIndex } from './book-toc';
 import { hostedBookStructure } from './hosted-structure';
 import { HostedReleaseReaderLinkProjection, type HostedReleaseReaderAdmission } from './hosted-release-reader-link';
@@ -363,8 +364,22 @@ export async function openHostedStudio(
         currentPublication.revision !== item.publicationId
       )
         return hostedFailure('stale', 'Reopen the book to review the current release.');
+      const opening = await withdrawalOpening(item, requestSignal);
+      if (!current() || requestSignal.aborted) return ended();
+      if (opening === 'stale') return hostedFailure('stale', 'The published opening or release changed.');
       publicationId = item.publicationId;
-      await releaseReader.confirm(item, currentPublication, requestSignal);
+      // The anonymous title read already verified this exact release. A missing title grants no reader link.
+      await releaseReader.confirm(
+        item,
+        currentPublication,
+        requestSignal,
+        opening && !options.admitPublicRelease
+          ? async (address) =>
+              opening.publishedTitle !== null &&
+              address.catalogueId === item.catalogueId &&
+              address.releaseRevisionId === item.publicationId
+          : undefined,
+      );
       if (!current() || requestSignal.aborted) return ended();
       return {
         ok: true,
@@ -377,7 +392,7 @@ export async function openHostedStudio(
             structureRevision: structure.revision,
             chapters: [],
           },
-          withdrawal: { publicationId, revision: publicationId },
+          withdrawal: { publicationId, revision: publicationId, ...(opening ? { opening } : {}) },
           expectedPublicationRevision: publicationId,
           expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
           bookOutline: { ...structure, placements: [] },

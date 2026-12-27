@@ -868,8 +868,13 @@ function StudioWorkbenchVisit({
         !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) &&
         !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
-            <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
-            {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
+            <p>
+              {state.issue.withdrawalChanged
+                ? m.studio_book_stale({}, options)
+                : workspaceFailureMessage(state.issue.kind, locale)}
+            </p>
+            {!state.issue.withdrawalChanged &&
+            state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
               <p>{state.issue.message}</p>
             ) : null}
             {pendingLanguage ? (

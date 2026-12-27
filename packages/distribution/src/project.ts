@@ -273,16 +273,24 @@ export function auditProject(
   };
 }
 
-/** A plain-text draft excludes private order IDs, file paths and payment details. */
-export function projectCredits(project: ProjectManifest, input?: unknown) {
+const defaultCreditText = {
+  title: 'Project credits draft',
+  warning: 'Check the sources, terms and individual credit lines before publishing.',
+  missingTerms: '[Check terms]',
+  missingCredit: '[Check attribution]',
+};
+
+/** Hosts can supply the Catalogue draft prompts. Keep source text and reviewed lines verbatim.
+ * Omit private order IDs, file paths and payment details. */
+export function projectCredits(project: ProjectManifest, input?: unknown, prompts = defaultCreditText) {
   const lines = readProjectCreditSheet(project, input);
-  const result = ['Project credits draft', 'Check the sources, terms and individual credit lines before publishing.'];
+  const result = [prompts.title, prompts.warning];
   for (const [index, file] of (project.local ?? []).entries()) {
     result.push(
       '',
       'Local material ' + (index + 1),
-      '[Check terms]',
-      lines.get('local:' + file.path) ?? '[Check attribution]',
+      prompts.missingTerms,
+      lines.get('local:' + file.path) ?? prompts.missingCredit,
     );
   }
   for (const node of project.catalogue?.nodes ?? []) {
@@ -290,8 +298,8 @@ export function projectCredits(project: ProjectManifest, input?: unknown) {
     result.push(
       '',
       node.label,
-      ...(terms.length ? terms : ['[Check terms]']),
-      lines.get('subject:' + node.id) ?? '[Check attribution]',
+      ...(terms.length ? terms : [prompts.missingTerms]),
+      lines.get('subject:' + node.id) ?? prompts.missingCredit,
     );
   }
   for (const { orderId, status, offer, downloadable } of project.orders) {

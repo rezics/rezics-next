@@ -22,9 +22,17 @@ export const admitPublicHostedRelease: HostedReleaseReaderAdmission = (data, sig
 /** Requested only for a chosen original. Neither owner metadata nor a working title proves public access. */
 export const readPublicOpeningTitle = createServerFn({ method: 'GET' })
   .validator((input: unknown) =>
-    v.parse(v.strictObject({ catalogueId: hostedId, openingRevisionId: hostedId, hasRelease: v.boolean() }), input),
+    v.parse(
+      v.strictObject({
+        catalogueId: hostedId,
+        openingRevisionId: hostedId,
+        hasRelease: v.boolean(),
+        expectedPublicationId: v.exactOptional(hostedId),
+      }),
+      input,
+    ),
   )
-  .handler(async ({ data }): Promise<string | null> => {
+  .handler(async ({ data }): Promise<string | null | { changed: true }> => {
     setResponseHeader('cache-control', 'private, no-store');
     if (!hasKernelOrigin()) return null;
     const { catalogueId, openingRevisionId, hasRelease } = data;
@@ -38,11 +46,19 @@ export const readPublicOpeningTitle = createServerFn({ method: 'GET' })
         result.error ||
         release?.catalogueId !== catalogueId ||
         release.kind !== 'publication' ||
-        !release.sourceRevisionId ||
-        result.response.headers.get('rezics-manuscript-opening') !== openingRevisionId
+        !v.is(hostedId, release.sourceRevisionId) ||
+        !v.is(hostedId, release.revisionId)
       )
         return null;
-      return release.title ?? null;
+      const opening = result.response.headers.get('rezics-manuscript-opening');
+      // A withdrawal can tolerate missing labels, but cannot proceed past an observed replacement.
+      if (
+        data.expectedPublicationId &&
+        (data.expectedPublicationId !== release.revisionId ||
+          (v.is(hostedId, opening) && opening !== openingRevisionId))
+      )
+        return { changed: true };
+      return opening === openingRevisionId ? (release.title ?? null) : null;
     }
     // Before chapter one there is no publication description. Project only the public title to Studio.
     const result = await book.opening.get({ fetch });
