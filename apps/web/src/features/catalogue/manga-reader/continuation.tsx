@@ -5,7 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUp, ArrowUpRight, Copy, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChapterJump, useChapterViewer } from '../../../books/reader/catalogue-contents';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { readCatalogueChapterWindow } from '../../../books/reader/subject-contents-read';
@@ -130,7 +130,7 @@ function ChapterPicker({
           )}
           {!!rows.length && (
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1 basis-48">
+              <div className="min-w-0 flex-1 basis-full sm:basis-48">
                 <ChoiceField
                   wrap
                   aria-label={m.book_reader_chapter({}, o)}
@@ -150,6 +150,7 @@ function ChapterPicker({
               </div>
               <Button
                 type="button"
+                className="max-sm:flex-1"
                 disabled={!chosen || direct?.row.statement === statement}
                 onClick={() => chosen && pick(chosen, false)}
               >
@@ -158,6 +159,7 @@ function ChapterPicker({
               <Button
                 type="button"
                 variant="outline"
+                className="max-sm:flex-1"
                 disabled={
                   !chosen ||
                   limited ||
@@ -234,6 +236,7 @@ function Planner({
 }) {
   const { locale } = scope;
   const o = { locale };
+  const holderControl = useRef<HTMLButtonElement>(null);
   const [screen, setScreen] = useState('');
   const [watched, setWatched] = useState('');
   const [holder, setHolder] = useState(books[0]!.id);
@@ -285,7 +288,8 @@ function Planner({
             size="icon"
             className="ui-touch-target"
             aria-label={m.editor_preferences_move_up({}, o) + ' · ' + label}
-            onClick={() => {
+            onClick={(event) => {
+              if (index === 1) event.currentTarget.parentElement?.querySelector('a')?.focus();
               const next = [...earlier];
               next.splice(index, 1);
               next.splice(index - 1, 0, item);
@@ -301,9 +305,13 @@ function Planner({
           size="icon"
           className="ui-touch-target"
           aria-label={m.book_chapter_search_remove({ name: label }, o)}
-          onClick={() =>
-            index === undefined ? setDirect(undefined) : setEarlier(earlier.filter((pick) => pick !== item))
-          }
+          onClick={(event) => {
+            const listItem = event.currentTarget.closest('li');
+            const next = (listItem?.nextElementSibling ?? listItem?.previousElementSibling)?.querySelector('a');
+            (next ?? holderControl.current)?.focus();
+            if (index === undefined) setDirect(undefined);
+            else setEarlier(earlier.filter((pick) => pick !== item));
+          }}
         >
           <X aria-hidden />
         </Button>
@@ -314,25 +322,27 @@ function Planner({
     <div className="min-w-0 space-y-3">
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {works.length > 0 && (
-          <div className="min-w-0">
-            <ChoiceField
-              wrap
-              label={m.manga_after_linked({}, o)}
-              value={screen}
-              onValueChange={setScreen}
-              items={[
-                { value: '', label: m.book_reader_display_none({}, o) },
-                ...works.map(({ id, caption }) => ({ value: id, label: caption })),
-              ]}
-            />
+          <div className="flex min-w-0 items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <ChoiceField
+                wrap
+                label={m.manga_after_linked({}, o)}
+                value={screen}
+                onValueChange={setScreen}
+                items={[
+                  { value: '', label: m.access_choose({}, o) },
+                  ...works.map(({ id, caption }) => ({ value: id, label: caption })),
+                ]}
+              />
+            </div>
             {screenHref && work && (
               <Link
                 href={screenHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ui-touch-target inline-flex items-center gap-1 underline underline-offset-4"
+                className="ui-touch-target inline-flex shrink-0 items-center justify-center rounded-full hover:bg-muted"
               >
-                {work.caption}
+                <span className="sr-only">{work.caption}</span>
                 <ArrowUpRight className="size-4 shrink-0" aria-hidden />
                 <span className="sr-only">{m.books_catalogue_new_tab({}, o)}</span>
               </Link>
@@ -350,6 +360,7 @@ function Planner({
         </label>
         <ChoiceField
           wrap
+          ref={holderControl}
           label={m.book_catalogue_parent({}, o)}
           value={holder}
           onValueChange={setHolder}

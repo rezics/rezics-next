@@ -1,6 +1,6 @@
 import { catalogueStressVolumeSubject, mangaCatalogueStress } from '../fixtures/book-catalogue-stress';
 import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
-import { catalogueExamples } from './catalogue-showcase';
+import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 
 // Reuse the published catalogue fixture so each volume opens its own twelve chapters.
 // Only these stories enrich its otherwise sparse Subject records with art and credits.
@@ -170,4 +170,47 @@ export const routes = catalogueRoutes({
             title: 'Which stops are on the foldout map?',
             body: 'My edition has a map of the first three lines. Did any of the later volumes include a new one?',
           },
+});
+
+// The ordinary sample catalogue pages from the beginning. Chapter returns also request the
+// rows before the selected placement in reverse order. Keep this example's decimal positions.
+routes.unshift({
+  method: 'GET',
+  path: /^\/v1\/subjects\/([^/]+)\/relations$/,
+  story: ({ request, match }) => {
+    const query = new URL(request.url).searchParams;
+    const holder = items.find((item) => item.id === match?.[1]);
+    if (!visit || !holder || query.get('property') !== 'rezics:chapter') return;
+    const cursor = query.get('cursor');
+    if (!query.has('position') && !cursor?.startsWith('tram:')) return;
+    const rows = holder.statements['rezics:chapter'] ?? [];
+    const before = query.get('direction') === 'before';
+    const index = rows.findIndex((row) => {
+      const position = row.qualifiers.find((part) => part.property.id === 'schema:position')?.value;
+      return position?.type === 'value' && Number(position.content) >= Number(query.get('position'));
+    });
+    const anchor = index < 0 ? rows.length : index;
+    const start = cursor ? Number(cursor.slice(5)) : before ? rows.length - anchor : anchor;
+    const limit = Number(query.get('limit') ?? 20);
+    const window = (before ? [...rows].reverse() : rows).slice(start, start + limit);
+    return {
+      status: 200,
+      relations: window.map((statement) => {
+        const target = statement.value.type === 'value' && statement.value.content;
+        const chapter = items.find((item) => item.id === target)!;
+        return {
+          target,
+          statement,
+          label: chapter.labels.en,
+          type: chapter.type,
+          summary: catalogueSummary(chapter, null),
+          related: {},
+          external: null,
+        };
+      }),
+      next: start + limit < rows.length ? 'tram:' + (start + limit) : null,
+      count: { value: rows.length, exact: true },
+      freshness: { consistency: 'eventual', caught_up: true, target_seconds: 10 },
+    };
+  },
 });
