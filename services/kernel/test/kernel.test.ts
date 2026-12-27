@@ -600,6 +600,7 @@ const typed = [
   'GET /v1/subjects/:id/ratings/:questionId/vote',
   'GET /v1/me/rating-questions',
   'POST /v1/me/rating-questions',
+  'PUT /v1/me/rating-questions/:questionId/lifecycle',
   'PUT /v1/me/rating-questions/:questionId/answers/:targetId',
   'GET /v1/me/rating-votes',
   'GET /v1/accounts/:accountId/rating-votes',

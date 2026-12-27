@@ -54,8 +54,8 @@ test('rating erasure status is done only after every vote, population vote and v
   // More than one cleanup page in each store, including an unanswered definition and a clear.
   const personal = Array.from({ length: 102 }, () => newId(route));
   await db.admin.query(
-    `INSERT INTO rating.question(id,owner_id,personal,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
-     SELECT id,$1,true,1,'Private criterion','Motivation','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
+    `INSERT INTO rating.question(id,owner_id,personal,personal_state,personal_lifecycle_revision,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
+     SELECT id,$1,true,'active',1,1,'Private criterion','Motivation','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
     [voter.accountId, personal],
   );
   await db.admin.query(
@@ -63,6 +63,10 @@ test('rating erasure status is done only after every vote, population vote and v
      SELECT $1,$2,id,$3,true,CASE WHEN n=1 THEN NULL ELSE 0 END,2,$4,id
      FROM unnest($5::uuid[]) WITH ORDINALITY AS t(id,n)`,
     [route, voter.accountId, targets[0], at, personal.slice(1)],
+  );
+  await db.admin.query(
+    "UPDATE rating.question SET personal_state='retired',personal_lifecycle_revision=2 WHERE id=ANY($1::uuid[])",
+    [personal.slice(0, 51)],
   );
   for (const realm of realms)
     await db.admin.query(

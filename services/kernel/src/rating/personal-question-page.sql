@@ -1,12 +1,17 @@
 WITH page AS MATERIALIZED (
-  SELECT id, label, meaning
-  FROM rating.question
-  WHERE personal AND owner_id = :owner_id::uuid
-    AND id > :after_id::uuid AND id BETWEEN :first_id::uuid AND :last_id::uuid
-  ORDER BY id
-  LIMIT 21
+  (SELECT id, label, meaning, personal_state, personal_lifecycle_revision
+   FROM rating.question
+   WHERE :question_id::nullable(uuid) IS NULL AND personal AND owner_id = :owner_id::uuid
+     AND personal_state = :state::text AND id > :after_id::uuid
+   ORDER BY id LIMIT 21)
+  UNION ALL
+  (SELECT id, label, meaning, personal_state, personal_lifecycle_revision
+   FROM rating.question
+   WHERE personal AND owner_id = :owner_id::uuid AND id = :question_id::nullable(uuid)
+   LIMIT 1)
 )
-SELECT q.id, q.label, q.meaning, answer.units, answer.revision
+SELECT q.id, q.label, q.meaning, q.personal_state AS state, q.personal_lifecycle_revision AS "lifecycleRevision",
+       answer.units, answer.revision
 FROM page q
 LEFT JOIN LATERAL (
   SELECT units, revision

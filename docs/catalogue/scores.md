@@ -39,7 +39,12 @@ For example, give *Characterization* the meaning “Do the characters’ decisio
 Save a whole number from 0 to 10. The question is available across books and each book has its own answer.
 Open it again to change or clear just that score. **Back to overall rating** returns to the separate star draft.
 Only you see these questions and answers. They never count toward Global or Realm ratings or appear in
-reviews. A new meaning needs a new question. See [personal questions](../../services/kernel/src/rating/docs/personal-questions.md).
+reviews. A new meaning needs a new question.
+
+To remove a mistaken criterion from every book, open it and choose **Retire question**. Your saved
+answers stay with their original wording. Choose **Undo** immediately or return to **My questions**
+and open **Retired questions**. You can still clear an answer there. Choose **Restore question** to
+use that criterion again. See [personal questions](../../services/kernel/src/rating/docs/personal-questions.md).
 
 On a work, choose **Answer this question** beside a community's question to see your own answer.
 Following the community or answering a question does not establish that your vote counts among

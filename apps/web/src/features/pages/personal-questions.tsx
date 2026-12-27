@@ -12,6 +12,7 @@ import {
   personalQuestionAction,
   type PersonalQuestion,
   type PersonalQuestionPage,
+  type PersonalState,
   type QuestionAction,
   type QuestionResult,
 } from './personal-question-actions';
@@ -46,6 +47,7 @@ export function PersonalQuestions(props: Props) {
 
 function Visit({ binding, returnTo, retry, disabled, children, credential }: Props & { credential: string }) {
   const create = useOperationAdmission('rating.personal_question_create');
+  const manage = useOperationAdmission('rating.personal_question_lifecycle');
   const edit = useOperationAdmission('rating.personal_answer_set');
   const { locale, subjectId } = binding;
   const options = { locale: locale as never };
@@ -54,13 +56,16 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const [step, setStep] = useState<'overall' | 'list' | 'create' | 'answer'>(
     original ? (original.question ? 'answer' : 'create') : 'overall',
   );
+  const [section, setSection] = useState<PersonalState>('active');
+  const [undo, setUndo] = useState(false);
   const [page, setPage] = useState<PersonalQuestionPage>();
   const [cursor, setCursor] = useState<string>();
   const [question, setQuestion] = useState<PersonalQuestion | null>(original?.question ?? null);
   const [label, setLabel] = useState(original?.action.kind === 'create' ? original.action.label : '');
   const [meaning, setMeaning] = useState(original?.action.kind === 'create' ? original.action.meaning : '');
   const [pending, setPending] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'clear' | 'retire' | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState<Extract<QuestionAction, { kind: 'read' }>>();
   const [denied, setDenied] = useState(false);
@@ -77,9 +82,13 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     }
     if (step === 'overall') trigger.current?.focus();
     else heading.current?.focus();
-  }, [step, cursor, question]);
+  }, [step, cursor, question, section]);
   useLayoutEffect(() => {
     if (confirm) cancel.current?.focus();
+    else if (previousFocus.current) {
+      previousFocus.current.focus();
+      previousFocus.current = null;
+    }
   }, [confirm]);
 
   async function send(action: QuestionAction) {
@@ -88,7 +97,9 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     active.current = controller;
     setPending(true);
     setNotice('');
-    setConfirm(false);
+    previousFocus.current = null;
+    setConfirm(null);
+    setUndo(false);
     setReload(undefined);
     if (action.kind !== 'read') retry.current = { credential, bindingKey: binding.key, action, question };
     let result: QuestionResult;
@@ -118,6 +129,14 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       if (!result.current) {
         setNotice(m.rating_personal_saved({}, options));
         setReload({ kind: 'read', questionId: result.questionId });
+      } else if (action.kind === 'lifecycle') {
+        const lifecycle = result.current.lifecycle;
+        const matches = lifecycle.revision === action.expectedLifecycleRevision + 1 && lifecycle.state === action.state;
+        setUndo(matches && action.state === 'retired');
+        if (!matches) setNotice(m.rating_personal_state_changed({}, options));
+        else if (action.state === 'active') setNotice(m.rating_personal_restored({}, options));
+        setSection('active');
+        setCursor(undefined);
       } else if (action.kind === 'answer') {
         const current = result.current.answer;
         const matches = current?.revision === (action.expectedRevision ?? 0) + 1 && current.units === action.units;
@@ -146,17 +165,18 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     if (action.kind === 'read') {
       setNotice(m.subject_rating_control_unavailable({}, options));
       setReload(action);
-    } else if (action.kind === 'answer' && result.kind === 'conflict') {
+    } else if ((action.kind === 'answer' || action.kind === 'lifecycle') && result.kind === 'conflict') {
       setNotice(m.rating_conflict_notice({}, options));
       setReload({ kind: 'read', questionId: action.questionId });
     } else setNotice(m.rating_personal_failed({}, options));
   }
 
-  function list(next?: string) {
+  function list(next?: string, state: PersonalState = section) {
+    setSection(state);
     setStep('list');
     setQuestion(null);
     setPage(undefined);
-    void send({ kind: 'read', ...(next && { cursor: next }) });
+    void send({ kind: 'read', state, ...(next && { cursor: next }) });
   }
   function save(units: number | null) {
     if (!question) return;
@@ -164,13 +184,33 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       kind: 'answer',
       questionId: question.id,
       expectedRevision: question.answer?.revision ?? null,
+      expectedLifecycleRevision: question.lifecycle.revision,
       units,
       key: crypto.randomUUID(),
     });
   }
 
+  function transition(state: PersonalState) {
+    if (!question || manage !== 'available') return;
+    void send({
+      kind: 'lifecycle',
+      questionId: question.id,
+      state,
+      expectedLifecycleRevision: question.lifecycle.revision,
+      key: crypto.randomUUID(),
+    });
+  }
+
+  function ask(reason: 'clear' | 'retire') {
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setConfirm(reason);
+  }
+
   const locked = pending || !!original;
   const answer = question?.answer;
+  const retired = question?.lifecycle.state === 'retired';
+  const retiredList = section === 'retired';
+  const backToOverall = denied || (step === 'list' && !retiredList);
   const sameName = page?.questions.filter((item) => item.label === question?.label).map((item) => item.id) ?? [];
   return (
     <>
@@ -182,7 +222,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
           variant="outline"
           className="ui-control mt-3 min-h-11 w-full"
           disabled={disabled}
-          onClick={() => list()}
+          onClick={() => list(undefined, 'active')}
         >
           <LockKeyhole aria-hidden />
           {m.rating_personal_title({}, options)}
@@ -197,23 +237,29 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
             className="ui-control min-h-11"
             disabled={locked}
             onClick={() => {
-              if (step === 'list' || denied) {
+              if (backToOverall) {
                 setStep('overall');
                 setDenied(false);
                 setNotice('');
                 setReload(undefined);
                 setPage(undefined);
                 setCursor(undefined);
-              } else list(cursor);
+              } else if (step === 'list') list(undefined, 'active');
+              else list(cursor);
             }}
           >
             <ArrowLeft aria-hidden />
-            {step === 'list' || denied ? m.rating_personal_back({}, options) : m.rating_personal_title({}, options)}
+            {backToOverall
+              ? m.rating_personal_back({}, options)
+              : step === 'answer' && retiredList
+                ? m.rating_personal_retired({}, options)
+                : m.rating_personal_title({}, options)}
           </Button>
           <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">
             {step === 'create'
               ? m.rating_personal_add({}, options)
-              : (question?.label ?? m.rating_personal_title({}, options))}
+              : (question?.label ??
+                (retiredList ? m.rating_personal_retired({}, options) : m.rating_personal_title({}, options)))}
           </h3>
           <p className="text-sm text-muted-foreground">{m.rating_personal_privacy({}, options)}</p>
           {denied ? (
@@ -252,12 +298,16 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                   <p>
                     {original.action.kind === 'create'
                       ? original.action.label
-                      : original.action.units === null
-                        ? m.subject_rating_control_original_clear({}, options)
-                        : m.subject_rating_control_original_save(
-                            { score: String(original.action.units), max: '10' },
-                            options,
-                          )}
+                      : original.action.kind === 'lifecycle'
+                        ? original.action.state === 'active'
+                          ? m.realm_question_restore({}, options)
+                          : m.realm_question_retire({}, options)
+                        : original.action.units === null
+                          ? m.subject_rating_control_original_clear({}, options)
+                          : m.subject_rating_control_original_save(
+                              { score: String(original.action.units), max: '10' },
+                              options,
+                            )}
                   </p>
                   {original.action.kind === 'create' && (
                     <p className="whitespace-pre-wrap text-sm">{original.action.meaning}</p>
@@ -281,7 +331,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 </div>
               ) : step === 'list' && page ? (
                 <>
-                  {create === 'available' && (
+                  {!retiredList && create === 'available' && (
                     <Button
                       type="button"
                       variant="outline"
@@ -297,6 +347,9 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                       <Plus aria-hidden />
                       {m.rating_personal_add({}, options)}
                     </Button>
+                  )}
+                  {retiredList && page.questions.length === 0 && !cursor && (
+                    <p>{m.rating_personal_retired_empty({}, options)}</p>
                   )}
                   <ul className="divide-y">
                     {page.questions.map((item) => {
@@ -359,6 +412,18 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                       </Button>
                     )}
                   </div>
+                  {!retiredList && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ui-control min-h-11 text-muted-foreground"
+                      disabled={pending}
+                      onClick={() => list(undefined, 'retired')}
+                    >
+                      {m.rating_personal_retired({}, options)}
+                      <ChevronRight aria-hidden />
+                    </Button>
+                  )}
                 </>
               ) : step === 'create' ? (
                 <>
@@ -391,50 +456,121 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 </>
               ) : (
                 step === 'answer' &&
-                question &&
-                (edit !== 'available' ? (
-                  <p role="status">
-                    {answer?.units == null ? m.subject_rating_control_unrated({}, options) : answer.units + ' / 10'} ·{' '}
-                    {m.subject_rating_control_unavailable({}, options)}
-                  </p>
-                ) : confirm ? (
+                question && (
                   <>
-                    <p>
-                      {m.library_my_ratings_confirm_clear_title({}, options)} · {answer?.units} / 10
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        ref={cancel}
-                        type="button"
-                        variant="outline"
-                        className="ui-control"
-                        onClick={() => setConfirm(false)}
-                      >
-                        {m.action_cancel({}, options)}
-                      </Button>
-                      <Button type="button" className="ui-control" onClick={() => save(null)}>
-                        {m.library_my_ratings_confirm_clear({}, options)}
-                      </Button>
+                    <div hidden={confirm !== null} className="min-w-0 space-y-2">
+                      {retired ? (
+                        <>
+                          <p role="status" className="text-sm">
+                            {m.rating_personal_retired_detail({}, options)}
+                          </p>
+                          <p className="font-medium tabular-nums">
+                            {m.rating_personal_heading({}, options)} ·{' '}
+                            {answer?.units == null
+                              ? m.subject_rating_control_unrated({}, options)
+                              : answer.units + ' / 10'}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {manage === 'available' && (
+                              <Button
+                                className="ui-control min-h-11"
+                                type="button"
+                                disabled={locked}
+                                onClick={() => transition('active')}
+                              >
+                                {undo ? m.rw_personal_undo({}, options) : m.realm_question_restore({}, options)}
+                              </Button>
+                            )}
+                            {answer?.units != null && edit === 'available' && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="ui-control min-h-11"
+                                disabled={locked}
+                                onClick={() => ask('clear')}
+                              >
+                                {m.library_my_ratings_clear({}, options)}
+                              </Button>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {edit !== 'available' ? (
+                            <p role="status">
+                              {answer?.units == null
+                                ? m.subject_rating_control_unrated({}, options)
+                                : answer.units + ' / 10'}{' '}
+                              · {m.subject_rating_control_unavailable({}, options)}
+                            </p>
+                          ) : (
+                            <RatingControlView
+                              key={question.id + '-' + answer?.revision + '-' + question.lifecycle.revision}
+                              question={{ ...question, revision: 1 }}
+                              subjectId={subjectId}
+                              returnTo={returnTo}
+                              locale={locale}
+                              state={{ kind: 'ready', units: answer?.units ?? null, audience: 'private' }}
+                              nativeFallback={false}
+                              personalQuestion
+                              discrete
+                              inDialog
+                              pending={pending}
+                              failure={null}
+                              onSet={save}
+                              onClear={() => ask('clear')}
+                            />
+                          )}
+                          {manage === 'available' && (
+                            <Button
+                              className="ui-control min-h-11 text-muted-foreground"
+                              variant="ghost"
+                              type="button"
+                              disabled={locked}
+                              onClick={() => ask('retire')}
+                            >
+                              {m.realm_question_retire({}, options)}
+                            </Button>
+                          )}
+                        </>
+                      )}
                     </div>
+                    {confirm && (
+                      <>
+                        <p>
+                          {confirm === 'retire' ? (
+                            m.rating_personal_retire_detail({}, options)
+                          ) : (
+                            <>
+                              {m.library_my_ratings_confirm_clear_title({}, options)} · {answer?.units} / 10
+                            </>
+                          )}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            ref={cancel}
+                            type="button"
+                            variant="outline"
+                            className="ui-control min-h-11"
+                            onClick={() => setConfirm(null)}
+                          >
+                            {m.action_cancel({}, options)}
+                          </Button>
+                          <Button
+                            type="button"
+                            className="ui-control min-h-11"
+                            disabled={locked || (confirm === 'retire' ? manage : edit) !== 'available'}
+                            onClick={() => (confirm === 'retire' ? transition('retired') : save(null))}
+                          >
+                            {confirm === 'retire'
+                              ? m.realm_question_retire({}, options)
+                              : m.library_my_ratings_confirm_clear({}, options)}
+                          </Button>
+                        </div>
+                      </>
+                    )}
                   </>
-                ) : (
-                  <RatingControlView
-                    key={question.id + '-' + answer?.revision}
-                    question={{ ...question, revision: 1 }}
-                    subjectId={subjectId}
-                    returnTo={returnTo}
-                    locale={locale}
-                    state={{ kind: 'ready', units: answer?.units ?? null, audience: 'private' }}
-                    nativeFallback={false}
-                    personalQuestion
-                    discrete
-                    inDialog
-                    pending={pending}
-                    failure={null}
-                    onSet={save}
-                    onClear={() => setConfirm(true)}
-                  />
-                ))
+                )
               )}
             </>
           )}
