@@ -56,7 +56,9 @@ text and selects the exact quotation. Moving focus away cancels that request. If
 fails, show that the position is unavailable. Never substitute the same words from another
 alternative or the default paragraph.
 
-Opening a bookmark dismisses Tools after the destination is checked. For a cross-chapter trip,
+Opening a bookmark dismisses Tools after the destination is checked. Outline the focused passage
+even when the whole chapter fits on screen. Clear the outline when focus leaves, another passage
+opens or the reading ends. A saved quotation keeps its exact text selection. For a cross-chapter trip,
 keep one originating block in memory if a passage was visible. Show the newly admitted chapter
 title with **Return to previous position**. Readmit the origin before restoring its block. Browser
 Back can also restore that same entry. A new link to the same address does not inherit the position.

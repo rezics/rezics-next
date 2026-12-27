@@ -145,6 +145,12 @@ export function createCheckpointPosition(
   let startY = 0;
   let frame: number | null = null;
   let quotationIntent: object | null = null;
+  let passage: HTMLElement | undefined;
+  function clearPassage() {
+    passage?.removeEventListener('blur', clearPassage);
+    passage?.removeAttribute('data-passage-target');
+    passage = undefined;
+  }
   const currentArticle = () => (connected && isCurrent() && page?.kind === 'chapter' ? article.current : null);
   const changedViewport = (viewport: Window) => armed && (viewport.scrollX !== startX || viewport.scrollY !== startY);
   const revealExplicit = (
@@ -218,6 +224,7 @@ export function createCheckpointPosition(
       return () => {
         connected = false;
         quotationIntent = null;
+        clearPassage();
         viewport.cancelAnimationFrame(arm);
         if (frame !== null) viewport.cancelAnimationFrame(frame);
         viewport.removeEventListener('wheel', cancel);
@@ -257,11 +264,18 @@ export function createCheckpointPosition(
       return body !== null && visibleAnchor(body, checkpointAnchor(body, blockId));
     },
     reveal({ blockId }, controls, options) {
+      clearPassage();
       const body = currentArticle();
       if (!body) return false;
       const anchor = checkpointAnchor(body, blockId);
       if (!visibleAnchor(body, anchor)) return false;
       revealExplicit(anchor, anchor.getBoundingClientRect().top, controls, options?.focus);
+      // A short chapter may not scroll, and pointer focus alone need not draw a ring.
+      if (options?.focus && anchor.ownerDocument.activeElement === anchor) {
+        passage = anchor;
+        passage.setAttribute('data-passage-target', '');
+        passage.addEventListener('blur', clearPassage);
+      }
       return true;
     },
     findQuotation(exact) {
@@ -276,6 +290,7 @@ export function createCheckpointPosition(
       controls,
       opening = false,
     ): Promise<QuotationReveal> {
+      clearPassage();
       const intent = {};
       quotationIntent = intent;
       const body = currentArticle();
