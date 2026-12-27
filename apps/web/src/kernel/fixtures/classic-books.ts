@@ -170,11 +170,15 @@ for (const book of classicBooks) {
 }
 
 const redChamber = classicBook('dream-of-the-red-chamber');
+export function redChamberChapterId(position: number) {
+  return classicFixtureId(redChamber.id, 600 + position - 1);
+}
+
 const indexRevision = `https://zh.wikisource.org/w/index.php?oldid=${redChamberContents.revision}`;
 for (const [index, [chapterLabel, page]] of redChamberContents.chapters.entries()) {
   const position = index + 1;
   const source = new URL(encodeURIComponent(page!), redChamberContents.source).href;
-  const id = classicFixtureId(redChamber.id, 600 + index);
+  const id = redChamberChapterId(position);
   node(
     id,
     'schema:Chapter',
