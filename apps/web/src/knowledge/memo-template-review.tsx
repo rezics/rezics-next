@@ -47,7 +47,7 @@ export function TemplateReview({
         {template.source ? (
           <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
             {m.notes_export_saved({ date: memoDate(template.source.savedAt, locale) })}
-            <ResourceIdentifier value={template.source.memoId} label={m.notes_form_id()} />
+            <ResourceIdentifier full value={template.source.memoId} label={m.notes_form_id()} />
           </div>
         ) : (
           <bdi>{template.filename}</bdi>

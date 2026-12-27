@@ -50,6 +50,7 @@ export function MemoTemplates(props: Props) {
         open={open}
         onOpenChange={setOpen}
         title={m.notes_form_title()}
+        description={null}
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-xl"
         finalFocus={() => (inserted.current ? props.editor() : (trigger.current ?? false))}
@@ -189,7 +190,7 @@ function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
               <Input
                 value={id}
                 onChange={(event) => setId(event.target.value)}
-                maxLength={36}
+                maxLength={64}
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={m.notes_form_id()}
@@ -213,6 +214,7 @@ function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
         )}
         {canRead && operations.can('list') && (
           <MemoRows
+            hideExcerpts
             list={{ kind: 'active' }}
             operations={operations}
             locale={locale}

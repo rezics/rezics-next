@@ -92,6 +92,7 @@ type ListProps = {
   toggle?: () => void;
   reviewWeek?: ((date: string) => ReactNode) | undefined;
   week?: boolean;
+  hideExcerpts?: boolean;
   writeToday?: (() => void) | undefined;
   disabled?: boolean;
   revision?: number;
@@ -110,6 +111,7 @@ export function MemoRows({
   writeToday,
   reviewWeek,
   week = false,
+  hideExcerpts = false,
   disabled,
   revision = 0,
   selected,
@@ -185,7 +187,7 @@ export function MemoRows({
     page?.items ?? [],
     (item) => ('memoId' in item ? item.memoId : item.revisionId),
     (item) => [
-      item.excerpt,
+      hideExcerpts ? undefined : item.excerpt,
       formatted('createdAt' in item ? (item.restoreUntil ?? memoCapturedAt(item)) : item.savedAt),
     ],
   );
@@ -375,7 +377,7 @@ export function MemoRows({
                           aria-label={m.notes_workspace_pinned()}
                         />
                       )}
-                      {item.excerpt}
+                      {hideExcerpts ? <time dateTime={date}>{formatted(date)}</time> : item.excerpt}
                     </bdi>
                     {matches && (
                       <span className="font-mono text-xs text-muted-foreground">{shortenIdentifier(key, matches)}</span>
@@ -389,11 +391,13 @@ export function MemoRows({
                       </>
                     ) : (
                       <>
-                        <time dateTime={date}>
-                          {saved?.originalCapturedAt
-                            ? m.notes_original_date({ date: formatted(date) })
-                            : formatted(date)}
-                        </time>
+                        {!hideExcerpts && (
+                          <time dateTime={date}>
+                            {saved?.originalCapturedAt
+                              ? m.notes_original_date({ date: formatted(date) })
+                              : formatted(date)}
+                          </time>
+                        )}
                         {saved?.tags.slice(0, 2).map((tag) => (
                           <bdi
                             key={tag}

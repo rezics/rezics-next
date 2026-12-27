@@ -1,11 +1,4 @@
-import {
-  documentText,
-  documentTextWithoutSpoilers,
-  fromPlainText,
-  parseDocument,
-  serializeDocument,
-  type DocumentSnapshot,
-} from '@rezics/document';
+import { documentText, fromPlainText, parseDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { compareTagKeys, memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
@@ -67,7 +60,7 @@ function entry(first: Revision): Entry {
   };
 }
 function summary({ revisionId, savedAt, body }: Revision) {
-  return { revisionId, savedAt, excerpt: Array.from(documentTextWithoutSpoilers(body)).slice(0, 160).join('') };
+  return { revisionId, savedAt, excerpt: Array.from(documentText(body)).slice(0, 160).join('') };
 }
 function row(memo: Entry) {
   return {
@@ -230,7 +223,12 @@ function setup(mode: Scenario) {
       return parseDocument({ ...body, doc });
     };
     items[0]!.revisions[0]!.body = report('River log\nStation: North\nTemperature: 12°C');
-    items[1]!.revisions[0]!.body = report('River log\nStation: North\nPermit: confidential', 'spoiler');
+    items[1]!.revisions[0]!.body = report(
+      'River log\nStation: North\n' + 'Field notes. '.repeat(14) + '\nPermit: confidential',
+      'spoiler',
+    );
+    items[0]!.tags = ['River log', 'Morning'];
+    items[1]!.tags = ['River log', 'Afternoon'];
     const stamp = '2026-11-17T10:00:00.000Z';
     const first = 'Field report\nStation: ___\nDepth (cm): 17\nObserver: Casey\nThe gate was unlocked.\n';
     for (const [index, tail] of ['Current: rapid', 'Turbidity: high'].entries()) {
