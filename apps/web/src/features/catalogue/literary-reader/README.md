@@ -70,6 +70,13 @@ alone. Ordinary literary links and chapter lists retain their own destinations.
 
 ## Finding and comparing editions
 
+On a Global Work’s active Editions page, [search its editions](./linked-edition-search.tsx) across pages.
+[Search](../../../search/README.md) starts a new visit with type `bf:Instance` and the forward
+`schema:exampleOfWork` facet set to the exact Work ID. The title labels the link only.
+Language and length apply to the same Edition. Check tags and completion on the Work separately.
+Normal Search admission and availability apply. Back restores the original Work window and cursor.
+A Realm visit keeps its own scope and offers only the local controls below.
+
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
 publication years and publishers. Generic inverse work edition lists also show platform when supplied. Search by
 title and combine the dimensions available on **this page**. Omit an option group that cannot narrow the list.

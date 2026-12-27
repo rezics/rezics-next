@@ -10,6 +10,7 @@ import { RouteState } from '../shell/route-state';
 import { favoriteAddress, type FavoriteAddress } from './contract';
 import {
   favoritesKey,
+  lastSavedFavorite,
   readCurrentFavorites,
   useFavoriteAdmission,
   useFavoriteCommand,
@@ -229,6 +230,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       noteConflict={noteConflict}
       initialFilters={arrival?.filters}
       returnEntry={arrival?.entryId}
+      lastSavedId={lastSavedFavorite(reader)}
       onEditing={trackEditing}
       onFilters={trackFilters}
       onVisit={(event, entryId, filters) => {

@@ -1,4 +1,5 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { storyAccountId } from '../../../kernel/fake/identities';
 import { storyFollowIsPublic, storyFollowPoint } from '../../../kernel/fake/follow-point';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import recording from '../../../kernel/recorded/accounts.json';
@@ -108,7 +109,7 @@ export function installProfileAccessFixture(
         const resource = { type: 'access.account', id: profileOwner };
         if (JSON.stringify(body) === JSON.stringify({ resources: [resource] })) {
           const viewerActions =
-            role === 'owner'
+            role === 'owner' || (role === 'linked' && storyAccountId() === profileOwner)
               ? [
                   { action: 'account:read', operations: ['account.read_preferences'] },
                   {

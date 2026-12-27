@@ -88,7 +88,11 @@ and `file` otherwise. The Terms reader still owns permission, revision and confl
 
 Pass an existing language fragment for the disclosed description, including `und`. Select that
 language only if the editor still reads a description in it. Otherwise ask the contributor to
-choose a language. After saving, return to the release tab and explicitly refresh the current
+choose a language. In the file editor and review, show the language name alongside its tag.
+**Language unspecified (und)** identifies the existing wording when its language is unknown.
+Correct that entry to change the wording. A translation in another language has its own entry.
+
+After saving, return to the release tab and explicitly refresh the current
 comparison page. Recognize the file by ID only. Retain the failed cursor for retry when available
 and offer a fresh start if the reading has expired.
 

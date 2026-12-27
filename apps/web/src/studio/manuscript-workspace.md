@@ -201,7 +201,9 @@ at that address, even before a catalogue entry exists. The separate chapter link
 
 **Full title lookup settings** loads the author's [discovery decision](../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
 on demand. Compare the exact published revision and title before offering consent. A changed
-decision requires a fresh read. Withdrawal of consent leaves the public opening link intact.
+decision requires a fresh read. Before turning off lookup and after the setting is confirmed off,
+explain that the link still works while the opening is public. Point authors to **Book opening** →
+**Hide entire book…** for the separate withdrawal review.
 **Check this title in Books** opens a separate catalogue search with only the published title
 and the Book type. Review the [reference](#link-a-public-work-to-the-opening) independently.
 
@@ -215,7 +217,12 @@ After publication, choose **Save draft** to correct a title, introduction or Sub
 to check the public version. Readers keep the same introduction and chapters at their existing addresses.
 
 - **Review opening update** compares the published opening with the saved draft. Expand the comparison to
-  check the changed fields. Choose **Publish updated opening** to replace the public version.
+  check the changed fields. When adding the first public references, compare the Subject IDs and
+  available public names above the changes. **Retry missing names** only reloads unavailable names
+  on that page. **Cancel** keeps the update private. **Publish updated opening** replaces the public
+  version. Full title lookup stays off while the opening has references, even if a name is unavailable.
+  The opening link still works even if catalogue search has no result. You keep control of the original.
+  The Wiki remains open to contributors and the references add no author credit.
 - **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
   The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
 - **Hide entire book…** shows the published title and identifies the current release when available. A

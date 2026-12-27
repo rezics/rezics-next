@@ -5,6 +5,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptReadOnly } from './manuscript-editor-history';
 import type { ManuscriptBinding, OpeningReview } from './manuscript-editor-visit';
 
@@ -120,8 +121,26 @@ export function OpeningReviewContent({
     );
   }
   if (!published) return <ManuscriptReadOnly binding={binding} view={base} current={current} />;
+  const firstReferences = action === 'publish' && published.subjectIds.length === 0 && base.subjectIds.length > 0;
+  const copy = manuscriptCopy[locale];
   return (
     <>
+      {firstReferences ? (
+        <div className="studio-stack min-w-0 border-b pb-4">
+          <h3 className="text-base font-semibold">
+            {copy.firstReferences} · {base.subjectIds.length.toLocaleString(locale)}
+          </h3>
+          <ManuscriptSubjects
+            key={base.revisionId}
+            subjectIds={base.subjectIds}
+            current={current}
+            locale={locale}
+            publicationReview
+          />
+          <p>{copy.referenceLookup}</p>
+          <p className="studio-help">{copy.referenceControl}</p>
+        </div>
+      ) : null}
       <ManuscriptComparison source={published} head={base} locale={locale} current={current} />
       <div className="studio-comparison">
         <div className="studio-stack min-w-0">
@@ -130,7 +149,7 @@ export function OpeningReviewContent({
         </div>
         <div className="studio-stack min-w-0">
           <p className="studio-help">{draftLabel}</p>
-          <ManuscriptReadOnly binding={binding} view={base} current={current} />
+          <ManuscriptReadOnly binding={binding} view={base} current={current} showSubjects={!firstReferences} />
         </div>
       </div>
     </>

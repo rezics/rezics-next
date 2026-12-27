@@ -56,7 +56,7 @@ function entry(
     declaredMediaType: options.longType ? 'image/vnd.example.very-long-declared-media-kind' : 'image/png',
     actualMediaType: null,
     declaredByteCount: 14832,
-    actualByteCount: state === 'available' ? 14832 : null,
+    actualByteCount: state === 'uploaded' || state === 'available' ? 14832 : null,
     createdAt: '2026-10-01T00:00:00.000Z',
     claimedAt: state === 'available' ? '2026-10-02T12:30:00.000Z' : null,
     collectionPending: false,
@@ -295,7 +295,7 @@ export const MixedLifecycle: Story = {
         'ready',
         page([
           entry(mediaIds[0]!, 'reserved'),
-          { ...entry(mediaIds[1]!, 'uploaded'), purpose: 'knowledge-image' },
+          { ...entry(mediaIds[1]!, 'uploaded'), purpose: 'knowledge-image', container: null },
           entry(mediaIds[2]!, 'available'),
           entry(mediaIds[3]!, 'rejected'),
           entry(mediaIds[4]!, 'erased'),
@@ -314,14 +314,14 @@ export const MixedLifecycle: Story = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     await expect(ready.getByRole('link', { name: m.own_media_open_original() })).toBeVisible();
-    await userEvent.click(ready.getByRole('button', { name: m.own_media_remove() }));
-    const cancel = ready.getByRole('button', { name: m.own_media_cancel() });
-    await expect(cancel).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(ready.getByRole('button', { name: m.own_media_remove() })).toHaveFocus();
     await userEvent.click(processing.getByRole('button'));
     expect(ready.queryByRole('link', { name: m.own_media_open_original() })).toBeNull();
-    expect(processing.getByText(m.own_media_processing_note())).toBeVisible();
+    await expect(processing.queryByRole('link')).toBeNull();
+    await expect(rows[1]).toHaveTextContent(m.editor_retry_upload());
+    await expect(processing.queryByRole('button', { name: m.editor_retry_upload() })).toBeNull();
+    await expect(
+      processing.getByText(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })),
+    ).toBeVisible();
   },
 };
 

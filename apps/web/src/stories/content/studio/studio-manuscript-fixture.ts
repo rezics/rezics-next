@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { revisedDesk } from './narrata-author-fixture';
 import { signalDesk, trialChapters } from './narrata-trial-fixture';
@@ -95,6 +96,7 @@ type Scenario =
   | 'correction'
   | 'published'
   | 'opening-update'
+  | 'first-references'
   | 'share-withdrawn'
   | 'changed-outline';
 
@@ -107,7 +109,7 @@ async function manuscriptResponses(scenario: Scenario) {
   const configuredOpening = scenario === 'trial-opening';
   let openingRead: 'editor' | 'trial' | 'retry' = 'editor';
   const bilingual = problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
-  const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn';
+  const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
   const released = scenario === 'release' || scenario === 'serial' || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
@@ -486,7 +488,7 @@ async function manuscriptResponses(scenario: Scenario) {
         'blocks',
       ),
       licence: 'LicenseRef-rezics-terms',
-      subjectIds: [id(32)],
+      subjectIds: scenario === 'first-references' ? [id(31), id(32), id(33)] : [id(32)],
     });
   }
   if (configuredOpening) release([id(74), id(77), id(79)], id(79));
@@ -941,10 +943,24 @@ async function manuscriptResponses(scenario: Scenario) {
 export function prepareManuscript(scenario: Scenario) {
   return () => {
     const respond = manuscriptResponses(scenario);
+    let unavailable = true;
     const previous = globalThis.fetch;
     const recorded = new Proxy(previous, {
       async apply(fetch, _receiver, [input, init]: [RequestInfo | URL, RequestInit?]) {
         const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+        if (url.origin === storyKernelOrigin && (scenario === 'first-references' || scenario === 'opening-update')) {
+          const subjectId = [id(31), id(32), id(33)].find((value) => url.pathname === '/v1/subjects/' + value);
+          if (subjectId) {
+            if (subjectId === id(33) && unavailable) {
+              unavailable = false;
+              return Response.json({}, { status: 503 });
+            }
+            const labels = { en: subjectId === id(33) ? 'The Landing Lamps' : opening.title };
+            return Response.json({
+              subject: { id: subjectId, type: 'schema:Book', labels, context: PAGE_GLOBAL_CONTEXT },
+            });
+          }
+        }
         if (
           url.origin === storyKernelOrigin &&
           [inventory, catalogue, manuscripts].some((prefix) => url.pathname.startsWith(prefix))

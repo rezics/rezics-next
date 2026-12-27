@@ -253,10 +253,14 @@ failed preparation.
 
 ## Recover launch profiles offline
 
-If **Play** reports a missing or damaged game or loader profile, choose **Open installation**.
-**Overview** and **Version** check the profiles of the installed release even when the version
-catalogue is unavailable. The check reads local descriptors only. It does not run Java, sign in or
-verify other installation files.
+When you open a prepared instance, Launcher checks its game and loader profiles locally, even if
+the version catalogue is unavailable. **Overview** and **Version** share this result. The check
+does not run Java, sign in or verify other installation files.
+
+If a profile is missing or damaged, **Open Installation** replaces **Play**. It takes you to the
+recovery control without starting a repair. Cancelling a repair leaves this shortcut available
+if the profile is still missing. Once the profiles match, a previous launch failure alone does
+not prevent you from playing.
 
 If **Restore launch profiles** appears, check the release and loader shown and choose that action.
 Launcher restores the matching copies to the shared cache, then checks the profile chain again.

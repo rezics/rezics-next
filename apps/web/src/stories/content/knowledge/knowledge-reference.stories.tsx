@@ -1,4 +1,5 @@
 import { editionAnalysis, editionFact } from './edition-analysis';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState, type ComponentProps, type ReactElement } from 'react';
@@ -706,7 +707,11 @@ export const TargetUnavailable: Story = {
   },
 };
 
-function EditionFactDraft({ creditState = 'current' }: { creditState?: 'current' | 'retry' | 'withdrawn' }) {
+function EditionFactDraft({
+  creditState = 'current',
+}: {
+  creditState?: 'current' | 'retry' | 'changed' | 'withdrawn';
+}) {
   const locale = getLocale();
   const credit = editionFact('schema:translator');
   const inspected = useRef(false);
@@ -731,7 +736,7 @@ function EditionFactDraft({ creditState = 'current' }: { creditState?: 'current'
       },
       label,
     );
-    return creditState === 'withdrawn'
+    return creditState === 'withdrawn' || creditState === 'changed'
       ? writeReference(
           dated,
           { id: 'credit', role: 'cites', sourceBlockId: translation!.attrs!.id as string, target: credit },
@@ -751,6 +756,7 @@ function EditionFactDraft({ creditState = 'current' }: { creditState?: 'current'
         if (data.target.kind === 'fact' && data.target.statementId === credit.statementId) {
           const firstRead = !inspected.current;
           inspected.current = true;
+          if (!firstRead && creditState === 'changed') return { state: 'changed', target: data.target };
           if ((firstRead && creditState === 'retry') || (!firstRead && creditState === 'withdrawn'))
             return { state: 'unavailable' };
         }
@@ -779,6 +785,33 @@ export const WithdrawnAttachedFact: Story = {
         story: 'Check the second citation, then edit it. The credit becomes unavailable after the first inspection.',
       },
     },
+  },
+};
+
+export const ChangedAttachedFact: Story = {
+  render: () => <EditionFactDraft creditState="changed" />,
+  play: async ({ canvas }) => {
+    const copy = referenceCopy(getLocale());
+    const check = canvas.getAllByRole('button', { name: copy.factCheck })[1]!;
+    await userEvent.click(check);
+    const name = `${m.value_why()} ${m.catalogue_context_new_tab()}`;
+    const link = await canvas.findByRole('link', { name });
+    const destination = new URL(link.getAttribute('href')!, window.location.origin);
+    const credit = editionFact('schema:translator');
+    await expect(destination.origin).toBe(window.location.origin);
+    await expect(destination.pathname.split('/')[3]).toBe(credit.subjectId);
+    await expect(destination.pathname).toMatch(/\/value$/);
+    await expect(Object.fromEntries(destination.searchParams)).toEqual({
+      property: credit.property,
+      statement: credit.statementId,
+      context: PAGE_GLOBAL_CONTEXT,
+    });
+    await expect(destination.hash).toBe('#value-citations');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await userEvent.click(check);
+    await expect(await canvas.findByText(copy.factChanged)).toBeVisible();
+    await expect(canvas.queryByRole('link', { name })).toBeNull();
   },
 };
 

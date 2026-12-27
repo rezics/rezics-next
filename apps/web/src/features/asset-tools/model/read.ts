@@ -21,6 +21,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { checkPly, checkStl, embeddedViews, imageSource, maxBytes, ModelIssue } from './admission';
+import { jointTracks } from './joint-tracks';
 
 export type Model = { root: Object3D; clips: AnimationClip[]; gltfScene?: true };
 
@@ -75,6 +76,7 @@ export function inspectModel({ root, clips, gltfScene }: Model) {
   const bounds = new Box3().setFromObject(root, true);
   const size = bounds.getSize(new Vector3());
   if (bounds.isEmpty() || !Number.isFinite(size.length()) || !size.length()) throw new ModelIssue('invalid');
+  const connection = gltfScene && clips.length ? jointTracks(root, meshes.keys()) : undefined;
   const stats = {
     gltfScene,
     meshes: meshes.size,
@@ -84,7 +86,7 @@ export function inspectModel({ root, clips, gltfScene }: Model) {
     materials: materials.size,
     textures: textures.size,
     dimensions: size.toArray(),
-    clips: clips.map(({ name, duration }) => ({ name, duration })),
+    clips: clips.map((clip) => ({ name: clip.name, duration: clip.duration, joints: connection?.(clip) })),
   };
   return { bounds, meshes, stats };
 }
