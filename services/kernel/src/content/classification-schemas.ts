@@ -1,6 +1,11 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
-import { ClassificationFields, ClassificationRevision, DiscussionChoices } from './discussion-classification.ts';
+import {
+  ClassificationFields,
+  ClassificationRevision,
+  DiscussionChoices,
+  OptionDescription,
+} from './discussion-classification.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -49,6 +54,7 @@ const directoryOption = t.Object(
     id,
     parentId: t.Optional(id),
     label: t.Optional(fieldName),
+    description: t.Optional(OptionDescription),
     subjectId: t.Optional(id),
   },
   closed,

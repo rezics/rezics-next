@@ -47,8 +47,15 @@ test('public browsing requires an opening, keeps actual denials and reveals only
             maximum: 2,
             options: [
               { id: key(), label: 'Questions', managerOnly: false },
-              { id: parent, subjectId: w.conceptId, managerOnly: true },
-              { id: key(), label: 'Translation', parentId: parent, managerOnly: true, restrictedWith: [confirmation] },
+              { id: parent, subjectId: w.conceptId, description: 'Compare the two printings.', managerOnly: true },
+              {
+                id: key(),
+                label: 'Translation',
+                parentId: parent,
+                description: 'Name the translator.',
+                managerOnly: true,
+                restrictedWith: [confirmation],
+              },
             ],
           },
           {
@@ -136,6 +143,8 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     expect(JSON.stringify(page)).not.toMatch(
       /managerOnly|restrictedWith|boardId|canManage|canClassify|approvable|policyRevision/,
     );
+    expect(page.fields[0].options[1].description).toBe('Compare the two printings.');
+    expect(page.fields[0].options[2].description).toBe('Name the translator.');
     const chips = await guest(labels);
     expect(chips).toEqual({
       realmId,
@@ -191,6 +200,11 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       },
     ]);
     expect(redacted.subjects).toEqual([]);
+    const writer = await w.checked('GET', realm + '/discussionForm', undefined, 200);
+    expect(JSON.stringify(writer)).not.toMatch(/Compare the two printings|Name the translator/);
+    const repair = await w.checked('GET', privateDirectory + '?fieldsOnly=yes', undefined, 200);
+    expect(repair.fields[0].options[1]).not.toHaveProperty('description');
+    expect(repair.fields[0].options[2].description).toBe('Name the translator.');
     expect(redacted.discussions).toEqual([{ ...listing, choices: [general.id] }]);
     expect((await guest(labels)).labels).toEqual([
       { choiceId: general.id, fieldName: 'Section', source: 'assignment', name: 'Questions' },

@@ -469,6 +469,7 @@ export async function readDiscussionClassifications(
     coverage,
     fields,
     eligible,
+    available,
     subjects,
     discussions,
     thread,
@@ -482,7 +483,7 @@ export async function readDiscussionClassifications(
     supportsAnswerStatus,
     policyRevision: revision,
     coverage,
-    fields: disclosedFields(fields, eligible),
+    fields: disclosedFields(fields, eligible, available, canManage && !form && query.fieldsOnly === 'yes'),
     subjects,
     discussions,
     thread,
@@ -508,9 +509,10 @@ export async function readPublicDiscussionClassifications(
     fields: fields.flatMap((field) => {
       const options = field.options
         .filter((option) => available.has(option.id))
-        .map(({ id, parentId, label, subjectId }) => ({
+        .map(({ id, parentId, label, subjectId, description }) => ({
           id,
           ...(parentId ? { parentId } : {}),
+          ...(description ? { description } : {}),
           ...(subjectId ? { subjectId } : { label: label! }),
         }));
       return options.length

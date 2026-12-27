@@ -128,7 +128,10 @@ export async function classificationLabels(
   for (const id of ids) {
     const summary = viewer.summaries.get(id);
     const visible = publicly.summaries.get(id);
-    const name = (audience === 'public' ? visible : summary)?.label?.value.trim().slice(0, 512);
+    const name = (audience === 'public' ? visible : summary)?.label?.value
+      .trim()
+      .slice(0, 512)
+      .replace(/[\uD800-\uDBFF]$/u, '');
     if (
       summary?.id !== id ||
       visible?.id !== id ||
@@ -151,13 +154,28 @@ export async function classificationLabels(
   };
 }
 
-// Retain a disabled slot for policy repair. Its original Subject ID and label stay undisclosed.
-export function disclosedFields(fields: ClassificationField[], visible: ReadonlySet<string>) {
+// Retain only the repair metadata for a hidden Subject. Local instructions can also name the missing item.
+export function disclosedFields(
+  fields: ClassificationField[],
+  visible: ReadonlySet<string>,
+  available: ReadonlySet<string>,
+  repairing: boolean,
+) {
   return fields.map((field) => ({
     ...field,
-    options: field.options.map(({ subjectId, ...value }) =>
-      subjectId && visible.has(subjectId) ? { ...value, subjectId } : value,
-    ),
+    options: field.options.map((option) => {
+      if (option.subjectId && !visible.has(option.subjectId)) {
+        const { subjectId, description, ...slot } = option;
+        return slot;
+      }
+      // Only the policy editor may keep a surviving child's own instructions while
+      // repairing its parent. Other readers require the whole path to be usable.
+      if (!repairing && option.description && !available.has(option.id)) {
+        const { description, ...rest } = option;
+        return rest;
+      }
+      return option;
+    }),
   }));
 }
 

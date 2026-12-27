@@ -7,6 +7,7 @@ import { routeOf } from '../route/route.ts';
 const closed = { additionalProperties: false } as const;
 const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' });
 const name = t.String({ minLength: 1, maxLength: 80 });
+export const OptionDescription = t.String({ minLength: 1, maxLength: 64 });
 export const ClassificationRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
 export const DiscussionChoices = t.Array(id, { maxItems: 32, uniqueItems: true });
 export const InitialClassification = t.Object(
@@ -21,6 +22,7 @@ const option = t.Object(
   {
     id,
     label: t.Optional(name),
+    description: t.Optional(OptionDescription),
     subjectId: t.Optional(id),
     parentId: t.Optional(id),
     managerOnly: t.Boolean(),
@@ -50,8 +52,13 @@ export type ClassificationSelection = Static<typeof InitialClassification>;
 function invalid(): never {
   throw new ProblemError('invalid_request');
 }
-function validName(input: string) {
-  return input === input.trim() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(input) && input.normalize('NFC') === input;
+function validText(input: string) {
+  return (
+    input.isWellFormed() &&
+    input === input.trim() &&
+    !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(input) &&
+    input.normalize('NFC') === input
+  );
 }
 
 export function validateFields(input: unknown): ClassificationField[] {
@@ -60,20 +67,21 @@ export function validateFields(input: unknown): ClassificationField[] {
   const owners = new Map<string, string>();
   const keys = new Set<string>();
   for (const field of input) {
-    if (!validName(field.name) || names.has(field.name) || keys.has(field.id)) invalid();
+    if (!validText(field.name) || names.has(field.name) || keys.has(field.id)) invalid();
     names.add(field.name);
     keys.add(field.id);
     const subjects = new Set<string>();
     const labels = new Set<string>();
     for (const value of field.options) {
       if (keys.has(value.id)) invalid();
+      if (value.description !== undefined && !validText(value.description)) invalid();
       keys.add(value.id);
       owners.set(value.id, field.id);
       if (value.subjectId !== undefined) {
         if (value.label !== undefined || routeOf(value.subjectId) === null || subjects.has(value.subjectId)) invalid();
         subjects.add(value.subjectId);
       } else {
-        if (field.source === 'approval' || !value.label || !validName(value.label) || labels.has(value.label))
+        if (field.source === 'approval' || !value.label || !validText(value.label) || labels.has(value.label))
           invalid();
         labels.add(value.label);
       }

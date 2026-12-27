@@ -69,6 +69,17 @@ test('a protected intersection cannot be changed through the other field, a desc
   expect(restored[1]!.options[0]!.restrictedWith).toEqual([restored[0]!.options[0]!.id]);
 });
 
+test('guidance belongs to the existing option and uses the same Unicode boundary in every language', () => {
+  const fields = bindFields([], [{ ...field('Topic'), options: [option('Translation')] }]);
+  const original = fields[0]!.options[0]!;
+  const describe = (description: string) =>
+    bindFields(fields, [{ ...fields[0]!, options: [{ ...original, description }] }]);
+  const limit = '📖'.repeat(64);
+  expect(describe(limit)[0]!.options[0]).toEqual({ ...original, description: limit });
+  for (const text of [limit + 'a', 'a\nb', 'a\u2028b', 'cafe\u0301', '  ', '\ud800'])
+    expect(() => describe(text)).toThrow();
+});
+
 test('Realm filing is atomic at publication, remains independent of references and expires exact approvals on edit', async () => {
   const w = await realmBoardWorld();
   try {
