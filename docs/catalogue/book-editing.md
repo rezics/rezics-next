@@ -113,6 +113,19 @@ these three fields directly. Each field sends one `PATCH /v1/subjects/:id/counts
 selected candidate ID (null for an empty field), and the new statement (null to clear). Clearing retains history.
 Other facts follow the ordinary proposal path. A proposal receipt alone does not confirm a change to the public page.
 
+On an existing edition, open **Chapter count** and choose **Check a linked serial**. Follow **More books**
+if a page has no public originals. Open the title to check the exact book or choose **Check chapters** to
+compare its publicly readable chapters with this edition and your draft. Extras may count and withdrawn
+chapters may still belong to the edition. **Use** fills the draft. Review the change before saving.
+**Restore my draft** recovers your typed value. **Check again** also restores it while fetching a fresh
+estimate. Citations you added or edited stay in the form.
+
+Before sending a suggested count, the editor rereads the original association page and the selected
+public opening and estimate, even on the same release. Missing or changed evidence stops the submission.
+The observation belongs to this visit. Saving changes one catalogue field and never subscribes to updates.
+Try [the edition and its serial](../../apps/web/src/stories/catalogue/changes-and-corrections/subject-facts.stories.tsx)
+with 40 chapters on record, a draft of 41 and 39 publicly readable chapters.
+
 For a source-maintained word count, **Keep this count and stop automatic updates** submits the
 same number and citations as an explicit manual choice. Opening the field or retyping the same
 number does nothing on its own. Saving a correction or clearing the field also ends maintenance.

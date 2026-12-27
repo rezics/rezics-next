@@ -16,6 +16,8 @@ import {
 import { runThreadPageQuery, ThreadPageCaller, type ThreadPageRouteIdentity } from '../../threads/thread-page-caller';
 import { ThreadPage, ThreadPostOrigin, ThreadRouteError } from '../../threads/thread-page-view';
 import { useInboxPostReturn } from '../../inbox/inbox-post-return';
+import { UnavailableInboxPost } from '../../threads/thread-page-error';
+import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/threads/$id_/$slug')({
   staticData: { publicCache: true },
@@ -118,6 +120,13 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
       : { meta: [{ name: 'robots', content: 'noindex, follow' }] },
   notFoundComponent: function ThreadNotFound(props) {
     const control = useInboxPostReturn();
+    const { post } = Route.useSearch();
+    if (control && post)
+      return (
+        <CommunityRouteNotFound {...props}>
+          <UnavailableInboxPost back={control} title={m.thread_post_notice_discussion_unavailable()} />
+        </CommunityRouteNotFound>
+      );
     return (
       <>
         {control}
@@ -139,7 +148,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
     return (
       <>
         {control}
-        <ThreadRouteError {...props} />
+        <ThreadRouteError {...props} fromInbox={Boolean(control)} />
       </>
     );
   },

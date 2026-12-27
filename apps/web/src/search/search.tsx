@@ -105,9 +105,9 @@ import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
-import { searchStateWithoutScope } from './search-scope-restart';
+import { collectionBlocksApply, searchStateWithoutScope } from './search-scope-restart';
 import { namedKinds } from './kind-choice';
-import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
+import { DiscoveryKinds, KindSelectionSummary } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
@@ -1252,6 +1252,7 @@ export function SearchPage({
       : filterCopy.apply;
   const applied = projectCondition && !editing ? { ...committedState, cursor: undefined } : editedState;
   const pendingRequest = editor ? { ...applied, query: editor.query } : applied;
+  const collectionBlocked = collectionBlocksApply(pendingRequest);
   const previewKey = editor
     ? JSON.stringify([locale, session, readerOwner, pendingRequest, data?.conditionMetadata?.digest])
     : undefined;
@@ -1426,7 +1427,7 @@ export function SearchPage({
       if (!composition.isComposing()) tagDraft.review();
       return;
     }
-    if (editingResource || composition.isComposing() || (editor && !editor.validate())) {
+    if (collectionBlocked || editingResource || composition.isComposing() || (editor && !editor.validate())) {
       event.preventDefault();
       return;
     }
@@ -1780,7 +1781,15 @@ export function SearchPage({
         ? { initial: data.result.kinds, checkpoint: data.result.as_of }
         : undefined;
   // A Discovery continuation belongs to the whole admitted page, even when its directory fields are unchanged.
-  const kindDirectoryOwner = data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory;
+  const kindDirectoryOwner = kindDirectory
+    ? JSON.stringify([
+        data?.queryState,
+        locale,
+        session,
+        readerOwner,
+        data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory,
+      ])
+    : '';
   const selectedTypeCondition = Boolean(type || selectedFacets.type?.length);
   const selectedStatementCondition =
     Object.keys(selectedFacets).some((property) => property !== 'type') ||
@@ -2024,8 +2033,9 @@ export function SearchPage({
       {(draft.languages ?? []).map((tag) => (
         <input key={tag} type="hidden" name="language" value={tag} />
       ))}
-      {(!kindDirectory || !data?.queryState) && (
-        <RetainedKindSelections
+      {(!kindDirectory || !data?.queryState) && !!draft.kinds?.length && (
+        <KindSelectionSummary
+          chosen={new Set(draft.kinds)}
           rows={[
             ...namedKinds(
               {
@@ -2043,12 +2053,7 @@ export function SearchPage({
           ]}
           locale={locale}
           hydrated={hydrated}
-          onRemove={(kind) =>
-            setDraft((previous) => ({
-              ...previous,
-              kinds: previous.kinds?.filter((value) => value !== kind),
-            }))
-          }
+          onChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
         />
       )}
       {/* A mounted Refinement already submits every selected value outside its visible properties. */}
@@ -2068,11 +2073,19 @@ export function SearchPage({
         >
           {kindDirectory && data?.queryState && (
             <DiscoveryKinds
-              key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectoryOwner])}
+              key={kindDirectoryOwner}
               initial={kindDirectory.initial}
               checkpoint={kindDirectory.checkpoint}
               locale={locale}
               selected={draft.kinds ?? []}
+              selectionNames={{
+                values: draft.kindNames?.owner === kindDirectoryOwner ? draft.kindNames.values : [],
+                save: (values) =>
+                  setDraft((previous) => ({
+                    ...previous,
+                    kindNames: values.length ? { owner: kindDirectoryOwner, values } : undefined,
+                  })),
+              }}
               onSelectionChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
               hydrated={hydrated}
               onRefresh={onRetry ? () => void onRetry() : undefined}
@@ -2209,9 +2222,6 @@ export function SearchPage({
   );
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className="min-w-0 space-y-4 pt-2">
-      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
-        {filterCopy.help}
-      </p>
       <input type="hidden" name="q" value={editor?.query ?? query} />
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
       {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
@@ -2350,7 +2360,7 @@ export function SearchPage({
       >
         <Button
           type="submit"
-          disabled={editingResource && !tagDraft.pending}
+          disabled={(collectionBlocked || editingResource) && !tagDraft.pending}
           formNoValidate={!!tagDraft.pending}
           variant={tagDraft.pending ? 'link' : 'default'}
           className={cn(
@@ -2380,6 +2390,13 @@ export function SearchPage({
             {m.search_filter_revert_action({}, options)}
           </Button>
         )}
+        <p
+          id={`${applyDescriptionId}-${surface}`}
+          role={collectionBlocked ? 'status' : undefined}
+          className={collectionBlocked ? 'basis-full text-sm text-muted-foreground' : 'sr-only'}
+        >
+          {collectionBlocked ? m.search_collection_apply_blocked({}, options) : filterCopy.help}
+        </p>
         <p
           ref={revertStatus}
           role="status"
@@ -2476,7 +2493,7 @@ export function SearchPage({
             if (!open) closeFilters();
           }}
           closeLabel={m.search_close_filters({}, options)}
-          title={filterTitle}
+          title={m.search_filters({}, options)}
         >
           <form
             key={stateKey}

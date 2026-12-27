@@ -21,6 +21,7 @@ const otherRole = '00000000-0000-8000-8000-000000000103';
 const otherActor = '00000000-0000-8000-8000-000000000104';
 export type RelationScenario =
   | 'ready'
+  | 'translators'
   | 'consent'
   | 'empty'
   | 'denied'
@@ -56,6 +57,17 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
   publicRead.subject.type =
     scenario === 'consent' ? 'schema:Person' : scenario === 'unresolved' ? 'schema:Book' : 'schema:Movie';
   if (scenario === 'consent') publicRead.subject.labels = { en: 'Mira Sato', ja: '佐藤ミラ' };
+  if (scenario === 'translators') {
+    Object.assign(publicRead.subject, {
+      id: '00000000-0000-8000-8000-000000000105',
+      type: 'bf:Instance',
+      release: definitions.digest,
+      labels: { en: 'The Lantern Ferry' },
+      descriptions: { en: 'French pocket paperback', 'zh-Hans': '法语袖珍平装版' },
+      aliases: {},
+      relationCounts: { 'schema:translator': 1 },
+    });
+  }
   if (work) Object.assign(publicRead, structuredClone(work));
   publicRead.subject.context = candidateContext;
   let descriptor = exactDescriptor(release, publicRead.subject.type, publicRead.subject.release);
@@ -64,7 +76,10 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
   let actionsAvailable = true;
   let concealedSubjects: string[] = [];
   const id = publicRead.subject.id;
-  const slot: RelationSlot = { property: relationProperty, target: relationActor, key: relationRole };
+  const slot: RelationSlot =
+    scenario === 'translators'
+      ? { property: 'schema:translator', target: relationActor }
+      : { property: relationProperty, target: relationActor, key: relationRole };
   const snak = (
     property: string,
     content: string,
@@ -98,6 +113,13 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       [otherActor, 'Kana Hanazawa', 'schema:Person'],
     ])
       publicRead.related[target!] = { labels: { en: label! }, type: type! };
+  if (scenario === 'translators') {
+    const person = { labels: { en: 'Louise Vidal' }, type: 'schema:Person' };
+    publicRead.related = { [relationActor]: person, [otherActor]: person };
+    original.property.id = slot.property;
+    original.qualifiers = [snak('wdt:P1932', 'L. Vidal', 'string'), snak('schema:inLanguage', 'fr', 'string')];
+    publicRead.subject.statements = { [slot.property]: [original] };
+  }
   const candidate: Candidate = {
     id: '00000000-0000-8000-8000-000000000301',
     source: null,
@@ -110,7 +132,7 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     rank: null,
     statement: { ...structuredClone(original), id: '00000000-0000-8000-8000-000000000301' },
   };
-  const candidates = scenario === 'empty' || scenario === 'consent' ? [] : [candidate];
+  const candidates = scenario === 'empty' || scenario === 'translators' || scenario === 'consent' ? [] : [candidate];
   let adoptionHead = 7;
   let revision = 2;
   let adopted = false;

@@ -26,6 +26,15 @@ no fabricated ordering, music role or live-action binding is introduced.
 
 ### Add an artist or correct a credit
 
+For a disputed translation, open the exact Edition’s **Sources → By fact → Translator**. Choose
+**Why this value? → Compare candidates → Open relation editor**. Check the printing before using
+**Edit this relation**. Correcting the credited name of the same person keeps the original citations.
+
+Searching keeps the current target. Choosing another person or clearing a populated target asks before
+discarding the draft. Compare the short identifiers when names match. Cancel to keep the edits and any
+unattached URL. **Start a new draft** keeps the Edition and property. Enter the new target’s own qualifiers
+and add its supporting citation. A proposal for another person leaves the existing credit in place.
+
 **Add artist** beside an album’s existing credits opens its Global relation editor in another tab with
 `schema:contributor` selected. The original tab keeps any edits already in progress. Start the new credit
 in the relation editor. Search within the field’s released targets before paging suggestions. Distinguish

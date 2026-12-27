@@ -4,13 +4,15 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { quantityText } from '../../subject/quantity-presentation';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
 import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
 import { factChoices, FactDistinction } from './fact-choices';
 import { StatementSummary } from './statement-summary';
-import { maintainedCount } from './book-counts';
+import type { SnakInput } from './statement-editor-contract';
+import { isBookCount, maintainedCount } from './book-counts';
 import {
   changedSetFingerprint,
   factHolder,
@@ -203,6 +205,21 @@ export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; local
   );
 }
 
+/** Count comparisons show totals. Keep the original statement for evidence and technical details. */
+function reviewValue(part: SnakInput, read: FactsCurrent, locale: string) {
+  const { type } = read.public.subject;
+  if (
+    (type === 'schema:Book' || type === 'bf:Instance') &&
+    isBookCount(read, part.property.id) &&
+    part.value.type === 'value'
+  ) {
+    const total = quantityText(part.property.id, part.value.content, read.public.related, locale, true);
+    if (total && /^\d+$/u.test(total))
+      return { primary: <bdi className="block text-base font-medium tabular-nums">{total}</bdi> };
+  }
+  return { labelled: true };
+}
+
 export function FactsChangedReview({
   countSource,
   proposedReading,
@@ -283,7 +300,12 @@ export function FactsChangedReview({
                     {existing.map((value) => (
                       <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere [&+div]:border-t [&+div]:pt-2">
                         <FactDistinction choice={choices.get(value.id)} locale={locale} />
-                        <StatementSummary labelled statement={value} read={read} locale={locale} />
+                        <StatementSummary
+                          {...reviewValue(value, read, locale)}
+                          statement={value}
+                          read={read}
+                          locale={locale}
+                        />
                       </div>
                     ))}
                     {!existing.length && (
@@ -301,7 +323,7 @@ export function FactsChangedReview({
                         <p>{m.book_count_removal({}, o)}</p>
                       ) : (
                         <StatementSummary
-                          labelled
+                          {...reviewValue(item.statement, read, locale)}
                           source={item.source}
                           statement={item.statement}
                           read={read}

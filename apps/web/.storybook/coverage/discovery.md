@@ -137,6 +137,7 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
 | apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
+| apps/web/src/routes/search.tsx | Edit order and population without applying an unsupported Collection filter or losing the current window | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionOrderDraft |
 | apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
 | apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
 

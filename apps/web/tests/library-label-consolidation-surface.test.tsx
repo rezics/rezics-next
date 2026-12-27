@@ -273,6 +273,10 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   for (const state of ['moved', 'target_applied_source_retained', 'processing', 'inaccessible', 'changed']) {
     expect(window.document.querySelector(`[data-consolidation-result="${state}"]`)).not.toBeNull();
   }
+  const partial = window.document.querySelector('[data-consolidation-result="target_applied_source_retained"]')!;
+  expect(partial.textContent).toContain(m.library_consolidation_target_confirmed({ target: target.name }));
+  expect(partial.textContent).toContain(m.library_consolidation_source_not_removed({ source: label.name }));
+  expect(partial.querySelector('form')).toBeNull();
   const undo = window.document.querySelector('input[name="intent"][value="restore"]')!.parentElement!;
   expect(undo.querySelector('input[name="assignmentId"]')!.getAttribute('value')).toBe('assignment-0');
   expect(undo.querySelector('input[name="revision"]')!.getAttribute('value')).toBe('4');
@@ -354,6 +358,12 @@ test('all eight locales retain outcome distinctions and interpolate review opera
     expect(m.library_consolidation_destination({ name: 'Exact target' })).toContain('Exact target');
     expect(m.library_consolidation_reviewed({ count: 4, total: 5 })).toContain('4');
     expect(m.library_consolidation_moved()).not.toBe(m.library_consolidation_source_retained());
+    const added = m.library_consolidation_target_added({ target: target.name });
+    const existing = m.library_consolidation_target_existing({ target: target.name });
+    expect(added).toContain(target.name);
+    expect(existing).toContain(target.name);
+    expect(added).not.toBe(existing);
+    expect(m.library_consolidation_source_not_removed({ source: label.name })).toContain(label.name);
     expect(m.library_consolidation_changed()).not.toBe(m.library_consolidation_capacity());
   }
   setLocale('en', { reload: false });

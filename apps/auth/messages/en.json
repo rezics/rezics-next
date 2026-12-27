@@ -605,6 +605,7 @@
   "auth_opening_unavailable": "The account details are unavailable. Opening is disabled.",
   "auth_opening_unknown": "We couldn’t confirm the switch. Check which account is active before starting again. A new switch requires a fresh sign-in and confirmation.",
   "auth_opening_unknown_scopes": "This page can’t explain what these permission codes allow.",
+  "auth_organization_compare_account": "View the signed-in account in Security (new tab)",
   "auth_organization_conflict": "The organization could not be created. The handle may be taken.",
   "auth_organization_create": "Create organization",
   "auth_organization_created": "The organization @{handle} was created.",

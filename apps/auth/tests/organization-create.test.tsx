@@ -10,6 +10,26 @@ import { readPendingOrganizationHandle, storePendingOrganizationHandle } from '.
 creationFixture();
 const initial = session('organization');
 const body = { account_id: initial.accountId, client_id: initial.clientId, scope: initial.scopes };
+
+test('comparing accounts keeps the original creator and a changed sign-in stops before approval', async () => {
+  const page = await open(<NewOrganizationPage initial={initial} />, {
+    ...body,
+    account_id: '10000000-0000-7000-8001-000000000001',
+  });
+  await flush(() => fill(page.host.querySelector('input')!, 'team-alpha'));
+  expect(page.host.textContent).toContain(initial.accountId);
+  const compare = page.host.querySelector('a[target="_blank"]');
+  expect(compare?.getAttribute('href')).toBe('/security');
+  expect(compare?.getAttribute('rel')?.split(' ')).toContain('noopener');
+  expect(page.sessionReads).toHaveLength(0);
+
+  await flush(() => send(page.host));
+  expect(page.sessionReads).toHaveLength(1);
+  expect(page.calls).toHaveLength(0);
+  expect(page.host.querySelector('input')).toBeNull();
+  expect(page.host.textContent).not.toContain(initial.accountId);
+});
+
 test('initial read retries the saved draft; uncertain creation requires the same handle and command', async () => {
   storePendingOrganizationHandle('Team-Alpha');
   const page = await open(<NewOrganizationPage initial={{ kind: 'failure', message: 'Unavailable' }} />, body);
@@ -24,6 +44,7 @@ test('initial read retries the saved draft; uncertain creation requires the same
   await page.render(<NewOrganizationPage key="restored" initial={initial} />);
   expect(page.host.querySelector<HTMLInputElement>('input')!.value).toBe('team-alpha');
   expect(page.host.querySelector<HTMLInputElement>('input')!.readOnly).toBe(true);
+  expect(page.host.textContent).toContain(initial.accountId);
   expect(page.calls).toHaveLength(2);
   await flush(() => send(page.host));
   expect(page.calls).toHaveLength(2);
@@ -33,6 +54,7 @@ test('initial read retries the saved draft; uncertain creation requires the same
   await flush(() => page.calls[2]!.resolve(approval()));
   await flush(() => page.calls[3]!.resolve(Response.json({ accountId: '20000000-0000-7000-8000-000000000002' })));
   expect(page.host.textContent).toContain('@team-alpha');
+  expect(page.host.textContent).toContain(initial.accountId);
   expect(document.activeElement).toBe(page.host.querySelector('[data-organization-create-return]'));
   expect(page.host.querySelector('a[href^="/organizations/members?"]')?.getAttribute('href')).toBe(
     '/organizations/members?organizationId=20000000-0000-7000-8000-000000000002',

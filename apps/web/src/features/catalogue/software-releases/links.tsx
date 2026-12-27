@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from 'react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { subjectHref } from '../../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
@@ -15,12 +16,18 @@ export function destinationHref(destination: SoftwareDestination, { locale, real
 export function SubjectLink({
   destination,
   peers,
+  onVisit,
   ...reading
-}: Reading & { destination: SoftwareDestination; peers?: readonly string[] | undefined }) {
+}: Reading & {
+  destination: SoftwareDestination;
+  peers?: readonly string[] | undefined;
+  onVisit?: MouseEventHandler<HTMLAnchorElement> | undefined;
+}) {
   return (
     <a
       className={`ui-touch-target inline-flex max-w-full flex-wrap items-center gap-x-2 ${textLink}`}
       href={destinationHref(destination, reading)}
+      onClick={onVisit}
     >
       <bdi lang={destination.lang}>{destination.label}</bdi>
       {peers && (
