@@ -1,7 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { revisedDesk } from './narrata-author-fixture';
-import { signalDesk, trialChapters } from './narrata-trial-fixture';
+import { auditChapters, signalDesk, trialChapters } from './narrata-trial-fixture';
 import { manuscriptPreparations } from './studio-manuscript-preparation';
 import { fromMarkdown, fromPlainText, serializeDocument } from '@rezics/document';
 import { choiceBlock, compileChapter, decision, InvalidStoryBlock, start, storyMismatch } from '@rezics/narrata';
@@ -83,6 +83,7 @@ type Scenario =
   | 'trial'
   | 'trial-opening'
   | 'trial-review'
+  | 'trial-audit'
   | 'trial-problems'
   | 'translation'
   | 'branching'
@@ -112,11 +113,13 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const documents = `${manuscripts}/${catalogueId}/documents`;
   let sequence = 100 + offset;
   const review = scenario === 'trial-review';
+  const audit = scenario === 'trial-audit';
   const problems = scenario === 'trial-problems';
   let interruptedQuay = problems;
   const configuredOpening = scenario === 'trial-opening';
   let openingRead: 'editor' | 'trial' | 'retry' = 'editor';
-  const bilingual = problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
+  const bilingual =
+    audit || problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
   const exportBook = scenario === 'export' || scenario === 'export-changed';
@@ -374,7 +377,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         { key: 'lamp', op: 'eq', value },
       ];
     }
-    for (const { document, occurrence, input: original } of trialChapters(id, problems)) {
+    for (const { document, occurrence, input: original } of audit ? auditChapters(id) : trialChapters(id, problems)) {
       const french = scenario === 'translation' && document === 73;
       const input = french ? signalDesk(id, true) : original;
       if (review && document === 73) releaseRules(input, 1);
@@ -776,7 +779,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
     }
     if (
-      scenario === 'branching' &&
+      (scenario === 'branching' || audit) &&
       method === 'GET' &&
       pathname === `${catalogue}/outline` &&
       searchParams.get('kind') === 'structure' &&
