@@ -46,7 +46,8 @@ function match(post: Post, phrase: string) {
 }
 
 function subjectWindow<T>({ entries, prefix }: { entries: { thread: T }[]; prefix: string }, sort: string) {
-  return { threads: entries.map(({ thread }) => thread), prefix: 'search:' + sort + ':' + prefix };
+  // The search transport only accepts URL-safe cursor characters, unlike the feed.
+  return { threads: entries.map(({ thread }) => thread), prefix: 'search_' + sort + '_' + prefix.replaceAll(':', '_') };
 }
 
 export function exampleDiscussionHit(
