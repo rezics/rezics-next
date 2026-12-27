@@ -44,6 +44,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Album: Story = { name: 'Subject', args: { member: true } };
+export const SceneMusic: Story = {
+  name: 'From a scene to an edition',
+  args: { entry: 'crossing', member: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Compare both cuts at 04:12. Follow the festival recording to the download and check its catalogue number. Return to the cue, then find the same take in the closing credits on the next page.',
+      },
+    },
+  },
+};
 export const PagedTracks: Story = {
   name: 'Tracks on two pages',
   args: { entry: 'recital' },

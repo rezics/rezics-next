@@ -17,6 +17,7 @@ import { MusicFact, MusicList } from './music-overview';
 import { albumEditionProperty, type AlbumEditionAddress, type AlbumEditionRead } from './music-reader';
 import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model';
 import { addressedMusicSubject } from './music-navigation';
+import { musicReleaseReturnHref } from './music-release-reader/navigation';
 import { EditionValue } from './music-release-reader/edition-value';
 
 type Edition = Extract<AlbumEditionRead, { ok: true }>['rows'][number];
@@ -38,7 +39,11 @@ function EditionCheck({
   row,
   overview,
   address,
+  returnTo,
+  title,
 }: {
+  title: string;
+  returnTo: string;
   row: Edition;
   overview: OverviewValue;
   address: AlbumEditionAddress;
@@ -67,6 +72,7 @@ function EditionCheck({
       (d) =>
         d.property === property && d.direction === 'forward' && d.state === 'admitted' && d.release === releaseDigest,
     );
+  const membership = address.property ?? albumEditionProperty;
   const current =
     !read.isError &&
     !!page &&
@@ -80,11 +86,12 @@ function EditionCheck({
     body.subject.context === address.context &&
     page.context?.id === address.context &&
     isMusicRelease(definitions, body.subject.type) &&
-    forward(albumEditionProperty) &&
-    selectedStatements(body.subject.statements[albumEditionProperty]).some(
+    row.property === membership &&
+    forward(membership) &&
+    selectedStatements(body.subject.statements[membership]).some(
       (s) =>
         s.id === row.statement &&
-        s.property.id === albumEditionProperty &&
+        s.property.id === membership &&
         s.value.type === 'value' &&
         s.value.content === address.id &&
         spoilerLevel(s) <= reader.spoilerLevel,
@@ -136,15 +143,39 @@ function EditionCheck({
       </div>,
     ];
   });
-  return facts.length ? (
-    <dl
-      aria-live="polite"
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-4 gap-y-2 pb-2"
-    >
-      {facts}
-    </dl>
-  ) : (
-    <p role="status">{m.music_edition_missing({}, o)}</p>
+  const track =
+    membership === 'schema:track' &&
+    musicReleaseReturnHref({
+      address: { id: row.subject, context: address.context, stream: 'forward:schema:track' },
+      locale,
+      ...(overview.realm ? { realm: overview.realm } : {}),
+      label: editionName(row, locale) ?? '',
+      revision: body.subject.revision,
+      digest: releaseDigest,
+      focus: { holder: row.subject, statementId: row.statement },
+    });
+  return (
+    <>
+      {facts.length ? (
+        <dl
+          aria-live="polite"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-4 gap-y-2 pb-2"
+        >
+          {facts}
+        </dl>
+      ) : (
+        <p role="status">{m.music_edition_missing({}, o)}</p>
+      )}
+      {track && (
+        <a
+          className="ui-touch-target inline-flex items-center text-sm font-medium text-destination hover:underline"
+          href={withSubjectVisitReturn(track, returnTo, locale)}
+          aria-description={title}
+        >
+          {m.music_edition_find_track({}, o)}
+        </a>
+      )}
+    </>
   );
 }
 
@@ -205,24 +236,31 @@ export function MusicEditionRows({
             position && position.type === 'value' && typeof position.content === 'string'
               ? m.music_listing_track({ position: position.content }, o)
               : '';
-          const choice = track
-            ? track
-            : names.indexOf(label) !== names.lastIndexOf(label)
-              ? m.music_edition_option({ number: i + 1 }, o)
+          const isEdition = musicReleaseEntry(row.summary.type, row.summary.types);
+          const holder =
+            row.property === 'schema:track'
+              ? isEdition
+                ? m.music_release_edition({}, o)
+                : row.summary.type === 'schema:MusicAlbum'
+                  ? m.music_release_album({}, o)
+                  : ''
               : '';
+          const option =
+            names.indexOf(label) !== names.lastIndexOf(label) ? m.music_edition_option({ number: i + 1 }, o) : '';
+          const choice = [holder, track, option].filter(Boolean).join(' · ');
           const title = choice ? choice + ' · ' + label : label;
           const canRead =
-            !address?.type &&
+            (!address?.type || (address.property === 'schema:track' && !!row.assertion)) &&
             overview?.releaseDigest &&
             address &&
             overview.subject === address.id &&
-            musicReleaseEntry(row.summary.type, row.summary.types);
+            isEdition;
           const active = opened.includes(key);
           const titleHref = subjectHref({ id: row.subject, label }, locale).href;
           return (
             <li key={key} className="min-w-0 py-1 wrap-anywhere">
               <MusicFact statement={row.assertion ?? undefined} locale={locale}>
-                <ListRow as="div" className="flex min-h-12 min-w-0 items-center justify-between gap-2">
+                <ListRow as="div" className="flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-x-2">
                   <ListRowLink
                     href={withSubjectVisitReturn(
                       address
@@ -235,8 +273,8 @@ export function MusicEditionRows({
                   >
                     {title}
                   </ListRowLink>
-                  <div aria-hidden="true" className="min-w-0 py-2 font-medium text-destination">
-                    {choice && <span className="me-2 text-sm text-muted-foreground">{choice}</span>}
+                  <div aria-hidden="true" className="min-w-0 flex-[1_1_12rem] py-2 font-medium text-destination">
+                    {choice && <span className="block text-sm font-normal text-muted-foreground">{choice}</span>}
                     <bdi lang={row.summary.label?.language}>{label}</bdi>
                   </div>
                   {canRead && (
@@ -260,7 +298,9 @@ export function MusicEditionRows({
                     </ListRowControl>
                   )}
                 </ListRow>
-                {active && canRead && <EditionCheck row={row} overview={overview} address={address} />}
+                {active && canRead && (
+                  <EditionCheck title={title} row={row} overview={overview} address={address} returnTo={returnTo} />
+                )}
               </MusicFact>
             </li>
           );
