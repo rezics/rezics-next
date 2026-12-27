@@ -26,10 +26,8 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   details or receipt. Only the admitted detail can confirm current access. Returning to the same orders
   window focuses the matching receipt link or the list heading if the order has moved.
   Purchased access identifies each grant by the disclosed Subject, grant time and current state. Both lists
-  use the captured delivery scope from the sale. Only rows with the same visible facts need a compact order
-  reference. Include it in the link name and keep copying independent of navigation. Receipt and access
-  details expose the exact order and captured target together. Each row opens its own exact
-  record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
+  use the [captured delivery scope and target](#which-edition-did-i-buy) from the sale. Each row opens its
+  own exact record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
   Keep the image licence separate from edition terms. Leave cover credits out of history rows.
   Use the shared visited-page controls above the history and repeat them below five or more records.
   Only a walk from the first page establishes rank. A cold continuation offers First and relative
@@ -50,6 +48,53 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
 Check a repeated title with different outcomes, a changed offer, a refund and a later access page through
 its receipt and back at desktop and phone widths. Use the routed Commerce stories and repeat with keyboard
 input, long text and a denied read. The checks must preserve the bounds and visit rules below.
+
+## Which edition did I buy?
+
+Two copies of the July issue can have the same cover, title and unit price. A date may distinguish
+the receipts without telling the buyer which one supplied a particular edition. An order number alone
+cannot answer that question either.
+
+**Reference observations.** [Steam Support](https://help.steampowered.com/en/faqs/view/784C-923B-A4A1-C825)
+asks the buyer to select a specific purchase before identifying the problem.
+[Apple purchase history](https://support.apple.com/en-us/118212) offers amount lookup and date filtering.
+[WooCommerce My account](https://woocommerce.com/document/the-my-account-page/#orders) presents a history of
+orders and a separate list of downloads. In WooCommerce 10.0.0 the
+[order row](https://github.com/woocommerce/woocommerce/blob/10.0.0/plugins/woocommerce/templates/myaccount/orders.php)
+links to that order. Its
+[line item](https://github.com/woocommerce/woocommerce/blob/10.0.0/plugins/woocommerce/templates/order/order-details-item.php#L30-L50)
+retains the item name and metadata even when there is no visible product link. The
+[downloads table](https://github.com/woocommerce/woocommerce/blob/10.0.0/plugins/woocommerce/templates/order/order-downloads.php#L53-L60)
+identifies individual files and displays remaining use and expiry separately. These public instructions
+and templates do not establish how those products reconcile identical editions or restore list focus.
+
+**REZICS decision.** Identify the item before leaving history. Keep settlement, access state and the
+historical target separate. Do not import payment actions, file delivery or amount search. A page of
+recorded unit prices cannot answer an account-wide search for a charge. Commerce remains
+[closed](../../../../docs/scope.md). Use only synthetic reads for interface review.
+
+- Compare the displayed titles in the current page, including localized or missing Subject labels.
+  Use the validated sale capture. Never fill a missing mapping from the current offer or recover
+  a hidden Subject name. A Post and a fixed edition already differ by scope.
+- For matching titles and scope, show the compact Edition or Post ID when targets differ. Include
+  the route for a reused ID across routes. For different fixed versions of the same routed edition,
+  compare revision IDs. Keep the visible distinction in the link name. Only rows still alike in all
+  displayed facts need a labelled order reference. Copy controls stay independent of navigation.
+- On the receipt or access record, confirm the target beside the scope. Technical details pair the exact
+  order and routed target with the fixed revision and document digest when supplied. A Post has no
+  purchased revision. Only Content can decide what is readable today.
+
+[Orders](orders-current.tsx) and [Purchased access](entitlements-current.tsx) admit separate owner reads.
+Both [order](../../../../services/kernel/src/commerce/order-account-page.sql) and
+[grant](../../../../services/kernel/src/commerce/store-entitlement-list.sql) pages already return the
+captures. [Row comparison](buyer-history-identity.tsx) examines at most 20 records per page, at most
+400 row pairs per pass. It adds no requests, sorting, storage or navigation parameters. Keep the
+[paired cursors](purchase-return.ts) and [return focus](buyer-history-visit.ts) bound to the record ID,
+even when the compact target changes with the set of neighbours.
+
+In each **Similar Purchases** story compare the two editions and the Post. In **Older Issues**, go
+to page two, inspect the second July field guide, cross to its paired record and back, then return
+to the same focused row. **Fixed Revisions** isolates IDs with equal beginnings and endings.
 
 ## Window ownership
 

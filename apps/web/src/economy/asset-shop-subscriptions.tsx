@@ -7,7 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { walletStatementEntryHref } from './address';
 import { assetAmount } from './amount';
 import { shopWebFileLimit, type MembershipPage, type ShopFile } from './asset-shop';
-import { Terms, type SubmitShop } from './asset-shop-offers';
+import { BuyerTerms, Terms, type SubmitShop } from './asset-shop-offers';
 import { EconomyLink, EconomyTime } from './frame';
 
 type Props = {
@@ -130,13 +130,11 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
       )}
       {contents.map((offer) => (
         <div key={offer.id} className="space-y-2">
-          <details>
-            <summary className="ui-touch-target cursor-pointer font-medium">
-              {offer.title} · {m.economy_shop_terms()}
-            </summary>
-            <Terms locale={locale} offer={offer} />
-          </details>
-          {paid?.claimed.includes(offer.id) && <p>{m.economy_membership_claimed()}</p>}
+          <BuyerTerms
+            offer={offer}
+            locale={locale}
+            membership={!paid ? 'plan' : paid.claimed.includes(offer.id) ? 'claimed' : 'period'}
+          />
           {paid && delivery && paid.downloadable.includes(offer.id) && (
             <div className="flex flex-wrap gap-2">
               {offer.files.map((file) =>

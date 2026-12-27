@@ -46,7 +46,8 @@ const assets = [
 ];
 const held = assets.map((definitionId, i) => ({
   definitionId,
-  itemId: 'item-' + (1002 + i),
+  // The two Fog copies beyond the first page differ in status and only in the middle of the ID.
+  itemId: i > 10 && definitionId === 'Fog' ? `item-1013-fog-copy-${i}-winter-collection` : 'item-' + (1002 + i),
   marketable: i === 0 || i % 2 === 1,
   reserved: i % 2 === 1,
   generation: '1',

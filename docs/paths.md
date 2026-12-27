@@ -40,6 +40,42 @@ same transaction. To keep an old link to a resource, claim a second name and pro
 old name survives as an alias. Retire remaining aliases or promote one before retiring a primary name.
 Retired Path names can be reclaimed only for their original target with a higher revision.
 
+## Compare names for one destination
+
+A reader following `npm/aurora/ui-legacy` needs to know which catalog supplied the plugin and whether
+this spelling is primary. Keep the requested address and copy action together. Show the binding's
+actual status even when the primary name falls outside the page. A Root alias names the namespace
+itself. Links to its children use the namespace ID and local key, since appending a suffix to the
+alias would fail.
+
+On a plugin or Launcher package, **Names and aliases** opens the signed-in Paths workspace with the
+binding's namespace, family and target ID. Two catalogs can have the same title and plugin code.
+Starting at the inventory would force a second choice and can miss a catalog shared with the reader.
+Use the existing target lookup in that namespace. Show the destination once above the matching names
+and apply a prefix within that set. Each continuation reads one more bounded page. A short page
+cannot establish that another alias is absent.
+
+On Back, use the freshly admitted page. Restore focus only for the same visit, viewer and binding.
+Matching a target alone could focus the primary instead of the alias. Remember one link and its
+position per workspace and per directory in the current router. This lets a reader step back from
+a child to the directory, then to its Root alias. Search only the returned rows. A missing binding
+does not trigger reads of earlier windows.
+
+### Evidence behind this choice
+
+- [GitLab namespaces](https://docs.gitlab.com/user/namespace/) permit the same project name in
+  different groups. [Repository path changes](https://docs.gitlab.com/user/project/repository/#repository-path-changes)
+  can redirect descendants until someone reclaims the old path. Keep the scope visible here, but
+  never infer a subtree redirect from an exact alias.
+- WordPress [checks hierarchical slugs](https://developer.wordpress.org/reference/functions/wp_unique_post_slug/)
+  within a parent and can append a number on collision. Its [old slug redirect](https://developer.wordpress.org/reference/functions/wp_old_slug_redirect/)
+  starts from a missing request, excludes hierarchical types and obtains a permalink by post ID.
+  REZICS can use the resolved identity immediately. Guessing a suffix, following a retired spelling
+  or replacing a live alias with a redirect would change the requested name.
+
+These comparisons use the published documentation and WordPress function source. The focus and
+return behavior is a REZICS design choice.
+
 ## Manage a catalog
 
 Open **Settings → Paths** or `/my/paths`. Choose a personal account or open Paths from the organization

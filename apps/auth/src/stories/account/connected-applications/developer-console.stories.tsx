@@ -12,7 +12,7 @@ export default {
 export const MultiplePlatforms = { args: { scenario: 'ready' } };
 export const TwoListedClients = { args: { scenario: 'listedPair' } };
 export const FirstApp = { args: { scenario: 'empty' } };
-export const SignedOut = { args: { scenario: 'signedOut' } };
+export const SignedOut = { name: 'Find the save link generator while signed out', args: { scenario: 'signedOut' } };
 export const ChangeWithLostReply = { args: { scenario: 'lost' } };
 export const ReviewFeedback = { args: { scenario: 'feedback' } };
 

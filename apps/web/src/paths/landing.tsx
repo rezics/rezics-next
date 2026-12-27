@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { ReleaseChoices } from '../open-source-market/release-choices';
 import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { projectReleaseHref } from '../open-source-market/project-release-data';
@@ -6,7 +7,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { ResourceIdentifier } from '../resource-identifier';
 import { subjectHref } from '../subject/subject-href';
-import { pathHref, pathManagerHref } from './address';
+import { useNameReturn } from './name-return';
+import { pathHref } from './address';
 import type { resolvePath } from './server';
 import { familyName, headingClass, linkClass, PageLinks, PathLink, TargetIdentity } from './shared';
 
@@ -21,6 +23,7 @@ export function PathLanding({
   after: string | undefined;
 }) {
   const locale = getLocale();
+  const nameReturn = useNameReturn('directory', data);
   const { binding } = data;
   const { target } = binding;
   const href = pathHref(locale, address.path, address.namespaceId);
@@ -34,23 +37,26 @@ export function PathLanding({
       ? subjectHref({ id: data.project.subjectId, label: data.project.title }, locale)
       : null;
   return (
-    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 wrap-anywhere">
+    <article {...nameReturn} className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 wrap-anywhere">
       <header className="space-y-2">
         {data.kind !== 'plugin' && <p className="text-sm text-muted-foreground">{familyName(target.family)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <PageHeading>{title}</PageHeading>
-          <a
-            href={pathManagerHref(
-              locale,
-              data.kind === 'namespace' ? { namespaceId: target.id } : { family: target.family, targetId: target.id },
-            )}
+          <Link
+            to="/my/paths"
+            preload={false}
+            search={
+              data.kind === 'namespace'
+                ? { namespaceId: target.id }
+                : { namespaceId: binding.namespaceId, family: target.family, targetId: target.id }
+            }
             className={linkClass}
           >
-            {m.paths_heading()}
-          </a>
+            {data.kind === 'namespace' ? m.paths_heading() : m.people_names_heading()}
+          </Link>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <PathLink label={address.path} href={href} />
+          <PathLink key={href} binding={binding} label={address.path} href={href} />
           <ResourceIdentifier
             label={familyName(target.family)}
             full={data.kind === 'plugin' || data.kind === 'package'}
@@ -59,22 +65,21 @@ export function PathLanding({
         </div>
         {data.kind === 'plugin' && (
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            {m.paths_namespace()}{' '}
-            {data.namespace ? (
-              <bdi>{data.namespace}</bdi>
-            ) : (
-              <ResourceIdentifier value={binding.namespaceId} label={m.paths_namespace()} />
-            )}
+            {m.paths_namespace()} {data.namespace && <bdi>{data.namespace}</bdi>}
+            <ResourceIdentifier value={binding.namespaceId} label={m.paths_namespace()} />
           </p>
         )}
       </header>
       {data.kind === 'namespace' && (
         <section>
           <h2 className={headingClass}>{m.paths_names()}</h2>
-          <ul className="divide-y">
+          <ul key={href} className="divide-y">
             {data.bindings.items.map((item) => (
               <li key={item.path} className="min-w-0 py-2">
                 <PathLink
+                  row
+                  binding={item}
+                  compact
                   label={item.path}
                   href={root ? pathHref(locale, root + '/' + item.path) : pathHref(locale, item.path, item.namespaceId)}
                 />

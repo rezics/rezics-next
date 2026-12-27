@@ -10,7 +10,6 @@ import {
 import { ContentActionMenu } from '@rezics/ui/content-actions';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Link, useRouter } from '@tanstack/react-router';
@@ -21,6 +20,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
+import { useNameReturn } from './name-return';
 import { pathHref, pathManagerHref, selectedTarget, type PathSearch } from './address';
 import { PathEditor, accessName, type Editing, type OpenEditor } from './editor';
 import { AddressLookup, policyName } from './target-fields';
@@ -57,7 +57,7 @@ function BindingRow({
   root,
   open,
 }: {
-  bindings: readonly PathBinding[];
+  bindings: readonly PathBinding[] | undefined;
   binding: PathBinding;
   namespace: PathNamespace | null;
   root: string | undefined;
@@ -71,21 +71,8 @@ function BindingRow({
   return (
     <li className="flex min-w-0 items-start gap-2 py-2">
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <PathLink key={link.href} {...link} />
-          {binding.primary ? (
-            <span
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
-              title={m.zone_name_primary()}
-            >
-              <Star aria-hidden className="size-3.5" />
-              <span className={namespace ? 'sr-only sm:not-sr-only' : undefined}>{m.zone_name_primary()}</span>
-            </span>
-          ) : (
-            <Badge variant="outline">{m.work_names_alias()}</Badge>
-          )}
-        </div>
-        {namespace && <TargetIdentity target={binding.target} bindings={bindings} />}
+        <PathLink key={link.href} row binding={binding} compact={!!bindings} {...link} />
+        {bindings && <TargetIdentity target={binding.target} bindings={bindings} />}
       </div>
       {open && (
         <ContentActionMenu
@@ -142,7 +129,7 @@ function Names({
         {page.items.map((binding) => (
           <BindingRow
             key={binding.path}
-            bindings={page.items}
+            bindings={namespace && !search.targetId ? page.items : undefined}
             binding={binding}
             namespace={namespace}
             root={root}
@@ -394,6 +381,24 @@ function NamespaceList({
   );
 }
 
+function SelectedTarget({ target, search }: { target: PathTarget; search: PathSearch }) {
+  return (
+    <div className={rowClass}>
+      <TargetIdentity target={target} />
+      <Link
+        className={linkClass}
+        to="/my/paths"
+        search={{
+          ...(search.ownerId ? { ownerId: search.ownerId } : {}),
+          ...(search.namespaceId ? { namespaceId: search.namespaceId } : {}),
+        }}
+      >
+        {search.namespaceId ? m.refinement_clear() : m.library_subject_clear()}
+      </Link>
+    </div>
+  );
+}
+
 function NamespaceDetail({
   data,
   search,
@@ -459,7 +464,7 @@ function NamespaceDetail({
       <section className="space-y-2 border-t pt-4">
         <div className={rowClass}>
           <h2 id="path-names" tabIndex={-1} className={headingClass}>
-            {m.paths_names()}
+            {target ? m.people_names_heading() : m.paths_names()}
           </h2>
           {canEdit && (
             <Button
@@ -472,6 +477,7 @@ function NamespaceDetail({
             </Button>
           )}
         </div>
+        {target && <SelectedTarget target={target} search={search} />}
         <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={filter}>
           <Input
             type="search"
@@ -514,6 +520,7 @@ export function PathsWorkspace({
   navigate: (search: PathSearch) => Promise<void>;
 }) {
   const router = useRouter();
+  const nameReturn = useNameReturn('workspace', data);
   const [editing, setEditing] = useState<Editing>();
   const [failedRefresh, setFailedRefresh] = useState(false);
   const pending = useRef<AbortController>(null);
@@ -548,7 +555,7 @@ export function PathsWorkspace({
     return 200;
   }
   return (
-    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-5 pb-12 wrap-anywhere">
+    <article {...nameReturn} className="mx-auto w-full min-w-0 max-w-3xl space-y-5 pb-12 wrap-anywhere">
       {failedRefresh && (
         <p role="alert">
           {m.paths_unavailable()}{' '}
@@ -567,21 +574,7 @@ export function PathsWorkspace({
           </Button>
         </p>
       )}
-      {target && (
-        <div className={rowClass + ' border-b pb-1'}>
-          <TargetIdentity target={target} />
-          <Link
-            className={linkClass}
-            to="/my/paths"
-            search={{
-              ...(search.ownerId ? { ownerId: search.ownerId } : {}),
-              ...(search.namespaceId ? { namespaceId: search.namespaceId } : {}),
-            }}
-          >
-            {m.library_subject_clear()}
-          </Link>
-        </div>
-      )}
+      {target && data.kind !== 'namespace' && <SelectedTarget target={target} search={search} />}
       {data.kind === 'organizations' ? (
         <Organizations data={data} search={search} />
       ) : data.kind === 'inventory' ? (

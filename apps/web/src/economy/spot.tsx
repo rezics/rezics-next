@@ -6,7 +6,9 @@ import { m } from '../paraglide/messages.js';
 import { economyHref, marketPages, spotOrdersHref, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import type { CommandOutcome } from './commands';
-import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, economyTimeText, PageMoves } from './frame';
+import { EconomyFacts, EconomyLink, EconomySection, economyTimeText, PageMoves } from './frame';
+import { MarketRecordTime } from './market-record-time';
+import { SpotHistory } from './spot-history';
 import type { EconomyAdmission, SpotViewData } from './native';
 import { CommandStatus, SpotOrderForm, type SubmitEconomyCommand } from './spot-order-form';
 
@@ -128,7 +130,13 @@ function MarketMoves({
     fills: { id: 'market-order', title: m.economy_your_fills() },
     trades: { id: 'market-trades', title: m.economy_settled_trades() },
   };
-  return <PageMoves locale={locale} section={sections[name]} {...marketPages(search, name, next)} />;
+  const pages = marketPages(search, name, next);
+  if (!pages.first && !pages.next) return null;
+  return (
+    <div className="max-md:[&_nav_a]:min-h-11 pointer-coarse:[&_nav_a]:min-h-11">
+      <PageMoves locale={locale} section={sections[name]} {...pages} />
+    </div>
+  );
 }
 
 function CancelOrder({
@@ -189,7 +197,7 @@ function OrderFill({
         </span>
         {fill.status === 'settled' && (
           <span className="text-muted-foreground">
-            <EconomyTime time={fill.settledAt} locale={locale} />
+            <MarketRecordTime time={fill.settledAt} locale={locale} />
           </span>
         )}
       </div>
@@ -253,6 +261,7 @@ export function SpotView({
     ({ fill, leg }) => fill.statementOperations[leg],
     ({ fill, leg }) => [
       leg,
+      // Keep the existing statement references for fills within the same displayed minute.
       economyTimeText(fill.settledAt, locale),
       units(fill.price),
       units(fill.lots),
@@ -456,23 +465,7 @@ export function SpotView({
           <div className={detail ? 'min-w-0' : 'grid items-start gap-8 @4xl:grid-cols-2'}>
             {!detail && orders}
             <EconomySection id="market-trades" title={m.economy_settled_trades()}>
-              {selected.trades.trades.length ? (
-                <ul className="divide-y">
-                  {selected.trades.trades.map((trade, index) => (
-                    <li className="py-3" key={index}>
-                      <EconomyFacts
-                        entries={[
-                          [m.economy_settlement_time(), <EconomyTime time={trade.settledAt} locale={locale} />],
-                          [m.economy_execution_price(), units(trade.price)],
-                          [m.economy_lots(), units(trade.lots)],
-                        ]}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground">{m.economy_no_trades()}</p>
-              )}
+              <SpotHistory trades={selected.trades.trades} locale={locale} />
               <MarketMoves
                 name="trades"
                 locale={locale}
