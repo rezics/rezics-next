@@ -738,8 +738,8 @@ export function createDefaultDiscoverySearch(
           capture,
           query: async (queried, refill) => (await open(queried)).query(queried, refill),
           titleWorkCandidates: async (ids) => (await open()).titleWorkCandidates?.(ids) ?? [],
-          async queryDiscovery(queried, refill) {
-            const result = await (await open(queried)).queryDiscovery(queried, refill);
+          async queryDiscovery(queried, refill, shelf) {
+            const result = await (await open(queried)).queryDiscovery(queried, refill, shelf);
             observe('query', 'reason' in result ? result.reason : result.status);
             return result;
           },

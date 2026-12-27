@@ -182,10 +182,7 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
       expect(current.querySelector('h4[data-content-item-slot="title"]')?.textContent).toBe(m.candidate_current());
       const evidence = [...current.querySelectorAll(':scope > ol > li')];
       expect(evidence).toHaveLength(2);
-      expect(evidence.map((node) => node.querySelector('p')?.textContent)).toEqual([
-        m.facts_selected_value({ number: 1 }),
-        m.facts_selected_value({ number: 2 }),
-      ]);
+      expect(evidence[0]!.textContent).toContain(identifiersCitation);
       expect(evidence[1]!.textContent).toContain(longValue);
       expect(evidence[1]!.querySelector('dl [lang="fr"]')?.textContent).toBe('Édition originale intégrale');
       expect(
@@ -194,11 +191,12 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
       expect(evidence[1]!.querySelector('ul [lang="ja"]')?.textContent).toBe('原本の書誌');
       expect(current.querySelector('a a, a button, [data-slot="list-row-link"]')).toBeNull();
     }
-    await chooseSelect(selects[1]!, m.facts_selected_value({ number: 2 }));
+    await chooseSelect(selects[1]!, second.id);
+    expect(selects[1]!.textContent).toContain('record=A%2Fb&lang=ja#complete');
     expect(selectValue(selects[0]!)).toBe('');
     expect(button(fields[0]!, m.facts_edit_field()).disabled).toBe(true);
     expect(stages).toEqual([[], []]);
-    await chooseSelect(selects[0]!, m.facts_selected_value({ number: 1 }));
+    await chooseSelect(selects[0]!, identifiersCitation);
     const opener = button(fields[0]!, m.facts_edit_field());
     opener.focus();
     await act(async () => user.keyboard('{Enter}'));
@@ -223,7 +221,7 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
     expect(edits[0]).toEqual([]);
     expect(edits[1]!.at(-1)?.included).toBe(false);
     const valueInputs = fields.map((field) =>
-      field.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!,
+      field.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_url()}"]`)!,
     );
     expect(valueInputs[0]!.value).toBe(identifiersCitation);
     expect(valueInputs[1]!.value).toBe(longValue);
@@ -329,10 +327,10 @@ test('Actual repeated SubjectFacts workspaces stage and include only their own f
     const fields = workspaces.map((workspace) =>
       workspace.querySelector<HTMLElement>(`section[aria-label="${label}"]`)!,
     );
-    await chooseSelect(selectTrigger(fields[1]!), m.facts_selected_value({ number: 2 }));
+    await chooseSelect(selectTrigger(fields[1]!), 'French (fr)');
     await act(async () => button(fields[1]!, m.facts_edit_field()).click());
     expect(fields[0]!.querySelector('[data-slot="checkbox"]')).toBeNull();
-    await chooseSelect(selectTrigger(fields[0]!), m.facts_selected_value({ number: 1 }));
+    await chooseSelect(selectTrigger(fields[0]!), 'English (en)');
     await act(async () => button(fields[0]!, m.facts_edit_field()).click());
     const first = include(fields[0]!);
     const second = include(fields[1]!);
@@ -549,9 +547,8 @@ test('Selected evidence keeps special assertions, ordered qualifiers and every r
     const calls = structuredClone(fixture.calls);
     await render(<SelectedFacts property={property} read={read} locale="en" />);
     const items = [...host.querySelectorAll('section > ol > li')];
-    expect(items.map((item) => item.querySelector('p')?.textContent)).toEqual(
-      [1, 2, 3].map((number) => m.facts_selected_value({ number })),
-    );
+    expect(items).toHaveLength(3);
+    expect(items[0]!.textContent).toContain(identifiersCitation);
     expect(items[1]!.textContent).toContain(m.subject_value_unknown());
     expect(items[2]!.textContent).toContain(m.subject_value_none());
     const qualifierRows = [...items[2]!.querySelectorAll('[data-slot="fact-rows"] > [data-slot="fact-row"]')];
@@ -576,7 +573,8 @@ test('Selected evidence keeps special assertions, ordered qualifiers and every r
       '原本の書誌',
       '原本の書誌',
     ]);
-    expect(host.querySelector('input, button, [data-slot="list-row-link"]')).toBeNull();
+    expect(host.querySelector('input, [data-slot="list-row-link"]')).toBeNull();
+    expect(within(host).queryByRole('button', { name: m.facts_edit_field() })).toBeNull();
     expect(read.public).toEqual(before);
     expect(fixture.calls).toEqual(calls);
   });
@@ -614,7 +612,7 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
       await act(async () => button(date, m.facts_edit_field()).click());
       await enter(date.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!, '1946');
       const source = within(language).getByRole('combobox', { name: m.facts_choose_value() });
-      await chooseSelect(source, m.facts_selected_value({ number: 1 }));
+      await chooseSelect(source, 'English (en)');
       expect(selectValue(source)).toBe(read.public.subject.statements['schema:inLanguage']![0]!.id);
       await act(async () => button(language, m.facts_edit_field()).click());
       await enter(language.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!, 'de');
@@ -641,7 +639,7 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
       }
       const board = within(host).getByRole('region', { name: m.facts_result_board() });
       const label = language.getAttribute('aria-label')!;
-      const target = `${label} · ${m.facts_selected_value({ number: 1 })}`;
+      const target = `${label} · English (en)`;
       if (scenario === 'partial') {
         await act(async () => button(board, m.facts_open_result({ field: date.getAttribute('aria-label')! })).click());
         expect(host.ownerDocument.activeElement).toBe(date.querySelector('[data-fact-holder]'));
@@ -695,7 +693,8 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
 test('A withdrawn fact source needs an explicit replacement, including after an empty refresh', async () => {
   await mounted(async ({ host, render }) => {
     const { FactField } = await import('../src/features/catalogue/subject-facts-view');
-    const { identifiersProfileFixture } = await import('../src/kernel/fake/catalogue-identifiers-profile');
+    const { identifiersProfileFixture, identifiersCitation } =
+      await import('../src/kernel/fake/catalogue-identifiers-profile');
     const { m } = await import('../src/paraglide/messages.js');
     const read = await identifiersProfileFixture().transport.read();
     if (!read.ok) throw new Error('Expected current facts');
@@ -722,6 +721,16 @@ test('A withdrawn fact source needs an explicit replacement, including after an 
     const edit = () => button(host, m.facts_edit_field());
     expect(host.querySelector('[role="combobox"]')).toBeNull();
     expect(edit().disabled).toBe(false);
+    const original = read.public.subject.statements[property]![0]!;
+    read.public.subject.statements[property] = [original, replacement];
+    await render(field(), true);
+    expect([selectValue(selectTrigger(host)), edit().disabled]).toEqual(['', true]);
+    expect(host.querySelector('[role="status"]')).toBeNull();
+    await chooseSelect(selectTrigger(host), original.id);
+    read.public.subject.statements[property] = [replacement, original];
+    await render(field(), true);
+    expect(selectValue(selectTrigger(host))).toBe(original.id);
+    expect(selectTrigger(host).textContent).toBe(identifiersCitation);
     read.public.subject.statements[property] = [];
     await render(field(), true);
     expect(edit().disabled).toBe(true);
@@ -729,7 +738,7 @@ test('A withdrawn fact source needs an explicit replacement, including after an 
     read.public.subject.statements[property] = [replacement];
     await render(field(), true);
     expect([selectValue(selectTrigger(host)), edit().disabled, staged.length]).toEqual(['', true, 0]);
-    await chooseSelect(selectTrigger(host), m.facts_selected_value({ number: 1 }));
+    await chooseSelect(selectTrigger(host), m.candidate_value_unavailable());
     expect(host.querySelector('[role="status"]')).toBeNull();
     await act(async () => edit().click());
     expect(staged[0]?.source).toBe(replacement.id);

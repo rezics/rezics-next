@@ -14,7 +14,14 @@ import { isBookViewRequest } from './discovery-request.ts';
 import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
 import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
-import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyword-pruning.ts';
+import {
+  matchesBookShelf,
+  pruneBookKeywordCandidates,
+  pruneBookShelfCandidates,
+  type BookKeywordPruning,
+  type BookShelfFacet,
+  type BookShelfPruning,
+} from './book-keyword-pruning.ts';
 import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
@@ -951,6 +958,7 @@ type RetainedWindow = Readonly<{
   raw: readonly (SearchResult['hits'][number] | DiscoveryEngineHit)[];
   exhausted: boolean;
   keywordPruning?: BookKeywordPruning;
+  shelfPruning?: BookShelfPruning;
   rounds: number;
   charged: number;
 }>;
@@ -1657,6 +1665,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     deferredBookWindow?: DeferredBookWindow;
     stockRank?: import('./discovery-service.ts').BookRankWindowCursor;
     keywordPruning?: BookKeywordPruning;
+    shelfPruning?: BookShelfPruning;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
     bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
@@ -1721,8 +1730,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     return page.m.sql<T>(statement, values, true, client);
   }
   const stockKeywordPoint = { points: 6, keys: 8, writes: 0 };
-  async function stockKeywordBasis(page: Page, keyword: string) {
-    const identity = prepareDirectIdentitySubjectScope(keyword);
+  async function bookTopicBasis(page: Page, target: string) {
+    const identity = prepareDirectIdentitySubjectScope(target);
     const row = (
       await pageSql<Parameters<typeof identity.decode>[0]>(
         page,
@@ -1733,7 +1742,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ).rows[0];
     if (!row) return;
     const scope = identity.decode(row);
-    if (scope.state === 'ready' && scope.count === 1 && scope.terminal === keyword) return scope.basis;
+    if (scope.state === 'ready' && scope.count === 1 && scope.terminal === target) return scope.basis;
   }
   function groupControl(
     page: Page,
@@ -3031,7 +3040,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext,
     servingPage = false,
     rankedBook = false,
-    keywordPruning?: BookKeywordPruning,
+    pruning?: BookKeywordPruning | BookShelfPruning,
     fixedDiscoveryPit = false,
     titleWorks?: readonly string[],
   ) {
@@ -3077,8 +3086,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   filter: [{ term: { owner: 'semantic' } }, { terms: { id: titleWorks } }],
                 },
               }
-            : keywordPruning
-              ? pruneBookKeywordCandidates(compiled.query, keywordPruning.keyword)
+            : pruning
+              ? 'keyword' in pruning
+                ? pruneBookKeywordCandidates(compiled.query, pruning.keyword)
+                : pruneBookShelfCandidates(compiled.query, pruning)
               : compiled.query,
           ...(compiled.matchEvidence ? { highlight: compiled.matchEvidence.highlight } : {}),
           _source: plan.sort === 'name' ? DISCOVERY_NAME_ROW_SOURCE_FIELDS : DISCOVERY_ROW_SOURCE_FIELDS,
@@ -5134,6 +5145,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     mixed: boolean,
     page?: Page,
     deferBookFirstWindow = false,
+    shelf?: BookShelfFacet,
   ): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> {
     let q = structuredClone(input);
     let enrolledWork: string | null | undefined;
@@ -5305,6 +5317,35 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         engine && page && mixed && config.discoveryBookView && !config.discoveryPreparation
           ? config.discoveryTarget
           : undefined;
+      // A retained PIT may narrow only its original unscoped shelf. A fresh
+      // proof cannot change an unpruned cursor's candidate universe mid-page.
+      const eligibleShelf =
+        shelf &&
+        page &&
+        !rankedBook &&
+        !config.discoveryBookView &&
+        config.discoveryTarget &&
+        !cut.bookRequest &&
+        q.snapshot.kind === 'pit' &&
+        'representation' in plan &&
+        matchesBookShelf(plan, shelf) &&
+        canCommitPopulationRole(page);
+      if (previous?.shelfPruning) {
+        const proof = previous.shelfPruning;
+        if (
+          !eligibleShelf ||
+          previous.keywordPruning ||
+          !proof.basis ||
+          proof.property !== shelf.property ||
+          proof.value !== shelf.value ||
+          (page.shelfPruning?.basis !== proof.basis && (await bookTopicBasis(page, proof.value)) !== proof.basis)
+        )
+          throw new ProblemError('search_restart_required');
+        page.shelfPruning = proof;
+      } else if (eligibleShelf && engine && !prefix && after === undefined) {
+        const basis = await bookTopicBasis(page, shelf.value);
+        if (basis) page.shelfPruning = { ...shelf, basis };
+      }
       let initialKeyword: string | undefined;
       if (previous?.keywordPruning) {
         const proof = previous.keywordPruning;
@@ -5313,10 +5354,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           throw new ConsumerFailure('observation_lost');
         // A resumed cursor must keep its original candidate universe. A new
         // identity basis could admit a Book before the stored search boundary.
-        if (
-          page.keywordPruning?.basis !== proof.basis &&
-          (await stockKeywordBasis(page, proof.keyword)) !== proof.basis
-        )
+        if (page.keywordPruning?.basis !== proof.basis && (await bookTopicBasis(page, proof.keyword)) !== proof.basis)
           throw new ProblemError('search_restart_required');
         page.keywordPruning = proof;
       } else if (
@@ -5333,7 +5371,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const keyword = singlePublishedBookKeyword(plan.filterDocument)?.value;
         if (keyword && (firstBookHandoff || firstBookReservation)) initialKeyword = keyword;
         else if (keyword) {
-          const basis = await stockKeywordBasis(page, keyword);
+          const basis = await bookTopicBasis(page, keyword);
           if (basis) page.keywordPruning = { keyword, basis };
         }
       }
@@ -5593,7 +5631,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           context,
           page !== undefined,
           rankedBook !== undefined,
-          page?.keywordPruning,
+          page?.keywordPruning ?? page?.shelfPruning,
           work.fixedDiscoveryPit,
         );
         q = result.queried;
@@ -5681,6 +5719,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         raw,
         exhausted,
         ...(page?.keywordPruning && { keywordPruning: page.keywordPruning }),
+        ...(page?.shelfPruning && { shelfPruning: page.shelfPruning }),
         rounds: work.rounds,
         charged: work.charged,
       };
@@ -7054,11 +7093,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       refill: PublicFilterConsumerRefill | undefined,
       mixed: boolean,
       deferBookFirstWindow = false,
+      shelf?: BookShelfFacet,
     ) {
       return run(async () => {
         if (page.finalPrefix || page.deferredBookWindow) throw new ConsumerFailure('observation_lost');
         delete page.titleWorkCandidates;
-        const result = await queryPlan(q, context, refill, mixed, page, deferBookFirstWindow);
+        const result = await queryPlan(q, context, refill, mixed, page, deferBookFirstWindow, shelf);
         if (result.status !== 'queried') page.failed = true;
         return result;
       });
@@ -7123,8 +7163,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       ) => capturePage(plan, 'pit', true, waitForRank, members, sealStockRank),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
-      queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
-        query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
+      queryDiscovery: (
+        q: PublicFilterQueriedObservation,
+        refill?: PublicFilterConsumerRefill,
+        shelf?: BookShelfFacet,
+      ) => query(q, refill, true, false, shelf) as Promise<DiscoveryConsumerQuery>,
       queryBookFirstWindow: (q: PublicFilterQueriedObservation) =>
         query(q, undefined, true, true) as Promise<DiscoveryConsumerQuery>,
       retainStockRank(execution: string, consumed: number) {
@@ -7413,7 +7456,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             };
             const verifyKeyword = async () => {
               if (pruning && !keywordChecked)
-                confirmKeyword(await stockKeywordBasis(page, pruning.keyword), pruning.basis);
+                confirmKeyword(await bookTopicBasis(page, pruning.keyword), pruning.basis);
             };
             if (
               requireStableRank &&
@@ -7494,6 +7537,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               observeRank?.('source_final_pending');
               throw new ConsumerFailure('source_pending');
             }
+            // Bracket the entire unranked nomination, including the last
+            // disclosure and native FINAL, with the same singleton identity.
+            if (
+              page.shelfPruning &&
+              (!page.roleClient || (await bookTopicBasis(page, page.shelfPruning.value)) !== page.shelfPruning.basis)
+            )
+              throw new ProblemError('search_restart_required');
             page.m.check();
             if (cursorUse && page.roleClient) {
               if (inlineRetention?.retained) cursorReleasedInSource = true;

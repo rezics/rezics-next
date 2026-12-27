@@ -422,7 +422,7 @@ async function proposeDate({ canvasElement }: { canvasElement: HTMLElement }, pa
     const languageHeading = canvas.getByRole('heading', { name: field('schema:inLanguage') });
     const languageRow = within(languageHeading.closest('section')!);
     const choices = languageRow.getByRole('combobox', { name: m.facts_choose_value() });
-    await chooseSelectOptionByName(choices, m.facts_selected_value({ number: 1 }));
+    await chooseSelectOptionByName(choices, /\(en\)/);
     await userEvent.click(languageRow.getByRole('button', { name: m.facts_edit_field() }));
     const value = languageRow.getByRole('textbox', { name: m.correction_value() });
     await userEvent.clear(value);

@@ -18,6 +18,9 @@ import {
   selectMangaStory,
   clearMangaStory,
   mangaVolumeId,
+  mangaSeriesId,
+  addNamesakeSeries,
+  otherSeriesId,
   mangaCreatorId,
   mangaVolumeCitation,
   type MangaScenario,
@@ -59,15 +62,18 @@ function supplyGroups(stress = false) {
     },
   ];
   read.subject.statements['schema:author'] = [author];
-  if (stress)
-    read.subject.statements['wdt:P179'] = [
-      member,
+  if (stress) {
+    addNamesakeSeries(read);
+    read.subject.statements['wdt:P179']!.push(
       ...(['somevalue', 'novalue'] as const).map((type, index) => ({
         ...structuredClone(member),
         id: `00000000-0000-4000-8000-00000000d19${index + 2}`,
         value: { type },
+        qualifiers: [],
+        references: [],
       })),
-    ];
+    );
+  }
 }
 function CorrectionFamily({
   signedOut = false,
@@ -158,10 +164,22 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(citation).toHaveAttribute('href', longCitation);
   await expect(within(author).getByText('原本の完全な書誌')).toHaveAttribute('lang', 'ja');
   await expect(author.querySelector('h3')).toHaveAttribute('lang', 'fr');
-  await expect(author.querySelector('button, input, select, [data-slot="list-row-link"]')).toBeNull();
+  await expect(author.querySelector('input, select, [data-slot="list-row-link"]')).toBeNull();
+  await expect(within(author).queryByRole('button', { name: m.facts_edit_field({}, options()) })).toBeNull();
   const membership = canvas
     .getByRole('heading', { level: 2, name: m.manga_membership({}, options()) })
     .closest('details')!;
+  const series = within(membership).getAllByRole('link', {
+    name: pickText(fixture.reads.get(mangaSeriesId)!.subject.labels, getLocale()).text,
+  });
+  await expect(series).toHaveLength(2);
+  for (const [index, id] of [mangaSeriesId, otherSeriesId].entries()) {
+    const link = series[index]!;
+    await expect(link.getAttribute('href')).toContain(id);
+    const row = link.closest('li')!;
+    await expect(row.querySelector('code')).toHaveTextContent(id.slice(-6));
+    await expect(row.querySelector('dd')).toHaveTextContent(index === 0 ? /^2$/ : /^2a$/);
+  }
   await expect(within(membership).getByText(m.subject_value_unknown({}, options()))).toBeVisible();
   await expect(within(membership).getByText(m.subject_value_none({}, options()))).toBeVisible();
   const genre = canvas.getByRole('heading', { level: 3, name: name('schema:genre') }).closest('section')!;
