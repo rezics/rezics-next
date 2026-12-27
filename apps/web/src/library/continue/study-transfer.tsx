@@ -20,7 +20,7 @@ type Props = {
   request: (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
   denied: () => void;
   conflict: () => void;
-  apply: (cards: StudyCard[], target: PassageKey, count: number) => void;
+  apply: (cards: StudyCard[], target: PassageKey, selected: ReadonlySet<string>) => void;
 };
 
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
@@ -114,7 +114,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
   async function save(next: StudyCard[], target: PassageKey) {
     const signal = begin();
     setWorking(true);
-    if (await admitted(signal)) apply(next, target, selected.size);
+    if (await admitted(signal)) apply(next, target, selected);
     if (!signal.aborted) setWorking(false);
   }
 
@@ -134,6 +134,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
       <>
         {title}
         <p>{m.study_transfer_private()}</p>
+        <p>{m.study_log_transfer()}</p>
         {!!cards.length && (
           <Button variant="outline" className={control} disabled={disabled} onClick={() => void prepare()}>
             <DownloadIcon aria-hidden />
