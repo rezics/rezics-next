@@ -1,0 +1,107 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { referenceCopy } from './manuscript-reference-copy';
+
+// Only the active hit needs markup. Even a single repeated letter costs at most one offset per text unit.
+function occurrences(text: string, query: string) {
+  const offsets = new Uint32Array(Math.floor(text.length / query.length));
+  const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+  let count = 0;
+  for (const hit of text.matchAll(literal)) offsets[count++] = hit.index;
+  return offsets.subarray(0, count);
+}
+
+export function ReferenceText({ text, locale }: { text: string; locale: Locale }) {
+  const options = { locale };
+  const [input, setInput] = useState('');
+  const [matches, setMatches] = useState<Uint32Array>();
+  const [index, setIndex] = useState(0);
+  const mark = useRef<HTMLElement>(null);
+  const query = input.trim();
+  const offset = matches?.[index];
+  const count = matches?.length ?? 0;
+  useLayoutEffect(() => {
+    if (matches) mark.current?.scrollIntoView({ block: 'nearest' });
+  }, [matches, index]);
+  if (!text.trim()) return <p>{referenceCopy[locale].noText}</p>;
+  return (
+    <>
+      <form
+        className="flex flex-wrap items-center gap-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!query) return;
+          if (count) setIndex((index + 1) % count);
+          else {
+            setIndex(0);
+            setMatches(occurrences(text, query));
+          }
+        }}
+      >
+        <Input
+          className="min-w-24 flex-1"
+          type="search"
+          aria-label={m.reader_find_query({}, options)}
+          placeholder={m.reader_find_open({}, options)}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={256}
+          value={input}
+          onChange={(event) => {
+            setInput(event.currentTarget.value);
+            setMatches(undefined);
+          }}
+        />
+        {count > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="ui-touch-target"
+            size="icon"
+            aria-label={m.reader_find_previous({}, options)}
+            onClick={() => setIndex((index + count - 1) % count)}
+          >
+            <ChevronUp />
+          </Button>
+        )}
+        <Button
+          type="submit"
+          className="ui-touch-target"
+          size="icon"
+          variant="ghost"
+          disabled={!query}
+          aria-label={count ? m.reader_find_next({}, options) : m.search_submit({}, options)}
+        >
+          {count ? <ChevronDown /> : <Search />}
+        </Button>
+        <p role="status" className="studio-help w-full empty:hidden">
+          {matches &&
+            (count
+              ? m.reader_find_position({ position: index + 1, count }, options)
+              : m.reader_find_empty({}, options))}
+        </p>
+      </form>
+      <div
+        dir="auto"
+        className="overflow-y-auto overscroll-contain text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
+        tabIndex={0}
+      >
+        {offset === undefined ? (
+          text
+        ) : (
+          <>
+            {text.slice(0, offset)}
+            <mark ref={mark} className="bg-primary text-primary-foreground">
+              {text.slice(offset, offset + query.length)}
+            </mark>
+            {text.slice(offset + query.length)}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
