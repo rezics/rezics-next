@@ -120,7 +120,7 @@ import {
 import { PublicationBookHomeSchema, readPublicationBookHome } from './publication-book-home.ts';
 import { PublicationPreparationResponseSchema } from './publication-preparation.ts';
 import { decideRealmBookLabel } from './book-label-command.ts';
-import { readRealmBookLabels } from './book-label-read.ts';
+import { READ_BOOK_LABELS_ACTION, readRealmBookLabels } from './book-label-read.ts';
 import {
   RealmBookLabelChangeSchema,
   RealmBookLabelPageSchema,
@@ -1954,9 +1954,10 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           description:
             'Read one Realm’s genre or topic endorsements. Pass bookId for Concepts, conceptId for Books, or both for one exact review without a cursor. Follow next even after an empty page.',
           'x-exposure': 'gate:realm_book_labels',
-          'x-action': 'realm:read',
+          'x-action': READ_BOOK_LABELS_ACTION,
+          'x-required-actions': [READ_BOOK_LABELS_ACTION, 'realm:read'],
           'x-private-response': true,
-          'x-resource-types': ['community.realm'],
+          'x-authority-resource-types': ['community.realm'],
           security: writeSecurity,
         },
       },
@@ -1988,6 +1989,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
             'Endorse or withdraw one Book and Concept association on behalf of this Realm. Supply realm.head and the exact decisionId from the reviewed pair. On conflict read and review it again.',
           'x-exposure': 'gate:realm_book_labels',
           'x-action': 'realm:manage',
+          'x-required-actions': ['realm:manage', 'realm:read'],
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
           'x-rate-limit': writeRate(),

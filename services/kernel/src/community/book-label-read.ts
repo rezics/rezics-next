@@ -15,6 +15,8 @@ import books from './book-label-books.sql';
 import concepts from './book-label-concepts.sql';
 import exact from './book-label-read.sql';
 
+export const READ_BOOK_LABELS_ACTION = 'realm:read_book_labels';
+
 type Candidate = { id: string; decisionId: string | null; endorsed: boolean };
 const first = '00000000-0000-0000-0000-000000000000';
 
@@ -136,7 +138,7 @@ export async function readRealmBookLabels(
     access: () => deps.access,
     actor,
     group: 'realm_book_labels',
-    clientAction: 'realm:read',
+    clientAction: READ_BOOK_LABELS_ACTION,
     deadline,
   });
   return {

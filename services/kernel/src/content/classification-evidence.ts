@@ -24,6 +24,8 @@ export function classificationRealm(id: string) {
   return { route, id };
 }
 
+export const READ_CLASSIFICATIONS_ACTION = 'realm:read_discussion_classifications';
+export const CLASSIFY_THREAD_ACTION = 'thread:classify';
 export const DISCUSSION_DIRECTORY_GROUP = 'realm_discussion_directory';
 
 /** A closed group can admit a staff account. Public browsing also requires an actual opening. */

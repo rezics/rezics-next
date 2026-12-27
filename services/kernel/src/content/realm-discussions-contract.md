@@ -25,8 +25,10 @@ Under `/v1/realms/{realmId}` use the smallest operation that answers the questio
 | PUT `discussionClassifications/{threadId}` | Submit `policyRevision`, `revision`, `openingRevisionId`, `asManager` and the entire proposed `choices`. Require current participation and opening authorship, or act explicitly with `realm:manage`. |
 | GET `discussionClassifications` with list predicates | Traverse current disclosures for this Realm. Use the [public operations](#read-a-shared-discussion-link) for visitors admitted to public browsing. |
 
-Except for the posting form, the private routes require the explicit platform grant. Responses
-are private. Management also requires an owned Realm. The [command](classification-commands.ts)
+Private queries and watches of individual choices require `realm:read_discussion_classifications`.
+Changing a Thread's choices requires `thread:classify`. These client scopes are separate from
+`realm:read`, the account's platform grant and the authority to act in this Realm. Management
+requires an owned Realm. The posting form needs neither the private scopes nor the platform grant. The [command](classification-commands.ts)
 binds the actual account and capacity into the receipt, uses current grants before replay, and
 rejects a new stale change with 409. Use the same idempotency key and body after a lost response.
 A later refusal cannot prove the first request failed. Reconcile the observed publication or

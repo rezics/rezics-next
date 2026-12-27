@@ -7,6 +7,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { accountStandingCheck, classificationWatchAdmission } from './access-port.ts';
 import {
+  READ_CLASSIFICATIONS_ACTION,
   classificationGate,
   classificationLabels,
   classificationPolicy,
@@ -55,7 +56,7 @@ export async function prepareWatchSelection(
   attempt: CommandAttempt,
 ) {
   if (!target.realmId) throw new ContentNotFoundError();
-  await classificationGate(deps, actor, deadline, 'realm:read');
+  await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
   const realm = classificationRealm(target.realmId);
   const verifyRealm = await prepareClassificationRead(deps, realm, { actor, deadline }, attempt);
   const { value } = await snapshot(deps, realm.id, { deadline }, (client) => classificationPolicy(client, realm));
@@ -86,7 +87,7 @@ export async function watchScope(
   try {
     const admitted = async () => {
       if ('actor' in viewer) {
-        await classificationGate(deps, viewer.actor, deadline, 'realm:read');
+        await classificationGate(deps, viewer.actor, deadline, READ_CLASSIFICATIONS_ACTION);
         return true;
       }
       return classificationWatchAdmission(viewer.recipientId, deps.pool, deps.clock(), deadline);

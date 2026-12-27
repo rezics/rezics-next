@@ -43,7 +43,11 @@ import {
   readPublicDiscussionClassifications,
   readPublicDiscussionLabels,
 } from './classification-reader.ts';
-import { DISCUSSION_DIRECTORY_GROUP } from './classification-evidence.ts';
+import {
+  CLASSIFY_THREAD_ACTION,
+  DISCUSSION_DIRECTORY_GROUP,
+  READ_CLASSIFICATIONS_ACTION,
+} from './classification-evidence.ts';
 import {
   ClassificationChanged,
   DiscussionAssignmentInput,
@@ -789,13 +793,15 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'realm.discussion_subjects',
           'x-exposure': 'gate:realm_discussion_classification',
-          'x-action': 'realm:read',
+          'x-action': READ_CLASSIFICATIONS_ACTION,
+          'x-required-actions': [READ_CLASSIFICATIONS_ACTION, 'realm:read'],
           'x-private-response': true,
-          'x-resource-types': ['community.realm'],
-          security: readSecurity,
+          'x-authority-resource-types': ['community.realm'],
+          security: writeSecurity,
         },
       },
       async ({ params: { realmId }, query, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, () =>
@@ -818,9 +824,10 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'realm.discussion_classifications',
           'x-exposure': 'gate:realm_discussion_classification',
-          'x-action': 'realm:read',
+          'x-action': READ_CLASSIFICATIONS_ACTION,
+          'x-required-actions': [READ_CLASSIFICATIONS_ACTION, 'realm:read'],
           'x-private-response': true,
-          'x-resource-types': ['community.realm'],
+          'x-authority-resource-types': ['community.realm'],
           security: writeSecurity,
         },
       },
@@ -851,6 +858,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           'x-authority-resource-types': ['community.realm'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
+          'x-required-actions': ['thread:create', 'realm:read', 'realm:participate'],
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
           security: writeSecurity,
@@ -891,6 +899,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           operationId: 'realm.discussion_fields_set',
           'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:manage',
+          'x-required-actions': ['realm:manage', 'realm:read'],
           'x-private-response': true,
           'x-resource-types': ['community.realm'],
           'x-rate-limit': writeRate(),
@@ -929,9 +938,10 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           operationId: 'realm.discussion_classifications_set',
           description: 'Change filing as the opening author with participation, or with current Realm management.',
           'x-exposure': 'gate:realm_discussion_classification',
-          'x-action': 'realm:read',
+          'x-action': CLASSIFY_THREAD_ACTION,
+          'x-required-actions': [CLASSIFY_THREAD_ACTION, 'realm:read'],
           'x-private-response': true,
-          'x-resource-types': ['community.realm', 'content.thread'],
+          'x-authority-resource-types': ['community.realm', 'content.thread'],
           'x-rate-limit': writeRate(),
           security: writeSecurity,
         },

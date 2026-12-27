@@ -8,6 +8,8 @@ import { accessCheck } from './access-port.ts';
 import { readManagedAnswerStatus } from './board-question-status.ts';
 import { discoveryText } from './document.ts';
 import {
+  CLASSIFY_THREAD_ACTION,
+  READ_CLASSIFICATIONS_ACTION,
   classificationGate,
   classificationLabels,
   classificationPolicy,
@@ -372,6 +374,7 @@ async function readClassificationWindow(
     const item = { id, boardId, title: opening.title, choices };
     if (query.threadId && !directory && actor.kind === 'account') {
       const canClassify =
+        actor.scopes.includes(CLASSIFY_THREAD_ACTION) &&
         current.length === choices.length &&
         (initial.value.canManage === true ||
           (assignment.author_account_id === actor.accountId && initial.value.canParticipate === true));
@@ -445,7 +448,7 @@ async function readClassificationWindow(
     throw new ProblemError('dependency_unavailable');
   if (board && !(await board.current())) throw new ProblemError('dependency_unavailable');
   if (directory) await requireOpenDiscussionDirectory(deps, deadline);
-  else if (!form) await classificationGate(deps, actor, deadline, 'realm:read');
+  else if (!form) await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
   const coverage: DiscussionResponse['coverage'] = initial.value.ready && end.value.ready ? 'current' : 'incomplete';
   return {
     fields,

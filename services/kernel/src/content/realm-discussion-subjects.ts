@@ -3,7 +3,11 @@ import { allowRealmRead } from '../community/realm.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { classificationLabels, requireOpenDiscussionDirectory } from './classification-evidence.ts';
+import {
+  READ_CLASSIFICATIONS_ACTION,
+  classificationLabels,
+  requireOpenDiscussionDirectory,
+} from './classification-evidence.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { admitGroup } from './access-port.ts';
 import { prepareRealmRead, type ContentBoardDependencies } from './boards.ts';
@@ -291,7 +295,7 @@ async function linkedWindow(
       access: () => dependencies.access,
       actor,
       group: 'realm_discussion_classification',
-      clientAction: 'realm:read',
+      clientAction: READ_CLASSIFICATIONS_ACTION,
       deadline: context.deadline,
       clock: dependencies.clock,
     });

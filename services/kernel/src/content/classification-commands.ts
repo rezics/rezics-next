@@ -21,6 +21,7 @@ import { accessCommandAuthorization } from './access-port.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 import type { RequestContext } from './model.ts';
 import {
+  CLASSIFY_THREAD_ACTION,
   classificationGate,
   classificationPolicy,
   classificationRealm,
@@ -175,7 +176,7 @@ export async function classifyDiscussion(
     () => new GrantDeniedError(),
   );
   const prepare = async (attempt: CommandAttempt) => {
-    await classificationGate(deps, actor, deadline, 'realm:read');
+    await classificationGate(deps, actor, deadline, CLASSIFY_THREAD_ACTION);
     const proof = await authority.prepare!(attempt);
     const access = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
     const readContext = { actor, deadline };

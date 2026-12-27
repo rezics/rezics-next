@@ -29,8 +29,9 @@ after an empty page. A changed reader, direction, property, Realm or expired cur
 a fresh start. A concurrent change to the observed window can require retrying the original page.
 
 The `realm_book_labels` gate requires an explicit Global grant on the account. Membership and
-`gate:any` cannot open it. Every read also requires a signed-in caller with current
-`realm:read` and disclosure of both original Subjects. Protected Realm bans still apply.
+`gate:any` cannot open it. The client needs `realm:read_book_labels` for queries and `realm:manage`
+for decisions. Both require an authenticated caller with current `realm:read`
+and disclosure of both original Subjects. Protected Realm bans still apply.
 A hidden, removed or redirected end cannot disclose the pair or transfer it to a survivor.
 An unavailable anchor or exact pair returns 404. Lists skip inaccessible targets without
 a replacement scan. Responses are private and cannot be cached.
