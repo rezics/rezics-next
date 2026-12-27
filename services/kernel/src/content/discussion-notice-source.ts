@@ -8,10 +8,23 @@ import {
   classificationRealm,
   READ_CLASSIFICATIONS_ACTION,
 } from './classification-evidence.ts';
+import { ContentNotFoundError as CommandNotFoundError } from './command-errors.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import type { NoticeDisclosureDependencies } from './notice-disclosure.ts';
-import { ContentNotFoundError, postReadableByAccount, readPostMetadata, snapshot } from './reads.ts';
+import {
+  ContentNotFoundError as ReadNotFoundError,
+  postReadableByAccount,
+  readPostMetadata,
+  snapshot,
+} from './reads.ts';
 import source from './discussion-notice-source.sql';
+
+// A policy or a Post can disappear between observations. Leave dependency failures retryable.
+function withdrawn(error: unknown) {
+  return (
+    error instanceof CommandNotFoundError || error instanceof ReadNotFoundError || error instanceof PlatformClosedError
+  );
+}
 
 export type ChangeSource = {
   kind: 'answer_change' | 'status_change';
@@ -105,7 +118,7 @@ export async function changeReadable(
       return false;
     return !!(await presentation(deps, kind, current, deadline));
   } catch (error) {
-    if (error instanceof ContentNotFoundError || error instanceof PlatformClosedError) return false;
+    if (withdrawn(error)) return false;
     throw error;
   }
 }
@@ -126,7 +139,7 @@ export async function discloseChange(deps: NoticeDisclosureDependencies, change:
     }
     return await presentation(deps, kind, current, deadline);
   } catch (error) {
-    if (error instanceof ContentNotFoundError || error instanceof PlatformClosedError) return null;
+    if (withdrawn(error)) return null;
     throw error;
   }
 }

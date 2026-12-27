@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import * as classifications from '../../src/content/classification-evidence.ts';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -171,6 +172,28 @@ test('one report, one author and one watcher follow only actual, readable decisi
     expect(await notices(watcher, 'status_change')).toEqual([]);
     await effect.run(await latest('status'));
     expect(await notices(watcher, 'status_change')).toMatchObject([{ summary: 'cleared the discussion status' }]);
+    // Lose the publication between Thread admission and the independent Realm lookup.
+    // Exercise the real missing-row error without removing the Thread's own access evidence.
+    const policy = classifications.classificationPolicy;
+    const absent = newId(routeOf(realmId)!);
+    const lookup = spyOn(classifications, 'classificationPolicy');
+    try {
+      const withdraw = () => lookup.mockImplementation((client, realm) => policy(client, { ...realm, id: absent }));
+      withdraw();
+      expect(await notices(watcher, 'status_change')).toEqual([]);
+      lookup.mockImplementation(policy);
+      await file([fixed]);
+      const pending = await latest('status');
+      lookup.mockRejectedValueOnce(new Error('Realm lookup interrupted'));
+      await expect(effect.run(pending)).rejects.toThrow('Realm lookup interrupted');
+      withdraw();
+      await effect.run(pending);
+      lookup.mockImplementation(policy);
+      await effect.run(pending);
+      expect(await notices(watcher, 'status_change')).toEqual([]);
+    } finally {
+      lookup.mockRestore();
+    }
   } finally {
     await w.close();
   }
