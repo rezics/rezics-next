@@ -21,10 +21,15 @@ export interface LocalFilePort {
 export type FileOperation = 'new' | 'open' | 'save' | 'saveAs';
 export type LocalFailure = { operation: FileOperation; reason: unknown };
 
+// CodeMirror counts one character per line break. Serialize the immutable
+// revision only for a byte comparison, a save or a conflict inspection.
+type Draft = { length: number; read: () => string };
+
 export class LocalSession {
   #file: LocalFile | null = null;
-  #source = '';
+  #source: string | Draft = '';
   #savedSource = '';
+  #savedLength = 0;
   #visit = 0;
   #pending: FileOperation | null = null;
   #conflict: Extract<SaveManuscript, { status: 'conflict' }> | null = null;
@@ -40,6 +45,7 @@ export class LocalSession {
     return this.#file?.name ?? 'Untitled.md';
   }
   get source() {
+    if (typeof this.#source !== 'string') this.#source = this.#source.read();
     return this.#source;
   }
   get visit() {
@@ -61,10 +67,11 @@ export class LocalSession {
     return this.#mode;
   }
   get dirty() {
-    return this.#source !== this.#savedSource;
+    if (typeof this.#source !== 'string' && this.#source.length !== this.#savedLength) return true;
+    return this.source !== this.#savedSource;
   }
 
-  edit(source: string) {
+  edit(source: string | Draft) {
     if (!this.replacing) this.#source = source;
   }
 
@@ -100,7 +107,7 @@ export class LocalSession {
     if (this.#pending) return;
     const file = this.#file;
     if (!file) return this.saveAs();
-    const source = this.#source;
+    const source = this.source;
     await this.#run('save', async () => {
       const result = await this.files.save(file.handle, source);
       if (result.status === 'conflict') {
@@ -113,7 +120,7 @@ export class LocalSession {
 
   async saveAs() {
     if (this.#pending) return;
-    const source = this.#source;
+    const source = this.source;
     await this.#run('saveAs', async () => {
       const file = await this.files.saveAs(this.name, source);
       if (file) this.#acceptSave(file, source);
@@ -121,17 +128,17 @@ export class LocalSession {
   }
 
   #startVisit(file: LocalFile | null, source: string) {
-    this.#file = file;
-    this.#source = this.#savedSource = source;
-    this.#conflict = null;
+    this.#source = source;
+    this.#acceptSave(file, source);
     this.#failure = null;
     if (!file) this.#mode = 'source';
     this.#visit++;
   }
 
-  #acceptSave(file: LocalFile, source: string) {
+  #acceptSave(file: LocalFile | null, source: string) {
     this.#file = file;
     this.#savedSource = source;
+    this.#savedLength = source.replace(/\r\n/g, '\n').length;
     this.#conflict = null;
   }
 

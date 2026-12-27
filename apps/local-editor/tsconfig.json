@@ -3,6 +3,9 @@
     "target": "ES2022",
     "module": "esnext",
     "moduleResolution": "bundler",
+    "paths": {
+      "markdown-it": ["./node_modules/@rezics/document/node_modules/markdown-it"]
+    },
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "strict": true,

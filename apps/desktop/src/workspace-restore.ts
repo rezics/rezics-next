@@ -14,12 +14,14 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isBookChapterCheckpoint, isSubjectId, isSubjectLocale } from './protocol';
+import { workspaceForKey, type WorkspaceKey } from './workspace-menu';
 
 export type WorkspaceSubject = { id: string; locale?: string };
 export type WorkspacePin = { id: string; locale: string };
 export type WindowBounds = { x: number; y: number; width: number; height: number };
 export type WorkspaceState = {
   version: 1;
+  startup?: { key: WorkspaceKey; locale?: string };
   subject?: WorkspaceSubject;
   chapter?: string;
   pins?: WorkspacePin[];
@@ -31,7 +33,7 @@ export const maximumWorkspacePins = 5;
 const maximumStateBytes = 1024;
 const maximumCoordinate = 1_000_000;
 
-export function readWorkspaceState(path: string): WorkspaceState | undefined {
+export function readWorkspaceState(path: string): (WorkspaceState & { invalidStartup?: true }) | undefined {
   try {
     if (!lstatSync(path).isFile()) return undefined;
     const file = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -45,7 +47,12 @@ export function readWorkspaceState(path: string): WorkspaceState | undefined {
         length += count;
       }
       if (length > maximumStateBytes) return undefined;
-      return workspaceState(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length))));
+      const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)));
+      const state = workspaceState(value);
+      // A retired choice opens Home once, without losing the independent reading checkpoint.
+      if (state && record(value) && value.startup !== undefined && !state.startup)
+        return { ...state, invalidStartup: true };
+      return state;
     } finally {
       closeSync(file);
     }
@@ -114,6 +121,13 @@ function clamp(value: number, min: number, max: number): number {
 function workspaceState(value: unknown): WorkspaceState | undefined {
   if (!record(value) || value.version !== 1) return undefined;
   const state: WorkspaceState = { version: 1 };
+  if (record(value.startup)) {
+    const workspace = workspaceForKey(value.startup.key);
+    const { locale } = value.startup;
+    if (workspace && (locale === undefined || isSubjectLocale(locale))) {
+      state.startup = locale ? { key: workspace.key, locale } : { key: workspace.key };
+    }
+  }
   if (value.subject !== undefined) {
     if (!record(value.subject) || !isSubjectId(value.subject.id)) return undefined;
     state.subject = { id: value.subject.id };

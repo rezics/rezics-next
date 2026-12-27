@@ -3,8 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type LocalFailure, type LocalFilePort } from './local-session.ts';
-import { ManuscriptPreview } from './manuscript-preview.tsx';
-import { SourceEditor } from './source-editor.tsx';
+import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { EditorDialog } from './editor-dialog.tsx';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
@@ -42,8 +41,25 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   const [, render] = useReducer((version: number) => version + 1, 0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [windowError, setWindowError] = useState(false);
+  const manuscript = useRef<ManuscriptControls>(null);
+  const [outlineVisit, setOutlineVisit] = useState<number | null>(null);
+  const open = outlineVisit === session.visit;
   const state = useRef({ dialog, session });
   state.current = { dialog, session };
+
+  function closeOutline() {
+    flushSync(() => setOutlineVisit(null));
+    manuscript.current?.focusView();
+  }
+
+  function show(mode: 'source' | 'preview') {
+    flushSync(() => {
+      session.show(mode);
+      if (manuscript.current?.covered()) setOutlineVisit(null);
+      render();
+    });
+    manuscript.current?.focusView();
+  }
 
   function run(action: () => Promise<void>, lockSource = false) {
     const settled = action();
@@ -75,13 +91,17 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
       if (key !== 'n' && key !== 's' && key !== 'o') return;
-      if (key === 'n') {
+      const outline = key === 'o' && event.shiftKey;
+      if (key === 'n' || outline) {
         const modifier = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-        if (!modifier || event.shiftKey) return;
+        if (!modifier || (key === 'n' && event.shiftKey)) return;
       }
       event.preventDefault();
       if (event.repeat || dialog || session.pending) return;
-      if (key === 's') run(() => (event.shiftKey ? session.saveAs() : session.save()));
+      if (outline) {
+        setOutlineVisit(session.visit);
+        manuscript.current?.focusOutline();
+      } else if (key === 's') run(() => (event.shiftKey ? session.saveAs() : session.save()));
       else replaceManuscript(key === 'n' ? 'new' : 'open');
     }
     function protectUnload(event: BeforeUnloadEvent) {
@@ -129,25 +149,21 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
             {busy ? 'Working…' : session.dirty ? 'Unsaved changes' : session.hasFile ? 'Saved' : 'New file'}
           </span>
         </div>
+        <button
+          type="button"
+          className="outline-toggle"
+          aria-expanded={open}
+          aria-keyshortcuts={isMac ? 'Meta+Shift+O' : 'Control+Shift+O'}
+          title={isMac ? 'Outline (⌘⇧O)' : 'Outline (Ctrl+Shift+O)'}
+          onClick={() => (open ? closeOutline() : setOutlineVisit(session.visit))}
+        >
+          Outline
+        </button>
         <div className="mode-bar" role="group" aria-label="Editor view">
-          <button
-            type="button"
-            aria-pressed={session.mode === 'source'}
-            onClick={() => {
-              session.show('source');
-              render();
-            }}
-          >
+          <button type="button" aria-pressed={session.mode === 'source'} onClick={() => show('source')}>
             Source
           </button>
-          <button
-            type="button"
-            aria-pressed={session.mode === 'preview'}
-            onClick={() => {
-              session.show('preview');
-              render();
-            }}
-          >
+          <button type="button" aria-pressed={session.mode === 'preview'} onClick={() => show('preview')}>
             Live Preview
           </button>
         </div>
@@ -216,20 +232,14 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         </div>
       ) : null}
 
-      <div className="panes" data-preview={session.mode === 'preview'}>
-        <SourceEditor
-          key={'source-' + session.visit}
-          initialSource={session.source}
-          replacing={session.replacing}
-          onChange={(source) => {
-            session.edit(source);
-            render();
-          }}
-        />
-        {session.mode === 'preview' ? (
-          <ManuscriptPreview key={'preview-' + session.visit} source={session.source} visit={session.visit} />
-        ) : null}
-      </div>
+      <SourceEditor
+        key={session.visit}
+        ref={manuscript}
+        session={session}
+        open={open}
+        onClose={closeOutline}
+        render={render}
+      />
 
       {dialog === 'new' || dialog === 'open' ? (
         <EditorDialog
