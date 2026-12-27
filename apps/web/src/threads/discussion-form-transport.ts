@@ -1,4 +1,5 @@
 import type { DiscussionClassificationsPage as Page } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -7,10 +8,11 @@ import { readWithin } from '../kernel/read-deadline';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { isPublicationScopeId } from './publication-scope';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 
 type Input = { realmId: string; accountId: string; locale: string };
-export type FormResult = { kind: 'ready'; page: Page } | { kind: 'protected' | 'unavailable' };
+export type FormResult =
+  | { kind: 'ready'; page: Page; typeLabels: Record<string, string> }
+  | { kind: 'protected' | 'unavailable' };
 
 export const readDiscussionForm = createServerFn({ method: 'GET' })
   .validator((input: Input) => {
@@ -72,7 +74,20 @@ export const readDiscussionForm = createServerFn({ method: 'GET' })
             page.fields.reduce((count, field) => count + field.options.length, 0) > 64
           )
             return { kind: 'unavailable' };
-          return { kind: 'ready', page };
+          const types = page.subjects.map(({ type }) => type);
+          // A slow display read must not hide a usable posting form.
+          const typeLabels = types.length
+            ? await readWithin(
+                async () => {
+                  const { typeNames } = await import('../subject/definitions');
+                  return Object.fromEntries(await typeNames(types, locale));
+                },
+                signal,
+                750,
+              ).catch(() => ({}))
+            : {};
+          signal.throwIfAborted();
+          return { kind: 'ready', page, typeLabels };
         },
         request.signal,
         3_000,

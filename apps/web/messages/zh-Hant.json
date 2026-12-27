@@ -13858,6 +13858,7 @@
   "rfc_description": "選擇讀者可以在哪裡找到此討論。分類與貼文中引用的條目分開設定。",
   "rfc_loading": "正在載入分類選項…",
   "rfc_manager": "只有 Realm 管理者才能變更此選項。",
+  "rfc_missing": "必選",
   "rfc_no_choices": "此欄位暫無可用選項。",
   "rfc_promotion": "這些選項會在發布時生效，不會隨草稿儲存。",
   "rfc_refresh": "重新整理選項",

@@ -997,7 +997,11 @@ test('a required Realm assignment gates a direct publication and stays frozen th
     await browser.fill('Parallel editions', 'An opening about two translations.');
     await browser.submit();
     expect(browser.writes).toHaveLength(0);
+    const summary = choice()!.closest('details')!.querySelector('summary')!;
+    expect(summary.textContent).toContain(m.rfc_missing());
+    await act(async () => browser.user.click(summary));
     await act(async () => browser.user.click(choice()!));
+    expect(summary.textContent).toContain('Compare editions');
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     const original = browser.writes[0]!;

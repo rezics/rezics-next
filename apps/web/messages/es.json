@@ -13858,6 +13858,7 @@
   "rfc_description": "Elige dónde se encontrará esta discusión. La selección es independiente de los temas enlazados.",
   "rfc_loading": "Cargando opciones de clasificación…",
   "rfc_manager": "Solo la administración del Realm puede cambiar esta opción.",
+  "rfc_missing": "Obligatorio",
   "rfc_no_choices": "No hay opciones disponibles en este campo.",
   "rfc_promotion": "Estas opciones se aplican al publicar. El borrador se guarda sin ellas.",
   "rfc_refresh": "Actualizar opciones",

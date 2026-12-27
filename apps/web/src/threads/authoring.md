@@ -65,13 +65,16 @@ return starts a new [composer lifetime](thread-creation-lifetime.md) after the d
 The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
 It supplies the current policy and permitted labels under posting authority, independently of access
 to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)
-shows at most eight fields and 64 options. A Subject choice retains its original type and identity.
+shows at most eight fields and 64 options. Before the title, summarize direct selections and call
+out each unmet requirement. Expand the summary to inspect or change choices. A Subject choice
+retains its original type and identity even when its localized type name is unavailable.
 A local choice retains its option ID. Neither creates an opening reference. Classification does not
 apply to Global, reviews, replies or private draft saves.
 
 A direct managed intersection can propose an editable set of assignments. Treat a union, descendant
 match, unassigned filter, unreadable option, incomplete observation or prohibited combination as
-insufficient to choose. Never infer an approval from an opening being written. Review the destination
+insufficient to choose. Manager privileges require an explicit choice, even when a manager follows
+a filtered link. Never infer an approval from an opening being written. Review the destination
 and selected values before publishing. Refresh after a policy conflict without replacing the text.
 A failed form read blocks publication and leaves draft saving available.
 

@@ -788,7 +788,6 @@ type PostComposerProps<T, Context> = {
     reviewReminder?: ReactNode;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
-    classification?: ReactNode;
     classificationChanged?: boolean;
     draftChoice?: ReactNode;
     delivery: string;
@@ -1800,7 +1799,6 @@ function PostComposerContent<T, Context = undefined>({
       </div>
       {opening ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
-          {opening.classification}
           {(!publishing.author.publishingAs || publishingRestricted) && opening.options}
           {opening.reviewScope &&
             canStart &&

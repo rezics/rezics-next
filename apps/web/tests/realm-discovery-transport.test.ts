@@ -131,7 +131,7 @@ test('the posting form requires the exact prepared account without reading the m
   expect(await readDiscussionForm({ data })).toEqual({ kind: 'unavailable' });
   expect(reads).toHaveLength(0);
   activeSubject = subject;
-  expect(await readDiscussionForm({ data })).toEqual({ kind: 'ready', page: discussionForm(realmId) });
+  expect(await readDiscussionForm({ data })).toEqual({ kind: 'ready', page: discussionForm(realmId), typeLabels: {} });
   expect(reads).toHaveLength(1);
   const request = reads[0]!;
   expect(new URL(request.url).pathname).toBe('/v1/realms/' + realmId + '/discussionForm');
