@@ -19,7 +19,15 @@ export type CopyReading = {
 };
 export type ReadingDraft = CopyReading & { note: string };
 
-export function CopyReadingContext({ row, draft }: { row: CopyReading; draft?: ReadingDraft | undefined }) {
+export function CopyReadingContext({
+  row,
+  draft,
+  occurrence,
+}: {
+  row: CopyReading;
+  draft?: ReadingDraft | undefined;
+  occurrence?: string | undefined;
+}) {
   const labels = collectionPrivateCopyLabels(getLocale());
   return (
     <>
@@ -37,7 +45,7 @@ export function CopyReadingContext({ row, draft }: { row: CopyReading; draft?: R
         <CollectionNoteReader
           key={row.sourceNote}
           note={row.sourceNote}
-          occurrence={labels.sourceItem(row.position)}
+          occurrence={occurrence ?? labels.sourceItem(row.position)}
           className="border-s-2 ps-3"
         />
       )}
@@ -48,11 +56,13 @@ export function CopyReadingContext({ row, draft }: { row: CopyReading; draft?: R
 export function CopyReadingNote({
   draft,
   position,
+  occurrence,
   submitted,
   change,
 }: {
   draft: ReadingDraft;
   position: number;
+  occurrence?: string | undefined;
   submitted: boolean;
   change: (note: string) => void;
 }) {
@@ -63,7 +73,7 @@ export function CopyReadingNote({
     <Field className="min-w-0 gap-1">
       <FieldLabel htmlFor={id}>
         {labels.note}
-        <span className="sr-only">{labels.sourceItem(position)}</span>
+        <span className="sr-only">{occurrence ?? labels.sourceItem(position)}</span>
       </FieldLabel>
       <Textarea
         id={id}

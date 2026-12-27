@@ -1,6 +1,6 @@
 import { sameResource } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useLayoutEffect, useRef, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { CollectionNoteReader } from '../reader/collection-note-reader';
@@ -22,6 +22,7 @@ export function GuideChoices({
   change,
   preview,
   advance,
+  restart,
   pending,
 }: {
   page: GuideReview;
@@ -32,10 +33,12 @@ export function GuideChoices({
   change: (id: string, draft?: ReadingDraft) => void;
   preview: (trigger: HTMLButtonElement) => void;
   advance: () => void;
+  restart: (() => void) | undefined;
   pending: boolean;
 }) {
   const words = guideLabels(getLocale());
   const labels = collectionPrivateCopyLabels(getLocale());
+  const [removing, setRemoving] = useState<string>();
   const more = useRef<HTMLHeadingElement>(null);
   const advancing = useRef(false);
   useLayoutEffect(() => {
@@ -50,19 +53,25 @@ export function GuideChoices({
     const mismatch = draft && !sameResource(draft.target, row.target);
     const saved = item?.personalNote ?? '';
     const edited = draft && !mismatch && draft.note !== saved;
-    const occurrence = m.library_member_occurrence({
-      title: row.title.text || m.subject_value_unlabelled(),
-      position: row.position,
-    });
+    const title = row.title.text || m.subject_value_unlabelled();
+    const occurrence = item
+      ? words.original + ' ' + item.position
+      : m.library_member_occurrence({ title, position: row.position });
     return (
       <li key={row.id} className="min-w-0 py-2">
         <label className="ui-touch-target flex min-w-0 items-center gap-3 font-semibold">
           <input
             type="checkbox"
+            aria-label={item ? title + ' · ' + occurrence : occurrence}
             className="size-4 shrink-0 accent-primary"
             checked={!!draft && !mismatch}
             disabled={mismatch || (!draft && drafts.size >= COLLECTION_PRIVATE_COPY_LIMIT)}
-            onChange={(event) =>
+            onChange={(event) => {
+              if (edited && !event.currentTarget.checked) {
+                setRemoving(row.id);
+                return;
+              }
+              setRemoving(undefined);
               change(
                 row.id,
                 event.currentTarget.checked
@@ -74,11 +83,11 @@ export function GuideChoices({
                       note: saved,
                     }
                   : undefined,
-              )
-            }
+              );
+            }}
           />
           <span lang={row.title.lang ?? undefined} className="wrap-anywhere">
-            {occurrence}
+            {item ? title : occurrence}
           </span>
         </label>
         <div className="ms-7 grid min-w-0 gap-2 md:grid-cols-2 md:gap-6">
@@ -103,6 +112,29 @@ export function GuideChoices({
               <>
                 <p className="font-medium">{words.draft}</p>
                 <p className="whitespace-pre-wrap wrap-anywhere">{draft.note || '—'}</p>
+                {removing === row.id && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      onClick={() => setRemoving(undefined)}
+                    >
+                      {m.editor_cancel()}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="ui-control"
+                      onClick={() => {
+                        setRemoving(undefined);
+                        change(row.id);
+                      }}
+                    >
+                      {labels.remove}
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -138,25 +170,42 @@ export function GuideChoices({
             );
           })}
         </ol>
-        {(others.length > 0 || page.next) && (
+        {(others.length > 0 || page.next || restart) && (
           <>
             <h4 className="scroll-mt-32 pt-2 font-semibold" ref={more} tabIndex={-1}>
               {words.other}
             </h4>
             <ol className="divide-y">{others.map((row) => choice(row))}</ol>
-            {page.next && (
-              <Button
-                variant="outline"
-                type="button"
-                className="ui-control"
-                onClick={() => {
-                  advancing.current = true;
-                  advance();
-                }}
-              >
-                {words.more}
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {restart && (
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  disabled={!!removing}
+                  onClick={() => {
+                    advancing.current = true;
+                    restart();
+                  }}
+                >
+                  {m.library_dynamic_page_reader_first_page()}
+                </Button>
+              )}
+              {page.next && (
+                <Button
+                  variant="outline"
+                  type="button"
+                  className="ui-control"
+                  disabled={!!removing}
+                  onClick={() => {
+                    advancing.current = true;
+                    advance();
+                  }}
+                >
+                  {words.more}
+                </Button>
+              )}
+            </div>
           </>
         )}
         {missing.map((draft) => (
@@ -175,7 +224,7 @@ export function GuideChoices({
         <Button
           type="button"
           className="ui-control"
-          disabled={pending || !drafts.size || !!missing.length}
+          disabled={pending || !drafts.size || !!missing.length || !!removing}
           onClick={(event) => preview(event.currentTarget)}
         >
           {labels.preview}

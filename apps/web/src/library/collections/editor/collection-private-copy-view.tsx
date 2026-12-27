@@ -90,6 +90,7 @@ function PrivateCopyVisit({
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const guideText = guideLabels(locale);
   const [guide, setGuide] = useState<GuideReview>();
+  const [laterPage, setLaterPage] = useState(false);
   const [guideFailed, setGuideFailed] = useState(false);
   const revision = planId ? (guide?.currentRevision ?? 0) : listRevision;
   const members = useMemo(
@@ -183,6 +184,17 @@ function PrivateCopyVisit({
       reloadButton.current?.focus();
     }
   }, [issue, refreshing, sourceVisible]);
+  const observedPlan = useRef(listRevision);
+  useLayoutEffect(() => {
+    if (!planId || observedPlan.current === listRevision) return;
+    observedPlan.current = listRevision;
+    if (guide && !episode) {
+      setGuide(undefined);
+      setReview(undefined);
+      setIssue('changed');
+    }
+  }, [listRevision, planId, guide, episode]);
+
   const onRefresh = planId ? loadGuide : refreshList;
   async function loadGuide(cursor?: string) {
     const viewer = owner.subject;
@@ -201,7 +213,8 @@ function PrivateCopyVisit({
       return false;
     }
     setGuideFailed(false);
-    setGuide(guideWindow(result.page, cursor ? guide : undefined, drafts));
+    setLaterPage(!!cursor);
+    setGuide(guideWindow(result.page, guideFailed || issue === 'changed' ? undefined : guide, drafts));
     return true;
   }
   async function browseGuide(cursor?: string) {
@@ -287,8 +300,13 @@ function PrivateCopyVisit({
         headers: { 'X-CSRF-Token': csrfToken },
       });
       if (!readCurrent()) return;
-      if (result.state !== 'ready') setIssue(result.state);
-      else {
+      if (result.state !== 'ready') {
+        if (planId && result.state === 'forbidden') {
+          setGuide(undefined);
+          setGuideFailed(true);
+          setIssue('changed');
+        } else setIssue(result.state);
+      } else {
         // Matches and extra pages arrive separately. Only the checked native preview knows their joint order.
         const ordered = planId
           ? captureCollectionCopySelection(
@@ -354,7 +372,11 @@ function PrivateCopyVisit({
     } else {
       retainedCommand.current = null;
       setEpisode(undefined);
-      setIssue(result.state);
+      if (planId && result.state === 'forbidden') {
+        setGuide(undefined);
+        setGuideFailed(true);
+        setIssue('changed');
+      } else setIssue(result.state);
       if (result.state === 'changed' || result.state === 'forbidden') setReview(undefined);
     }
   }
@@ -397,6 +419,7 @@ function PrivateCopyVisit({
       onToggle={(event) => {
         setExpanded(event.currentTarget.open);
         if (event.currentTarget.open && planId && !guide && !issue) void browseGuide();
+        if (!event.currentTarget.open && planId && !drafts.size && !title && !episode) setGuide(undefined);
       }}
       label={planId ? guideText.review : labels.action}
       className="mb-4"
@@ -478,10 +501,12 @@ function PrivateCopyVisit({
                 </h4>
                 <p>{labels.previewHelp}</p>
                 <ol className="list-decimal divide-y ps-5">
-                  {currentReview.preview.members.map(({ id }) => {
+                  {currentReview.preview.members.map(({ id }, index) => {
                     // Preview matching binds every occurrence to this exact source window.
                     const row = rows.find((row) => row.id === id)!;
                     const draft = drafts.get(id)!;
+                    const original = guide?.readings.find((item) => item.current?.id === id);
+                    const occurrence = planId ? guideText.draft + ' ' + (index + 1) : undefined;
                     return (
                       <li key={id} className="py-3 wrap-anywhere">
                         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:gap-6">
@@ -494,13 +519,20 @@ function PrivateCopyVisit({
                                 {labels.sourceItem(row.position)}
                               </span>
                             )}
+                            {planId && (
+                              <span className="block text-muted-foreground">
+                                {original ? guideText.original + ' ' + original.position : guideText.other}
+                              </span>
+                            )}
                             <CopyReadingContext
+                              occurrence={occurrence}
                               row={row}
                               draft={planId ? { ...draft, position: row.position } : draft}
                             />
                           </div>
                           <CopyReadingNote
                             draft={draft}
+                            occurrence={occurrence}
                             position={row.position}
                             submitted={submitted}
                             change={(note) => changeDraft(id, { ...draft, note })}
@@ -555,6 +587,7 @@ function PrivateCopyVisit({
                       pending={previewing || refreshing}
                       preview={(trigger) => void preview(trigger)}
                       advance={() => void browseGuide(guide.next ?? undefined)}
+                      restart={laterPage ? () => void browseGuide() : undefined}
                     />
                   ) : refreshing ? (
                     <p role="status">{m.library_filtered_add_working()}</p>
