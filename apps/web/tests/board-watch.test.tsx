@@ -223,6 +223,57 @@ test('add and remove one option independently, retaining exact retry operands an
   expect(button(m.board_watch_stop())).toBeDefined();
 });
 
+test('repair keeps all listed choices in one replacement and retries the reviewed set after another read', async () => {
+  const bugs = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Bugs' };
+  const releases = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Releases' };
+  const choice = { choiceId: crypto.randomUUID(), policyRevision: 4 };
+  const commands: BoardWatchCommand[] = [];
+  let scope = { choices: [bugs, releases], policyRevision: 4, incomplete: true };
+  let revision = 7;
+  const native: BoardWatchNative = {
+    async read() {
+      const current = page(realm, true, revision);
+      return { kind: 'current', page: { ...current, viewer: { ...current.viewer, scope } } };
+    },
+    async set(command) {
+      commands.push(command);
+      if (commands.length === 1) return { kind: 'unknown' };
+      return { kind: 'acknowledged', watching: true, revision: 8 };
+    },
+  };
+  render({ ...baseline, native, choice });
+  await settle();
+  await click(m.board_watch_keep_listed());
+  expect(host.textContent).toContain(m.board_watch_keep_warning());
+  await click(m.action_cancel());
+  await click(m.board_watch_keep_listed());
+  act(() => admission(false));
+  expect(button(m.board_watch_keep_confirm())).toBeUndefined();
+  expect(host.textContent).not.toContain(bugs.name);
+  expect(button(m.board_watch_stop())).toBeDefined();
+  act(() => admission(true));
+  await click(m.board_watch_check_again());
+  expect(commands).toHaveLength(0);
+  await click(m.board_watch_keep_listed());
+  await click(m.board_watch_keep_confirm());
+  expect(commands[0]).toMatchObject({
+    watching: true,
+    replace: true,
+    expectedRevision: 7,
+    selection: { choiceIds: [bugs.choiceId, releases.choiceId].sort(), policyRevision: 4 },
+  });
+  scope = { ...scope, choices: [releases] };
+  revision = 9;
+  await click(m.board_watch_check_again());
+  expect(host.textContent).toContain(m.board_watch_keep_request());
+  expect(button(m.board_watch_keep_listed())).toBeUndefined();
+  await click(m.board_watch_retry_exact());
+  expect(commands).toHaveLength(2);
+  expect(commands[1]).toBe(commands[0]);
+  expect(host.textContent).toContain(m.board_watch_choice_current({ field: releases.fieldName, name: releases.name }));
+  expect(host.textContent).not.toContain(bugs.name);
+});
+
 test('losing choice access while saving hides names and fences exact retry without dropping the original change', async () => {
   const bugs = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Bugs' };
   const releases = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Releases' };

@@ -24,7 +24,8 @@ export type BoardWatchView = Readonly<{
   command: 'none' | 'sending' | 'acknowledged' | 'unknown' | 'conflict' | 'denied';
   retryWatching?: boolean;
   retryReplace?: boolean;
-  retryEdit?: 'add' | 'remove';
+  retryEdit?: 'add' | 'remove' | 'keep';
+  reviewingListed?: boolean;
   acknowledgement?: Readonly<{ watching: boolean; revision: number }>;
 }>;
 
@@ -55,7 +56,7 @@ export class BoardWatchVisit {
   private connection = 0;
   private active: object | undefined;
   private command: BoardWatchCommand | undefined;
-  private edit: 'add' | 'remove' | undefined;
+  private edit: BoardWatchView['retryEdit'];
   private choicesAllowed: boolean | undefined;
   private choiceVersion = 0;
   private waitingForChoices = false;
@@ -145,7 +146,11 @@ export class BoardWatchVisit {
       this.choiceVersion++;
       this.waitingForChoices = false;
       if (page?.viewer.scope) {
-        this.publish({ ...this.view, page: { ...page, viewer: { ...page.viewer, scope: null } } });
+        this.publish({
+          ...this.view,
+          reviewingListed: false,
+          page: { ...page, viewer: { ...page.viewer, scope: null } },
+        });
         return;
       }
     } else if (this.waitingForChoices && !this.active && page && this.view.command !== 'unknown') {
@@ -202,19 +207,35 @@ export class BoardWatchVisit {
     return !!(this.canChangeScope() && scope && !scope.incomplete && scope.choices.length > 1);
   };
 
+  canKeepListed = () =>
+    this.choicesAllowed === true && this.view.page?.viewer.scope?.incomplete === true && this.canReplace();
+
+  reviewListed = (observed: BoardWatchView) => {
+    if (observed !== this.view || !this.current() || !this.canKeepListed()) return;
+    this.publish({ ...observed, reviewingListed: !observed.reviewingListed });
+  };
+
+  keepListed = (observed: BoardWatchView) => {
+    if (observed === this.view && observed.reviewingListed) this.change('keep');
+  };
+
   begin = () => this.change('toggle');
   replace = () => this.change('replace');
   add = () => this.change('add');
   remove = (id: string) => this.change('remove', id);
 
-  private change(action: 'toggle' | 'replace' | 'add' | 'remove', removeId?: string) {
+  private change(action: 'toggle' | 'replace' | 'add' | 'remove' | 'keep', removeId?: string) {
     if (!this.canBegin() || !this.current()) return;
     const page = this.view.page!;
     const { scope, watching } = page.viewer;
     const replace = action !== 'toggle';
     const choice = this.original.choice;
     let selected: { choiceIds: string[]; policyRevision: number } | undefined;
-    if (action === 'add' || action === 'remove') {
+    if (action === 'keep') {
+      if (!scope || !this.canKeepListed()) return;
+      // Keep the reviewed IDs together so each surviving option retains its original enrollment.
+      selected = { choiceIds: scope.choices.map((item) => item.choiceId), policyRevision: scope.policyRevision };
+    } else if (action === 'add' || action === 'remove') {
       if (!scope || (action === 'add' ? !this.canAdd() : !this.canRemove())) return;
       const ids = scope.choices.map((item) => item.choiceId);
       if (action === 'remove' && (!removeId || !ids.includes(removeId))) return;
@@ -246,7 +267,7 @@ export class BoardWatchVisit {
       expectedRevision: page.viewer.revision,
       idempotencyKey: crypto.randomUUID(),
     });
-    this.edit = action === 'add' || action === 'remove' ? action : undefined;
+    this.edit = action === 'toggle' || action === 'replace' ? undefined : action;
     this.command = command;
     void this.submit(command);
   }

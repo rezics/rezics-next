@@ -23,10 +23,17 @@ An independent matching option can still qualify.
 
 The [control](board-watch/control.tsx) lists current options with their fields. Remove one from
 a set, switch to the current option alone, switch to all new discussions from the place list,
-or stop the entire watch. Removing the last option requires **Stop watching**. If any choice becomes
-unavailable, show only visible names and offer explicit replacement or stopping. Settings opens the
+or stop the entire watch. Removing the last option requires **Stop watching**. Settings opens the
 visible options together using **Match any selected option**. A fully unavailable watch still
 supports private removal.
+
+If some options are unavailable, **Check current status** can refresh the list without changing
+the watch. To stop watching just the unlisted options, choose **Keep only listed options**, review
+the list and choose **Confirm removal**. The [single replacement](../../../../services/kernel/src/content/board-watch-write.sql)
+preserves each listed option's original start time and any eligible pending alerts. Unlisted options
+stay off even if access returns. Cancel to leave the watch unchanged. Losing access during review
+closes the confirmation. After submission, an exact retry keeps the list you confirmed even if a
+later status check shows a different list.
 
 The [watch control and Settings](board-watch/choice-admission.ts) observe the signed-in reader’s
 `realm.discussion_classifications` admission. Losing it clears option names, field names and links,
