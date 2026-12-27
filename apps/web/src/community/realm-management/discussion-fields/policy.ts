@@ -71,22 +71,44 @@ export function parentOptions(field: Field, option: Option) {
   );
 }
 
-export function dependenciesValid(field: Field, option: Option, fields: Field[]) {
-  return (
-    !!parents(field, option) &&
-    (option.restrictedWith ?? []).every((id) =>
-      fields.some((other) => other.id !== field.id && other.options.some((item) => item.id === id)),
+type RuleLimit = { option: Option; field: Field; required: number };
+type OptionIssue = 'dependency' | RuleLimit | null;
+
+export function optionIssue(field: Field, option: Option, fields: Field[]): OptionIssue {
+  if (!parents(field, option)) return 'dependency';
+  const conditions = option.restrictedWith;
+  if (!conditions) return null;
+  if (
+    conditions.some(
+      (id) => !fields.some((other) => other.id !== field.id && other.options.some((item) => item.id === id)),
     )
-  );
+  )
+    return 'dependency';
+  for (const other of fields) {
+    const required = other.options.filter((item) => conditions.includes(item.id));
+    if (required.length <= other.maximum) continue;
+    // A descendant already satisfies every named ancestor along its path.
+    const direct = new Set(required.map((item) => item.id));
+    for (const item of required) {
+      const path = parents(other, item);
+      if (!path) return 'dependency';
+      for (const parent of path) direct.delete(parent.id);
+    }
+    if (direct.size > other.maximum) return { option, field: other, required: direct.size };
+  }
+  return null;
 }
 
 export function unavailable(option: Option) {
   return option.label === undefined && option.subjectId === undefined;
 }
 
-export function fieldIssue(field: Field, fields: Field[]) {
+export function fieldIssue(field: Field, fields: Field[]): OptionIssue | 'unavailable' | 'required' {
   if (field.options.some(unavailable)) return 'unavailable';
-  if (field.options.some((option) => !dependenciesValid(field, option, fields))) return 'dependency';
+  for (const option of field.options) {
+    const issue = optionIssue(field, option, fields);
+    if (issue) return issue;
+  }
   if (
     field.required &&
     !field.options.some((option) =>

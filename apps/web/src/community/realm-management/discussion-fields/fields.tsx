@@ -7,10 +7,11 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../../paraglide/messages.js';
 import type { CommunityVisitApplication } from '../../contract/visit';
-import { OptionEditor, OptionSummary, Toggle, optionNames, ruleOptions } from './options';
+import { OptionEditor, OptionSummary, Toggle, optionNames, optionProblem, ruleOptions } from './options';
 import {
   fieldIssue,
   nameForSave,
+  optionIssue,
   put,
   removedOptions,
   unavailable,
@@ -19,17 +20,11 @@ import {
   type Subject,
 } from './policy';
 
-function problem(field: Field, fields: Field[]) {
-  switch (fieldIssue(field, fields)) {
-    case 'required':
-      return m.rfm_open_choice();
-    case 'dependency':
-      return m.rfm_dependency();
-    case 'unavailable':
-      return m.rfm_hidden_help();
-    default:
-      return null;
-  }
+function problem(field: Field, fields: Field[], names: ReturnType<typeof optionNames>) {
+  const issue = fieldIssue(field, fields);
+  if (issue === 'required') return m.rfm_open_choice();
+  if (issue === 'unavailable') return m.rfm_hidden_help();
+  return optionProblem(issue, names);
 }
 
 function summary(field: Field) {
@@ -79,7 +74,16 @@ function removeButton(name: string, click: () => void, compact = false) {
   );
 }
 
-export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Field) => void }) {
+export function FieldList({
+  fields,
+  subjects,
+  edit,
+}: {
+  fields: Field[];
+  subjects: Subject[];
+  edit: (field?: Field) => void;
+}) {
+  const names = optionNames(subjects);
   const total = count(fields);
   return (
     <>
@@ -100,7 +104,7 @@ export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Fi
       </div>
       <ul className="space-y-1">
         {fields.map((field) => {
-          const issue = problem(field, fields);
+          const issue = problem(field, fields, names);
           return (
             <ListRow key={field.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <div className="min-w-0 flex-1 basis-48">
@@ -108,7 +112,7 @@ export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Fi
                   <bdi>{field.name}</bdi>
                 </h3>
                 <p className="text-sm text-muted-foreground">{summary(field)}</p>
-                {issue && <p className="text-sm text-destructive">{issue}</p>}
+                {issue && <p className="text-sm text-destructive wrap-anywhere">{issue}</p>}
               </div>
               {editButton(field.name, field.id, () => edit(field))}
             </ListRow>
@@ -117,6 +121,19 @@ export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Fi
       </ul>
     </>
   );
+}
+
+// Reparenting or lowering the maximum can invalidate a rule on another field.
+function affectedRule(field: Field, fields: Field[], names: ReturnType<typeof optionNames>) {
+  for (const owner of fields) {
+    if (owner.id === field.id) continue;
+    for (const option of owner.options) {
+      const issue = optionIssue(owner, option, fields);
+      if (issue && issue !== 'dependency' && issue.field === field)
+        return optionProblem(issue, (choice) => owner.name + ' · ' + names(choice));
+    }
+  }
+  return null;
 }
 
 function reducesLimit(saved: Field | undefined, field: Field) {
@@ -177,8 +194,9 @@ export function FieldEditor({
     );
   }
 
-  const issue = problem(field, all);
+  const issue = problem(field, all, names);
   const warnLimit = reducesLimit(saved, field);
+  const affected = affectedRule(field, all, names);
   return (
     <form
       className="grid min-w-0 gap-4"
@@ -223,7 +241,7 @@ export function FieldEditor({
         )}
         <ChoiceField
           label={m.rfm_maximum()}
-          aria-describedby={warnLimit ? input + '-limit' : undefined}
+          aria-describedby={affected || warnLimit ? input + '-limit' : undefined}
           value={String(field.maximum)}
           items={Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}
           onValueChange={(value) => change({ maximum: Number(value) })}
@@ -237,10 +255,16 @@ export function FieldEditor({
             </Toggle>
           </div>
         )}
-        {warnLimit && (
-          <p id={input + '-limit'} role="status" className="text-sm sm:col-span-2">
-            {m.rfm_lower_limit()}
+        {affected ? (
+          <p id={input + '-limit'} role="status" className="text-sm text-destructive wrap-anywhere sm:col-span-2">
+            {affected}
           </p>
+        ) : (
+          warnLimit && (
+            <p id={input + '-limit'} role="status" className="text-sm sm:col-span-2">
+              {m.rfm_lower_limit()}
+            </p>
+          )
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">

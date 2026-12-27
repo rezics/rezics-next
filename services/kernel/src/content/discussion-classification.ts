@@ -78,11 +78,7 @@ export function validateFields(input: unknown): ClassificationField[] {
         labels.add(value.label);
       }
     }
-    if (
-      field.required &&
-      (field.source === 'approval' || !field.options.some((value) => !value.managerOnly && !value.restrictedWith))
-    )
-      invalid();
+    if (field.required && field.source === 'approval') invalid();
   }
   if (owners.size > 64) invalid();
   for (const field of input) {
@@ -103,6 +99,24 @@ export function validateFields(input: unknown): ClassificationField[] {
       !field.options.some((value) => ancestors(field, value).every((item) => !item.managerOnly && !item.restrictedWith))
     )
       invalid();
+  }
+  // Only inspect paths once every field has been checked for cycles. Each
+  // required branch needs one direct choice, even if several ancestors are named.
+  // A rule names at most four external choices. Its own choice and at most six
+  // other required fields bring that to eleven, below the 32-choice total.
+  for (const field of input) {
+    for (const { restrictedWith } of field.options) {
+      if (!restrictedWith || restrictedWith.length < 2) continue;
+      for (const other of input) {
+        const required = other.options.filter((option) => restrictedWith.includes(option.id));
+        if (required.length <= other.maximum) continue;
+        const direct = new Set(required.map((option) => option.id));
+        for (const option of required) {
+          for (const parent of ancestors(other, option).slice(1)) direct.delete(parent.id);
+        }
+        if (direct.size > other.maximum) invalid();
+      }
+    }
   }
   return input;
 }

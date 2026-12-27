@@ -78,7 +78,7 @@ import readPublicationPolicyRow from './read-publication-policy.sql';
 import {
   classificationEvent,
   prepareOpeningClassification,
-  requireOpeningClassification,
+  requireUnclassifiedOpening,
 } from './classification-publication.ts';
 import { classificationRealm } from './classification-evidence.ts';
 import { publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
@@ -916,8 +916,6 @@ export async function createThread(
           (!realmId && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
         )
           throw new ContentNotFoundError();
-        if (classifiedOpening)
-          await requireOpeningClassification(client, parent, policyRow, selection, checks.classification);
         if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))
           throw new ContentForbiddenError();
 
@@ -1015,6 +1013,8 @@ export async function createThread(
         await actionCheck.authorize(tx, attempt);
         const decision = await base.authorize(tx, attempt, evidence);
         if (publishingAs) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
+        if (selection && !(await scopeChecks.get(attempt.time)?.classification?.(tx, boardId)))
+          throw new ContentNotFoundError();
         if (primarySubject && !(await scopeChecks.get(attempt.time)?.subject?.(tx, attempt.time)))
           throw new ContentNotFoundError();
         return decision;
@@ -1041,6 +1041,8 @@ export async function createThread(
     if (threadKind === 'review') await requireReviewQuestions(dependencies, executor, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
+      if (classifiedOpening && !selection?.choices.length)
+        await requireUnclassifiedOpening(tx, parent, boardId, command.time, selection?.policyRevision);
       if (
         typeof body.title !== 'string' ||
         body.title.trim().length === 0 ||
@@ -1462,22 +1464,8 @@ async function writePostRevision(
     );
   };
   const checkSelection = async (tx: CommandTransaction, attempt: CommandAttempt) => {
-    if (!revision.classification) return;
-    const scope = classificationRealm(container.placeId);
-    const client = await partitionReadClient(tx, partitionOf(scope.route));
-    const policy = await readPublicationPolicyRow.run(client, {
-      route: scope.route,
-      realm_id: scope.id,
-      purpose: 'discussion',
-    });
-    if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
-    await requireOpeningClassification(
-      client,
-      scope,
-      policy,
-      revision.classification,
-      classifications.get(attempt.time),
-    );
+    if (revision.classification && !(await classifications.get(attempt.time)?.(tx, container.current.thread.board_id)))
+      throw new ContentNotFoundError();
   };
   const preflightAuthorization = container.wrap(baseAuthorization, undefined, prepareSelection, checkSelection);
   let automaticTags: string[] = [];
@@ -1535,21 +1523,19 @@ async function writePostRevision(
       const classification = revision.classification;
       if (classification && (!isFirstPost || !firstPublication)) throw new InvalidDocumentError();
       if (
-        !classification &&
+        !classification?.choices.length &&
         firstPublication &&
         isFirstPost &&
         container.current.thread.kind === 'discussion' &&
         container.placeId !== GLOBAL_CONTEXT
       ) {
-        const scope = classificationRealm(container.placeId);
-        const client = await partitionReadClient(tx, partitionOf(scope.route));
-        const policy = await readPublicationPolicyRow.run(client, {
-          route: scope.route,
-          realm_id: scope.id,
-          purpose: 'discussion',
-        });
-        if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
-        await requireOpeningClassification(client, scope, policy);
+        await requireUnclassifiedOpening(
+          tx,
+          classificationRealm(container.placeId),
+          container.current.thread.board_id,
+          command.time,
+          classification?.policyRevision,
+        );
       }
       const previousSubjectIds = storedSubjectIds(previous.subject_ids);
       if (revision.title !== undefined) {

@@ -13944,6 +13944,7 @@
   "rfm_required": "必填",
   "rfm_review": "檢查變更",
   "rfm_rule_help": "最多新增四個條件。僅管理員可建立或解除該選項與所有條件組成的組合。下層選項也算在內。",
+  "rfm_rule_limit": "「{name}」的規則要求在「{field}」中選擇 {required} 項，超過了 {maximum} 項的上限。請移除一個條件或提高上限。",
   "rfm_saved": "討論欄位已儲存。",
   "rfm_source": "選取方式",
   "rfm_target": "指定條目",

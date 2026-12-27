@@ -4,6 +4,8 @@ Open **Manage Realm → Discussion classification** in an existing public Realm.
 Realm management, a writable Realm and access to the discussion classification feature.
 Being a discussion author, a moderator or a manager of another Realm is insufficient.
 The server checks management of this Realm again on every retry. A catalogue is optional.
+Making the Realm protected suspends these fields and their publication requirements.
+Returning to public restores the policy and any decisions that still apply.
 
 1. Choose **Add field**. Give the field a unique name, choose its source and set the maximum
    number of choices from one to eight. Lowering the maximum preserves existing choices.
@@ -31,7 +33,9 @@ to that option and its descendants. A parent match does not assign an extra choi
 Use **Manager-only combination** to add one to four conditions from other fields.
 For example, restrict “Bilingual workshop” together with “Translation notes”. A reader can choose
 either by itself. Only a manager can enter or leave the combination by changing either field.
-All listed conditions must apply together. A child counts toward its parent.
+All listed conditions must apply together. A child counts toward its parent. Two branches
+in the same field need two choices. If lowering a maximum makes a combination impossible,
+edit the named option to remove a condition or raise the limit before reviewing the change.
 
 If removing an option leaves a broken parent or condition, edit each affected choice before saving.
 An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.

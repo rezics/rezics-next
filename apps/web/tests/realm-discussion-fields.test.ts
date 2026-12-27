@@ -38,6 +38,20 @@ test('a required field cannot rely on a restricted ancestor and removing a targe
   const replacement = { ...field, options: [root, child, { ...other, id: crypto.randomUUID() }] };
   expect(removedOptions([field, topic], [replacement, topic])).toEqual([{ field, value: other }]);
   expect(fieldIssue(topic, [replacement, topic])).toBe('dependency');
+
+  const news = topic.options[0]!;
+  const rule = (restrictedWith: string[]) => ({ ...topic, options: [{ ...news, restrictedWith }] });
+  const sibling = { id: crypto.randomUUID(), label: 'Books', managerOnly: false };
+  const limited = { ...field, options: [...field.options, sibling] };
+  const possible = rule([root.id, other.id]);
+  expect(fieldIssue(possible, [possible, limited])).toBeNull();
+  const needsTwo = rule([root.id, other.id, sibling.id]);
+  expect(fieldIssue(needsTwo, [needsTwo, { ...limited, maximum: 2 }])).toBeNull();
+  expect(fieldIssue(needsTwo, [needsTwo, limited])).toEqual({
+    option: needsTwo.options[0],
+    field: limited,
+    required: 2,
+  });
 });
 
 test('an unavailable Subject is removable, but cannot become an empty field write or be inferred from a missing name', async () => {
