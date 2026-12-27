@@ -524,7 +524,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
           primaryAction={
             shared ? undefined : (
               <KnowledgeNotebookCollaborationPanel
-                key={notebookId}
+                key={`collaborators-${notebookId}`}
                 notebookId={notebookId}
                 locale={locale}
                 operations={archived && archiveAccess ? archiveAccess : collaborators}
