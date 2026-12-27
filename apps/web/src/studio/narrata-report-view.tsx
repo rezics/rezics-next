@@ -1,0 +1,240 @@
+import { useState } from 'react';
+import { Download, Play } from 'lucide-react';
+import { saveLimits, trialMove, type TrialStep } from '@rezics/narrata';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { downloadLocalBlob } from '../shell/local-download';
+import { choiceCopy } from './narrata-choice-copy';
+import {
+  changedSource,
+  makeReport,
+  noteLimit,
+  readReport,
+  reportBlob,
+  verifyReport,
+  type PlaytestReport,
+} from './narrata-report';
+import { reportCopy } from './narrata-report-copy';
+import { trialCopy } from './narrata-trial-copy';
+import type { TrialBinding, TrialBook, TrialPlay } from './narrata-trial-session';
+
+function outcome(step: TrialStep, locale: Locale, peers: string[]) {
+  return (
+    choiceCopy[locale][step.transition] +
+    (step.destinationId && step.transition !== 'continue' ? ' · ' + shortenIdentifier(step.destinationId, peers) : '')
+  );
+}
+
+function ReportSteps({
+  report,
+  locale,
+  book,
+}: {
+  report: PlaytestReport;
+  locale: Locale;
+  book: TrialBook | undefined;
+}) {
+  const copy = trialCopy(locale);
+  const { entry, steps, stop } = report.route;
+  const places = [entry, ...steps.flatMap((s) => (s.destinationId ? [s.destinationId] : []))];
+  const title = (id: string) => book?.rows.get(id)?.title ?? shortenIdentifier(id, places);
+  return (
+    <section className="grid min-w-0 content-start gap-2 wrap-anywhere">
+      <h2 className="font-semibold">
+        {copy.trace} · {steps.length}
+      </h2>
+      <p>
+        {copy.opening} · <bdi>{title(entry)}</bdi>
+        {report.language && ' · ' + report.language}
+      </p>
+      <ol className="max-h-72 divide-y overflow-y-auto border-y" tabIndex={0} aria-label={copy.trace}>
+        {steps.map((step, i) => (
+          <li key={i} className="flex items-start gap-3 py-2">
+            <span className="w-6 shrink-0 text-end tabular-nums text-muted-foreground">{i + 1}</span>
+            <div className="grid min-w-0 gap-0.5">
+              {step.optionIds.map((id) => (
+                <span key={id}>
+                  {book && <bdi>{book.option(step.occurrenceId, id)} · </bdi>}
+                  <code className="text-xs">{shortenIdentifier(id, step.optionIds)}</code>
+                </span>
+              ))}
+              <span className="text-muted-foreground">{outcome(step, locale, places)}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p>
+        {!stop
+          ? reportCopy(locale).attempted
+          : stop.kind === 'finished'
+            ? copy.finished
+            : stop.kind === 'return'
+              ? choiceCopy[locale].return
+              : copy.open + ' · ' + shortenIdentifier(stop.choicePointId)}
+      </p>
+      <NativeDisclosure label={copy.coordinates}>
+        <pre className="max-h-52 overflow-y-auto text-xs whitespace-pre-wrap">{JSON.stringify(report, null, 2)}</pre>
+      </NativeDisclosure>
+    </section>
+  );
+}
+
+type Props = {
+  binding: TrialBinding;
+  play: TrialPlay | undefined;
+  run: (work: (signal: AbortSignal) => Promise<void>) => void;
+  replay: (report: PlaytestReport) => void;
+  back: () => void;
+};
+
+export function ReportView({ binding, play, run, replay, back }: Props) {
+  const { locale } = binding;
+  const copy = reportCopy(locale);
+  const trial = trialCopy(locale);
+  const [note, setNote] = useState('');
+  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof readReport>>>();
+  const [failed, setFailed] = useState(false);
+  const result = play ? makeReport(play, note) : loaded;
+  const report = typeof result === 'object' ? result : undefined;
+  const limit =
+    copy.limit + ' · ' + trial.step + ' × ' + saveLimits.trialVisits + ' · ' + saveLimits.trialBytes / 1024 + ' KiB';
+  function download() {
+    if (!play || !report) return;
+    setFailed(false);
+    run(async (signal) => {
+      await verifyReport(play.book, report.route, signal);
+      try {
+        if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
+        downloadLocalBlob(reportBlob(report), 'playtest.json');
+        back();
+      } catch {
+        setFailed(true);
+      }
+    });
+  }
+  return (
+    <div className="grid min-w-0 gap-5 text-sm md:grid-cols-2 md:gap-8">
+      <div className="grid min-w-0 content-start gap-3">
+        {play ? (
+          <>
+            <p>{copy.privacy}</p>
+            <label className="grid gap-2">
+              <span className="flex flex-wrap items-baseline justify-between gap-1 font-medium">
+                {copy.note}
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {note.length}/{noteLimit}
+                </span>
+              </span>
+              <Textarea
+                className="min-h-28"
+                maxLength={noteLimit}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <label className="grid gap-3">
+              {copy.load}
+              <Input
+                type="file"
+                className="ui-control min-w-0"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  setLoaded(undefined);
+                  if (file)
+                    run(async (signal) => {
+                      const next = await readReport(file, binding);
+                      signal.throwIfAborted();
+                      if (binding.current()) setLoaded(next);
+                    });
+                }}
+              />
+            </label>
+            {!result && <p className="text-muted-foreground">{limit}</p>}
+            {report && changedSource(report, binding) && (
+              <p className="border-s-2 border-amber-600 ps-3">{copy.changed}</p>
+            )}
+            {report?.note && (
+              <blockquote className="border-s-2 ps-3 whitespace-pre-wrap wrap-anywhere" dir="auto">
+                {report.note}
+              </blockquote>
+            )}
+          </>
+        )}
+        {typeof result === 'string' && (
+          <p role="alert" className="text-destructive">
+            {result === 'limit' ? limit : copy[result]}
+          </p>
+        )}
+        {failed && (
+          <p role="alert" className="text-destructive">
+            {copy.unavailable}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {play ? (
+            <Button type="button" className="ui-control" disabled={!report} onClick={download}>
+              <Download aria-hidden />
+              {copy.download}
+            </Button>
+          ) : (
+            report && (
+              <Button type="button" className="ui-control" onClick={() => replay(report)}>
+                <Play aria-hidden />
+                {trial.rerun}
+              </Button>
+            )
+          )}
+          <Button type="button" variant="outline" className="ui-control" onClick={back}>
+            {m.action_cancel({}, { locale })}
+          </Button>
+        </div>
+      </div>
+      {report && <ReportSteps report={report} locale={locale} book={play?.book} />}
+    </div>
+  );
+}
+
+export function ReportResult({ play, report }: { play: TrialPlay; report: PlaytestReport }) {
+  const { book, frame, visits, problem } = play;
+  const { locale } = book.binding;
+  const copy = reportCopy(locale);
+  const trial = trialCopy(locale);
+  const expected = problem && report.route.steps[problem.step];
+  const actual =
+    expected &&
+    problem?.reason === 'changed_outcome' &&
+    trialMove(frame.chapter, visits.at(-1)!, problem.step, expected.optionIds);
+  const places = [expected?.destinationId, actual && actual.ok ? actual.step.destinationId : undefined].filter(
+    (id): id is string => !!id,
+  );
+  return (
+    <div className="grid gap-1 border-s-2 ps-3 text-sm wrap-anywhere">
+      {!problem && <strong>{report.route.stop ? copy.match : copy.reached}</strong>}
+      {changedSource(report, book.binding) && <p className="text-muted-foreground">{copy.changed}</p>}
+      {expected && (
+        <p>
+          {trial.original} · {trial.step} {problem!.step + 1} · {outcome(expected, locale, places)}
+        </p>
+      )}
+      {actual && actual.ok && (
+        <p>
+          {trial.currentPath} · {outcome(actual.step, locale, places)}
+        </p>
+      )}
+      {report.note && (
+        <blockquote className="whitespace-pre-wrap" dir="auto">
+          {report.note}
+        </blockquote>
+      )}
+    </div>
+  );
+}

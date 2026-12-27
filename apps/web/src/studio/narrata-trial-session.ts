@@ -1,3 +1,4 @@
+import type { PlaytestReport } from './narrata-report';
 import type { DocumentSnapshot } from '@rezics/document';
 import {
   compileChapter,
@@ -184,6 +185,8 @@ type TrialPath = {
   simulation: boolean;
   problem?: TrialProblem;
   interrupted?: TrialRoute;
+  attempted?: TrialStep;
+  report?: PlaytestReport;
 };
 
 export type TrialPlay = TrialPath & {
@@ -202,6 +205,8 @@ export async function resumeTrial(play: TrialPlay, signal: AbortSignal) {
 export function recordedRoute(play: TrialPlay): TrialRoute {
   // Resume can open an earlier failed replay after a repair. Its visible prefix
   // still needs to replay the rest of the original input, including the failed choice.
+  if (play.attempted)
+    return { entry: play.visits[0]!.position.occurrenceId, steps: [...play.steps, play.attempted], stop: null };
   return (
     play.interrupted ?? {
       entry: play.visits[0]!.position.occurrenceId,
@@ -235,7 +240,16 @@ export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortS
   const visit = visits.at(-1)!;
   await book.verify(visit.position.occurrenceId, signal);
   const move = trialMove(frame.chapter, visit, steps.length, ids);
-  if (!move.ok) return { ...play, problem: move.problem };
+  const stopped = {
+    book,
+    frame,
+    visits,
+    steps,
+    selected: play.selected,
+    simulation: play.simulation,
+    ...(play.branch && { branch: play.branch }),
+  };
+  if (!move.ok) return { ...stopped, problem: move.problem };
   const destinationId = move.visit.position.occurrenceId;
   try {
     const next = destinationId === frame.row.occurrenceId ? frame : await book.frame(destinationId, signal);
@@ -260,13 +274,15 @@ export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortS
   } catch (error) {
     if (error instanceof InvalidStoryBlock)
       return {
-        ...play,
+        ...stopped,
+        attempted: move.step,
         problem: { occurrenceId: destinationId, step: steps.length, ...error.location, reason: 'invalid' },
       };
     if (!(error instanceof DraftIssue) || error.kind !== 'missing') throw error;
     const { occurrenceId, choicePointId, optionIds } = move.step;
     return {
-      ...play,
+      ...stopped,
+      attempted: move.step,
       problem: {
         occurrenceId,
         destinationId,
