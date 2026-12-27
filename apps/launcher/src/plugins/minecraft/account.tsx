@@ -18,6 +18,7 @@ import { ConfirmAction } from '../../renderer/confirm-action';
 import { useConnection } from '../../renderer/launcher-mode';
 import type { DesktopApi } from '../../shared/desktop';
 import type { LaunchSetupProps } from '../builtin-plugins';
+import { InstanceLaunchProfiles, requiredInstallation, useLaunchProfiles } from './launch-profiles';
 
 export type MinecraftAccountApi = Pick<
   DesktopApi,
@@ -90,18 +91,27 @@ function requiredPlayer(accounts: AccountRead, override?: string) {
   };
 }
 
-export function MinecraftLaunchSetup({ api, instance, instanceUnavailable, children }: LaunchSetupProps) {
+export function MinecraftLaunchSetup({ api, instance, instanceUnavailable, preparing, children }: LaunchSetupProps) {
   const accounts = useAccounts(api);
-  const choice = instanceUnavailable ? undefined : requiredPlayer(accounts, instance.minecraft?.settings?.accountId);
+  const online = useConnection();
+  const checkProfiles = !!instance.minecraft?.prepared && !instanceUnavailable && !preparing;
+  const profiles = useLaunchProfiles(api, instance.id, checkProfiles);
+  const checking = checkProfiles && profiles.pending;
+  const installation = profiles.error ? undefined : requiredInstallation(profiles.data, online);
+  const choice = instanceUnavailable
+    ? undefined
+    : (installation ?? requiredPlayer(accounts, instance.minecraft?.settings?.accountId));
   return (
     <InstanceAccounts value={accounts}>
-      {children({
-        requiredChoice: choice,
-        playLabel: accounts.pending ? 'Checking player…' : undefined,
-        blocked: accounts.pending || !!choice,
-        revision: undefined,
-        refresh: accounts.reload,
-      })}
+      <InstanceLaunchProfiles value={profiles}>
+        {children({
+          requiredChoice: choice,
+          playLabel: checking ? 'Checking launch profiles…' : accounts.pending ? 'Checking player…' : undefined,
+          blocked: checking || accounts.pending || !!choice,
+          revision: undefined,
+          refresh: accounts.reload,
+        })}
+      </InstanceLaunchProfiles>
     </InstanceAccounts>
   );
 }

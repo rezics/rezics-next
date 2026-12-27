@@ -86,7 +86,8 @@ The reader’s own permissions control Follow, management and review actions. A 
 | apps/web/src/routes/@{$handle}.tsx | Profile is being prepared (status pattern) | Guest | apps/web/src/stories/account/profile/public-profile.stories.tsx#Preparing |
 | apps/web/src/routes/@{$handle}.tsx | Profile read refused without Retry (status pattern) | Guest | apps/web/src/stories/account/profile/public-profile.stories.tsx#Denied |
 | apps/web/src/routes/@{$handle}.tsx | Temporary failure with Retry visible (status pattern) | Guest | apps/web/src/stories/account/profile/public-profile.stories.tsx#Unavailable |
-| apps/web/src/routes/@{$handle}.tsx | Retry the public read and recover the original profile and action | Guest, member | missing |
+| apps/web/src/routes/@{$handle}.tsx | Retry an article author’s profile, distinguish namesakes and retain the exact Follow sign-in return | Guest | apps/web/src/stories/account/profile/public-profile.stories.tsx#RetryArticleAuthor |
+| apps/web/src/routes/@{$handle}.tsx | Retry the author’s profile, then switch readers and replace editing with Follow | Profile owner to another member | apps/web/src/stories/account/profile/public-profile.stories.tsx#RetryArticleAuthorAsMember |
 | apps/web/src/routes/@{$handle}.tsx | Personal reading choices fail to reload and media is withheld | Member | apps/web/src/stories/account/profile/public-profile.stories.tsx#RecoveringReading |
 
 ## Profile views

@@ -1,7 +1,9 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { imageAxis, movePixel } from './axis';
 import type { Raster } from './source';
 import { cellRect, pixelFrame, type Grid, type Pixel } from './sheet';
 
@@ -51,7 +53,9 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState<number>();
-  const [sample, setSample] = useState<Pixel>({ x: 0, y: 0 });
+  const [point, setPoint] = useState<Pixel>(tile ? { x: source.width, y: source.height } : { x: 0, y: 0 });
+  const sampleX = point.x % source.width;
+  const sampleY = point.y % source.height;
   const [picked, setPicked] = useState(false);
   const [rgba, setRgba] = useState<number[]>([]);
   const drag = useRef<{ pointer: number; x: number; y: number; start: Pixel; moved: boolean } | null>(null);
@@ -60,8 +64,8 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
   const scale = zoom ?? fit;
   const width = scale * source.width;
   const height = scale * source.height;
-  const maxX = Math.max(0, (width * tiles - bounds.width) / 2);
-  const maxY = Math.max(0, (height * tiles - bounds.height) / 2);
+  const maxX = Math.max(tile && zoom ? width / 2 : 0, (width * tiles - bounds.width) / 2);
+  const maxY = Math.max(tile && zoom ? height / 2 : 0, (height * tiles - bounds.height) / 2);
   const panX = clamp(pan.x, maxX),
     panY = clamp(pan.y, maxY);
   const left = (bounds.width - width * tiles) / 2 + panX;
@@ -78,56 +82,83 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
   }, []);
 
   // Draw only the viewport. A high zoom or 3×3 tile preview never creates a giant canvas.
-  useEffect(() => {
-    const canvas = view.current!;
+  const surface = useMemo(() => {
     if (!bounds.width || !bounds.height) return;
     const ratio = Math.min(2, window.devicePixelRatio, 1600 / bounds.width, 1000 / bounds.height);
-    canvas.width = Math.max(1, Math.round(bounds.width * ratio));
-    canvas.height = Math.max(1, Math.round(bounds.height * ratio));
+    const w = Math.max(1, Math.round(bounds.width * ratio));
+    const h = Math.max(1, Math.round(bounds.height * ratio));
+    return {
+      w,
+      h,
+      horizontal: imageAxis(left, source.width, scale, w / bounds.width, tiles),
+      vertical: imageAxis(top, source.height, scale, h / bounds.height, tiles),
+    };
+  }, [bounds, left, top, source, scale, tiles]);
+
+  useEffect(() => {
+    if (!surface) return;
+    const canvas = view.current!;
+    canvas.width = surface.w;
+    canvas.height = surface.h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.imageSmoothingEnabled = scale < 1;
-    const dx = canvas.width / bounds.width,
-      dy = canvas.height / bounds.height;
+    const { horizontal, vertical } = surface;
     for (let row = 0; row < tiles; row++)
       for (let col = 0; col < tiles; col++) {
-        const x = Math.round((left + col * width) * dx),
-          y = Math.round((top + row * height) * dy);
-        const w = Math.round((left + (col + 1) * width) * dx) - x,
-          h = Math.round((top + (row + 1) * height) * dy) - y;
+        const x = horizontal.edge(col),
+          y = vertical.edge(row);
+        const w = horizontal.edge(col + 1) - x,
+          h = vertical.edge(row + 1) - y;
         if (w && h) ctx.drawImage(source, x, y, w, h);
       }
-    const x = Math.max(0, Math.round(left * dx)),
-      y = Math.max(0, Math.round(top * dy));
-    const w = Math.min(canvas.width, Math.round((left + width * tiles) * dx)) - x;
-    const h = Math.min(canvas.height, Math.round((top + height * tiles) * dy)) - y;
+    const x = Math.max(0, horizontal.edge(0)),
+      y = Math.max(0, vertical.edge(0));
+    const w = Math.min(canvas.width, horizontal.edge(tiles)) - x;
+    const h = Math.min(canvas.height, vertical.edge(tiles)) - y;
     if (w > 0 && h > 0) isolateChannel(ctx, channel, x, y, w, h);
-  }, [source, scale, channel, left, top, width, height, bounds, tiles]);
+  }, [source, scale, channel, surface, tiles]);
 
   useEffect(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(source, sample.x, sample.y, 1, 1, 0, 0, 1, 1);
+    ctx.drawImage(source, sampleX, sampleY, 1, 1, 0, 0, 1, 1);
     setRgba(Array.from(ctx.getImageData(0, 0, 1, 1).data));
     canvas.width = canvas.height = 0;
-  }, [source, sample]);
+  }, [source, sampleX, sampleY]);
 
+  function centre(pixel: Pixel, atScale: number) {
+    setPan({
+      x: ((source.width * tiles) / 2 - pixel.x - 0.5) * atScale,
+      y: ((source.height * tiles) / 2 - pixel.y - 0.5) * atScale,
+    });
+  }
   function magnify(next?: number) {
     setZoom(next);
-    if (picked && next && next > scale && !tile) {
-      setPan({ x: (source.width / 2 - sample.x - 0.5) * next, y: (source.height / 2 - sample.y - 0.5) * next });
-    } else setPan(next && scale ? { x: (panX * next) / scale, y: (panY * next) / scale } : { x: 0, y: 0 });
+    if (picked && next && (tile || next > scale)) centre(point, next);
+    else setPan(next && scale ? { x: (panX * next) / scale, y: (panY * next) / scale } : { x: 0, y: 0 });
   }
-  function inspect(point: Pixel) {
-    setSample(point);
+  function inspect(pixel: Pixel) {
+    setPoint(pixel);
     setPicked(true);
-    if (grid) select(pixelFrame(source, grid, point));
+    if (grid) select(pixelFrame(source, grid, pixel));
   }
+  function inspectJoins() {
+    const corner = { x: source.width, y: source.height };
+    setZoom(1);
+    inspect(corner);
+    centre(corner, 1);
+    view.current?.focus();
+  }
+  const markerSize = Math.max(tile ? 14 : 8, scale);
   const high = Math.max(64, fit * 2);
   const low = Math.min(1, fit);
   return (
     <div className="min-w-0 space-y-2">
-      <div className="relative h-[clamp(14rem,42svh,30rem)] w-full overflow-hidden rounded-xl" style={checker}>
+      <div
+        className="relative h-[clamp(14rem,42svh,30rem)] w-full overflow-hidden rounded-xl ring-1 ring-border"
+        style={checker}
+      >
         <canvas
           ref={view}
           tabIndex={0}
@@ -165,12 +196,11 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
             const down = drag.current;
             if (!down || down.pointer !== event.pointerId) return;
             drag.current = null;
-            if (down.moved || scale <= 0) return;
+            if (down.moved || !surface) return;
             const rect = event.currentTarget.getBoundingClientRect();
-            const x = event.clientX - rect.left - left,
-              y = event.clientY - rect.top - top;
-            if (x < 0 || x >= width * tiles || y < 0 || y >= height * tiles) return;
-            inspect({ x: Math.floor(x / scale) % source.width, y: Math.floor(y / scale) % source.height });
+            const x = surface.horizontal.pixel(event.clientX - rect.left);
+            const y = surface.vertical.pixel(event.clientY - rect.top);
+            if (x !== undefined && y !== undefined) inspect({ x, y });
           }}
           onKeyDown={(event) => {
             const step = event.shiftKey ? 10 : 1;
@@ -178,23 +208,23 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
             const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
             if (!dx && !dy) return;
             event.preventDefault();
-            const point = {
-              x: Math.max(0, Math.min(source.width - 1, sample.x + dx)),
-              y: Math.max(0, Math.min(source.height - 1, sample.y + dy)),
+            const next = {
+              x: movePixel(point.x + dx, source.width, tile),
+              y: movePixel(point.y + dy, source.height, tile),
             };
-            inspect(point);
-            setPan({ x: (source.width / 2 - point.x - 0.5) * scale, y: (source.height / 2 - point.y - 0.5) * scale });
+            inspect(next);
+            centre(next, scale);
           }}
         />
-        {picked && !tile && (
+        {picked && surface && (
           <div
             aria-hidden
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border border-white shadow-[0_0_0_1px_#000]"
             style={{
-              left: left + (sample.x + 0.5) * scale,
-              top: top + (sample.y + 0.5) * scale,
-              width: Math.max(8, scale),
-              height: Math.max(8, scale),
+              left: surface.horizontal.centre(point.x),
+              top: surface.vertical.centre(point.y),
+              width: markerSize,
+              height: markerSize,
             }}
           />
         )}
@@ -223,7 +253,7 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={cn('flex flex-wrap items-center gap-1', tile && 'gap-x-0.5')}>
           <Button
             type="button"
             size="icon"
@@ -234,7 +264,9 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
           >
             <ZoomOut aria-hidden />
           </Button>
-          <span className="min-w-16 text-center text-sm tabular-nums">{Math.round(scale * 100)}%</span>
+          <span className={cn('text-center text-sm tabular-nums', tile ? 'min-w-12' : 'min-w-16')}>
+            {Math.round(scale * 100)}%
+          </span>
           <Button
             type="button"
             size="icon"
@@ -251,17 +283,29 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
           <Button type="button" size="sm" variant="ghost" onClick={() => magnify(1)}>
             1:1
           </Button>
+          {tile && (
+            <Button type="button" size="sm" variant="outline" onClick={inspectJoins}>
+              {m.asset_media_joins({}, opt)}
+            </Button>
+          )}
         </div>
         <output className="inline-flex items-center gap-2 font-mono text-xs" dir="ltr">
           <span
-            className="size-4 rounded border"
-            style={{ backgroundColor: rgba.length ? 'rgb(' + rgba.slice(0, 3).join(' ') + ')' : undefined }}
-          />
-          ({sample.x}, {sample.y}) RGBA {rgba.join(' ')}
+            className="size-5 overflow-hidden rounded border"
+            style={{ ...checker, backgroundColor: '#cbd5e1', backgroundSize: '8px 8px' }}
+          >
+            {rgba.length === 4 && (
+              <span
+                className="block size-full"
+                style={{ backgroundColor: `rgb(${rgba[0]} ${rgba[1]} ${rgba[2]} / ${rgba[3]! / 255})` }}
+              />
+            )}
+          </span>
+          ({sampleX}, {sampleY}) RGBA {rgba.join(' ')}
         </output>
       </div>
       <p id={help} className="text-xs text-muted-foreground">
-        {m.asset_media_sample_help({}, opt)}
+        {tile ? m.asset_media_tile_help({}, opt) : m.asset_media_sample_help({}, opt)}
       </p>
     </div>
   );

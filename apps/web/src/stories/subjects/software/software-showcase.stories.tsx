@@ -1,4 +1,4 @@
-import { chooseSelectOptionByName } from '../../support/select-option';
+import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { pickText } from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -254,7 +254,7 @@ export const ReleasePairReturn: Story = {
   },
 };
 
-export const FileRefresh: Story = {
+const FileEditVisit: Story = {
   ...FileDescriptions,
   render: (args) => (
     <SoftwareShowcase
@@ -264,21 +264,70 @@ export const FileRefresh: Story = {
       }}
     />
   ),
+};
+
+async function openFileDescriptions(context: { canvasElement: HTMLElement }) {
+  await pageReady(context);
+  const files = within(
+    await waitFor(() => {
+      expect(fileVisit.router.state.status).toBe('idle');
+      expect(fileVisit.queryClient.isFetching()).toBe(0);
+      const section = slot(context, 'software-release-files');
+      expect(section).toBeInTheDocument();
+      return section;
+    }),
+  );
+  const compare = await files.findByRole('button', { name: m.software_files_compare() });
+  compare.focus();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.click(await files.findByRole('button', { name: m.subject_connections_next() }));
+
+  return files;
+}
+
+export const FileDescriptionLanguage: Story = {
+  ...FileEditVisit,
+  tags: ['interaction'],
   play: async (context) => {
-    await pageReady(context);
-    const files = within(
-      await waitFor(() => {
-        expect(fileVisit.router.state.status).toBe('idle');
-        expect(fileVisit.queryClient.isFetching()).toBe(0);
-        const section = slot(context, 'software-release-files');
-        expect(section).toBeInTheDocument();
-        return section;
-      }),
-    );
-    const compare = await files.findByRole('button', { name: m.software_files_compare() });
-    compare.focus();
+    const files = await openFileDescriptions(context);
+    const canvas = scope(context);
+    const label = m.book_reader_language_unknown() + ' (und)';
+    const edit = await files.findByRole('link', { name: /Linux x64/ });
+    expect(edit).toHaveTextContent(label);
+    await userEvent.click(edit);
+    const language = await canvas.findByRole('combobox', { name: m.catalogue_create_language() });
+    await expectSelectValue(language, 'und');
+    expect(language).toHaveTextContent(label);
+    expect(language).toHaveAccessibleDescription(m.software_file_description_und({ language: label }));
+    expect(fileVisit.router.state.location.pathname).toContain(fieldnotesFile.id);
+    const change = () => canvas.getAllByRole('combobox', { name: m.catalogue_terms_action() })[0]!;
+    const summary = () => canvas.getByRole('textbox', { name: m.catalogue_create_description() });
+    await chooseSelectValue(change(), 'set');
+    expect(summary()).toHaveAttribute('lang', 'und');
+    expect(summary()).toHaveValue('Linux x64 · glibc 2.34+');
+    await userEvent.clear(summary());
+    await userEvent.type(summary(), 'Linux x64 · glibc 2.35+');
+    await chooseSelectValue(language, 'en');
+    await expectSelectValue(language, 'en');
+    await chooseSelectValue(change(), 'set');
+    expect(summary()).toHaveAttribute('lang', 'en');
+    expect(summary()).toHaveValue('');
+    await userEvent.type(summary(), '64-bit Linux · glibc 2.35 or newer');
+    const original = canvas.getByRole('button', {
+      name: (name) => name.includes(label) && name.includes(m.catalogue_create_description()),
+    });
+    original.focus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(await files.findByRole('button', { name: m.subject_connections_next() }));
+    await waitFor(() => expect(summary()).toHaveFocus());
+    await expectSelectValue(language, 'und');
+    expect(summary()).toHaveValue('Linux x64 · glibc 2.35+');
+  },
+};
+
+export const FileRefresh: Story = {
+  ...FileEditVisit,
+  play: async (context) => {
+    const files = await openFileDescriptions(context);
     const mac = await files.findByRole('link', { name: /Apple silicon/ });
     const linux = files.getByRole('link', { name: /Linux x64/ });
     const linuxHref = linux.getAttribute('href');

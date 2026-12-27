@@ -51,8 +51,12 @@ snapshots**, select the chapter again and review the saved version.
 
 For an original with no references in the published opening, choose **Share opening** →
 **Full title lookup settings**. Check the published title and Book ID, then choose
-**Allow full title lookup**. This is off by default. Choose **Stop listing this opening**
-to remove it. Publishing the opening again requires a fresh choice.
+**Allow full title lookup**. This is off by default. Publishing the opening again requires
+a fresh choice.
+
+**Turn off full title lookup** removes the opening from these results. Anyone with the link
+can still read it while it’s public. To end public access to the opening and all chapters,
+choose [Book opening → Hide entire book…](#hide-the-entire-book-or-withdraw-a-chapter-release).
 
 In Books, search for the complete title and choose **Find originals by full title** even
 if you see a catalogue work with that name. Keep the same capitalization and punctuation.

@@ -14,6 +14,7 @@ import { PatternStory, PageStory, pageReady } from '../../page';
 import { installProfileAccessFixture, profileOwner, profileReviewer } from './profile-access-fixture';
 import { installActivityReturnFixture } from './activity-return-fixture';
 import { profilePage } from './fixtures';
+import { ArticleVisit, retryAuthor } from './profile-return';
 import {
   installPublicProfileReportFixture,
   profileReportAccount,
@@ -477,3 +478,17 @@ export const Unavailable: Story = {
 export const ConservativeReading: Story = { render: () => <ReadingVisit signedOut /> };
 export const RecoveringReading: Story = { render: () => <ReadingVisit />, play: interruptReading };
 export const AdmittedReading: Story = { render: () => <ReadingVisit />, play: admittedReading };
+
+export const RetryArticleAuthor: Story = {
+  name: 'Recover the right author from an article',
+  tags: ['interaction'],
+  render: () => <ArticleVisit />,
+  play: (context) => retryAuthor(context),
+};
+
+export const RetryArticleAuthorAsMember: Story = {
+  name: 'Recover your profile from an article and switch readers',
+  tags: ['!dev', 'interaction'],
+  render: () => <ArticleVisit member />,
+  play: (context) => retryAuthor(context, true),
+};

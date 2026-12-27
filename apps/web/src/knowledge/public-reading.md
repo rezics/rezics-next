@@ -49,7 +49,10 @@ share one row per reference and retain separate controls for each action.
 For a [selected catalogue fact](../../../../docs/knowledge/references.md), Review fact to add checks the incoming
 assertion before Apply reference can add it. Each attached fact has its own numbered check. The private editor
 uses the same visible draft text as Attach to. Opening a fact for editing retires any previous inspection.
-Only a fresh check can display the edition, field, value and sources.
+Only a fresh check can display the edition, field, value and sources. In a private note, a matching
+attached fact also offers **Why this value**. Open that public Global statement in a separate tab
+without a referrer or a return address. The destination reads the current selection again. A changed
+or unavailable fact leaves the writer's claim intact and offers no evidence link.
 
 When reading, a numbered marker identifies the attached paragraph or heading as a whole. There is no
 phrase range. Follow it to the source row and use Back to passage to focus that marker, even when titles
