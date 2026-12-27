@@ -1,5 +1,10 @@
-.book-reading-display [data-chapter-find-current] {
+.book-reading-display [data-chapter-find-current],
+.book-reading-display [data-passage-target]:focus {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
   border-radius: 0.25rem;
+}
+
+.book-reading-display [data-passage-target]:focus {
+  outline-color: var(--muted-foreground);
 }
