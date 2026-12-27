@@ -10,16 +10,18 @@ import {
   type View,
 } from '@rezics/vault';
 import { organization, type Label as SavedLabel, type OrganizationView } from '@rezics/vault/view';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { CancelPrompt, Failure, Field, Prompt, useClient, useTask } from './ui';
-import { items, text } from './messages';
+import { items, kinds, text } from './messages';
+import { websiteHost } from './item-list';
 import { writable } from './model';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useProfileDestination } from './vault-profile';
-import { folderNames, labelHints, Reference, tagNames } from './references';
+import { ChoiceHint, folderNames, labelHints, Reference, tagNames } from './references';
 
 const categoryLabels = {
   all: 'All types',
@@ -73,7 +75,7 @@ function ScopeNote({ view, scope }: { view: View; scope: Scope }) {
   );
 }
 
-function useOrganization(view: View, scope: Scope) {
+function useOrganization(view: View, scope: Scope, trigger?: HTMLButtonElement) {
   const client = useClient();
   const task = useTask();
   useEditorActivity('item');
@@ -87,7 +89,7 @@ function useOrganization(view: View, scope: Scope) {
       .sort(),
   ]);
   const [start] = useState(key);
-  const [region] = useState(() => document.activeElement?.closest('main'));
+  const [region] = useState(() => (trigger ?? document.activeElement)?.closest('main'));
   const changed = start !== key;
   return {
     submit(changes: OrganizationChange[], done: () => void, erase?: { item: string; code: string }) {
@@ -106,6 +108,14 @@ function useOrganization(view: View, scope: Scope) {
         // The selected item can remount after a new projection. Return to its
         // command, or to the destination heading after creating/deleting a label.
         requestAnimationFrame(() => {
+          if (trigger) {
+            // Moving out of a matching folder can remove the row from search results.
+            const target = trigger.isConnected
+              ? trigger
+              : region?.querySelector<HTMLInputElement>('input[type="search"]');
+            target?.focus({ preventScroll: true });
+            return;
+          }
           const result =
             region?.querySelector<HTMLElement>('[data-organize="' + scope + '"]') ??
             region?.querySelector<HTMLElement>('[data-library-title]') ??
@@ -360,8 +370,85 @@ export function LabelEditor({
   );
 }
 
-export function Organize({ view, row, scope, close }: { view: View; row: Entry; scope: Scope; close: () => void }) {
+export type ItemChoice = { personal: string; shared: string; hint?: string };
+
+export function Placement({ choice }: { choice: ItemChoice }) {
+  return (
+    <>
+      {(['personal', 'shared'] as const).map((scope) => {
+        const path = choice[scope];
+        if (!path) return null;
+        const Icon = scope === 'personal' ? FolderOpen : Users;
+        return (
+          <span key={scope} className="mt-1 flex items-start gap-1.5">
+            <Icon aria-hidden className="mt-0.5 size-3 shrink-0" />
+            <span>
+              {scope === 'personal' ? 'My folder' : 'Shared folder'} ·{' '}
+              <bdi className="font-semibold text-foreground">{path}</bdi>
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+export function OrganizeShortcut({
+  view,
+  row,
+  describedBy,
+  choice,
+}: {
+  view: View;
+  row: Entry;
+  describedBy: string;
+  choice?: ItemChoice;
+}) {
+  const [trigger, setTrigger] = useState<HTMLButtonElement>();
+  return (
+    <ListRowControl>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="ui-touch-target text-muted-foreground"
+        aria-label="Organize for me"
+        aria-describedby={describedBy}
+        title="Organize for me"
+        onClick={(event) => setTrigger(event.currentTarget)}
+      >
+        <Tags />
+      </Button>
+      {trigger && (
+        <Organize
+          view={view}
+          row={row}
+          choice={choice}
+          trigger={trigger}
+          scope="personal"
+          close={() => setTrigger(undefined)}
+        />
+      )}
+    </ListRowControl>
+  );
+}
+
+export function Organize({
+  view,
+  row,
+  scope,
+  choice,
+  trigger,
+  close,
+}: {
+  view: View;
+  row: Entry;
+  scope: Scope;
+  choice?: ItemChoice;
+  trigger?: HTMLButtonElement;
+  close: () => void;
+}) {
   const org = organization(view, scope);
+  const host = websiteHost(row.value);
   const target = row.item;
   const place = org.places.get(target);
   const [favorite, setFavorite] = useState(!!place?.favorite);
@@ -369,7 +456,7 @@ export function Organize({ view, row, scope, close }: { view: View; row: Entry; 
   const [newFolder, setNewFolder] = useState('');
   const [tags, setTags] = useState(() => new Set(place?.tags));
   const [tag, setTag] = useState('');
-  const { submit, warning, blocked } = useOrganization(view, scope);
+  const { submit, warning, blocked } = useOrganization(view, scope, trigger);
   return (
     <Prompt
       title={scope === 'personal' ? 'Organize for me' : 'Organize for everyone'}
@@ -403,8 +490,24 @@ export function Organize({ view, row, scope, close }: { view: View; row: Entry; 
         }}
       >
         <p className="text-sm font-semibold wrap-anywhere">
-          <bdi>{row.value.title}</bdi> ·{' '}
-          {row.value.username ? <bdi>{row.value.username}</bdi> : <Reference label={items.id} value={row.item} />}
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <bdi>{row.value.title}</bdi>
+            {choice?.hint && <ChoiceHint item={choice.hint} />}
+          </span>
+          <span className="block font-normal">
+            {kinds[row.value.kind]}
+            {row.value.username && (
+              <>
+                {' '}
+                · <bdi>{row.value.username}</bdi>
+              </>
+            )}
+          </span>
+          {!row.value.username && !choice?.hint && <Reference label={items.id} value={row.item} />}
+          <span className="block text-xs font-normal text-muted-foreground">
+            {host && host !== row.value.title && <bdi className="block">{host}</bdi>}
+            {choice && <Placement choice={choice} />}
+          </span>
         </p>
         {scope === 'personal' && (
           <Check checked={favorite} change={setFavorite}>
