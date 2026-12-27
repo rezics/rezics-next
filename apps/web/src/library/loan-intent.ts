@@ -1,5 +1,6 @@
 import type { LoanWrite } from '@rezics/client';
 import type { GatedOperation } from '../kernel/exposure';
+import { loanCalendarDay } from './loans-query';
 import type { LoanWriteResult } from './loans-read';
 
 export type LoansOrigin = {
@@ -139,7 +140,7 @@ export class LoanCommandIntent {
   }
 }
 
-export const dispatchLoan: LoanDispatch = async (intent, headers, current) => {
+const dispatchLoan: LoanDispatch = async (intent, headers, current) => {
   const { createLoan, updateLoanDue, completeLoan, voidRecordedLoan } = await import('./loans-actions');
   if (!current()) return null;
   const data = { ...intent.input, idempotencyKey: intent.idempotencyKey };
@@ -148,3 +149,22 @@ export const dispatchLoan: LoanDispatch = async (intent, headers, current) => {
   if (intent.operation === 'void') return voidRecordedLoan({ data, headers });
   return completeLoan({ data, headers });
 };
+
+/** An unrelated receipt cannot settle the selected holding, even on retry. */
+export function dispatchForCopy(copyId: string | undefined): LoanDispatch {
+  return async (intent, headers, current) => {
+    const result = await dispatchLoan(intent, headers, current);
+    if (!result?.ok) return result;
+    const { loan, boundary } = result;
+    const unknown = { ok: false, reason: 'unavailable' } as const;
+    if (!copyId || loan.copyId !== copyId || loan.viewer?.state !== 'owner' || !loanCalendarDay(boundary?.today))
+      return unknown;
+    if (intent.operation === 'create') return result;
+    if (loan.id !== intent.input.loanId || loan.revision !== intent.input.revision + 1) return unknown;
+    if (intent.operation === 'return')
+      return loan.state === 'returned' && loan.returnedOn === intent.input.returnedOn ? result : unknown;
+    if (intent.operation === 'extend')
+      return (loan.state === 'due' || loan.state === 'overdue') && loan.dueOn === intent.input.dueOn ? result : unknown;
+    return loan.state === 'voided' && loanCalendarDay(loan.voidedOn) ? result : unknown;
+  };
+}
