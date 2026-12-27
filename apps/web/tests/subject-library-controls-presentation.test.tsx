@@ -524,9 +524,9 @@ test('Complete Collection names, native order and literal zero survive focus, an
   });
   expect(entries[0]!.csrf).toBe('csrf-A');
   await act(async () => entries[0]!.reject(new Error('Unknown member outcome')));
-  expect(window.document.body.textContent).toContain(m.library_subject_unavailable());
-  await focusOnly([button(m.library_selection_retry())]);
-  await click(m.library_selection_retry());
+  expect(window.document.body.textContent).toContain(m.library_subject_add_unconfirmed());
+  await focusOnly([button(m.library_subject_retry_add())]);
+  await click(m.library_subject_retry_add());
   expect(entries[1]!.data).toEqual(original);
   await act(async () => entries[1]!.resolve({ result: 'added' }));
   expect(window.document.body.textContent).toContain(m.library_subject_collection_added());

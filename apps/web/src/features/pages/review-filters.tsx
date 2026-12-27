@@ -307,6 +307,7 @@ function ReviewSearch({
             }}
           >
             <DisclosureSummary
+              data-review-criteria=""
               className={cn(
                 buttonVariants({ variant: 'ghost' }),
                 'ui-control cursor-pointer font-normal text-muted-foreground',

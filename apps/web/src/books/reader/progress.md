@@ -29,6 +29,11 @@ Other chapters and translations show only the reader's bookmark names. Selecting
 entry and checks present access to the exact frozen chapter and language before navigating. The block
 position stays in memory for that navigation. An inaccessible bookmark can still be removed by its owner.
 
+[Account bookmarks in Library](../../library/reading.md#account-bookmarks) also finds a passage without
+first opening its release. Share the exact pair and bookmark ID resolver with Tools. Recheck the reader
+before and after chapter admission. Only a matching live chapter can consume the incoming block focus.
+A failed or offline visit cancels it. The chapter URL alone opens no private position.
+
 The device list stores an explicitly supplied name and exact zero-offset
 block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
 available releases. A saved quotation also carries its selected text offset, length and digest. The device stores

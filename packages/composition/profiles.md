@@ -159,10 +159,12 @@ release defines, in this order: `schema:author`, `schema:illustrator`, `schema:t
 `schema:isPartOf`. The series template uses contents not editions: series works (`wdt:P179`), parts (`schema:isPartOf`)
 and inverse `rezics:crossMediaCounterpart`.
 
-For Contents inherited from a base, `resolveCatalogueSubjectView` checks each top-level membership
-`SubjectList` against the inverse targets in the selected release before stream selection and read planning.
-A Book or Edition keeps its parts (`wdt:P361`). A TV Season can also list episodes (`schema:isPartOf`).
-Only a declared target mismatch removes a list. Explicit type templates and recovery for failed reads stay intact.
+For Overview and Contents inherited from a base, `resolveCatalogueSubjectView` checks each top-level
+membership `SubjectList` against the inverse targets in the selected release before stream selection and
+read planning. A Book, Edition or file keeps its parts (`wdt:P361`). A TV Season or TV Series can list
+episodes (`schema:isPartOf`). A file can separately identify an episode it encodes (`schema:encodesCreativeWork`).
+Only a declared target mismatch removes a list. Missing descriptors, failed reads and explicit type templates
+keep their existing behavior.
 
 For a Book with a `RelatedWorks` directory in Relations, `resolveView` replaces the individual
 work groups in Overview with the installed twelve-title preview. The outgoing side-story parent

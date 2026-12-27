@@ -1,0 +1,381 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { BookMarkedIcon, BookOpenIcon, ChevronDownIcon } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, startTrail } from '../search/visited-pages';
+import { languageName } from '../subject/language';
+import { useLibraryApplication, type RecoveryObserver, type RecoveryObservation } from './application';
+import {
+  readPassageDirectory,
+  type PassageKey,
+  type PassagePage,
+  type PassageRead,
+  type PassageResult,
+} from './passage-directory-read';
+import { openLibraryPassage, passageOrigin, type DirectoryWindow } from './passage-directory-return';
+
+const first = { cursor: undefined, trail: startTrail(undefined) };
+const keyOf = ({ catalogueId, publicationRevisionId, id }: PassageKey) =>
+  [catalogueId, publicationRevisionId, id].join('/');
+type Choice = { key: string; result?: PassageResult };
+type Owner = { observer: RecoveryObserver; session: RecoveryObservation; locale: Locale };
+
+export function AccountPassageDirectory({ locale, linked }: { locale: Locale; linked: boolean }) {
+  const client = useQueryClient();
+  const application = useLibraryApplication();
+  const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
+  const session = useSyncExternalStore<RecoveryObservation | null>(observer.subscribe, observer.read, () => null);
+  // Equal-value session or exposure replacements must unmount the private page too.
+  const [generation, setGeneration] = useState({ session, key: 0 });
+  if (generation.session !== session) {
+    setGeneration({ session, key: generation.key + 1 });
+    return null;
+  }
+  if (!session || session.initializing) return null;
+  return (
+    <Directory
+      key={[locale, generation.key, linked].join('/')}
+      observer={observer}
+      session={session}
+      locale={locale}
+      linked={linked}
+    />
+  );
+}
+
+function Directory({ observer, session, locale, linked }: Owner & { linked: boolean }) {
+  const router = useRouter();
+  const [visit] = useState(() => (session.subject ? passageOrigin(router, locale, session.subject) : undefined));
+  const [expanded, setExpanded] = useState(linked || !!visit);
+  const [windowPage, setWindowPage] = useState<DirectoryWindow>(visit?.origin.window ?? first);
+  const [result, setResult] = useState<PassageResult>();
+  const [choice, setChoice] = useState<Choice>();
+  const [showAll, setShowAll] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const heading = useRef<HTMLButtonElement>(null);
+  const returning = useRef(visit);
+  const row = useRef<HTMLButtonElement>(null);
+  const [opening, setOpening] = useState(false);
+  const options = { locale };
+  const label = m.book_reader_bookmarks({}, options);
+
+  const read = useCallback(
+    async (action: PassageRead['action']): Promise<PassageResult | undefined> => {
+      pending.current?.abort();
+      if (observer.read() !== session) return;
+      const { subject, csrfToken } = session;
+      if (!subject || !csrfToken) return { state: 'denied' };
+      const controller = new AbortController();
+      pending.current = controller;
+      const { signal } = controller;
+      const stop = action.kind === 'open' ? router.history.subscribe(() => controller.abort()) : undefined;
+      try {
+        const outcome = await readPassageDirectory({
+          data: { locale, expectedReader: subject, expectedCredential: csrfToken, action },
+          headers: { 'X-CSRF-Token': csrfToken },
+          signal,
+        }).catch(() => ({ state: 'unavailable' }) as const);
+        if (!signal.aborted && observer.read() === session) return outcome;
+      } finally {
+        stop?.();
+        if (pending.current === controller) pending.current = null;
+      }
+    },
+    [locale, observer, router, session],
+  );
+
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    setResult(undefined);
+    setChoice(undefined);
+    setOpening(false);
+    setShowAll(false);
+    const origin = returning.current;
+    void read({ kind: 'list', ...(windowPage.cursor && { cursor: windowPage.cursor }) }).then((next) => {
+      if (!next) return;
+      if (origin) setShowAll(true);
+      setResult(next);
+    });
+    return () => pending.current?.abort();
+  }, [expanded, windowPage, read]);
+
+  useLayoutEffect(() => {
+    const origin = returning.current;
+    if (!origin || !result) return;
+    returning.current = undefined;
+    origin.retire();
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === document.getElementById('main-content')
+    ) {
+      (row.current ?? heading.current)?.focus();
+    }
+  }, [result]);
+
+  async function select(target: PassageKey, open = false) {
+    if (opening) return;
+    const key = keyOf(target);
+    if (!open && choice?.key === key && choice.result?.state === 'inspected') {
+      pending.current?.abort();
+      setChoice(undefined);
+      return;
+    }
+    if (open) setOpening(true);
+    else setChoice({ key });
+    const cancel = () => pending.current?.abort();
+    if (open) {
+      window.addEventListener('blur', cancel);
+      document.addEventListener('pointerdown', cancel, true);
+      document.addEventListener('focusin', cancel);
+    }
+    try {
+      const response = await read({ kind: open ? 'open' : 'inspect', target });
+      if (!response || observer.read() !== session) return;
+      if (open && response.state !== 'open')
+        (response.state === 'denied' ? heading : row).current?.focus({ preventScroll: true });
+      if (response.state === 'denied') {
+        setChoice(undefined);
+        setResult(response);
+      } else if (response.state === 'open' && session.subject) {
+        const moved = await openLibraryPassage(
+          router,
+          observer,
+          locale,
+          session.subject,
+          { window: windowPage, target },
+          response.address,
+        ).catch(() => false);
+        if (!moved) setChoice({ key, result: { state: 'unavailable' } });
+      } else setChoice({ key, result: response });
+    } finally {
+      if (open) {
+        window.removeEventListener('blur', cancel);
+        document.removeEventListener('pointerdown', cancel, true);
+        document.removeEventListener('focusin', cancel);
+        setOpening(false);
+      }
+    }
+  }
+
+  const page = result?.state === 'listed' ? result.page : undefined;
+  const refresh = () => {
+    heading.current?.focus();
+    setWindowPage({ ...windowPage });
+  };
+  const retry = (failure: PassageResult, target?: PassageKey) => (
+    <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+      {failure.state === 'denied'
+        ? m.library_passage_denied({}, options)
+        : failure.state === 'stale'
+          ? m.library_progress_discovery_stale({}, options)
+          : failure.state === 'missing'
+            ? m.library_passage_missing({}, options)
+            : failure.state === 'withheld'
+              ? m.library_passage_notebook_target_unavailable({}, options)
+              : m.library_passage_error({}, options)}
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={
+          failure.state === 'stale'
+            ? () => setWindowPage({ ...first })
+            : target && failure.state === 'unavailable'
+              ? () => select(target)
+              : refresh
+        }
+      >
+        {failure.state === 'stale'
+          ? m.library_continue_first_window({}, options)
+          : target && failure.state === 'unavailable'
+            ? m.library_progress_retry({}, options)
+            : m.library_hosted_refresh({}, options)}
+      </Button>
+    </div>
+  );
+
+  return (
+    <section id="account-bookmarks" className="min-w-0 scroll-mt-20 border-b pb-3">
+      <h2>
+        <button
+          type="button"
+          ref={heading}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="group flex min-h-10 w-full items-center gap-2 rounded-sm text-start text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <BookMarkedIcon className="size-5 text-primary" aria-hidden />
+          {label}
+          <ChevronDownIcon className="ms-auto size-4 group-aria-expanded:rotate-180" aria-hidden />
+        </button>
+      </h2>
+      {expanded && (
+        <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
+          {page ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {page.items.length
+                    ? m.library_passage_guide({}, options)
+                    : m.book_reader_bookmarks_empty({}, options)}
+                </p>
+                <Button variant="ghost" size="sm" onClick={refresh}>
+                  {m.library_hosted_refresh({}, options)}
+                </Button>
+              </div>
+              <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">
+                {page.items.map((group) => (
+                  <PassageGroup
+                    key={group.catalogueId + '/' + group.publicationRevisionId}
+                    group={group}
+                    page={page}
+                    locale={locale}
+                    showAll={showAll}
+                    choice={choice}
+                    select={select}
+                    opening={opening}
+                    returning={returning.current?.origin.target}
+                    focusRef={row}
+                    retry={retry}
+                  />
+                ))}
+              </div>
+              {!showAll && page.items.some((group) => group.rows.length > 3) && (
+                <Button variant="outline" size="sm" onClick={() => setShowAll(true)}>
+                  {m.disclosure_show_more({}, options)}
+                </Button>
+              )}
+              <VisitedPageNavigation
+                section={label}
+                locale={locale}
+                current={windowPage.cursor}
+                trail={windowPage.trail}
+                offered={page.nextCursor}
+                busy={opening}
+                onSelect={(cursor, move) => {
+                  heading.current?.focus();
+                  setWindowPage({ cursor, trail: advanceTrail(windowPage.trail, windowPage.cursor, cursor, move) });
+                }}
+              />
+            </>
+          ) : result ? (
+            retry(result)
+          ) : (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.library_passage_loading({}, options)}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PassageGroup({
+  group,
+  page,
+  showAll,
+  locale,
+  choice,
+  select,
+  opening,
+  returning,
+  focusRef,
+  retry,
+}: {
+  group: PassagePage['items'][number];
+  page: PassagePage;
+  showAll: boolean;
+  locale: Locale;
+  choice: Choice | undefined;
+  select: (target: PassageKey, open?: boolean) => void;
+  opening: boolean;
+  returning: PassageKey | undefined;
+  focusRef: React.Ref<HTMLButtonElement>;
+  retry: (failure: PassageResult, target: PassageKey) => React.ReactNode;
+}) {
+  const { catalogueId, publicationRevisionId, rows } = group;
+  const options = { locale };
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [row.name],
+  );
+  const reference = shortenIdentifier(
+    publicationRevisionId,
+    page.items.map((item) => item.publicationRevisionId),
+  );
+  const publication = m.library_passage_release({ ref: reference }, options);
+  return (
+    <div className="min-w-0 rounded-lg border">
+      <h3 className="px-3 pt-2 text-xs wrap-anywhere text-muted-foreground">{publication}</h3>
+      <ul className="divide-y">
+        {rows.slice(0, showAll ? rows.length : 3).map(({ id, name }) => {
+          const target = { catalogueId, publicationRevisionId, id };
+          const key = keyOf(target);
+          const selected = choice?.key === key;
+          const detail = selected ? choice?.result : undefined;
+          const tied = peers.get(id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                ref={selected || (returning && keyOf(returning) === key) ? focusRef : undefined}
+                className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                aria-expanded={selected}
+                onClick={() => select(target)}
+              >
+                <span>
+                  <bdi>{name}</bdi>
+                  <span className="sr-only"> · {publication}</span>
+                  {tied && (
+                    <bdi dir="ltr" className="ms-2 text-xs text-muted-foreground">
+                      {shortenIdentifier(id, tied)}
+                    </bdi>
+                  )}
+                </span>
+                <ChevronDownIcon className="size-4 shrink-0 group-aria-expanded:rotate-180" aria-hidden />
+              </button>
+              {selected && (
+                <div className="space-y-2 px-3 pb-3 text-sm wrap-anywhere">
+                  {!detail ? (
+                    <span role="status">{m.library_passage_loading({}, options)}</span>
+                  ) : detail.state === 'inspected' ? (
+                    <>
+                      <div role="status">
+                        {detail.book && (
+                          <p className="text-muted-foreground">
+                            {m.library_passage_current({}, options)} · <bdi>{detail.book}</bdi>
+                          </p>
+                        )}
+                        <p className="font-medium">
+                          <bdi>{detail.title}</bdi>
+                          {detail.language && (
+                            <>
+                              {' '}
+                              · <bdi>{languageName(detail.language, locale) ?? detail.language}</bdi>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <Button size="sm" aria-disabled={opening} onClick={() => select(target, true)}>
+                        <BookOpenIcon aria-hidden />
+                        {opening ? m.book_reader_loading({}, options) : m.library_passage_open({}, options)}
+                      </Button>
+                    </>
+                  ) : (
+                    retry(detail, target)
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

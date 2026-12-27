@@ -130,9 +130,14 @@ function listCaller(owner: AccountActor): string {
     .digest('hex');
 }
 
-function listBinding(owner: AccountActor, route: number, limit: number): CursorBinding {
+export function hostedReadingListBinding(
+  owner: AccountActor,
+  route: number,
+  limit: number,
+  operation: 'library.hosted_reading.list' | 'library.passage_bookmarks.directory',
+): CursorBinding {
   return {
-    operation: 'library.hosted_reading.list',
+    operation,
     parameters: { accountId: owner.accountId, route, caller: listCaller(owner), limit },
   };
 }
@@ -292,7 +297,7 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
       };
       alive();
       const now = (dependencies.clock ?? systemClock)().getTime();
-      const binding = listBinding(owner, route, limit);
+      const binding = hostedReadingListBinding(owner, route, limit, 'library.hosted_reading.list');
       const selected = await withHostedReadingOwnerHome(
         dependencies,
         owner,

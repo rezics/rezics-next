@@ -6,6 +6,7 @@ import { useOperationAdmission } from '../../kernel/exposure';
 import { audienceLabel } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
+import { RatingConflictView, ratingDraftKey, type RatingConflict } from '../../ratings/rating-conflict';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import { activeRealmQuestion, type ReleaseRatingType } from '../../ratings/work-sources-config';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -71,15 +72,7 @@ export function WorkQuestionAnswer({
     return null;
   return (
     <AnswerDialog
-      key={JSON.stringify([
-        binding.key,
-        props.release?.type,
-        id,
-        question.id,
-        question.revision,
-        question.lifecycle?.revision,
-        question.scale,
-      ])}
+      key={JSON.stringify([binding.key, props.release?.type, id, ratingDraftKey(question)])}
       {...props}
       binding={binding}
       credential={session.csrfToken}
@@ -116,6 +109,7 @@ function AnswerDialog({
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [original, setOriginal] = useState<WorkQuestionRequest>();
+  const [conflict, setConflict] = useState<RatingConflict>();
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
   useLayoutEffect(() => () => active.current?.abort(), []);
   const lock = release?.onLock;
@@ -139,11 +133,30 @@ function AnswerDialog({
     expectedCredential: credential,
   };
 
+  function refreshSource() {
+    if (release) release.refresh();
+    else void client.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
+  }
+
+  function save(units: number, audience: 'public' | 'private') {
+    if (!answer) return;
+    void send({
+      ...address,
+      change: {
+        units,
+        audience,
+        key: crypto.randomUUID(),
+        expectedRevision: answer.units === null ? null : answer.revision,
+      },
+    });
+  }
+
   async function send(request: WorkQuestionRequest) {
     if (active.current || !binding.isCurrent()) return;
     const controller = new AbortController();
     active.current = controller;
     const { change } = request;
+    if (conflict) setConflict(change ? undefined : { ...conflict, reading: 'loading' });
     const checking = !change && !!original;
     if (checking) setReading({ kind: 'loading' });
     else setReading({ kind: 'idle' });
@@ -175,16 +188,30 @@ function AnswerDialog({
       setReading(current ? { ...current, kind: 'ready' } : { kind: 'unavailable' });
       return;
     }
-    if (result.kind === 'uncertain' || (original && result.kind === 'unavailable')) {
+    // A changed definition can stop an original-command retry before it reaches the vote service.
+    // It says nothing about delivery of the earlier request.
+    if (result.kind === 'uncertain' || (original && (result.kind === 'unavailable' || result.kind === 'stale'))) {
       setOriginal(request);
       return;
     }
     setOriginal(undefined);
     setAnswer(current);
+    if (!change && conflict) {
+      // The read revalidates the exact configured question, scale, Realm and target before reading the vote.
+      setConflict({ ...conflict, reading: current ? 'ready' : result.kind === 'stale' ? 'changed' : 'failed' });
+      return;
+    }
+    if (change && result.kind === 'stale') {
+      setConflict({
+        question,
+        draft: change.units === null ? { units: null } : { units: change.units, audience: change.audience },
+        reading: 'idle',
+      });
+      return;
+    }
     if (result.kind === 'acknowledged') {
       void client.invalidateQueries({ queryKey: ['own-votes', binding.reader] });
-      if (release) release.refresh();
-      else void client.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
+      refreshSource();
       if (!current) setNotice(m.library_my_ratings_readback_unavailable({}, options));
       else if (
         change &&
@@ -232,7 +259,7 @@ function AnswerDialog({
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);
-          if (!original && !pending) void send(address);
+          if (!original && !pending && !conflict) void send(address);
         }}
       >
         {operation === 'write'
@@ -267,7 +294,7 @@ function AnswerDialog({
             {release && (
               <ResourceIdentifier label={m.draft_preview_subject_id({}, options)} value={subjectId} locale={locale} />
             )}
-            {question.meaning && question.meaning !== question.label && (
+            {!conflict && question.meaning && question.meaning !== question.label && (
               <p className="text-sm text-muted-foreground">{question.meaning}</p>
             )}
             {attempted && original ? (
@@ -282,6 +309,24 @@ function AnswerDialog({
                 locale={locale}
                 onRead={() => void send(address)}
                 onRetry={() => void send(original)}
+              />
+            ) : conflict ? (
+              <RatingConflictView
+                conflict={conflict}
+                current={answer}
+                locale={locale}
+                onRead={() => void send(address)}
+                onKeep={() => {
+                  setOpen(false);
+                  setConflict(undefined);
+                  if (conflict.reading === 'changed') refreshSource();
+                }}
+                onSave={() => {
+                  if (conflict.draft.units === null) {
+                    setConflict(undefined);
+                    setConfirm(true);
+                  } else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
+                }}
               />
             ) : confirm ? (
               <div className="space-y-3">
@@ -328,17 +373,7 @@ function AnswerDialog({
                 state={{ ...answer, kind: 'ready' }}
                 pending={pending}
                 failure={notice}
-                onSet={(units, audience) =>
-                  void send({
-                    ...address,
-                    change: {
-                      units,
-                      audience,
-                      key: crypto.randomUUID(),
-                      expectedRevision: answer.units === null ? null : answer.revision,
-                    },
-                  })
-                }
+                onSet={save}
                 onClear={() => setConfirm(true)}
               />
             )}

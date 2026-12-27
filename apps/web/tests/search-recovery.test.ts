@@ -198,7 +198,7 @@ test('recovery offers appropriate manual actions, honors Retry-After, and never 
   const render = (recovery: SearchRecoveryState) =>
     renderToStaticMarkup(createElement(SearchRecovery, { state: recovery, retryHref, restartHref, onRetry() {} }));
   const waiting = render({ status: 'index-not-ready', retryAt: Date.now() + 60_000 });
-  expect(waiting).toContain(m.search_reader_results_unavailable());
+  expect(waiting).toContain(m.search_reader_results_not_ready());
   expect(waiting).toContain(m.search_facet_retry());
   expect(waiting).toContain('disabled');
   expect(waiting).toContain('Wait a moment');
@@ -212,7 +212,7 @@ test('recovery offers appropriate manual actions, honors Retry-After, and never 
     expect(html).not.toContain('href=');
     expect(html).not.toContain('<button');
   }
-  expect(render({ status: 'source-not-ready' })).toContain(m.search_reader_results_unavailable());
+  expect(render({ status: 'source-not-ready' })).toContain(m.search_reader_results_not_ready());
   expect(render({ status: 'unavailable' })).toContain(m.search_reader_results_unavailable());
   expect(render({ status: 'sparse' })).toContain(m.search_recovery_sparse());
   expect(render({ status: 'exhausted' })).toContain(m.search_recovery_exhausted());

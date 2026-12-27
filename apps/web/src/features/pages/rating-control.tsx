@@ -22,6 +22,7 @@ import {
 } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
+import { RatingConflictView, ratingDraftKey, type RatingConflict } from '../../ratings/rating-conflict';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
 import { CoverRating } from './cover-rating';
@@ -33,8 +34,8 @@ import {
   type PersonalScoreWriteCommand,
   type PersonalScoreWriteResult,
 } from '../../library/score-write';
-import { subjectOwnRatingQuery, subjectRatingQuery } from './subject-queries';
-import { type RatingQuestion, type SubjectOwnRating } from './subject-ratings';
+import { readSubjectRatings, subjectOwnRatingQuery, subjectRatingQuery } from './subject-queries';
+import { QUESTION, validRatingUnits, type RatingQuestion, type SubjectOwnRating } from './subject-ratings';
 import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 
 export type RatingControlState =
@@ -328,6 +329,11 @@ export function RatingControlView({
           />
         }
       >
+        {failure !== null && (
+          <p className="text-sm" role="status">
+            {failure}
+          </p>
+        )}
         <RatingFormIdentity question={question} subjectId={subjectId} returnTo={returnTo} />
         {stars ? (
           <>
@@ -504,11 +510,6 @@ export function RatingControlView({
                 : m.subject_rating_control_save({}, options)}
           </Button>
         </div>
-        {failure === null ? null : (
-          <p className="text-sm" role="status">
-            {failure}
-          </p>
-        )}
       </Field.Root>
       {fallback}
     </div>
@@ -637,7 +638,7 @@ function boundRatingCommand(
     subjectId,
     units,
     ...(audience && units !== null ? { audience } : {}),
-    ...(expectedRevision === undefined || units === null ? {} : { expectedRevision }),
+    ...(expectedRevision === undefined ? {} : { expectedRevision }),
     idempotencyKey,
     expectedReader: originatingBinding.reader,
     expectedCredential,
@@ -653,6 +654,7 @@ function boundRatingCommand(
 
 type PendingRatingCommand = Readonly<{
   request: QuestionBoundRatingInput;
+  question: RatingQuestion;
   // An unchanged audience may be omitted from a write while the saved revision is unavailable.
   selectedAudience: RecordAudience | undefined;
   sender: RatingWrite;
@@ -721,6 +723,7 @@ function MountedSubjectRatingControl({
     return () => {
       mounted.current = false;
       pendingCommand.current = null;
+      if (activePending.current instanceof AbortController) activePending.current.abort();
       activePending.current = null;
     };
   }, []);
@@ -737,6 +740,7 @@ function MountedSubjectRatingControl({
   }, [initialFailure, initialResult, locale]);
   const [retryable, setRetryable] = useState(false);
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
+  const [conflict, setConflict] = useState<RatingConflict & { revision?: number | null }>();
   if (!question) return render?.(null) ?? null;
   const state: RatingControlState =
     session === 'unknown'
@@ -756,12 +760,24 @@ function MountedSubjectRatingControl({
               ? { kind: 'unavailable' }
               : { kind: 'ready', units: own.units, ...(own.audience ? { audience: own.audience } : {}) };
 
+  const draftKey = ratingDraftKey(question);
+  const checked =
+    conflict?.reading === 'ready' &&
+    own?.kind === 'ready' &&
+    !own.provisional &&
+    conflict.revision === (own.units === null ? null : own.revision) &&
+    ratingDraftKey(conflict.question) === draftKey;
+
   const change = (units: number | null, audience?: RecordAudience) => {
     // Resolve the original command before a new rating can replace its recovery receipt.
     if (!binding?.isCurrent() || !mounted.current || activePending.current || retryable) return;
     const command = personalScoreWriteCommand(null, units);
     const expectedCredential = queryClient.getQueryData<BrowserSession>(sessionQueryKey)?.csrfToken ?? '';
-    if (own?.kind !== 'ready') return;
+    if (own?.kind !== 'ready' || state.kind !== 'ready') return;
+    if (conflict) {
+      if (!checked) return;
+      setConflict(undefined);
+    }
     if (
       reviewComposer &&
       (!reviewComposer.isEditable() || units === null || own.provisional || (own.units !== null && !own.revision))
@@ -788,7 +804,7 @@ function MountedSubjectRatingControl({
           headers: { 'X-CSRF-Token': request.expectedCredential },
         });
       });
-    const original = Object.freeze({ request, sender, binding, selectedAudience: audience });
+    const original = Object.freeze({ request, question, sender, binding, selectedAudience: audience });
     pendingCommand.current = original;
     setRetryable(false);
     setReading({ kind: 'idle' });
@@ -832,11 +848,21 @@ function MountedSubjectRatingControl({
             void queryClient.invalidateQueries({
               queryKey: subjectRatingQuery(subjectId, locale, 'question').queryKey,
             });
+          } else if (result.stale && original.request.question.id === QUESTION) {
+            setConflict({
+              question: original.question,
+              draft: { units: original.request.units, audience: original.selectedAudience },
+              reading: 'idle',
+            });
           }
           const notice = personalScoreWriteNotice(outcome);
           setRetryable(notice === 'uncertain');
           if (notice !== 'uncertain') pendingCommand.current = null;
-          setFailure(ratingNotice(locale, outcome));
+          setFailure(
+            result.stale && !reviewComposer && original.request.question.id === QUESTION
+              ? null
+              : ratingNotice(locale, outcome),
+          );
         },
       });
       if (saved && isCurrent()) {
@@ -882,6 +908,49 @@ function MountedSubjectRatingControl({
     }
   };
 
+  async function reloadConflict() {
+    if (!conflict || !binding?.isCurrent() || !mounted.current || activePending.current) return;
+    const attempt = new AbortController();
+    const revision = binding.scope.getWriteRevision?.();
+    const live = () => mounted.current && binding.isCurrent() && activePending.current === attempt;
+    activePending.current = attempt;
+    setConflict({ ...conflict, reading: 'loading' });
+    try {
+      // Keep the last usable public question mounted if either independent read fails.
+      const [sources, answer] = await Promise.all([
+        readSubjectRatings({ data: { id: subjectId, locale, source: 'question' }, signal: attempt.signal }),
+        queryClient.fetchQuery(subjectOwnRatingQuery(subjectId, locale, binding.scope)),
+      ]);
+      if (!live()) return;
+      const fresh = sources.question.kind === 'ready' ? sources.question.value : undefined;
+      if (
+        !fresh ||
+        fresh.id !== conflict.question.id ||
+        fresh.grain !== conflict.question.grain ||
+        fresh.lifecycle?.state === 'retired' ||
+        revision !== binding.scope.getWriteRevision?.() ||
+        answer.kind !== 'ready' ||
+        answer.provisional ||
+        answer.reader !== binding.reader ||
+        (answer.units !== null &&
+          (!answer.revision || !answer.audience || !validRatingUnits(answer.units, fresh.scale)))
+      ) {
+        setConflict({ ...conflict, reading: 'failed' });
+        return;
+      }
+      queryClient.setQueryData(subjectRatingQuery(subjectId, locale, 'question').queryKey, sources);
+      setConflict({
+        ...conflict,
+        reading: ratingDraftKey(conflict.question) === ratingDraftKey(fresh) ? 'ready' : 'changed',
+        revision: answer.units === null ? null : answer.revision!,
+      });
+    } catch {
+      if (live()) setConflict({ ...conflict, reading: 'failed' });
+    } finally {
+      if (activePending.current === attempt) activePending.current = null;
+    }
+  }
+
   const original = retryable ? pendingCommand.current : null;
   const control = (
     <CoverRating
@@ -892,7 +961,7 @@ function MountedSubjectRatingControl({
       locale={locale}
       returnTo={returnTo}
       pending={pending}
-      recovering={original !== null}
+      recovering={original !== null || !!conflict}
       failure={failure}
       fallback={
         reviewComposer ? null : (
@@ -908,29 +977,44 @@ function MountedSubjectRatingControl({
       }
     >
       <div className="min-w-0 space-y-3">
-        <RatingControlView
-          key={JSON.stringify([question.id, question.revision])}
-          question={question}
-          hideQuestionLabel={hideQuestionLabel}
-          inDialog={inDialog}
-          nativeFallback={!reviewComposer}
-          allowClear={!reviewComposer}
-          failure={original ? null : failure}
-          locale={locale}
-          onClear={() => change(null)}
-          onSet={change}
-          pending={
-            pending ||
-            reading.kind === 'loading' ||
-            (!!reviewComposer && !original && own?.kind === 'ready' && own.units !== null && !own.revision)
-          }
-          preserveDraft={retryable}
-          recovering={original !== null}
-          returnTo={returnTo}
-          state={state}
-          subjectId={subjectId}
-        />
-        {!original && state.kind === 'unavailable' && session === 'signed-in' && ownRatingRetry && (
+        {conflict ? (
+          <RatingConflictView
+            conflict={conflict}
+            updatedQuestion={question}
+            current={checked && state.kind === 'ready' ? state : undefined}
+            locale={locale}
+            onRead={() => void reloadConflict()}
+            onKeep={() => {
+              setConflict(undefined);
+              if (checked) setSavedCount((count) => count + 1);
+            }}
+            onSave={() => change(conflict.draft.units, conflict.draft.audience)}
+          />
+        ) : (
+          <RatingControlView
+            key={draftKey}
+            question={question}
+            hideQuestionLabel={hideQuestionLabel}
+            inDialog={inDialog}
+            nativeFallback={!reviewComposer}
+            allowClear={!reviewComposer}
+            failure={original ? null : failure}
+            locale={locale}
+            onClear={() => change(null)}
+            onSet={change}
+            pending={
+              pending ||
+              reading.kind === 'loading' ||
+              (!!reviewComposer && !original && own?.kind === 'ready' && own.units !== null && !own.revision)
+            }
+            preserveDraft={retryable}
+            recovering={original !== null}
+            returnTo={returnTo}
+            state={state}
+            subjectId={subjectId}
+          />
+        )}
+        {!original && !conflict && state.kind === 'unavailable' && session === 'signed-in' && ownRatingRetry && (
           <Button
             className="ui-control-sm mx-auto flex"
             type="button"

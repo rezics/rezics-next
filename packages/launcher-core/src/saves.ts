@@ -569,6 +569,7 @@ export class Saves {
       journal.items.push({ rootId: target.id, target: target.path, before });
       copies.push(stage);
     }
+    let recoverySnapshotId: string | null = null;
     await writeJson(this.journal, journal);
     try {
       for (const [index, item] of journal.items.entries()) {
@@ -620,6 +621,7 @@ export class Saves {
           item.beforeSha256 = digest;
         }
         await confirmDestinations();
+        recoverySnapshotId = recovery.id;
       }
       // Bind the displaced trees to the independently stored Before restore snapshot.
       for (const [index, item] of journal.items.entries()) {
@@ -647,5 +649,6 @@ export class Saves {
     } finally {
       await recoverSaveRestore(this.journal, async () => roots, this.linuxRenameDirectory);
     }
+    return { recoverySnapshotId };
   }
 }

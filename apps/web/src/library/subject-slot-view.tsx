@@ -48,7 +48,7 @@ import {
   searchSubjectLabelsAction,
   restoreSubjectLibrarySlot,
 } from './subject-slot-actions';
-import { CollectionChooserPanel } from './subject-collection-journey/chooser';
+import { CollectionChooserPanel, CollectionReceipt } from './subject-collection-journey/chooser';
 import { PublicCollectionsPanel } from './subject-collection-journey/public';
 import { publicCountOf, type CapturedChooserTarget } from './subject-collection-journey';
 import type {
@@ -119,7 +119,9 @@ import {
   Settings2,
   Trash2,
 } from 'lucide-react';
-import { libraryEntryTitle } from './entry-title';
+import { entryTargetScope, libraryEntryTitle } from './entry-title';
+import { visibilityLabel } from './collection-visibility-field';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
 /** Carry the page's disclosed identity into the picker without changing links or personal records. */
@@ -500,6 +502,15 @@ function SubjectLibrarySlotView({
   const [labelPending, setLabelPending] = useState(false);
   const [labelNotice, setLabelNotice] = useState<string | undefined>(data.labelResult);
   const labelUndoStatusId = useId();
+  const memberRetryMessageId = useId();
+  const memberReceipt = useRef<HTMLParagraphElement>(null);
+  const memberRetryFocus = useRef(false);
+  const memberRetryButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (memberPending || !memberRetryFocus.current) return;
+    memberRetryFocus.current = false;
+    if (document.activeElement === document.body) (memberReceipt.current ?? memberRetryButton.current)?.focus();
+  }, [memberPending, memberResult]);
   const labelRetryMessageId = useId();
   const labelResultFocus = useRef<'undo' | 'retry' | { assignmentId: string } | null>(null);
   const [labelUndo, setLabelUndo] = useState<(SubjectLabelUndo & { removedName?: string }) | undefined>(data.labelUndo);
@@ -2121,6 +2132,24 @@ function SubjectLibrarySlotView({
       <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
     </Link>
   );
+  const entryScope =
+    !saveOnly && (entry || uncertainEntry.current) ? entryTargetScope(subject, editionFacts) : undefined;
+  const scopeNote = entryScope ? (
+    <p className="mb-1 w-full text-sm text-muted-foreground wrap-anywhere">
+      <bdi>{entryScope}</bdi>
+    </p>
+  ) : null;
+  const memberInput = uncertainMember.current?.input;
+  const memberRetry =
+    hydrated &&
+    !memberPending &&
+    memberInput?.subjectId === subject.id &&
+    memberInput.expectedReader === data.provenance?.viewer &&
+    collectionLifetime.current('collection.list', 'collection_member.create')
+      ? memberInput
+      : null;
+  const outsideReceipt =
+    !panelOpen && memberResult === 'added' && collectionLifetime.current('collection.list') ? chooserTarget : null;
   const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
@@ -2237,7 +2266,13 @@ function SubjectLibrarySlotView({
                   receipt={chooserTarget}
                   publicRows={data.publicCollections}
                   destinationChanged={memberResult === 'destination-changed'}
-                  notice={memberResult && memberResult !== 'added' ? resultText : null}
+                  notice={
+                    memberRetry && memberResult === 'unavailable'
+                      ? null
+                      : memberResult && memberResult !== 'added'
+                        ? resultText
+                        : null
+                  }
                   current={() => panelOpen && collectionLifetime.current('collection.list')}
                   readPage={readChooserPage}
                   onSelect={(target) => {
@@ -2294,6 +2329,7 @@ function SubjectLibrarySlotView({
           onSubmit={(event) => event.preventDefault()}
           className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
         >
+          {scopeNote}
           <input type="hidden" name="subjectId" value={subject.id} />
           {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
           {typeof entry?.incarnationId === 'string' ? (
@@ -2303,6 +2339,7 @@ function SubjectLibrarySlotView({
             subject={subject}
             entry={entry}
             receivedLabel={entryStateLabel}
+            targetScope={entryScope}
             bookLayout={bookLayout}
             withReader={!!reading}
             progressAction={grouped && progressAction(true)}
@@ -2379,30 +2416,39 @@ function SubjectLibrarySlotView({
         uncertainEntry.current.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
       ) &&
       (uncertainEntry.current.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted) ? (
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          data-entry-state-retry={uncertainEntry.current.input.action === 'save' ? true : undefined}
-          data-entry-removal-retry={uncertainEntry.current.input.action === 'clear' ? true : undefined}
-          disabled={pending}
-          onClick={() => {
-            const original = uncertainEntry.current;
-            if (
-              original &&
-              entryLifetime.current(
-                'library_entry.get',
-                original.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
-              ) &&
-              (original.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted)
-            )
-              void writeEntry(original.input, original.previous);
-          }}
-        >
-          {uncertainEntry.current.input.action === 'save'
-            ? m.library_entry_review_retry()
-            : m.library_entry_removal_retry()}
-        </Button>
+        <div className="grid min-w-0 basis-full justify-items-start gap-2 text-sm wrap-anywhere">
+          {uncertainEntry.current.review ? (
+            <p role="alert">
+              {m.library_entry_review_proposed()} · <bdi>{uncertainEntry.current.review.stateLabel}</bdi>
+              {' · '}
+              {audienceLabel(uncertainEntry.current.review.audience)}
+            </p>
+          ) : null}
+          <Button
+            className="ui-control h-auto max-w-full whitespace-normal"
+            type="button"
+            variant="outline"
+            data-entry-state-retry={uncertainEntry.current.input.action === 'save' ? true : undefined}
+            data-entry-removal-retry={uncertainEntry.current.input.action === 'clear' ? true : undefined}
+            disabled={pending}
+            onClick={() => {
+              const original = uncertainEntry.current;
+              if (
+                original &&
+                entryLifetime.current(
+                  'library_entry.get',
+                  original.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
+                ) &&
+                (original.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted)
+              )
+                void writeEntry(original.input, original.previous);
+            }}
+          >
+            {uncertainEntry.current.input.action === 'save'
+              ? m.library_entry_review_retry()
+              : m.library_entry_removal_retry()}
+          </Button>
+        </div>
       ) : null}
     </>
   );
@@ -2439,6 +2485,7 @@ function SubjectLibrarySlotView({
           </p>
         )}
       </div>
+      {!canChooseState && scopeNote}
       <p className="font-medium wrap-anywhere" data-library-entry-state="">
         {entry ? entryStateLabel : m.library_entry_management_empty()}
       </p>
@@ -2616,6 +2663,7 @@ function SubjectLibrarySlotView({
           </div>
           {!canChooseState && saved && (
             <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
+              {scopeNote}
               <span data-library-entry-state className="min-w-0 wrap-anywhere">
                 {entryStateLabel}
               </span>
@@ -2658,10 +2706,43 @@ function SubjectLibrarySlotView({
           />
         </Exposure>
       )}
-      {hydrated && !panelOpen && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
-        <Button className="ui-control" type="button" variant="outline" onClick={retryMember}>
-          {m.library_selection_retry()}
-        </Button>
+      {outsideReceipt ? (
+        <CollectionReceipt
+          addedId={outsideReceipt.id}
+          receipt={outsideReceipt}
+          locale={locale}
+          subjectId={subject.id}
+          receiptStatus={memberReceipt}
+        />
+      ) : null}
+      {!panelOpen && memberRetry?.collectionId ? (
+        <div className="grid min-w-0 basis-full justify-items-start gap-2 text-sm wrap-anywhere">
+          <p id={memberRetryMessageId} role="alert" className="grid gap-1">
+            <bdi>{collectionSubject.label}</bdi>
+            <span className="font-medium">
+              <bdi>
+                {chooserTarget?.id === memberRetry.collectionId
+                  ? (chooserTarget.distinction ?? chooserTarget.title)
+                  : shortenIdentifier(memberRetry.collectionId)}
+              </bdi>
+              {memberRetry.expectedVisibility && <> · {visibilityLabel(memberRetry.expectedVisibility)}</>}
+            </span>
+            {m.library_subject_add_unconfirmed()}
+          </p>
+          <Button
+            className="ui-control h-auto max-w-full whitespace-normal"
+            type="button"
+            variant="outline"
+            ref={memberRetryButton}
+            aria-describedby={memberRetryMessageId}
+            onClick={(event) => {
+              memberRetryFocus.current = event.currentTarget === document.activeElement;
+              retryMember();
+            }}
+          >
+            {m.library_subject_retry_add()}
+          </Button>
+        </div>
       ) : null}
 
       {quick && !showPanel && publicCollections}
@@ -2686,7 +2767,9 @@ function SubjectLibrarySlotView({
       ) : null}
       {!savedState &&
       !entryRemovalMessage &&
+      !outsideReceipt &&
       !(panelOpen && memberResult) &&
+      !(memberRetry && memberResult === 'unavailable') &&
       resultText &&
       result !== 'cleared' &&
       result !== 'conflict' ? (
