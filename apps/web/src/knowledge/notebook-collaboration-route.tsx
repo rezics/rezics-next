@@ -172,19 +172,15 @@ function managementOperations(visit: Visit): KnowledgeNotebookCollaborationOpera
   };
 }
 
-function navigationOperations(visit: Visit, canFind: boolean): KnowledgeNavigationOperations {
+function navigationOperations(visit: Visit): KnowledgeNavigationOperations {
   return {
     current: visit.current,
     subscribeRetirement: visit.subscribeRetirement,
-    ...(canFind
-      ? {
-          findTitles: (request) =>
-            readNotebookTitles({
-              data: { ...request, notebookId: visit.notebookId, expected: visit.expected, collaboration: true },
-              headers: headers(visit.expected.csrfToken),
-            }),
-        }
-      : {}),
+    findTitles: (request) =>
+      readNotebookTitles({
+        data: { ...request, notebookId: visit.notebookId, expected: visit.expected, collaboration: true },
+        headers: headers(visit.expected.csrfToken),
+      }),
     async read(request) {
       if (request.kind !== 'outline') return { state: 'denied' };
       const result = await readKnowledgeCollaborativeOutline({
@@ -204,10 +200,7 @@ export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId
   const { visit, pending, read, locale } = useCollaborationVisit(notebookId);
   const returning = useKnowledgeNavigationReturn();
   const management = useMemo(() => (visit ? managementOperations(visit) : null), [visit]);
-  const outline = useOperationAdmission('knowledge_notebook.collaboration_outline');
-  const document = useOperationAdmission('knowledge_document.collaboration_read');
-  const canFind = outline === 'available' && document === 'available';
-  const navigation = useMemo(() => (visit ? navigationOperations(visit, canFind) : null), [visit, canFind]);
+  const navigation = useMemo(() => (visit ? navigationOperations(visit) : null), [visit]);
   if (pending && visit && navigation) {
     return (
       <KnowledgeNavigationEntry
