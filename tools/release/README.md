@@ -224,8 +224,65 @@ Deploy also prepares the current build for automatic recovery. Every prepared ar
 manual rollback target, must support the selected settings. To withdraw a selection, remove its key
 or list item. Increment `configRevision` and redeploy Main Web after each profile change.
 Rollback uses the current profile. Verify the affected shortcuts and guest list after each change,
-even when the build digest stays the same. [Dedicated origins](../../apps/web/docs/public-pages.md#product-addresses)
-remain disabled.
+even when the build digest stays the same.
+
+### Dedicated product hosts
+
+Leave `productOrigins` and `PRODUCT_ENTRIES` absent for ordinary Main. One Web Worker can serve
+[products and published Zone homes](../../apps/web/docs/public-pages.md#product-addresses) on dedicated
+first-party addresses. Each approved HTTPS origin must be a direct child of the profile domain.
+Reserve the whole host for the product. Confirm DNS ownership, proxying, certificate coverage, route
+capacity and a safe origin response if the route disappears. Keep shared services and the other
+environment separate. This tool never provisions DNS or registers a client from a product selection.
+
+For example, a staging profile under `staging.example.test` could host Notes in place and redirect
+a reading club to a public Zone. Add the following independent approval to `config.json`.
+
+```json
+{
+  "productOrigins": ["https://notes.staging.example.test", "https://club.staging.example.test"]
+}
+```
+
+After checking the registrations below, add these fields to the existing `main-web.json`. The
+entry list is a JSON string. Approval alone adds no route. Omit unused addresses.
+
+```json
+{
+  "SITE_ORIGINS": "https://staging.example.test,https://notes.staging.example.test",
+  "PRODUCT_ENTRIES": "[{\"origin\":\"https://notes.staging.example.test\",\"mode\":\"site\",\"product\":\"notes\"},{\"origin\":\"https://club.staging.example.test\",\"mode\":\"redirect\",\"zoneId\":\"0193ca00-0000-7000-8000-000000000029\"}]"
+}
+```
+
+1. Before first use deploy a host-compatible Main build with the keys omitted. Keep a compatible
+   fallback. The [archive](build.ts) declares product host support. Hosted builds run the Worker
+   before static assets, including on Main and after withdrawal. Never add another domain or fetch
+   trigger in the build. Rehearse in staging with its own approvals, callbacks and origins.
+2. Keep `PUBLIC_ORIGIN` on Main. Set `SITE_ORIGINS` explicitly on [Account API](../../services/auth/production.md)
+   for Main and up to seven in-place sites. Each registers its own `/auth/callback` and logout return
+   at `/`. Exclude every redirect host. Activate Account API, then compatible Account Web so it receives
+   the verified registrations with Main first. Leave `account-web.json` unchanged. Keep scopes, issuer,
+   keys and host-only cookies separate from host selection.
+3. Set Web's `SITE_ORIGINS` to exactly Main and the selected in-place sites. Increment `configRevision`
+   for settings changes. Plan and deploy Main Web. Preparation checks the [shared entry rules](../../apps/web/src/product-entry-config.ts),
+   approvals and installed registrations. Only selected exact HTTPS hosts send their paths to the
+   Worker. It admits the site's own routes and controlled services before any asset, cache or session.
+   Redirect hosts accept only GET and HEAD at the bare and localized roots.
+4. Verify each root with and without a query, a localized deep link, permitted and denied assets,
+   sign-in, sign-out and exit to Main. Check unrelated paths and unsupported methods. A fresh binding
+   ID distinguishes a new Worker configuration even on the same digest. The build probe only checks
+   the primary hostname. It cannot prove that every edge route changed.
+
+To withdraw a host, remove its entry, Web site origin and approval first. Omit the list when empty.
+Redeploy Main Web and verify the old host no longer serves the product, Main, static assets or callbacks.
+Inspect route removal separately. A stale route must still reach the Worker's refusal. Then remove
+the retired registration on Account API and refresh Account Web. Keep the host under operator control
+until withdrawal is verified. To switch between site and redirect, withdraw before reassigning.
+
+Preserve `installed.json`. Once a product route has been attempted, even an empty configuration
+requires a compatible Main archive. Code rollback reapplies today's profile and cannot restore a
+retired route. Account changes must preserve registrations needed by active sites. Inspect pending
+state before retrying an interrupted change.
 
 ## Recovery and compatibility
 

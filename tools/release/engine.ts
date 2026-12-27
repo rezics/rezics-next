@@ -12,6 +12,7 @@ import {
   type Target,
 } from './catalogue.ts';
 import { containers, digest, live, read, repository, run, worker, type Profile } from './runtime.ts';
+import type { Hosting } from './product-hosts.ts';
 
 export const workflow = 'product-build.yml';
 
@@ -68,7 +69,7 @@ function download(p: Profile, name: Target, id: string, dir: string) {
   return c;
 }
 
-type State = { current: Installed; previous: Installed; pending: Installed };
+type State = { current: Installed; previous: Installed; pending: Installed; hosting?: Hosting };
 function save(file: string, state: State) {
   writeFileSync(file + '.tmp', JSON.stringify(state, null, 2));
   renameSync(file + '.tmp', file);
@@ -81,7 +82,7 @@ function prepare(p: Profile, c: Candidate, dir: string, archive: string, current
   return 'worker' in targets[c.component] ? worker(p, c, archive, dir, current['account-api']) : containers(p, c, dir);
 }
 
-async function verify(p: Profile, c: Candidate & { configRevision?: string }, attempts: number) {
+async function verify(p: Profile, c: Candidate & { configRevision?: string; bindingId?: string }, attempts: number) {
   for (let i = 0; i < attempts; i++) {
     try {
       if (await live(p, c)) return;
@@ -149,11 +150,12 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
   for (const c of Object.values(state.current)) {
     if (c.component !== name && c.provides.some((k) => next.requires.includes(k))) await verify(p, c, 1);
   }
-  const ready = prepare(p, next, join(dir, 'next'), archive, state.current);
+  const deployment = { ...p, hosting: state.hosting ?? {} };
+  const ready = prepare(deployment, next, join(dir, 'next'), archive, state.current);
   if (action === 'plan') return;
   const fallback =
     prior && supportsPlatform(prior) && !rollback
-      ? prepare(p, prior, join(dir, 'fallback'), archived(p, prior), state.current)
+      ? prepare(deployment, prior, join(dir, 'fallback'), archived(p, prior), state.current)
       : undefined;
   if (fallback) fallback.pull();
   ready.pull();
@@ -170,18 +172,30 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
         to: next,
       }) + '\n',
     );
-  state.pending[name] = { ...next, configRevision: p.configRevision };
+  function installation(candidate: Candidate, prepared: typeof ready) {
+    // Persist the need for isolation before the provider can attach the first route.
+    if ('hosting' in prepared) state.hosting = prepared.hosting;
+    const result: Candidate & { configRevision: string; bindingId?: string } = {
+      ...candidate,
+      configRevision: p.configRevision,
+    };
+    if ('bindingId' in prepared && prepared.bindingId) result.bindingId = prepared.bindingId;
+    else delete result.bindingId;
+    return result;
+  }
+  const selected = installation(next, ready);
+  state.pending[name] = selected;
   save(file, state);
   note('starting');
   try {
     ready.activate();
-    await verify(p, { ...next, configRevision: p.configRevision }, 30);
+    await verify(p, selected, 30);
   } catch (error) {
     note('failed');
     if (fallback && prior) {
       console.error('Restoring the previous compatible artifact for ' + name);
       fallback.activate();
-      const restored = { ...prior, configRevision: p.configRevision };
+      const restored = installation(prior, fallback);
       await verify(p, restored, 30);
       state.current[name] = restored;
       delete state.pending[name];
@@ -194,7 +208,7 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
     if (supportsPlatform(prior)) state.previous[name] = prior;
     else delete state.previous[name];
   }
-  state.current[name] = { ...next, configRevision: p.configRevision };
+  state.current[name] = selected;
   delete state.pending[name];
   save(file, state);
   note('verified');

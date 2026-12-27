@@ -54,7 +54,7 @@ export function candidate(component: Target, revision: string, run: string, dige
 }
 
 export const migrationTargets: readonly Target[] = ['account-api', 'platform', 'main-api', 'main-worker'];
-export type Installed = Partial<Record<Target, Candidate & { configRevision: string }>>;
+export type Installed = Partial<Record<Target, Candidate & { configRevision: string; bindingId?: string }>>;
 // A rollback uses today's storage and credentials. The pre-split issuer would run
 // Knowledge migrations against Platform, and old Vault clients ignore revoked sessions.
 export function supportsPlatform(c: Candidate) {

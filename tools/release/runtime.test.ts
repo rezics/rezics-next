@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { candidate, type Environment } from './catalogue.ts';
-import { digest, prepareWorker, read } from './runtime.ts';
+import { digest, prepareWorker, profile, read } from './runtime.ts';
+import { requireRegistration, type Hosting } from './product-hosts.ts';
 
 const zone = (n: number) => '0193ca00-0000-7000-8000-' + String(n).padStart(12, '0');
 const path = '.cloudflare/output/v1/workers/default/worker.config.json';
@@ -55,7 +56,7 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
       writeFileSync(join(root, 'main-web.json'), JSON.stringify({ ...inputs, ...settings }));
       const dir = mkdtempSync(join(root, 'prepare-'));
       const web = candidate('main-web', 'web', '2', digest(archive));
-      const secrets = prepareWorker(profile, web, archive, dir, account);
+      const { secrets } = prepareWorker(profile, web, archive, dir, account);
       expect(read(secrets)).toEqual({ ...inputs, WEBSITE_SCOPES: 'registered' });
       return read(join(dir, path));
     }
@@ -91,8 +92,145 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
     ]) {
       expect(() => prepare(invalid)).toThrow(/Zone IDs|GUEST_SIDEBAR_ZONE_IDS/);
     }
-    expect(() => prepare({ PRODUCT_ENTRIES: '[]' })).toThrow('Worker bindings');
+    expect(() => prepare({ PRODUCT_ENTRIES: '[]' })).toThrow('cannot isolate');
     expect(() => prepare({ UNKNOWN_ZONE_ID: zone(1) })).toThrow('Worker bindings');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('product hosts require independent approval, registered callbacks and asset isolation through withdrawal', () => {
+  const temp = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(join(temp, 'release-sites-'));
+  try {
+    const domain = 'staging.example.test';
+    const main = 'https://' + domain;
+    const notes = 'https://notes.' + domain;
+    const guide = 'https://guide.' + domain;
+    const approved = [notes, guide];
+    function operator(productOrigins?: string[]) {
+      const config = { domain, context: 'fixture', configRevision: '3', productOrigins };
+      writeFileSync(join(root, 'config.json'), JSON.stringify(config));
+      return profile('staging', root);
+    }
+    for (const invalid of [main, 'https://docs.' + domain, 'https://*.example.test', notes + ':8443', main + '.other'])
+      expect(() => operator([invalid])).toThrow('productOrigins');
+
+    const api = candidate('account-api', 'account', '1', 'sha256:fixture');
+    function registration(origins: string[]) {
+      const projection = {
+        WEBSITE_SCOPES: 'registered',
+        AUTH_SECURITY_SCOPE_CONFIGURATION: 'fixture',
+        SITE_ORIGINS: origins.join(','),
+      };
+      writeFileSync(join(root, 'catalogue-fixture.json'), JSON.stringify(projection));
+    }
+    registration([notes, main]);
+    const account = { PRIVACY_CONTACT_URL: main, KERNEL_ORIGIN: 'https://api.' + domain, TURNSTILE_SITE_KEY: 'test' };
+    const website = {
+      PUBLIC_ORIGIN: main,
+      SITE_ORIGINS: main,
+      AUTH_ISSUER: 'https://auth.' + domain,
+      KERNEL_ORIGIN: account.KERNEL_ORIGIN,
+      API_RESOURCE: account.KERNEL_ORIGIN,
+      WEBSITE_CLIENT_ID: 'rezics-website',
+      WEBSITE_CLIENT_KEY: 'fixture',
+      TURNSTILE_SITE_KEY: 'test',
+    };
+    const worker = {
+      name: 'rezics-web',
+      env: {
+        ...website,
+        BUILD_ID: { value: 'web' },
+        ASSETS: { type: 'assets' },
+        WEBSITE_SCOPES: {},
+        SESSIONS: {},
+        SITEMAP_EXPORT: { name: 'export' },
+        MEDIA: { name: 'media' },
+        SITEMAPS: { name: 'maps' },
+        READS_10S: {},
+        READS_60S: {},
+      },
+      triggers: [],
+      assets: { runWorkerFirst: true, notFoundHandling: 'none' },
+    };
+    function archive(name: string, config: unknown, compatible = true) {
+      const file = join(root, name + '.tar');
+      mkdirSync(join(root, '.cloudflare/output/v1/workers/default'), { recursive: true });
+      writeFileSync(join(root, path), JSON.stringify(config));
+      const support = { version: 1, productHosts: compatible ? 1 : 0 };
+      writeFileSync(join(root, '.cloudflare/site-zones.json'), JSON.stringify(support));
+      execFileSync('tar', ['-cf', file, '.cloudflare'], { cwd: root });
+      return file;
+    }
+    const pages = archive('pages', {
+      name: 'rezics-auth-pages',
+      env: {
+        ...account,
+        BUILD_ID: { value: 'web' },
+        AUTH_SECURITY_SCOPE_CONFIGURATION: {},
+        SITE_ORIGINS: { type: 'text', value: '' },
+      },
+      triggers: [{ type: 'fetch', pattern: 'auth.rezics.com/' }],
+    });
+    const hosted = archive('hosted', worker);
+    const legacy = archive('legacy', worker, false);
+    const unsafe = archive('assets-first', { ...worker, assets: {} });
+    const extra = archive('preconfigured', { ...worker, triggers: [{ type: 'fetch', pattern: guide + '/*' }] });
+    function prepare(file: string, settings: Record<string, string>, hosting: Hosting, approvals = approved) {
+      const component = file === pages ? 'account-web' : 'main-web';
+      const build = candidate(component, 'web', '2', digest(file));
+      const dir = mkdtempSync(join(root, 'prepared-'));
+      writeFileSync(join(root, component + '.json'), JSON.stringify(settings));
+      const result = prepareWorker({ ...operator(approvals), hosting }, build, file, dir, api);
+      return { ...result, config: read(join(dir, path)) };
+    }
+
+    const auth = prepare(pages, account, {});
+    expect(auth.config.env.SITE_ORIGINS).toEqual({ type: 'text', value: main + ',' + notes });
+    const entries = JSON.stringify([
+      { origin: notes, mode: 'site', product: 'notes' },
+      { origin: guide, mode: 'redirect', zoneId: zone(1) },
+    ]);
+    const selected = { ...website, SITE_ORIGINS: main + ',' + notes, PRODUCT_ENTRIES: entries, BOOKS_ZONE_ID: zone(2) };
+    expect(() => prepare(hosted, selected, {}, approved)).toThrow('registrations');
+    expect(() => prepare(hosted, selected, auth.hosting, [notes])).toThrow('approved');
+    expect(() => prepare(unsafe, selected, auth.hosting)).toThrow('before serving assets');
+    expect(() => prepare(extra, selected, auth.hosting)).toThrow('release profile');
+    expect(() => prepare(legacy, selected, auth.hosting)).toThrow('cannot isolate');
+    registration([main]);
+    expect(() => prepare(hosted, selected, auth.hosting)).toThrow('registrations');
+    registration([main, notes]);
+    const active = prepare(hosted, selected, auth.hosting);
+    expect(active.config.triggers).toEqual(
+      [notes, guide, domain].map((origin) => ({ type: 'fetch', pattern: origin + '/*' })),
+    );
+    expect(active.config.env.PRODUCT_ENTRIES).toEqual({ type: 'text', value: entries });
+    expect(active.config.env.BOOKS_ZONE_ID.value).toBe(zone(2));
+    expect(read(active.secrets)).toEqual({
+      ...website,
+      SITE_ORIGINS: selected.SITE_ORIGINS,
+      WEBSITE_SCOPES: 'registered',
+    });
+    expect(() => requireRegistration(active.hosting.routes, [main, notes, guide])).toThrow('registrations');
+    const authored = JSON.stringify([{ origin: notes, mode: 'site', zoneId: zone(3) }]);
+    const direct = prepare(hosted, { ...selected, PRODUCT_ENTRIES: authored }, active.hosting);
+    expect(direct.config.env.PRODUCT_ENTRIES.value).toBe(authored);
+    expect(direct.config.env.BOOKS_ZONE_ID.value).toBe(zone(2));
+    registration([main]);
+    expect(() => prepare(pages, account, active.hosting)).toThrow('registrations');
+    registration([main, notes]);
+    const stale = { ...website, SITE_ORIGINS: selected.SITE_ORIGINS };
+    expect(() => prepare(hosted, stale, active.hosting, [])).toThrow('SITE_ORIGINS');
+    const removed = prepare(hosted, website, active.hosting, []);
+    expect(removed.bindingId).not.toBe(active.bindingId);
+    expect(removed.config.env.RELEASE_BINDING_ID.value).toBe(removed.bindingId);
+    expect(removed.config.env.PRODUCT_ENTRIES).toBeUndefined();
+    expect(removed.config.triggers).toEqual([{ type: 'fetch', pattern: domain + '/*' }]);
+    expect(() => prepare(legacy, website, removed.hosting, [])).toThrow('cannot isolate');
+    registration([main]);
+    expect(prepare(pages, account, removed.hosting).config.env.SITE_ORIGINS.value).toBe(main);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
