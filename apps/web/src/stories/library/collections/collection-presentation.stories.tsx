@@ -1,3 +1,4 @@
+import { memberPageLabel } from '../../../library/collection-page-trail';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useCallback } from 'react';
@@ -92,7 +93,9 @@ export const EmptyContinuingWindow: Story = {
   render: (args) => <CollectionWindow {...args} offset={collectionWindowGap} />,
   play: async ({ args, canvasElement }) => {
     await expectWindow(args, canvasElement, collectionWindowGap, 0, 2 * collectionWindowGap, args.layout);
-    await expect(within(canvasElement).getByRole('link', { name: m.library_next_page() })).toBeVisible();
+    await expect(
+      within(canvasElement).getByRole('link', { name: memberPageLabel(m.library_next_page()) }),
+    ).toBeVisible();
   },
 };
 export const PartialFinalWindow: Story = {
@@ -103,7 +106,7 @@ export const PartialFinalWindow: Story = {
     await expectWindow(args, canvasElement, collectionWindowFinal, 7, null, args.layout);
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: fixtureWindowTitle(2506) })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
   },
 };
 
@@ -152,7 +155,7 @@ export const WindowNavigation: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     async function nextWindow() {
-      const more = await canvas.findByRole('link', { name: m.library_next_page() });
+      const more = await canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
       more.focus();
       await expect(more).toHaveFocus();
       await userEvent.keyboard('{Enter}');
@@ -206,12 +209,16 @@ export const WindowNavigation: Story = {
       const last = canvas.getByRole('link', { name: fixtureWindowTitle(306) });
       last.focus();
       await expect(last).toHaveFocus();
-      await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+      await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
     });
     await step('Revisit the sparse page directly and jump back to the final seven', async () => {
-      await userEvent.click(canvas.getByRole('link', { name: m.subject_connections_page_status({ page: 2 }) }));
+      await userEvent.click(
+        canvas.getByRole('link', { name: memberPageLabel(m.subject_connections_page_status({ page: 2 })) }),
+      );
       await expectWindow(args, canvasElement, 100, 0, 200, 'list');
-      await userEvent.click(await canvas.findByRole('link', { name: m.subject_connections_page_status({ page: 4 }) }));
+      await userEvent.click(
+        await canvas.findByRole('link', { name: memberPageLabel(m.subject_connections_page_status({ page: 4 })) }),
+      );
       await expectWindow(args, canvasElement, 300, 7, null, 'list');
     });
   },
