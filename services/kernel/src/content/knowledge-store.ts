@@ -96,6 +96,7 @@ export type KnowledgeOutlineChildRow = Readonly<{
   parent_id: string | null;
   position: string;
   title: string;
+  lifecycle_eligible: boolean | null;
 }>;
 
 /** Revision writes validate every Subject id before storing this JSON array. */

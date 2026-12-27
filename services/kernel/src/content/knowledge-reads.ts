@@ -487,15 +487,16 @@ export async function readKnowledgeOutline(
     const notebook = await knowledgeNotebookSelection(client, sourceRoute, notebookId);
     if (!notebook || notebook.owner_account_id !== accountId) return null;
     if (cursor && after?.[0] !== notebook.structure_revision_id) throw new KnowledgeStaleCursorError();
-    if (parentId !== null) {
-      const parentPath = await knowledgeAncestorPath(client, sourceRoute, notebookId, parentId);
-      const stableParentPath = parentPath.map(({ placement_id, parent_id }) => ({
-        placementId: placement_id,
-        parentId: parent_id,
-      }));
-      if (parentPath.length > KNOWLEDGE_ANCESTOR_LIMIT + 1 || !admitsKnowledgeAncestorPath(stableParentPath))
-        return null;
-    }
+
+    // All siblings share this complete, live path in the notebook snapshot.
+    const ancestors = parentId === null ? [] : await knowledgeAncestorPath(client, sourceRoute, notebookId, parentId);
+    const parentPath = ancestors.map(({ placement_id, parent_id }) => ({
+      placementId: placement_id,
+      parentId: parent_id,
+    }));
+    if (parentId !== null && !admitsKnowledgeAncestorPath(parentPath)) return null;
+    const parentPlacementId = parentPath[0]?.placementId ?? null;
+    const ancestorIds = new Set(parentPath.map((entry) => entry.placementId));
 
     const candidates = await knowledgeOutlineChildrenPage(
       client,
@@ -526,13 +527,15 @@ export async function readKnowledgeOutline(
     let nextAfter: Readonly<{ position: string; placementId: string }> | null = null;
     for (const candidate of examined) {
       if (matched && !matched.has(candidate.document_id)) continue;
-      const path = await knowledgeAncestorPath(client, sourceRoute, notebookId, candidate.placement_id);
-      const stablePath = path.map(({ placement_id, parent_id }) => ({
-        placementId: placement_id,
-        parentId: parent_id,
-      }));
-      const eligible = path.length <= KNOWLEDGE_ANCESTOR_LIMIT + 1 && admitsKnowledgeAncestorPath(stablePath);
-      if (eligible) placements.push(candidate);
+      // Check the new edge and child after the raw range so hidden rows still count toward the scan limit.
+      if (
+        candidate.lifecycle_eligible !== true ||
+        candidate.parent_id !== parentPlacementId ||
+        parentPath.length > KNOWLEDGE_ANCESTOR_LIMIT ||
+        ancestorIds.has(candidate.placement_id)
+      )
+        continue;
+      placements.push(candidate);
       if (placements.length > limit) {
         placements.pop();
         const last = placements.at(-1);
