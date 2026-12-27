@@ -55,11 +55,6 @@ export function PressingTracks(props: Props) {
       }}
     >
       <div className="flex flex-wrap items-center gap-x-3">
-        {recording && (
-          <span className="text-sm font-semibold">
-            <bdi>{recording.name}</bdi>
-          </span>
-        )}
         <Button
           ref={trigger}
           type="button"
@@ -231,16 +226,21 @@ function TrackWindow({
     ];
   });
   return (
-    <div className="space-y-1 py-2 text-sm">
-      <p ref={intro} role="status" tabIndex={-1} className="scroll-mt-32 text-muted-foreground">
-        {!choices.length
-          ? m.music_pressing_empty({}, o)
-          : recording
-            ? m.music_pressing_slots({}, o)
-            : m.music_pressing_pick({}, o)}
-      </p>
-      {choices.length > 0 && (
-        <ul className={recording ? 'flex flex-wrap gap-x-5' : 'divide-y divide-border'}>{choices}</ul>
+    <div className="space-y-1 pt-1 text-sm">
+      <div className={recording ? 'flex flex-wrap items-center gap-x-3' : 'space-y-1'}>
+        <p ref={intro} tabIndex={-1} className="scroll-mt-32 font-semibold">
+          {recording ? <bdi>{recording.name}</bdi> : m.music_pressing_pick({}, o)}
+        </p>
+        {choices.length ? (
+          <ul className={recording ? 'flex flex-wrap gap-x-5' : 'divide-y divide-border'}>{choices}</ul>
+        ) : (
+          <p role="status" className="text-muted-foreground">
+            {m.music_pressing_empty({}, o)}
+          </p>
+        )}
+      </div>
+      {recording && comparison.source === source && (
+        <p className="text-muted-foreground">{m.music_pressing_slots({}, o)}</p>
       )}
       {!page.caughtUp && <p role="status">{m.work_parts_pending({}, o)}</p>}
       {(page.next || current.cursor) && (

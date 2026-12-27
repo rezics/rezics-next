@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { delta, preparePressings } from '../../../kernel/fake/album-pressings';
+import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
@@ -22,7 +23,11 @@ const meta = {
   title: 'Subjects/Music/Album pressings',
   id: 'pages-subjects-album-pressings',
   component: Pressings,
-  beforeEach: preparePressings,
+  beforeEach() {
+    preparePressings();
+    setLoansStoryMode('copy');
+    return resetLoansStoryMode;
+  },
   parameters: {
     layout: 'fullscreen',
     docs: {
