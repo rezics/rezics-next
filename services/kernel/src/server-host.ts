@@ -20,6 +20,7 @@ import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composit
 import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
+import { classifyUnavailability } from './access/unavailable.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
@@ -64,6 +65,7 @@ import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
+import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
 import { createSearchService } from './search/service.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
@@ -349,6 +351,13 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     // Verify the stored body once before this listener can receive a burst.
     // Only the immutable body survives. Each request still reads its own head.
     if (!(await readRelease(pool, digest, { composed: false }))) throw new Error('Missing startup definition release');
+    if (searchConfig && (!listener?.placement || listener.placement === 'search')) {
+      // Give this pool one chance to build the birth vector during startup.
+      // Never wait for it or reuse a readiness verdict. Each request observes both live cuts.
+      void observeSearchIdentityEpoch(pool, Date.now() + 500).catch((error: unknown) => {
+        if (!classifyUnavailability(error)) console.warn('Search identity startup observation failed');
+      });
+    }
     await setupContent(pool);
     await setupPresentation(pool);
     workClient = createWorkClient(config.databaseUrl, pool);

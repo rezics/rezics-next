@@ -24,6 +24,10 @@
   font-weight: 600;
 }
 
+.auth-account-identity[data-state='unavailable'] .auth-account-home-status {
+  text-wrap: balance;
+}
+
 .auth-account-home details {
   min-width: 0;
   max-width: 100%;

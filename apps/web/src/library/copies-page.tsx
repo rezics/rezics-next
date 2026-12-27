@@ -167,6 +167,8 @@ export function CopyForm({
   const [reviewedLoan, setLoanPresent] = useState<boolean>();
   const loanPresent = reviewedLoan ?? openLoan;
   const [loanLocked, setLoanLocked] = useState(false);
+  // Keep the scope clear after returning to the draft, even if a refresh has replaced the loan receipt.
+  const [visitedLoan, setVisitedLoan] = useState(false);
   const [shellOpen, setShellOpen] = useState(true);
   const [conflicted, setConflicted] = useState(false);
   const [review, setReview] = useState<ConflictReview>({ state: 'idle' });
@@ -257,6 +259,9 @@ export function CopyForm({
     setPending(false);
   }
   const title = copy ? m.library_copy_edit() : m.library_copy_add();
+  const cancelLabel = visitedLoan ? m.library_copy_loan_cancel_edit() : m.library_copy_cancel();
+  const loanScope = visitedLoan ? m.library_copy_loan_scope() : undefined;
+  const loanScopeId = `${fieldsId}-loan-scope`;
   const change = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     current() && setDraft((draft) => ({ ...draft, [key]: value }));
 
@@ -641,7 +646,7 @@ export function CopyForm({
         </Button>
       ) : null}
       <Button type="button" variant="outline" className={controlWrap} onClick={requestClose}>
-        {m.library_copy_cancel()}
+        {cancelLabel}
       </Button>
     </div>
   ) : (
@@ -997,7 +1002,7 @@ export function CopyForm({
           ) : null}
           {inline && (
             <Button type="button" variant="outline" className={controlWrap} onClick={requestClose}>
-              {m.library_copy_cancel()}
+              {cancelLabel}
             </Button>
           )}
         </div>
@@ -1008,6 +1013,7 @@ export function CopyForm({
           viewer={originating.viewer}
           originating={originating}
           disabled={pending || !!intent.current || conflicted || confirming}
+          editor={{ onReview: () => setVisitedLoan(true), scopeId: loanScopeId, inline }}
           onLoanChange={setLoanPresent}
           onCommandLock={setLoanLocked}
         />
@@ -1020,6 +1026,7 @@ export function CopyForm({
       ref={departure}
       authorized={current()}
       dirty={meaningfulChanges}
+      discardDescription={loanScope}
       locked={pending || intent.current !== null || loanLocked}
       routeProtection={Boolean(originating)}
       onDiscard={close}
@@ -1043,13 +1050,15 @@ export function CopyForm({
         }}
         title={title}
         description={
-          copy
-            ? m.library_copy_editor_edit_description()
-            : subjectId
-              ? null
-              : m.library_copy_editor_create_description()
+          loanScope ? (
+            <span id={loanScopeId}>{loanScope}</span>
+          ) : copy ? (
+            m.library_copy_editor_edit_description()
+          ) : subjectId ? null : (
+            m.library_copy_editor_create_description()
+          )
         }
-        closeLabel={m.library_copy_cancel()}
+        closeLabel={cancelLabel}
         finalFocus={finalFocus}
         className="sm:max-w-xl"
       >

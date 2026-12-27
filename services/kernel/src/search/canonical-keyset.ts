@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
-import { observeIdentityMappingsForRecheck } from '../semantic/identity-adapters/identity-epoch-read.ts';
+import {
+  observeIdentityMappingsForRecheck,
+  readIdentityMappingWindow,
+} from '../semantic/identity-adapters/identity-epoch-read.ts';
 import { readIdentityBasis, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   admitCanonicalKeyset,
@@ -80,6 +83,33 @@ export async function resolveCanonicalKeyset<T extends { id: string }>(
       subjects.map((subject) => subject.id),
     ),
   );
+}
+
+/** A full checked self-prefix stops the collector before its lookahead. Keep
+ * all remaining physical candidates for the next signed read, never as rejects. */
+export async function resolveBookPreviewWindow<T extends { id: string }>(
+  pool: Pool,
+  subjects: readonly T[],
+  candidates: number,
+  limit: number,
+): Promise<CanonicalKeysetAdmission<T>> {
+  const width = limit + 1;
+  const keys = subjects.map((subject) => subject.id);
+  if (
+    subjects.length !== candidates ||
+    candidates <= width ||
+    candidates > MAPPING_PAGE ||
+    new Set(keys).size !== candidates
+  )
+    return resolveCanonicalKeyset(pool, subjects);
+  const mappings = (await readIdentityMappingWindow(pool, keys, width)).map(searchIdentityMapping);
+  if (mappings.length === candidates) return admitCanonicalKeyset(subjects, mappings);
+  if (
+    mappings.length !== width ||
+    mappings.some((m, i) => m.state !== 'mapped' || m.original !== keys[i] || m.terminal !== keys[i])
+  )
+    return { status: 'preparing' };
+  return admitCanonicalKeyset(subjects.slice(0, width), mappings);
 }
 
 /** Ranked windows recheck the same candidates after hydration. Bind

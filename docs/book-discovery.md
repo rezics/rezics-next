@@ -66,14 +66,18 @@ fill a free slot or offer more choices through **Shuffle topics**. It leaves the
 selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
-of up to 20 works in native ID order. Within that page the [preview](../apps/web/src/feeds/book-directions.ts)
-rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
+of up to 20 works. It requests title order explicitly (`sort: 'name'`) on the first page and
+every continuation, with ID breaking ties. The [preview](../apps/web/src/feeds/book-directions.ts)
+spreads up to six picks across the page and advances each by one place per UTC day. Back keeps
+the original visit’s day. On an unchanged page of 20 works with distinct titles and synopsis
+openings, three consecutive days show 18 different works. The fourth day includes the remaining
+two. Repeated titles and similar openings take lower priority, so works can recur sooner. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate in normal title order.
+Search keep the complete Book predicate and the default title order.
 
 While a tag or genre list prepares, **Topics in these books** can offer up to two links
-below the displayed sample. Only the opening public ID page can supply these optional
+below the displayed sample. Only the opening public sample page can supply these optional
 Concept labels. Use direct facts on the works shown now. Leave the order of the books
 unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
 A tag and a genre can share a name. Distinguish their properties on both the shortcut and
@@ -81,19 +85,20 @@ the shelf. These links add no preview read and make no claim about the rest of t
 Each opens the exact Book and property filter in Search, which owns its own retry.
 Back restores the link if still offered or the sample heading if it has gone away.
 
-With no selected interests or pins, the catalogue sample can be ready before the topics,
-even if the topic request has already returned a preparation notice. The first usable
-sample stays in place for the visit. Topic controls, retry and the remaining shelves
-appear below it, with direct links to any matches already shown. A manual retry that
-finds no tags or genres reports that result there. Each named topic can be retried
-independently. When **Shuffle topics** keeps the sample in the selection, it stays above
-the controls. The new topics and any retries precede the alternatives. Replacing the
-sample itself removes it from the selection. Back restores the selected shelf order.
-Resetting previews returns the sample to its original place.
-When topics are ready first or together, the planner keeps their usual order. On small
-screens a full six-work sample fills two rows when it opens alone and keeps both rows
-as topics arrive. Other previews retain horizontal navigation. Short phones show
-the sample’s title links above the covers to keep the first choices clear of navigation.
+Without selected interests, pins or a text search, the first readable shelf can open
+while other lists are pending or unavailable. A topic can open before **All books** or
+the sample can open first. Keep its titles above the controls and named retries. Later
+results link to any matching books already shown. When all lists arrive together the
+planner keeps its usual order. A manual retry that finds no tags or genres reports that
+result below the books. Each named topic can be retried independently.
+
+**Shuffle topics** starts a new selection. If the opening sample led and is still selected,
+it keeps its place. Otherwise the first usable shelf in the new selection can lead.
+Keep the new topics and their retries ahead of the alternatives. Back restores the selected
+shelf order. Resetting previews returns to the opening choices. On small screens a full
+six-work sample fills two rows when it opens alone and keeps both rows as topics arrive.
+Other previews retain horizontal navigation. Short phones show the first readable
+shelf’s title links above its covers to keep those choices clear of navigation.
 
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each

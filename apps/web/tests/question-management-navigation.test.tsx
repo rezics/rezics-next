@@ -79,7 +79,11 @@ const actualActions = await import('../src/ratings/question-management/actions')
 mock.module('../src/ratings/question-management/actions', () => actionsMock(actualActions));
 beforeEach(() => {
   stubs.session = { state: 'signed-in', subject: viewer, csrfToken };
-  stubs.prepare = async (input: { data: Partial<QuestionManagementVisit> }) => ({ ...visit, ...input.data });
+  stubs.prepare = async (input: { data: Partial<QuestionManagementVisit> }) => ({
+    ...visit,
+    selectedQuestionId: null,
+    ...input.data,
+  });
   stubs.read = ({ data }: { data: Pick<ReadRequest, 'visit' | 'address'> }) =>
     new Promise<QuestionManagementRead>((resolve) => reads.push({ ...data, resolve }));
   stubs.history = ({ data }: { data: { questionId: string; cursor: string | null } }) =>
@@ -109,18 +113,17 @@ async function until(predicate: () => boolean) {
   for (let i = 0; i < 50 && !predicate(); i++) await tick();
   expect(predicate()).toBe(true);
 }
-async function mount(cursor: string | null = null) {
+async function mount(cursor: string | null = null, selection: string | null = questionId) {
   reads.length = 0;
   histories.length = 0;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQueryKey, { state: 'signed-in', subject: viewer, csrfToken });
   const rootRoute = createRootRoute({ component: Outlet });
   const route = Route.update({ getParentRoute: () => rootRoute, path: '/realms/$id/questions' } as never);
-  const history = createMemoryHistory({
-    initialEntries: [
-      `/realms/${realmId}/questions?selectedQuestionId=${questionId}${cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
-    ],
-  });
+  const entry = new URL(`/realms/${realmId}/questions`, window.location.origin);
+  if (selection) entry.searchParams.set('selectedQuestionId', selection);
+  if (cursor) entry.searchParams.set('cursor', cursor);
+  const history = createMemoryHistory({ initialEntries: [entry.pathname + entry.search] });
   const router = createRouter({ routeTree: rootRoute.addChildren([route]), history, context: { queryClient: client } });
   const host = window.document.createElement('div') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -168,24 +171,27 @@ async function mount(cursor: string | null = null) {
                 viewer: { accountId: viewer },
                 directory: { ratingQuestions: [], next: directoryCursors[index + 1] ?? null },
                 actions: { create: { method: 'POST', href: `/v1/realms/${realmId}/rating-questions` } },
-                selected: {
-                  question,
-                  readback: `/v1/rating-questions/${question.id}`,
-                  history: `/v1/rating-questions/${question.id}/labels`,
-                  actions: {
-                    caption: {
-                      method: 'PUT',
-                      href: `/v1/rating-questions/${question.id}/label`,
-                      expectedLabelRevision: 1,
-                    },
-                    lifecycle: null,
-                  },
-                },
+                selected:
+                  request.address.selectedQuestionId === null
+                    ? null
+                    : {
+                        question,
+                        readback: `/v1/rating-questions/${question.id}`,
+                        history: `/v1/rating-questions/${question.id}/labels`,
+                        actions: {
+                          caption: {
+                            method: 'PUT',
+                            href: `/v1/rating-questions/${question.id}/label`,
+                            expectedLabelRevision: 1,
+                          },
+                          lifecycle: null,
+                        },
+                      },
               },
             },
       ),
     );
-    if (!failed) await until(() => histories.length > count);
+    if (!failed && request.address.selectedQuestionId) await until(() => histories.length > count);
   };
   const admitHistory = async (failed = false) => {
     const request = histories.at(-1)!;
@@ -259,6 +265,62 @@ test('bounded acceptance, exact failed targets, branching, direct/equal/ABA sour
   replacement.moving({ selectedQuestionId: 'another-question', cursor: null });
   expect(replacement.active).toBe(false);
   expect(questionManagementWindows(new QueryClient(), second, observation, 'en').directory.previous).toBeUndefined();
+});
+
+test('an acknowledged definition selects its exact question through the draft guard and retries only the failed opening', async () => {
+  const ui = await mount(directoryCursors[1], null);
+  try {
+    await ui.admit();
+    const prepare = stubs.prepare!;
+    const created = '019a1b2c-3d4e-7f00-8a00-5ab1ec702102';
+    let posts = 0;
+    let acknowledge!: () => void;
+    stubs.execute = () =>
+      new Promise((resolve) => {
+        posts++;
+        acknowledge = () => resolve({ kind: 'acknowledged', questionId: created });
+      });
+    stubs.prepare = async (input) => ({
+      ...(await prepare(input)),
+      state: 'unavailable',
+      viewer: null,
+      credentialEpisode: null,
+      csrfEpisode: null,
+    });
+    await ui.click(ui.host, m.realm_question_create());
+    await act(async () => {
+      const label = ui.host.querySelector('input:not([type="number"])')!;
+      const meaning = ui.host.querySelector('textarea')!;
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(
+        label,
+        'Translation quality',
+      );
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        meaning,
+        'Are place names consistent?',
+      );
+      for (const field of [label, meaning]) {
+        field.dispatchEvent(new window.Event('input', { bubbles: true }));
+        field.dispatchEvent(new window.Event('change', { bubbles: true }));
+      }
+    });
+    await ui.click(ui.host, m.realm_question_review_definition());
+    await ui.click(ui.host, m.realm_question_confirm_create());
+    await until(() => posts === 1);
+    await act(async () => acknowledge());
+    await until(() => ui.host.textContent?.includes(m.home_questions_retry()) === true);
+    expect(ui.router.history.location.search).toBe(`?selectedQuestionId=${created}`);
+    expect(reads).toHaveLength(1);
+    stubs.prepare = prepare;
+    await ui.click(ui.host, m.home_questions_retry());
+    await until(() => reads.length === 2);
+    expect(reads[1]!.address).toEqual({ realmId, selectedQuestionId: created, cursor: null });
+    await ui.admit();
+    expect(histories.at(-1)?.questionId).toBe(created);
+    expect(posts).toBe(1);
+  } finally {
+    await ui.close();
+  }
 });
 
 test('actual Router three-window directory/history return, failed-target Retry, duplicates and independent positions', async () => {

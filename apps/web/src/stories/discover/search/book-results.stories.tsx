@@ -3,7 +3,9 @@ import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
-import { bookEditions, editionSpecs } from '../../../kernel/fixtures/book-showcase';
+import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
+import { prepareBookVisit } from '../../support/book-showcase-story';
+import { bookEditions, bookSeries, editionSpecs, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
 import { reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -159,6 +161,66 @@ function bookVisit(canvasElement: HTMLElement) {
   if (!current) throw new Error('The Book results router has not mounted');
   return current;
 }
+
+function prepareSeriesSearch() {
+  const closeBooks = prepareBookVisit('rich', false);
+  const closeSeries = prepareTideArchive();
+  return () => {
+    closeSeries();
+    closeBooks();
+  };
+}
+
+export const SeriesSearch: Story = {
+  name: 'Find The Tide Archive among similarly named series',
+  render: () => (
+    <BookResultsReturn path="/search?q=Tide&type=schema%3ABookSeries&language=en" prepare={prepareSeriesSearch} />
+  ),
+};
+
+export const SeriesSearchReturn: Story = {
+  ...SeriesSearch,
+  name: 'Return from volume two to the filtered Series result',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  async play({ canvas, canvasElement, userEvent }) {
+    const { router } = await waitFor(() => bookVisit(canvasElement));
+    const open = async (name: string, id: string) => {
+      const link = await canvas.findByRole('link', { name }, { timeout: 15_000 });
+      const { publicHref, state } = router.state.location;
+      const href = link.getAttribute('href');
+      await expect(href).toContain(`/subjects/${id}/`);
+      link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      link.focus({ preventScroll: true });
+      const top = link.getBoundingClientRect().top;
+      await userEvent.keyboard('{Enter}');
+      await canvas.findByRole('heading', { level: 1, name }, { timeout: 15_000 });
+      await expect(router.state.location.publicHref).toBe(href);
+      return () =>
+        waitFor(
+          () => {
+            const restored = canvas.getByRole('link', { name });
+            expect(router.state.location.publicHref).toBe(publicHref);
+            expect(router.state.location.state.__TSR_key).toBe(state.__TSR_key);
+            expect(restored).toHaveAttribute('href', href);
+            expect(restored).toHaveFocus();
+            expect(Math.abs(restored.getBoundingClientRect().top - top)).toBeLessThan(2);
+          },
+          { timeout: 15_000 },
+        );
+    };
+
+    await canvas.findByRole('link', { name: 'The Tide Archive Mysteries' }, { timeout: 15_000 });
+    const result = await open(bookSeries.label, bookSeries.id);
+    const second = seriesVolumes[1]!;
+    const volume = await open(second.labels.en!, second.id);
+    await userEvent.click(await canvas.findByRole('link', { name: m.literary_series_return() }));
+    await volume();
+    router.history.back();
+    await result();
+    await expect(searchStoryField(canvasElement)).toHaveValue('Tide');
+  },
+};
 
 function BookResultsReturn({
   path = bookResultsEntry,

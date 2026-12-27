@@ -88,6 +88,11 @@ export const PastMonth = diaryRoute(
   '/library/history?year=2026&month=11',
   'Go to the next page to find the evening paperback on November 13. Move its reported finish to December. Open the saved period, revisit the same reading and compare the November morning reading. For a first journal, open All time and go to page three for the undated afternoon reading.',
 );
+export const BackdatedFinishes = diaryRoute(
+  'backdated',
+  '/library/history?year=2025&month=12&startAt=0192f3a0-6c1e-7b2a-9d4e-000000001224',
+  'Open this entry and earlier ones. Compare the reported finish month of December 2025 with starts recorded in November 2026. November 2 UTC spans two pages. Next continues from noon to midnight on that same day. Previous returns to the original entry.',
+);
 export const BusyHistory = diaryRoute(
   'busy',
   '/library/history',

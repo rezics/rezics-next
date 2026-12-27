@@ -111,6 +111,7 @@ import {
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
+import type { AssetCloseStage } from './public-filter-custody-contract.ts';
 import type { PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
 import { BookAnchorSelectionPending } from './source.ts';
 
@@ -121,6 +122,7 @@ export type DiscoveryServingObservation = Readonly<{
   witness?: PublicFilterCaptureWitness | undefined;
   homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
+  closeStage?: AssetCloseStage;
   subjectHome?: SubjectHomePositionObservation;
   rankRole?: 'first' | 'borrow' | 'next';
   rankGroupSize?: number;
@@ -132,6 +134,7 @@ export type DiscoveryServingObservation = Readonly<{
     | 'presentation'
     | 'repair'
     | 'capability'
+    | 'asset_close'
     | 'final'
     | 'book_rank';
   result:
@@ -161,6 +164,8 @@ export type DiscoveryServingObservation = Readonly<{
     | 'list_facts_changed'
     | 'public_figures_changed'
     | 'finished'
+    | 'started'
+    | 'failed'
     | ProblemError['code']
     | DiscoverySubjectRefusal
     | BookRankEvent
@@ -669,6 +674,7 @@ export function createDefaultDiscoverySearch(
                 ? 'published_realm_reader_missing'
                 : 'capability_changed',
             );
+          else if (config.observeServing) observe('capability', 'failed', deadline - config.deadlineNow());
           throw error;
         }
       };
@@ -778,8 +784,37 @@ export function createDefaultDiscoverySearch(
             mountedBookDisclosure?.confirmed();
             observe('final', 'finished', remaining);
           },
+          ownsAssetPit: (queried) => opened?.ownsAssetPit?.(queried) === true,
           get closeExhausted() {
-            return opened?.closeExhausted?.bind(opened);
+            const close = opened?.closeExhausted?.bind(opened);
+            if (!close || book || !config.observeServing) return close;
+            return async () => {
+              let closeStage: AssetCloseStage = 'before';
+              const report = (result: 'started' | 'finished' | 'failed') => {
+                try {
+                  config.observeServing?.({
+                    generation,
+                    stage: 'asset_close',
+                    closeStage,
+                    result,
+                    remainingAtStartMs: nativeContext.deadline - config.deadlineNow(),
+                  });
+                } catch {
+                  // A diagnostic sink must never interrupt custody.
+                }
+              };
+              report('started');
+              try {
+                await close((stage) => {
+                  closeStage = stage;
+                  report('started');
+                });
+                report('finished');
+              } catch (error) {
+                report('failed');
+                throw error;
+              }
+            };
           },
           async dispose() {
             if (page) await (await page).dispose();

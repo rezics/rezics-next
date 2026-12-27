@@ -1,4 +1,9 @@
-import { FACET_PREPARATION_LIFETIME_MS, type FacetNativePlan, type FacetNativeRead } from './facet-discovery-native.ts';
+import {
+  FACET_PREPARATION_LIFETIME_MS,
+  facetCapturePurpose,
+  type FacetNativePlan,
+  type FacetNativeRead,
+} from './facet-discovery-native.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { createHash } from 'node:crypto';
@@ -244,10 +249,11 @@ export function createFacetDiscoveryStorage(
     // The actual Source definition must cover value membership AND target labels, including excluded contributors.
     const keys = definition.dependencyKeys;
     const capture = definition.capture;
-    const property =
-      !plan.scope && plan.valueKind !== 'type' && queried.snapshot.kind === 'prepared' ? plan.property : undefined;
-    if (('facetPopulation' in capture ? capture.facetPopulation : undefined) !== property) return null;
-    if (property && definition.readDefinition !== queried.consumer.readDefinition) return null;
+    const purpose = facetCapturePurpose(plan, queried.snapshot.kind);
+    if (('facetPopulation' in capture ? capture.facetPopulation : undefined) !== purpose.facetPopulation) return null;
+    if (('typeFacet' in capture ? capture.typeFacet : undefined) !== purpose.typeFacet) return null;
+    if ((purpose.facetPopulation || purpose.typeFacet) && definition.readDefinition !== queried.consumer.readDefinition)
+      return null;
     const capturedText = plan.textField === 'credited_creator' ? undefined : plan.text;
     if (
       hash({
@@ -649,7 +655,7 @@ export function createFacetDiscoveryStorage(
               hash(textBinding.definition.source) !== hash(joined.definition.source) ||
               hash(textBinding.definition.dependencyKeys) !== hash(joined.definition.dependencyKeys) ||
               hash(textBinding.definition.capture) !==
-                hash({ ...joined.definition.capture, facetPopulation: undefined })
+                hash({ ...joined.definition.capture, facetPopulation: undefined, typeFacet: undefined })
             )
               return false;
             const body = {

@@ -52,6 +52,16 @@ draft across denial, visit replacement or missing action advice. No draft is wri
 
 Decision: creation acknowledgements compare scale operands by value; JSON property order cannot turn the committed original definition into an uncertain command. A different scale remains uncertain and cannot select a new question.
 
+Commit the acknowledged creation and its idle command state before requesting navigation. The
+ordinary departure guard then sees the saved review. Recheck the visit and read generation after
+the commit and select the exact returned ID without the previous directory cursor. Other moves
+still require the existing draft decision. An uncertain result cannot select a question.
+
+Opening this private route can [refresh a credential](../../../docs/auth.md#token-refresh) before
+binding a new visit. Disable speculative preparation. Management reads, history and commands
+remain bound to the original episode and cannot refresh into a different one. If preparation
+is unavailable, Retry questions reopens the exact address. An account change retires the visit.
+
 The existing management reader and commands own admission, immutable definitions, caption compare-and-set,
 lifecycle and authorization. This consumer only navigates their current native windows.
 

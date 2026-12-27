@@ -18,12 +18,14 @@ import { pageHeadContext } from '../shell/head-context';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 
 const StudioVisit = lazy(() => import('./-studio-visit'));
-const StudioTitleVisit = lazy(() => import('./-studio-title'));
+const StudioHandoffVisit = lazy(() => import('./-studio-handoff'));
 
 const searchSchema = v.pipe(
   v.strictObject({
     title: v.optional(hostedId),
     titleEditor: v.optional(hostedId),
+    order: v.optional(hostedId),
+    orderEditor: v.optional(hostedId),
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
     section: v.optional(v.picklist(['drafts', 'history', 'create'])),
@@ -48,11 +50,12 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
-  // A title link must never enter the full Book loader or carry an owner observation.
+  // A handoff link must never enter the full Book loader or carry an owner observation.
   v.check(
-    ({ title, titleEditor, ...other }) =>
-      (!title && !titleEditor) ||
-      (Boolean(title) !== Boolean(titleEditor) && Object.values(other).every((value) => value === undefined)),
+    ({ title, titleEditor, order, orderEditor, ...other }) => {
+      const targets = [title, titleEditor, order, orderEditor].filter(Boolean);
+      return !targets.length || (targets.length === 1 && Object.values(other).every((value) => value === undefined));
+    },
   ),
   v.check(
     ({ catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision, ...other }) =>
@@ -255,17 +258,20 @@ function StudioRoute() {
   const session = useSession();
   const locale = getLocale();
 
-  const titleBook = search.titleEditor ?? search.title;
-  if (titleBook) {
+  const handoffBook = search.titleEditor ?? search.title ?? search.orderEditor ?? search.order;
+  if (handoffBook) {
+    const scope = search.orderEditor || search.order ? 'order' : 'title';
+    const manage = Boolean(search.titleEditor || search.orderEditor);
     if (session.state === 'unknown') return <StudioPreparing />;
     if (session.state !== 'signed-in' || !session.subject || !session.csrfToken)
       return <StudioMessage message={m.studio_authorization_changed({}, { locale })} />;
     return (
       <Suspense fallback={<StudioPreparing />}>
-        <StudioTitleVisit
-          key={JSON.stringify([titleBook, Boolean(search.titleEditor), locale])}
-          catalogueId={titleBook}
-          manage={Boolean(search.titleEditor)}
+        <StudioHandoffVisit
+          key={JSON.stringify([handoffBook, scope, manage, locale])}
+          catalogueId={handoffBook}
+          scope={scope}
+          manage={manage}
           accountId={session.subject}
           csrfToken={session.csrfToken}
           locale={locale}
