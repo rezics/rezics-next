@@ -3,7 +3,8 @@ import type { Source, BatchReference } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
 import type { KeyRing } from '../tokens/seal.ts';
-import { fencedIds } from './fences.ts';
+import { fencedIds, FencePending } from './fences.ts';
+import { revisionTerms } from './revision-terms.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { statementAudience } from './statement-disclosure.ts';
@@ -25,7 +26,7 @@ import { SubjectNotFoundError } from './contract/subject-errors.ts';
 
 const listed = <T>(result: T[] | T | null): T[] => (result == null ? [] : Array.isArray(result) ? result : [result]);
 
-export function listRevisions(pool: Pool, ring: KeyRing, options: PageOptions) {
+export function listRevisions(pool: Pool, ring: KeyRing, options: PageOptions & { routeKey: Uint8Array }) {
   return page(
     pool,
     ring,
@@ -33,15 +34,24 @@ export function listRevisions(pool: Pool, ring: KeyRing, options: PageOptions) {
     { operation: 'subject.list_revisions', parameters: { subject: options.subject } },
     (after) => after.length === 1 && Number.isSafeInteger(after[0]) && Number(after[0]) >= 1,
     async (client, after) => {
+      const subject = { route: routeOf(options.subject)!, subject_id: options.subject };
       const result = listed(
         await readRevisions.run(client, {
-          route: routeOf(options.subject)!,
-          subject_id: options.subject,
+          ...subject,
           before: Number(after?.[0] ?? 2147483647),
           page_limit: options.limit + 1,
         }),
-      ) as { revision: number; kind: string; release: string; source: Source | null }[];
-      const revisions = result.slice(0, options.limit);
+      );
+      const window = result.slice(0, options.limit);
+      // Keep optional hints within one fence batch. Never read support for the cursor lookahead.
+      const hints = await revisionTerms(client, subject, options.routeKey, window, 100).catch((error) => {
+        if (error instanceof FencePending) return undefined;
+        throw error;
+      });
+      const revisions = window.map(({ revision, kind, release, source }) => {
+        const terms = hints?.get(revision);
+        return { revision, kind, release, source: source as Source | null, ...(terms ? { terms } : {}) };
+      });
       return { value: { revisions }, after: result.length > options.limit ? [revisions.at(-1)!.revision] : null };
     },
   );

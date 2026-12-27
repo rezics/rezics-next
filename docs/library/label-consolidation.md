@@ -114,10 +114,13 @@ original-command recovery remain visit-local. The source and target native reade
 source presentation refreshes without replacing the retained command evidence. Native growth coverage remains
 controller-owned.
 
-Decision: selection is limited to 16 visible assignments on the current shelf page; target search replaces one
+Select up to 16 visible assignments on the current shelf page. Target search replaces one
 20-label prefix page at a time and retains an explicitly chosen target ID across prefix paging. No selection is
-inferred from a filter or accumulated by an automatic page walk. Closing review retains its draft and operands;
-discarding requires explicit reselection.
+inferred from a filter or accumulated by an automatic page walk. Close keeps the selection, target, search
+and any review on this shelf page. Edit selection retires a read-only review and keeps the draft. Changing
+the target requires a fresh review. Ask before clearing the draft or leaving the page with unfinished work.
+Discarding a review loses local recovery options and leaves accepted changes intact. Only the native cancel
+action stops remaining moves. Done closes completed or cancelled results and keeps them available here.
 
 ### Restore one moved assignment
 

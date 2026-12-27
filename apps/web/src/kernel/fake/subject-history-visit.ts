@@ -2,8 +2,11 @@ import type { FakeRoute } from '../fake-modules';
 import record from '../recorded/subject.json';
 
 let latest: 25 | 26 | undefined;
-export function prepareHistoryRecording(replaced = false) {
+let failContinuation = false;
+let failExplanation = false;
+export function prepareHistoryRecording(replaced = false, recovery = false) {
   latest = replaced ? 26 : 25;
+  failContinuation = failExplanation = recovery;
   return () => {
     latest = undefined;
   };
@@ -17,6 +20,18 @@ const revision = (number: number) => ({
     number === 1 ? 'create' : number === 23 ? 'propose' : number === 24 ? 'accept' : number >= 25 ? 'adopt' : 'terms',
   release: subject.release,
 });
+// French titles and English summaries can occur together. Only revision 2 edits the French summary.
+const termChanges = (number: number) =>
+  number === 22
+    ? [
+        { field: 'labels', languages: ['fr'] },
+        { field: 'descriptions', languages: ['en'] },
+      ]
+    : number === 2
+      ? [{ field: 'descriptions', languages: ['fr'] }]
+      : number % 2
+        ? [{ field: 'labels', languages: ['fr'] }]
+        : [{ field: 'descriptions', languages: [number % 3 ? 'en' : 'ja'] }];
 const citation = (hash: string, url: string) => ({
   hash,
   parts: [{ property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: url } }],
@@ -66,11 +81,16 @@ export const routes: FakeRoute[] = [
       if (!latest) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
       if (cursor && cursor !== 'older-entries') return { status: 400 };
+      if (cursor && failContinuation) {
+        failContinuation = false;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       const end = cursor ? latest - 20 : latest;
       return {
         status: 200,
         revisions: Array.from({ length: cursor ? end : 20 }, (_, i) => ({
           ...revision(end - i),
+          ...(end - i >= 2 && end - i <= 22 && end - i !== 21 ? { terms: termChanges(end - i) } : {}),
           source: null,
         })),
         next: cursor ? null : 'older-entries',
@@ -83,7 +103,11 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!latest) return;
       const number = Number(new URL(request.url).pathname.split('/').at(-1));
-      if (number < 1 || number > latest) return { status: 404 };
+      if (number < 1 || number > latest || number === 21) return { status: 404 };
+      if (number === 2 && failExplanation) {
+        failExplanation = false;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       const change =
         number >= 25
           ? {
@@ -102,7 +126,7 @@ export const routes: FakeRoute[] = [
                 ? { kind: 'record' }
                 : {
                     kind: 'terms',
-                    fields: [{ field: number % 2 ? 'labels' : 'descriptions', languages: [number % 3 ? 'fr' : 'ja'] }],
+                    fields: termChanges(number),
                   };
       return { status: 200, subject: subject.id, revision: revision(number), change };
     },

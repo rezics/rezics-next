@@ -291,6 +291,54 @@ test('assessment omission preserves absence; exact journal intent and independen
     );
     expect(h.host.querySelector('textarea')!.value).toBe('later local edit');
     expect(h.unload()).toBe(true);
+    expect(h.button(m.library_progress_cancel())).toBeUndefined();
+    await h.click(m.library_journal_discard_changes());
+    await h.depart();
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    await h.click(m.library_progress_draft_navigation_stay());
+    await h.click(m.action_cancel());
+    expect(h.host.querySelector('textarea')!.value).toBe('later local edit');
+    expect(h.unload()).toBe(true);
+    await h.click(m.library_journal_discard_changes());
+    await h.click(m.library_progress_draft_navigation_discard());
+    expect(h.unload()).toBe(false);
+    expect(h.host.querySelector('textarea')).toBeNull();
+    expect(h.host.textContent).toContain('private edit');
+    expect(write).toHaveBeenCalledTimes(2);
+  } finally {
+    await h.close();
+  }
+});
+
+test('retry returns to the first later selection and reviews only those edits against the saved revision', async () => {
+  const h = await mount();
+  try {
+    await h.show();
+    await h.show();
+    await h.edit('first reflection');
+    await h.submit();
+    const original = write.mock.calls[0]![0].data;
+    await act(async () => finish({ kind: 'uncertain' }));
+    await h.assess('0');
+    await h.click(m.library_occurrence_clear_date());
+    expect(h.button(m.library_journal_discard_changes())).toBeUndefined();
+    await h.click(m.library_rich_entry_retry());
+    expect(write.mock.calls[1]![0].data).toEqual(original);
+    await act(async () => finish({ kind: 'saved', journal: journal('exact', 'first reflection', 4) }));
+    const receipt = h.host.querySelector('form [role="status"]')!;
+    expect(receipt.textContent).toContain(m.library_occurrence_start_date());
+    expect(receipt.textContent).toContain(m.library_occurrence_assessment());
+    expect(receipt.textContent).not.toContain(m.library_occurrence_reflection());
+    await h.click(m.library_journal_continue_editing());
+    expect(document.activeElement).toBe(h.host.querySelector('input[inputmode="text"]'));
+    expect(h.unload()).toBe(true);
+    await h.review();
+    expect(h.host.textContent).toContain(m.library_journal_review_basis({ revision: 4 }));
+    expect(write).toHaveBeenCalledTimes(2);
+    await h.click(m.library_occurrence_save());
+    const next = write.mock.calls[2]![0].data;
+    expect(next.key).not.toBe(original.key);
+    expect(next.body).toEqual({ revision: 4, startDate: null, assessment: { units: 0 } });
   } finally {
     await h.close();
   }

@@ -53,6 +53,7 @@ export type ConsolidationPanelProps = {
   onReadResult(): void;
   onReplay(): void;
   onRetryItem(item: number): void;
+  onEdit(): void;
   onReset(): void;
   onRestore(item: number): void;
 };
@@ -90,6 +91,7 @@ export function ConsolidationPanel({
   onReadResult,
   onReplay,
   onRetryItem,
+  onEdit,
   onReset,
   onRestore,
 }: ConsolidationPanelProps) {
@@ -299,7 +301,7 @@ export function ConsolidationPanel({
 
               {result ? (
                 <>
-                  {hasMoves && restoreToken ? (
+                  {finished && hasMoves && restoreToken ? (
                     <p className="text-sm text-muted-foreground">{m.library_consolidation_restore_visit()}</p>
                   ) : null}
                   <ol role="list">
@@ -392,13 +394,18 @@ export function ConsolidationPanel({
                 </Button>
               </>
             )}
-            {visit && (!confirmation || finished || outcome === 'rejected') ? (
+            {visit && !confirmation && !visit.hasRetainedCommand ? (
+              <Button className={control} variant="outline" disabled={busy} onClick={onEdit}>
+                {m.library_consolidation_edit()}
+              </Button>
+            ) : null}
+            {finished ? (
               <Button className={control} variant="outline" disabled={busy} onClick={onReset}>
-                {finished ? m.library_consolidation_discard() : m.library_consolidation_new_review()}
+                {m.library_consolidation_discard()}
               </Button>
             ) : null}
             <Button className={control} variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-              {m.library_selection_review_close()}
+              {finished ? m.library_selection_review_close() : m.library_entry_reading_close()}
             </Button>
           </div>
         </footer>
