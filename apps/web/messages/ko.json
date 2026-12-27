@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "숨겨진 지도 {number}",
   "atlas_reader_hide": "지도책 스포일러 숨기기",
   "atlas_reader_inside": "내부 탐색",
+  "atlas_reader_limit": "이후 사건과 날짜가 없는 사건 숨기기",
   "atlas_reader_link": "현재 보기 열기",
   "atlas_reader_missing_marker": "현재 보기에서 이 표시를 볼 수 없습니다.",
   "atlas_reader_next": "다음 사건",

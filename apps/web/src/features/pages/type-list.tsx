@@ -1,3 +1,4 @@
+import { MetaLine } from '@rezics/ui/meta-line';
 import { ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useCallback, useContext, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
@@ -27,6 +28,45 @@ function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: stri
       ? summary.language
       : undefined;
   return pageText(hit.labels, locale, fallback);
+}
+
+function bookChoiceDetails(items: Item[], page: NativeTypeListPage, value: OverviewValue, mixed: boolean) {
+  const choices = new Map<string, ReactNode>();
+  const options = { locale: value.locale as never };
+  // The same name on a Work and an Edition is resolved by their kinds. Compare like destinations only.
+  for (const type of ['schema:Book', 'bf:Instance']) {
+    const linked = items.filter((item, index) => item.type === type && page.subjects[index]!.catalogue.context.target);
+    if (!linked.length) continue;
+    const cues = editionCues(
+      linked.map(({ id, label, summary }) => {
+        const description = summary?.description;
+        return {
+          id,
+          title: label.text || value.unlabelled,
+          description: description?.language === (label.lang ?? value.locale) ? description.value : undefined,
+        };
+      }),
+    );
+    const kind =
+      type === 'schema:Book' ? m.discovery_work_context_kind_work({}, options) : m.content_edition_heading({}, options);
+    for (const [id, { cue, short }] of cues) {
+      if (!mixed && !cue && !short) continue;
+      choices.set(
+        id,
+        <span className="block font-normal text-muted-foreground">
+          <span className="sr-only"> · </span>
+          <MetaLine
+            items={[
+              mixed && <span lang={value.locale}>{kind}</span>,
+              cue && <bdi>{cue}</bdi>,
+              short && <bdi dir="ltr">{short}</bdi>,
+            ]}
+          />
+        </span>,
+      );
+    }
+  }
+  return choices;
 }
 
 // Only the owner of a mounted route can supply actions for its admitted lists.
@@ -98,23 +138,10 @@ export function TypeList({
         : {}),
     };
   });
-  if (editionRows && page) {
-    const linked = items.filter((_, index) => page.subjects[index]!.catalogue.context.target);
-    const cues = editionCues(
-      linked.map(({ id, label, summary }) => {
-        const description = summary?.description;
-        return {
-          id,
-          title: label.text || value.unlabelled,
-          description: description?.language === (label.lang ?? value.locale) ? description.value : undefined,
-        };
-      }),
-    );
-    for (const item of linked) {
-      const { cue, short } = cues.get(item.id)!;
-      item.label.text = [item.label.text || value.unlabelled, cue, short].filter(Boolean).join(' · ');
-    }
-  }
+  const choices =
+    editionRows && page
+      ? bookChoiceDetails(items, page, value, Array.isArray(props.types) && props.types.includes('schema:Book'))
+      : undefined;
   const slotHref = listHref ?? value.listHref;
   const href =
     slotHref?.(id, isFull ? cursor : undefined) ??
@@ -232,6 +259,7 @@ export function TypeList({
             ? {
                 itemVisit: (item) => ({
                   href: (memberHref ?? value.memberHref)!({ id: item.id, label: item.label.text }),
+                  titleDetail: choices?.get(item.id),
                 }),
               }
             : {})}

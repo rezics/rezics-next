@@ -1,9 +1,17 @@
 import starter from '../../../../../packages/definitions/presentation/book/zone.json';
 import type { SubjectRead } from '@rezics/client';
-import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import {
+  PAGE_GLOBAL_CONTEXT,
+  planReads,
+  platformRegistry,
+  selectListPage,
+  type CompositionDocument,
+  type ListSelection,
+} from '@rezics/composition';
 import release from '../../kernel/recorded/definitions-release.json';
 import prince from '../../kernel/recorded/subject-page.json';
 import princeRecord from '../../kernel/recorded/subject.json';
+import { matchesBookFilter } from '../visit';
 import type { ZonePageResponse, ZonePageTarget, ZonePublic } from '../appearance';
 
 /** Synthetic gated development preview, deferred from official-site and public-release claims. */
@@ -15,6 +23,7 @@ export const BOOK_CANDIDATE_ZONE_IDS = {
   semanticNotReady: '0193c000-0002-7000-8000-000000000004',
   private: '0193c000-0002-7000-8000-000000000005',
   missing: '0193c000-0002-7000-8000-000000000006',
+  printings: '0193c000-0002-7000-8000-000000000007',
 } as const;
 
 export const BOOK_CANDIDATE_SUBJECT_IDS = {
@@ -132,10 +141,7 @@ export function readBookCandidateSubject(id: string, view?: string) {
   if (!book || (view && view !== 'overview')) return;
   const document: CompositionDocument = {
     root: { props: {} },
-    content: [
-      { type: 'SubjectHeader', props: { id: 'work' } },
-      { type: 'Text', props: { id: 'description', text: book.descriptions } },
-    ],
+    content: [{ type: 'SubjectHeader', props: { id: 'work' } }],
   };
   const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } } as const;
   const { descriptions, labels, type } = book;
@@ -179,7 +185,88 @@ function notFound(): CandidateRead {
   };
 }
 
-export function readBookCandidatePage(id: string, target: ZonePageTarget, cursor?: string | null): CandidateRead {
+function listRow({ id, labels, type, format }: BookCandidateSubject) {
+  return {
+    id,
+    labels,
+    type,
+    summary: {
+      id,
+      type,
+      types: [type],
+      label: { language: 'en', value: labels.en },
+      ...(format ? { description: { language: 'en', value: format } } : {}),
+      creativeWork: type === 'schema:Book',
+      cover: null,
+    },
+  };
+}
+
+// A curator can place an independent Work filter beside a shelf of Works and Editions.
+function printingsHome(id: string, selection?: ListSelection): CandidateRead {
+  const maps = {
+    node: 'works',
+    property: 'schema:keywords' as const,
+    label: 'Maps',
+    scheme: '0193c100-0004-7000-8000-000000000011',
+    concept: '0193c100-0004-7000-8000-000000000012',
+  };
+  if (
+    selection?.filters?.some((filter) => !matchesBookFilter(filter, maps)) ||
+    Object.keys(selection?.tabs ?? {}).length
+  )
+    return notFound();
+  const document = selectListPage(
+    {
+      root: { props: {} },
+      content: [
+        {
+          type: 'TypeList',
+          props: { id: 'works', title: 'Reading group picks', types: ['schema:Book'], sort: 'name', limit: 3 },
+        },
+        {
+          type: 'TypeList',
+          props: {
+            id: 'winter',
+            title: 'Winter reading',
+            types: ['schema:Book', 'bf:Instance'],
+            sort: 'name',
+            limit: 3,
+          },
+        },
+      ],
+    },
+    selection,
+  );
+  const { nodes } = planReads(platformRegistry, document, { subject: null });
+  const { archive, orchard, winter, illustrated, paperback } = BOOK_CANDIDATE_SUBJECT_IDS;
+  const selected = selection?.filters?.length;
+  const list = (ids: string[]) => ({
+    status: 200,
+    body: { subjects: [...works, ...editions].filter((row) => ids.includes(row.id)).map(listRow), next: null },
+  });
+  return {
+    kind: 'page',
+    response: {
+      profile: 'book',
+      template: { scope: 'route', key: '' },
+      zone: zone(id),
+      document,
+      classifications: [maps],
+      reads: {
+        [nodes.works!]: list(selected ? [orchard, winter] : [archive, orchard, winter]),
+        [nodes.winter!]: list([winter, illustrated, paperback]),
+      },
+    },
+  };
+}
+
+export function readBookCandidatePage(
+  id: string,
+  target: ZonePageTarget,
+  cursor?: string | null,
+  selection?: ListSelection,
+): CandidateRead {
   const state = stateForId.get(id);
   if (!state) return { kind: 'decline' };
   if (state === 'platformClosed') {
@@ -201,13 +288,15 @@ export function readBookCandidatePage(id: string, target: ZonePageTarget, cursor
   }
   if (state === 'private' || state === 'missing') return notFound();
 
-  const shown =
-    state === 'admitted'
-      ? works
-      : state === 'sparse'
-        ? works.filter(({ id }) => id === BOOK_CANDIDATE_SUBJECT_IDS.winter)
-        : [];
-  const published = state === 'admitted' ? editions : [];
+  if (state === 'printings' && 'route' in target && target.route === '')
+    return cursor ? notFound() : printingsHome(id, selection);
+  const admitted = state === 'admitted' || state === 'printings';
+  const shown = admitted
+    ? works
+    : state === 'sparse'
+      ? works.filter(({ id }) => id === BOOK_CANDIDATE_SUBJECT_IDS.winter)
+      : [];
+  const published = admitted ? editions : [];
   if ('subject' in target) {
     if (![...shown, ...published].some(({ id }) => id === target.subject)) return notFound();
     if (target.subject === prince.subject && (!target.view || target.view === 'overview')) {
@@ -250,20 +339,7 @@ export function readBookCandidatePage(id: string, target: ZonePageTarget, cursor
   const body = {
     zoneStatistic: { count: rows.length, relation: 'exact' },
     ...(!route ? { bookContinuation: { section: 'browse-works', node: 'works', route: 'works' } } : {}),
-    subjects: rows.slice(start, start + limit).map(({ id, labels, type, format }) => ({
-      id,
-      labels,
-      type,
-      summary: {
-        id,
-        type,
-        types: [type],
-        label: { language: 'en', value: labels.en },
-        ...(format ? { description: { language: 'en', value: format } } : {}),
-        creativeWork: !isEdition,
-        cover: null,
-      },
-    })),
+    subjects: rows.slice(start, start + limit).map(listRow),
     next: route && rows.length > start + limit ? continuation : null,
   };
   return {

@@ -95,6 +95,23 @@ the exact link or focuses Results, including empty or refused continuations. A [
 matches section, row and destination. On loss keep the filters and focus the surviving section.
 A failed read alone cannot prove withdrawal.
 
+### Choosing a printing in a Zone
+
+A title can open a Work or one of several Editions. In a non-geographic list configured for
+Editions alone or for Works and Editions together, use the same compact links on previews and
+paged results. In the combined list, name the kind in the interface language. Keep the title
+and its current description in the title language. Use a short identifier only when linked
+choices of the same kind still look alike. Compare within the admitted window of up to 24
+results (12 when paged). Keep source order and make no extra requests. A repeated title alone
+cannot establish a relationship between a Work and an Edition.
+
+In the [fictional reading group](../apps/web/src/stories/zones/source-previews/zones-candidate-book.stories.tsx),
+select **Maps** for **Reading group picks**. Under **Winter reading**, open the illustrated
+printing, return and open the paperback. Each return should focus its own link and retain
+**Maps** on the first list. The Work also appears on that list. Opening it under **Winter
+reading** should bring the reader back to that occurrence. The filter applies only to the
+Work list that issued it.
+
 ### Replace the eight sample keys
 
 | Sample keys | Meaning | Work property |
@@ -466,6 +483,18 @@ isolates wrap, lookahead and publication changes. A [composition plan](../packag
 and [native selection case](../services/kernel/test/zones/book-page.test.ts) cover separate steps.
 The [independent visitor check](development/tasks/books.md) remains open for live Editions,
 filtered return and withdrawal. None of these examples establishes whole-visit cost at scale.
+
+[Douban’s edition list](https://book.douban.com/works/1142073) gives same-title translations
+different links and shows translators, publishers and publication dates beside them.
+[One destination](https://book.douban.com/subject/1084336/) repeats those details and adds
+the ISBN. [Open Library Search](https://openlibrary.org/dev/docs/api/search) can select a
+matching Edition for a Work. Its [query implementation](https://github.com/internetarchive/openlibrary/blob/dc49fddb78a3cb25138922790ddd6a5dd2b5741c/openlibrary/plugins/worksearch/schemes/works.py#L416-L467)
+forwards applicable filters and boosts language, access and cover availability.
+
+For REZICS, put the distinguishing evidence in the destination link. The [Zone response](../services/kernel/src/zones/page-runtime.ts)
+supplies a summary for each admitted row. It cannot establish the best printing, infer a
+translator or transfer a Work tag to an Edition. Keep each disclosed destination and leave
+unavailable details out.
 
 Schema.org separates [keywords](https://schema.org/keywords), [genre](https://schema.org/genre)
 and [status](https://schema.org/creativeWorkStatus). [SKOS](https://www.w3.org/TR/skos-reference/)
