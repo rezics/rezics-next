@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { FilterDocument } from '@rezics/filter';
+import type { FilterDocument, SpoilerThreshold } from '@rezics/filter';
 import type { OrderedCollectionRead } from '../../src/library/contract/index.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
@@ -218,6 +218,40 @@ test('simple prepared text uses guarded terms while only a bare local code can i
   expect(dependencies()).toEqual({ properties: new Set(), statements: false, foreign: false });
   expect(dependencies(local)).toEqual({ properties: new Set(['schema:inLanguage']), statements: true, foreign: false });
   expect(dependencies({ or: [local, filter] }).foreign).toBeTrue();
+});
+
+test('only one forward Book keyword with scalar declarations can narrow the foreign cut', () => {
+  const book = { type: { in: ['schema:Book'] } };
+  const exact = { statement: { property: 'schema:keywords', in: [tag] } };
+  const positive = { and: [book, exact] };
+  const prepare = (doc: FilterDocument, activation = release, threshold?: SpoilerThreshold) =>
+    orderedSelectionInputs(collectionPredicate(doc, activation), activation, true, threshold);
+  expect(prepare(filter).keyword).toBe(tag);
+  expect(prepare(positive).keyword).toBe(tag);
+  const withQualifier = (datatype: string) => ({
+    ...release,
+    release: {
+      ...release.release,
+      properties: {
+        ...release.release.properties,
+        'schema:keywords': { ...release.release.properties['schema:keywords'], qualifiers: ['qualifier'] },
+        qualifier: { datatype },
+      },
+    },
+  });
+  expect(prepare(filter, withQualifier('quantity')).keyword).toBe(tag);
+  for (const conservative of [
+    prepare(filter, withQualifier('wikibase-item')),
+    prepare(filter, release, 0),
+    prepare(exact),
+    prepare({ or: [book, exact] }),
+    prepare({ and: [book, exact, { not: exact }] }),
+    prepare({ and: [book, { statement: { ...exact.statement, inverse: true } }] }),
+    prepare({ and: [book, { statement: { ...exact.statement, in: [tag, other] } }] }),
+  ]) {
+    expect(conservative.keyword).toBeUndefined();
+    expect(conservative.foreign).toBeTrue();
+  }
 });
 
 test('anonymous Collection orders require the same visit on Next and store only opaque commitments', async () => {

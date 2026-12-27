@@ -28,6 +28,21 @@ compositions registered entirely through Global, including for excluded candidat
 owner grant can expire without a mutation. Follow the registered parents even when Global copied the same
 term. Read display-only values afresh.
 
+One required Book type with one exact forward keyword, included or excluded, can keep working across unrelated
+edits. Require scalar-only qualifier declarations and no other foreign dependency. Each fresh suffix embeds
+the [direct identity point](../identity-subject-scope.ts) once, including when every candidate was excluded.
+Require a visible self terminal, exactly one original and the same published identity basis. A redirect stamps
+its origin, so also seek [all origins by target](../../../db/semantic/migrations/20261227081609_redirect_target.sql).
+Every incoming chain has a final edge. Even a superseded edge keeps a new visit on conservative coverage.
+An existing narrow checkpoint cannot lose or change its proof. Restart on any Semantic change to the keyword,
+and keep testing every changed holder against the whole source. This proof only controls reuse. Both polarities
+still need [current relation evidence](../search-relations.ts).
+
+Charge fourteen extra points per attempted suffix, including misses, and the bounded identity packet on the
+same statement. Each non-null redirect adds one index entry. This target lookup requires a complete co-located
+primary. A per-shard negative cannot certify absence across homes. Before splitting the store, provide a
+complete reverse lookup on the same cut or disable narrowed reuse.
+
 A hard deletion releases the key and raises a route-local loss floor. Imported fences and changes involving
 Global definitions invalidate statement-dependent results. Changes solely to another Context, its extensions
 or its composite registrations skip this reset. Holder and truncation hooks remain independent.

@@ -20078,6 +20078,13 @@ CREATE UNIQUE INDEX redirect_erasure_key ON semantic.redirect USING btree (erasu
 
 
 --
+-- Name: redirect_target; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX redirect_target ON semantic.redirect USING btree (target) WHERE (target IS NOT NULL);
+
+
+--
 -- Name: relation_publication_delivery_to_arm; Type: INDEX; Schema: semantic; Owner: -
 --
 

@@ -1,11 +1,18 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
-import { relationFacetProperty, type FilterDocument, type SpoilerThreshold } from '@rezics/filter';
+import {
+  facetProperties,
+  relationFacetProperty,
+  walkFilter,
+  type FilterDocument,
+  type SpoilerThreshold,
+} from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/index.ts';
 import type { PublicFigureView } from '../rating/public-figure-http.ts';
 import type { RealmRankFigureProof } from '../rating/realm-rank.ts';
+import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
 import { collectionOpening } from './collection-candidates.ts';
@@ -82,10 +89,34 @@ export function collectionPredicate(filter: FilterDocument | undefined, release:
   }
   const termsOnly = !compiled || compiled.leaves.every((leaf) => leaf.facet === 'type');
   return {
+    filter,
     clauses: new Map(compiled?.leaves.map((leaf) => [leaf.name, leaf])),
     relationProperties: [...relations],
     useTerms: (globalRating: boolean) => termsOnly && !globalRating,
   };
+}
+
+// A required Book type must survive the Boolean expression. The full relation
+// reader also checks stored qualifiers, even if the query specified none.
+function bookKeywordOnly(filter: FilterDocument | undefined, { release }: CurrentRelationRelease) {
+  const definition = release.properties['schema:keywords'];
+  if (
+    !filter ||
+    definition?.datatype !== 'wikibase-item' ||
+    definition.relation?.group !== 'classification' ||
+    !facetProperties(release, ['schema:Book']).includes('schema:keywords') ||
+    definition.qualifiers?.some((id) => {
+      const datatype = release.properties[id]?.datatype;
+      return datatype !== 'string' && datatype !== 'quantity';
+    })
+  )
+    return false;
+  let book = false;
+  for (const node of walkFilter(filter)) {
+    if ('or' in node || ('not' in node && !('statement' in node.not))) return false;
+    if ('type' in node && node.type.in.length === 1 && node.type.in[0] === 'schema:Book') book = true;
+  }
+  return book;
 }
 
 /**
@@ -97,26 +128,38 @@ export function orderedSelectionInputs(
   predicate: ReturnType<typeof collectionPredicate>,
   release: CurrentRelationRelease,
   text: boolean,
+  spoilerThreshold?: SpoilerThreshold,
 ) {
   const properties = new Set<string>(text ? ['schema:name', 'schema:alternateName'] : []);
   let foreign = false;
+  let keyword: string | undefined;
   for (const leaf of predicate.clauses.values()) {
     if (leaf.facet === 'type') continue;
     if (!predicate.relationProperties.includes(leaf.property)) properties.add(leaf.property);
     if ('values' in leaf) {
       const definition = release.release.properties[leaf.property];
       // Only bare literal codes are independent of external aliases and targets.
+      const bare = !leaf.inverse && !leaf.concept && !leaf.qualifiers?.length;
+      if (bare && definition?.datatype === 'string' && !definition.relation) continue;
       if (
-        definition?.datatype !== 'string' ||
-        definition.relation ||
-        leaf.inverse ||
-        leaf.concept ||
-        leaf.qualifiers?.length
+        bare &&
+        leaf.property === 'schema:keywords' &&
+        keyword === undefined &&
+        leaf.values.length === 1 &&
+        routeOf(leaf.values[0]!) !== null &&
+        !leaf.qualifiers &&
+        spoilerThreshold === undefined
       )
-        foreign = true;
+        keyword = leaf.values[0];
+      else foreign = true;
     } else if (leaf.qualifiers?.some((qualifier) => 'in' in qualifier)) foreign = true;
   }
-  return { properties, foreign, statements: properties.size > 0 || predicate.relationProperties.length > 0 };
+  return {
+    properties,
+    foreign: foreign || keyword !== undefined,
+    statements: properties.size > 0 || predicate.relationProperties.length > 0,
+    ...(!foreign && keyword && bookKeywordOnly(predicate.filter, release) && { keyword }),
+  };
 }
 
 /** Start from every authorized terminal, including manual-only members and current negatives.

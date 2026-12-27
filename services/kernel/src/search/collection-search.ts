@@ -426,7 +426,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     }
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
-    const prepared = orderedSelectionInputs(predicate, release, !!text);
+    const prepared = orderedSelectionInputs(predicate, release, !!text, admission.spoilerThreshold);
     const {
       close,
       requireLive,

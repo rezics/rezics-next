@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { currentReadSnapshot, readLifetimeOptions } from '../access/read-snapshot.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
-import { shiftSqlParameters } from '../database/pg-parameters.ts';
+import { appendSql } from '../database/pg-parameters.ts';
 import { hasPretransactionReadSession, withBoundedReadConnection } from '../database/pool.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -10,16 +10,24 @@ import { collectionRatingSuffix } from '../rating/collection-changes.ts';
 import { routeOf } from '../route/route.ts';
 import barrier from './collection-barrier.sql';
 import changes from './collection-changes.sql';
+import { prepareDirectIdentitySubjectScope } from './identity-subject-scope.ts';
 
 type Visit = Readonly<{ pool: Pool; deadline: number; charge(work: WorkDimensions): void }>;
 type Change = Readonly<{ stamp: string; id: string }>;
 type Suffix = ReturnType<typeof collectionRatingSuffix>;
-type SemanticRow = { lineage: string | null; reset: boolean; changes: unknown };
+type KeywordScope = ReturnType<typeof prepareDirectIdentitySubjectScope>;
+type SemanticRow = {
+  lineage: string | null;
+  reset: boolean;
+  changes: unknown;
+  keyword_scope?: Parameters<KeywordScope['decode']>[0] | null;
+};
 export type ChangeBatch = Readonly<{
   lineage: string;
   reset: boolean;
   changes: readonly Change[];
   scores?: ReturnType<Suffix['decode']>;
+  keywordBasis?: string;
 }>;
 
 function unavailable(): never {
@@ -43,20 +51,24 @@ async function observe<T>(
   { pool, deadline, charge }: Visit,
   limit: number,
   read: (client: PoolClient) => Promise<T>,
-  rated?: { sql: string; suffix: Suffix },
+  plan?: { sql: string; suffix: Suffix | undefined; scope: KeywordScope | undefined },
 ): Promise<T> {
   if (currentReadSnapshot(pool) || hasPretransactionReadSession(pool)) unavailable();
+  // One direct point pays for source (4), both owners (2), group (4),
+  // visible subject and membership (3), and the reverse redirect probe (1).
+  const identity = plan?.scope ? 14 : 0;
+  const rated = plan?.suffix;
   // System identity, topology, restore and local domain, allocator configuration
   // and issuance, or one routed loss probe and one bounded change seek.
   charge({
     candidateKeys: 0,
-    nativeRows: 16 + limit + (rated ? rated.suffix.rows + limit : 0),
-    identityMetadataRows: 0,
-    emptySeeks: (limit ? 3 : 1) + (rated?.suffix.points ?? 0),
-    nativePoints: 12 + (rated?.suffix.points ?? 0),
+    nativeRows: 16 + limit + identity + (rated ? rated.rows + limit : 0),
+    identityMetadataRows: identity,
+    emptySeeks: (limit ? 3 : 1) + identity + (rated?.points ?? 0),
+    nativePoints: 12 + identity + (rated?.points ?? 0),
     witnessKeys: 0,
     statements: 1,
-    bytes: statementBytes(rated?.sql ?? (limit ? changes : barrier)) + 512 + 80 * limit + (rated?.suffix.bytes ?? 0),
+    bytes: statementBytes(plan?.sql ?? barrier) + 512 + 80 * limit + (rated?.bytes ?? 0) + (identity ? 8192 : 0),
   });
   try {
     return await withBoundedReadConnection(
@@ -86,36 +98,52 @@ export async function openCollectionBarrier(input: Visit): Promise<{ lineage: st
 // The two bounded suffixes share the placement check and one fresh snapshot.
 // Attach the Semantic aggregate exactly once. Preserve Rating's native column
 // positions and order its text stamps numerically, including a null sentinel.
-function ratedStatement(suffix: Suffix, offset: number) {
-  const scores = shiftSqlParameters(suffix.sql.trim().replace(/;$/, ''), offset, suffix.values.length);
-  const sql = `WITH scores AS MATERIALIZED (${scores})
+function ratedStatement(catalogue: string, suffix: Suffix, values: unknown[]) {
+  const scores = appendSql(values, suffix.sql.trim().replace(/;$/, ''), suffix.values);
+  return `WITH scores AS MATERIALIZED (${scores})
     SELECT CASE WHEN row_number() OVER (ORDER BY scores.stamp::bigint) = 1
-           THEN (SELECT row_to_json(s)::text FROM (${changes.sql.trim().replace(/;$/, '')}) s)
+           THEN (SELECT row_to_json(s)::text FROM (${catalogue}) s)
            END AS catalogue, scores.*
     FROM scores ORDER BY scores.stamp::bigint`;
-  return { sql, suffix };
 }
 
 /** Includes the caller's sentinel. Text uses public statement names and therefore needs statements too. */
 export async function readCollectionChanges(
-  input: Visit & { after: string; limit: number; statements: boolean; rating?: 'global' | { realm: string } },
+  input: Visit & {
+    after: string;
+    limit: number;
+    statements: boolean;
+    rating?: 'global' | { realm: string };
+    keyword?: string;
+  },
 ): Promise<ChangeBatch> {
-  const { after, limit, statements, rating } = input;
+  const { after, limit, statements, rating, keyword } = input;
   if (!Number.isInteger(limit) || limit < 1 || limit > 101 || typeof statements !== 'boolean') unavailable();
+  if (keyword !== undefined && (!statements || routeOf(keyword) === null)) unavailable();
   const since = requireStamp(after);
   const values = nativeQueryValues(changes, { since, max_keys: limit, include_statements: statements });
-  const rated =
-    rating === undefined ? undefined : ratedStatement(collectionRatingSuffix({ after, limit, rating }), values.length);
+  let catalogue = changes.sql.trim().replace(/;$/, '');
+  const scope = keyword === undefined ? undefined : prepareDirectIdentitySubjectScope(keyword);
+  if (scope) {
+    // The redirect writer stamps its origin. Every incoming chain has a last
+    // edge to this target, possibly on another home or since superseded.
+    const target = appendSql(values, '$1::uuid', [keyword]);
+    const point = appendSql(values, scope.text, scope.values);
+    catalogue = `SELECT c.*, CASE WHEN NOT EXISTS (SELECT 1 FROM semantic.redirect WHERE target=${target})
+      THEN (SELECT row_to_json(p) FROM (${point}) p) END AS keyword_scope FROM (${catalogue}) c`;
+  }
+  const suffix = rating === undefined ? undefined : collectionRatingSuffix({ after, limit, rating });
+  const sql = suffix ? ratedStatement(catalogue, suffix, values) : catalogue;
   return observe(
     input,
     limit,
     async (client) => {
       let rows: SemanticRow[];
       let scores: ChangeBatch['scores'];
-      if (rated) {
+      if (suffix) {
         const packet = await client.query<(string | null)[]>({
-          text: rated.sql,
-          values: [...values, ...rated.suffix.values],
+          text: sql,
+          values,
           rowMode: 'array',
           types: { getTypeParser: () => (value: string) => value },
         });
@@ -123,9 +151,9 @@ export async function readCollectionChanges(
         if (!body || packet.rows.length > limit || packet.rows.some((row, i) => i > 0 && row[0] !== null))
           unavailable();
         rows = [JSON.parse(body)];
-        scores = rated.suffix.decode(packet.rows.map((row) => row.slice(1)));
+        scores = suffix.decode(packet.rows.map((row) => row.slice(1)));
       } else {
-        rows = (await client.query<SemanticRow>(changes.sql, values)).rows;
+        rows = (await client.query<SemanticRow>(sql, values)).rows;
       }
       const row = rows[0];
       if (
@@ -148,8 +176,16 @@ export async function readCollectionChanges(
         previous = BigInt(stamp);
         entries.push({ stamp, id });
       }
-      return { lineage, reset: row.reset, changes: entries, ...(scores && { scores }) };
+      const direct = scope && row.keyword_scope && scope.decode(row.keyword_scope);
+      const singleton = direct && direct.state === 'ready' && direct.terminal === keyword && direct.count === 1;
+      return {
+        lineage,
+        reset: row.reset,
+        changes: entries,
+        ...(scores && { scores }),
+        ...(singleton && { keywordBasis: direct.basis }),
+      };
     },
-    rated,
+    { sql, suffix, scope },
   );
 }

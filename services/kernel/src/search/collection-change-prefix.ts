@@ -40,10 +40,11 @@ export function collectionChangePrefix(
   scores: Batch | undefined,
   after: bigint,
   barrier: bigint,
-  foreign: boolean,
+  foreign: boolean | { keyword: string },
 ) {
   const rows = checked(semantic, after);
-  if (foreign && rows.length) throw new ProblemError('search_restart_required');
+  if (foreign && (foreign === true ? rows.length : rows.some((row) => row.id === foreign.keyword)))
+    throw new ProblemError('search_restart_required');
   if (scores) rows.push(...checked(scores, after));
   rows.sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
   if (rows.some((row, i) => i > 0 && rows[i - 1]!.n === row.n)) unavailable();
