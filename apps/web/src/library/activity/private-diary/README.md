@@ -38,6 +38,49 @@ identifiers, revisions and the private assessment. A supported null score shows 
 projection cannot tell a first reading without a score from one whose score was removed. The member’s reported dates never reorder entries.
 The page size and response budget remain transport limits.
 
+## Comparing viewings of a film
+
+Two viewings can share a title and even the same recording day. In Activity history the first
+completed viewing of a film on this page offers a comparison when there is another one here.
+Match the retained work ID, even across different linked versions. Keep one row per completed
+session, in recording order. An active session, a same-name remake and a hidden work supply
+no evidence of a repeat. Do not claim which viewing was first or how many exist off page.
+
+The [native diary](../../../../../../docs/library/consumption-diary.md) identifies films from the
+visible Movie summary. The version is the member's linked record. It need not be a verified
+edition of the film. Separate a missing link from a link without a visible label. Neither a
+runtime, the name of a provider nor a private note establishes a cut. Use the reported finish
+as the viewing date. Preserve partial precision and leave absent dates unknown even for a
+completed session. Show the UTC recording time separately so backdated entries remain identifiable.
+
+The comparison opens the exact session with read permission, like the timeline title. Return
+focus to its timeline row. From a film journal with list permission, **All completed viewings
+of this film** opens the existing Progress search with the work ID and completed state.
+This explicit search crosses diary pages and periods with its own continuation. Editing a completed viewing starts on its finish date, with the same
+private revision, review, recovery and saved-period navigation as other entries. For a repeat,
+use **Start another session** in Progress. The version is fixed on creation. For a mistaken
+attachment, record the right one separately and verify its journal before choosing whether to
+retire the mistake. Nothing copies or retires automatically. Retirement removes the old private
+record and leaves existing published snapshots alone.
+
+### What informed this choice
+
+- [Letterboxd’s guide](https://letterboxd.zendesk.com/hc/en-us/articles/15178763117967-How-should-I-use-Letterboxd)
+  distinguishes marking a title watched from logging a viewing with a date and optional review.
+  We keep the individual viewing independent of the shelf. We leave publication to an explicit log.
+- In a [Trakt help discussion](https://forums.trakt.tv/t/is-there-no-way-of-seeing-play-time-or-delete-a-specific-play-on-the-new-app/101969)
+  a member looking for one play missed History below the cast. This is evidence of one discovery
+  problem. We place comparison by the film in the diary. The help observations use indexed text,
+  without a signed-in walkthrough of either product.
+- Ryot’s [history item](https://github.com/IgnisDa/ryot/blob/b42a77098289515a0f05647fc4d9577d5f82efcd/apps/frontend/app/components/routes/media-item/displays/history-item.tsx)
+  and [editor](https://github.com/IgnisDa/ryot/blob/b42a77098289515a0f05647fc4d9577d5f82efcd/apps/frontend/app/components/routes/media-item/modals/edit-history-modal.tsx)
+  keep dates and actions with one seen ID. Its later [conversion](https://github.com/IgnisDa/ryot/blob/aa40f3cddf364e87dc555f0a2686b538ceed4809/apps/server/src/migrations/seen-mapping.ts)
+  distinguishes ordering time from a supplied finish. We keep each session independently editable
+  and never promote an ordering fallback to a reported date.
+- [Criterion’s Brazil release](https://www.criterion.com/films/211) includes the director’s cut
+  and the shorter *Love Conquers All*. One release can contain both. The story uses these two
+  labels with simulated links, dates and notes. Production reads only the selected version label.
+
 ## Finding an entry on a recorded day
 
 When several adjacent entries start on the same UTC day, the date opens a chooser for that group on this

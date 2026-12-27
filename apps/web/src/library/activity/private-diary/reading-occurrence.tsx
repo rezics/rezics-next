@@ -13,6 +13,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import { displayLibraryTitle } from '../../title';
 import { diaryReturnContext, type DiaryAddress } from './address';
+import { FilmComparison, filmVersion, viewingDate } from './film-journal';
 import { recordedDayLabel } from './timeline';
 
 type ReportedDate = Extract<DiaryOccurrence['reportedDates'], { availability: 'available' }>['startDate'];
@@ -85,6 +86,7 @@ function occurrenceTitle({ subject }: DiaryOccurrence) {
 
 type ReadingWindow = {
   page: DiaryPage;
+  viewings: Map<string, DiaryOccurrence[]>;
   address: DiaryAddress;
   returnTo: string;
   canOpenSession: boolean;
@@ -150,7 +152,13 @@ export function ReadingDay({
                   </time>
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     <bdi lang={title.lang}>{title.text}</bdi>
-                    {row.versionSubjectId !== null && row.versionSubject?.label ? (
+                    {row.subject?.film ? (
+                      <span>
+                        {' '}
+                        · <bdi lang={row.versionSubject?.language ?? undefined}>{filmVersion(row)}</bdi>
+                        {row.state === 'completed' ? ' · ' + viewingDate(row) : null}
+                      </span>
+                    ) : row.versionSubjectId !== null && row.versionSubject?.label ? (
                       <bdi lang={row.versionSubject.language ?? undefined}> · {row.versionSubject.label}</bdi>
                     ) : null}
                     <span className="text-muted-foreground"> · {stateLabel(row.state)}</span>
@@ -188,6 +196,7 @@ export function ReadingDay({
 function ReadingOccurrence({
   occurrence,
   page,
+  viewings,
   address,
   returnTo,
   position,
@@ -216,9 +225,14 @@ function ReadingOccurrence({
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
   const title = occurrenceTitle(occurrence);
   const versionAttached = occurrence.versionSubjectId !== null;
-  const versionLabel = !versionAttached
-    ? m.library_diary_version_not_attached()
-    : (occurrence.versionSubject?.label ?? m.library_diary_version_unavailable());
+  const film = occurrence.subject?.film;
+  const viewing = film && occurrence.state === 'completed';
+  const group = viewing ? viewings.get(occurrence.subjectId) : undefined;
+  const versionLabel = film
+    ? filmVersion(occurrence)
+    : !versionAttached
+      ? m.library_diary_version_not_attached()
+      : (occurrence.versionSubject?.label ?? m.library_diary_version_unavailable());
   const dates = occurrence.reportedDates;
   const started = new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
     new Date(occurrence.recordedStartedAt),
@@ -228,8 +242,12 @@ function ReadingOccurrence({
   const finishDate = dateReading(occurrence, finish);
   const finishLabel =
     finish?.month !== undefined && finish.day === undefined
-      ? m.library_diary_reported_finish_month()
-      : m.library_diary_reported_finish();
+      ? viewing
+        ? m.library_diary_film_month()
+        : m.library_diary_reported_finish_month()
+      : viewing
+        ? m.library_diary_film_date()
+        : m.library_diary_reported_finish();
   const facts = [
     [m.library_diary_recorded_start(), nativeTime(occurrence.recordedStartedAt)],
     [m.library_diary_recorded_completion(), nativeTime(occurrence.recordedCompletedAt)],
@@ -294,6 +312,8 @@ function ReadingOccurrence({
                 className="scroll-mt-28 rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                 aria-label={[
                   title.text,
+                  ...(film ? [versionLabel] : []),
+                  ...(viewing ? [finishLabel, finishDate] : []),
                   stateLabel(occurrence.state),
                   dayLabel,
                   started,
@@ -313,9 +333,9 @@ function ReadingOccurrence({
               <bdi lang={title.lang}>{title.text}</bdi>
             )}
           </ContentItemHeading>
-          {versionAttached ? (
+          {versionAttached || film ? (
             <p className="text-sm text-muted-foreground">
-              {m.library_diary_version_subject()}{' '}
+              {film ? (versionAttached ? m.library_diary_film_edition() : null) : m.library_diary_version_subject()}{' '}
               <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
             </p>
           ) : null}
@@ -327,16 +347,37 @@ function ReadingOccurrence({
           </div>
         </div>
       </div>
-      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5 text-sm [overflow-wrap:anywhere]">
-        <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
-          <dt className="self-end text-muted-foreground">{m.library_diary_reported_start()}</dt>
-          <dd>{startDate}</dd>
+      {viewing ? (
+        <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+          <span className="text-muted-foreground">{finishLabel}</span>
+          <span className="font-semibold tabular-nums">{finishDate}</span>
+          {dates.availability === 'available' && dates.startDate ? (
+            <span className="text-muted-foreground">
+              {m.library_diary_reported_start()} · {startDate}
+            </span>
+          ) : null}
         </div>
-        <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
-          <dt className="self-end text-muted-foreground">{finishLabel}</dt>
-          <dd>{finishDate}</dd>
-        </div>
-      </dl>
+      ) : (
+        <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5 text-sm [overflow-wrap:anywhere]">
+          <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+            <dt className="self-end text-muted-foreground">{m.library_diary_reported_start()}</dt>
+            <dd>{startDate}</dd>
+          </div>
+          <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+            <dt className="self-end text-muted-foreground">{finishLabel}</dt>
+            <dd>{finishDate}</dd>
+          </div>
+        </dl>
+      )}
+      {group && group.length > 1 && group[0] === occurrence ? (
+        <FilmComparison
+          rows={group}
+          address={{ ...address, snapshot: page.currentness?.revision }}
+          returnTo={returnTo}
+          canOpenSession={canOpenSession}
+          onOpen={onOpen}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-5">
         <Button
           ref={trigger}
@@ -366,7 +407,7 @@ function ReadingOccurrence({
               <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">
                 <bdi lang={title.lang}>{title.text}</bdi>
               </h3>
-              {versionAttached ? (
+              {versionAttached || film ? (
                 <p className="text-sm">
                   <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
                 </p>
