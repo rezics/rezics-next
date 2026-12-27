@@ -3,6 +3,11 @@ import type { Locale } from '../paraglide/runtime.js';
 export const bookReleaseCopy = {
   en: {
     next: 'Next release',
+    one: 'Add or correct one chapter. All other chapters keep their public versions.',
+    position: 'Choose a part or insert before another chapter',
+    whole: 'Replace the table of contents',
+    selection:
+      'Checked chapters use the versions in the draft outline, including any corrections selected there. Unchecked chapters leave the next release.',
     replaces: 'Different from the current release',
     same: 'Same version as the current release',
     added: 'New to this release',
@@ -15,6 +20,10 @@ export const bookReleaseCopy = {
   },
   'zh-Hant': {
     next: '下次發布',
+    one: '新增或修正一章，其他章節維持目前的公開版本。',
+    position: '選擇分部或插在其他章節之前',
+    whole: '替換整份目錄',
+    selection: '勾選的章節將採用草稿目錄中的版本，包含已選用的修正。未勾選的章節會從下次發布的目錄中移除。',
     replaces: '與已發布的版本不同',
     same: '與目前發布的版本相同',
     added: '新增至本次發布',
@@ -26,6 +35,10 @@ export const bookReleaseCopy = {
   },
   'zh-Hans': {
     next: '下次发布',
+    one: '新增或修正一章，其他章节保留当前公开的版本。',
+    position: '选择分部或插在其他章节之前',
+    whole: '替换整份目录',
+    selection: '勾选的章节将使用草稿目录中的版本，包括已选用的修正。未勾选的章节会从下次发布的目录中移除。',
     replaces: '与已发布的版本不同',
     same: '与当前发布的版本相同',
     added: '新增至本次发布',
@@ -37,6 +50,10 @@ export const bookReleaseCopy = {
   },
   ja: {
     next: '次の公開版',
+    one: '一章だけを追加または修正します。他の章の公開版は変わりません。',
+    position: '部を選ぶか、別の章の前に挿入する',
+    whole: '目次全体を差し替える',
+    selection: '選んだ章は下書きの目次で指定した修正も含めて公開されます。選ばなかった章は次の公開版から外れます。',
     replaces: '公開中の版と異なります',
     same: '現在の公開版と同じ版',
     added: '新たに公開',
@@ -49,6 +66,11 @@ export const bookReleaseCopy = {
   },
   ko: {
     next: '다음 공개본',
+    one: '한 장만 추가하거나 수정합니다. 다른 장은 현재 공개된 버전을 유지합니다.',
+    position: '부를 선택하거나 다른 장 앞에 삽입',
+    whole: '전체 목차 교체',
+    selection:
+      '선택한 장은 초안 목차에서 지정한 수정 사항까지 포함해 공개됩니다. 선택하지 않은 장은 다음 공개본에서 빠집니다.',
     replaces: '현재 공개본과 다른 버전',
     same: '현재 공개본과 같은 버전',
     added: '새로 공개',
@@ -62,6 +84,11 @@ export const bookReleaseCopy = {
   },
   de: {
     next: 'Nächste Ausgabe',
+    one: 'Füge ein Kapitel hinzu oder korrigiere es. Alle anderen Kapitel behalten ihre veröffentlichte Fassung.',
+    position: 'Teil wählen oder vor einem anderen Kapitel einfügen',
+    whole: 'Gesamtes Inhaltsverzeichnis ersetzen',
+    selection:
+      'Für markierte Kapitel gilt die Fassung im Entwurf des Inhaltsverzeichnisses, einschließlich der dort gewählten Korrekturen. Nicht markierte Kapitel entfallen in der nächsten Ausgabe.',
     replaces: 'Andere Fassung als in der aktuellen Ausgabe',
     same: 'Gleiche Fassung wie in der aktuellen Ausgabe',
     added: 'Neu in dieser Ausgabe',
@@ -76,6 +103,11 @@ export const bookReleaseCopy = {
   },
   fr: {
     next: 'Prochaine édition',
+    one: 'Ajoutez ou corrigez un chapitre. Les autres gardent leur version publiée.',
+    position: 'Choisir une partie ou insérer avant un autre chapitre',
+    whole: 'Remplacer tout le sommaire',
+    selection:
+      'Les chapitres cochés reprennent la version choisie dans le sommaire du brouillon, corrections comprises. Les chapitres décochés seront absents de la prochaine édition.',
     replaces: 'Version différente de l’édition actuelle',
     same: 'Même version que dans l’édition actuelle',
     added: 'Ajout à cette édition',
@@ -90,6 +122,11 @@ export const bookReleaseCopy = {
   },
   es: {
     next: 'Próxima edición',
+    one: 'Añade o corrige un capítulo. Los demás conservan su versión publicada.',
+    position: 'Elegir una parte o insertar antes de otro capítulo',
+    whole: 'Sustituir todo el índice',
+    selection:
+      'Los capítulos marcados usarán la versión elegida en el índice del borrador, con las correcciones que hayas seleccionado. Los que dejes sin marcar quedarán fuera de la próxima edición.',
     replaces: 'Versión distinta de la edición actual',
     same: 'Misma versión que en la edición actual',
     added: 'Nuevo en esta edición',

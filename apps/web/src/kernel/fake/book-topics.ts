@@ -4,20 +4,29 @@ import { catalogue, entryById } from '../fixtures/zone-catalogue';
 import { matches, searchHit } from '../fixtures/zone-catalogue-read';
 import { isRecord, languageList } from './languages';
 
-let visit: { plain: boolean; pending: Set<string>; facets: Promise<void> | undefined } | undefined;
+// Use the same fictional works as the Zone. An exact intersection can be empty.
+const works = catalogue.filter((entry) => entry.type === 'schema:Book');
+type Hold = { facets?: Promise<void>; books?: Promise<void> };
+let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works } | undefined;
 export function prepareBookTopics(
-  mode: 'catalogue' | 'plain' | 'cold' | 'limited' = 'catalogue',
-  facets?: Promise<void>,
+  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' = 'catalogue',
+  hold: Hold = {},
 ) {
-  const pending = new Set(mode === 'cold' ? ['facets', 'all'] : mode === 'limited' ? ['crossing'] : []);
-  const owner = (visit = { plain: mode !== 'catalogue', pending, facets });
+  const pending = new Set<string>();
+  if (mode === 'cold' || mode === 'partial') pending.add('facets');
+  if (mode === 'cold') pending.add('all');
+  if (mode === 'limited') pending.add('crossing');
+  const owner = (visit = {
+    plain: mode !== 'catalogue' && mode !== 'partial',
+    pending,
+    hold,
+    works: mode === 'partial' ? works.slice(0, 4) : works,
+  });
   return () => {
     if (visit === owner) visit = undefined;
   };
 }
 
-// Use the same fictional works as the Zone. An exact intersection can be empty.
-const works = catalogue.filter((entry) => entry.type === 'schema:Book');
 export const routes: FakeRoute[] = [
   {
     method: 'POST',
@@ -27,12 +36,12 @@ export const routes: FakeRoute[] = [
       if (!owner) return;
       const input: unknown = await request.json();
       if (!isRecord(input) || !Array.isArray(input.facets) || !isRecord(input.filter)) return;
-      if (owner.facets) await owner.facets;
+      if (owner.hold.facets) await owner.hold.facets;
       if (visit !== owner) return;
       if (owner.pending.delete('facets'))
-        return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '4' } };
+        return { status: 503, code: 'index_not_ready', headers: { 'retry-after': owner.plain ? '4' : '2' } };
       const filter = parsePublicPageFilter(input.filter);
-      const entries = owner.plain ? [] : works.filter((entry) => matches(entry, filter));
+      const entries = owner.plain ? [] : owner.works.filter((entry) => matches(entry, filter));
       return {
         status: 200,
         facets: input.facets.map(({ property, size = 10 }) => {
@@ -48,8 +57,11 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/subjects:search',
     story: async ({ request }) => {
-      if (!visit) return;
+      const owner = visit;
+      if (!owner) return;
       const input: unknown = await request.json();
+      if (owner.hold.books) await owner.hold.books;
+      if (visit !== owner) return;
       if (
         visit?.plain &&
         isRecord(input) &&
@@ -97,7 +109,7 @@ export const routes: FakeRoute[] = [
         return;
       const filter = parsePublicPageFilter(input.filter);
       const locale = languageList(input.languages)[0] ?? 'en';
-      const results = works
+      const results = owner.works
         .filter((entry) => matches(entry, filter))
         .sort((a, b) => pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale));
       if (!input.representation)

@@ -10,6 +10,7 @@ import { readCurrentFacetContributors, readFacetContributors } from './facet-con
 import { readPartition } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { createPublicFilterSourceBinding } from './public-filter-source-binding.ts';
+import { readStatementSupportFinal } from './public-filter-coverage-population.ts';
 import { createSubjectSourceKeyPages, type SubjectSourceKeyCursor } from './subject-source-key-pages.ts';
 import type {
   FacetPopulationPage,
@@ -152,28 +153,40 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
       try {
         const context = request.capture.context;
         if (Date.now() >= context.deadline) return fail('unavailable');
-        const joined = await binding.join(
-          {
-            queried: request.capture.queried,
-            ...(request.capture.start === null ? {} : { execution: request.capture.execution }),
-          },
-          context,
-        );
-        cost = plus(cost, joined.cost);
-        if (joined.status !== 'joined') return fail(joined.status);
-        if (
-          joined.definition.readDefinition !== request.population ||
-          (request.capture.start !== null && joined.execution?.start.observation !== request.capture.start.observation)
-        )
-          return fail('changed');
-        const definition = joined.definition.capture;
+        const supported =
+          request.terminal === 'current'
+            ? await readStatementSupportFinal(config.pool, config.routeKey, request.capture)
+            : undefined;
+        const joined = supported
+          ? undefined
+          : await binding.join(
+              {
+                queried: request.capture.queried,
+                ...(request.capture.start === null ? {} : { execution: request.capture.execution }),
+              },
+              context,
+            );
+        if (supported) cost = plus(cost, supported.observed.cost);
+        if (joined) {
+          cost = plus(cost, joined.cost);
+          if (joined.status !== 'joined') return fail(joined.status);
+          if (
+            request.capture.start !== null &&
+            joined.execution?.start.observation !== request.capture.start.observation
+          )
+            return fail('changed');
+        }
+        const registered = supported?.definition ?? joined?.definition;
+        const queried = joined?.queried ?? request.capture.queried;
+        if (!registered || registered.readDefinition !== request.population) return fail('changed');
+        const definition = registered.capture;
         const property = 'facetPopulation' in definition ? definition.facetPopulation : undefined;
-        if (property !== undefined && (joined.queried.snapshot.kind !== 'prepared' || !joined.execution))
+        if (property !== undefined && (queried.snapshot.kind !== 'prepared' || (!supported && !joined?.execution)))
           return fail('unready');
         const native = await sourceReader();
         if (!native) return fail('unavailable');
-        const observed = await native.readPrivacyReductionHeads(request.capture);
-        cost = plus(cost, observed.cost);
+        const observed = supported?.observed ?? (await native.readPrivacyReductionHeads(request.capture));
+        if (!supported) cost = plus(cost, observed.cost);
         if (observed.status !== 'observed') return fail(observed.status === 'home' ? 'unavailable' : observed.status);
         if (observed.changed.length || observed.blocking.some((entry) => entry.phase === 'changed'))
           return fail('changed');
@@ -186,18 +199,18 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         )
           return fail('unready');
         const signature = fingerprint({
-          source: joined.definition.source,
+          source: registered.source,
           definition: request.population,
-          meaning: joined.definition.meaning.digest,
+          meaning: registered.meaning.digest,
         });
         const captured = fingerprint({
           // Native join validates PIT renewal. Its rotating transport ID is not immutable capture identity.
           queried: {
-            consumer: joined.queried.consumer,
+            consumer: queried.consumer,
             snapshot:
-              joined.queried.snapshot.kind === 'pit'
-                ? { kind: 'pit', observation: joined.queried.snapshot.observation }
-                : joined.queried.snapshot,
+              queried.snapshot.kind === 'pit'
+                ? { kind: 'pit', observation: queried.snapshot.observation }
+                : queried.snapshot,
           },
           // A subsequent preparation step may own a new execution of this
           // exact immutable cut. Its current execution was joined above.
@@ -205,7 +218,7 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
             ? { start: request.capture.start, execution: request.capture.execution }
             : { property }),
         });
-        const owner = joined.definition.source;
+        const owner = registered.source;
         const now = config.clock().getTime();
         async function currentHome<T>(client: PoolClient, work: (client: PoolClient) => Promise<T>): Promise<T | null> {
           const home = await readPartition(client, owner.partition);
@@ -230,7 +243,7 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         const matches = (row: Retained) =>
           row.binding === signature &&
           row.capture === captured &&
-          row.observation === joined.queried.snapshot.observation &&
+          row.observation === queried.snapshot.observation &&
           Number(row.expires) > now;
         const frontier = request.frontier;
         if (request.terminal === 'current') {
@@ -411,7 +424,7 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         // The native observation above revalidates the SAME immutable consumer, not its latest ACK.
         const row: Retained = {
           frontier: randomUUID(),
-          observation: prior?.observation ?? joined.queried.snapshot.observation,
+          observation: prior?.observation ?? queried.snapshot.observation,
           binding: signature,
           capture: captured,
           state: next,

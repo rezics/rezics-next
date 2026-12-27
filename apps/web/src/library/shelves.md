@@ -158,9 +158,18 @@ follow the French chapter, retry the sparse page and compare two editions with i
 
 ### Select entries and review the table
 
-In selection review a status change needs a current mutation credential, admission for preview and
-confirmation and a state shared by every selected entry. Keep review available to readers who can only
-assign labels. Explain why they cannot change status and omit its controls.
+When every eligible entry is checked, keep focus on the page selector and mark the page selected.
+If label targets remain on other shelf pages, show both the total and the count on this page.
+Reviewing a status change uses only the current shelf page. A review shows five entries at a time.
+Choosing a status applies to all pages of that review. Compare titles across the review and the rest
+of the loaded shelf so a single selected edition keeps its distinguishing facts.
+
+A status change needs a current mutation credential, admission for preview and confirmation and a
+state shared by every reviewed entry. Keep review available to readers who can only assign labels.
+Explain why they cannot change status and omit its controls. The expected change count compares the
+loaded state keys to the requested key. Keep every reviewed target in the preview, including matches.
+Cancel dismisses an unconfirmed preview locally and keeps the selection. Only reported outcomes count
+as actual changes. Open admitted note and priority corrections from the selection review.
 
 Table mode keeps one table for the current window, including the initial HTML and phone widths. The layout
 and column controls continue to describe that same table when a reader resizes or opens a saved view.

@@ -3,6 +3,7 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { releaseDigest } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
 import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import { GameInitialFacts } from '../../../features/catalogue/game-profile-fields';
@@ -45,7 +46,10 @@ function InitialExample({ count, removed, long }: { count: number; removed: bool
   const locale = getLocale();
   const release = useMemo(() => {
     const value = gameProfileFixture().release;
-    if (long) value.properties['schema:inLanguage']!.labels = { en: releasedName };
+    if (long) {
+      value.properties['schema:inLanguage']!.labels = { en: releasedName };
+      value.properties['schema:inLanguage']!.qualifiers = ['schema:name'];
+    }
     if (removed) delete value.properties['schema:inLanguage'];
     return value;
   }, [removed, long]);
@@ -97,6 +101,29 @@ function Family({
   const locale = getLocale();
   const fixture = useMemo(() => {
     const value = gameProfileFixture(scenario === 'pending' ? 'ready' : scenario, locale, mode === 'correction');
+    if (mode === 'game-create' && removed) {
+      const { load, create } = value.transport;
+      let phase: 'current' | 'withdrawn' | 'restored' = 'current';
+      value.transport.load = async () => {
+        const read = await load();
+        if (!read.ok || phase !== 'withdrawn') return read;
+        phase = 'restored';
+        const release = structuredClone(read.release);
+        delete release.properties['schema:inLanguage'];
+        delete release.properties['wdt:P813'];
+        return { ...read, release, digest: releaseDigest(release) };
+      };
+      value.transport.create = async (command) => {
+        if (phase !== 'current') return create(command);
+        phase = 'withdrawn';
+        return {
+          ok: false,
+          reason: 'invalid',
+          refreshDefinitions: true,
+          errors: [{ pointer: '/statements/schema:inLanguage/0/value/content', code: 'unsupported' }],
+        };
+      };
+    }
     if (long) {
       value.release.properties['schema:gamePlatform']!.labels = { en: releasedName };
       value.publicRead.related[gamePlatformId]!.labels = { en: releasedName };
@@ -107,7 +134,7 @@ function Family({
         };
     }
     return value;
-  }, [scenario, locale, long, mode]);
+  }, [scenario, locale, long, mode, removed]);
   const addon = useMemo(() => addonProfileFixture('ready', locale), [locale]);
   return (
     <PatternStory
@@ -294,8 +321,9 @@ export const RemovedDefinition: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.catalogue_file_language() })).toBeVisible();
-    await expect(canvas.getByText(m.candidate_value_unavailable())).toBeVisible();
-    await expect(canvas.getByText(m.correction_preserved())).toBeVisible();
+    await expect(canvas.getByText('(ja)')).toBeVisible();
+    await expect(canvas.getByText(sourceUrl)).toBeVisible();
+    await expect(canvas.getByText(m.initial_field_unavailable())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.recipe_remove_field() })).toBeEnabled();
   },
 };
@@ -446,6 +474,56 @@ export const GameCreation: Story = {
       'href',
       `/${getLocale()}/subjects/${gameId}/the-lantern-game`,
     );
+  },
+};
+export const RestoreWithdrawnField: Story = {
+  args: { mode: 'game-create', removed: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await chooseSelectValue(
+      await canvas.findByRole('combobox', { name: m.catalogue_create_type() }),
+      'schema:VideoGame',
+    );
+    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'The Lantern Game');
+    const field = canvas.getByRole('combobox', { name: m.character_add_fact() });
+    const add = async (property: string) => {
+      await chooseSelectValue(field, property);
+      await userEvent.click(canvas.getAllByRole('button', { name: m.correction_add() })[0]!);
+      return within([...canvasElement.querySelectorAll<HTMLElement>('[data-slot="game-initial-fact"]')].at(-1)!);
+    };
+    const language = await add('schema:inLanguage');
+    await userEvent.type(language.getByRole('textbox', { name: m.correction_value() }), 'ja');
+    await userEvent.click(language.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(language.getByRole('textbox', { name: m.correction_url() }), sourceUrl);
+    const site = await add('schema:url');
+    const input = site.getByRole('textbox', { name: m.correction_url() });
+    await userEvent.type(input, 'https://example.test/summer');
+    await userEvent.click(site.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(
+      site.getAllByRole('textbox', { name: m.correction_url() })[1]!,
+      'https://example.test/credits',
+    );
+    const part = site.getByRole('combobox', { name: m.correction_add_part() });
+    await chooseSelectValue(part, 'wdt:P813');
+    await chooseSelectValue(field, 'schema:inLanguage');
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    const check = await language.findByRole('button', { name: m.initial_field_check() });
+    await waitFor(() => expect(check).toBeEnabled());
+    await expect(language.getByText(sourceUrl)).toBeVisible();
+    await expect(site.getByText(m.initial_field_choice_withdrawn())).toBeVisible();
+    await userEvent.click(within(canvas.getByRole('alert')).getByRole('link'));
+    await expect(check).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const restored = await language.findByRole('textbox', { name: m.correction_value() });
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveValue('ja');
+    await expect(language.getByRole('textbox', { name: m.correction_url() })).toHaveValue(sourceUrl);
+    await expect(input).toHaveValue('https://example.test/summer');
+    await expectSelectValue(field, '');
+    await expectSelectValue(part, '');
+    await expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeEnabled();
   },
 };
 export const IndependentSelectorsRtl: Story = {
