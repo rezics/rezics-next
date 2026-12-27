@@ -8,9 +8,24 @@ gives us a reason to spend the first screen on recent work. To decide whether th
 a site, ask who will maintain it, what its readers will return for and whether one ordered
 list can answer their question.
 
-These comparisons use published product descriptions and help pages. They establish what a
-visitor might expect. They cannot tell us how many people would switch, what they would pay,
-the quality of an import or how complete our catalogue is.
+Use the [forty visits](../../product-entries.md#portfolio-decisions) to choose the task.
+The studies below pair help and design guides with concrete open source implementations.
+They tell us which behavior to look for. Switching cost, demand, import fidelity and catalogue
+coverage still need evidence from people bringing their own work.
+
+## What happens on a second visit?
+
+| Try this | Evidence and decision |
+| --- | --- |
+| Save two thoughts on different days. Return after a week without writing anything | [Memos calendar code and Craft daily notes](../../../apps/web/src/knowledge/writing.md#design-evidence) inform navigation between days with entries. Opening an empty day leaves the notebook alone |
+| Remember the title of a project but forget where it lives | [Notebook links](../reading-and-writing/references.md#observed-operations) show why a writer needs the notebook and a few words of context beside each result. Opening a result must preserve the unsaved draft |
+| Change one paper from planned to reviewed on a board and reopen its table | [Notion, Baserow and AppFlowy](../../knowledge/research-table.md#design-evidence) show how views can share a record. REZICS preserves its source and identifier in a portable research file. This exercise establishes neither concurrent editing nor schema customization |
+| Change a private page after sending the reading order | [Publishing choices](../../knowledge/public-notebooks.md#reference-decisions) separate a link to chosen publications from a whole site. Check what a guest sees if one publication is withdrawn |
+| Resume a saved article on a train, then check the wording of the cited paper online | The [clip queue](../../../apps/browser-extension/README.md#design-references) retains a local reading copy. [Research](../../../apps/web/src/knowledge/public-reading.md#papers-and-editorial-changes) compares disclosed versions and asks the reader to choose the evidence again |
+| Lend two copies of one printing and take back only the annotated one | [Copy identity](../../library/loans.md#evidence-and-choice) must survive checkout and return. The same distinction between a recording and a copy matters for [music](recordings-and-copies.md) |
+
+For the application around a visit, follow the [client and product studies](product-visits.md).
+A tab, saved file, account setting and public citation have different destinations on return.
 
 ## What would someone switch for?
 
