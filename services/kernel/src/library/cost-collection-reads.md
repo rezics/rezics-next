@@ -74,6 +74,18 @@ Curated ranges, points and change probes use the same statements as ordered owne
 charges disclosure per raw pair on advance and per supplied witness on proof. Anonymous and signed
 readers use the current visitor policy. Missing or obsolete curated heads supply no range.
 
+A ready curated [title order](direct-collection-title.ts) pays one exact header point at open and close.
+Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
+four points for header, title, reference and live member. At most 100 further steps each seek the next
+support, then on exhaustion the next title and its first support, and verify the live member. Each probe
+pays its own index descent. For f further steps the range reserves 24 + 16f rows and the statement
+plus 8 KiB + 4f KiB. The inclusive lookahead counts toward the requested width. An exclusive
+resume charges one extra anchor candidate and witness. Both use the same reader and proof prices above.
+With one readable support per title and no residual, 100 plus one costs 304 candidate keys across both
+ranges, pair observations and reproofs, including the checked anchor. Duplicates and denials can take
+the entire source across resumable steps. An incomplete group never proves exhaustion. These logical
+charges exclude Search work and do not establish native plan or service budget fit.
+
 For [sealed output](direct-collection-output.ts), the two selected checks use zero-width reads.
 Both pay actual accepted bytes and native authority. The intervening [immutable range](direct-collection-output-range.sql)
 charges up to 101 selected keys, including lookahead. The last consumed retained key controls the frontier.

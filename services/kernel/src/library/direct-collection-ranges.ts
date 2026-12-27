@@ -7,6 +7,7 @@ import type { CollectionSourceLedger } from './collection-native-work.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
 import {
   ORDINARY_COLLECTION_PAGE_LIMIT,
+  type CollectionTitleIndex,
   type OrderedCollectionReader,
   type VisitorCollectionSource,
   type WorkAllowance,
@@ -16,6 +17,7 @@ import { openCuratedReferences } from './direct-collection-ordered.ts';
 import { openPublishedReferences } from './direct-collection-output.ts';
 import { unavailable } from './direct-collection-proof.ts';
 import { type CollectionInput, visitCollection } from './direct-collection-read.ts';
+import { openTitleOrder } from './direct-collection-title.ts';
 import { observeVisitorPairs } from './direct-collection-visitor.ts';
 
 type Check = (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<void>;
@@ -37,11 +39,11 @@ export async function openVisitorSource(
     (!sealed && actor.kind === 'account' && actor.accountId === metadata.curatorAccountId)
   )
     unavailable();
-  const references = sealed
-    ? await openPublishedReferences(input, metadata, opening, count)
-    : ((await openCuratedReferences(input, metadata, opening)) ?? unavailable());
+  const curated = sealed ? null : ((await openCuratedReferences(input, metadata, opening)) ?? unavailable());
+  const references = curated ?? (await openPublishedReferences(input, metadata, opening, count));
   const initial = opening.receipt();
   let closed = false;
+  let titleState: 'unused' | 'busy' | 'open' | 'done' = 'unused';
 
   function visit<T>(
     allowance: WorkAllowance,
@@ -72,6 +74,7 @@ export async function openVisitorSource(
     reader: OrderedCollectionReader,
     at: AuthoritativeTime,
     ledger: CollectionSourceLedger,
+    title = false,
   ) {
     if (!Number.isSafeInteger(requested) || requested < 1 || requested > ORDINARY_COLLECTION_PAGE_LIMIT) unavailable();
     const roles = profile(reader, at);
@@ -81,17 +84,56 @@ export async function openVisitorSource(
     const closingReader = actor.kind === 'anonymous' ? 0 : 9 + 3 + rolePoints + 3 * (roles?.active.length ?? 0);
     const lateChanges = 12 + 8 + (sealed ? 3 : 2) * ORDINARY_COLLECTION_PAGE_LIMIT;
     const observations = 2 * (actor.kind === 'anonymous' ? 1 : 7 + rolePoints);
-    const fixed = initial.used.nativePoints + closingReader + lateChanges + observations + 32;
-    // Range support, two proof points, order insertion and two distinct endpoints in both observations.
-    const perPair = 1 + 2 + 7 + 4 * (6 + (roles?.probeCount ?? 0));
+    // A title turn may have to reserve one private spill slot. Each raw step
+    // needs four seeks instead of a reference plus an order insertion.
+    const fixed = initial.used.nativePoints + closingReader + lateChanges + observations + 32 + (title ? 264 : 0);
+    const perPair = (title ? 4 : 1 + 7) + 2 + 4 * (6 + (roles?.probeCount ?? 0));
     const limit = Math.min(requested, Math.floor((ledger.allowance().remaining.nativePoints - fixed) / perPair));
     if (limit < 1) unavailable();
     return limit;
   }
 
+  async function titles(format: string, allowance: WorkAllowance) {
+    if (!curated || titleState !== 'unused') unavailable();
+    titleState = 'busy';
+    const { result: order, work } = await visit(allowance, (ledger) =>
+      openTitleOrder(input, metadata, curated.pinned, format, ledger),
+    );
+    if (!order) {
+      titleState = 'done';
+      return { index: null, work };
+    }
+    titleState = 'open';
+    const index: CollectionTitleIndex = {
+      digest: order.digest,
+      lineage: order.lineage,
+      stamp: order.stamp,
+      async advance(start, requested, allowance, reader) {
+        if (titleState !== 'open') unavailable();
+        titleState = 'busy';
+        const { result, work } = await visit(allowance, async (ledger, at) => {
+          const page = await order.range(ledger, start, width(requested, reader, at, ledger, true));
+          const readable = await observeVisitorPairs(input, ledger, at, page.rows, source, reader);
+          return page.settle(readable);
+        });
+        titleState = 'open';
+        return { ...result, work };
+      },
+      async close(allowance) {
+        if (titleState !== 'open') unavailable();
+        titleState = 'busy';
+        const { work } = await visit(allowance, order.close);
+        titleState = 'done';
+        return work;
+      },
+    };
+    return { index: Object.freeze(index), work };
+  }
+
   const source: VisitorCollectionSource = {
     digest: references.pinned.digest,
     work: initial,
+    ...(curated && { titles }),
     async advance(after, requested, allowance, reader) {
       const { result, work } = await visit(allowance, async (ledger, at) => {
         const page = await references.range(ledger, after, width(requested, reader, at, ledger));
@@ -119,6 +161,7 @@ export async function openVisitorSource(
       return { affected: result, work };
     },
     async close(allowance) {
+      if (titleState === 'open' || titleState === 'busy') unavailable();
       const closing = visit(allowance, async (ledger, at) => {
         await reauthorize(ledger, at);
         const current = await references.head(ledger);
