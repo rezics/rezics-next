@@ -2028,7 +2028,13 @@ function SessionEditor({
         <p data-progress-state={session.state} className="text-sm font-semibold">
           {stateLabel(session.state)}
         </p>
-        {!sessionHasIndependentMeasures(session) ? (
+        {!sessionHasIndependentMeasures(session) &&
+        !(
+          session.subject?.type === 'schema:Movie' &&
+          session.mode === 'scalar_amount' &&
+          session.amount === null &&
+          session.total === null
+        ) ? (
           <ProgressRow
             value={session.meaning !== 'known' || progress.percent == null ? null : progress.percent / 100}
             label={progress.text}
