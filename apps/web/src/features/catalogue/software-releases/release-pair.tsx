@@ -10,7 +10,7 @@ import { ReadingDate } from '../../pages/reading-date';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { fileStream, pairedRelease, type FileScope } from './file-model';
 import { FilePages, FileRow, useFileWindow, useFileViewer, Evidence } from './files';
-import type { SoftwareDestination } from './model';
+import type { ReleaseDestination, SoftwareDestination } from './model';
 import { usePairVisit, type PairVisit, type ReleaseChoice } from './navigation';
 
 type Row = { release: SoftwareDestination; statement: string; label: ReactNode; reference: string | undefined };
@@ -38,7 +38,8 @@ const action = 'ui-touch-target h-auto max-w-full whitespace-normal px-2';
 const target =
   'ui-touch-target flex w-full items-center gap-2 rounded-sm py-3 text-start hover:bg-muted focus-visible:outline-2';
 
-function FileChoice({
+export function FileChoice({
+  decision,
   scope,
   choice,
   locale,
@@ -48,7 +49,12 @@ function FileChoice({
   select,
   open,
   restore,
-}: Side & { scope: FileScope }) {
+}: Pick<Side, 'locale' | 'realm' | 'returnTo' | 'viewer' | 'select' | 'restore'> & {
+  choice: Pick<ReleaseChoice, 'file'>;
+  scope: FileScope;
+  open?: Side['open'];
+  decision?: (target: ReleaseDestination, ambiguous: boolean) => ReactNode;
+}) {
   const o = { locale: locale as never };
   const { visit, initial, busy, loaded, page, failure } = useFileWindow(
     { scope, locale, realm, viewer },
@@ -116,6 +122,7 @@ function FileChoice({
       ) : selected ? (
         <>
           <FileRow
+            decision={decision}
             key={selected.id}
             scope={scope}
             locale={locale}

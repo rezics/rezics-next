@@ -4,7 +4,15 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEventHandler } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type MouseEventHandler,
+} from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
 import { PageReadError } from '../../pages/page-read-failure';
@@ -139,7 +147,7 @@ function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof tec
   );
 }
 
-/** A disabled observer only reads on an explicit press, including after an error or a reopen. */
+/** Choosing a shortlist file opens its technical reading. Other callers expand facts on demand. */
 export function FileRow({
   scope,
   target,
@@ -147,17 +155,23 @@ export function FileRow({
   onEdit,
   opened,
   onWithdraw,
+  decision,
   ...reading
-}: Item & Editing & { scope: FileScope; onWithdraw?: (id: string) => void }) {
+}: Item &
+  Editing & {
+    scope: FileScope;
+    onWithdraw?: (id: string) => void;
+    decision?: ((target: ReleaseDestination, ambiguous: boolean) => ReactNode) | undefined;
+  }) {
   const { locale, realm } = reading;
   const o = { locale: locale as never };
   const panel = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!decision);
   const options = subjectPageQuery(target.id, locale, 'overview', realm, scope.requestedReader, scope.board);
   const query = useQuery({
     ...options,
     queryKey: ['software-file', panel, scope.id, String(scope.revision), target.evidence[0]!.id, ...options.queryKey],
-    enabled: false,
+    enabled: !!decision && open,
     gcTime: 0,
     networkMode: 'always',
     throwOnError: false,
@@ -211,7 +225,7 @@ export function FileRow({
             aria-expanded={open}
             onClick={() => {
               restore.current = document.activeElement === action.current;
-              if (!open || retry) void query.refetch();
+              if ((!open && !decision) || retry) void query.refetch();
               setOpen(!open || retry);
             }}
           >
@@ -250,6 +264,7 @@ export function FileRow({
         {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
         {retry && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
         {details && <Facts details={details} locale={locale} />}
+        {details && decision?.(target, details.ambiguous)}
       </div>
     </>
   );

@@ -90,6 +90,20 @@ const pairDescriptions: Record<string, Record<string, string>> = {
   [previewMac.id]: { en: 'Apple silicon · macOS 14+' },
   [patchSource.id]: { en: 'Source for 2.4.1' },
 };
+const notebookFiles = [
+  { ...patchLinux, id: id(740), label: 'Birch-3.8.0.zip' },
+  { ...patchMac, id: id(741), label: 'Birch-3.8.0.zip' },
+  { ...patchLinux, id: id(742), label: 'Sky-1.8.zip' },
+];
+Object.assign(pairDescriptions, {
+  [notebookFiles[0]!.id]: { en: 'Linux x64 · glibc 2.34+' },
+  [notebookFiles[1]!.id]: { en: 'Linux arm64 · glibc 2.36+' },
+  [notebookFiles[2]!.id]: { en: 'Windows x64' },
+});
+const notebookBuilds = new Map([
+  [notebooks[8]!.id, [...archives, ...notebookFiles.slice(0, 2)]],
+  [notebooks[1]!.id, notebookFiles.slice(2)],
+]);
 const builds = Array.from({ length: 12 }, (_, index) => ({
   id: id(81 + index),
   label: 'Fieldnotes · ' + ['Horizon', 'Solstice', 'Snowfall', 'Footpath'][Math.floor(index / 3)],
@@ -150,7 +164,7 @@ const creditTargets = [walkthrough, fieldnotesDeveloper, ...maintainers, writer,
 type Item = typeof fieldnotes | typeof fieldnotesCurrent | (typeof creditTargets)[number];
 
 const creditSummaries = new Map(
-  [...creditTargets, ...releaseTargets, ...pairFiles].map(({ id, type, label }) => [
+  [...creditTargets, ...releaseTargets, ...pairFiles, ...notebookFiles].map(({ id, type, label }) => [
     id,
     {
       id,
@@ -278,6 +292,30 @@ function subjectRead(target: Item, locale: string): SubjectRead {
           ),
         ]
       : [];
+  if (fileChoices && notebook) {
+    notebookBuilds
+      .get(notebook.id)
+      ?.forEach((file, i) =>
+        statements.push(
+          assertion((notebook === notebooks[8] ? 700 : 720) + i, 'rezics:hasFile', file.id, {
+            source: releaseSource + '/files/' + file.id,
+          }),
+        ),
+      );
+  }
+  const artifact = notebookFiles.findIndex((file) => file.id === target.id);
+  if (artifact >= 0) {
+    const source = 'https://notebooks.example/builds/' + target.id;
+    const n = 750 + artifact * 3;
+    statements.push(
+      assertion(n, 'schema:encodingFormat', 'application/zip', { source }),
+      assertion(n + 1, 'wdt:P3575', { amount: '+' + (8192000 + n), unit: byte }, { source }),
+      assertion(n + 2, 'wdt:P4092', String(n).padStart(4, 'b').repeat(16), {
+        source,
+        qualifiers: [snak('rezics:hashAlgorithm', 'SHA-256')],
+      }),
+    );
+  }
   if (notebook?.sparse) statements.splice(1, 2);
   if (notebook?.listed)
     statements.push(
@@ -474,6 +512,7 @@ const items: Item[] = [
   ...creditTargets,
   ...releaseTargets,
   ...pairFiles,
+  ...notebookFiles,
   fieldnotesPatch,
   fieldnotesPreview,
   ...builds,
@@ -761,14 +800,16 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/([^/]+)\/relations$/,
     story: ({ request, match }) => {
       const property = 'rezics:hasFile';
+      const notebook = notebooks.find((item) => item.id === match?.[1] && notebookBuilds.has(item.id));
       const release =
-        pairMode && match?.[1] === fieldnotesPatch.id
+        notebook ??
+        (pairMode && match?.[1] === fieldnotesPatch.id
           ? fieldnotesPatch
           : pairMode && match?.[1] === fieldnotesPreview.id
             ? fieldnotesPreview
-            : fieldnotesCurrent;
+            : fieldnotesCurrent);
       if (match?.[1] !== release.id || new URL(request.url).searchParams.get('property') !== property) return;
-      const paging = pagedFiles && (!pairMode || release === fieldnotesPreview);
+      const paging = notebook ? notebook === notebooks[8] : pagedFiles && (!pairMode || release === fieldnotesPreview);
       fileActivity.lists++;
       const cursor = new URL(request.url).searchParams.get('cursor');
       if (cursor !== null && (!paging || cursor !== fileCursor)) return { status: 409, code: 'conflict' };
@@ -778,11 +819,15 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable' };
       }
       const relations = subjectRead(release, 'en').subject.statements[property]!.flatMap((statement) => {
-        const file = (pairMode && release !== fieldnotesCurrent ? pairFiles : winterFiles).find(
-          (item) => statement.value.type === 'value' && statement.value.content === item.id,
-        );
+        const file = (
+          notebook
+            ? notebookBuilds.get(notebook.id)!
+            : pairMode && release !== fieldnotesCurrent
+              ? pairFiles
+              : winterFiles
+        ).find((item) => statement.value.type === 'value' && statement.value.content === item.id);
         if (!file || (file === mac && fileActivity.withdrawn)) return [];
-        if (paging && first !== (pairMode ? archives.includes(file) : file === archive)) return [];
+        if (paging && first !== (pairMode || notebook ? archives.includes(file) : file === archive)) return [];
         const read = subjectRead(file, 'en');
         const description = pickText(read.subject.descriptions, 'en');
         return [

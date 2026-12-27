@@ -398,7 +398,7 @@ export const WithdrawnBuild: Story = {
 };
 
 export const AlternativeSearchRetry: Story = {
-  args: { release: true, member: false },
+  args: { release: true, member: false, fileChoices: true },
   beforeEach: () => {
     interruptNextPage(true);
     return () => interruptNextPage(false);

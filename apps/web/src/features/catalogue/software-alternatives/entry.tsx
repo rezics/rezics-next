@@ -1,12 +1,14 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Search } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { searchSessionOwner } from '../../../search/search-session-owner';
 import { useSession } from '../../../session/query';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import type { SoftwareFacts } from '../software-releases/model';
+
+import { useShortlist } from './shortlist';
 
 const Finder = lazy(() => import('./finder'));
 
@@ -42,19 +44,40 @@ function Entry({
     descriptor: JSON.stringify([id, locale]),
     reader,
   });
-  const o = { locale: locale as never };
   if (!reading.available) return null;
+  return <Visit key={reading.key} current={reading.isCurrent} {...{ owner, reader, fields, title, locale, id }} />;
+}
+
+function Visit({
+  current,
+  owner,
+  reader,
+  fields,
+  title,
+  locale,
+  id,
+}: Omit<Props, 'source' | 'queryKey'> & { current: () => boolean; owner: string; reader: string | null }) {
+  const o = { locale: locale as never };
+  const shortlist = useShortlist(owner, current);
+  const [review, show] = useState(false);
+  const count = shortlist.list?.ids.length ?? 0;
+  const label = m.software_choice_list({ count }, o);
   const version = fields.version?.value;
   const stores = fields.links.find((row) => row.property === 'rezics:distributedOn')?.targets ?? [];
   return (
-    <Dialog key={reading.key}>
+    <Dialog
+      onOpenChange={(open) => {
+        if (open) show(!!count);
+      }}
+    >
       <DialogTrigger render={<Button type="button" className="ui-control my-2" variant="outline" />}>
         <Search aria-hidden />
         {m.software_alt_find({}, o)}
+        {count > 0 && <span> · {label}</span>}
       </DialogTrigger>
       <DialogContent className="overflow-clip grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-2xl sm:p-6">
         <div className="min-w-0 pe-9">
-          <DialogTitle>{m.software_alt_find({}, o)}</DialogTitle>
+          <DialogTitle>{review && count ? label : m.software_alt_find({}, o)}</DialogTitle>
           <DialogDescription className="mt-1 line-clamp-2 wrap-anywhere">
             <bdi>{title}</bdi> ·{' '}
             <bdi>
@@ -69,7 +92,11 @@ function Entry({
             owner={owner}
             id={id}
             locale={locale}
-            current={reading.isCurrent}
+            current={current}
+            shortlist={shortlist}
+            review={review && !!count}
+            show={show}
+            viewer={reader ?? undefined}
             stores={stores}
             licenseLabel={fields.labels.license.text}
           />
