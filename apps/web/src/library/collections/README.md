@@ -42,6 +42,12 @@ page. A fragment never grants access or identifies a sibling by title. Keep priv
 shared URLs. A direct public visit keeps its own reader and actions. Only a signed-in visit with an
 admitted Library return uses the Collection workspace navigation.
 
+[My lists](../../../../../docs/library/collections.md#lists-in-web) and My collections share the
+[private directory](directory/mine-collections-page.tsx) and its reader. Keep Lists in its own
+navigation. Preserve the admitted directory for the same viewer on return. A private title search
+and its cursor stay in the original tab, outside reader and creation links. The
+[public directory](../public-collection-discovery.md) has a separate read.
+
 In the [Library stories](../../stories/library/shelf/library-entries.stories.tsx), compare the
 two Atlas notes in Harbour book club. Return from the third item, then continue to the next page.
 Check Novels for a later dynamic Subject and Weekend reading for a confirmed empty Collection.

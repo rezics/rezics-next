@@ -135,7 +135,8 @@ Apply the same rule to the compact session preview and entry details.
 
 Use the **Shelf record** button in a grid or list, or **Record** in a table, to inspect the
 [received entry](received-entry-reading/use-reading.tsx) in the main pane. The grid and list
-also offer **Shelf record** in the entry menu. The title or cover keeps its own
+also offer **Shelf record** in the entry menu. On a cover narrower than 88px, use that menu alone
+to keep the title readable and leave room for the main link beside the 44px menu target. The title or cover keeps its own
 [reading destination](../activity/README.md#opening-a-book). Selecting entries is independent of inspecting them.
 
 Keep the current results mounted. Use the received row for its state, available Work context, dates and

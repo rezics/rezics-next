@@ -7,6 +7,12 @@ different access rules. Reading or saving does not require a purchase. The
 [engineering owner](../../../../docs/architecture/modules.json) for the Kernel Library
 modules is `commerce`. The Library’s product contract and release gates are independent.
 
+The [workspace](workspace/library-nav.tsx) keeps Shelf, Collections and Activity reachable across
+private views. Continue and labels remain shelf sources. A record borrows the main pane while its
+source owns the current results and return focus. The [shared rail](../../../../packages/ui/README.md#library-navigation)
+provides rows and disclosure controls for both Web and Launcher. Each product owns its reads,
+destinations and selection.
+
 Follow [guest Collection search](../../../../docs/search/sources.md#search-within-one-collection)
 to the [correct caller](../../../../docs/areas/search.capabilities.md#guest-collection-search)
 when changing the search action inside a list.

@@ -10,6 +10,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { displayLibraryTitle } from '../../../library/title';
 import { PageStory, exposureStory, libraryEntriesReady, libraryHeadingReady, pageReady, pagePaths } from '../../page';
 import entries from '../../../kernel/recorded/library-entries.json';
+import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import progress from '../../../kernel/recorded/library-progress-session.json';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import {
@@ -130,7 +131,9 @@ export const MemberOccurrence: Story = {
     const shortcuts = () => libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
     let rail = within(await shortcuts());
     await enterLinkOrButton(await rail.findByRole('button', { name: m.library_workspace_expand({ title }) }));
-    const atlas = await rail.findAllByRole('link', { name: /The Atlas of Quiet Harbours/ });
+    const atlasTitle = pickText(reviewBooks[0]!.labels, getLocale()).text;
+    const atlasLinks = { name: (name: string) => name.includes(atlasTitle) };
+    const atlas = await rail.findAllByRole('link', atlasLinks);
     await expect(atlas).toHaveLength(2);
     const second = atlas[1]!;
     const href = second.getAttribute('href');
@@ -145,10 +148,10 @@ export const MemberOccurrence: Story = {
     if (phoneLibrary()) rail = within(await shortcuts());
     else await waitFor(() => expect(canvasElement.ownerDocument.activeElement).toHaveAttribute('href', href));
     await enterLinkOrButton(await rail.findByRole('button', { name: m.search_window_next() }));
-    const next = await rail.findByRole('link', { name: /Letters from Beyond the Last Tide/ });
+    const next = await rail.findByRole('link', { name: pickText(reviewBooks[6]!.labels, getLocale()).text });
     await expect(next).toHaveFocus();
     await expect(next.getAttribute('href')).toMatch(/\?cursor=[^#]+#find-member-/);
-    await expect(rail.queryAllByRole('link', { name: /The Atlas of Quiet Harbours/ })).toHaveLength(0);
+    await expect(rail.queryAllByRole('link', atlasLinks)).toHaveLength(0);
   },
 };
 

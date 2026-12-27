@@ -125,8 +125,9 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       retireFocus.current = false;
       const target = returnTarget.current;
       returnTarget.current = null;
-      if(target?.isConnected && !target.disabled) target.focus({preventScroll:true});
-      else focusShelf();
+      if (target?.isConnected && !target.disabled && target.getClientRects().length) {
+        target.focus({ preventScroll: true });
+      } else focusShelf();
     }
   }, [reading, originChange, source.population, source.locale, workspace]);
   useLayoutEffect(() => {
@@ -207,7 +208,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
         size={placement === 'table' ? 'sm' : 'icon-sm'}
         title={m.library_entry_reading_heading({},options)}
         className={placement === 'cover'
-          ? 'ui-touch-target absolute! start-0 z-20 size-9 items-end justify-start rounded-none rounded-es-lg border-none bg-[radial-gradient(farthest-corner_at_20%_80%,#000a,transparent_76%)] ps-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 @max-[88px]/cover-controls:top-0 @max-[88px]/cover-controls:items-start @max-[88px]/cover-controls:rounded-ss-lg @max-[88px]/cover-controls:rounded-es-none @max-[88px]/cover-controls:bg-none @max-[88px]/cover-controls:ps-1 @max-[88px]/cover-controls:pt-1 @min-[88px]/cover-controls:bottom-0 md:pointer-fine:opacity-0 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:in-[[data-slot=cover-card]:is(:hover,:focus-within)]:opacity-100'
+          ? 'ui-touch-target absolute! start-0 z-20 size-9 items-end justify-start rounded-none rounded-es-lg border-none bg-[radial-gradient(farthest-corner_at_20%_80%,#000a,transparent_76%)] ps-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 bottom-0 @max-[88px]/cover-controls:hidden md:pointer-fine:opacity-0 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:in-[[data-slot=cover-card]:is(:hover,:focus-within)]:opacity-100'
           : placement === 'list' ? 'ui-touch-target relative z-20 text-muted-foreground'
           : 'ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere'}
         aria-label={m.library_entry_reading_open_named({ position, title: titleText }, options)}
@@ -219,7 +220,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
           open(row, event.currentTarget);
         }}
       >
-        {placement !== 'table' ? <PanelRightOpenIcon aria-hidden className="size-4 @max-[88px]/cover-controls:size-5 @max-[88px]/cover-controls:rounded-sm @max-[88px]/cover-controls:bg-black/65 @max-[88px]/cover-controls:p-0.5"/> : selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
+        {placement !== 'table' ? <PanelRightOpenIcon aria-hidden className="size-4" /> : selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
       </Button>
     );
   };

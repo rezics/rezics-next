@@ -3,7 +3,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import collectionsRecording from '../recorded/library-collections.json';
 import collectionRecording from '../recorded/library-collection.json';
 import membersRecording from '../recorded/library-collection-members.json';
-import { bookReviewMembers, readingGroupMembers, reviewBooks, reviewId, reviewMember } from '../fixtures/collection-showcase';
+import { bookReviewMembers, readingGroupMembers, reviewArchiveBook, reviewArchiveSize, reviewBooks, reviewId, reviewMember } from '../fixtures/collection-showcase';
 import entries from '../recorded/library-entries.json';
 import { shelfArtwork } from '../fixtures/library-artwork';
 import type { CollectionPreview } from '../../library/collections/directory/collection-preview';
@@ -129,9 +129,6 @@ const readingGroups = [
     },
   };
 });
-function readingGroup(id: string) {
-  return (state.directoryPages ? readingGroups : state.shelfCollections)?.find((row) => row.collection.id === id);
-}
 
 /** Explicit MixedShelf population shared by the directory, rail and full Collection reader. */
 export function mixedShelfCollections(locale: string) {
@@ -195,6 +192,41 @@ const directoryTitles = [
   collectionRecording.collection.title,
 ];
 
+// All synthetic directory rows can be opened. The last row belongs to the recorded editor and its recovery scenarios.
+const directoryHeaders = directoryTitles.slice(0, -1).map((title, index) => {
+  const source = collectionsRecording.collections[0]!;
+  const id = index ? source.id.slice(0, -4) + String(index).padStart(4, '0') : source.id;
+  const curated = readingGroups.find((group) => group.collection.id === id);
+  if (curated) return curated.collection;
+  const updatedAt = new Date(Date.UTC(2026, 10, 7, 12 - index)).toISOString();
+  return {
+    ...source,
+    id,
+    title,
+    membershipKind: 'curated' as const,
+    curatorAccountId: 'story-viewer',
+    curator: { ...source.curator, id: 'story-viewer' },
+    createdAt: updatedAt,
+    updatedAt,
+    memberCount: ((index * 3) % 37) + 2,
+  };
+});
+
+function readingGroup(id: string) {
+  if (state.shelfCollections) return state.shelfCollections.find((row) => row.collection.id === id);
+  const index = directoryHeaders.findIndex((row) => row.id === id);
+  if (index < 0 || (!state.directoryPages && (index !== 0 || state.collectionCount < 1))) return;
+  const curated = readingGroups.find((row) => row.collection.id === id);
+  if (curated) return curated;
+  const header = directoryHeaders[index]!;
+  const title = state.directoryPages ? header.title : (state.collectionTitles?.[0] ?? header.title);
+  const members = Array.from({ length: header.memberCount }, (_, offset) => {
+    const book = index === 0 ? reviewBooks[offset]! : reviewArchiveBook((index * 3 + offset) % reviewArchiveSize);
+    return reviewMember(book, 10000 + index * 100 + offset);
+  });
+  return { collection: { ...header, title }, members };
+}
+
 function ownerCollections(preview: boolean, limit: number, params: URLSearchParams): KernelRecording {
   if (state.collectionsDenied) return { status: 403, code: 'forbidden' };
   if (state.collectionsUnavailable)
@@ -216,46 +248,8 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
       ? { previewStatus: 'pending', previewMembers: [] }
       : {}),
   }));
-  const directory = state.shelfCollections?.map(({ collection, members }) => ({
-    ...collection,
-    ...(preview ? {
-      previewStatus: 'ready',
-      previewMembers: members.slice(0, 3).map(({ subjectId, subject }) => ({
-        target: { family: 'subject', id: subjectId }, subjectId, subject,
-      })),
-    } : {}),
-  })) ?? (state.directoryPages
-    ? directoryTitles.map((title, index) => {
-        const updatedAt = new Date(Date.UTC(2026, 10, 7, 12 - index)).toISOString();
-        if (index === directoryTitles.length - 1) return recorded[1]!;
-        const source = recorded[0]!;
-        const id = index ? source.id.slice(0, -4) + String(index).padStart(4, '0') : source.id;
-        const group = readingGroup(id);
-        if (group)
-          return {
-            ...group.collection,
-            ...(preview && state.previews === 'recorded'
-              ? {
-                  previewStatus: 'ready',
-                  previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({
-                    target: { family: 'subject' as const, id: subjectId },
-                    subjectId,
-                    subject,
-                  })),
-                }
-              : {}),
-          };
-        return {
-          ...source,
-          id,
-          title,
-          createdAt: updatedAt,
-          updatedAt,
-          memberCount: ((index * 3) % 37) + 2,
-          ...(preview ? previewFields(id) : {}),
-        };
-      })
-    : recorded);
+  const directory = state.shelfCollections?.map(({ collection }) => collection)
+    ?? (state.directoryPages ? [...directoryHeaders, recorded[1]!] : recorded);
   const key = (title: string) => title.normalize('NFKC').toLowerCase();
   const needle = key(params.get('title') ?? '');
   const stored = needle
@@ -270,7 +264,18 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
   const all = [...dynamic, ...stored];
   const offset = Number(params.get('cursor')?.match(/^directory-(\d+)$/)?.[1] ?? 0);
   const end = offset + limit;
-  const collections = all.slice(offset, end);
+  const collections = all.slice(offset, end).map((collection) => {
+    if (!preview || (!state.shelfCollections && state.previews !== 'recorded')) return collection;
+    const group = readingGroup(collection.id);
+    if (!group) return { ...collection, ...previewFields(collection.id) };
+    return {
+      ...collection,
+      previewStatus: 'ready',
+      previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({
+        target: { family: 'subject' as const, id: subjectId }, subjectId, subject,
+      })),
+    };
+  });
   return { status: 200, collections, next: end < all.length ? 'directory-' + end : null };
 }
 

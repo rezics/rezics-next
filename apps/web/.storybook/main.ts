@@ -305,6 +305,7 @@ const config: StorybookConfig = {
             'Books and reading progress',
             [
               'My library',
+              'Switch books in the current list',
               'Browse a large shelf',
               'Filter by status and type',
               'Choose table columns',

@@ -38,7 +38,7 @@
 @media (width < 22rem) {
   [data-phone-navigation] :is(a, button) {
     /* Let a multiword destination wrap before it forces other labels apart. */
-    max-width: 29%;
+    max-width: 24%;
     padding-inline: 0;
   }
 }
