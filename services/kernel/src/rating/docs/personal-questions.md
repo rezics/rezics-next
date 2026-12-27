@@ -52,9 +52,10 @@ the existing score. An unanswered pair returns 404. Both reads and clears still 
 account and Subject access. All applicable results carry `targetChanged: false`.
 
 Absent answers use `answer: null` and take `expectedRevision: null` on first save. Zero is an
-answer. To clear, send null units with the observed revision. Retain that tombstone and require
-its revision on re-answer. A competing edit, stale lifecycle or new score on a retired question gives 409. A different body under the original key
-gives 422. The [book dialog](../../../../../apps/web/src/features/pages/personal-questions.tsx)
+answer. To clear, send null units with the observed revision of an existing score.
+Retain that tombstone and require its revision on re-answer. A new clear of a tombstone,
+a competing edit, stale lifecycle or a new score on a retired question gives 409. Repeating
+the original clear with its key returns its receipt. A different body under that key gives 422. The [book dialog](../../../../../apps/web/src/features/pages/personal-questions.tsx)
 retains an uncertain command only for its mounted reader, credential and book. It uses the returned
 session progress for one exact readback. A successful write with unavailable readback offers a read.
 The private change event contains only the voter ID. Receipts return the new question ID, lifecycle result or answer revision. Neither copies the reader’s wording, score or target into an event or response receipt.

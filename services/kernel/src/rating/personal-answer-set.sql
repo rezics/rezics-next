@@ -16,4 +16,5 @@ ON CONFLICT (route, voter_id, question_id, target_id) DO UPDATE
 SET units = EXCLUDED.units, revision = v.revision + 1,
     changed_at = EXCLUDED.changed_at, transaction_id = EXCLUDED.transaction_id
 WHERE v.personal AND v.revision = :expected_revision::nullable(integer)
+  AND (EXCLUDED.units IS NOT NULL OR v.units IS NOT NULL)
 RETURNING revision;

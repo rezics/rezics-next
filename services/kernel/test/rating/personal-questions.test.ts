@@ -101,6 +101,10 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
       call('PUT', answer, member, { units: null, expectedLifecycleRevision: 1, expectedRevision: 2 }, clearKey);
     expect(await json(await clear())).toEqual({ revision: 3 });
     expect(await read()).toEqual({ units: null, revision: 3 });
+    // A second command cannot consume the tombstone revision needed to answer again.
+    expect(
+      (await call('PUT', answer, member, { units: null, expectedLifecycleRevision: 1, expectedRevision: 3 })).status,
+    ).toBe(409);
     expect(
       await json(await call('PUT', answer, member, { units: 5, expectedLifecycleRevision: 1, expectedRevision: 3 })),
     ).toEqual({ revision: 4 });
