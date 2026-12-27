@@ -204,8 +204,8 @@ it too. Choose **Inspect source**, compare versions and choose **Add source** un
 the reading you want. Closing inspection keeps your draft and place in the results.
 
 For a DOI or arXiv ID, check the external link and verify the title and version.
-Use **Find published notes by subject** to look for a REZICS publication separately.
-Matching titles alone cannot identify the paper.
+With Search access, choose **Find published notes by subject** to look for the publication.
+Otherwise paste a public REZICS note link or document ID. Matching titles alone cannot identify the paper.
 
 Compare up to four public documents or passages. For example, check an edition’s
 translator credit against a later correction. Choose **Check versions and review**.

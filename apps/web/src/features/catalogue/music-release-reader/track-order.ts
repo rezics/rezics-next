@@ -7,6 +7,7 @@ import type { PressingPage } from './pressing';
 
 export type Pressing = {
   name: string;
+  label: string;
   membership: string;
   address: MusicReleaseAddress;
   retire: () => void;
@@ -74,6 +75,9 @@ export function appendListing(
           : [],
       );
     const names = text('wdt:P1932');
+    const position = text('schema:position').join(' / ');
+    const identity = musicListingIdentity(row, page, locale);
+    const sourcePage = m.subject_connections_page_status({ page: cursors.length }, { locale: locale as never });
     const named = !!(names.length || summary.label?.value.trim());
     entries.push({
       address: page.address,
@@ -82,8 +86,8 @@ export function appendListing(
       title:
         names.join(' / ') || summary.label?.value.trim() || m.subject_value_unlabelled({}, { locale: locale as never }),
       named,
-      identity: musicListingIdentity(row, page, locale),
-      position: text('schema:position').join(' / '),
+      identity: position ? identity : sourcePage + ' · ' + identity,
+      position,
     });
   }
 
@@ -117,7 +121,7 @@ export function align(left: Entry[], right: Entry[]) {
   for (const side of [0, 1] as const) {
     for (const entry of side === 0 ? left : right) {
       const key = entry.recording ?? side + ':' + entry.statement;
-      const group = groups.get(key) ?? ({ left: [], right: [], collision: false } as Group);
+      const group: Group = groups.get(key) ?? { left: [], right: [], collision: false };
       group[side === 0 ? 'left' : 'right'].push(entry);
       groups.set(key, group);
       if (entry.recording && entry.named) {
@@ -126,6 +130,19 @@ export function align(left: Entry[], right: Entry[]) {
         labels[side].set(entry.title, ids);
       }
     }
+  }
+  // Show an unambiguous title collision side by side without counting it as a recording match.
+  for (const group of groups.values()) {
+    const row = group.left[0];
+    if (group.left.length !== 1 || group.right.length || !row?.recording || !row.named) continue;
+    const candidates = labels[1].get(row.title);
+    if (labels[0].get(row.title)?.size !== 1 || candidates?.size !== 1) continue;
+    const [id] = candidates;
+    if (!id) continue;
+    const other = groups.get(id);
+    if (!other || other.left.length || other.right.length !== 1) continue;
+    group.right = other.right;
+    groups.delete(id);
   }
   return Array.from(groups.values(), (group) => {
     const collision = (row: Entry, others: Map<string, Set<string>>) => {
@@ -137,18 +154,24 @@ export function align(left: Entry[], right: Entry[]) {
       group.right.some((entry) => collision(entry, labels[0]));
     const a = group.left[0],
       b = group.right[0];
-    const shared = !!(a && b);
+    const shared = !!(a?.recording && a.recording === b?.recording);
     const repeated = group.left.length > 1 || group.right.length > 1;
-    const renamed = !!(a?.named && b?.named && !repeated && a.title !== b.title);
-    const moved = !!(a?.position && b?.position && !repeated && a.position !== b.position);
+    const names = new Set(group.left.filter((entry) => entry.named).map((entry) => entry.title));
+    const rightNames = new Set(group.right.filter((entry) => entry.named).map((entry) => entry.title));
+    const renamed =
+      shared &&
+      names.size > 0 &&
+      rightNames.size > 0 &&
+      (names.size !== rightNames.size || [...names].some((name) => !rightNames.has(name)));
+    const moved = shared && !!(a?.position && b?.position && !repeated && a.position !== b.position);
     const changed =
       !shared ||
       repeated ||
       group.collision ||
       renamed ||
       moved ||
-      !a.named ||
-      !b.named ||
+      !a?.named ||
+      !b?.named ||
       !a.position ||
       !b.position ||
       a.identity !== b.identity;

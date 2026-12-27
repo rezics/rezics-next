@@ -27,9 +27,9 @@ type Selection = {
 export const GameSelection = createContext<Selection | null>(null);
 
 // Keep only display clues from the two selections, never Entry command keys or session data.
-export function useGameSelection(search: ShelfSearch, scope: number, entries: number, sessions: number) {
+export function useGameSelection(search: ShelfSearch, scope: number, admission: string) {
   const active = search.type === gameRelease;
-  const key = active ? JSON.stringify([scope, entries, sessions]) : '';
+  const key = active ? JSON.stringify([scope, admission]) : '';
   const [selection, set] = useState<{ key: string; picks: PickedRelease[] }>({ key, picks: [] });
   if (selection.key !== key) set({ key, picks: [] });
   if (!active || selection.key !== key) return null;

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { linkFile, readLinkFile } from '../src/settings/profile-showcase-file';
 import { ProfileLinks } from '../src/settings/profile-links';
 import { ProfileEditor, profileFieldErrors, type ProfileAttempt } from '../src/settings/profile-write';
 import type { ProfileValues } from '../src/settings/profile-model';
@@ -94,4 +95,14 @@ test('editing and removing a middle duplicate preserves all other rows and the d
   expect(attempts).toHaveLength(1);
   expect(attempts[0]?.patch).toEqual({ displayName: 'Pending name' });
   expect(editor.snapshot().draft?.links.every((link) => Object.keys(link).sort().join() === 'label,url')).toBe(true);
+});
+
+test('an unfinished link file stays with its account and cannot pass publication validation', async () => {
+  const links = [{ label: 'Embargoed announcement', url: '' }];
+  const file = new File([linkFile(initial.accountId, initial.links, links)], 'links.json');
+  await expect(readLinkFile(file, 'another-reader')).rejects.toThrow();
+  const restored = await readLinkFile(file, initial.accountId);
+  expect(restored.links).toEqual(links);
+  expect(restored.saved).toEqual(initial.links);
+  expect(profileFieldErrors({ ...initial, links: restored.links })).toHaveProperty('url-0');
 });

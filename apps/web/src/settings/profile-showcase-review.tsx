@@ -4,16 +4,18 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { ProfileLink } from './profile-model';
-import { availableLink, kindName, type useProfileShowcase } from './profile-showcase-view';
+import { availableLink, kindName, LinkCheck, type useProfileShowcase } from './profile-showcase-view';
 
 export function LinkList({
   title,
   links,
   action,
+  showcase,
 }: {
   title: string;
   links: ProfileLink[];
   action?: (index: number) => ReactNode;
+  showcase?: ReturnType<typeof useProfileShowcase>;
 }) {
   return (
     <section className="min-w-0 text-sm">
@@ -23,17 +25,23 @@ export function LinkList({
       <ol className="divide-y">
         {links.map(({ label, url }, i) => (
           <li key={i} className="flex items-center gap-2 py-2">
-            <span className="min-w-0 flex-1 wrap-anywhere">
+            <div className="min-w-0 flex-1 wrap-anywhere">
               {i + 1}.{' '}
               <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>
               <bdi dir="ltr" className="block text-muted-foreground">
                 {url || m.settings_profile_https_link()}
               </bdi>
-            </span>
+              {showcase && <LinkCheck row={showcase.rows[i]} retry={showcase.retry} />}
+            </div>
             {action?.(i)}
           </li>
         ))}
       </ol>
+      {showcase?.rows.some((row) => row && row !== 'invalid' && row.result?.state === 'hidden') && (
+        <Button type="button" variant="outline" className="ui-control" onClick={showcase.retry}>
+          {m.changes_retry()}
+        </Button>
+      )}
       {!links.length && <p className="text-muted-foreground">{m.profile_showdraft_empty()}</p>}
     </section>
   );

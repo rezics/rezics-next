@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ProgressPicker, type ProgressPickerSubject } from '../../library/activity/progress/progress-picker';
+import { Exposure } from '../../kernel/exposure';
 import { readerSessionSource } from '../../reader/lifetime';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -149,48 +150,50 @@ export function SourceLookup({
           {error}
         </p>
       )}
-      <KnowledgeDetails label={m.research_browse()}>
-        <ProgressPicker
-          label={m.search_label()}
-          value={subjects}
-          onValueChange={setSubjects}
-          disabled={busy}
-          isCurrent={current}
-        />
-        {subjectId && (
-          <KnowledgeDiscoveryCaller
-            key={subjectId}
-            binding={{ subjectId, locale, sessionRevision, visitHref: '' }}
-            returnTo=""
-            current={current}
-            read={(request) =>
-              readKnowledgeDiscoveryPage({
-                data: request,
-                ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
-              })
-            }
-            documentAction={(row) => (
-              <Button
-                type="button"
-                disabled={busy}
-                variant="outline"
-                aria-haspopup={comparison ? 'dialog' : undefined}
-                className={knowledgeControl}
-                onClick={(event) => {
-                  if (!current()) return;
-                  const href = knowledgeDiscoveryExactHref(locale, row);
-                  if (!comparison) return onAdd(href);
-                  opener.current = event.currentTarget;
-                  setInspection(publicSource(href, publicPasteOrigin(href), locale));
-                }}
-              >
-                {action}
-                {comparison && <span className="sr-only"> · {row.title}</span>}
-              </Button>
-            )}
+      <Exposure operation="subject.search">
+        <KnowledgeDetails label={m.research_browse()}>
+          <ProgressPicker
+            label={m.search_label()}
+            value={subjects}
+            onValueChange={setSubjects}
+            disabled={busy}
+            isCurrent={current}
           />
-        )}
-      </KnowledgeDetails>
+          {subjectId && (
+            <KnowledgeDiscoveryCaller
+              key={subjectId}
+              binding={{ subjectId, locale, sessionRevision, visitHref: '' }}
+              returnTo=""
+              current={current}
+              read={(request) =>
+                readKnowledgeDiscoveryPage({
+                  data: request,
+                  ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
+                })
+              }
+              documentAction={(row) => (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  variant="outline"
+                  aria-haspopup={comparison ? 'dialog' : undefined}
+                  className={knowledgeControl}
+                  onClick={(event) => {
+                    if (!current()) return;
+                    const href = knowledgeDiscoveryExactHref(locale, row);
+                    if (!comparison) return onAdd(href);
+                    opener.current = event.currentTarget;
+                    setInspection(publicSource(href, publicPasteOrigin(href), locale));
+                  }}
+                >
+                  {action}
+                  {comparison && <span className="sr-only"> · {row.title}</span>}
+                </Button>
+              )}
+            />
+          )}
+        </KnowledgeDetails>
+      </Exposure>
       {comparison && (
         <PaperInspection
           request={inspection}

@@ -1,7 +1,7 @@
 import type { BenchmarkReport, BenchmarkReportComparison } from '@rezics/document/benchmark-reports';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { capacity, evidenceStamp, useDecisionStore, type Sheet } from './decision-store';
 import { help, href, link, row } from './shared';
@@ -21,6 +21,13 @@ export function DecisionEntry({
 }) {
   const router = useRouter();
   const { state, error, save } = useDecisionStore(accountId);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const sheet = state?.sheet;
@@ -39,6 +46,7 @@ export function DecisionEntry({
     setFailed(false);
     try {
       const stamp = await evidenceStamp(reports, comparison, candidates);
+      if (!mounted.current) return;
       const item = { id: reports[0]!.id, ...(reports[1] ? { against: reports[1].id } : {}), stamp, target: null };
       if (save({ pair: candidates, rows: [...(sheet?.rows ?? []), item], note: sheet?.note ?? '' }))
         await router.navigate({ href: sheetAddress() });

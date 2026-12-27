@@ -89,7 +89,11 @@ export function PersonalLibraryCurrent({
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const admitted = !search.label;
   const { titleContains, titlePrefix, type, state, orderBy, direction } = address;
-  const games = useGameSelection(search, value.labelPopulationScope, value.dispatch[0]!, value.dispatch[1]!);
+  const games = useGameSelection(
+    search,
+    value.labelPopulationScope,
+    observation.epoch('library_entry.list', 'progress_session.list'),
+  );
   const labelSelectionScope = value.labelSelectionScope;
   const labelSelection = useMemo(
     () =>

@@ -52,7 +52,7 @@ function destination({ locale, realm, returnTo }: Visit, edition: Pressing, entr
     address,
     locale,
     ...(realm ? { realm } : {}),
-    label: edition.name,
+    label: edition.label,
     revision: address.expectedRevision!,
     digest: address.expectedDigest!,
     ...(entry ? { focus: { holder: address.id, statementId: entry.statement } } : {}),
@@ -65,17 +65,21 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
   const o = { locale: visit.locale as never };
   const heading = useRef<HTMLAnchorElement>(null);
   const focus = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focus.current && state === 'ready') {
+    if (focus.current && state !== 'reading') {
       focus.current = false;
-      if (document.activeElement === document.body) heading.current?.focus();
+      if (document.activeElement === document.body) (button.current ?? heading.current)?.focus();
     }
   }, [state]);
   return (
     <div className="min-w-0">
       <a
         ref={heading}
-        href={destination(visit, edition)}
+        href={destination(
+          visit,
+          list.limited && list.next ? { ...edition, address: { ...edition.address, cursor: list.next } } : edition,
+        )}
         className="ui-touch-target inline-flex items-center font-semibold text-destination hover:underline"
       >
         <bdi>
@@ -94,6 +98,7 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
               variant="outline"
               size="sm"
               className="ui-control-sm text-foreground"
+              ref={button}
               disabled={state === 'reading'}
               aria-description={edition.name}
               onClick={(event) => {
@@ -164,6 +169,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
   }, []);
   const groups = align(a.list.entries, b.list.entries);
   const complete = settled(a.list) && settled(b.list);
+  const empty = complete && (!a.list.entries.length || !b.list.entries.length);
   const visible = differences ? groups.filter((group) => group.changed) : groups;
   const tracks = (side: Side, entries = side.list.entries) => (
     <Tracks entries={entries} edition={side.edition} letter={side === a ? 'A' : 'B'} visit={props} />
@@ -192,9 +198,11 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
         <SideHeading side={b} letter="B" visit={props} />
       </div>
       <p role="status" className="font-medium">
-        {complete
-          ? m.music_trackorder_summary({ count: groups.filter((group) => group.shared).length }, o)
-          : m.music_trackorder_partial({}, o)}
+        {empty
+          ? m.music_trackorder_empty({}, o)
+          : complete
+            ? m.music_trackorder_summary({ count: groups.filter((group) => group.shared).length }, o)
+            : m.music_trackorder_partial({}, o)}
       </p>
       {!!groups.length && (
         <>
@@ -204,7 +212,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
               type="button"
               size="sm"
               className="ui-control-sm"
-              variant={differences ? 'secondary' : 'outline'}
+              variant={differences ? 'default' : 'outline'}
               aria-pressed={differences}
               onClick={() => {
                 setNative(false);
@@ -217,7 +225,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
               type="button"
               size="sm"
               className="ui-control-sm"
-              variant={native ? 'secondary' : 'outline'}
+              variant={native ? 'default' : 'outline'}
               aria-pressed={native}
               onClick={() => {
                 setDifferences(false);
@@ -239,14 +247,16 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
                 const side = group.left.length ? 'A' : 'B';
                 const status = group.shared
                   ? m.music_trackorder_same({}, o)
-                  : !item.recording
-                    ? m.music_trackorder_unresolved({}, o)
-                    : complete
-                      ? m.music_trackorder_only({ side }, o)
-                      : m.music_trackorder_seen({ side }, o);
+                  : group.left.length && group.right.length
+                    ? undefined
+                    : !item.recording
+                      ? m.music_trackorder_unresolved({}, o)
+                      : complete && !empty
+                        ? m.music_trackorder_only({ side }, o)
+                        : m.music_trackorder_seen({ side }, o);
                 return (
-                  <li key={item.recording ?? item.statement} className="py-2">
-                    <p className="text-muted-foreground">
+                  <li key={item.recording ?? item.statement} className={group.changed && !empty ? 'py-2' : 'py-1'}>
+                    <p className={group.changed && !empty ? 'text-muted-foreground' : 'sr-only'}>
                       {[
                         status,
                         group.moved && m.music_trackorder_moved({}, o),

@@ -15,7 +15,7 @@ import { knowledgeSubjectId } from './knowledge-document-fixtures';
 const meta = {
   title: 'Content/Knowledge/Paper lookup',
   id: 'pages-knowledge-paper-lookup',
-  parameters: { layout: 'fullscreen', admitted: knowledgeCreateAdmission },
+  parameters: { layout: 'fullscreen', admitted: [...knowledgeCreateAdmission, 'search'] },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

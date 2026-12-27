@@ -126,13 +126,13 @@ export function PassageNavigation({
   collect: () => Passages;
   jump: (id: string) => void;
 }) {
-  const find = useRef<HTMLButtonElement>(null);
-  const cite = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const pending = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<{ choices: Passages; citation: boolean } | null>(null);
-  function show(citation: boolean) {
+  function show(trigger: HTMLElement, citation: boolean) {
     // Read visible blocks before the dialog makes the document inert.
+    opener.current = trigger;
     pending.current = null;
     setDialog({ choices: collect(), citation });
     setOpen(true);
@@ -140,12 +140,23 @@ export function PassageNavigation({
   const item = dialog?.citation ? dialog.choices.find((item) => item.id === block) : undefined;
   return (
     <>
-      <Button type="button" variant="ghost" className={knowledgeControl} ref={find} onClick={() => show(false)}>
+      <Button
+        type="button"
+        variant="ghost"
+        className={knowledgeControl}
+        onClick={(event) => show(event.currentTarget, false)}
+        title={m.knowledge_backlinks_filter()}
+      >
         <Search aria-hidden />
-        {m.knowledge_backlinks_filter()}
+        <span className={selected >= 0 ? 'sr-only sm:not-sr-only' : undefined}>{m.knowledge_backlinks_filter()}</span>
       </Button>
       {selected >= 0 && (
-        <Button type="button" variant="outline" className={knowledgeControl} ref={cite} onClick={() => show(true)}>
+        <Button
+          type="button"
+          variant="outline"
+          className={knowledgeControl}
+          onClick={(event) => show(event.currentTarget, true)}
+        >
           <Link2 aria-hidden />
           {m.knowledge_series_passage({ position: selected + 1 })}
         </Button>
@@ -163,7 +174,7 @@ export function PassageNavigation({
         title={item ? m.knowledge_series_passage({ position: selected + 1 }) : m.knowledge_block_citation_choose()}
         description={item && !preview ? m.knowledge_series_bookmark() : <bdi>{note.title}</bdi>}
         closeLabel={m.editor_workbench_close()}
-        finalFocus={() => (dialog?.citation ? cite.current : find.current) ?? false}
+        finalFocus={() => opener.current ?? false}
       >
         {item ? (
           <div className="min-w-0 space-y-4 [&_a]:min-h-11">

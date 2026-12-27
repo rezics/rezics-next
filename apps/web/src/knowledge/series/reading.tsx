@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowLeft, ArrowRight, ListOrdered } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { blockCitationOptions } from '../block-citation-options';
@@ -66,16 +66,42 @@ export function SeriesReading({
   const [read, setRead] = useState<Source | null>(null);
   const [attempt, setAttempt] = useState(0);
   const panel = useRef<HTMLElement>(null);
+  const waiting = useRef(true);
   const resume = useRef<number | string | null>(null);
   const note = read?.document;
   const bar = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState(-1);
+  const [selected, setSelected] = useState<number | null>(null);
   const last = index === count - 1;
 
-  function retry() {
+  const retry = useCallback(() => {
     setRead(null);
     setAttempt((value) => value + 1);
-  }
+  }, []);
+
+  // A passage jump changes the controls. Keep the admitted body and its focused DOM node mounted.
+  const body = useMemo(
+    () =>
+      note && (
+        <KnowledgeReferenceBody
+          document={note.body}
+          references={note.references}
+          inspectable={false}
+          onRecheckReference={(id) => {
+            resume.current = id;
+            retry();
+          }}
+          locale={request.locale}
+          mediaSelection={{
+            representation: 'public',
+            documentId: note.documentId,
+            revisionId: note.revisionId,
+            sourceSha256: note.sourceSha256,
+            publicationId: note.publicationId,
+          }}
+        />
+      ),
+    [note, request.locale, retry],
+  );
 
   useLayoutEffect(() => {
     let current = true;
@@ -95,24 +121,28 @@ export function SeriesReading({
       current = false;
       document.removeEventListener('visibilitychange', recheck);
     };
-  }, [request, attempt]);
+  }, [request, attempt, retry]);
 
   useLayoutEffect(() => {
     const target = panel.current;
     const heading = target?.querySelector('h1');
     const position = resume.current;
+    const arrived = waiting.current && !!read;
+    waiting.current = !read;
     if (position !== null && !read) return;
     resume.current = null;
     // Locators belong to the rendered public body, never to an inspected source or the private outline.
     const index =
       target && note && block ? blockCitationOptions(target, note).findIndex((item) => item.id === block) : -1;
-    setSelected(index);
+    setSelected(note && block ? index : null);
     const marker =
       index >= 0 && block ? target?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`) : null;
     if (marker) marker.dataset.seriesPassage = '';
     function clear() {
       if (marker) delete marker.dataset.seriesPassage;
     }
+    // A slow reading must not pull focus back from a control chosen during loading.
+    if (arrived && document.activeElement !== document.body && document.activeElement !== heading) return clear;
     if (read?.document && typeof position === 'number') {
       window.scrollTo({ top: position, behavior: 'instant' });
       return clear;
@@ -125,7 +155,14 @@ export function SeriesReading({
         return clear;
       }
     }
-    if (target && block && marker && focusPassage(target, block, bar.current)) return clear;
+    if (target && block && marker) {
+      // Wait for the closing sheet and the final height of the passage controls.
+      const frame = requestAnimationFrame(() => focusPassage(target, block, bar.current));
+      return () => {
+        cancelAnimationFrame(frame);
+        clear();
+      };
+    }
     target?.scrollIntoView({ block: 'start' });
     heading?.focus({ preventScroll: true });
     return clear;
@@ -134,7 +171,7 @@ export function SeriesReading({
   return (
     <article
       ref={panel}
-      className="mx-auto w-full min-w-0 max-w-2xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5 [overflow-wrap:anywhere] [&_[data-series-passage]]:bg-accent [&_[data-series-passage]]:ring-2 [&_[data-series-passage]]:ring-ring [&_[data-series-passage]]:ring-offset-2 [&_[data-series-passage]]:ring-offset-background"
+      className="mx-auto w-full min-w-0 max-w-2xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5 [overflow-wrap:anywhere] [&_[data-series-passage]]:bg-accent [&_[data-series-passage]]:outline-none [&_[data-series-passage]]:ring-2 [&_[data-series-passage]]:ring-ring [&_[data-series-passage]]:ring-offset-2 [&_[data-series-passage]]:ring-offset-background"
     >
       <div
         ref={bar}
@@ -153,7 +190,7 @@ export function SeriesReading({
             note={note}
             locale={request.locale}
             preview={preview}
-            selected={selected}
+            selected={selected ?? -1}
             block={block}
             collect={() => (panel.current ? blockCitationOptions(panel.current, note) : [])}
             jump={(id) => {
@@ -164,7 +201,7 @@ export function SeriesReading({
         )}
       </div>
       <header className="space-y-3">
-        {note && block && selected < 0 && <p role="status">{m.knowledge_backlinks_missing()}</p>}
+        {note && block && selected === -1 && <p role="status">{m.knowledge_backlinks_missing()}</p>}
         <PageHeading
           tabIndex={-1}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
@@ -186,23 +223,7 @@ export function SeriesReading({
       </header>
       {note ? (
         <>
-          <KnowledgeReferenceBody
-            document={note.body}
-            references={note.references}
-            inspectable={false}
-            onRecheckReference={(id) => {
-              resume.current = id;
-              retry();
-            }}
-            locale={request.locale}
-            mediaSelection={{
-              representation: 'public',
-              documentId: note.documentId,
-              revisionId: note.revisionId,
-              sourceSha256: note.sourceSha256,
-              publicationId: note.publicationId,
-            }}
-          />
+          {body}
           <div className="min-w-0 [&_a]:min-h-11">
             <KnowledgeCitation href={sourceHref(request)} />
           </div>
