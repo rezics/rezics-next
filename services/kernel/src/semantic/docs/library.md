@@ -26,13 +26,25 @@ Compare the same store, topology, restore, installation and allocator identities
 control is unavailable. A different identity retires the old observation. Keep [scoped identity](identity-readers.md),
 Collection generation, reader authority, deadlines and the selected rating population independently current.
 
-Each relevant [mutation hook](../../../db/semantic/migrations/20261227061500_collection_changes.sql) takes a shared
-transaction fence before allocating a unique stamp. Rating uses the same function. Each key change costs a
-sequence allocation, an issued-floor check and one indexed upsert. A local holder also costs a Subject point
-and the foreign key check on insertion. A key move visits both endpoints in key order. Count every underlying
-row and triggered write, including cascading loss. No writer enumerates readers or writes another owner's result.
-Rollback leaves only allocation gaps. Index one row per changed live Subject with separate latest stamps for
-base inputs and all inputs. Preserve the greatest stamp even if a writer with a lower allocation arrives last.
+The [mutation hooks](../../../db/semantic/migrations/20261227061500_collection_changes.sql) keep one row per
+changed live Subject. Track the latest stamp for base inputs and for all inputs. Keep the greatest of each
+when a writer with a lower allocation arrives last. Each allocation takes a shared transaction lock, advances
+the sequence and checks the issued floor. Charge one indexed upsert per mark, a Subject point for local
+keys and a foreign key check on insertion. A move still visits both endpoints in key order. Count nested
+triggers, cascading loss and independent Rating marks separately. Writers never enumerate readers
+or update another owner's results.
+
+A keyed child insert first probes the marker for its exact route and Subject. An existing base mark covers
+both streams while the same writer holds the shared lock. Require equal stamps, the full base writer `xid8`
+and the matching tuple `xmin`. A statement-only mark clears the writer field and cannot cover a base change.
+A savepoint rollback undoes its marker and releases its new locks together. A released child's different
+`xmin` forces a fresh allocation. Updates, deletions, resets and Subject inserts keep their ordinary rules.
+
+For the [tagged Book](../../../test/semantic/book-canonical-birth.test.ts), the Subject, selection state,
+revision, three facts, term head and two selected statements cost nine trigger calls. On a clean birth
+the Subject pays for one mark and the other eight calls each pay for one key probe. An uncovered child
+pays for the probe and the ordinary mark. A failed attempt still consumes its work and can leave sequence
+gaps. The nullable writer adds eight payload bytes when present and no index. Receipt replay skips creation.
 
 Use the base seek for names and Types. Include statements for scalar, relation and text predicates. Public
 text includes [statement names](../../search/document-names.ts). Check changed keys against both the original

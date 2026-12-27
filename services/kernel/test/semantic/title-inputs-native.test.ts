@@ -106,6 +106,78 @@ test('ordered Collection changes exclude rolled back writes and preserve a repla
   }
 });
 
+test('only a surviving base mark covers later child inserts at the same Collection key', async () => {
+  const first = await createSubject('Base mark');
+  const second = await createSubject('Moved mark');
+  const pool = driver.fixtures.pool;
+  const writer = await pool.connect();
+  const input = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const key = (id: string) => [routeOf(id)!, id];
+  const mark = async (id: string) => {
+    const result = await writer.query<{ stamp: string; base: string }>(
+      'SELECT stamp::text,base_stamp::text AS base FROM semantic.collection_change WHERE route=$1 AND subject_id=$2',
+      key(id),
+    );
+    return result.rows[0]!;
+  };
+  const base = (id: string) => writer.query('INSERT INTO base_child VALUES ($1,$2)', key(id));
+  const statement = () => writer.query('INSERT INTO statement_child VALUES ($1,$2)', key(first));
+  try {
+    await writer.query(`
+      BEGIN;
+      CREATE TEMP TABLE base_child (route integer, subject_id uuid) ON COMMIT DROP;
+      CREATE TEMP TABLE statement_child (LIKE base_child) ON COMMIT DROP;
+      CREATE TRIGGER mark_base AFTER INSERT OR UPDATE ON base_child
+        FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('base');
+      CREATE TRIGGER mark_statement AFTER INSERT ON statement_child
+        FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('statement');
+    `);
+    const before = await mark(first);
+    await writer.query('SAVEPOINT provisional');
+    await base(first);
+    expect((await openCollectionBarrier(input)).stamp).toBeNull();
+    await writer.query('ROLLBACK TO provisional; RELEASE provisional');
+    expect(await mark(first)).toEqual(before);
+    const floor = (await openCollectionBarrier(input)).stamp;
+    if (!floor) throw new Error('Rolled back child retained its shared lock');
+
+    await statement();
+    const narrow = await mark(first);
+    expect(BigInt(narrow.stamp)).toBeGreaterThan(BigInt(floor));
+    expect(narrow.base).toBe(before.base);
+    await base(first);
+    const parent = await mark(first);
+    expect(BigInt(parent.base)).toBeGreaterThan(BigInt(narrow.stamp));
+    expect(parent.stamp).toBe(parent.base);
+
+    await writer.query('SAVEPOINT child');
+    await statement();
+    expect(await mark(first)).toEqual(parent);
+    const clock = await writer.query("SELECT currval('semantic.collection_change_clock')::text AS stamp");
+    expect(clock.rows).toEqual([{ stamp: parent.stamp }]);
+    await base(second);
+    const nested = await mark(second);
+    await writer.query('RELEASE child');
+    // A released child's tuple still has a subtransaction xmin.
+    await base(second);
+    const other = await mark(second);
+    expect(BigInt(other.base)).toBeGreaterThan(BigInt(nested.base));
+    await base(first);
+    expect(await mark(first)).toEqual(parent);
+    expect((await openCollectionBarrier(input)).stamp).toBeNull();
+
+    await writer.query('UPDATE base_child SET route=$1,subject_id=$2 WHERE subject_id=$3', [...key(second), first]);
+    expect(BigInt((await mark(first)).base)).toBeGreaterThan(BigInt(parent.base));
+    expect(BigInt((await mark(second)).base)).toBeGreaterThan(BigInt(other.base));
+    await writer.query('COMMIT');
+    const suffix = await readCollectionChanges({ ...input, statements: false, after: floor, limit: 101 });
+    expect(suffix.changes.map(({ id }) => id)).toEqual(expect.arrayContaining([first, second]));
+  } finally {
+    if (writer.getTransactionStatus() !== 'I') await writer.query('ROLLBACK');
+    writer.release();
+  }
+});
+
 test('a title home records committed writers across repeated changes, savepoints and overlapping transactions', async () => {
   const pool = driver.fixtures.pool;
   const home = 3017;
