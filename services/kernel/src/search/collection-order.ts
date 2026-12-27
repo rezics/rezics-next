@@ -391,7 +391,7 @@ async function orderPoints(order: Order, points: Point[]) {
         Buffer.compare(Buffer.from(a.point.subject.id), Buffer.from(b.point.subject.id)),
     );
   } else if (order.kind === 'relevance') {
-    const ranked = await order.read(ids);
+    const ranked = await order.read(points.map(({ subject }) => subject.id));
     const pending = new Map(points.map((point) => [point.subject.id, point]));
     for (const hit of ranked) {
       const point = pending.get(hit.id) ?? unready();
