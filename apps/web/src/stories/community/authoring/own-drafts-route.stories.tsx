@@ -63,6 +63,34 @@ export const Inventory: Story = {
   },
 };
 
+export const RefreshFilteredPage: Story = {
+  tags: ['interaction'],
+  render: () => <DraftsPage prepareFixture={olderFixture} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const search = { name: m.rwdraftfind_label() };
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
+    await userEvent.type(await view.findByRole('searchbox', search), 'ritual Everyday{Enter}');
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await view.findByText(ownDraftStoryBody);
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_return() }));
+    await expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus();
+
+    view.getByRole('button', { name: m.own_drafts_refresh() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(view.getByRole('heading', { name: m.own_drafts_title() })).toHaveFocus());
+    await expect(view.getByRole('searchbox', search)).toHaveValue('ritual Everyday');
+    await expect(view.getByRole('button', { name: m.own_drafts_previous() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.own_drafts_open_studio() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/studio?postId=${entry.id}&draftCursor=older`,
+    );
+    await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
+    await expect(view.getByRole('button', { name: m.own_drafts_restart_clear() })).toBeVisible();
+  },
+};
+
 export const StudioRoundTrip: Story = {
   tags: ['interaction'],
   render: () => <DraftsPage prepareFixture={olderFixture} />,

@@ -14,6 +14,11 @@ export const HOSTED_CHAPTER_EVENTS = {
     { decisionId: uuid },
     { additionalProperties: false },
   ),
+  'com.rezics.content.manuscript.order-editor.changed.v1': Type.Object(
+    { catalogueId: uuid },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.manuscript.chapters-reordered.v1': changed,
   'com.rezics.content.manuscript.title-editor.changed.v1': Type.Object(
     { catalogueId: uuid },
     { additionalProperties: false },

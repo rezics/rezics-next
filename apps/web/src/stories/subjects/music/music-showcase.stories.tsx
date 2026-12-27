@@ -6,6 +6,7 @@ import { likeVisit } from '../../support/like-visit';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
 import { musicSubjects } from '../../../kernel/fake/music-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -43,6 +44,50 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Album: Story = { name: 'Subject', args: { member: true } };
+export const PagedTracks: Story = {
+  name: 'Tracks on two pages',
+  args: { entry: 'recital' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the other tracks on this page with Enter. Continue from Prelude No. 6, collapse the preview, then use Next page to reach the final four tracks.',
+      },
+    },
+  },
+};
+export const TrackDisclosureKeyboard: Story = {
+  args: { entry: 'recital' },
+  tags: ['!dev'],
+  play: async ({ canvas, userEvent }) => {
+    const show = await canvas.findByRole('button', { name: m.music_listing_expand({ count: 20 }) }, { timeout: 12000 });
+    const tracks = within(canvas.getByRole('list', { name: m.album_tracks_title() }));
+    await expect(tracks.getAllByRole('listitem')).toHaveLength(5);
+    show.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(tracks.getByRole('link', { name: /^Prelude No\. 6\b/ })).toHaveFocus();
+    await expect(tracks.getAllByRole('listitem')).toHaveLength(20);
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await expect(tracks.getByRole('heading', { name: m.music_listing_track({ position: '6' }) })).toHaveFocus();
+
+    canvas.getByRole('button', { name: m.music_listing_collapse({ count: 5 }) }).focus();
+    await userEvent.keyboard(' ');
+    await expect(show).toHaveFocus();
+    await expect(tracks.getAllByRole('listitem')).toHaveLength(5);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Escape}');
+    await expect(tracks.getByRole('button', { name: /Prelude No\. 6$/ })).toHaveFocus();
+
+    canvas.getByRole('button', { name: m.work_parts_more() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('link', { name: /^Prelude No\. 21\b/ });
+    await expect(canvas.getByRole('heading', { name: m.album_tracks_title() })).toHaveFocus();
+    const lastPage = within(canvas.getByRole('list', { name: m.album_tracks_title() }));
+    await expect(lastPage.getAllByRole('listitem')).toHaveLength(4);
+  },
+};
+
 export const SameTitleEditions: Story = {
   name: 'Two vinyl pressings and a CD',
   args: { entry: 'reissue' },

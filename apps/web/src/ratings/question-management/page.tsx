@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { grainLabel, meaningExcerpt } from '../question-presentation';
 import type { QuestionLabel } from '@rezics/client';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -1621,14 +1622,21 @@ export function QuestionManagementPage({
     candidate.controllers.delete(controller);
 
     if (result.kind === 'acknowledged') {
-      removeIntent(action);
-      setActionState(action, 'idle');
-      setPostAcknowledgementRead(true);
+      const finish = () => {
+        removeIntent(action);
+        setActionState(action, 'idle');
+        setPostAcknowledgementRead(true);
+      };
       windows.history = new QuestionWindow(null);
       if (action === 'create' && result.questionId) {
+        // The router consults the mounted departure guard before navigation starts.
+        // Commit this acknowledged review first so it cannot block its own selection.
+        flushSync(finish);
+        if (generation.current !== readGeneration || !isVisitCurrent(candidate)) return;
         acknowledgeFocus(result.questionId, focusEpoch, 1);
         navigate({ selectedQuestionId: result.questionId });
       } else {
+        finish();
         acknowledgeFocus(address.selectedQuestionId, focusEpoch, generation.current + 1);
         setRetry((value) => value + 1);
       }
@@ -1738,7 +1746,12 @@ export function QuestionManagementPage({
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (!isVisitAdmitted())
+  if (
+    !isVisitAdmitted() ||
+    (initial.viewer !== null && initial.viewer !== session.subject) ||
+    (sessionCurrent === false && initial.state !== 'unavailable') ||
+    read?.state === 'retired'
+  )
     return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   const keepDuringRequiredInspection = requiresFreshInspection && read?.state === 'ready';
   if (sessionCurrent === null || (busy && !keepDuringRequiredInspection) || (initial.state === 'preparing' && !read))
@@ -1747,8 +1760,6 @@ export function QuestionManagementPage({
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (sessionCurrent === false || read?.state === 'retired')
-    return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   if (initial.state === 'unavailable' || !read || read.state !== 'ready') {
     const staleCursor = read?.state === 'stale-cursor';
     const denied = read?.state === 'denied';
@@ -1768,7 +1779,16 @@ export function QuestionManagementPage({
             className="ui-control"
             type="button"
             variant="outline"
-            onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}
+            onClick={() => {
+              if (!isVisitCurrent()) return;
+              if (initial.state === 'unavailable') {
+                // No visit was prepared. Reopen this address instead of retrying a bound read.
+                void navigate({
+                  ...(address.selectedQuestionId && { selectedQuestionId: address.selectedQuestionId }),
+                  ...(address.cursor && { cursor: address.cursor }),
+                });
+              } else setRetry((value) => value + 1);
+            }}
           >
             {m.home_questions_retry()}
           </Button>

@@ -31,6 +31,12 @@ retry. The only retained history is the eight most recent prior exact native add
 read and the oldest address leaves first. Start and stream selection request a new first window. Currentness copy
 reflects native eventual freshness.
 
+Album and edition track lists preview five entries. The disclosure after the last visible track expands
+only the current page and names its row count, even when the album has more tracks. Collapse returns to
+the first five. Neither choice changes the page, selected occurrence or playback queue. Keyboard expansion
+focuses the first revealed entry. Use **More relations** to choose a different relationship and **Next page**
+to read the next window.
+
 Open disclosed titles, contributors, qualifier targets and membership corrections in the same tab. A single
 selected membership opens its inspection inline. Closing returns focus to the opener. The existing `via`
 address carries the Realm, Context, selected stream, opaque cursor, album revision and release, holder and

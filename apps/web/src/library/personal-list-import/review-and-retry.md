@@ -106,6 +106,13 @@ Review inputs and selected apply commands are copied and frozen before sending, 
 the original operands and key even if the form changes. A new review returns to review before confirmation, and an
 authoritative page without a decision removes the previous local selection.
 
+A VNDB deadline returns receipts for the effects already attempted. Resume sends only the unacknowledged
+remainder of that batch and the later confirmed batches in order. Match a receipt by ordinal, effect kind and
+review ID so a Library state cannot settle a vote. An uncertain cancellation blocks Resume until resolved.
+After a refused cancellation, only an explicit Resume can continue the queue. Returning to review retires
+that queue and reads the retained page before a new confirmation. A missing initial upload (404) offers
+a fresh file picker and Library exit without retaining the address for replacement, cancellation or deletion.
+
 Decision: derive page, review and apply-result types from the installed generated methods, freeze apply operands
 when confirmation opens, and withdraw the previous selection as soon as replacement review begins, including refusal.
 The generated declarations include state, Progress and score review branches; state commands select the generated
@@ -271,8 +278,9 @@ the page shows only the supplied item count when the producer has supplied no up
 Bangumi reviews can be inspected without returning the native controller to an admitting stage.
 
 Stories use the existing routed hosts and actual provider pages with illustrative contract-shaped responses and
-sample exports. Opening performs no scripted interactions, forces no locale and changes no viewport. Review,
-replacement, uncertain retry, partial results and Library return are reached through the production controls.
+sample exports. ImportDeadline opens a retained review and uses the production confirmation controls to pause
+at the resume decision. ResumeRemaining continues through that choice and checks the requests. DifferentMember
+opens the same address under a second account. Locale and viewport follow the toolbar.
 Focused acceptance adds AniList mounted label-search retention, MAL explicit assignment readback and Bangumi retained
 cancelled inspection; existing target retirement, zero/clear and exact-retry assertions remain unchanged. The necessary
 additional source path is `personal-bangumi-import/controller.ts`; acceptance files are the existing provider tests.

@@ -2,7 +2,8 @@ import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
-import { locales } from '../paraglide/runtime.js';
+import { getLocale, locales } from '../paraglide/runtime.js';
+import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
 import { useRetryWait } from '../kernel/use-retry-wait';
 
@@ -18,6 +19,8 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
   switch (state.status) {
     case 'loading':
       return m.discovery_loading({}, options);
+    case 'collection-order-unsupported':
+      return m.search_population_collection_unsupported({}, options);
     case 'invalid':
       return state.problem?.code === 'unsupported_query'
         ? m.discovery_unsupported({}, options)
@@ -74,14 +77,24 @@ export function SearchRecovery({
   const options = locale === undefined ? undefined : messageOptions(locale);
   const retry = ['index-not-ready', 'source-not-ready', 'unavailable'].includes(state.status);
   const restart = ['restart', 'invalid-cursor', 'sparse', 'exhausted'].includes(state.status);
-  const description =
+  let description =
     waiting && retry
       ? m.search_recovery_wait({}, options)
       : state.status === 'invalid'
         ? m.search_recovery_edit({}, options)
         : undefined;
   let action = state.status === 'closed' ? closedAction : undefined;
-  if (retry) {
+  if (state.status === 'collection-order-unsupported') {
+    description = m.search_population_collection_details({}, options);
+    action = (
+      <a
+        href={discoveryCollectionHref(state.collectionId, options?.locale ?? getLocale())}
+        className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+      >
+        {m.search_population_collection_open({}, options)}
+      </a>
+    );
+  } else if (retry) {
     action = onRetry ? (
       <Button
         ref={retryRef}

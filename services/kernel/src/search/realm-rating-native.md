@@ -77,10 +77,9 @@ Search must preserve the configured source rather than substitute a new one.
 The signed Search cursor carries the last consumed global score/name/ID tuple. Its Subject ID
 can belong to a different home from the next native seek. Search passes that ID unchanged;
 only the public cursor's numeric score is converted back to its stored decimal representation.
-Subsequent native seeks use the exact returned key. The producer's
-`copyScoredCanonicalRequest` must validate the key's score, name and routable Subject ID without
-requiring `partitionOf(routeOf(after.subjectId)) === request.partition`. Returned candidates
-still must belong to the requested home. That seek-validator amendment belongs to Content.
+Subsequent native seeks use the exact returned key. [Rating](../rating/realm-rank-canonical-order.ts)
+validates the score, name and routable Subject ID of this global boundary even for an empty seek.
+Both Rating and Search check that each returned candidate belongs to the requested home.
 
 Search does not use the score/UUID compatibility port, sort a compatibility prefix, scan a
 whole tie or rebuild a generation during a read. Rating retains canonical publication and

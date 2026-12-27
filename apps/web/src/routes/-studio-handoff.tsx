@@ -10,26 +10,28 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 import { sameHostedViewer } from '../studio/hosted-contract';
 import { manuscriptSessionViewer } from '../studio/manuscript-native';
 import {
+  assignmentReceipt,
+  editReceipt,
+  handoffRequest,
+  handoffTag,
+  orderEditorRead,
+  orderRead,
   titleEditorRead,
-  titleEditorReceipt,
   titleRead,
-  titleReceipt,
-  titleRequest,
-  titleTag,
-  type TitleReply,
-  type TitleTransport,
-} from '../studio/manuscript-title-contract';
-import { ManuscriptTitle, type TitleVisit } from '../studio/manuscript-title-view';
+  type HandoffReply,
+  type HandoffTransport,
+} from '../studio/manuscript-handoff-contract';
+import { ManuscriptHandoff, type HandoffVisit } from '../studio/manuscript-handoff-view';
 
-function failure(status: number, write = false): TitleReply {
+function failure(status: number, write = false): HandoffReply {
   if ([401, 403, 404, 410].includes(status)) return { state: 'denied' };
   if (status === 412 || status === 409) return { state: 'stale' };
   return { state: write && ![400, 413, 422].includes(status) ? 'uncertain' : 'unavailable' };
 }
 
-const titleAction = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => v.parse(titleRequest, input))
-  .handler(async ({ data }): Promise<TitleReply> => {
+const handoffAction = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(handoffRequest, input))
+  .handler(async ({ data }): Promise<HandoffReply> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     if (request.method !== 'POST' || (await prepareSession(request, env as Partial<SessionEnv>)))
@@ -49,25 +51,63 @@ const titleAction = createServerFn({ method: 'POST' })
     const catalogueId = data.catalogueId;
     const book = client.manuscripts({ catalogueId });
     const fetch = { signal: request.signal, cache: 'no-store' as const, redirect: 'manual' as const };
-    if (data.op === 'rename' || data.op === 'assign') {
+    if (data.op === 'rename' || data.op === 'assign' || data.op === 'swap') {
       const options = { fetch, headers: { 'if-match': data.etag, 'idempotency-key': JSON.stringify(data.key) } };
       const result =
-        data.op === 'rename'
-          ? await book.title.put({ title: data.title }, options)
-          : await book['title-editor'].put({ recipient: data.recipient }, options);
+        data.op === 'swap'
+          ? await book.order.put(
+              { firstOccurrenceId: data.firstOccurrenceId, secondOccurrenceId: data.secondOccurrenceId },
+              options,
+            )
+          : data.op === 'rename'
+            ? await book.title.put({ title: data.title }, options)
+            : data.scope === 'order'
+              ? await book['order-editor'].put({ recipient: data.recipient }, options)
+              : await book['title-editor'].put({ recipient: data.recipient }, options);
       if (result.status !== 200 || result.error) return failure(result.status, true);
-      const valid =
-        data.op === 'rename' ? v.safeParse(titleReceipt, result.data) : v.safeParse(titleEditorReceipt, result.data);
-      return valid.success && valid.output.catalogueId === catalogueId ? { state: 'saved' } : { state: 'uncertain' };
+      if (data.op === 'assign') {
+        const valid = v.safeParse(assignmentReceipt, result.data);
+        return valid.success && valid.output.catalogueId === catalogueId ? { state: 'saved' } : { state: 'uncertain' };
+      }
+      const valid = v.safeParse(editReceipt, result.data);
+      return valid.success && valid.output.catalogueId === catalogueId
+        ? { state: 'saved', revisionId: valid.output.revisionId }
+        : { state: 'uncertain' };
     }
 
     const manage = data.op === 'lookup' || data.manage;
-    const result = manage ? await book['title-editor'].get({ fetch }) : await book.title.get({ fetch });
+    const page = data.op === 'open' ? data.page : undefined;
+    const options = { fetch, query: page ?? {} };
+    const result =
+      data.scope === 'order'
+        ? manage
+          ? await book['order-editor'].get(options)
+          : await book.order.get(options)
+        : manage
+          ? await book['title-editor'].get({ fetch })
+          : await book.title.get({ fetch });
+    if (page && result.status === 400) return { state: 'stale' };
     if (result.status !== 200 || result.error) return failure(result.status);
-    const valid = manage ? v.safeParse(titleEditorRead, result.data) : v.safeParse(titleRead, result.data);
+    const valid =
+      data.scope === 'order'
+        ? manage
+          ? v.safeParse(orderEditorRead, result.data)
+          : v.safeParse(orderRead, result.data)
+        : manage
+          ? v.safeParse(titleEditorRead, result.data)
+          : v.safeParse(titleRead, result.data);
     const etag = new Headers(result.headers).get('etag');
-    if (!v.is(titleTag, etag) || !valid.success || valid.output.catalogueId !== catalogueId)
+    if (!v.is(handoffTag, etag) || !valid.success || valid.output.catalogueId !== catalogueId)
       return { state: 'unavailable' };
+
+    if (
+      page &&
+      'focus' in page &&
+      (!('items' in valid.output) ||
+        valid.output.items[0]?.occurrenceId !== page.focus ||
+        !valid.output.items[0].canSwapNext)
+    )
+      return { state: 'stale' };
 
     const identity = async (query: string, signal: AbortSignal) => {
       const account = await lookupIdentity(client, credential, query, signal);
@@ -83,11 +123,10 @@ const titleAction = createServerFn({ method: 'POST' })
     };
     if (data.op === 'lookup') {
       // Resolve an exact public handle or ID only in the author's current management view.
-      if (data.etag !== etag || !valid.output.title) return { state: 'stale' };
+      if (data.etag !== etag || ('title' in valid.output && !valid.output.title)) return { state: 'stale' };
       const candidate = await identity(data.query, request.signal);
       return candidate ? { state: 'found', candidate } : { state: 'missing' };
     }
-    const { title } = valid.output;
     const recipient = 'recipient' in valid.output ? valid.output.recipient : null;
     // One public label for the already authorized recipient. Label loss must never prevent removal.
     const holder =
@@ -98,7 +137,14 @@ const titleAction = createServerFn({ method: 'POST' })
       state: 'ready',
       viewer,
       etag,
-      title,
+      ...('title' in valid.output
+        ? { scope: 'title' as const, title: valid.output.title }
+        : {
+            scope: 'order' as const,
+            items: valid.output.items,
+            revisionId: valid.output.revisionId,
+            nextCursor: valid.output.nextCursor,
+          }),
       recipient,
       ...(recipient &&
       holder &&
@@ -109,21 +155,21 @@ const titleAction = createServerFn({ method: 'POST' })
     };
   });
 
-export const titleTransport: TitleTransport = {
+export const handoffTransport: HandoffTransport = {
   async send(data, signal, csrfToken) {
     try {
-      return await titleAction({ data, signal, headers: { 'X-CSRF-Token': csrfToken } });
+      return await handoffAction({ data, signal, headers: { 'X-CSRF-Token': csrfToken } });
     } catch {
-      return { state: data.op === 'rename' || data.op === 'assign' ? 'uncertain' : 'unavailable' };
+      return { state: data.op === 'open' || data.op === 'lookup' ? 'unavailable' : 'uncertain' };
     }
   },
 };
 
-export default function StudioTitleVisit(props: TitleVisit) {
+export default function StudioHandoffVisit(props: HandoffVisit) {
   return (
-    <ManuscriptTitle
+    <ManuscriptHandoff
       {...props}
-      transport={titleTransport}
+      transport={handoffTransport}
       people={{ Picker: AccountPicker, Label: AccountChoiceLabel }}
     />
   );

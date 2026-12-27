@@ -375,10 +375,10 @@ export const EmptyTerminalReturn: Story = {
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox');
     await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
-    await expect(view.findByText(m.own_drafts_empty())).resolves.toBeVisible();
+    await expect(view.findByText(m.own_drafts_empty_page())).resolves.toBeVisible();
     await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
     await expect(view.findByRole('button', { name: m.own_drafts_previous() })).resolves.toBeVisible();
-    await expect(view.findByRole('button', { name: m.own_drafts_restart() })).resolves.toBeVisible();
+    await expect(view.findByRole('button', { name: m.own_drafts_first_page() })).resolves.toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous() }));
     await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
@@ -400,8 +400,9 @@ export const SelectedUnavailable: Story = {
     await expect(view.queryByRole('article')).not.toBeInTheDocument();
     await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
-    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
-    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('fox');
+    await expect(view.getByText(m.rwdraftfind_no_match({ total: 2 }))).toBeVisible();
+    await expect(view.queryByRole('listitem')).toBeNull();
     await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
     await expect(view.getByRole('heading', { name: m.own_drafts_title() })).toHaveFocus();
     await expect(view.queryByText(m.own_drafts_unavailable())).not.toBeInTheDocument();
