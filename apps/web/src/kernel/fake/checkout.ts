@@ -1,5 +1,6 @@
 import { archiveOffers, publicArchiveOffer, issuePrice } from './creator-offers';
 import { historyId, historySlice } from './commerce-history';
+import { storyAccountId, storyViewerId } from './identities';
 import { purchaseSubject } from './purchase-subject';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
@@ -30,6 +31,17 @@ export const receiptStoryMoney: OrderMoney = {
 let receiptMoney = false;
 export function setReceiptMoneyStory(enabled: boolean) {
   receiptMoney = enabled;
+}
+
+let interruptedOrder: { reads: number } | undefined;
+export function interruptPendingOrder() {
+  interruptedOrder = { reads: 0 };
+  return () => {
+    interruptedOrder = undefined;
+  };
+}
+export function pendingOrderReads() {
+  return interruptedOrder?.reads;
 }
 
 // Constructed current native 409 bodies, not recordings or an ownership lookup.
@@ -303,6 +315,13 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
+      const interrupted = id === pending.order.id && interruptedOrder;
+      if (interrupted) {
+        if (!request.headers.has('authorization')) return { status: 401 };
+        interrupted.reads++;
+        if (storyAccountId() !== storyViewerId) return { status: 404, code: 'not_found' };
+        if (interrupted.reads === 1) return { status: 503, code: 'dependency_unavailable' };
+      }
       if (issues) {
         if (!request.headers.has('authorization')) return { status: 401 };
         const item = issues.find((row) => row.order.id === id);
@@ -327,7 +346,7 @@ export const routes: FakeRoute[] = [
         order: purchaseSubject({
           ...localized,
           ...(mappedOrder ? { contentEdition: fixedEditionTerms } : {}),
-          ...(receiptMoney
+          ...(receiptMoney || interrupted
             ? {
                 ...receiptStoryMoney,
                 amountTaxMinor: localized.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,

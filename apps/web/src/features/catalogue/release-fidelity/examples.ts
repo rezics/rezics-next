@@ -97,9 +97,9 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
     unavailable = false,
     streamFailure = 0;
   let reads = 0;
-  const client = (canPropose = false) => {
+  const transport = (canPropose = false) => {
     const nativeSession = `native-current-session-${++reads}`;
-    return createKernelClient('https://release.test', {
+    return {
       fetch: (async (input, init) => {
         const request = input instanceof Request ? input : new Request(String(input), init);
         const url = new URL(request.url);
@@ -182,8 +182,9 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
           summary: null,
         });
       }) as typeof fetch,
-    });
+    };
   };
+  const client = (canPropose = false) => createKernelClient('https://release.test', transport(canPropose));
   const read: ReleaseFidelityTransport['read'] = (stream, cursor, detail, session, returning) =>
     readReleaseFidelity(client(), 'Bearer reader', {
       id: source,
@@ -197,6 +198,7 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
     });
   return {
     read,
+    transport,
     readFacts: (canPropose: boolean) => readStatementEditor(client(canPropose), { id: source }, 'Bearer reader'),
     calls,
     subject,

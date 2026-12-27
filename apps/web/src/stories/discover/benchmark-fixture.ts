@@ -186,7 +186,6 @@ const study: BenchmarkReport = {
   unit: '%',
   lowerIsBetter: false,
   conditions: 'Test split · zero-shot · no tools',
-  citation: 'Reading railway timetables · Table 4',
   results: [
     { releaseId: kestrel, score: 84.5, samples: 400 },
     { releaseId: id(11), score: 79.25, samples: 400 },
@@ -194,7 +193,8 @@ const study: BenchmarkReport = {
     { releaseId: id(14), score: 0, samples: 400 },
   ],
 };
-const original = { ...study, source: 'https://example.org/rail-study#page=7' };
+const linkedStudy = { ...study, source: 'https://example.org/rail-study#page=7' };
+const original = { ...linkedStudy, citation: 'Reading railway timetables · Table 4' };
 const replication: BenchmarkReport = {
   ...original,
   id: id(92),
@@ -207,6 +207,20 @@ const replication: BenchmarkReport = {
     { releaseId: id(12), score: 89.25 },
   ],
 };
+const lab = 'International Centre for Railway Timetable Evaluation';
+const samePublisherReports: BenchmarkReport[] = [
+  { ...original, publisher: lab, citation: 'Spring study · Table 4' },
+  {
+    ...replication,
+    publisher: lab,
+    citation: 'Spring study · Table 5',
+    results: [
+      { releaseId: kestrel, score: 84.55, samples: 401 },
+      { releaseId: id(11), score: 79.2, samples: 398 },
+      { releaseId: id(12), score: 89.25 },
+    ],
+  },
+];
 const copy: BenchmarkReport = {
   ...study,
   id: id(91),
@@ -274,8 +288,7 @@ export const versionForm = '/benchmarks?publish=1&subjectId=' + original.subject
 export const reportForm =
   '/benchmarks?view=reports&publish=1&subjectId=' + original.subjectId + '&releaseId=' + kestrel;
 
-function reportPage(query: URLSearchParams, select: Window, saved?: BenchmarkReport): BenchmarkPage | undefined {
-  const all = saved ? [saved, ...reports] : reports;
+function reportPage(query: URLSearchParams, select: Window, all: BenchmarkReport[]): BenchmarkPage | undefined {
   const base = { items: [], providers: [], nextCursor: null };
   const requested = query.get('id');
   if (requested) {
@@ -308,6 +321,8 @@ export function prepareBenchmarks(
     | 'submission'
     | 'limits'
     | 'reports'
+    | 'samePublisher'
+    | 'repeatedEvidence'
     | 'reportRetry'
     | 'versionRetry'
     | 'withdrawals'
@@ -322,6 +337,10 @@ export function prepareBenchmarks(
   const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
   const review = scenario === 'withdrawals' || scenario === 'blindWithdrawal' || scenario === 'versionRetry';
   const release = scenario === 'submission' || canReport || review ? prepareStoryServerRequests() : undefined;
+  // The shared-paper case has no free-text locator on either side. The directory keeps its table citations.
+  const overrides =
+    scenario === 'samePublisher' ? samePublisherReports : scenario === 'repeatedEvidence' ? [linkedStudy] : [];
+  const availableReports = reports.map((report) => overrides.find((row) => row.id === report.id) ?? report);
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;
   let added: BenchmarkRun | undefined;
@@ -419,7 +438,7 @@ export function prepareBenchmarks(
           return { items: rows.slice(start, end), nextCursor };
         };
         if (url.searchParams.get('view') === 'reports') {
-          const page = reportPage(url.searchParams, select, saved);
+          const page = reportPage(url.searchParams, select, saved ? [saved, ...availableReports] : availableReports);
           return page ? Response.json(page) : Response.json({}, { status: 404 });
         }
         if (retry && url.searchParams.get('cursor')) {
