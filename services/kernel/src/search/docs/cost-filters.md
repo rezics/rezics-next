@@ -7,9 +7,13 @@
 A ready [shared title order](../collection-search.ts) serves visitor name pages
 without text from the publication. First and Next need no engine requests. On
 the dense 100 + 1 page with identical names this saves four metadata requests
-and two analyses for a guest. It saves no SQL statements on that page. Keep the
-[worker's installation checks](../collection-title-projector.ts) and analysis in
-the cost of building and repairing the order.
+and two analyses for a guest. Keep the [worker's installation checks](../collection-title-projector.ts)
+and analysis in the cost of building and repairing the order.
+
+On the anonymous stored unlisted curated path, [pairing each title header with its parent decision](../../library/cost-collection-reads.md#shared-collection-ranges)
+saves two SQL statements and two checkouts per eligible page. The opening observation includes
+a miss. Close the exact source and title after coverage, before route reauthorization and any
+window settlement, even on progress. Other profiles and tight reservations keep separate reads.
 
 [Selection](../collection-order.ts) still checks 100 then 1 before and after projection.
 Each phase can read [card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order)
