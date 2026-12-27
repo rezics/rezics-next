@@ -113,7 +113,13 @@ export function SourceLink({ url }: { url: string | undefined }) {
   ) : null;
 }
 
-export function CopyBenchmarkLink({ address }: { address: string }) {
+export function CopyBenchmarkLink({
+  address,
+  label = m.thread_content_copy_link(),
+}: {
+  address: string;
+  label?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState('');
   async function copy() {
@@ -130,7 +136,7 @@ export function CopyBenchmarkLink({ address }: { address: string }) {
   return (
     <div className="grid gap-2 justify-items-start">
       <Button variant="outline" size="sm" onClick={copy}>
-        {m.thread_content_copy_link()}
+        {label}
       </Button>
       {copied && (
         <span role="status" className={help}>

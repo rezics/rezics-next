@@ -29,6 +29,7 @@ export function href(
     compare?: string;
     view?: 'reports';
     against?: string;
+    scoreFor?: string;
     baseline?: string;
   } = {},
 ) {
