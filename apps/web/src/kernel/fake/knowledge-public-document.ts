@@ -161,8 +161,10 @@ export const routes: FakeRoute[] = [
       )
         return { status: 404, code: 'not_found', headers };
       if (visit.research === 'withdrawCorrection') {
-        if (!requested && visit.reads.includes('current')) visit.withheld = true;
-        if (visit.withheld) return { status: 404, code: 'not_found', headers };
+        // Withdraw only the paper. The neighboring translation reports keep their original addresses.
+        if (!requested) visit.reads.push('check-paper');
+        if (visit.reads.filter((read) => read === 'check-paper').length > 1)
+          return { status: 404, code: 'not_found', headers };
       }
       visit.reads.push(requested ?? 'current');
       if (!requested && visit.research === 'offline') return { status: 503, code: 'unavailable', headers };
