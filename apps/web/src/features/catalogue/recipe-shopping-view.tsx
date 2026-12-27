@@ -10,6 +10,7 @@ import {
   shoppingBlob,
   shoppingDish,
   dishKey,
+  exactUnit,
   type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
@@ -27,31 +28,29 @@ function Ingredients({
   item: Dish;
   locale: string;
   selected?: (id: string) => boolean;
-  toggle: (id: string) => void;
+  toggle: (row: ShoppingLine) => void;
   remaining?: boolean;
 }) {
   return (
-    <>
-      <ul className="divide-y border-y">
-        {item.lines.map((row) => {
-          if (remaining && row.bought) return null;
-          const checked = selected ? !!row.name && selected(row.statement) : row.bought;
-          return (
-            <li key={row.statement}>
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-                <Checkbox
-                  className="mt-1 size-5"
-                  checked={checked}
-                  disabled={!row.name}
-                  onCheckedChange={() => toggle(row.statement)}
-                />
-                <LineInfo item={item} row={row} locale={locale} />
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <ul className="divide-y border-y">
+      {item.lines.map((row) => {
+        if (remaining && row.bought) return null;
+        const checked = selected ? !!row.name && selected(row.statement) : row.bought;
+        return (
+          <li key={row.statement}>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+              <Checkbox
+                className="mt-1 size-5"
+                checked={checked}
+                disabled={!row.name}
+                onCheckedChange={() => toggle(row)}
+              />
+              <LineInfo item={item} row={row} locale={locale} />
+            </label>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -85,7 +84,14 @@ export function RecipeShopping({
   const groups = shoppingGroups(dishes);
   const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
   const lines = [...rest, ...Array.from(groups.values(), (members) => members[0]!.row)];
-  const canCombine = rest.filter((row) => !row.bought).length >= 2;
+  const seen = new Set<string>();
+  const units = new Set<string>();
+  for (const row of rest) {
+    const unit = exactUnit(row);
+    if (!unit || row.bought) continue;
+    if (seen.has(unit)) units.add(unit);
+    seen.add(unit);
+  }
   const done = lines.filter((row) => row.bought).length;
   const selected = current.lines.filter((row) => row.name && !omit.has(row.statement));
 
@@ -122,16 +128,18 @@ export function RecipeShopping({
     setNotice(message);
     requestAnimationFrame(() => error.current?.focus());
   }
-  function append(items: Dish[], previous = dishes) {
-    const result = combineShopping(previous, items);
+  function accept(result: ReturnType<typeof combineShopping>) {
     if (result === 'limit') fail(m.recipe_shop_limit({}, o));
     else if ('duplicate' in result) fail(dishLabel(result.duplicate, locale) + ' · ' + m.recipe_shop_duplicate({}, o));
     else showList(result);
   }
+  function replace(items: Dish[]) {
+    accept(combineShopping([], items));
+  }
   async function open(file: File) {
     setOpening(true);
     try {
-      append(await openShopping(file));
+      accept(combineShopping(dishes, await openShopping(file)));
     } catch {
       fail(m.recipe_shop_bad_file({}, o));
     } finally {
@@ -158,11 +166,16 @@ export function RecipeShopping({
         <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold">
           {m.recipe_shop_title({}, o)}
         </h3>
-        {!editing && (
-          <Button type="button" autoFocus className="ui-control" variant="outline" disabled={opening} onClick={back}>
-            {m.recipe_cook_title({}, o)}
-          </Button>
-        )}
+        <Button
+          type="button"
+          autoFocus
+          className={editing ? 'hidden' : 'ui-control'}
+          variant="outline"
+          disabled={opening}
+          onClick={back}
+        >
+          {m.recipe_cook_title({}, o)}
+        </Button>
       </div>
       {!editing && (!picking || !dishes.length) && (
         <>
@@ -208,15 +221,9 @@ export function RecipeShopping({
       )}
       {editing ? (
         editing === 'combine' ? (
-          <CombineReview dishes={dishes} locale={locale} apply={(items) => append(items, [])} cancel={() => edit()} />
+          <CombineReview units={units} dishes={dishes} locale={locale} apply={replace} cancel={() => edit()} />
         ) : (
-          <ServingReview
-            dish={editing}
-            dishes={dishes}
-            locale={locale}
-            apply={(items) => append(items, [])}
-            cancel={() => edit()}
-          />
+          <ServingReview dish={editing} dishes={dishes} locale={locale} apply={replace} cancel={() => edit()} />
         )
       ) : (
         <>
@@ -243,7 +250,7 @@ export function RecipeShopping({
                 item={current}
                 locale={locale}
                 selected={(id) => !omit.has(id)}
-                toggle={(id) => {
+                toggle={({ statement: id }) => {
                   const next = new Set(omit);
                   if (!next.delete(id)) next.add(id);
                   setOmit(next);
@@ -254,7 +261,7 @@ export function RecipeShopping({
                   type="button"
                   className="ui-control"
                   disabled={opening || !selected.length}
-                  onClick={() => append([{ ...current, lines: selected }])}
+                  onClick={() => accept(combineShopping(dishes, [{ ...current, lines: selected }]))}
                 >
                   {m.recipe_shop_add({ count: selected.length }, o)}
                 </Button>
@@ -271,7 +278,7 @@ export function RecipeShopping({
                 <span role="status" className="text-sm tabular-nums">
                   {m.recipe_cook_progress({ done, total: lines.length }, o)}
                 </span>
-                {canCombine && (
+                {units.size > 0 && (
                   <Button
                     type="button"
                     className="ui-control"
@@ -307,7 +314,7 @@ export function RecipeShopping({
                     members={members}
                     opening={opening}
                     toggle={() => togglePurchase(first)}
-                    split={() => append(splitGroups(dishes, new Set([group])), [])}
+                    split={() => replace(splitGroups(dishes, new Set([group])))}
                   />
                 );
               })}
@@ -359,7 +366,7 @@ export function RecipeShopping({
                               dishes.filter((other) => other !== item),
                               affected,
                             );
-                            if (left.length) append(left, []);
+                            if (left.length) replace(left);
                             else showList([]);
                           }}
                         >
@@ -372,7 +379,7 @@ export function RecipeShopping({
                         item={{ ...item, lines: ungrouped }}
                         locale={locale}
                         remaining={remaining}
-                        toggle={(id) => togglePurchase(ungrouped.find((row) => row.statement === id)!)}
+                        toggle={togglePurchase}
                       />
                     )}
                   </section>
