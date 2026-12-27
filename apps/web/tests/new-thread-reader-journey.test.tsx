@@ -1244,8 +1244,77 @@ async function mountModelFilter() {
     stop();
     client.clear();
   }
-  return { browser, link, draft, directory, ready, model, dispose, m };
+  return { browser, link, draft, directory, ready, model, returnTo, dispose, m };
 }
+
+test('a writer can inspect an earlier answer in the original selection without changing the draft', async () => {
+  const transport = await import('../src/community/realm-community/managed-reply-search');
+  const { browser, link, model, returnTo, dispose, m } = await mountModelFilter();
+  const phrase = 'decoder_42%';
+  const title = 'A translation problem';
+  const body = 'Private details about this translation.';
+  const hit = {
+    threadId: id(117),
+    postId: id(118),
+    revisionId: id(119),
+    excerpt: 'Try decoder_42% first.',
+    title: 'Decoding a translation',
+    kind: 'reply' as const,
+  };
+  const search = spyOn(transport, 'searchManagedDiscussions').mockResolvedValue({
+    state: 'ready',
+    page: { coverage: 'current', matches: [hit], nextCursor: null },
+  });
+  try {
+    await browser.render();
+    await browser.settle(() => !!link());
+    await browser.fill(title, body);
+    expect(browser.host.textContent).not.toContain(m.thread_related_hint());
+    const summary = [...browser.host.querySelectorAll('summary')].find(
+      (item) => item.textContent?.trim() === m.selection_search_answers(),
+    )!;
+    const panel = summary.closest('details')!;
+    await act(async () => browser.user.click(summary));
+    const input = () => panel.querySelector<HTMLInputElement>('form[role="search"] input[type="search"]');
+    await browser.settle(() => !!input());
+    expect(input()!.value).toBe(title);
+    await act(async () => {
+      await browser.user.clear(input()!);
+      await browser.user.type(input()!, phrase);
+    });
+    expect(search).not.toHaveBeenCalled();
+    const button = (label: string) =>
+      [...panel.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+    await act(async () => browser.user.click(button(m.search_submit())));
+    const destination = () => panel.querySelector<HTMLAnchorElement>(`a[href*="${hit.postId}"]`);
+    await browser.settle(() => !!destination());
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search.mock.calls[0]![0].data).toEqual({
+      realmId: realmWithForm,
+      selection: { filters: optionId, subjectId: model.id, questionsOnly: 'yes' },
+      publicRead: false,
+      includeOpenings: true,
+      locale: 'en',
+      viewerId: ownerA.subject,
+      phrase,
+    });
+    const result = new URL(destination()!.href);
+    expect(destination()!.target).toBe('_blank');
+    expect(result.searchParams.get('post')).toBe(hit.postId);
+    expect(result.searchParams.get('placeReturn')).toBe(returnTo);
+    expect(result.href).not.toContain('decoder_42');
+    await act(async () => browser.user.click(button(m.thread_related_continue())));
+    expect(browser.window.document.activeElement).toBe(browser.title());
+    expect(browser.editor()!.textContent).toBe(body);
+    expect(browser.writes).toHaveLength(0);
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({ title, subjectIds: [], classification: { choices: [optionId] } });
+  } finally {
+    search.mockRestore();
+    await dispose();
+  }
+}, 15_000);
 
 test('only a confirmed opt-in adds the model to the opening, never the primary Subject, question or approval', async () => {
   const { browser, link, draft, directory, ready, model, dispose, m } = await mountModelFilter();
