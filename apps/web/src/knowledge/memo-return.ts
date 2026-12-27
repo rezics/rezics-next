@@ -3,11 +3,13 @@ import { browserObservation } from '../reader/lifetime';
 import { startTrail, type PageTrail } from '../search/visited-pages';
 import type { MemoFilters, MemoState } from './memo';
 
-export type MemoPosition = {
+type Position = {
   cursor: string | undefined;
   trail: PageTrail;
   filters: MemoFilters;
 };
+export type MemoPosition = Position & { beforeJournal?: Position };
+
 export function firstMemos(filters: MemoFilters = {}): MemoPosition {
   return { cursor: undefined, trail: startTrail(undefined), filters };
 }

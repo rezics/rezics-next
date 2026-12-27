@@ -73,6 +73,18 @@ export const Recent: Story = {
   },
   render: screen('recent'),
 };
+export const Daily: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Open Journal. Earlier entries reaches a day with 21 memos, then an imported memo a year earlier. Copy its writing to a new memo and save today.',
+      },
+    },
+  },
+  render: screen('daily'),
+};
 export const LostResponse: Story = {
   parameters: {
     docs: {

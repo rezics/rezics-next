@@ -29,6 +29,20 @@ When signed in, write a thought and choose **Save** or press
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts. Unsaved writing stays in the open editor.
 
+## Revisit a day
+
+Open **Journal** beside the memo list. Start with today, tap a nearby day or
+enter a date and choose **Open day**. **Earlier entries** and **Later entries**
+skip days without memos. Imported entries use the original date if you kept it.
+**Search this day** looks only within the selected local day. Choosing a new day
+clears that search. **Exit journal** brings back your previous filters and page.
+
+Choose **Write today** to start a new memo or return to your current draft.
+To build on an older memo, open it and choose **Copy to new memo**. Edit the
+copy and choose **Save**. It gets today's date and its own history. The original
+keeps its tags, pin and Subject links. Editing the original directly keeps it
+on its old day. Browsing days alone never creates a memo.
+
 ## Find a thought again
 
 Choose **Pin** for work in progress, or open **Tags** and press Enter after
