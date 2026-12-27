@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { siteZoneBindings, type SiteZoneEnvironment } from '../../apps/web/src/zones/site-entry.ts';
 import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
 
 export const repository = 'rezics/rezics-next';
@@ -197,8 +198,45 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   };
 }
 
+const zoneSettings = [
+  'BOOKS_ZONE_ID',
+  'CATALOGUE_ZONE_ID',
+  'ZONES_DIRECTORY_ZONE_ID',
+  'REALMS_DIRECTORY_ZONE_ID',
+  'GUEST_SIDEBAR_ZONE_IDS',
+] as const satisfies readonly (keyof SiteZoneEnvironment)[];
+
+function bindSiteZones(dir: string, env: Record<string, unknown>, values: Record<string, unknown>) {
+  // The current profile alone selects shortcuts. Hosted Main has no dedicated origin routes.
+  delete env.PRODUCT_ENTRIES;
+  const selected: SiteZoneEnvironment = {};
+  for (const key of zoneSettings) {
+    delete env[key];
+    if (!Object.hasOwn(values, key)) continue;
+    selected[key] = values[key];
+    delete values[key];
+  }
+  if (!Object.keys(selected).length) return;
+  const contract = join(dir, '.cloudflare/site-zones.json');
+  if (!existsSync(contract) || read(contract)?.version !== 1)
+    throw Error('This Main Web archive does not support Zone settings');
+
+  const { targets, guest } = siteZoneBindings(selected);
+  if ([...targets.values()].some((target) => target.kind === 'unavailable'))
+    throw Error('Expected distinct native Zone IDs for Main Web shortcuts');
+  const extras = selected.GUEST_SIDEBAR_ZONE_IDS;
+  if (extras !== undefined) {
+    // Web skips malformed, duplicate and excess rows. A release must account for every selected ID.
+    const fixed = siteZoneBindings({ ...selected, GUEST_SIDEBAR_ZONE_IDS: undefined }).guest;
+    const added = guest.length - fixed.length;
+    if (typeof extras !== 'string' || !added || added !== extras.split(',').length)
+      throw Error('Expected distinct GUEST_SIDEBAR_ZONE_IDS that fit the guest sidebar');
+  }
+  for (const [key, value] of Object.entries(selected)) env[key] = { type: 'text', value };
+}
+
 // Bind a copy of the Build Output config. Never rebuild, edit Worker modules or put credentials into the archive.
-export function worker(p: Profile, c: Candidate, archive: string, dir: string, account: Candidate | undefined) {
+export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: string, account: Candidate | undefined) {
   const entry = targets[c.component];
   if (!('worker' in entry) || digest(archive) !== c.digest) throw Error('Worker digest mismatch');
   run(['tar', '-xf', archive, '--no-same-owner'], dir);
@@ -211,8 +249,10 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   const main = c.component === 'main-web';
   if (!account) throw Error('Deploy Account API before publishing a Worker');
   const catalogue = read(projection(p, account));
-  if (main) values.WEBSITE_SCOPES = catalogue.WEBSITE_SCOPES;
-  else values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
+  if (main) {
+    bindSiteZones(dir, config.env, values);
+    values.WEBSITE_SCOPES = catalogue.WEBSITE_SCOPES;
+  } else values.AUTH_SECURITY_SCOPE_CONFIGURATION = catalogue.AUTH_SECURITY_SCOPE_CONFIGURATION;
   const keys = main
     ? [
         'AUTH_ISSUER',
@@ -266,6 +306,11 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   writeFileSync(path, JSON.stringify(config));
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
+  return secrets;
+}
+
+export function worker(p: Profile, c: Candidate, archive: string, dir: string, account: Candidate | undefined) {
+  const secrets = prepareWorker(p, c, archive, dir, account);
   const cf =
     p.environment === 'production' ? cloudflare : (args: string[], cwd: string) => run(['node', cli, ...args], cwd);
   const args = ['deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
