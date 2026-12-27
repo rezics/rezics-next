@@ -57,6 +57,32 @@ budget, show unmarked text with a warning. The chapter comparison shows at most 
 UTF-16 units per side near the first difference, cut at grapheme boundaries. Open the
 preview to read further. A returned paragraph remains available in full for its decision.
 
+## Read a second chapter
+
+The [reference panel](manuscript-reference.tsx) belongs to one current chapter visit.
+[Why keep one editor](../../../../docs/research/product-visits/studioindex.md)?
+Switching from an unfinished sentence to another chapter invokes departure. A reference
+must leave the editor, selection, undo history, progress and save target with that sentence.
+The panel uses the same author, epoch and Book. It excludes the opening and current document.
+The chapter list includes unplaced drafts and translations. It makes no release or outline claim.
+
+The first missing chapter can be header 21. Each action reads one page of up to 20 headers
+or one exact saved revision with a 20-second deadline. Keep the current chapter page address
+while reading versions, up to eight previous cursors per list and a first-page restart.
+Follow an empty page’s continuation. A changed list can reorder between reads.
+Check the selected document, revision and digest before displaying text. A recheck reads
+that exact version and compares its ID to the returned head. A newer save requires a new
+choice. Retire the old text before reading, abort on dismissal and ignore late replies.
+Denial clears the reference. Loss of the author visit retires the whole workspace.
+
+[Search](manuscript-reference-text.tsx) scans the document package’s plain text locally on
+submit. A case-insensitive literal of up to 256 UTF-16 units can cross formatting. It includes
+spoilers, captions and extension fallbacks. No media or mention lookup runs. Store at most
+one 32-bit offset per text unit for non-overlapping hits. Only one match needs markup even
+when a letter repeats throughout a chapter. Text projection and storage scale with one
+chapter. Switching hits uses the offsets and can lay out that chapter again. No background
+scan, second editor, text insertion, persistent reference or change to page find is involved.
+
 ## Find a passage in saved chapters
 
 A writer remembers “brass lantern” but two chapters have the same title and the phrase first
