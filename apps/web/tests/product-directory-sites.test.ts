@@ -4,11 +4,11 @@ import { directorySites } from '../src/products/sites.server';
 test('only Main receives named, active product websites and no other deployment fields', () => {
   const main = 'https://main.example';
   const entries = [
-    { mode: 'site', product: 'conversations', origin: 'https://talk.example' },
+    { mode: 'site', product: 'dialogue', origin: 'https://talk.example' },
     { mode: 'site', zoneId: '0193ca00-0000-7000-8000-000000000029', origin: 'https://club.example' },
     { mode: 'site', product: 'zones', origin: 'https://guides.example' },
     { mode: 'site', product: 'catalogue', origin: 'https://catalogue.example' },
-    { mode: 'site', product: 'conversations', origin: 'https://transcripts.example' },
+    { mode: 'site', product: 'dialogue', origin: 'https://transcripts.example' },
     { mode: 'redirect', product: 'notes', origin: 'https://notes.example' },
   ];
   const config = {

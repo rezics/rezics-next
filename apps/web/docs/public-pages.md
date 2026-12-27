@@ -37,7 +37,7 @@ mode, regardless of its name, theme or directory shortcuts.
 | `notes`                            | `/knowledge`                               |
 | `research`                         | `/knowledge/research`                      |
 | `studio`                           | `/studio`                                  |
-| `conversations`                    | `/studio/conversations`                    |
+| `dialogue`                         | `/studio/conversations`                    |
 | `worlds`                           | `/atlases`                                 |
 | `lists`                            | `/collections`                             |
 | `compare`                          | `/catalogue/compare`                       |

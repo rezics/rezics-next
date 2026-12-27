@@ -13,7 +13,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { productIcons } from '../shell/product-icons';
-import { productName, productPaths, type ProductId } from '../shell/product-navigation';
+import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
 import { TopicGuides } from './guides';
 import type { ProductSites } from './sites';
@@ -30,7 +30,6 @@ const accents = {
   rank: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
   worlds: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200',
 } satisfies Record<ProductId, string>;
-const products = Object.keys(accents) as ProductId[];
 
 function DirectLink({ locale }: { locale: Locale }) {
   const [product, select] = useState<ProductId>('notes');
@@ -39,7 +38,7 @@ function DirectLink({ locale }: { locale: Locale }) {
     <div className="grid min-w-0 gap-2">
       <ChoiceField
         label={directoryCopy[locale].directLink}
-        items={products.map((value) => ({ value, label: productName(value, locale) }))}
+        items={productIds.map((value) => ({ value, label: productName(value, locale) }))}
         value={product}
         onValueChange={select}
         wrap
@@ -200,7 +199,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       )}
       <nav aria-label={title}>
         <ul className="grid min-w-0 gap-x-5 @min-[36rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
-          {products.map((product) => (
+          {productIds.map((product) => (
             <ProductLink
               key={product}
               product={product}

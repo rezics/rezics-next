@@ -1,9 +1,8 @@
-import { productForPathname, productPaths } from '../product-entry-config';
+import { productForPathname, type ProductId } from '../product-entry-config';
 import type { Locale } from '../paraglide/runtime.js';
 import { navigationPathname, type NavigationContext } from './navigation';
 
-export { productPaths };
-export type ProductId = keyof typeof productPaths;
+export { productIds, productPaths, type ProductId } from '../product-entry-config';
 export const productsPath = '/products';
 
 /** Use the same unprefixed path as the entry boundary, even on the primary site. */

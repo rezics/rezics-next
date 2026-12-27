@@ -65,7 +65,7 @@ test('a dedicated root opens a fixed product and leaves language choice to the p
     PRODUCT_ENTRIES: JSON.stringify([
       notes,
       { origin: 'https://work.example.test', product: 'studio' },
-      { origin: 'https://chat.example.test', product: 'conversations' },
+      { origin: 'https://chat.example.test', product: 'dialogue' },
     ]),
   };
   for (const [href, method, path] of [
@@ -221,7 +221,7 @@ test('a site requires exact independent registration and a single recognized des
   expect(productOwnsPath(site, '/knowledge/research')).toBe(false);
   expect(productOwnsPath(otherSite, '/knowledge/documents/' + zoneId)).toBe(true);
   expect(productOwnsPath(site, '/knowledge-other')).toBe(false);
-  const dialogue = { ...site, product: 'conversations' } as const;
+  const dialogue = { ...site, product: 'dialogue' } as const;
   expect(productOwnsPath(dialogue, '/studio')).toBe(false);
   expect(productOwnsPath(dialogue, '/studio/conversations')).toBe(true);
   expect(productOwnsPath(dialogue, '/conversations/' + zoneId)).toBe(true);

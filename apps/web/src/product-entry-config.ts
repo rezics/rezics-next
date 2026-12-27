@@ -7,18 +7,23 @@ export const productPaths = {
   notes: '/knowledge',
   studio: '/studio',
   dialogue: '/studio/conversations',
-  worlds: '/atlases',
-  lists: '/collections',
+  research: '/knowledge/research',
   compare: '/catalogue/compare',
   cite: '/cite',
+  lists: '/collections',
   rank: '/rank',
-  research: '/knowledge/research',
+  worlds: '/atlases',
 } as const;
 
-const { dialogue, ...starts } = productPaths;
+export type ProductId = keyof typeof productPaths;
+export const productIds = Object.keys(productPaths) as readonly ProductId[];
+
+export function isProductId(key: unknown): key is ProductId {
+  return typeof key === 'string' && Object.hasOwn(productPaths, key);
+}
+
 export const entryPaths = {
-  ...starts,
-  conversations: dialogue,
+  ...productPaths,
   library: '/library',
   discussions: '/discussions',
   search: '/search',
@@ -53,7 +58,7 @@ export function exactHttpsOrigin(value: unknown): value is string {
   }
 }
 
-function isProduct(value: unknown): value is keyof typeof entryPaths {
+function isEntryKey(value: unknown): value is keyof typeof entryPaths {
   return typeof value === 'string' && Object.hasOwn(entryPaths, value);
 }
 
@@ -80,7 +85,7 @@ export function parseProductEntries(env: ProductEntryConfig): ProductEntry[] | u
       if (mode !== 'redirect' && mode !== 'site') return;
       if ((mode === 'site') !== sites.includes(origin)) return;
       if (Object.keys(row).length !== (Object.hasOwn(row, 'mode') ? 3 : 2)) return;
-      if (isProduct(product)) entries.push({ origin, mode, product });
+      if (isEntryKey(product)) entries.push({ origin, mode, product });
       else if (typeof zoneId === 'string' && zoneId.length === 36 && isZoneSubjectId(zoneId) && product === undefined)
         entries.push({ origin, mode, zoneId });
       else return;
@@ -101,10 +106,10 @@ function under(pathname: string, root: string) {
 }
 
 /** Route identity is independent of whether a deployment has any dedicated sites. */
-export function productForPathname(pathname: string): keyof typeof productPaths | undefined {
+export function productForPathname(pathname: string): ProductId | undefined {
   if (under(pathname, productPaths.dialogue) || under(pathname, '/conversations')) return 'dialogue';
   if (under(pathname, productPaths.research) || under(pathname, '/knowledge/documents')) return 'research';
-  return (Object.keys(productPaths) as (keyof typeof productPaths)[]).find((key) => under(pathname, productPaths[key]));
+  return productIds.find((key) => under(pathname, productPaths[key]));
 }
 
 /** Accept an ordinary pathname after removing at most one exact locale prefix. */
@@ -114,7 +119,7 @@ export function productOwnsPath(entry: ProductEntry, pathname: string): boolean 
   if (/[\\?#]|%(?:2f|5c|25|00)|(?:^|\/)\.{1,2}(?:\/|$)/i.test(pathname)) return false;
   if ('zoneId' in entry) return under(pathname, '/zones/' + entry.zoneId);
   const product = productForPathname(pathname);
-  if (product) return product === (entry.product === 'conversations' ? 'dialogue' : entry.product);
+  if (product) return product === entry.product;
   switch (entry.product) {
     case 'catalogue':
       return under(pathname, '/discover') || under(pathname, '/catalogue');

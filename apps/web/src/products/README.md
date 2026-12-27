@@ -42,7 +42,7 @@ The [product plan](../../../../docs/product-entries.md) describes which jobs bel
 The [route loader](sites.ts) reads the [validated deployment](../../docs/public-pages.md#product-addresses)
 once per visit. The [server projection](sites.server.ts) accepts only a request to Main.
 It groups active sites by the named product that owns their exact start, preserving
-declaration order. This covers Dialogue through the `conversations` entry. The result
+declaration order. Installation, routing and the directory use the same product key. The result
 contains just product keys and HTTPS origins. Redirects, Zone bindings, other entrances
 and unused registrations stay out of the result. The projection makes no outbound calls.
 

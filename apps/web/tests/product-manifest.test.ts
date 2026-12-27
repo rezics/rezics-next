@@ -14,7 +14,7 @@ import { ShellZoneHeaderProvider } from '../src/shell/zone-header';
 import { renderedDocument } from './support/rendered-document';
 
 const origin = 'https://work.example.test';
-const dialogue: ProductEntry = { origin, mode: 'site', product: 'conversations' };
+const dialogue: ProductEntry = { origin, mode: 'site', product: 'dialogue' };
 
 function read(path: string, site?: ProductEntry, method = 'GET') {
   const url = new URL(path, origin);

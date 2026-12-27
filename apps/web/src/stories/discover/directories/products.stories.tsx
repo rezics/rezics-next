@@ -24,7 +24,7 @@ const mainOrigin = 'https://rezics.example';
 const entries = [
   { origin: 'https://notes.example', product: 'notes', mode: 'site' },
   { origin: 'https://journal.example', product: 'notes', mode: 'site' },
-  { origin: 'https://dialogue.example', product: 'conversations', mode: 'site' },
+  { origin: 'https://dialogue.example', product: 'dialogue', mode: 'site' },
   { origin: 'https://archive-for-long-running-research-projects.example', product: 'research', mode: 'site' },
   { origin: 'https://lists.example', product: 'lists', mode: 'site' },
   { origin: 'https://unused.example', product: 'studio', mode: 'redirect' },

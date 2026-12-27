@@ -1,13 +1,6 @@
-import {
-  entryPaths,
-  parseProductEntries,
-  productForPathname,
-  productOwnsPath,
-  productPaths,
-  type ProductEntryConfig,
-} from '../product-entry-config';
+import { isProductId, parseProductEntries, type ProductEntryConfig, type ProductId } from '../product-entry-config';
 
-export type ProductSites = Partial<Record<keyof typeof productPaths, string[]>>;
+export type ProductSites = Partial<Record<ProductId, string[]>>;
 
 /** Only Main can enumerate named product starts. Keep each distinct approved site in declaration order. */
 export function directorySites(request: Request, config: ProductEntryConfig): ProductSites {
@@ -15,11 +8,8 @@ export function directorySites(request: Request, config: ProductEntryConfig): Pr
   if (new URL(request.url).origin !== config.PUBLIC_ORIGIN) return sites;
 
   for (const entry of parseProductEntries(config) ?? []) {
-    if (entry.mode !== 'site' || !('product' in entry)) continue;
-    const path = entryPaths[entry.product];
-    const product = productForPathname(path);
-    if (!product || path !== productPaths[product] || !productOwnsPath(entry, path)) continue;
-    (sites[product] ??= []).push(entry.origin);
+    if (entry.mode === 'site' && 'product' in entry && isProductId(entry.product))
+      (sites[entry.product] ??= []).push(entry.origin);
   }
   return sites;
 }

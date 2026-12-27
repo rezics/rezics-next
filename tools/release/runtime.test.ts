@@ -237,7 +237,7 @@ test('product hosts require independent approval, registered callbacks and asset
     expect(prepare(pages, account, removed.hosting).config.env.SITE_ORIGINS.value).toBe(main);
 
     // All workspaces and six independent Zone homes share one Website client. Redirects take no slot.
-    const products = ['notes', 'studio', 'conversations', 'worlds', 'lists', 'compare', 'cite', 'rank', 'research'];
+    const products = ['notes', 'studio', 'dialogue', 'worlds', 'lists', 'compare', 'cite', 'rank', 'research'];
     const sites = [
       ...products.map((product) => ({ origin: `https://${product}.${domain}`, mode: 'site', product })),
       ...Array.from({ length: 6 }, (_, i) => ({
