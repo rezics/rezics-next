@@ -1,5 +1,13 @@
 import { cleanupSitemapExportSegment } from './workflow.ts';
-import { maxIndexEntries, packShards, sitemapIndexXml, type SitemapFamily, type SitemapShard } from './pack.ts';
+import {
+  maxBytes,
+  maxIndexEntries,
+  packShards,
+  sitemapIndexXml,
+  type SitemapFamily,
+  type SitemapShard,
+} from './pack.ts';
+import { readIndexPage, type IndexPosition } from './inventory.ts';
 
 export type SitemapExportFeed<Item> = {
   type: string;
@@ -11,10 +19,11 @@ export type SitemapExportFeed<Item> = {
 export type SitemapObject = { key?: string; etag: string; uploaded: string };
 export type SitemapObjectPage = { objects: SitemapObject[]; cursor: string | null };
 export type SitemapWriteCondition = { ifMatch?: string; ifNoneMatch?: boolean };
+export type SitemapRead = { maxBytes: number; etag?: string; range?: { offset: number; length: number } };
 
 export interface SitemapStore {
   head(key: string): Promise<SitemapObject | null>;
-  get(key: string): Promise<Uint8Array | null>;
+  get(key: string, read?: SitemapRead): Promise<Uint8Array | null>;
   put(key: string, value: string | Uint8Array, condition?: SitemapWriteCondition): Promise<SitemapObject | null>;
   /** One lexicographically ordered native page, at most 1,000 objects; null ends the listing. */
   list(prefix: string, cursor?: string | null): Promise<SitemapObjectPage>;
@@ -33,9 +42,33 @@ export function sitemapR2Store(bucket: R2Bucket): SitemapStore {
       const value = await bucket.head(key);
       return value ? object(key, value.httpEtag, value.uploaded) : null;
     },
-    async get(key) {
-      const value = await bucket.get(key);
-      return value ? new Uint8Array(await value.arrayBuffer()) : null;
+    async get(key, read) {
+      const range = read?.range;
+      const value = await bucket.get(key, {
+        ...(range ? { range } : {}),
+        ...(read?.etag ? { onlyIf: new Headers({ 'if-match': read.etag }) } : {}),
+      });
+      if (!value || !('body' in value)) return null;
+      const expected = range ? Math.min(range.length, value.size - range.offset) : value.size;
+      const part = value.range;
+      const wrongRange =
+        range &&
+        (part
+          ? 'suffix' in part ||
+            (part.offset ?? 0) !== range.offset ||
+            (part.length !== undefined && part.length !== expected && part.length !== range.length)
+          : expected !== value.size);
+      if (
+        value.size > (read?.maxBytes ?? maxBytes) ||
+        (read?.etag !== undefined && read.etag !== value.httpEtag) ||
+        wrongRange
+      ) {
+        await value.body.cancel();
+        throw new Error(`Invalid sitemap object or range ${key}`);
+      }
+      const bytes = new Uint8Array(await value.arrayBuffer());
+      if (bytes.length !== expected) throw new Error(`Incomplete sitemap read ${key}`);
+      return bytes;
     },
     async put(key, value, condition) {
       // Snapshots carry the quoted HTTP ETag, which the binding accepts through conditional headers.
@@ -47,12 +80,11 @@ export function sitemapR2Store(bucket: R2Bucket): SitemapStore {
       const stored = await bucket.put(key, value, {
         ...(onlyIf ? { onlyIf } : {}),
         httpMetadata: {
-          contentType:
-            key === indexKey
-              ? 'application/xml; charset=utf-8'
-              : key.endsWith('.xml.gz')
-                ? 'application/gzip'
-                : 'application/json; charset=utf-8',
+          contentType: key.endsWith('.xml')
+            ? 'application/xml; charset=utf-8'
+            : key.endsWith('.xml.gz')
+              ? 'application/gzip'
+              : 'application/json; charset=utf-8',
         },
       });
       return stored ? object(key, stored.httpEtag, stored.uploaded) : null;
@@ -370,9 +402,14 @@ function addProvisionalFiles(index: Map<string, ExportFile>, files: readonly Exp
 }
 
 /** A completed walk cannot shrink. Repeated keys still carry their last upload time. */
-function addCompletedFiles(index: Map<string, ExportFile>, files: Iterable<ExportFile>) {
+function addCompletedFiles(index: Map<string, ExportFile>, files: Iterable<ExportFile>, type?: string) {
   for (const file of files) {
     if (index.size === maxIndexEntries && !index.has(file.key)) throw indexOverflow();
+    if (
+      type &&
+      (typeof file.key !== 'string' || fileName.exec(file.key)?.[1] !== type || typeof file.uploaded !== 'string')
+    )
+      throw new Error(`Invalid sitemap entry for ${type}`);
     index.set(file.key, file);
   }
 }
@@ -464,15 +501,6 @@ export async function exportSitemapFeedSegment<Item>(
   return false;
 }
 
-export async function readSitemapFeedFiles(
-  store: SitemapStore,
-  runId: string,
-  type: string,
-): Promise<SitemapExportFile[]> {
-  const key = `runs/${runId}/${type}.json`;
-  return jsonValue<SitemapExportFile[]>(await store.get(key), key);
-}
-
 function jsonValue<T>(bytes: Uint8Array | null, key: string): T {
   if (!bytes) throw new Error(`Missing sitemap export metadata ${key}`);
   try {
@@ -482,66 +510,114 @@ function jsonValue<T>(bytes: Uint8Array | null, key: string): T {
   }
 }
 
-type PublishedRun = { publishedAt: string; types: string[] };
+export type PublishedRun = { publishedAt: string; indexEtag: string };
 
 export type SitemapPublicationOptions = {
   runId: string;
   origin: string;
   store: SitemapStore;
+  runner?: SitemapStepRunner;
   indexSnapshot: SitemapObject | null;
-  filesByFeed: ReadonlyMap<string, readonly SitemapExportFile[]>;
   now: Date;
   log?: SitemapExportOptions['log'];
-};
+} & (
+  | { filesByFeed: ReadonlyMap<string, readonly SitemapExportFile[]> }
+  | { manifests: readonly { type: string; etag: string }[] }
+);
 
-/** Validates the completed feed lists, then conditionally publishes the index after all shard writes. */
-export async function publishSitemapExport(options: SitemapPublicationOptions): Promise<void> {
-  const feedKeys = [...options.filesByFeed.keys()];
-  try {
-    const uniqueFilesByKey = new Map<string, ExportFile>();
-    for (const files of options.filesByFeed.values()) addCompletedFiles(uniqueFilesByKey, files);
-    const uniqueFiles = [...uniqueFilesByKey.values()];
-    const entries = uniqueFiles.map((file) => ({
+const directSteps: SitemapStepRunner = { do: (_name, run) => run() };
+
+// A lost response may leave the immutable input in place. Never replace it underneath a
+// checkpointed verification or a previous publication of this run.
+async function stageInventory(options: SitemapPublicationOptions, key: string): Promise<string> {
+  const unique = new Map<string, ExportFile>();
+  if ('manifests' in options) {
+    for (const { type, etag } of options.manifests) {
+      const manifest = `runs/${options.runId}/${type}.json`;
+      // The five registered names produce <128 ASCII bytes per canonical key and timestamp.
+      const files = jsonValue<ExportFile[]>(
+        await options.store.get(manifest, { etag, maxBytes: 128 * maxIndexEntries }),
+        manifest,
+      );
+      if (!etag || !Array.isArray(files) || files.length > maxIndexEntries)
+        throw new Error(`Invalid sitemap feed ${manifest}`);
+      addCompletedFiles(unique, files, type);
+    }
+  } else {
+    for (const files of options.filesByFeed.values()) addCompletedFiles(unique, files);
+  }
+  const xml = sitemapIndexXml(
+    options.origin,
+    Array.from(unique.values(), (file) => ({
       path: filePath(file.key),
       lastmod: parseUploaded(file.uploaded, file.key),
-    }));
-    const xml = sitemapIndexXml(options.origin, entries);
-    for (const file of uniqueFiles) {
-      if (!(await options.store.head(file.key))) throw new Error(`Listed sitemap shard ${file.key} does not exist`);
-    }
-    // Stage the run marker before publication. A lost conditional write removes it best-effort; at worst, a stale
-    // marker retains extra shards until the next cleanup pass.
-    await options.store.put(
-      `runs/${options.runId}/published.json`,
-      JSON.stringify({ publishedAt: options.now.toISOString(), types: feedKeys } satisfies PublishedRun),
-    );
-    let published = false;
-    try {
-      const result = await options.store.put(
-        indexKey,
-        xml,
-        options.indexSnapshot ? { ifMatch: options.indexSnapshot.etag } : { ifNoneMatch: true },
-      );
-      published = Boolean(result);
-    } catch (error) {
-      const latest = await options.store.get(indexKey);
-      if (latest && new TextDecoder().decode(latest) === xml) published = true;
-      else throw error;
-    }
-    if (!published) {
-      const latest = await options.store.get(indexKey);
-      if (latest && new TextDecoder().decode(latest) === xml) published = true;
-    }
-    if (!published) {
-      try {
-        await options.store.delete(`runs/${options.runId}/published.json`);
-      } catch {
-        // A stale marker only delays garbage collection; it cannot affect the public index or its shards.
-      }
-      throw new StaleIndexError();
-    }
+    })),
+  );
+  const staged = await options.store.put(key, xml, { ifNoneMatch: true });
+  if (staged) return staged.etag;
+  const prior = await options.store.head(key);
+  if (prior) {
+    const bytes = await options.store.get(key, { etag: prior.etag, maxBytes });
+    if (bytes && new TextDecoder().decode(bytes) === xml) return prior.etag;
+  }
+  throw new Error(`Conflicting sitemap inventory ${key}`);
+}
+
+async function publishVerifiedIndex(options: SitemapPublicationOptions, key: string, etag: string): Promise<boolean> {
+  const { store, indexSnapshot } = options;
+  const bytes = await store.get(key, { etag, maxBytes });
+  if (!bytes?.length) throw new Error(`Missing verified sitemap inventory ${key}`);
+  // On an uncertain or stale write retain the marker. A replay must never withdraw
+  // seven-day protection from an already published index.
+  const marker = `runs/${options.runId}/published.json`;
+  const body = JSON.stringify({ publishedAt: options.now.toISOString(), indexEtag: etag } satisfies PublishedRun);
+  if (!(await store.put(marker, body, { ifNoneMatch: true }))) {
+    const previous = await store.get(marker, { maxBytes: 1_024 });
+    if (!previous || new TextDecoder().decode(previous) !== body) throw new Error(`Conflicting publication ${marker}`);
+  }
+  const isCurrent = async () => {
+    const latest = await store.get(indexKey, { maxBytes });
+    return latest?.length === bytes.length && latest.every((byte, i) => byte === bytes[i]);
+  };
+  try {
+    if (await store.put(indexKey, bytes, indexSnapshot ? { ifMatch: indexSnapshot.etag } : { ifNoneMatch: true }))
+      return true;
   } catch (error) {
-    options.log?.({ message: 'sitemap export failed', feed: 'publication', step: 'publish-index', error });
+    if (await isCurrent()) return true;
+    throw error;
+  }
+  if (await isCurrent()) return true;
+  throw new StaleIndexError();
+}
+
+/** Persist only the inventory identity and a byte position between verification steps. */
+export async function publishSitemapExport(options: SitemapPublicationOptions): Promise<void> {
+  const runner = options.runner ?? directSteps;
+  const key = `runs/${options.runId}/index.xml`;
+  const retry = sitemapStepRetryPolicy();
+  let step = 'stage-index';
+  try {
+    const etag = await runner.do(step, () => stageInventory(options, key), retry);
+    let position: IndexPosition | null = { offset: 0, count: 0 };
+    while (position) {
+      const start: IndexPosition = position;
+      step = `verify-index-${start.offset}`;
+      position = await runner.do(
+        step,
+        async () => {
+          const page = await readIndexPage(options.store, key, etag, start);
+          for (const shard of page.keys) {
+            if (!(await options.store.head(shard))) throw new Error(`Listed sitemap shard ${shard} does not exist`);
+          }
+          return page.next;
+        },
+        retry,
+      );
+    }
+    step = 'publish-index';
+    await runner.do(step, () => publishVerifiedIndex(options, key, etag), retry);
+  } catch (error) {
+    options.log?.({ message: 'sitemap export failed', feed: 'publication', step, error });
     throw error;
   }
 }
@@ -570,9 +646,8 @@ export async function exportSitemaps<Item>(options: SitemapExportOptions<Item>):
   });
   try {
     // The standalone entry point uses the same cleanup state machine without adding feed-runner steps.
-    const runner: SitemapStepRunner = { do: (_name, run) => run() };
     let segment = 0;
-    while (!(await cleanupSitemapExportSegment(options.store, runner, options.runId, now, segment))) segment += 1;
+    while (!(await cleanupSitemapExportSegment(options.store, directSteps, options.runId, now, segment))) segment += 1;
   } catch (error) {
     options.log?.({ message: 'sitemap export failed', feed: 'publication', step: 'cleanup', error });
   }

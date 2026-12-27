@@ -1,7 +1,13 @@
-import { sitemapStepRetryPolicy, type SitemapObject, type SitemapStepRunner, type SitemapStore } from './export.ts';
+import {
+  sitemapStepRetryPolicy,
+  type PublishedRun,
+  type SitemapObject,
+  type SitemapStepRunner,
+  type SitemapStore,
+} from './export.ts';
+import { groupSize, readIndexPage, type IndexPosition } from './inventory.ts';
 
 const retentionMs = 7 * 24 * 60 * 60 * 1_000;
-const groupSize = 100;
 type Run = {
   id: string;
   cursor: string | null;
@@ -14,8 +20,8 @@ type CleanupState = {
   phase: 'index' | 'mark' | 'shards' | 'runs' | 'release';
   cursor: string | null;
   page?: SitemapObject[];
-  manifests?: string[];
-  offset?: number;
+  retained?: { key: string; etag: string };
+  position?: IndexPosition;
   lastRun?: string;
   run?: Run;
   indexEtag: string | null;
@@ -27,59 +33,49 @@ function metadata<T>(body: Uint8Array | null, key: string): T {
   return JSON.parse(new TextDecoder().decode(body)) as T;
 }
 
-function publication(body: Uint8Array | null, key: string): { time: number; types: string[] } {
-  const value = metadata<{ publishedAt: string; types: string[] }>(body, key);
+async function publication(store: SitemapStore, marker: SitemapObject) {
+  const key = marker.key!;
+  const value = metadata<PublishedRun>(await store.get(key, { etag: marker.etag, maxBytes: 1_024 }), key);
   const time = Date.parse(value.publishedAt);
-  if (!Number.isFinite(time) || !Array.isArray(value.types) || value.types.some((type) => !/^[a-z]+$/.test(type)))
+  const uploaded = Date.parse(marker.uploaded);
+  if (
+    !Number.isFinite(time) ||
+    !Number.isFinite(uploaded) ||
+    new Date(time).toISOString() !== value.publishedAt ||
+    typeof value.indexEtag !== 'string' ||
+    !value.indexEtag
+  )
     throw new Error(`Invalid sitemap publication metadata ${key}`);
-  return { time, types: value.types };
+  // The scheduled timestamp can precede the final verification step by a long interval.
+  return { time: Math.max(time, uploaded), etag: value.indexEtag };
 }
 
 /** Each transition reads at most one native page and deletes or marks at most 100 keys. */
 async function cleanupStep(store: SitemapStore, runId: string, state: CleanupState): Promise<CleanupState | null> {
   const refs = `runs/${runId}/cleanup/refs/`;
   const cutoff = state.cutoff;
-  if (state.phase === 'index') {
-    const body = await store.get('index.xml');
-    if (!body) throw new Error('Missing current sitemap index');
-    const xml = new TextDecoder().decode(body);
-    const locations = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)];
-    if (!xml.includes('<sitemapindex ') || locations.length === 0 || locations.length > 50_000)
-      throw new Error('Invalid current sitemap index');
-    const keys = locations.map((location) => {
-      const match = /^https:\/\/[^/]+\/sitemap-([a-z]+)-([0-9a-f]{24})\.xml\.gz$/.exec(location[1]!);
-      if (!match) throw new Error('Invalid current sitemap index location');
-      return `shards/${match[1]}-${match[2]}.xml.gz`;
-    });
-    const offset = state.offset ?? 0;
-    for (const key of keys.slice(offset, offset + groupSize)) await store.put(`${refs}${key}`, '');
-    state.offset = offset + groupSize;
-    if (state.offset >= keys.length) {
+  if (state.phase === 'index' || state.retained) {
+    const source = state.retained ?? { key: 'index.xml', etag: state.indexEtag };
+    if (!source.etag) throw new Error('Missing current sitemap index');
+    const { keys, next } = await readIndexPage(store, source.key, source.etag, state.position);
+    for (const key of keys) {
+      if (!(await store.put(`${refs}${key}`, ''))) throw new Error(`Failed to retain sitemap shard ${key}`);
+    }
+    if (next) state.position = next;
+    else {
       state.phase = 'mark';
-      delete state.offset;
+      delete state.position;
+      delete state.retained;
     }
     return state;
   }
   if (state.phase === 'mark') {
-    if (state.manifests?.length) {
-      const key = state.manifests[0]!;
-      const files = metadata<{ key: string }[]>(await store.get(key), key);
-      if (!Array.isArray(files) || files.length > 50_000) throw new Error(`Invalid sitemap inventory ${key}`);
-      const offset = state.offset ?? 0;
-      for (const file of files.slice(offset, offset + groupSize)) await store.put(`${refs}${file.key}`, '');
-      state.offset = offset + groupSize;
-      if (state.offset >= files.length) {
-        state.manifests.shift();
-        state.offset = 0;
-      }
-      return state;
-    }
     if (state.page?.length) {
-      const key = state.page.shift()!.key!;
-      const published = publication(await store.get(key), key);
-      const id = key.slice('runs/'.length, -'/published.json'.length);
+      const marker = state.page.shift()!;
+      const published = await publication(store, marker);
+      const id = marker.key!.slice('runs/'.length, -'/published.json'.length);
       if (id === runId || published.time > cutoff)
-        state.manifests = published.types.map((type) => `runs/${id}/${type}.json`);
+        state.retained = { key: `runs/${id}/index.xml`, etag: published.etag };
       return state;
     }
     if (state.page && state.cursor === null) {
@@ -135,8 +131,7 @@ async function cleanupStep(store: SitemapStore, runId: string, state: CleanupSta
           const time = Date.parse(object.uploaded);
           if (!Number.isFinite(time)) throw new Error(`Invalid sitemap upload time ${object.key}`);
           run.latest = Math.max(run.latest, time);
-          if (object.key === `${prefix}published.json`)
-            run.publishedAt = publication(await store.get(object.key), object.key).time;
+          if (object.key === `${prefix}published.json`) run.publishedAt = (await publication(store, object)).time;
         }
         run.cursor = page.cursor;
         if (page.cursor === null) {

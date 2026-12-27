@@ -24,7 +24,6 @@ import { cleanupSitemapExportSegment } from './sitemap/workflow.ts';
 import {
   exportSitemapFeedSegment,
   publishSitemapExport,
-  readSitemapFeedFiles,
   sitemapR2Store,
   sitemapStepRetryPolicy,
   startDailySitemapExport,
@@ -203,7 +202,7 @@ export class SitemapExport extends WorkflowEntrypoint<SitemapWorkflowEnv, Sitema
           ),
         ),
       );
-      await Promise.all(
+      const manifests = await Promise.all(
         feeds.map(async (feed) => {
           let segment = 0;
           for (;;) {
@@ -226,29 +225,21 @@ export class SitemapExport extends WorkflowEntrypoint<SitemapWorkflowEnv, Sitema
               () => store.head(`runs/${runId}/${feed.type}.json`),
               sitemapStepRetryPolicy(),
             );
-            if (list) return;
+            if (list) return { type: feed.type, etag: list.etag };
             segment += 1;
           }
         }),
       );
-      await runner.do(
-        'publish-index',
-        async () => {
-          const filesByFeed = new Map<string, Awaited<ReturnType<typeof readSitemapFeedFiles>>>();
-          for (const feed of feeds) filesByFeed.set(feed.type, await readSitemapFeedFiles(store, runId, feed.type));
-          await publishSitemapExport({
-            runId,
-            origin: this.env.PUBLIC_ORIGIN,
-            store,
-            indexSnapshot,
-            filesByFeed,
-            now: event.timestamp,
-            log,
-          });
-          return true;
-        },
-        sitemapStepRetryPolicy(),
-      );
+      await publishSitemapExport({
+        runId,
+        origin: this.env.PUBLIC_ORIGIN,
+        store,
+        runner,
+        indexSnapshot,
+        manifests,
+        now: event.timestamp,
+        log,
+      });
       await runner.do(
         'start-cleanup',
         () => startSitemapWorkflow(this.env.SITEMAP_EXPORT, `${runId}-cleanup`, { runId, cleanupSegment: 0 }),

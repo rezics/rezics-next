@@ -16,8 +16,10 @@ export type SitemapFamily = { paths: PagePaths; lastmod?: string };
 export type SitemapShard = { digest: string; families: number; urls: number; bytes: number; gzip: Uint8Array };
 
 const maxFamilies = 3_000;
-const maxBytes = 40_000_000;
+export const maxBytes = 40_000_000;
 export const maxIndexEntries = 50_000;
+export const indexHeader = `${xmlDeclaration}<sitemapindex xmlns="${sitemapNamespace}">`;
+export const indexFooter = '</sitemapindex>';
 const header = `${xmlDeclaration}<urlset xmlns="${sitemapNamespace}" xmlns:xhtml="http://www.w3.org/1999/xhtml">`;
 const footer = '</urlset>';
 const encoder = new TextEncoder();
@@ -108,7 +110,8 @@ export function sitemapIndexXml(origin: string, entries: readonly { path: string
       `A sitemap index holds at most ${maxIndexEntries.toLocaleString('en-US')} entries, got ${entries.length}`,
     );
   }
-  let xml = `${xmlDeclaration}<sitemapindex xmlns="${sitemapNamespace}">`;
+  let xml = indexHeader;
+  const prefix = escapeXml(origin);
   for (const { path, lastmod } of entries) {
     if (!path.startsWith('/') || path.startsWith('//'))
       throw new Error(`Sitemap index path must be a root path: ${shown(path)}`);
@@ -116,9 +119,11 @@ export function sitemapIndexXml(origin: string, entries: readonly { path: string
     const time = utcLastmod(lastmod);
     if (time === undefined)
       throw new Error(`Sitemap index entry ${shown(path)} has an invalid lastmod: ${shown(lastmod)}`);
-    xml += `<sitemap><loc>${escapeXml(origin + path)}</loc><lastmod>${time}</lastmod></sitemap>`;
+    xml += `<sitemap><loc>${prefix}${escapeXml(path)}</loc><lastmod>${time}</lastmod></sitemap>`;
+    // UTF-8 never needs fewer bytes than the current number of UTF-16 code units.
+    if (xml.length > maxBytes) throw new Error(`A sitemap index holds at most ${maxBytes} bytes`);
   }
-  xml += '</sitemapindex>';
+  xml += indexFooter;
   if (encoder.encode(xml).length > maxBytes) throw new Error(`A sitemap index holds at most ${maxBytes} bytes`);
   return xml;
 }

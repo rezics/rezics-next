@@ -9,6 +9,7 @@ import {
   type SitemapExportFeed,
   type SitemapExportOptions,
   type SitemapObject,
+  type SitemapRead,
   type SitemapStore,
   type SitemapStepRunner,
   type SitemapWriteCondition,
@@ -36,10 +37,13 @@ class MemoryStore implements SitemapStore {
     return object ? { etag: object.etag, uploaded: object.uploaded } : null;
   }
 
-  async get(key: string): Promise<Uint8Array | null> {
+  async get(key: string, read?: SitemapRead): Promise<Uint8Array | null> {
     this.counts.get += 1;
     const object = this.objects.get(key);
-    return object ? new Uint8Array(object.body) : null;
+    if (!object || (read?.etag && read.etag !== object.etag)) return null;
+    if (read && object.body.length > read.maxBytes) throw new Error(`Oversized ${key}`);
+    const range = read?.range;
+    return range ? object.body.slice(range.offset, range.offset + range.length) : object.body.slice();
   }
 
   async put(key: string, value: string | Uint8Array, condition?: SitemapWriteCondition): Promise<SitemapObject | null> {
@@ -322,6 +326,17 @@ test('the R2 store replaces an index from its HTTP ETag and refuses a stale repl
     async head() {
       return { httpEtag: etag, uploaded };
     },
+    async get(_key: string, options: R2GetOptions) {
+      if (!(options.onlyIf instanceof Headers) || options.onlyIf.get('if-match') !== etag) return { httpEtag: etag };
+      expect(options.range).toEqual({ offset: 2, length: 5 });
+      return {
+        httpEtag: etag,
+        size: 5,
+        range: { offset: 2, length: 3 },
+        body: new ReadableStream(),
+        arrayBuffer: async () => encoder.encode('end').buffer,
+      };
+    },
     async put(_key: string, _value: unknown, options: R2PutOptions) {
       if (!(options.onlyIf instanceof Headers) || options.onlyIf.get('if-match') !== etag) return null;
       etag = '"second-index"';
@@ -332,10 +347,13 @@ test('the R2 store replaces an index from its HTTP ETag and refuses a stale repl
   const previous = await store.head('index.xml');
 
   expect(previous?.etag).toBe('"first-index"');
+  const read = { etag: previous!.etag, maxBytes: 5, range: { offset: 2, length: 5 } };
+  expect(await store.get('index.xml', read)).toEqual(encoder.encode('end'));
   expect(await store.put('index.xml', 'second', { ifMatch: previous!.etag })).toMatchObject({
     etag: '"second-index"',
   });
   expect(await store.put('index.xml', 'stale', { ifMatch: previous!.etag })).toBeNull();
+  expect(await store.get('index.xml', read)).toBeNull();
   expect((await store.head('index.xml'))?.etag).toBe('"second-index"');
 });
 
@@ -353,10 +371,15 @@ test('unchanged files keep their upload time, and changing one feed rewrites onl
 
   store.time += 24 * 60 * 60 * 1000;
   await exportSitemaps(
-    options(store, new MemorySteps(), [
-      pagesFeed('subjects', [{ items: ['subject-a'], next: null }]),
-      pagesFeed('agents', [{ items: ['agent-a'], next: null }]),
-    ]),
+    options(
+      store,
+      new MemorySteps(),
+      [
+        pagesFeed('subjects', [{ items: ['subject-a'], next: null }]),
+        pagesFeed('agents', [{ items: ['agent-a'], next: null }]),
+      ],
+      { runId: 'day-two' },
+    ),
   );
   expect(store.putKeys.filter((key) => key.startsWith('shards/')).length - shardPuts).toBe(0);
   for (const [key, uploaded] of before) expect(store.objects.get(key)?.uploaded).toBe(uploaded);
@@ -366,7 +389,9 @@ test('unchanged files keep their upload time, and changing one feed rewrites onl
   const changed = pagesFeed('agents', [{ items: ['agent-a'], next: null }]);
   changed.family = () => family('agent-a', '2026-10-22T00:00:00.000Z');
   await exportSitemaps(
-    options(store, new MemorySteps(), [pagesFeed('subjects', [{ items: ['subject-a'], next: null }]), changed]),
+    options(store, new MemorySteps(), [pagesFeed('subjects', [{ items: ['subject-a'], next: null }]), changed], {
+      runId: 'day-three',
+    }),
   );
   const changedShardPuts = store.putKeys.filter((key) => key.startsWith('shards/')).length - putsBeforeChange;
   expect(changedShardPuts).toBe(1);
@@ -481,7 +506,9 @@ test('daily starts use one UTC id, and an export with an older index ETag cannot
     await gate;
   };
   store.time += 60_000;
-  const stale = exportSitemaps(options(store, blocked, [pagesFeed('subjects', [{ items: ['stale'], next: null }])]));
+  const stale = exportSitemaps(
+    options(store, blocked, [pagesFeed('subjects', [{ items: ['stale'], next: null }])], { runId: 'stale-run' }),
+  );
   await isEntered;
   await exportSitemaps(
     options(store, new MemorySteps(), [pagesFeed('subjects', [{ items: ['newer'], next: null }])], {
@@ -586,30 +613,25 @@ test('cleanup streams bounded R2 listing pages and HEAD errors remain bodyless w
   const ancient = store.time - 10 * 24 * 60 * 60 * 1_000;
   store.time = ancient;
   for (const key of [old, recent, current]) await store.put(key, 'shard');
-  await store.put(
-    'runs/expired/subjects.json',
-    JSON.stringify([{ key: old, uploaded: new Date(ancient).toISOString() }]),
-  );
-  await store.put(
-    'runs/expired/published.json',
-    JSON.stringify({ publishedAt: new Date(ancient).toISOString(), types: ['subjects'] }),
-  );
+  const retain = async (runId: string, key: string, time: number) => {
+    const inventory = await store.put(
+      `runs/${runId}/index.xml`,
+      sitemapIndexXml(origin, [
+        { path: `/sitemap-${key.slice('shards/'.length)}`, lastmod: new Date(ancient).toISOString() },
+      ]),
+    );
+    await store.put(
+      `runs/${runId}/published.json`,
+      JSON.stringify({ publishedAt: new Date(time).toISOString(), indexEtag: inventory!.etag }),
+    );
+  };
+  await retain('expired', old, ancient);
   // These objects put retained markers beyond the first native history page, in an unfinished old run.
   for (let index = 0; index < 1_001; index += 1)
     await store.put(`runs/partial/parts/${String(index).padStart(4, '0')}`, 'part');
   store.time = startTime;
-  await store.put(
-    'runs/recent/subjects.json',
-    JSON.stringify([{ key: recent, uploaded: new Date(ancient).toISOString() }]),
-  );
-  await store.put(
-    'runs/recent/published.json',
-    JSON.stringify({ publishedAt: new Date(store.time - 1_000).toISOString(), types: ['subjects'] }),
-  );
-  await store.put(
-    'runs/current/subjects.json',
-    JSON.stringify([{ key: current, uploaded: new Date(ancient).toISOString() }]),
-  );
+  // Even a delayed run whose original event is old has just published this inventory.
+  await retain('recent', recent, ancient);
   await publishSitemapExport({
     runId: 'current',
     origin,
@@ -638,7 +660,7 @@ test('cleanup streams bounded R2 listing pages and HEAD errors remain bodyless w
   const native = sitemapR2Store(bucket);
   const paged: SitemapStore = {
     head: (key) => store.head(key),
-    get: (key) => store.get(key),
+    get: (key, read) => store.get(key, read),
     put: (key, value, condition) => store.put(key, value, condition),
     delete: (key) => store.delete(key),
     list: (prefix, cursor) => native.list(prefix, cursor),
@@ -754,24 +776,127 @@ test('publication recovers its staged run after an uncertain conditional index w
     if (key === 'index.xml' && result) throw new Error('response lost after publication');
     return result;
   };
-  await publishSitemapExport({
-    runId: 'recovered',
-    origin,
-    store,
-    indexSnapshot: null,
-    filesByFeed: new Map([['subjects', files]]),
-    now: new Date(store.time),
-  });
+  const replay = () =>
+    publishSitemapExport({
+      runId: 'recovered',
+      origin,
+      store,
+      indexSnapshot: null,
+      filesByFeed: new Map([['subjects', files]]),
+      now: new Date(store.time),
+    });
+  await replay();
   expect(store.objects.has('runs/recovered/published.json')).toBe(true);
   expect(listedPaths(store.text('index.xml'))).toEqual([`${origin}/sitemap-subjects-${'6'.repeat(24)}.xml.gz`]);
   // Replaying a successful publication with its original snapshot recovers by the stored index contents.
-  await publishSitemapExport({
-    runId: 'recovered',
-    origin,
-    store,
-    indexSnapshot: null,
-    filesByFeed: new Map([['subjects', files]]),
-    now: new Date(store.time),
-  });
+  await replay();
   expect(store.objects.has(key)).toBe(true);
+  const marker = store.text('runs/recovered/published.json');
+  await put('index.xml', 'newer index');
+  await expect(replay()).rejects.toThrow(/conditional/);
+  expect(store.text('index.xml')).toBe('newer index');
+  expect(store.text('runs/recovered/published.json')).toBe(marker);
+});
+
+test('publication resumes at the missing last shard, then retention seeks through both pinned inventories', async () => {
+  const store = new MemoryStore();
+  const files = Array.from({ length: 501 }, (_, index) => subjectShard(index));
+  store.time -= 10 * 86_400_000;
+  for (const file of files.slice(0, -1)) await store.put(file.key, 'old');
+  const obsolete = subjectShard(900).key;
+  await store.put(obsolete, 'obsolete');
+  store.time = startTime;
+  const manifest = await store.put('runs/window/subjects.json', JSON.stringify(files));
+  const completed = new Map<string, unknown>();
+  const runner: SitemapStepRunner = {
+    async do<T>(name: string, run: () => Promise<T>) {
+      if (completed.has(name)) return completed.get(name) as T;
+      const before = store.counts.head;
+      const value = await run();
+      expect(store.counts.head - before).toBeLessThanOrEqual(100);
+      expect(JSON.stringify(value).length).toBeLessThan(128);
+      completed.set(name, value);
+      return value;
+    },
+  };
+  const publish = () =>
+    publishSitemapExport({
+      runId: 'window',
+      origin,
+      store,
+      runner,
+      now: new Date(startTime),
+      indexSnapshot: null,
+      manifests: [{ type: 'subjects', etag: manifest!.etag }],
+    });
+  const last = files.at(-1)!.key;
+  await expect(publish()).rejects.toThrow(last);
+  expect(store.objects.has('index.xml')).toBe(false);
+  expect(store.objects.has('runs/window/published.json')).toBe(false);
+  expect(store.counts.head).toBe(files.length);
+  await store.put(last, 'restored');
+  await publish();
+  expect(store.counts.head - files.length).toBeLessThanOrEqual(100);
+  const index = store.text('index.xml');
+  expect(listedPaths(index)).toHaveLength(files.length);
+
+  const get = store.get.bind(store);
+  const bytes = new Map<string, number>();
+  store.get = async (key, read) => {
+    const body = await get(key, read);
+    if (key.endsWith('index.xml')) {
+      expect(read?.etag).toBe(store.objects.get(key)!.etag);
+      expect(read?.range?.length).toBeLessThanOrEqual(24_577);
+      bytes.set(key, (bytes.get(key) ?? 0) + body!.length);
+    }
+    return body;
+  };
+  const direct: SitemapStepRunner = { do: (_name, run) => run() };
+  let segment = 0;
+  while (!(await cleanupSitemapExportSegment(store, direct, 'window', new Date(startTime), segment, 3))) segment++;
+  for (const key of ['index.xml', 'runs/window/index.xml']) {
+    expect(bytes.get(key)).toBeGreaterThanOrEqual(index.length);
+    expect(bytes.get(key)).toBeLessThan(2 * index.length);
+  }
+  expect(store.objects.has(obsolete)).toBe(false);
+  for (const file of files) expect(store.objects.has(file.key)).toBe(true);
+});
+
+test('a malformed or replaced inventory after a valid prefix stops cleanup before deletion', async () => {
+  const entries = Array.from({ length: 120 }, (_, index) => ({
+    path: '/sitemap-' + subjectShard(index).key.slice('shards/'.length),
+    lastmod: new Date(startTime).toISOString(),
+  }));
+  // A long host splits an entry at the byte boundary before 100 marks.
+  const xml = sitemapIndexXml(`https://${'section.'.repeat(19)}example`, entries);
+  for (const change of ['replace', 'truncated', 'extra'] as const) {
+    const store = new MemoryStore();
+    store.time -= 10 * 86_400_000;
+    await store.put(subjectShard(119).key, 'old');
+    store.time = startTime;
+    await store.put('index.xml', sitemapIndexXml(origin, entries.slice(0, 1)));
+    const key = 'runs/recent/index.xml';
+    const saved = await store.put(
+      key,
+      change === 'truncated' ? xml.slice(0, -1) : change === 'extra' ? xml + 'x' : xml,
+    );
+    await store.put(
+      'runs/recent/published.json',
+      JSON.stringify({
+        publishedAt: new Date(startTime).toISOString(),
+        indexEtag: saved!.etag,
+      }),
+    );
+    const get = store.get.bind(store);
+    store.get = async (name, read) => {
+      const body = await get(name, read);
+      if (name === key && read?.range?.offset === 0 && change === 'replace')
+        await store.put(key, sitemapIndexXml(origin, entries.slice(0, -1)));
+      return body;
+    };
+    await expect(
+      cleanupSitemapExportSegment(store, { do: (_name, run) => run() }, 'cleanup', new Date(startTime), 0),
+    ).rejects.toThrow(/inventory/);
+    expect(store.counts.delete).toBe(0);
+  }
 });
