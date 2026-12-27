@@ -212,7 +212,7 @@ function discussionPage(params: URLSearchParams, signedIn = false) {
     return { status: 400, code: 'invalid_cursor' };
   for (const item of discussions()) {
     const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
-    const original = index < 0 ? [bugsSection] : (assigned[index] ?? []);
+    const original = index < 0 && !active?.retired ? [bugsSection] : (assigned[index] ?? []);
     const choices =
       active?.scenario === 'none'
         ? []

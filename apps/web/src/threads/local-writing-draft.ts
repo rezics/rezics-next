@@ -382,8 +382,8 @@ export class LocalWritingDraft {
     private readonly current: () => boolean,
     readonly signal: AbortSignal,
     private readonly clock: { set: typeof setTimeout; clear: typeof clearTimeout } = {
-      set: setTimeout,
-      clear: clearTimeout,
+      set: setTimeout.bind(globalThis),
+      clear: clearTimeout.bind(globalThis),
     },
   ) {
     signal.addEventListener('abort', this.retire, { once: true });
