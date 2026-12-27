@@ -503,6 +503,52 @@ export const RecoverOneList: StoryObj<typeof meta> = {
     await expect(link).toHaveAttribute('href', href);
   },
 };
+export const OneReadyTopic: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Read a topic while the remaining books prepare',
+  render: () => guestBooks('usable'),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const firstTopic = Promise.withResolvers<void>();
+    const otherTopics = Promise.withResolvers<void>();
+    try {
+      await mount(guestBooks('usable', { firstTopic: firstTopic.promise, otherTopics: otherTopics.promise }));
+      const page = within(canvasElement);
+      await page.findByText(m.feeds_topic_catalogue());
+      const shuffle = await page.findByRole('button', { name: m.books_discovery_shuffle() });
+      shuffle.focus();
+      await userEvent.keyboard('{Enter}');
+      await page.findByRole('button', { name: m.feeds_topic_catalogue() });
+      firstTopic.resolve();
+      const discovery = within(shuffle.closest<HTMLElement>('[data-slot="book-interests"]')!);
+      const shelf = await discovery.findByRole('region');
+      const titles = within(shelf).getAllByRole('heading', { level: 3 });
+      await expect(titles).toHaveLength(2);
+      const link = within(titles[0]!).getByRole('link');
+      const top = () => link.getBoundingClientRect().top + canvasElement.ownerDocument.defaultView!.scrollY;
+      await canvasElement.ownerDocument.fonts.ready;
+      const before = top();
+      await expect(shuffle).toHaveFocus();
+      await expect(link.getBoundingClientRect().bottom).toBeLessThan(shuffle.getBoundingClientRect().top);
+      otherTopics.resolve();
+      const retries = () => discovery.queryAllByRole('button', { name: m.search_facet_retry() });
+      await waitFor(() => expect(retries()).toHaveLength(2));
+      await expect(top()).toBeCloseTo(before, 0);
+      const retry = retries()[0]!;
+      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+      const recovered = within(discovery.getAllByRole('region')[1]!);
+      const heading = recovered.getByRole('heading', { level: 2 });
+      await waitFor(() => expect(within(heading).getByRole('link')).toHaveFocus());
+      await expect(link).toBeInTheDocument();
+      await expect(top()).toBeCloseTo(before, 0);
+    } finally {
+      firstTopic.resolve();
+      otherTopics.resolve();
+    }
+  },
+};
 export const PreparingShuffle: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   name: 'Try new topics while the sample is readable',

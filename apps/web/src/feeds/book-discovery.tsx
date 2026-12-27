@@ -53,13 +53,17 @@ const operations = ['follow.list'] as const;
 type View = {
   requested: string[];
   kept?: string[];
+  first?: string | undefined;
   active?: string | undefined;
   phrases?: TextPlan[];
   checkedTopics?: boolean;
   windows?: Record<string, PreviewPosition>;
 };
 const initial: View = { requested: [] };
-const returns = new WeakMap<AnyRouter, { owner: string; key: string; view: View; day: number; sampleFirst: boolean }>();
+const returns = new WeakMap<
+  AnyRouter,
+  { owner: string; key: string; view: View; day: number; opening: string | undefined }
+>();
 const queryOptions = { networkMode: 'always', retry: false, gcTime: 0, refetchOnWindowFocus: false } as const;
 
 function previewKey(plan: BookPlan, locale: string) {
@@ -252,7 +256,7 @@ function Discovery({
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
   const [view, setView] = useState<View>(resume?.view ?? initial);
-  const [sampleFirst, setSampleFirst] = useState(resume?.sampleFirst ?? false);
+  const [opening, setOpening] = useState(resume?.opening);
   const [day] = useState(() => resume?.day ?? Math.floor(Date.now() / 86_400_000));
   const [error, setError] = useState<{ key: string; message: string; pins: string; limit?: true }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
@@ -281,8 +285,8 @@ function Discovery({
   });
   // Start the guaranteed first window in parallel with metadata. Never speculate on an off-screen option.
   const pins = personal ? pinnedBookPlans(sidebar.settings, host) : [];
-  const keepSample =
-    sampleFirst && !pins.length && !view.phrases?.length && (!view.requested.length || view.requested.includes('all'));
+  const browse = !host && !pins.length && !interests.length && !view.phrases?.length;
+  const keepSample = browse && opening === 'all' && (!view.requested.length || view.requested.includes('all'));
   const { candidates, visible } = bookShelfWindow(
     choices,
     pins,
@@ -295,10 +299,10 @@ function Discovery({
     const kept = visible.map(({ key }) => key);
     if (view.kept?.length !== kept.length || kept.some((key, i) => view.kept?.[i] !== key)) setView({ ...view, kept });
   }, [facets.partial, view, visible]);
-  const lead = keepSample ? visible.find(({ kind }) => kind === 'all') : undefined;
+  const first = view.requested.length ? (view.first ?? (keepSample ? 'all' : undefined)) : opening;
   const movable = !waiting
     ? visible
-    : (resume && !lead) || pins.length || view.phrases?.length
+    : (resume && first !== 'all') || pins.length || view.phrases?.length
       ? []
       : visible.filter(
           (plan, index) =>
@@ -366,26 +370,27 @@ function Discovery({
     return { plan, page, query };
   });
   const busy = facets.busy || results.some((query) => query.isFetching);
-  // Once the catalogue is usable, a late topic must not absorb its covers or displace its reader.
-  // Only the unpersonalized opening can lead this way. Ties keep the planned topic order.
-  const waitingForTopics =
-    !!facets.failures.length || pages.some(({ plan, page }) => plan.kind === 'facet' && page && page.state !== 'ready');
-  const earlySample =
-    ((busy && !resume) || waitingForTopics) &&
-    !sampleFirst &&
-    !host &&
-    !pins.length &&
-    !view.requested.length &&
-    visible.every(({ kind }) => kind === 'all' || kind === 'facet') &&
-    pages.find(({ page }) => page?.state === 'ready' && page.books.length)?.plan.kind === 'all';
+  // Preserve the first readable public shelf within this selection. An unrelated
+  // late response must neither take its covers nor move the reader to another topic.
+  const usable = pages.filter(({ page }) => page?.state === 'ready' && page.books.length);
+  const returning = resume && returns.get(router) === resume && busy;
+  const partial = busy || facets.failures.length > 0 || pages.some(({ page }) => page && page.state !== 'ready');
+  // Even an empty final catalogue window can offer the way back to the first one.
+  const retained = pages.find(
+    ({ plan, page, more }) =>
+      plan.key === first && page?.state === 'ready' && (page.books.length || (plan.kind === 'all' && more)),
+  );
+  const front = browse ? (retained ?? (partial && !returning ? usable[0] : undefined)) : undefined;
+  const lead = front?.plan;
+  const leadKey = lead?.key;
   useLayoutEffect(() => {
-    if (earlySample) setSampleFirst(true);
-  }, [earlySample]);
-  // Shuffle can keep the same sample in a later slot. Group its covers first without
-  // changing which requests run or which slot the next deliberate switch replaces.
-  const sample = pages.find(({ plan }) => plan === lead);
+    if (!leadKey || first === leadKey) return;
+    if (view.requested.length) setView((value) => ({ ...value, first: leadKey }));
+    else setOpening(leadKey);
+  }, [first, leadKey, view.requested.length]);
+  // Keep the planner's chosen keys and replacement order independent of render order.
   const shelves = topicShelves(
-    sample && pages[0] !== sample ? [sample, ...pages.filter((page) => page !== sample)] : pages,
+    front && pages[0] !== front ? [front, ...pages.filter((page) => page !== front)] : pages,
     (plan) => !!plan.pin || plan === lead,
     (plan) => plan.kind === 'text',
   );
@@ -473,7 +478,7 @@ function Discovery({
             key: target.currentTarget.dataset.historyReturnKey ?? href,
           });
     if (recorded) {
-      returns.set(router, { key, owner, day, view, sampleFirst });
+      returns.set(router, { key, owner, day, view, opening });
       return href;
     }
   }
@@ -559,7 +564,7 @@ function Discovery({
   const temporary =
     !!Object.values(view.windows ?? {}).some((pos) => pos.offset > 0 || pos.cursor) ||
     view.requested.some((key) => !pins.some((pin) => pin.key === key)) ||
-    (!!view.active && !pins.some(({ key }) => key === view.active));
+    (!!view.active && shelves.some((group) => group.length > 1 && group.some(({ plan }) => plan.key === view.active)));
   const empty = pages.filter(
     ({ page, plan }) =>
       !plan.pin &&
@@ -642,8 +647,9 @@ function Discovery({
                 onClick={() => {
                   const requested = changePlans(candidates, visible);
                   // Leave room below the activated control for the two new choices or their retries.
-                  if (leading && requested.includes('all')) toolbar.current?.scrollIntoView({ block: 'nearest' });
-                  setView({ ...view, requested });
+                  if (lead?.kind === 'all' && requested.includes('all'))
+                    toolbar.current?.scrollIntoView({ block: 'nearest' });
+                  setView({ ...view, requested, first: undefined });
                 }}
               >
                 <Shuffle aria-hidden /> {m.books_discovery_shuffle()}
@@ -777,14 +783,13 @@ function Discovery({
             className={cn(
               '@container/shelf min-w-0 space-y-2.5',
               // Keep title links above the fixed phone navigation even on short screens.
-              plan.kind === 'all' &&
-                books.length > 1 && [
-                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]]:contents',
-                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]>h3]:order-first',
-                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card]]:gap-1.5',
-                  'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:line-clamp-3',
-                  'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:min-h-[3lh]',
-                ],
+              ((plan.kind === 'all' && books.length > 1) || (plan === lead && plan.kind === 'facet')) && [
+                'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]]:contents',
+                'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]>h3]:order-first',
+                'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card]]:gap-1.5',
+                'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:line-clamp-3',
+                'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:min-h-[3lh]',
+              ],
               // Reflow the same named row and links, keeping their focus and keyboard behavior.
               twoRows && [
                 'max-sm:[&_[data-slot=cover-row]]:grid max-sm:[&_[data-slot=cover-row]]:grid-cols-3',

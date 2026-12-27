@@ -13,7 +13,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../paraglide/messages.js';
 
-export type CopyDraftNavigationHandle = { requestClose: (onDiscard?: () => void, description?: string) => void };
+export type CopyDraftNavigationHandle = { requestClose: () => void };
 
 type Prompt = 'close' | 'navigation';
 type State = {
@@ -55,13 +55,12 @@ export const CopyDraftNavigation = forwardRef<
     dirty: boolean;
     locked: boolean;
     routeProtection: boolean;
+    discardDescription?: string | undefined;
     onDiscard: () => void;
   }
->(function CopyDraftNavigation({ authorized, dirty, locked, routeProtection, onDiscard }, ref) {
+>(function CopyDraftNavigation({ authorized, dirty, locked, routeProtection, discardDescription, onDiscard }, ref) {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const [discardDescription, setDiscardDescription] = useState<string | null>(null);
   const activePrompt = useRef<Prompt | null>(null);
-  const discardAction = useRef<(() => void) | null>(null);
   const resolveNavigation = useRef<((stay: boolean) => void) | null>(null);
   const latest = useRef({ authorized, dirty, locked, onDiscard });
   latest.current = { authorized, dirty, locked, onDiscard };
@@ -81,23 +80,20 @@ export const CopyDraftNavigation = forwardRef<
       setPrompt('navigation');
     });
   }, []);
-  const requestClose = useCallback((onDiscard?: () => void, description?: string) => {
+  const requestClose = useCallback(() => {
     const current = latest.current;
     if (!current.authorized) return;
     if (!current.dirty && !current.locked) {
-      (onDiscard ?? current.onDiscard)();
+      current.onDiscard();
       return;
     }
     if (activePrompt.current) return;
-    discardAction.current = onDiscard ?? null;
-    setDiscardDescription(description ?? null);
     activePrompt.current = 'close';
     setPrompt('close');
   }, []);
   useImperativeHandle(ref, () => ({ requestClose }), [requestClose]);
 
   const stay = () => {
-    discardAction.current = null;
     const wasNavigation = activePrompt.current === 'navigation';
     activePrompt.current = null;
     setPrompt(null);
@@ -116,11 +112,7 @@ export const CopyDraftNavigation = forwardRef<
     activePrompt.current = null;
     setPrompt(null);
     if (wasNavigation) settleNavigation(false);
-    else {
-      const action = discardAction.current ?? current.onDiscard;
-      discardAction.current = null;
-      action();
-    }
+    else current.onDiscard();
   };
 
   useEffect(() => {
@@ -157,9 +149,7 @@ export const CopyDraftNavigation = forwardRef<
             <AlertDialogDescription>
               {locked
                 ? m.library_copy_draft_navigation_pending()
-                : prompt === 'close' && discardDescription
-                  ? discardDescription
-                  : m.library_copy_draft_navigation_description()}
+                : (discardDescription ?? m.library_copy_draft_navigation_description())}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="min-w-0 flex-col-reverse sm:flex-row sm:flex-wrap">

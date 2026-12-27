@@ -13,6 +13,7 @@ export type ProgressInterfaceScenario =
   | 'failure'
   | 'conflict'
   | 'anotherDevice'
+  | 'discoveryInterrupted'
   | 'readInterrupted';
 export const progressInterfaceSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000001901';
 export const progressInterfaceSessionId = '0192f3a0-6c1e-7b2a-9d4e-000000001902';
@@ -180,6 +181,10 @@ export const routes: FakeRoute[] = [
     path: '/v1/progressSessionDiscovery',
     story: ({ request }) => {
       if (!state) return;
+      if (state.scenario === 'discoveryInterrupted') {
+        state.scenario = 'units';
+        return { status: 503, code: 'unavailable' };
+      }
       const query = new URL(request.url).searchParams;
       const sessions = [state.session, earlierSession(state.session)].filter(
         (session) =>
