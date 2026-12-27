@@ -46,6 +46,8 @@ export type Scenario =
   | 'restoreFields'
   | 'localProfile'
   | 'pausedProfile'
+  | 'missingPairing'
+  | 'offlineProfile'
   | 'loginLibrary'
   | 'loginDestinations'
   | 'damagedSites'
@@ -596,6 +598,12 @@ function initial(scenario: Scenario): State {
       current.heads = heads([...current.heads, ...rows, ...later]);
     }
     return state;
+  }
+  if (scenario === 'missingPairing') {
+    return { ...initial('pausedProfile'), pairedAccount: undefined };
+  }
+  if (scenario === 'offlineProfile') {
+    return { ...initial('pausedProfile'), status: 'offline' };
   }
   if (scenario === 'localProfile' || scenario === 'pausedProfile') {
     const paused = scenario === 'pausedProfile';

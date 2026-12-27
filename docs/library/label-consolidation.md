@@ -140,8 +140,10 @@ accepted changes. The recovery window does not guarantee access to the move rece
 
 Show destination prefix search before the selected titles on narrow screens. An existing target needs only
 source removal. Any blocked item prevents the whole confirmation. Keep the reviewed order and report each
-native outcome separately, including retained sources. A completed plan may contain partial moves. Pending
-items have not started, even when the plan is cancelled. Link both label names in the receipt to their
+native outcome separately. A completed plan may contain partial moves. Name both labels in each partial row.
+Explain that the destination accepted the work and this move did not remove it from the source. Distinguish
+new and pre-existing assignments only when the receipt does. Neither outcome proves current shelf membership.
+Pending items have not started, even when the plan is cancelled. Link both label names in the receipt to their
 exact shelves in separate tabs so checking membership preserves the visit and its recovery commands.
 
 The interaction comparison used `legacy-final:apps/web/features/library/library-list.tsx` for named row selection

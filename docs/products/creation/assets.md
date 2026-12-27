@@ -74,11 +74,28 @@ returns you to the item and releases both files.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
+For a sprite sheet, compare **Record** with **Local file** in A. Check the grid lines
+for gaps or margins, even if the dimensions agree. A 128 × 64 px file under a 192 × 96 px
+record gives 32 px cells on a tightly packed 4 × 2 grid. The record suggests 48 px.
+
+**Cells to loop** starts at all eight. With an evenly divided sheet that fits the reported
+size and grid, a six-frame record offers **Use first 6**. Play starts at the top left
+after you set the length and moves right across each row.
+You can enter any length from one to the number of cells. Changing the grid resets the
+loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
+
+From a model version, open your own GLB or glTF in A and scroll below the controls.
+When the version label and a single exact count are available, **Recorded triangles**
+shows both. **Local scene triangles** gives the count for the file you chose.
+Compare the local count with your room budget. The search limit stays in Search.
+Samples, pane B and the standalone tools show only their own measurements.
+
 When REZICS imports a glTF or GLB into a catalogue draft, it counts triangles once
 per mesh definition. The local viewer counts vertices and triangles for every placement
-in the default scene. For example, one 3,000-triangle life ring placed 20 times gives
-60,000 triangles in the viewer. A record using the import count of 3,000 matches the
-35,000 limit above. Neither count predicts rendering cost on your device.
+in the default scene. For example, a single 30,048-triangle mesh placed twice gives
+60,096 local scene triangles. The recorded figure can fit a 35,000 limit while that
+scene exceeds it. The record may use a different counting method. Neither figure
+predicts rendering cost on your device.
 
 The tools work in your browser without fetching publisher files or uploading yours.
 Measurements describe the open file or sample. Even identical counts cannot establish
