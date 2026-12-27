@@ -161,7 +161,7 @@ export const WeightScaleBounds: Story = {
 };
 export const SourceAttribution: Story = { args: { subject: work([statement(0)]) } };
 
-function exampleTransport(): ClassificationAssessmentTransport {
+function exampleTransport(pendingChange: boolean): ClassificationAssessmentTransport {
   const ballots = new Map<string, ClassificationOwnState>();
   const saved = statement(1).id;
   ballots.set(saved, {
@@ -170,7 +170,7 @@ function exampleTransport(): ClassificationAssessmentTransport {
     assessment: 'oppose',
     falsePositive: true,
     hasBallot: true,
-    pending: false,
+    pending: pendingChange,
   });
   let interrupted: string | undefined;
   return {
@@ -185,7 +185,7 @@ function exampleTransport(): ClassificationAssessmentTransport {
           associationId === statement(3).id
             ? { kind: 'denied' }
             : ballot?.hasBallot
-              ? { kind: 'acknowledged', value: ballot }
+              ? { kind: ballot.pending ? 'pending' : 'acknowledged', value: ballot }
               : {
                   kind: 'absent',
                   value: {
@@ -219,7 +219,7 @@ function exampleTransport(): ClassificationAssessmentTransport {
     },
     async write(command) {
       const { associationId } = command.identity;
-      if (associationId === statement(2).id) {
+      if (associationId === (pendingChange ? saved : statement(2).id)) {
         if (!interrupted) {
           interrupted = command.idempotencyKey;
           return { kind: 'uncertain', command };
@@ -285,8 +285,14 @@ const exampleMeaning: ConceptMeaningReader = async (request) => {
 };
 
 const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: { en: 'Time loop' } } } as Related;
-function AssessmentReading({ args }: { args: Parameters<typeof SubjectConceptTags>[0] }) {
-  const [transport] = useState(exampleTransport);
+function AssessmentReading({
+  args,
+  pendingChange = false,
+}: {
+  args: Parameters<typeof SubjectConceptTags>[0];
+  pendingChange?: boolean;
+}) {
+  const [transport] = useState(() => exampleTransport(pendingChange));
   return (
     <PatternStory visitor="Signed In">
       <main className="mx-auto max-w-3xl p-4">
@@ -372,6 +378,21 @@ export const InspectNamesake: Story = {
 
 export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
+};
+
+export const InterruptedPendingChange: Story = {
+  render: (args) => <AssessmentReading args={args} pendingChange />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getAllByRole('button', { name: /Time loop/ })[1]!);
+    await expect(await canvas.findByText(m.subject_classification_assessment_pending())).toBeVisible();
+    await userEvent.click(canvas.getByRole('radio', { name: m.subject_classification_assessment_support() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_uncertain())).toBeVisible();
+    await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
+    await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
+  },
 };
 
 export const ChangeFlaggedVote: Story = {
