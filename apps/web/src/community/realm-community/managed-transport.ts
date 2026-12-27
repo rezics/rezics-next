@@ -16,10 +16,8 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { discussionOpening, fields, id, revision, subjects, target } from './discussion-policy-schema';
 import { discussionStarters, type DiscussionStarters } from './discussion-starters';
-import { directoryPosition } from './linked-subject-address';
-import { validChoiceIds, validManagedQuery } from './managed-address';
+import { cursor, classificationSelection, fieldsAlone, singleClassificationRead } from './classification-request';
 
-const cursor = v.pipe(v.string(), v.regex(directoryPosition));
 const choices = v.pipe(
   v.array(id),
   v.maxLength(32),
@@ -29,20 +27,11 @@ const selection = v.strictObject({
   ...target.entries,
   locale: v.pipe(v.string(), v.minLength(2), v.maxLength(64)),
   threadId: v.exactOptional(id),
-  query: v.exactOptional(v.pipe(v.string(), v.check(validManagedQuery))),
-  filters: v.exactOptional(v.pipe(v.string(), v.maxLength(1183), v.check(validChoiceIds))),
-  emptyFieldId: v.exactOptional(id),
-  subjectId: v.exactOptional(id),
-  match: v.exactOptional(v.literal('any')),
-  descendants: v.exactOptional(v.literal('yes')),
-  sort: v.exactOptional(v.picklist(['newest', 'oldest'])),
-  questionsOnly: v.exactOptional(v.literal('yes')),
-  answerStatus: v.exactOptional(v.picklist(['accepted', 'no-accepted-answer'])),
-  cursor: v.exactOptional(cursor),
+  ...classificationSelection,
 });
 const requestSelection = v.pipe(
   selection,
-  v.check(({ threadId, query }) => !threadId || !query),
+  v.check((value) => singleClassificationRead(value)),
 );
 const entry = { id, boardId: id, title: v.nullable(v.pipe(v.string(), v.maxLength(1024))), choices };
 const response = v.strictObject({
@@ -84,6 +73,7 @@ type Read = (Ready & DiscussionStarters) | ReadFailure;
 
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
+  if (query.fieldsOnly && !fieldsAlone(page)) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
   if (query.answerStatus && !page.supportsAnswerStatus) return false;
   if (query.questionsOnly && page.discussions.some((row) => !row.question)) return false;

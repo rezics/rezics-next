@@ -202,7 +202,7 @@ async function readClassificationWindow(
   if ((fieldsOnly || query.threadId) && Object.values(query).filter((value) => value !== undefined).length > 1)
     invalid();
   if (form && !fieldsOnly) invalid();
-  if (directory && (fieldsOnly || !!query.threadId !== !!expectedOpeningRevisionId)) invalid();
+  if (directory && !!query.threadId !== !!expectedOpeningRevisionId) invalid();
   if (query.threadId && routeOf(query.threadId) === null) invalid();
   if (query.subjectId && routeOf(query.subjectId) === null) invalid();
   const term = openingTerm(query.query);

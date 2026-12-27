@@ -196,6 +196,8 @@ test('read-only decoders reject management evidence, broken paths, orphaned Subj
     supportsAnswerStatus: false,
   };
   expect(matchesPublicDirectory(page, realmId, { filters: option.id })).toBe(true);
+  expect(matchesPublicDirectory(page, realmId, { fieldsOnly: 'yes' })).toBe(false);
+  expect(matchesPublicDirectory({ ...page, discussions: [] }, realmId, { fieldsOnly: 'yes' })).toBe(true);
   expect(matchesPublicDirectory(page, realmId, { questionsOnly: 'yes' })).toBe(false);
   expect(matchesPublicDirectory(page, realmId, { answerStatus: 'accepted' })).toBe(false);
   expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(

@@ -13,8 +13,8 @@ import {
   policyName as shortName,
   subjects,
 } from './discussion-policy-schema';
-import { directoryPosition, isSubjectType, matchesSubjectSelection } from './linked-subject-address';
-import { validChoiceIds, validManagedQuery } from './managed-address';
+import { isSubjectType, matchesSubjectSelection } from './linked-subject-address';
+import { cursor, classificationSelection, fieldsAlone, singleClassificationRead } from './classification-request';
 
 const visit = {
   realmId: id,
@@ -22,9 +22,7 @@ const visit = {
   locale: v.pipe(v.string(), v.minLength(2), v.maxLength(64)),
 };
 const subjectType = v.pipe(v.string(), v.check(isSubjectType));
-const cursor = v.pipe(v.string(), v.regex(directoryPosition));
 const next = v.nullable(cursor);
-const yes = v.exactOptional(v.literal('yes'));
 const coverage = v.picklist(['current', 'incomplete']);
 const source = v.picklist(['assignment', 'approval']);
 const name = v.pipe(
@@ -34,19 +32,10 @@ const name = v.pipe(
   v.check((value) => !!value.trim()),
 );
 
-export const directoryRequest = v.strictObject({
-  ...visit,
-  query: v.exactOptional(v.pipe(v.string(), v.check(validManagedQuery))),
-  filters: v.exactOptional(v.pipe(v.string(), v.maxLength(1183), v.check(validChoiceIds))),
-  descendants: yes,
-  match: v.exactOptional(v.literal('any')),
-  questionsOnly: yes,
-  answerStatus: v.exactOptional(v.picklist(['accepted', 'no-accepted-answer'])),
-  sort: v.exactOptional(v.picklist(['newest', 'oldest'])),
-  emptyFieldId: v.exactOptional(id),
-  subjectId: v.exactOptional(id),
-  cursor: v.exactOptional(cursor),
-});
+export const directoryRequest = v.pipe(
+  v.strictObject({ ...visit, ...classificationSelection }),
+  v.check((value) => singleClassificationRead(value)),
+);
 export const linkedRequest = v.pipe(
   v.strictObject({
     ...visit,
@@ -111,6 +100,7 @@ export function matchesPublicDirectory(
     !v.is(directory, value) ||
     value.realmId !== realmId ||
     value.nextCursor === query.cursor ||
+    (query.fieldsOnly && !fieldsAlone(value)) ||
     (query.answerStatus && !value.supportsAnswerStatus) ||
     (query.questionsOnly && value.discussions.some((row) => !row.question))
   )

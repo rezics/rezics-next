@@ -13,6 +13,7 @@ const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const yes = t.Optional(t.Literal('yes'));
 export const PublicDiscussionClassificationsQuery = t.Object(
   {
+    fieldsOnly: yes,
     filters: t.Optional(t.String({ minLength: 36, maxLength: 1183 })),
     query: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
     questionsOnly: yes,
@@ -27,7 +28,7 @@ export const PublicDiscussionClassificationsQuery = t.Object(
   closed,
 );
 export const DiscussionClassificationsQuery = t.Object(
-  { fieldsOnly: yes, threadId: t.Optional(id), ...PublicDiscussionClassificationsQuery.properties },
+  { threadId: t.Optional(id), ...PublicDiscussionClassificationsQuery.properties },
   closed,
 );
 const entry = {

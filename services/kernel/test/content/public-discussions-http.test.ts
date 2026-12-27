@@ -143,8 +143,8 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     expect(JSON.stringify(page)).not.toMatch(
       /managerOnly|restrictedWith|boardId|canManage|canClassify|approvable|policyRevision/,
     );
-    expect(page.fields[0].options[1].description).toBe('Compare the two printings.');
-    expect(page.fields[0].options[2].description).toBe('Name the translator.');
+    expect(page).toHaveProperty('fields.0.options.1.description', 'Compare the two printings.');
+    expect(page).toHaveProperty('fields.0.options.2.description', 'Name the translator.');
     const chips = await guest(labels);
     expect(chips).toEqual({
       realmId,
@@ -157,7 +157,14 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       ],
     });
     await guest(exact + thread.id, 404);
-    await guest(directory + '?fieldsOnly=yes', 400);
+    const index = await guest(directory + '?fieldsOnly=yes');
+    expect(index).toEqual({
+      ...page,
+      discussions: [],
+      nextCursor: null,
+      supportsAnswerStatus: false,
+    });
+    await guest(filtered + '&fieldsOnly=yes', 400);
     await guest(directory + '?threadId=' + thread.id, 400);
     await guest(labels + '&fieldsOnly=yes', 400);
     expect((await w.checked('GET', filtered, undefined, 200, viewer)).discussions).toEqual(page.discussions);
@@ -200,6 +207,10 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       },
     ]);
     expect(redacted.subjects).toEqual([]);
+    const visibleFields = await guest(directory + '?fieldsOnly=yes');
+    expect(visibleFields.fields).toEqual(redacted.fields);
+    expect(visibleFields.subjects).toEqual([]);
+    expect(visibleFields.discussions).toEqual([]);
     const writer = await w.checked('GET', realm + '/discussionForm', undefined, 200);
     expect(JSON.stringify(writer)).not.toMatch(/Compare the two printings|Name the translator/);
     const repair = await w.checked('GET', privateDirectory + '?fieldsOnly=yes', undefined, 200);
