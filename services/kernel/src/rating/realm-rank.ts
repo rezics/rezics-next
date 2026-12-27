@@ -27,6 +27,16 @@ import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
 import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
+import readPriorInput from './population-prior-input-read.sql';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import figureStatement from './realm-rank-figures.sql';
+import {
+  createFigureSource,
+  figureKeys,
+  proveFigureRows,
+  type FigureRow,
+  type RealmRankFigureSource,
+} from './realm-rank-figures.ts';
 import { createRankObservations } from './realm-rank-observation.ts';
 import type {
   RealmRankScoredOpening,
@@ -120,7 +130,7 @@ export type RealmRankFigureProof = Readonly<{
   figure: RealmRankFigureValue | null;
   updating: boolean;
 }>;
-export interface RealmRankOrderSource {
+export interface RealmRankOrderSource extends RealmRankFigureSource {
   observe(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -536,6 +546,7 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
 }
 
 type PriorObservation = {
+  epoch: number;
   home: Readonly<{ partition: number; epoch: number; position: string }>;
   generation: string;
   active: boolean;
@@ -553,13 +564,12 @@ async function readPriorObservation(
   return observe(pool, partitionOf(route), deadline, async (client, epoch, home) => {
     const freshness = await readFreshness.run(client, { route, population_id: realmId });
     if (!freshness) throw new Error('Rating prior freshness is unavailable');
-    const result = await client.query<{ generation: string; active: boolean; identity: string | null }>(
-      `SELECT generation::text,start_count IS NOT NULL AS active,question_identity AS identity
-       FROM rating.population_prior_epoch WHERE route=$1 AND question_id=$2 AND population_id=$3`,
-      [route, questionId, realmId],
-    );
+    const prior = await readPriorInput.run(client, { route, question_id: questionId, population_id: realmId });
     return {
-      ...(result.rows[0] ?? { generation: '0', active: false, identity: null }),
+      epoch: prior?.epoch ?? 0,
+      generation: prior?.generation ?? '0',
+      active: prior?.startCount != null,
+      identity: prior?.questionIdentity ?? null,
       updating: freshness.updating,
       home: { partition: partitionOf(route), epoch, position: home.position.toString() },
     };
@@ -578,6 +588,7 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
   const canonicalNames = createSubjectCanonicalNames(deps.pool);
   const {
     observe: capture,
+    selection,
     reobserve,
     readScoredCanonicalHeads,
     readScoredCanonicalPartition,
@@ -597,8 +608,15 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       // A pending population cannot prove eligibility, including for an empty scored set.
       if (prior.updating) throw new ProblemError('index_not_ready');
       const priorActive = prior.active && prior.identity === questionIdentity;
-      if (priorActive && (!Number.isSafeInteger(Number(prior.generation)) || Number(prior.generation) < 1))
-        throw new Error('Invalid prior generation');
+      // Deactivation advances generation without starting another active epoch.
+      if (
+        priorActive &&
+        (!Number.isSafeInteger(prior.epoch) ||
+          prior.epoch < 1 ||
+          !Number.isSafeInteger(Number(prior.generation)) ||
+          Number(prior.generation) < 1)
+      )
+        throw new ProblemError('index_not_ready');
       return {
         populationId: input.realmId,
         questionPublication: questionPublication(question),
@@ -608,7 +626,7 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
         questionIdentity,
         questionRevision: question.revision,
         priorGeneration: prior.generation,
-        priorEpoch: priorActive ? Number(prior.generation) : null,
+        priorEpoch: priorActive ? prior.epoch : null,
         priorIdentity: prior.identity,
         priorActive,
         priorUpdating: prior.updating,
@@ -700,7 +718,14 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     await reobserve(actor, input, expected, deadline);
     return result;
   };
+  const readFigures = async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
+    (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows;
   const source: RealmRankOrderSource = {
+    ...createFigureSource({
+      selection,
+      read: (keys, deadline) =>
+        withBoundedReadConnection(deps.pool, deadline, (client) => readFigures(client, keys), readOptions),
+    }),
     observe: capture,
     readScoredCanonicalHeads,
     readScoredCanonicalPartition,
@@ -867,121 +892,34 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     },
 
     async proveFigures(actor, input, observation, { deadline }) {
+      const { realmId, questionId, partition } = input;
       if (
-        routeOf(input.realmId) === null ||
-        input.realmId === GLOBAL_CONTEXT.id ||
-        input.questionId !== observation.question.id ||
-        !Number.isInteger(input.partition) ||
-        input.partition < 0 ||
-        input.partition > 4095 ||
-        !Array.isArray(input.subjectIds) ||
-        input.subjectIds.length > 256
+        realmId !== observation.populationId ||
+        questionId !== observation.question.id ||
+        !Number.isInteger(partition) ||
+        partition < 0 ||
+        partition > 4095
       )
         throw new ProblemError('invalid_request');
-      const pairs = input.subjectIds.map((subjectId) => ({ subjectId, route: routeOf(subjectId) }));
-      if (
-        pairs.some(({ route }) => route === null || partitionOf(route!) !== input.partition) ||
-        new Set(input.subjectIds).size !== input.subjectIds.length
-      )
-        throw new ProblemError('invalid_request');
-      return checked(actor, input, observation, deadline, input.partition, async (client, epoch, home) => {
-        if (observation.priorUpdating) throw new ProblemError('index_not_ready');
-        if (pairs.length === 0)
-          return { partition: input.partition, epoch, position: BigInt(home.position), figures: [] };
-        const result = await client.query<{
-          subjectId: string;
-          count: string | null;
-          mean: string | null;
-          score: string | null;
-          priorEpoch: number | null;
-          revision: string | null;
-          asOf: Date | null;
-          identity: string | null;
-          priorGeneration: string | null;
-          pending: boolean;
-          rankIdentity: string | null;
-          rankGeneration: string | null;
-          rankScore: string | null;
-        }>(
-          `WITH requested AS (
-             SELECT * FROM unnest($1::uuid[],$2::integer[]) AS input(subject_id,route)
-           )
-           SELECT requested.subject_id::text AS "subjectId",figure.count::text,figure.mean::text,figure.score::text,
-                  figure.prior_epoch AS "priorEpoch",figure.revision::text,figure.as_of AS "asOf",
-                  figure.question_identity AS identity,figure.published_prior_generation::text AS "priorGeneration",
-                  figure.pending_position IS NOT NULL AS pending,
-                  rank.question_identity AS "rankIdentity",rank.prior_generation::text AS "rankGeneration",
-                  rank.score::text AS "rankScore"
-           FROM requested
-           LEFT JOIN rating.public_figure AS figure
-             ON figure.route=requested.route AND figure.question_id=$3 AND figure.population_id=$4
-            AND figure.subject_id=requested.subject_id
-           LEFT JOIN rating.realm_rank AS rank
-             ON rank.partition_no=$5 AND rank.question_id=$3 AND rank.population_id=$4
-            AND rank.subject_id=requested.subject_id
-           ORDER BY requested.subject_id`,
-          [
-            pairs.map(({ subjectId }) => subjectId),
-            pairs.map(({ route }) => route),
-            input.questionId,
-            input.realmId,
-            input.partition,
-          ],
-        );
-        if (
-          result.rows.length !== pairs.length ||
-          new Set(result.rows.map(({ subjectId }) => subjectId)).size !== pairs.length
-        )
-          throw new Error('Figure eligibility observation is incomplete');
-        const figures = result.rows.map((row): RealmRankFigureProof => {
-          const count = row.count === null ? null : Number(row.count);
-          const figureIdentityMatches = row.identity === observation.questionIdentity;
-          const eligibleByPrior =
-            observation.priorActive &&
-            observation.priorIdentity === observation.questionIdentity &&
-            row.priorGeneration === observation.priorGeneration;
-          const currentRank =
-            eligibleByPrior &&
-            row.rankIdentity === observation.questionIdentity &&
-            row.rankGeneration === observation.priorGeneration &&
-            row.rankScore !== null;
-          const eligibleFigure =
-            eligibleByPrior && figureIdentityMatches && count !== null && count >= 5 && row.score !== null;
-          if (currentRank !== eligibleFigure) throw new Error('Figure and ordered-rank publication disagree');
-          const scored = currentRank && eligibleFigure;
-          if (count !== null && (!Number.isSafeInteger(count) || count < 0)) throw new Error('Invalid figure count');
-          if (row.mean !== null && !Number.isFinite(Number(row.mean))) throw new Error('Invalid figure mean');
-          if (row.score !== null && !Number.isFinite(Number(row.score))) throw new Error('Invalid figure score');
-          if (row.revision !== null && !/^[1-9][0-9]{0,18}$/.test(row.revision))
-            throw new Error('Invalid figure revision');
-          const figure =
-            count === null ||
-            count < 5 ||
-            !figureIdentityMatches ||
-            row.mean === null ||
-            row.revision === null ||
-            !row.asOf
-              ? null
-              : {
-                  subjectId: row.subjectId,
-                  count,
-                  mean: Number(row.mean) * (input.questionId === STANDARD_QUESTION_ID ? 1 : 2),
-                  score: scored ? Number(row.score) * (input.questionId === STANDARD_QUESTION_ID ? 1 : 2) : null,
-                  priorEpoch: scored ? (row.priorEpoch === null ? null : Number(row.priorEpoch)) : null,
-                  revision: row.revision,
-                  asOf: row.asOf.toISOString(),
-                };
-          if (row.pending || observation.priorUpdating || (scored && figure === null))
-            throw new Error('Selected figure publication is incomplete');
-          return {
-            subjectId: row.subjectId,
+      const keys = figureKeys(input, partition);
+      const expected = structuredClone(observation);
+      return checked(
+        structuredClone(actor),
+        { realmId, questionId },
+        expected,
+        deadline,
+        partition,
+        async (client, epoch, home) => {
+          const rows = keys.subject_ids.length ? await readFigures(client, keys) : [];
+          const figures = proveFigureRows(keys, rows, expected).map(({ subjectId, scored, figure, updating }) => ({
+            subjectId,
             scored,
             figure,
-            updating: false,
-          };
-        });
-        return { partition: input.partition, epoch, position: BigInt(home.position), figures };
-      });
+            updating,
+          }));
+          return { partition, epoch, position: home.position, figures };
+        },
+      );
     },
   };
   return source;

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
 import { sessionQueryKey, signedOutSession } from '../../../session/browser-state';
@@ -8,9 +9,12 @@ import { realmShelfReturn } from '../../../community/realm-reading-return';
 import { communityPublicationVisitHref } from '../../../features/pages/subject-visit-navigation';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import {
+  admitClubReader,
   clubBook,
   clubMember,
+  missingClubId,
   otherBook,
   east,
   west,
@@ -125,8 +129,10 @@ export const MemberBookmark: Story = {
 async function unresolvedBookmark(canvasElement: HTMLElement) {
   const main = within(await within(canvasElement).findByRole('main'));
   await expect(await main.findByText(m.realm_address_missing())).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1, name: m.not_found_heading() })).toBeVisible();
   await expect(main.queryByText(east.title)).toBeNull();
   await expect(main.queryByRole('button', { name: m.realm_joined() })).toBeNull();
+  await expect(main.queryByRole('button', { name: m.realm_join() })).toBeNull();
   const browse = main.getByRole('link', { name: m.realm_picker_browse() });
   await expect(browse).toHaveAttribute('href', `/${getLocale()}/realms/directory?view=all`);
   return browse;
@@ -159,7 +165,8 @@ function rememberBookmark(page: PageStoryContext) {
 export const ChooseAnotherGroup: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <PageStory {...bookmark} prepareFixture={missingBookmark} onReady={rememberBookmark} />,
-  play: async ({ canvasElement, canvas, userEvent }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     const browse = await unresolvedBookmark(canvasElement);
     if (!bookmarkPage) throw new Error('The bookmark did not mount.');
     const { router } = bookmarkPage;
@@ -185,6 +192,106 @@ export const ChooseAnotherGroup: Story = {
     router.history.back();
     await unresolvedBookmark(canvasElement);
     await expect(router.state.location.publicHref).toBe(saved);
+  },
+};
+
+const coordinates = '?view=home#main-content';
+const forwarded = `/realms/${east.id}${coordinates}`;
+
+function privateVisit() {
+  const release = missingBookmark();
+  const releaseSettings = prepareRoutedReadingFixture(clubMember);
+  return () => {
+    releaseSettings();
+    release();
+  };
+}
+
+async function unreadableId(canvasElement: HTMLElement) {
+  await unresolvedBookmark(canvasElement);
+  const main = within(canvasElement).getByRole('main');
+  await expect(main).not.toHaveTextContent(east.address);
+  await expect(main).not.toHaveTextContent(west.address);
+  await expect(main).not.toHaveTextContent(clubMember);
+  await expect(main).not.toHaveTextContent(shortenIdentifier(clubMember));
+  const settings = within(main).getByRole('link', { name: m.realm_link_settings() });
+  await expect(settings).toHaveAttribute('href', `/${getLocale()}/settings#account`);
+  return settings;
+}
+
+export const ForwardedLink: Story = {
+  name: 'Check your account for a forwarded Realm link',
+  render: () => <PageStory {...bookmark} path={forwarded} prepareFixture={privateVisit} />,
+  play: async ({ canvasElement }) => {
+    await unreadableId(canvasElement);
+  },
+};
+
+export const UnknownId: Story = {
+  ...ForwardedLink,
+  name: 'An unknown Realm ID offers the same help',
+  render: () => (
+    <PageStory {...bookmark} path={`/realms/${missingClubId}${coordinates}`} prepareFixture={privateVisit} />
+  ),
+};
+
+export const SignInFromLink: Story = {
+  name: 'Sign in to check the account for a forwarded link',
+  render: () => <PageStory visitor="Signed Out" path={forwarded} prepareFixture={missingBookmark} />,
+  play: async ({ canvasElement }) => {
+    await unresolvedBookmark(canvasElement);
+    const main = within(within(canvasElement).getByRole('main'));
+    const entry = await main.findByRole('link', { name: m.account_sign_in() });
+    const target = `/${getLocale()}/realms/${east.id}?view=home`;
+    await expect(entry).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(target)}`);
+    await expect(main.queryByRole('link', { name: m.realm_link_settings() })).toBeNull();
+  },
+};
+
+export const ReopenForwardedLink: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory {...bookmark} path={forwarded} prepareFixture={privateVisit} onReady={rememberBookmark} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const settings = await unreadableId(canvasElement);
+    if (!bookmarkPage) throw new Error('The forwarded link did not mount.');
+    const { router } = bookmarkPage;
+    const saved = `/${getLocale()}${forwarded}`;
+    settings.focus();
+    await userEvent.keyboard('{Enter}');
+    const account = within(await canvas.findByRole('region', { name: m.settings_account_heading() }));
+    const reference = await account.findByRole('button', {
+      name: (name) => name.startsWith(m.resource_id_copy()) && name.endsWith(shortenIdentifier(clubMember)),
+    });
+    reference.focus();
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText(clubMember)).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/settings#account`);
+    router.history.back();
+    await unreadableId(canvasElement);
+    await expect(router.state.location.publicHref).toBe(saved);
+
+    const browse = canvas.getByRole('link', { name: m.realm_picker_browse() });
+    browse.focus();
+    await userEvent.keyboard('{Enter}');
+    const directory = within(await canvas.findByRole('region', { name: m.realm_directory_all() }));
+    await expect(await directory.findByRole('link', { name: `${west.title} r/${west.address}` })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${west.id}`,
+    );
+    await expect(directory.queryByText(`r/${east.address}`)).toBeNull();
+    router.history.back();
+    await unreadableId(canvasElement);
+    await expect(router.state.location.publicHref).toBe(saved);
+
+    admitClubReader();
+    const retry = canvas.getByRole('button', { name: m.status_retry() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    const group = within(await canvas.findByRole('region', { name: east.title }));
+    await expect(group.getByText(`r/${east.address}`)).toBeVisible();
+    await expect(await group.findByRole('button', { name: m.realm_joined() })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}${home(east.address)}${coordinates}`);
   },
 };
 

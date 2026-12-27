@@ -101,12 +101,17 @@ export const BrowseAfterMissingAddress: Story = {
   render: () => (
     <PageStory visitor="Signed Out" path={bookmark} prepareFixture={savedVisit} onReady={rememberGuestPage} />
   ),
-  play: async ({ canvasElement, canvas, userEvent }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     const browse = await missingAddress(canvasElement);
     if (!guestPage) throw new Error('The guest route did not mount.');
     const { router } = guestPage;
     const saved = `/${getLocale()}${bookmark}`;
     await expect(router.state.location.publicHref).toBe(saved);
+    await expect(within(canvas.getByRole('main')).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(saved)}`,
+    );
     browse.focus();
     await userEvent.keyboard('{Enter}');
     const directory = within(await canvas.findByRole('region', { name: m.realm_directory_all() }));
