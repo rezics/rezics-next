@@ -77,7 +77,10 @@ function setup(rows: VndbRow[], overrides: Partial<VndbPort> = {}) {
       apply: unavailable,
       source: unavailable,
       cancel: unavailable,
-      delete: unavailable,
+      delete: async (command) => {
+        calls.push(command);
+        return unavailable();
+      },
       ...overrides,
     },
   });
@@ -99,11 +102,11 @@ test('a bounded review address contains only the upload identity and page offset
     expect(() => vndbReviewSearch(input)).toThrow('Invalid VNDB review address');
 });
 
-test('reopening reads retained decisions without another upload or mutation and restores known state results', async () => {
-  const completed = authoredRow();
-  completed.decision = {
+function stateRow(status: 'reviewed' | 'applied'): VndbRow {
+  const source = authoredRow();
+  source.decision = {
     reviewId,
-    status: 'applied',
+    status,
     targetId,
     state: 'playing',
     baseline: null,
@@ -111,6 +114,11 @@ test('reopening reads retained decisions without another upload or mutation and 
     action: 'state',
     progress: null,
   };
+  return source;
+}
+
+test('reopening reads retained decisions without another upload or mutation and restores known state results', async () => {
+  const completed = stateRow('applied');
   const { journey, calls } = setup([completed, authoredRow(1)]);
   const snap = await journey.reopen(address);
   expect(calls).toEqual([{ kind: 'page', ...address }]);
@@ -142,7 +150,7 @@ test('a reopened in-flight decision reconciles the original review and freezes a
         ? { kind: 'unknown', command }
         : {
             kind: 'applied',
-            value: { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied' }], stopped: null },
+            value: { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied', progress: null }], stopped: null },
           };
     },
   });
@@ -156,7 +164,32 @@ test('a reopened in-flight decision reconciles the original review and freezes a
   expect(snap.applied).toBe(1);
 });
 
-test('current refusal and unavailable readback never restore private rows or create replacement uploads', async () => {
+test('a paused import waits for an unknown cancellation and resumes only on request after refusal', async () => {
+  let applies = 0;
+  let cancellations = 0;
+  const { journey } = setup([stateRow('reviewed')], {
+    apply: async () => ({
+      kind: 'applied',
+      value:
+        ++applies === 1
+          ? { uploadId, outcomes: [], stopped: 'deadline' }
+          : { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied', progress: null }], stopped: null },
+    }),
+    cancel: async (command) =>
+      ++cancellations === 1 ? { kind: 'unknown', command } : { kind: 'conflict', status: 409 },
+  });
+  await journey.reopen(address);
+  journey.openConfirm();
+  expect((await journey.confirm()).stopped).toBe('deadline');
+  expect((await journey.cancelAdmission()).retryCommand).toBe('cancel');
+  expect((await journey.resume()).stopped).toBe('deadline');
+  expect((await journey.retryUnknown()).notice?.kind).toBe('conflict');
+  expect(applies).toBe(1);
+  expect((await journey.resume()).applied).toBe(1);
+  expect(applies).toBe(2);
+});
+
+test('a refused read hides private rows and a missing address allows a fresh preview without first deleting it', async () => {
   for (const failure of [
     { kind: 'not-found', status: 404 },
     { kind: 'denied', status: 403 },
@@ -169,6 +202,11 @@ test('current refusal and unavailable readback never restore private rows or cre
     expect(snap.rows).toEqual([]);
     expect(snap.reviewCurrent).toBe(false);
     expect(calls).toEqual([]);
+    if (failure.kind === 'not-found') {
+      expect(snap.uploadId).toBeNull();
+      await journey.preview('<vndb/>');
+      expect(calls.map((command) => command.kind)).toEqual(['preview']);
+    }
   }
 });
 

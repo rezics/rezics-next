@@ -33,13 +33,13 @@ const recipient = t.Union([
   ),
 ]);
 export const ManuscriptTitleSchema = t.Object({ title }, closed);
-export const ManuscriptTitleEditorSchema = t.Object({ recipient }, closed);
+export const ManuscriptEditorSchema = t.Object({ recipient }, closed);
 export const ManuscriptTitleViewSchema = t.Object({ catalogueId: HostedIdSchema, title }, closed);
 export const ManuscriptTitleEditorViewSchema = t.Object(
   { catalogueId: HostedIdSchema, title: privateTitle, recipient },
   closed,
 );
-export const ManuscriptTitleReceiptSchema = t.Object(
+export const ManuscriptEditReceiptSchema = t.Object(
   { catalogueId: HostedIdSchema, revisionId: HostedIdSchema },
   closed,
 );
@@ -77,6 +77,34 @@ export const ManuscriptPageQuerySchema = t.Object(
   },
   closed,
 );
+export const ManuscriptOrderQuerySchema = t.Object(
+  { cursor: ManuscriptPageQuerySchema.properties.cursor, focus: t.Optional(HostedIdSchema) },
+  closed,
+);
+export const ManuscriptOrderSchema = t.Object(
+  { firstOccurrenceId: HostedIdSchema, secondOccurrenceId: HostedIdSchema },
+  closed,
+);
+export const ManuscriptOrderViewSchema = t.Object(
+  {
+    ...ManuscriptEditReceiptSchema.properties,
+    items: t.Array(
+      t.Object(
+        {
+          occurrenceId: HostedIdSchema,
+          ordinal: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+          title,
+          canSwapNext: t.Boolean(),
+        },
+        closed,
+      ),
+      { maxItems: HOSTED_PAGE_LIMIT },
+    ),
+    nextCursor: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+  },
+  closed,
+);
+export const ManuscriptOrderEditorViewSchema = t.Object({ ...ManuscriptOrderViewSchema.properties, recipient }, closed);
 export const ManuscriptPageSchema = t.Object(
   {
     items: t.Array(

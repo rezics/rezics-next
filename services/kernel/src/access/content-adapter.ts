@@ -110,6 +110,7 @@ export type {
   isManuscriptEditorOwner,
   ManuscriptEditor,
   ManuscriptEditorRecipient,
+  ManuscriptEditorScope,
   purgeManuscriptEditor,
   readManuscriptEditor,
   replaceManuscriptEditor,

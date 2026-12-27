@@ -2,7 +2,7 @@
  * Native function signatures are imported only as types, preserving their generic and opaque evidence contracts.
  * No Access implementation is loaded when Content imports these forwarding functions. */
 import type * as NativeAccess from '../access/content-adapter.ts';
-export type { ManuscriptEditor, ManuscriptEditorRecipient } from '../access/content-adapter.ts';
+export type { ManuscriptEditor, ManuscriptEditorRecipient, ManuscriptEditorScope } from '../access/content-adapter.ts';
 
 export interface ContentAccessPort {
   readonly accessRoot: typeof NativeAccess.accessRoot;

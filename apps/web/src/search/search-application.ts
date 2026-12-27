@@ -226,8 +226,9 @@ async function readSearch(
       : undefined;
   // Preview uses the same producer and predicate, with no facet batch, continuation or recovery expansion.
   if (data.panel === 'preview') {
-    if (!hasSearch || queryState.cursor || (data.sort === 'rating' && data.ratingPopulation))
-      return searchUnavailablePage(queryState);
+    const recovery = realmOrderRecovery(queryState);
+    if (recovery) return { ...searchUnavailablePage(queryState), recovery };
+    if (!hasSearch || queryState.cursor) return searchUnavailablePage(queryState);
     const request =
       bookRequest ??
       (data.resourceScope?.kind === 'realm' || data.geo ? realmSearchRequest(queryState, languages) : body);
@@ -290,6 +291,14 @@ async function readSearch(
     return { ...first, ...(typeLabels ? { typeLabels } : {}), bookPresentation };
   }
   return assemblePage(assembly, await definitions, earlyOutcome);
+}
+
+/** Web cannot combine Collection membership with Realm order. No result read or access decision was made. */
+function realmOrderRecovery(state: SearchLoaderDeps): SearchRecoveryState | undefined {
+  if (state.sort !== 'rating' || !state.ratingPopulation) return;
+  return state.resourceScope?.kind === 'collection'
+    ? { status: 'collection-order-unsupported', collectionId: state.resourceScope.id }
+    : { status: 'unavailable' };
 }
 
 async function assemblePage(
@@ -364,12 +373,11 @@ async function assemblePage(
   const facetPreview = facetQuery
     ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
     : undefined;
-  const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
+  const orderRecovery = realmOrderRecovery(queryState);
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
     ? (async () => {
-        // No installed Content complete-order adapter exists yet. Never ask Global Search and relabel it.
-        if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
+        if (orderRecovery) return { recovery: orderRecovery };
         if (earlyOutcome) {
           signal.throwIfAborted();
           return earlyOutcome;
@@ -524,7 +532,7 @@ async function assemblePage(
     staleCursorRestarted: false,
     sort: data.sort ?? 'relevance',
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
-    ...(realmRatingUnavailable ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
+    ...(orderRecovery?.status === 'unavailable' ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
   };
   return searchPageForRecovery(
     applySearchFacetState(data.panel === 'editor' ? panelPage(page, 0) : page, facetResult, data.locale),

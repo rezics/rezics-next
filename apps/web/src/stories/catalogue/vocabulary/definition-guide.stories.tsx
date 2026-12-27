@@ -55,6 +55,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function expectEditorLinks(canvasElement: HTMLElement, href: string) {
+  const links = within(canvasElement).getAllByRole('link', { name: m.rwguilder_editor() });
+  await expect(links).toHaveLength(2);
+  for (const link of links) {
+    await expect(link).toHaveAttribute('href', href);
+    await expect(link).toHaveAccessibleDescription(m.rwguilder_draft());
+  }
+}
+
 export const ActiveType: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -76,7 +85,7 @@ export const ActiveType: Story = {
     await userEvent.type(filter, 'schema:cookTime');
     await userEvent.tab();
     await expect(field).toHaveFocus();
-    expect(canvas.getByRole('link', { name: m.guide_back() })).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);
+    await expectEditorLinks(canvasElement, `/${getLocale()}/catalogue/new`);
   },
 };
 export const PinnedField: Story = {
@@ -98,7 +107,7 @@ export const PinnedField: Story = {
       'href',
       definitionGuideHref(getLocale(), { ...address, compare: 'current', returnTo }),
     );
-    await expect(canvas.getByRole('link', { name: m.rwguilder_editor() })).toHaveAttribute('href', returnTo);
+    await expectEditorLinks(canvasElement, returnTo);
   },
 };
 export const MissingMeaning: Story = { args: { scenario: 'missing-meaning' } };
@@ -112,7 +121,7 @@ export const UnavailableRetry: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: actual read-only guide recovery and navigation at 390px measure Back, Retry, the exact Type lookup, release disclosure and field links, including rendered label and page containment. Existing recovery behavior is retained. Browser, native and visual verification are deferred.',
+          'UNRUN: actual read-only guide recovery and navigation at 390px measure the editor link, Retry, the exact Type lookup, release disclosure and field links, including rendered label and page containment. Existing recovery behavior is retained. Browser, native and visual verification are deferred.',
       },
     },
   },
@@ -175,10 +184,7 @@ export const UnavailableRetry: Story = {
       'href',
       `/${getLocale()}/catalogue/definitions?type=schema%3ARecipe&property=schema%3AcookTime&returnTo=${encodeURIComponent(`/${getLocale()}/catalogue/new`)}`,
     );
-    await expect(canvas.getByRole('link', { name: m.guide_back() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/catalogue/new`,
-    );
+    await expectEditorLinks(canvasElement, `/${getLocale()}/catalogue/new`);
     await phoneGeometry();
   },
 };
@@ -433,9 +439,6 @@ export const PinnedComparison: Story = {
       await userEvent.keyboard('{Enter}');
       await expect(canvas.getByRole('heading', { name: m.guide_current_definition() })).toHaveFocus();
     }
-    await expect(canvas.getByRole('link', { name: m.rwguilder_editor() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/catalogue/new`,
-    );
+    await expectEditorLinks(canvasElement, `/${getLocale()}/catalogue/new`);
   },
 };

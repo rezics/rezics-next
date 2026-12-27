@@ -16,6 +16,7 @@ import {
 creationFixture();
 const { OperatorSessionOpeningPage } = await import('../src/routes/automated.open');
 const opening = await import('../src/operator-session-opening');
+const { m } = await import('../src/paraglide/messages.js');
 const human = '11111111-1111-4111-8111-111111111111';
 const operator = '22222222-2222-4222-8222-222222222222';
 const subject = '33333333-3333-4333-8333-333333333333';
@@ -171,7 +172,7 @@ test('cached return keeps generic unknown history, ignores a late read and separ
   expect(summary?.textContent).not.toContain(subject);
   expect(page.host.querySelector('#opening-confirm')).toBeNull();
 
-  const current = proof(subject);
+  const current = { ...proof(subject), scope: [] };
   const replacement = proof(operator);
   const late = Promise.withResolvers<Response>();
   const baseFetch = globalThis.fetch;
@@ -206,7 +207,10 @@ test('cached return keeps generic unknown history, ignores a late read and separ
   expect(readbacks).toBe(3);
   expect(document.activeElement?.id).toBe('opening-current-state-heading');
   expect(readSignals[2]!.aborted).toBe(false);
-  expect(page.host.querySelector('#opening-current-state-heading')?.textContent).toContain('Current operated session');
+  expect(page.host.querySelector('#opening-current-state-heading')?.textContent).toBe(m.auth_opening_current());
+  expect(page.host.textContent).toContain(m.auth_opening_no_scopes());
+  expect(page.host.textContent).not.toContain('account:manage');
+  expect(page.host.textContent).not.toContain(m.auth_opening_manage_request());
   expect(page.host.textContent).toContain('does not prove that the earlier request created it');
   const currentHistory = page.host.querySelector('#opening-return-history')?.textContent;
   expect(currentHistory).toContain(unknownHistory);

@@ -123,29 +123,37 @@ test('the initial browse has three reads at most, with no invented scheme or lab
   expect(selectPlans(choices)).toEqual(first);
 });
 
-test('samples seek a different window and literal searches consume the ranked window before advancing', () => {
+test('All books rotates across a page while literal searches use every result in rank order', () => {
   const books = Array.from({ length: 20 }, (_, index) => ({
     id: String(index).padStart(2, '0'),
     title: index < 12 ? 'A shared title' : 'Other ' + index,
     summary: null,
   }));
+  const distinct = books.map((book) => ({ ...book, title: book.id }));
+  const visits = [18, 19, 20, 21].map((day) =>
+    bookPreview(distinct, 'next', undefined, day).books.map(({ id }) => id),
+  );
+  expect(new Set(visits.slice(0, 3).flat()).size).toBe(18);
+  expect(new Set(visits.flat()).size).toBe(20);
+
   const sample = bookPreview(books, 'next', undefined, 0);
   expect(new Set(sample.books.map(({ title }) => title)).size).toBe(6);
   expect(sample.books[0]?.id).toBe('00');
   expect(bookPreview(books, 'next', undefined, 1).books[0]?.id).toBe('01');
   expect(sample.more).toEqual({ cursor: 'next', offset: 0 });
-  expect(bookPreview(books, null, undefined, 0).more).toEqual({ offset: 6 });
-  const seen = new Set<string>();
+  const last = books.slice(-11);
+  const first = bookPreview(last, null, undefined, 0);
+  expect(first.more).toEqual({ offset: 6 });
+  const rest = bookPreview(last, null, first.more, 0);
+  expect([...first.books, ...rest.books].map(({ id }) => id).sort()).toEqual(last.map(({ id }) => id));
+
+  const seen: string[] = [];
   let position: PreviewPosition | undefined;
   for (let i = 0; i < 4; i++) {
     const preview = bookPreview(books, 'next', position);
-    for (const { id } of preview.books) {
-      expect(seen.has(id)).toBe(false);
-      seen.add(id);
-    }
+    seen.push(...preview.books.map(({ id }) => id));
     position = preview.more;
   }
-  expect(seen.size).toBe(20);
+  expect(seen).toEqual(books.map(({ id }) => id));
   expect(position).toEqual({ cursor: 'next', offset: 0 });
-  expect(bookPreview(books, 'next', undefined).books).toEqual(books.slice(0, 6));
 });

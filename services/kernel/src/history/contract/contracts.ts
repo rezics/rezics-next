@@ -303,6 +303,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.knowledge.publication.changed.v1': personal('owner'),
   'com.rezics.content.manuscript.title-editor.changed.v1': personal('author'),
   'com.rezics.content.manuscript.title-edited.v1': personal('author'),
+  'com.rezics.content.manuscript.order-editor.changed.v1': personal('author'),
+  'com.rezics.content.manuscript.chapters-reordered.v1': personal('author'),
   'com.rezics.content.manuscript.changed.v1': personal('author'),
   'com.rezics.content.manuscript.visibility.v1': personal('author'),
   'com.rezics.content.manuscript.erased.v1': personal('author', 'operator', 'subject'),
