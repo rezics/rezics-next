@@ -398,8 +398,7 @@ export async function readFacetDiscovery(
   // Fresh statement siblings can reserve their individual descriptors before
   // any one value generation consumes the request. Cursors keep their original
   // stop-on-mismatch order. Never delay a scoped or text/PIT operation.
-  const groupStatements =
-    input.facets.length > 1 &&
+  const freshStatements =
     !input.scope &&
     input.text === undefined &&
     input.textField === undefined &&
@@ -427,13 +426,14 @@ export async function readFacetDiscovery(
       {
         plan,
         ...(previous && { facetObservation: previous.observation }),
-        ...(groupStatements && { groupStatements: true as const }),
+        ...(freshStatements && input.facets.length > 1 && { groupStatements: true as const }),
+        ...(freshStatements && !input.kinds && { allowAssetHandoff: true as const }),
       },
       context,
     );
     charge(captured.cost, captured.preparation);
     if (captured.status === 'reserved' || captured.status === 'started') {
-      if (!groupStatements) throw ready();
+      if (!freshStatements || input.facets.length < 2) throw ready();
       pending.push({ index, plan, phase: captured, steps: captured.preparation.length });
     } else accept(index, plan, captured);
   }

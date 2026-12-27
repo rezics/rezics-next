@@ -488,12 +488,16 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               await continueBookPublication(record, record.locator, record.locator.bookView, context.deadline);
             } else {
               const mixed = record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}discovery-g`);
+              const valueFacet = record.locator.assetFacet ?? record.locator.bookFacet;
+              const repairDeadline = context.deadline - preparationHandoffMs;
               const outcome = await options.runtime.repair(
                 record.locator.job,
-                mixed || continuingLease || record.locator.bookFacet
-                  ? { deadline: context.deadline - preparationHandoffMs }
-                  : context,
-                record.locator.bookFacet,
+                record.locator.assetFacet
+                  ? { deadline: Math.min(Number(record.expires_at), repairDeadline) }
+                  : mixed || continuingLease || valueFacet
+                    ? { deadline: repairDeadline }
+                    : context,
+                valueFacet,
               );
               if (outcome.status === 'replaced') {
                 // Retain the new locator before releasing the old delivery. A
@@ -507,7 +511,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                   options.pool,
                   record.locator.job,
                   context.deadline,
-                  record.locator.bookFacet,
+                  valueFacet,
                 );
                 if (expired) {
                   for (const queried of expired) await options.runtime.closeRetainedObservation(queried, context);
@@ -516,8 +520,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 }
               }
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
-              const bookFacet =
-                outcome.status === 'settled' && !record.locator.bookFacet ? outcome.bookFacet : undefined;
+              const bookFacet = outcome.status === 'settled' && !valueFacet ? outcome.bookFacet : undefined;
               const preparedProgress =
                 outcome.status === 'progress' &&
                 (outcome.preparedAdvanced === true || outcome.typeFacetPage === true) &&
@@ -528,7 +531,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               // One revision hands enrollment to the original value builder.
               // A value batch already spends the full finite step allowance.
               const inline =
-                !record.locator.bookFacet &&
+                !valueFacet &&
                 (outcome.status === 'progress' || bookView !== undefined || bookFacet !== undefined) &&
                 mayContinue(mixed, extended);
               // Native progress is durable under this fixed job. A crash leaves the

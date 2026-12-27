@@ -1,3 +1,4 @@
+import { assetFacetPlan, type AssetFacetProperty } from './asset-facet.ts';
 import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
@@ -135,13 +136,22 @@ export function createFacetNativeOperations(
       facetObservation?: FacetObservation,
     ) => Promise<PublicFilterConsumerCapture>;
     prepare?: (job: PublicFilterConsumerJob) => Promise<void>;
+    assetValues?: {
+      generation: number;
+      reserve(
+        job: PublicFilterConsumerJob,
+        property: AssetFacetProperty,
+        queried: PublicFilterQueriedObservation,
+        context: PublicFilterConsumerContext,
+      ): Promise<void>;
+    };
     retireFacet?: (queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext) => Promise<void>;
     repair: (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) => Promise<PublicFilterConsumerRepair>;
   }>,
 ): FacetNativeOperations & {
-  prepareBookFacet(
+  prepareFacetValues(
     job: PublicFilterConsumerJob,
-    property: BookFacetProperty,
+    property: BookFacetProperty | AssetFacetProperty,
     recovery: Extract<PublicSourceBootstrapRecovery, { status: 'adopted' }>,
     generation: number,
     meaning: PublicFilterProjectionMeaning,
@@ -268,13 +278,19 @@ export function createFacetNativeOperations(
   }
 
   return {
-    async prepareBookFacet(job, property, { queried, bootstrap, cost: recovery }, generation, meaning, context) {
+    async prepareFacetValues(job, property, { queried, bootstrap, cost: recovery }, generation, meaning, context) {
       // A delivery may reopen only its own adopted descriptor. In particular a
       // stale delivery cannot enroll the current catalogue under its old key.
-      const plan = bookFacetPlan(property, meaning);
+      const book = bookFacetProperty(property);
+      const capture = bootstrap.definition.capture;
+      const plan = book
+        ? bookFacetPlan(book, meaning)
+        : 'facetPopulation' in capture
+          ? assetFacetPlan(property, capture.filterDocument, meaning)
+          : undefined;
+      if (!plan) return { status: 'retired' };
       const expected = { ...captureInput(plan), facetPopulation: property, generation };
       if (
-        !bookFacetProperty(property) ||
         job.job !== `0:bootstrap:${encodeURIComponent(bootstrap.id)}` ||
         bootstrap.coveragePublication !== undefined ||
         bootstrap.snapshot !== 'prepared' ||
@@ -294,7 +310,7 @@ export function createFacetNativeOperations(
           !boundedFacetPreparation(step) ||
           (Object.keys(cost) as (keyof PublicFilterCost)[]).some((k) => !Number.isSafeInteger(step[k]) || step[k] < 0)
         )
-          throw new Error('Book facet preparation exceeded its native step budget');
+          throw new Error('Facet preparation exceeded its native step budget');
         add(cost, step);
       };
       const pending = () => ({ status: 'unready' as const, reason: 'source_pending' as const, cost });
@@ -307,6 +323,7 @@ export function createFacetNativeOperations(
         !query.start?.observation ||
         !query.preparedDefinition ||
         !isDeepStrictEqual(queried, query.queried) ||
+        (!book && !isDeepStrictEqual(query.preparedDefinition, bootstrap.definition)) ||
         !isDeepStrictEqual(query.preparedDefinition.capture, expected)
       )
         return pending();
@@ -343,7 +360,7 @@ export function createFacetNativeOperations(
       }
       return { status: 'progress', job, cost };
     },
-    async captureFacet({ plan, facetObservation, groupStatements }, context) {
+    async captureFacet({ plan, facetObservation, groupStatements, allowAssetHandoff }, context) {
       const input = captureInput(plan);
       // A statement facet derives membership from every current Semantic
       // selection, including unindexed relations. A text probe still requires
@@ -457,9 +474,37 @@ export function createFacetNativeOperations(
           executions.delete(observation);
           return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
         }
-        // Fixed Book value work only checks readiness or hands the original
-        // job to its owner. Complete that handoff before foreground builds too.
-        const handoff = config.prepare && preparedBookFacet(plan) ? () => config.prepare!(prepared.repair) : undefined;
+        // Only the original request knows whether the prepared capture left
+        // out selected kinds or credited text. Never infer demand in a worker.
+        const values = config.assetValues;
+        const asset =
+          values && allowAssetHandoff && !facetObservation && property
+            ? assetFacetPlan(property, plan.filterDocument, plan.meaning)
+            : undefined;
+        let handoff = config.prepare && preparedBookFacet(plan) ? () => config.prepare!(prepared.repair) : undefined;
+        if (values && asset && isDeepStrictEqual(plan, asset)) {
+          const snapshot = prepared.queried.snapshot;
+          if (
+            snapshot.kind !== 'prepared' ||
+            prepared.repair.job !== `0:bootstrap:${encodeURIComponent(snapshot.build)}` ||
+            !isDeepStrictEqual(prepared.repair.consumer, prepared.queried.consumer) ||
+            prepared.repair.consumer.meaningDigest !== plan.meaning.digest ||
+            !preparedDefinition ||
+            preparedDefinition.readDefinition !== prepared.repair.consumer.readDefinition ||
+            preparedDefinition.meaning.digest !== plan.meaning.digest ||
+            !isDeepStrictEqual(preparedDefinition.capture, { ...input, ...purpose, generation: values.generation })
+          ) {
+            executions.delete(observation);
+            return { status: 'unready', reason: 'observation_lost', ...breakdown, cost: meter };
+          }
+          handoff = async () => {
+            if (Date.now() >= context.deadline) return;
+            // Reserve all nine inputs, the observation, registration, unique
+            // locator and attempted insert even on conflict or a lost reply.
+            record({ ...empty(), inputKeys: 9, dependencyPoints: 3, resultWrites: 1 });
+            await values.reserve(prepared.repair, asset.property, prepared.queried, context).catch(() => {});
+          };
+        }
         const build = async (): Promise<FacetNativeCapture> => {
           try {
             for (let step = 0; step < FACET_PREPARATION_STEPS && Date.now() < context.deadline; step++) {
