@@ -30,7 +30,9 @@ import {
   type Source,
   type VersionCheck,
 } from './evidence';
-import { CitationList, reviewedCitations } from './citation-list';
+import { CitationList } from './citation-list';
+import { reviewedCitations } from './citations';
+import { EvidenceReport } from './report';
 import { researchDraft, researchTextLimits } from './draft';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
@@ -104,7 +106,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
   const [claim, setClaim] = useState('');
   const [conclusion, setConclusion] = useState('');
-  const [review, setReview] = useState<VersionCheck[] | null>(null);
+  const [review, setReview] = useState<{ versions: VersionCheck[]; checkedAt: string } | null>(null);
 
   const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
@@ -144,7 +146,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const canContinue =
     checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
   const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
-  for (const version of review ?? [])
+  for (const version of review?.versions ?? [])
     if (version.state === 'different') revisionPeers.push(version.request.revisionId!);
 
   useLayoutEffect(() => {
@@ -237,7 +239,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     if (reviewing && changed === -1 && next.some((row) => row.document)) {
       // A refusal never silently converts a requested set into a smaller public one.
       if (failed !== -1) setSelection([]);
-      setReview(versions);
+      setReview({ versions: versions!, checkedAt: new Date().toISOString() });
       if (failed === -1) setRemoved(null);
       target.current = '[data-review]';
     } else {
@@ -449,7 +451,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 revisionPeers={revisionPeers}
                 sources={sources}
                 onJump={(number) => focus('[data-source="' + number + '"]')}
-                version={review?.[i]}
+                version={review?.versions[i]}
                 writable={writable}
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
@@ -470,6 +472,25 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           selected={selected}
           onSelect={setSelection}
           onCopied={selected.length === sources.length ? keepSources : undefined}
+        />
+      )}
+      {review && selected.length > 0 && (
+        <EvidenceReport
+          key={JSON.stringify(selected.map((row) => row.path))}
+          checkedAt={review.checkedAt}
+          rows={selected.map((row) => {
+            const source = sources[row.number - 1]!;
+            return {
+              ...row,
+              version: review.versions[row.number - 1]!.state,
+              observation: writable
+                ? [source.finding && findingLabels()[source.finding], source.comment.trim()].filter(Boolean).join(' · ')
+                : '',
+            };
+          })}
+          excluded={sources.flatMap((row, i) => (row.failure ? [{ number: i + 1, failure: row.failure }] : []))}
+          claim={writable ? claim.trim() : ''}
+          conclusion={writable && selected.length === sources.length ? conclusion.trim() : ''}
         />
       )}
       {writable && !!sources.length && (
