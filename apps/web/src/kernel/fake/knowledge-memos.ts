@@ -5,7 +5,7 @@ import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-crea
 import { isRecord } from './languages';
 
 const path = new RegExp(
-  '^/v1/accounts/' + knowledgeCreateAccount + '/knowledge/memos(?:/([0-9a-f-]+)(/history|:trash|:restore)?)?$',
+  '^/v1/accounts/' + knowledgeCreateAccount + '/knowledge/memos(?::search|/([0-9a-f-]+)(/history|:trash|:restore)?)?$',
 );
 const headers = { 'cache-control': 'private, no-store' };
 const unavailable = { status: 503, code: 'service_unavailable', headers };
@@ -35,12 +35,22 @@ const examples = [
   'Return the borrowed copy to the library.',
 ];
 type Revision = { revisionId: string; savedAt: string; body: DocumentSnapshot; subjectIds: (string | null)[] };
-type Entry = { memoId: string; versionId: string; createdAt: string; deletedAt: string | null; revisions: Revision[] };
+type Entry = {
+  pinned: boolean;
+  tags: string[];
+  memoId: string;
+  versionId: string;
+  createdAt: string;
+  deletedAt: string | null;
+  revisions: Revision[];
+};
 function version(body: DocumentSnapshot, subjectIds: (string | null)[], savedAt = new Date().toISOString()): Revision {
   return { body, subjectIds, savedAt, revisionId: crypto.randomUUID() };
 }
 function entry(first: Revision): Entry {
   return {
+    pinned: false,
+    tags: [],
     memoId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
     createdAt: first.savedAt,
@@ -51,10 +61,21 @@ function entry(first: Revision): Entry {
 function summary({ revisionId, savedAt, body }: Revision) {
   return { revisionId, savedAt, excerpt: Array.from(documentText(body)).slice(0, 160).join('') };
 }
+function row(memo: Entry) {
+  return {
+    ...receipt(memo),
+    ...summary(memo.revisions[0]!),
+    pinned: memo.pinned,
+    tags: memo.tags,
+    createdAt: memo.createdAt,
+    deletedAt: memo.deletedAt,
+    restoreUntil: memo.deletedAt ? new Date(Date.parse(memo.deletedAt) + 30 * 86400000).toISOString() : null,
+  };
+}
 function receipt(item: Entry) {
   return { memoId: item.memoId, revisionId: item.revisions[0]!.revisionId, versionId: item.versionId };
 }
-type Scenario = 'recent' | 'lost' | 'conflict' | 'list-failed';
+type Scenario = 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'lost'
@@ -68,11 +89,40 @@ function setup(mode: Scenario) {
             ),
           ),
         );
+  items.forEach((memo, index) => {
+    memo.pinned = index === 0 || index === 3 || index === 20;
+    memo.tags =
+      index === 0
+        ? ['Illustrations', 'Seminar']
+        : index === 1
+          ? ['Research']
+          : index === 2
+            ? ['Characters', 'Garden']
+            : index === 3
+              ? ['Seminar']
+              : index === 20
+                ? ['Library']
+                : [];
+  });
+  if (mode === 'archive') {
+    for (let i = 21; i < 137; i++) {
+      const thought =
+        i === 136
+          ? 'In my first notebook I copied the drawing of the volcano. I thought it looked just like a little table. The next time I opened the book I noticed something new. The handwritten postscript explains the scale.'
+          : 'Reading journal · ' + (137 - i) + ' — ' + examples[i % examples.length];
+      const memo = entry(
+        version(fromPlainText(thought), [], new Date(Date.UTC(2026, 11, 26, 17, 25) - i * 86_400_000).toISOString()),
+      );
+      memo.tags = i === 136 ? ['Sketches'] : ['Journal'];
+      items.push(memo);
+    }
+  }
   return {
     items,
     lost: mode === 'lost',
     failedRead: mode === 'lost',
     conflict: mode === 'conflict',
+    removed: mode === 'removed',
     failedPage: mode === 'list-failed',
     commands: new Map<string, { content: string; value: ReturnType<typeof receipt> }>(),
   };
@@ -116,18 +166,9 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
         return unavailable;
       }
       const trash = query.get('state') === 'trashed';
-      return page(
-        visit.items
-          .filter((memo) => Boolean(memo.deletedAt) === trash)
-          .map((memo) => ({
-            ...receipt(memo),
-            ...summary(memo.revisions[0]!),
-            createdAt: memo.createdAt,
-            deletedAt: memo.deletedAt,
-            restoreUntil: memo.deletedAt ? new Date(Date.parse(memo.deletedAt) + 30 * 86400000).toISOString() : null,
-          })),
-        query,
-      );
+      const rows = visit.items.filter((memo) => Boolean(memo.deletedAt) === trash);
+      if (trash) rows.sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!));
+      return page(rows.map(row), query);
     }
     if (!item || item.deletedAt) return missing;
     if (visit.failedRead) {
@@ -141,11 +182,44 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const bytes = new TextEncoder().encode(serializeDocument(revision.body));
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    return { status: 200, ...receipt(item), ...revision, createdAt: item.createdAt, sha256, headers };
+    return {
+      status: 200,
+      ...receipt(item),
+      ...revision,
+      pinned: item.pinned,
+      tags: item.tags,
+      createdAt: item.createdAt,
+      sha256,
+      headers,
+    };
   }
   const key = request.headers.get('idempotency-key');
   const input: unknown = await request.json();
-  if (!key || !isRecord(input) || active !== visit) return invalid;
+  if (!isRecord(input) || active !== visit) return invalid;
+  if (request.url.endsWith(':search')) {
+    const offset = Number(input.cursor ?? 0);
+    if (input.limit !== 20 || !Number.isSafeInteger(offset) || offset < 0) return invalid;
+    const fold = (value: string) => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
+    const tag = typeof input.tag === 'string' ? fold(input.tag) : '';
+    const q = typeof input.q === 'string' ? fold(input.q) : '';
+    const candidates = visit.items.filter(
+      (entry) =>
+        !entry.deletedAt &&
+        (input.pinned === undefined || entry.pinned === input.pinned) &&
+        (typeof input.from !== 'string' || entry.createdAt >= input.from) &&
+        (typeof input.until !== 'string' || entry.createdAt < input.until) &&
+        (!tag || entry.tags.some((label) => fold(label) === tag)),
+    );
+    if (input.order === 'oldest') candidates.reverse();
+    let at = offset;
+    const items: ReturnType<typeof row>[] = [];
+    while (at < candidates.length && at - offset < 128 && items.length < 20) {
+      const candidate = candidates[at++]!;
+      if (!q || fold(documentText(candidate.revisions[0]!.body)).includes(q)) items.push(row(candidate));
+    }
+    return { status: 200, items, examined: at - offset, next: at < candidates.length ? String(at) : null, headers };
+  }
+  if (!key) return invalid;
   const content = JSON.stringify([request.url, request.method, input]);
   const prior = visit.commands.get(key);
   if (prior)
@@ -159,6 +233,12 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   } else {
     if (!item) return missing;
     const last = item.revisions[0]!;
+    if (visit.removed && request.method === 'PUT') {
+      visit.removed = false;
+      item.deletedAt = new Date().toISOString();
+      item.versionId = crypto.randomUUID();
+      return missing;
+    }
     if (visit.conflict && request.method === 'PUT') {
       visit.conflict = false;
       item.revisions.unshift(version(fromPlainText('A new reading from the other device.'), last.subjectIds));
@@ -174,11 +254,14 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
         else if (typeof input.link.remove === 'number') links.splice(input.link.remove, 1);
         else return invalid;
       }
-      item.revisions.unshift(version(input.body ? parseDocument(input.body) : last.body, links));
+      if (input.body || input.link)
+        item.revisions.unshift(version(input.body ? parseDocument(input.body) : last.body, links));
     }
     item.versionId = crypto.randomUUID();
     next = item;
   }
+  if (typeof input.pinned === 'boolean') next.pinned = input.pinned;
+  if (Array.isArray(input.tags)) next.tags = [...input.tags];
   const value = receipt(next);
   visit.commands.set(key, { content, value });
   if (visit.lost) {

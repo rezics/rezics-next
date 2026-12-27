@@ -16,6 +16,7 @@ import { usePrivateNoteEntry } from './note-entry';
 import { isKnowledgeId } from './private-knowledge';
 import { prepareKnowledgeOrganizationVisit, readKnowledgeMemoVisit, writeKnowledgeMemoVisit } from './private-server';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { memoReturn } from './memo-return';
 import { MemoWorkspace, type MemoOperations } from './memo-workspace';
 
 const operations = [
@@ -26,6 +27,7 @@ const operations = [
   'knowledge_memo.history',
   'knowledge_memo.trash',
   'knowledge_memo.restore',
+  'knowledge_memo.search',
 ] as const;
 
 /** No memo content, IDs or cursors in route state. Only the browser's admitted owner mounts a workspace. */
@@ -48,7 +50,9 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     if (!isKnowledgeId(viewer) || !csrfToken || value.subject !== viewer || !value.observation) return null;
     const expected = { viewer, csrfToken };
     const headers = { 'X-CSRF-Token': csrfToken };
+    let active = true;
     const current = () =>
+      active &&
       source.snapshot() === revision &&
       getLocale() === locale &&
       store.read() === value &&
@@ -56,6 +60,7 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     function check<T extends { state: string }>(result: T) {
       if (!current()) return { state: 'retired' } as const;
       if (result.state === 'retired' || result.state === 'signed-out') {
+        active = false;
         setRetired(owner);
         return { state: 'retired' } as const;
       }
@@ -92,6 +97,10 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     };
   }, [viewer, csrfToken, value, store, source, revision, locale, owner]);
 
+  const returning = useMemo(
+    () => access && memoReturn(client, JSON.stringify([value.observation?.id, locale]), access.current),
+    [access, client, value.observation, locale],
+  );
   const retry = () => {
     void client.invalidateQueries({ queryKey: ['session'], exact: true });
     void exposure.refetch();
@@ -125,11 +134,13 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     exposure.isError ||
     exposure.data?.state === 'unavailable';
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5 pb-12 [overflow-wrap:anywhere]">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <PageHeading>{m.knowledge_navigation_heading()}</PageHeading>
-        {session.state === 'signed-in' && notebookAction}
-      </header>
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 pb-12 [overflow-wrap:anywhere]">
+      {(!access || failed || retired === owner || (!canCapture && !canList)) && (
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <PageHeading>{m.notes_workspace_title()}</PageHeading>
+          {session.state === 'signed-in' && notebookAction}
+        </header>
+      )}
       {session.state === 'signed-out' ? (
         <a
           href={websiteSignInHref(`/${locale}/knowledge${capture ? '/new' : ''}`)}
@@ -144,13 +155,20 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
             {m.knowledge_navigation_retry()}
           </Button>
         </div>
-      ) : !access || exposure.isPending ? (
+      ) : !access || !returning || exposure.isPending ? (
         <p role="status">{m.knowledge_private_preparing()}</p>
       ) : !canCapture && !canList ? (
         <p role="status">{m.knowledge_navigation_denied()}</p>
       ) : (
         <AuthoringDepartureBoundary key={owner} sessionBound>
-          <MemoWorkspace operations={access} locale={locale} />
+          <MemoWorkspace
+            operations={access}
+            locale={locale}
+            returning={returning}
+            capture={capture}
+            notebooks={notebookAction}
+            canDevelop={choose && !!canList && access.can('read')}
+          />
         </AuthoringDepartureBoundary>
       )}
     </div>

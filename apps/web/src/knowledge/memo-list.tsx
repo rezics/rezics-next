@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, ChevronRight, Pin, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
 import { DocumentBody } from '../document-body';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
+import { advanceTrail, type PageMove } from '../search/visited-pages';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { MemoFinder } from './memo-finder';
+import { firstMemos, type MemoPosition } from './memo-return';
 import type { MemoDetail, MemoList, MemoPage, MemoRevision, MemoSummary } from './memo';
 import type { MemoOperations } from './memo-workspace';
 
@@ -57,19 +59,42 @@ export function MemoLinks({
 
 type ListProps = {
   locale: string;
-  operations: MemoOperations;
-  list: MemoList;
+  operations: Pick<MemoOperations, 'current' | 'can' | 'read'>;
+  list: Exclude<MemoList, { kind: 'search' }>;
   select: (row: MemoSummary | MemoRevision) => void;
   toggle?: () => void;
   disabled?: boolean;
   revision?: number;
+  selected?: ReadonlySet<string>;
+  openId?: string | undefined;
+  initial?: MemoPosition;
+  remember?: (position: MemoPosition) => void;
 };
 
-export function MemoRows({ locale, operations, list, select, toggle, disabled, revision = 0 }: ListProps) {
-  const [address, setAddress] = useState<{ cursor: string | undefined; trail: ReturnType<typeof startTrail> }>({
-    cursor: undefined,
-    trail: startTrail(undefined),
-  });
+export function MemoRows({
+  locale,
+  operations,
+  list,
+  select,
+  toggle,
+  disabled,
+  revision = 0,
+  selected,
+  openId,
+  initial,
+  remember,
+}: ListProps) {
+  const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
+  const searchable = list.kind === 'active' && operations.can('search');
+  const filtering = searchable && Object.keys(address.filters).length > 0;
+  const canRead = operations.can('read');
+  const canRestore = list.kind === 'trashed' && operations.can('restore');
+  const change = (next: MemoPosition) => {
+    if (!operations.current()) return;
+    setAddress(next);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  };
   const [loaded, setLoaded] = useState<{
     address: typeof address;
     revision: number;
@@ -77,9 +102,11 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
   }>();
   const result = loaded?.address === address && loaded.revision === revision ? loaded.result : undefined;
   const page = typeof result === 'object' ? result : undefined;
+  useLayoutEffect(() => {
+    if (page && operations.current()) remember?.(address);
+  }, [address, page, operations, remember]);
   const failure = typeof result === 'string' ? result : undefined;
   const heading = useRef<HTMLHeadingElement>(null);
-  const focus = useRef(false);
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const title =
@@ -87,13 +114,17 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
       ? m.knowledge_history_heading()
       : kind === 'trashed'
         ? m.knowledge_memo_trash()
-        : m.knowledge_memo_recent();
+        : filtering
+          ? m.notes_workspace_results()
+          : m.knowledge_memo_recent();
 
   useEffect(() => {
     let active = true;
     const list: MemoList = historyId
       ? { kind: 'history', memoId: historyId }
-      : { kind: kind === 'trashed' ? 'trashed' : 'active' };
+      : filtering
+        ? { kind: 'search', filters: address.filters }
+        : { kind: kind === 'trashed' ? 'trashed' : 'active' };
     void operations.read({ ...list, ...(address.cursor ? { cursor: address.cursor } : {}) }).then((result) => {
       if (!active || !operations.current()) return;
       setLoaded({
@@ -106,19 +137,14 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
               ? 'stale'
               : 'retry',
       });
-      if (focus.current) {
-        focus.current = false;
-        heading.current?.focus();
-      }
     });
     return () => {
       active = false;
     };
-  }, [address, operations, historyId, kind, revision]);
+  }, [address, operations, historyId, kind, revision, filtering]);
 
   function move(cursor: string | undefined, direction: PageMove) {
-    focus.current = true;
-    setAddress({ cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+    change({ filters: address.filters, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
   }
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
   const formatted = (value: string) => dates.format(new Date(value));
@@ -129,7 +155,7 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
   );
   return (
     <section className="min-w-0" aria-label={title}>
-      <div className="flex flex-wrap items-center gap-x-1 border-b border-border pb-1">
+      <div className="flex flex-wrap items-center gap-x-1 pb-1">
         <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-24 text-base font-semibold">
           {title}
         </h2>
@@ -143,13 +169,22 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
           variant="ghost"
           size="icon"
           className="ui-touch-target"
-          aria-label={m.knowledge_memo_refresh()}
-          title={m.knowledge_memo_refresh()}
+          aria-label={m.notes_workspace_refresh()}
+          title={m.notes_workspace_refresh()}
           onClick={() => move(undefined, 'first')}
         >
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      {searchable && (
+        <MemoFinder
+          filters={address.filters}
+          embedded={!toggle}
+          current={operations.current}
+          apply={(filters) => change(firstMemos(filters))}
+        />
+      )}
+      {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
       {failure ? (
         <div className="flex flex-wrap items-center gap-2 py-3 text-sm">
           <p role="alert">
@@ -175,39 +210,68 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
         </p>
       ) : (
         <>
+          {page.examined !== undefined && (
+            <p role="status" className="py-2 text-sm text-muted-foreground">
+              <span className="block">{m.notes_workspace_examined({ count: page.examined })}</span>
+              {page.next ? page.items.length > 0 && m.notes_workspace_continue() : m.notes_workspace_end()}
+            </p>
+          )}
           {!page.items.length && (
             <p className="py-4 text-sm text-muted-foreground" role="status">
               {kind === 'history'
                 ? m.knowledge_history_empty()
                 : kind === 'trashed'
                   ? m.knowledge_memo_trash_empty()
-                  : address.cursor
-                    ? m.knowledge_memo_page_empty()
-                    : m.knowledge_memo_empty()}
+                  : filtering
+                    ? page.next
+                      ? m.notes_workspace_sparse()
+                      : m.notes_workspace_no_matches()
+                    : address.cursor
+                      ? m.knowledge_memo_page_empty()
+                      : m.knowledge_memo_empty()}
             </p>
           )}
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border/80 border-y border-border">
             {page.items.map((item) => {
               const saved = 'memoId' in item ? item : undefined;
               const key = saved?.memoId ?? item.revisionId;
               const date = saved?.createdAt ?? item.savedAt;
               const matches = peers.get(key);
               const content = (
-                <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="min-w-0">
-                    <bdi className="line-clamp-2 leading-snug">{item.excerpt}</bdi>
+                    <bdi className="line-clamp-2 leading-snug">
+                      {saved?.pinned && (
+                        <Pin
+                          className="me-1.5 inline size-3.5 fill-current align-baseline text-primary"
+                          aria-label={m.notes_workspace_pinned()}
+                        />
+                      )}
+                      {item.excerpt}
+                    </bdi>
                     {matches && (
                       <span className="font-mono text-xs text-muted-foreground">{shortenIdentifier(key, matches)}</span>
                     )}
                   </span>
-                  <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
                     {saved?.restoreUntil ? (
                       <>
                         {m.knowledge_lifecycle_window()}{' '}
                         <time dateTime={saved.restoreUntil}>{formatted(saved.restoreUntil)}</time>
                       </>
                     ) : (
-                      <time dateTime={date}>{formatted(date)}</time>
+                      <>
+                        <time dateTime={date}>{formatted(date)}</time>
+                        {saved?.tags.slice(0, 2).map((tag) => (
+                          <bdi
+                            key={tag}
+                            className="max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground"
+                          >
+                            {tag}
+                          </bdi>
+                        ))}
+                        {saved && saved.tags.length > 2 && <span>+{saved.tags.length - 2}</span>}
+                      </>
                     )}
                   </span>
                 </span>
@@ -217,7 +281,7 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
                   {kind === 'trashed' ? (
                     <div className="flex items-center gap-2 py-3">
                       {content}
-                      {operations.can('restore') && (
+                      {canRestore && (
                         <Button
                           className={knowledgeControl}
                           variant="outline"
@@ -228,18 +292,28 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
                         </Button>
                       )}
                     </div>
-                  ) : operations.can('read') ? (
+                  ) : canRead ? (
                     <button
                       type="button"
                       onClick={() => select(item)}
                       disabled={disabled}
-                      className="group flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-sm py-3 text-start hover:text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+                      aria-current={openId === key ? 'true' : undefined}
+                      aria-pressed={selected ? selected.has(key) : undefined}
+                      className="group flex min-h-12 w-full scroll-mt-24 cursor-pointer items-center gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default aria-current:bg-muted aria-pressed:bg-muted"
                     >
                       {content}
-                      <ChevronRight
-                        aria-hidden
-                        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-                      />
+                      {selected ? (
+                        selected.has(key) ? (
+                          <Check className="size-5 shrink-0" aria-hidden />
+                        ) : (
+                          <span className="size-4 shrink-0 rounded border border-muted-foreground" aria-hidden />
+                        )
+                      ) : (
+                        <ChevronRight
+                          aria-hidden
+                          className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                        />
+                      )}
                     </button>
                   ) : (
                     <div className="py-3">{content}</div>
@@ -263,16 +337,27 @@ export function MemoRows({ locale, operations, list, select, toggle, disabled, r
 
 export function MemoHistory({
   memoId,
+  currentRevisionId,
   operations,
   locale,
+  recover,
 }: {
+  recover?: ((detail: MemoDetail) => void) | undefined;
   memoId: string;
+  currentRevisionId: string;
   operations: MemoOperations;
   locale: string;
 }) {
   const [selection, setSelection] = useState<string>();
   const [result, setResult] = useState<MemoDetail | null>();
   const [retry, setRetry] = useState(0);
+  const back = useRef<HTMLButtonElement>(null);
+  const previousRow = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const target = selection ? back.current : previousRow.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [selection]);
   useEffect(() => {
     if (!selection) return;
     let active = true;
@@ -291,6 +376,7 @@ export function MemoHistory({
           operations={operations}
           locale={locale}
           select={(row) => {
+            previousRow.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
             setResult(undefined);
             setSelection(row.revisionId);
           }}
@@ -298,7 +384,12 @@ export function MemoHistory({
       </div>
       {selection && (
         <section className="space-y-3 border-t border-border py-3">
-          <Button variant="ghost" className={knowledgeControl} onClick={() => setSelection(undefined)}>
+          <Button
+            ref={back}
+            variant="ghost"
+            className={knowledgeControl + ' scroll-mt-24'}
+            onClick={() => setSelection(undefined)}
+          >
             <ArrowLeft aria-hidden />
             {m.knowledge_history_back()}
           </Button>
@@ -323,6 +414,14 @@ export function MemoHistory({
               <h3 className="font-semibold">{memoDate(result.savedAt, locale)}</h3>
               <DocumentBody document={result.body} locale={locale} />
               <MemoLinks detail={result} locale={locale} />
+              {recover && currentRevisionId !== result.revisionId && (
+                <div className="space-y-1">
+                  <Button type="button" variant="outline" className={knowledgeControl} onClick={() => recover(result)}>
+                    {m.notes_workspace_recover_text()}
+                  </Button>
+                  <p className="text-sm text-muted-foreground">{m.notes_workspace_revision_help()}</p>
+                </div>
+              )}
             </>
           )}
         </section>

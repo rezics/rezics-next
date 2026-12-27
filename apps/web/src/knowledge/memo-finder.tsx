@@ -1,0 +1,268 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Pin, Search, X } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { m } from '../paraglide/messages.js';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import { memoTag, validMemoTag, type MemoFilters } from './memo';
+import { knowledgeControl } from './workspace';
+
+function day(iso?: string, shift = 0) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  date.setDate(date.getDate() + shift);
+  return [
+    date.getFullYear().toString().padStart(4, '0'),
+    ('0' + (date.getMonth() + 1)).slice(-2),
+    ('0' + date.getDate()).slice(-2),
+  ].join('-');
+}
+
+// A calendar day can be shorter or longer than 24 hours.
+function midnight(value: string, next = false) {
+  const date = new Date(value + 'T00:00:00');
+  if (next) date.setDate(date.getDate() + 1);
+  return date.toISOString();
+}
+
+export function MemoFinder({
+  filters,
+  apply,
+  embedded,
+  current,
+}: {
+  filters: MemoFilters;
+  apply: (filters: MemoFilters) => void;
+  embedded: boolean;
+  current: () => boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [error, setError] = useState('');
+  const toggle = useRef<HTMLButtonElement>(null);
+  const latest = useRef({ current, apply });
+  useLayoutEffect(() => {
+    latest.current = { current, apply };
+  }, [current, apply]);
+  const visit = useId();
+  const label = m.notes_workspace_search();
+  const scopeLabel = m.notes_workspace_title();
+  const header = useRegisterHeaderSearchPreset(
+    useMemo(
+      () =>
+        embedded
+          ? null
+          : {
+              isCurrent: () => latest.current.current(),
+              list: {
+                label,
+                scopeLabel,
+                compactPlaceholder: label,
+                maxLength: 128,
+                spellCheck: false,
+                query: filters.q ?? '',
+                draftKey: visit,
+                onSubmit(text: string) {
+                  if (!latest.current.current()) return;
+                  const { q: _, ...rest } = filters;
+                  const q = text.trim();
+                  latest.current.apply(q ? { ...rest, q } : rest);
+                },
+              },
+            },
+      [embedded, filters, label, scopeLabel, visit],
+    ),
+  );
+  const oldest = filters.order === 'oldest';
+  const dates =
+    filters.from && filters.until
+      ? day(filters.from) + ' – ' + day(filters.until, -1)
+      : filters.from
+        ? m.notes_workspace_from() + ' ' + day(filters.from)
+        : filters.until
+          ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
+          : '';
+  const summary = [filters.q, filters.tag && '#' + filters.tag, dates].filter(Boolean);
+  const active = !!(summary.length || filters.pinned || oldest);
+  const close = () => {
+    setError('');
+    setExpanded(false);
+    toggle.current?.focus();
+  };
+  const root = useRef<HTMLDivElement>(null);
+  const submit = () => {
+    if (!current()) return;
+    const field = (name: string) =>
+      root.current?.querySelector<HTMLInputElement>(`input[data-criteria=${name}]`)?.value;
+    const q = String(field('q') ?? filters.q ?? '').trim();
+    const tag = memoTag(String(field('tag') ?? filters.tag ?? ''));
+    const from = String(field('from') ?? day(filters.from));
+    const to = String(field('to') ?? day(filters.until, -1));
+    if (tag && !validMemoTag(tag)) return setError(m.notes_workspace_tag_error());
+    if ((from && to && from > to) || root.current?.querySelector('input[type=date]:invalid'))
+      return setError(m.notes_workspace_date_error());
+    close();
+    apply({
+      ...(q ? { q } : {}),
+      ...(tag ? { tag } : {}),
+      ...(from ? { from: midnight(from) } : {}),
+      ...(to ? { until: midnight(to, true) } : {}),
+      ...(filters.pinned ? { pinned: true } : {}),
+      ...(oldest ? { order: 'oldest' } : {}),
+    });
+  };
+  return (
+    <div
+      className="min-w-0 space-y-1"
+      ref={root}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+          event.stopPropagation();
+          submit();
+        }
+      }}
+    >
+      {!header && (
+        <div className="flex items-center gap-1">
+          <Input
+            key={filters.q ?? ''}
+            data-criteria="q"
+            type="search"
+            maxLength={128}
+            aria-label={label}
+            placeholder={label}
+            autoComplete="off"
+            spellCheck={false}
+            defaultValue={filters.q}
+          />
+          <Button
+            type="button"
+            onClick={submit}
+            size="icon"
+            variant="ghost"
+            className="ui-touch-target"
+            aria-label={m.search_submit()}
+          >
+            <Search aria-hidden />
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-1">
+        <Button
+          type="button"
+          variant={filters.pinned ? 'secondary' : 'ghost'}
+          aria-pressed={!!filters.pinned}
+          className={knowledgeControl}
+          onClick={() => {
+            const { pinned, ...rest } = filters;
+            apply(pinned ? rest : { ...rest, pinned: true });
+          }}
+        >
+          <Pin aria-hidden className={filters.pinned ? 'fill-current' : ''} />
+          {m.notes_workspace_pinned()}
+        </Button>
+        <Button
+          type="button"
+          ref={toggle}
+          variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
+          aria-expanded={expanded}
+          className={knowledgeControl}
+          onClick={() => (expanded ? close() : setExpanded(true))}
+        >
+          <ListFilter aria-hidden />
+          {m.search_filters()}
+        </Button>
+        <Button
+          type="button"
+          className={knowledgeControl + ' ms-auto'}
+          variant="ghost"
+          onClick={() => {
+            const { order, ...rest } = filters;
+            apply(order === 'oldest' ? rest : { ...rest, order: 'oldest' });
+          }}
+        >
+          {oldest ? <ArrowUpNarrowWide aria-hidden /> : <ArrowDownWideNarrow aria-hidden />}
+          {oldest ? m.library_sort_oldest() : m.library_sort_newest()}
+        </Button>
+      </div>
+      {expanded && (
+        <div
+          key={JSON.stringify([filters.tag, filters.from, filters.until])}
+          className="grid min-w-0 gap-3 rounded-xl bg-muted/50 p-3 text-sm"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.stopPropagation();
+              close();
+            }
+          }}
+        >
+          <label className="grid gap-1">
+            {m.notes_workspace_tag()}
+            <Input
+              data-criteria="tag"
+              maxLength={96}
+              defaultValue={filters.tag}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <label className="grid min-w-0 flex-auto gap-1">
+              {m.notes_workspace_from()}
+              <Input
+                type="date"
+                data-criteria="from"
+                min="0001-01-02"
+                max="9999-12-30"
+                defaultValue={day(filters.from)}
+              />
+            </label>
+            <label className="grid min-w-0 flex-auto gap-1">
+              {m.notes_workspace_through()}
+              <Input
+                type="date"
+                data-criteria="to"
+                min="0001-01-01"
+                max="9999-12-30"
+                defaultValue={day(filters.until, -1)}
+              />
+            </label>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={submit} className={knowledgeControl}>
+              {m.search_apply()}
+            </Button>
+            <Button type="button" variant="ghost" onClick={close} className={knowledgeControl}>
+              {m.editor_cancel()}
+            </Button>
+          </div>
+        </div>
+      )}
+      {active && (
+        <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
+          {summary.map((text, index) => (
+            <bdi className="max-w-full break-words rounded-md bg-muted px-2 py-1" key={index}>
+              {text}
+            </bdi>
+          ))}
+          <Button
+            type="button"
+            variant="ghost"
+            className={knowledgeControl}
+            onClick={() => {
+              close();
+              const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
+              if (query) query.value = '';
+              apply({});
+            }}
+          >
+            <X aria-hidden />
+            {m.refinement_clear()}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

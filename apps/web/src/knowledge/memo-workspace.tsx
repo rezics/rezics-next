@@ -1,9 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { ReplyEditorMode } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { Check, History, Link2, LockKeyhole, Plus, Trash2 } from 'lucide-react';
+import { Check, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { PageHeading } from '../shell/page-heading';
+import { MemoPortability } from './memo-portability';
+import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
+import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { coverSrc } from '../media/cover-src';
@@ -11,7 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeEditorLabels } from './editor-labels';
-import { knowledgeControl } from './workspace';
+import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
 import type {
   MemoChange,
@@ -27,7 +32,7 @@ import type {
 
 export type MemoOperations = {
   current(): boolean;
-  can(operation: 'create' | 'read' | 'list' | 'revise' | 'history' | 'trash' | 'restore'): boolean;
+  can(operation: 'create' | 'read' | 'list' | 'revise' | 'history' | 'trash' | 'restore' | 'search'): boolean;
   read(request: MemoQuery): Promise<MemoResult>;
   prepare(): Promise<
     { state: 'ready'; binding: Omit<MemoIntent['binding'], 'idempotencyKey'> } | { state: 'retired' | 'unavailable' }
@@ -40,7 +45,7 @@ type Progress =
   | { state: 'idle' | 'saving' | 'rejected' | 'saved' | 'trashed' | 'unavailable' | 'missing' }
   | { state: 'uncertain'; intent: MemoIntent }
   | { state: 'reading' | 'failed'; review: Review }
-  | { state: 'conflict'; current: MemoDetail };
+  | { state: 'conflict'; current: MemoDetail; acknowledged: boolean };
 
 function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: boolean }) {
   const [selected, setSelected] = useState<EntityPickerSubject[]>([]);
@@ -102,39 +107,83 @@ function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: b
   );
 }
 
-export function MemoWorkspace({ operations, locale }: { operations: MemoOperations; locale: string }) {
+export function MemoWorkspace({
+  operations,
+  locale,
+  returning,
+  capture,
+  notebooks,
+  canDevelop,
+}: {
+  operations: MemoOperations;
+  locale: string;
+  returning: ReturnType<typeof memoReturn>;
+  capture: boolean;
+  notebooks: ReactNode;
+  canDevelop: boolean;
+}) {
+  const visitPlace = useRef<MemoPlace | null>(null);
+  if (!visitPlace.current)
+    visitPlace.current = (!capture && returning.previous()) || {
+      active: firstMemos(),
+      trashed: firstMemos(),
+      list: 'active',
+    };
+  const place = visitPlace.current;
+  const [resume, setResume] = useState(place.memoId);
+  const [organization, setOrganization] = useState(() => organize());
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const [undo, setUndo] = useState<MemoReceipt>();
+  const [recovered, setRecovered] = useState(false);
+  const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
   const [draft, setDraft] = useState(() => fromPlainText(''));
   const body = useRef(draft);
   const base = useRef(draft);
   const pending = useRef(false);
+  const saveWhenReady = useRef(false);
   const [changing, setChanging] = useState(false);
   const [editor, setEditor] = useState(0);
   const [mode, setMode] = useState<ReplyEditorMode>('quick');
   const [progress, setProgress] = useState<Progress>({ state: 'idle' });
   const [history, setHistory] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [list, setList] = useState<MemoState>('active');
+  const [list, setList] = useState<MemoState>(place.list);
   const [refresh, setRefresh] = useState(0);
   const [timeline, setTimeline] = useState(0);
+  const workspaceHeader = useRef<HTMLElement>(null);
   const focus = useRef<HTMLDivElement>(null);
   const locked = useRef(false);
   const generation = useRef(0);
   const [lifecycle, setLifecycle] = useState(false);
   const labels = useMemo(knowledgeEditorLabels, [locale]);
   const valid = useMemo(() => Boolean(documentText(draft).trim()), [draft]);
-  const dirty = changing || (draft !== base.current && (!!head || valid));
+  const textDirty = changing || (draft !== base.current && (!!head || valid));
+  const tag = pendingTag(organization);
+  const tagsChanged =
+    !!organization.input.trim() || JSON.stringify(organization.tags) !== JSON.stringify(head?.tags ?? []);
+  const pinChanged = organization.pinned !== (head?.pinned ?? false);
   const unresolved = progress.state === 'saving' || progress.state === 'uncertain';
   const checking = progress.state === 'reading' || progress.state === 'failed';
+  const organizationSaved =
+    (checking && !!progress.review.receipt) || (progress.state === 'conflict' && progress.acknowledged);
+  const dirty = textDirty || (!organizationSaved && (tagsChanged || pinChanged));
   const blocked = unresolved || checking || progress.state === 'conflict' || progress.state === 'missing';
   const writable = operations.can(head ? 'revise' : 'create');
-  const canSave = writable && valid && dirty && !changing && !blocked;
+  const canSave = writable && valid && tag !== null && dirty && !changing && !blocked;
   const showing = !!head || operations.can('create');
   const current = (visit: number) => visit === generation.current && operations.current();
   const retire = () => {
     generation.current++;
+    saveWhenReady.current = false;
   };
-  useLayoutEffect(() => retire, []);
+  useLayoutEffect(() => {
+    if (!capture) returning.forget();
+    return () => {
+      retire();
+      if (!capture || place.memoId) returning.remember(place);
+    };
+  }, [capture, returning, place]);
   const { requestNavigation } = useAuthoringDeparture(
     () => pending.current || dirty || unresolved,
     unresolved,
@@ -153,13 +202,26 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
   function moveFocus() {
     const start = focus.current;
     start?.focus({ preventScroll: true });
-    start?.scrollIntoView({ block: 'nearest' });
+    workspaceHeader.current?.scrollIntoView({ block: 'start' });
+  }
+
+  function showList() {
+    const container = timelineRef.current;
+    const target = container?.querySelector<HTMLElement>('[aria-current=true]') ?? container?.querySelector('h2');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }
+
+  function showState(next: MemoState) {
+    place.list = next;
+    setList(next);
   }
 
   function replaceBody(value: DocumentSnapshot) {
     body.current = value;
     base.current = value;
     pending.current = false;
+    saveWhenReady.current = false;
     setChanging(false);
     setDraft(value);
     setEditor((id) => id + 1);
@@ -171,6 +233,9 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
     locked.current = false;
     setLifecycle(false);
     setHead(undefined);
+    setOrganization(organize());
+    setRecovered(false);
+    setUndo(undefined);
     setHistory(false);
     setConfirm(false);
     replaceBody(fromPlainText(''));
@@ -187,6 +252,15 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
     if (!current(visit)) return;
     locked.current = false;
     if (result.state !== 'detail') {
+      if (result.state === 'missing' && !review.receipt) {
+        if (place.memoId === review.memoId) {
+          delete place.memoId;
+          setResume(undefined);
+        }
+        setRefresh((n) => n + 1);
+        setProgress({ state: 'missing' });
+        return;
+      }
       setProgress({ state: 'failed', review });
       return;
     }
@@ -196,7 +270,7 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
       (review.receipt &&
         (review.receipt.versionId !== fresh.versionId || review.receipt.revisionId !== fresh.revisionId))
     ) {
-      setProgress({ state: 'conflict', current: fresh });
+      setProgress({ state: 'conflict', current: fresh, acknowledged: !!review.receipt });
       return;
     }
     // A response to the earlier snapshot must never replace more recent typing.
@@ -208,7 +282,11 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
         setDraft(fresh.body);
       }
     } else base.current = fresh.body;
+    place.memoId = fresh.memoId;
+    setResume(fresh.memoId);
+    setOrganization(organize(fresh));
     setHead(fresh);
+    setRecovered(false);
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
   }
 
@@ -257,15 +335,22 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
       return;
     }
     // Edits and link changes keep their capture position, including on a continuation page.
-    if (change.kind === 'create') setTimeline((n) => n + 1);
-    else setRefresh((n) => n + 1);
+    if (change.kind === 'create' && !Object.keys(place.active.filters).length) {
+      place.active = firstMemos();
+      setTimeline((n) => n + 1);
+    } else setRefresh((n) => n + 1);
     if (change.kind === 'trash') {
       reset();
+      delete place.memoId;
+      setResume(undefined);
+      setUndo(result.receipt);
       setProgress({ state: 'trashed' });
       return;
     }
-    if (change.kind === 'create' || change.kind === 'revise') base.current = change.body;
-    setList('active');
+    if ((change.kind === 'create' || change.kind === 'revise') && change.body) base.current = change.body;
+    place.memoId = result.receipt.memoId;
+    setResume(result.receipt.memoId);
+    showState('active');
     if (!operations.can('read')) {
       reset();
       setProgress({ state: 'saved' });
@@ -275,12 +360,23 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
   }
 
   function save() {
-    if (pending.current || blocked || !writable || body.current === base.current || !documentText(body.current).trim())
-      return;
+    if (pending.current || blocked || !writable || tag === null || !documentText(body.current).trim()) return;
+    const changed = body.current !== base.current;
+    if (!changed && !tagsChanged && !pinChanged) return;
+    const fields = {
+      ...(pinChanged ? { pinned: organization.pinned } : {}),
+      ...(tagsChanged ? { tags: tag ? [...organization.tags, tag] : organization.tags } : {}),
+    };
     void submit(
       head
-        ? { kind: 'revise', memoId: head.memoId, expectedVersionId: head.versionId, body: body.current }
-        : { kind: 'create', body: body.current },
+        ? {
+            kind: 'revise',
+            memoId: head.memoId,
+            expectedVersionId: head.versionId,
+            ...(changed ? { body: body.current } : {}),
+            ...fields,
+          }
+        : { kind: 'create', body: body.current, ...fields },
     );
   }
   function link(link: { add: string } | { remove: number }) {
@@ -295,232 +391,453 @@ export function MemoWorkspace({ operations, locale }: { operations: MemoOperatio
     });
   }
   const actions = head && !blocked && !dirty;
-  const readOnly = !writable || lifecycle || (unresolved && !operations.can('read'));
+  const readOnly =
+    !writable ||
+    lifecycle ||
+    (unresolved && !operations.can('read')) ||
+    ((unresolved || checking) && !operations.can('revise'));
   const waiting = checking && !progress.review.conflict && (!progress.review.receipt || (!head && !valid && !dirty));
   return (
     <>
-      <div ref={focus} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-3 focus:outline-none">
-        {(head ||
-          waiting ||
-          progress.state === 'missing' ||
-          (checking && progress.review.receipt) ||
-          progress.state === 'conflict') && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {head && (
-              <time dateTime={head.createdAt} className="text-sm text-muted-foreground">
-                {memoDate(head.createdAt, locale)}
-              </time>
-            )}
-            <Button variant="outline" className={knowledgeControl} onClick={() => requestNavigation(reset)}>
-              <Plus aria-hidden />
-              {operations.can('create') ? m.knowledge_memo_new() : m.knowledge_memo_recent()}
-            </Button>
-          </div>
-        )}
-        {showing && !waiting && (
-          <div className="min-w-0 space-y-1">
-            <PreferredRichTextEditor
-              key={editor}
-              compact
-              value={draft}
-              labels={labels}
-              label={m.knowledge_memo_body()}
-              placeholder={m.knowledge_note_placeholder()}
-              lang={locale}
-              replyControls={{
-                mode,
-                onModeChange: setMode,
-                fullEditor: m.thread_reply_full_editor(),
-                quickReply: m.knowledge_memo_compact(),
-              }}
-              onSnapshotPending={() => {
-                pending.current = true;
-                setChanging(true);
-                setConfirm(false);
-              }}
-              onSnapshotError={() => {
-                pending.current = true;
-                setChanging(true);
-                setConfirm(false);
-              }}
-              onChange={(value) => {
-                body.current = value;
-                pending.current = false;
-                setDraft(value);
-                setChanging(false);
-              }}
-              onSave={save}
-              readOnly={readOnly}
-              actions={
-                <>
-                  {progress.state === 'saved' && !dirty ? (
-                    <span role="status" className="inline-flex items-center gap-1 px-2 text-sm">
-                      <Check aria-hidden className="size-4" />
-                      {m.knowledge_private_readback_confirmed()}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
-                      <LockKeyhole aria-hidden className="size-4" />
-                      {m.knowledge_memo_private()}
-                    </span>
-                  )}
-                  <Button className={knowledgeControl} disabled={!canSave} onClick={save}>
-                    {m.knowledge_memo_save()}
-                  </Button>
-                </>
+      <header
+        ref={workspaceHeader}
+        className="flex scroll-mt-20 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2"
+      >
+        <PageHeading>{m.notes_workspace_title()}</PageHeading>
+        <div className="ms-auto flex flex-wrap items-center gap-x-2">
+          {notebooks}
+          <MemoPortability
+            operations={operations}
+            locale={locale}
+            head={head}
+            disabled={dirty || blocked}
+            onImported={() => {
+              if (operations.current()) setRefresh((n) => n + 1);
+            }}
+          />
+          <MemoHelp
+            writable={operations.can('create')}
+            searchable={listAvailable && operations.can('search')}
+            canDevelop={canDevelop}
+            trash={listAvailable && operations.can('restore')}
+          />
+        </div>
+      </header>
+      <div
+        className={
+          listAvailable
+            ? 'grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)] lg:gap-7'
+            : 'mx-auto max-w-3xl'
+        }
+      >
+        <div
+          ref={focus}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1"
+          onKeyDownCapture={(event) => {
+            if (
+              (event.metaKey || event.ctrlKey) &&
+              event.key === 'Enter' &&
+              !event.nativeEvent.isComposing &&
+              !event.repeat &&
+              event.target instanceof HTMLElement &&
+              event.target.closest('.ProseMirror')
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (pending.current && writable && !blocked) saveWhenReady.current = true;
+              else save();
+            }
+          }}
+        >
+          {!head && !blocked && resume && operations.can('read') && (
+            <Button
+              variant="ghost"
+              className={knowledgeControl}
+              onClick={() =>
+                requestNavigation(() => {
+                  reset();
+                  void read({ memoId: resume });
+                })
               }
-            />
-            {readOnly && (
-              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <LockKeyhole aria-hidden className="size-4" />
-                {m.knowledge_memo_private()}
-              </p>
-            )}
-          </div>
-        )}
-        {progress.state === 'saving' && <p role="status">{m.knowledge_private_saving()}</p>}
-        {(progress.state === 'saved' || (checking && progress.review.receipt)) && dirty && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.knowledge_private_new_edits()}
-          </p>
-        )}
-        {progress.state === 'saved' && (!showing || readOnly) && (
-          <p role="status">{m.knowledge_private_readback_confirmed()}</p>
-        )}
-        {progress.state === 'trashed' && <p role="status">{m.knowledge_memo_trashed()}</p>}
-        {progress.state === 'unavailable' && <p role="alert">{m.knowledge_private_unavailable()}</p>}
-        {progress.state === 'rejected' && <p role="alert">{m.knowledge_memo_rejected()}</p>}
-        {progress.state === 'missing' && <p role="alert">{m.knowledge_memo_missing()}</p>}
-        {progress.state === 'uncertain' && (
-          <div className="space-y-2">
-            <p role="alert">{lifecycle ? m.knowledge_lifecycle_uncertain() : m.knowledge_private_save_unconfirmed()}</p>
-            <Button className={knowledgeControl} onClick={() => void submit(progress.intent.change, progress.intent)}>
-              {m.knowledge_private_retry_exact()}
+            >
+              <RotateCcw aria-hidden />
+              {m.notes_workspace_resume()}
             </Button>
-          </div>
-        )}
-        {progress.state === 'reading' && (
-          <p role="status">
-            {progress.review.receipt ? m.knowledge_private_saved_receipt() : m.knowledge_private_readback()}
-          </p>
-        )}
-        {progress.state === 'failed' && (
-          <div className="space-y-2">
-            <p role="alert">
-              {progress.review.receipt
-                ? m.knowledge_private_readback_failed()
-                : progress.review.conflict
-                  ? m.knowledge_private_conflict()
-                  : m.knowledge_memo_missing()}
-            </p>
-            <Button className={knowledgeControl} onClick={() => void read(progress.review)}>
-              {m.knowledge_private_reread()}
-            </Button>
-          </div>
-        )}
-        {progress.state === 'conflict' && (
-          <section className="space-y-3 border-t border-border pt-3">
-            <p role="alert">{m.knowledge_private_conflict()}</p>
-            <h2 className="font-semibold">
-              {m.knowledge_private_native_version()} · {memoDate(progress.current.savedAt, locale)}
-            </h2>
-            <DocumentBody document={progress.current.body} locale={locale} />
-            <MemoLinks detail={progress.current} locale={locale} />
-            <p className="text-sm">{m.knowledge_private_draft_retained()}</p>
-            <div className="flex flex-wrap gap-2">
-              {operations.can('revise') && (
-                <Button
-                  className={knowledgeControl}
-                  onClick={() => {
-                    base.current = progress.current.body;
-                    setHead(progress.current);
-                    setProgress({ state: 'idle' });
-                  }}
-                >
-                  {m.knowledge_memo_keep()}
+          )}
+          {(head ||
+            waiting ||
+            progress.state === 'missing' ||
+            (checking && progress.review.receipt) ||
+            progress.state === 'conflict') && (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {listAvailable && (
+                <Button variant="ghost" className={knowledgeControl + ' lg:hidden'} onClick={showList}>
+                  <List aria-hidden />
+                  {m.notes_workspace_list()}
                 </Button>
               )}
+              {head && (
+                <time
+                  dateTime={head.createdAt}
+                  className="text-sm text-muted-foreground max-sm:order-last max-sm:basis-full"
+                >
+                  {memoDate(head.createdAt, locale)}
+                </time>
+              )}
               <Button
-                className={knowledgeControl}
                 variant="outline"
+                className={knowledgeControl}
                 onClick={() =>
                   requestNavigation(() => {
-                    replaceBody(progress.current.body);
-                    setHead(progress.current);
-                    setProgress({ state: 'idle' });
+                    reset();
+                    requestAnimationFrame(() => focus.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
                   })
                 }
               >
-                {m.knowledge_memo_use_saved()}
+                <Plus aria-hidden />
+                {operations.can('create') ? m.knowledge_memo_new() : m.knowledge_memo_recent()}
               </Button>
             </div>
-          </section>
-        )}
-        {head && !blocked && (
-          <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>
-            <MemoLinks
-              detail={head}
-              locale={locale}
-              remove={actions && writable ? (remove) => link({ remove }) : undefined}
-            />
-            <div className="flex flex-wrap items-start gap-1">
-              {writable && head.links.length < 16 && <LinkSubject add={(add) => link({ add })} disabled={dirty} />}
-              {operations.can('history') && (
-                <Button
-                  className={knowledgeControl}
-                  variant="ghost"
-                  aria-expanded={history}
-                  onClick={() => setHistory(!history)}
-                >
-                  <History aria-hidden />
-                  {m.knowledge_history_heading()}
-                </Button>
+          )}
+          {showing && !waiting && (head || progress.state !== 'missing') && (
+            <div className="min-w-0 space-y-1 lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-48!">
+              <PreferredRichTextEditor
+                key={editor}
+                compact
+                value={draft}
+                labels={labels}
+                label={m.knowledge_memo_body()}
+                placeholder={m.knowledge_note_placeholder()}
+                lang={locale}
+                replyControls={{
+                  mode,
+                  onModeChange: setMode,
+                  fullEditor: m.thread_reply_full_editor(),
+                  quickReply: m.knowledge_memo_compact(),
+                }}
+                onSnapshotPending={() => {
+                  // A later keystroke belongs to a new draft, beyond the shortcut's requested snapshot.
+                  saveWhenReady.current = false;
+                  pending.current = true;
+                  setChanging(true);
+                  setConfirm(false);
+                }}
+                onSnapshotError={() => {
+                  pending.current = true;
+                  saveWhenReady.current = false;
+                  setChanging(true);
+                  setConfirm(false);
+                }}
+                onChange={(value) => {
+                  body.current = value;
+                  pending.current = false;
+                  setDraft(value);
+                  setChanging(false);
+                  if (saveWhenReady.current) {
+                    saveWhenReady.current = false;
+                    save();
+                  }
+                }}
+                onSave={save}
+                readOnly={readOnly}
+                actions={
+                  <>
+                    {progress.state === 'saved' && !dirty ? (
+                      <span role="status" className="inline-flex items-center gap-1 px-2 text-sm">
+                        <Check aria-hidden className="size-4" />
+                        {m.knowledge_private_readback_confirmed()}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
+                        <LockKeyhole aria-hidden className="size-4" />
+                        {m.knowledge_memo_private()}
+                      </span>
+                    )}
+                    <Button className={knowledgeControl} disabled={!canSave} onClick={save}>
+                      {m.knowledge_memo_save()}
+                    </Button>
+                  </>
+                }
+              />
+              {!readOnly ? (
+                <MemoOrganizationEditor
+                  key={head?.versionId ?? 'new'}
+                  value={organization}
+                  changed={tagsChanged || pinChanged}
+                  disabled={blocked}
+                  update={(next) => {
+                    setConfirm(false);
+                    setOrganization(next);
+                  }}
+                />
+              ) : (
+                head && <MemoLabels value={head} />
               )}
-              {operations.can('trash') && (
+              {!head && !valid && !dirty && !readOnly && progress.state === 'idle' && (
+                <p className="hidden px-2 text-sm text-muted-foreground lg:block">{m.notes_workspace_help_save()}</p>
+              )}
+              {readOnly && (
+                <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <LockKeyhole aria-hidden className="size-4" />
+                  {m.knowledge_memo_private()}
+                </p>
+              )}
+            </div>
+          )}
+          {recovered && !blocked && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.notes_workspace_revision_help()}
+            </p>
+          )}
+          {progress.state === 'saving' && <p role="status">{m.knowledge_private_saving()}</p>}
+          {((progress.state === 'saved' && dirty) || (checking && progress.review.receipt && textDirty)) && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.knowledge_private_new_edits()}
+            </p>
+          )}
+          {progress.state === 'saved' && (!showing || readOnly) && (
+            <p role="status">{m.knowledge_private_readback_confirmed()}</p>
+          )}
+          {progress.state === 'trashed' && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status">{m.knowledge_memo_trashed()}</p>
+              {undo && operations.can('restore') && (
                 <Button
                   className={knowledgeControl}
-                  variant="ghost"
-                  disabled={dirty}
-                  onClick={() => setConfirm(!confirm)}
+                  variant="outline"
+                  onClick={() =>
+                    requestNavigation(() => {
+                      reset();
+                      void submit({ kind: 'restore', memoId: undo.memoId, expectedVersionId: undo.versionId });
+                    })
+                  }
                 >
-                  <Trash2 aria-hidden />
-                  {m.knowledge_memo_move()}
+                  <RotateCcw aria-hidden />
+                  {m.knowledge_memo_restore()}
                 </Button>
               )}
             </div>
-            {confirm && actions && (
-              <div className="space-y-2 py-2">
-                <p>{m.knowledge_memo_confirm()}</p>
+          )}
+          {progress.state === 'unavailable' && <p role="alert">{m.knowledge_private_unavailable()}</p>}
+          {progress.state === 'rejected' && <p role="alert">{m.knowledge_memo_rejected()}</p>}
+          {progress.state === 'missing' && (
+            <div className="space-y-2">
+              <p role="alert">{m.knowledge_memo_missing()}</p>
+              {head && dirty && operations.can('create') && (
+                <>
+                  <p className="text-sm text-muted-foreground">{m.notes_workspace_detach_help()}</p>
+                  <Button
+                    type="button"
+                    className={knowledgeControl}
+                    disabled={changing}
+                    onClick={() => {
+                      if (pending.current || !operations.current()) return;
+                      delete place.memoId;
+                      setResume(undefined);
+                      base.current = fromPlainText('');
+                      setHead(undefined);
+                      setRecovered(false);
+                      setProgress({ state: 'idle' });
+                      moveFocus();
+                    }}
+                  >
+                    {m.notes_workspace_detach()}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+          {progress.state === 'uncertain' && (
+            <div className="space-y-2">
+              <p role="alert">
+                {lifecycle ? m.knowledge_lifecycle_uncertain() : m.knowledge_private_save_unconfirmed()}
+              </p>
+              <Button className={knowledgeControl} onClick={() => void submit(progress.intent.change, progress.intent)}>
+                {m.knowledge_private_retry_exact()}
+              </Button>
+            </div>
+          )}
+          {progress.state === 'reading' && (
+            <p role="status">
+              {progress.review.receipt ? m.knowledge_private_saved_receipt() : m.knowledge_private_readback()}
+            </p>
+          )}
+          {progress.state === 'failed' && (
+            <div className="space-y-2">
+              <p role="alert">
+                {progress.review.receipt
+                  ? m.knowledge_private_readback_failed()
+                  : progress.review.conflict
+                    ? m.knowledge_private_conflict()
+                    : m.knowledge_memo_missing()}
+              </p>
+              <Button className={knowledgeControl} onClick={() => void read(progress.review)}>
+                {m.knowledge_private_reread()}
+              </Button>
+            </div>
+          )}
+          {progress.state === 'conflict' && (
+            <section className="space-y-3 border-t border-border pt-3">
+              {progress.acknowledged && <p role="status">{m.knowledge_private_readback_confirmed()}</p>}
+              <p role="alert">{m.knowledge_private_conflict()}</p>
+              <h2 className="font-semibold">
+                {m.knowledge_private_native_version()} · {memoDate(progress.current.savedAt, locale)}
+              </h2>
+              <DocumentBody document={progress.current.body} locale={locale} />
+              <MemoLabels value={progress.current} />
+              <MemoLinks detail={progress.current} locale={locale} />
+              <p className="text-sm">{m.knowledge_private_draft_retained()}</p>
+              <div className="flex flex-wrap gap-2">
+                {dirty && operations.can('revise') && (
+                  <Button
+                    className={knowledgeControl}
+                    onClick={() => {
+                      if (!textDirty) replaceBody(progress.current.body);
+                      else base.current = progress.current.body;
+                      setOrganization({
+                        pinned: !progress.acknowledged && pinChanged ? organization.pinned : progress.current.pinned,
+                        tags: !progress.acknowledged && tagsChanged ? organization.tags : progress.current.tags,
+                        input: progress.acknowledged ? '' : organization.input,
+                      });
+                      setHead(progress.current);
+                      setProgress({ state: 'idle' });
+                      moveFocus();
+                    }}
+                  >
+                    {m.knowledge_memo_keep()}
+                  </Button>
+                )}
                 <Button
-                  variant="destructive"
                   className={knowledgeControl}
-                  onClick={() => void submit({ kind: 'trash', memoId: head.memoId, expectedVersionId: head.versionId })}
+                  variant="outline"
+                  onClick={() =>
+                    requestNavigation(() => {
+                      replaceBody(progress.current.body);
+                      setOrganization(organize(progress.current));
+                      setHead(progress.current);
+                      setProgress({ state: 'idle' });
+                      moveFocus();
+                    })
+                  }
                 >
-                  {m.knowledge_lifecycle_trash_confirm()}
-                </Button>
-                <Button variant="ghost" className={knowledgeControl} onClick={() => setConfirm(false)}>
-                  {m.editor_cancel()}
+                  {m.knowledge_memo_use_saved()}
                 </Button>
               </div>
-            )}
-            {history && <MemoHistory memoId={head.memoId} operations={operations} locale={locale} />}
+            </section>
+          )}
+          {head && !blocked && (
+            <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>
+              <MemoLinks
+                detail={head}
+                locale={locale}
+                remove={actions && writable ? (remove) => link({ remove }) : undefined}
+              />
+              <div className="flex flex-wrap items-start gap-1">
+                {writable && head.links.length < 16 && <LinkSubject add={(add) => link({ add })} disabled={dirty} />}
+                {operations.can('history') && (
+                  <Button
+                    className={knowledgeControl}
+                    variant="ghost"
+                    aria-expanded={history}
+                    onClick={() => setHistory(!history)}
+                  >
+                    <History aria-hidden />
+                    {m.knowledge_history_heading()}
+                  </Button>
+                )}
+                {operations.can('trash') && (
+                  <Button
+                    className={knowledgeControl}
+                    variant="ghost"
+                    disabled={dirty}
+                    onClick={() => setConfirm(!confirm)}
+                  >
+                    <Trash2 aria-hidden />
+                    {m.knowledge_memo_move()}
+                  </Button>
+                )}
+              </div>
+              {confirm && actions && (
+                <div className="space-y-2 py-2">
+                  <p>{m.knowledge_memo_confirm()}</p>
+                  <Button
+                    variant="destructive"
+                    className={knowledgeControl}
+                    onClick={() =>
+                      void submit({ kind: 'trash', memoId: head.memoId, expectedVersionId: head.versionId })
+                    }
+                  >
+                    {m.knowledge_lifecycle_trash_confirm()}
+                  </Button>
+                  <Button variant="ghost" className={knowledgeControl} onClick={() => setConfirm(false)}>
+                    {m.editor_cancel()}
+                  </Button>
+                </div>
+              )}
+              {history && (
+                <MemoHistory
+                  memoId={head.memoId}
+                  currentRevisionId={head.revisionId}
+                  operations={operations}
+                  locale={locale}
+                  recover={
+                    writable && !dirty
+                      ? (old) => {
+                          if (pending.current || old.memoId !== head.memoId || !operations.current()) return;
+                          replaceBody(old.body);
+                          base.current = head.body;
+                          setHistory(false);
+                          setRecovered(true);
+                          setProgress({ state: 'idle' });
+                          moveFocus();
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              {canDevelop && (
+                <div className="space-y-1 border-t border-border pt-2">
+                  <Link
+                    to="/knowledge/new"
+                    search={{ destination: 'notebook' }}
+                    preload={false}
+                    className={knowledgeActionLink + ' gap-2 text-sm'}
+                  >
+                    <NotebookPen aria-hidden className="size-4" />
+                    {m.notes_workspace_develop()}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">{m.notes_workspace_develop_help()}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        {listAvailable && (
+          <div
+            ref={timelineRef}
+            className="min-w-0 lg:sticky lg:top-20 lg:col-start-1 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:border-e lg:border-border lg:pe-4"
+          >
+            <MemoRows
+              initial={place[list]}
+              remember={(position) => {
+                place[list] = position;
+              }}
+              openId={head?.memoId}
+              key={list + timeline}
+              revision={refresh}
+              locale={locale}
+              operations={operations}
+              list={{ kind: list }}
+              select={(row) => {
+                if ('memoId' in row) open(row);
+              }}
+              disabled={unresolved || progress.state === 'reading'}
+              toggle={() => showState(list === 'active' ? 'trashed' : 'active')}
+            />
           </div>
         )}
       </div>
-      {operations.can('list') && (
-        <MemoRows
-          key={list + timeline}
-          revision={refresh}
-          locale={locale}
-          operations={operations}
-          list={{ kind: list }}
-          select={(row) => {
-            if ('memoId' in row) open(row);
-          }}
-          disabled={unresolved || progress.state === 'reading'}
-          toggle={() => setList(list === 'active' ? 'trashed' : 'active')}
-        />
-      )}
     </>
   );
 }

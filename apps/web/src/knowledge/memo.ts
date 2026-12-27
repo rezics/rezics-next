@@ -4,30 +4,47 @@ import { isKnowledgeId } from './private-knowledge';
 
 export type MemoReceipt = { memoId: string; revisionId: string; versionId: string };
 export type MemoRevision = { revisionId: string; savedAt: string; excerpt: string };
+export type MemoOrganization = { pinned: boolean; tags: string[] };
+export type MemoFilters = {
+  q?: string;
+  tag?: string;
+  from?: string;
+  until?: string;
+  pinned?: boolean;
+  order?: 'newest' | 'oldest';
+};
 export type MemoSummary = MemoReceipt &
+  MemoOrganization &
   MemoRevision & {
     createdAt: string;
     deletedAt: string | null;
     restoreUntil: string | null;
   };
-export type MemoDetail = MemoReceipt & {
-  createdAt: string;
-  savedAt: string;
-  body: DocumentSnapshot;
-  links: ({ id: string; title: string } | null)[];
-};
+export type MemoDetail = MemoReceipt &
+  MemoOrganization & {
+    createdAt: string;
+    savedAt: string;
+    body: DocumentSnapshot;
+    links: ({ id: string; title: string } | null)[];
+  };
 export type MemoState = 'active' | 'trashed';
-export type MemoList = { kind: MemoState } | { kind: 'history'; memoId: string };
-export type MemoQuery = (MemoList & { cursor?: string }) | { kind: 'read'; memoId: string; revisionId?: string };
+export type MemoList =
+  | { kind: MemoState }
+  | { kind: 'search'; filters: MemoFilters }
+  | { kind: 'history'; memoId: string };
+export type MemoQuery =
+  | (MemoList & { cursor?: string })
+  | { kind: 'read'; memoId: string; revisionId?: string; resolveLinks?: false };
 export type MemoPage = {
   items: (MemoSummary | MemoRevision)[];
   next: string | null;
+  examined?: number;
 };
 export type MemoFailure = { state: 'unavailable' | 'retired' | 'missing' | 'stale' };
 export type MemoResult = MemoFailure | { state: 'page'; page: MemoPage } | { state: 'detail'; detail: MemoDetail };
 export type MemoChange =
-  | { kind: 'create'; body: DocumentSnapshot }
-  | { kind: 'revise'; memoId: string; expectedVersionId: string; body: DocumentSnapshot }
+  | ({ kind: 'create'; body: DocumentSnapshot } & Partial<MemoOrganization>)
+  | ({ kind: 'revise'; memoId: string; expectedVersionId: string; body?: DocumentSnapshot } & Partial<MemoOrganization>)
   | { kind: 'link'; memoId: string; expectedVersionId: string; link: { add: string } | { remove: number } }
   | { kind: 'trash' | 'restore'; memoId: string; expectedVersionId: string };
 export type MemoIntent = {
@@ -47,12 +64,71 @@ const date = (value: unknown): value is string =>
 const token = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 4096;
 
+export function memoTag(text: string) {
+  return text.normalize('NFKC').trim().replace(/\s+/gu, ' ');
+}
+export function validMemoTag(text: string) {
+  return !!text && !/[\p{Cc}\p{Cs}]/u.test(text) && Array.from(text).length <= 48;
+}
+function tags(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 12 &&
+    value.every(
+      (item) => typeof item === 'string' && item.length <= 96 && validMemoTag(item) && memoTag(item) === item,
+    ) &&
+    new Set(value.map((item) => item.toLowerCase())).size === value.length
+  );
+}
+function organization(value: Record<string, unknown>): Partial<MemoOrganization> {
+  const { pinned, tags: labels } = value;
+  if ((pinned !== undefined && typeof pinned !== 'boolean') || (labels !== undefined && !tags(labels)))
+    throw new Error('Invalid memo organization');
+  return { ...(pinned !== undefined ? { pinned } : {}), ...(labels ? { tags: labels } : {}) };
+}
+
+function memoFilters(value: unknown): MemoFilters {
+  if (!record(value)) throw new Error('Invalid memo filters');
+  const { q, tag, pinned, from, until, order } = value;
+  const instant = (v: unknown): v is string =>
+    date(v) && v.length === 24 && !v.startsWith('0000') && new Date(v).toISOString() === v;
+  if (
+    (q !== undefined &&
+      (typeof q !== 'string' ||
+        !q.trim() ||
+        q.length > 256 ||
+        Array.from(q).length > 128 ||
+        /[\p{Cc}\p{Cs}]/u.test(q.replace(/\s+/gu, ' ')))) ||
+    (tag !== undefined && (typeof tag !== 'string' || tag.length > 96 || !validMemoTag(tag) || memoTag(tag) !== tag)) ||
+    (pinned !== undefined && typeof pinned !== 'boolean') ||
+    (order !== undefined && order !== 'newest' && order !== 'oldest') ||
+    (from !== undefined && !instant(from)) ||
+    (until !== undefined && !instant(until)) ||
+    (from && until && from >= until)
+  )
+    throw new Error('Invalid memo filters');
+  return {
+    ...(q ? { q } : {}),
+    ...(tag ? { tag } : {}),
+    ...(from ? { from } : {}),
+    ...(until ? { until } : {}),
+    ...(pinned !== undefined ? { pinned } : {}),
+    ...(order ? { order } : {}),
+  };
+}
+
 export function memoQuery(value: unknown): MemoQuery {
   if (record(value)) {
     const { kind, memoId, revisionId, cursor } = value;
     if (kind === 'read' && isKnowledgeId(memoId) && (revisionId === undefined || isKnowledgeId(revisionId)))
-      return { kind, memoId, ...(revisionId ? { revisionId } : {}) };
+      return {
+        kind,
+        memoId,
+        ...(revisionId ? { revisionId } : {}),
+        ...(value.resolveLinks === false ? { resolveLinks: false as const } : {}),
+      };
     if (cursor === undefined || token(cursor)) {
+      if (kind === 'search') return { kind, filters: memoFilters(value.filters), ...(cursor ? { cursor } : {}) };
       if (kind === 'history' && isKnowledgeId(memoId)) return { kind, memoId, ...(cursor ? { cursor } : {}) };
       if (kind === 'active' || kind === 'trashed') return { kind, ...(cursor ? { cursor } : {}) };
     }
@@ -74,10 +150,17 @@ function textSnapshot(value: unknown) {
 export function memoChange(value: unknown): MemoChange {
   if (record(value)) {
     const { kind, memoId, expectedVersionId, link } = value;
-    if (kind === 'create') return { kind, body: textSnapshot(value.body) };
+    if (kind === 'create') return { kind, body: textSnapshot(value.body), ...organization(value) };
     if (isKnowledgeId(memoId) && isKnowledgeId(expectedVersionId)) {
       if (kind === 'trash' || kind === 'restore') return { kind, memoId, expectedVersionId };
-      if (kind === 'revise') return { kind, memoId, expectedVersionId, body: textSnapshot(value.body) };
+      if (kind === 'revise' && (value.body !== undefined || value.tags !== undefined || value.pinned !== undefined))
+        return {
+          kind,
+          memoId,
+          expectedVersionId,
+          ...(value.body !== undefined ? { body: textSnapshot(value.body) } : {}),
+          ...organization(value),
+        };
       if (kind === 'link' && record(link) && Object.keys(link).length === 1) {
         const { add, remove } = link;
         if (isKnowledgeId(add)) return { kind, memoId, expectedVersionId, link: { add } };
@@ -109,7 +192,7 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): 
   const seen = new Set<string>();
   for (const row of value.items) {
     if (!record(row)) return failed;
-    const { revisionId, savedAt, excerpt, createdAt, deletedAt, restoreUntil } = row;
+    const { revisionId, savedAt, excerpt, createdAt, deletedAt, restoreUntil, pinned, tags: labels } = row;
     if (!isKnowledgeId(revisionId) || !date(savedAt) || typeof excerpt !== 'string' || excerpt.length > 320)
       return failed;
     const id = query.kind === 'history' ? revisionId : row.memoId;
@@ -122,13 +205,21 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): 
     const ids = receipt(row);
     if (
       !ids ||
+      typeof pinned !== 'boolean' ||
+      !tags(labels) ||
       !date(createdAt) ||
       !(deletedAt === null || date(deletedAt)) ||
       !(restoreUntil === null || date(restoreUntil)) ||
-      (query.kind === 'active' ? deletedAt !== null || restoreUntil !== null : !deletedAt || !restoreUntil)
+      (query.kind !== 'trashed' ? deletedAt !== null || restoreUntil !== null : !deletedAt || !restoreUntil)
     )
       return failed;
-    items.push({ ...ids, savedAt, excerpt, createdAt, deletedAt, restoreUntil });
+    items.push({ ...ids, savedAt, excerpt, createdAt, deletedAt, restoreUntil, pinned, tags: labels });
+  }
+  if (query.kind === 'search') {
+    const { examined } = value;
+    if (typeof examined !== 'number' || !Number.isSafeInteger(examined) || examined < items.length || examined > 128)
+      return failed;
+    return { state: 'page', page: { items, next: value.next, examined } };
   }
   return { state: 'page', page: { items, next: value.next } };
 }
@@ -155,21 +246,18 @@ async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<
 
 export async function readMemo(client: KernelClient, accountId: string, request: MemoQuery): Promise<MemoResult> {
   const memos = client.accounts({ accountId }).knowledge.memos;
-  const result =
-    request.kind === 'read'
-      ? await memos({ memoId: request.memoId }).get({
-          query: request.revisionId ? { revisionId: request.revisionId } : {},
-          fetch,
-        })
-      : request.kind === 'history'
-        ? await memos({ memoId: request.memoId }).history.get({
-            query: { limit, ...(request.cursor ? { cursor: request.cursor } : {}) },
-            fetch,
-          })
-        : await memos.get({
-            query: { state: request.kind, limit, ...(request.cursor ? { cursor: request.cursor } : {}) },
-            fetch,
-          });
+  function retrieve() {
+    if (request.kind === 'read')
+      return memos({ memoId: request.memoId }).get({
+        query: request.revisionId ? { revisionId: request.revisionId } : {},
+        fetch,
+      });
+    const page = { limit, ...(request.cursor ? { cursor: request.cursor } : {}) };
+    if (request.kind === 'search') return memos.$search.post({ ...request.filters, ...page }, { fetch });
+    if (request.kind === 'history') return memos({ memoId: request.memoId }).history.get({ query: page, fetch });
+    return memos.get({ query: { state: request.kind, ...page }, fetch });
+  }
+  const result = await retrieve();
   if (result.status === 401 || result.status === 403) return { state: 'retired' };
   if (result.status === 404) return { state: 'missing' };
   if (result.status === 409 || result.status === 400) return { state: 'stale' };
@@ -177,13 +265,15 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (result.status !== 200 || !record(value)) return { state: 'unavailable' };
   if (request.kind !== 'read') return readPage(request, value);
   const ids = receipt(value);
-  const { createdAt, savedAt, subjectIds } = value;
+  const { createdAt, savedAt, subjectIds, pinned, tags: labels } = value;
   if (
     !ids ||
     ids.memoId !== request.memoId ||
     (request.revisionId && ids.revisionId !== request.revisionId) ||
     !date(savedAt) ||
     !date(createdAt) ||
+    typeof pinned !== 'boolean' ||
+    !tags(labels) ||
     !Array.isArray(subjectIds) ||
     subjectIds.length > 16 ||
     !subjectIds.every((id) => id === null || isKnowledgeId(id))
@@ -194,15 +284,16 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', canonical));
   if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== value.sha256)
     return { state: 'unavailable' };
-  const links = await memoLinks(client, subjectIds);
-  return { state: 'detail', detail: { ...ids, createdAt, savedAt, body, links } };
+  // Notebook and download pickers need only the number of withheld links.
+  const links = request.resolveLinks === false ? subjectIds.map(() => null) : await memoLinks(client, subjectIds);
+  return { state: 'detail', detail: { ...ids, createdAt, savedAt, body, links, pinned, tags: labels } };
 }
 
 export async function writeMemo(client: KernelClient, { change, binding }: MemoIntent): Promise<MemoOutcome> {
   const memos = client.accounts({ accountId: binding.viewer }).knowledge.memos;
   const options = { headers: { 'idempotency-key': JSON.stringify(binding.idempotencyKey) }, fetch };
   function send() {
-    if (change.kind === 'create') return memos.post({ body: change.body }, options);
+    if (change.kind === 'create') return memos.post({ body: change.body, ...organization(change) }, options);
     const memo = memos({ memoId: change.memoId });
     const basis = { expectedVersionId: change.expectedVersionId };
     switch (change.kind) {
@@ -211,7 +302,7 @@ export async function writeMemo(client: KernelClient, { change, binding }: MemoI
       case 'restore':
         return memo.$restore.post(basis, options);
       case 'revise':
-        return memo.put({ ...basis, body: change.body }, options);
+        return memo.put({ ...basis, ...(change.body ? { body: change.body } : {}), ...organization(change) }, options);
       case 'link':
         return memo.put({ ...basis, link: change.link }, options);
     }
