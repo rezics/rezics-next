@@ -52,16 +52,19 @@ function disclosure({ document, failure }: Source) {
 }
 
 export async function inspectPair(entry: Entry, proposal: KnowledgeReadRequest, active: () => boolean) {
-  const left = await inspect(entry);
+  let left = await inspect(entry);
   if (!active()) return;
   const right = await inspect({ request: proposal });
   if (!active()) return;
+  // A later denial of the live document retires an earlier reading of it in this pair.
+  if (proposal.documentId === entry.request.documentId && !proposal.revisionId && right.failure === 'missing')
+    left = { request: entry.request, comment: '', failure: 'missing' };
   const selected = summarize(entry, left);
   const candidate = summarize({ request: proposal }, right);
   const same = !!left.document && !!right.document && sameKnowledgeRequest(selected.request, candidate.request);
   const comparable = left.document && right.document && left.document.documentId === right.document.documentId;
   return {
-    selected,
+    selected: same ? candidate : selected,
     candidate,
     same,
     // Compare public projections only. A closed citation supplies no text, even if the revision reappears.

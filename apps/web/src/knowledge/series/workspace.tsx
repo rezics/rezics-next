@@ -81,6 +81,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
           notes.map((note) => note.request),
         )
       : null;
+  const publications = notes.flatMap((row) => (row.summary ? [row.request.citation!.publicationId!] : []));
   const peers = notes.flatMap((row) => (row.summary ? [row.request.revisionId!] : []));
 
   useLayoutEffect(() => {
@@ -92,7 +93,9 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       moved.current && target?.querySelector<HTMLButtonElement>('[data-move="' + moved.current + '"]:enabled');
     const control = moved.current ? arrow || target?.querySelector<HTMLButtonElement>('[data-move]:enabled') : null;
     moved.current = null;
-    (control ?? target?.querySelector<HTMLButtonElement>('h2 button') ?? target)?.focus({ preventScroll: true });
+    (control ?? target?.querySelector<HTMLButtonElement>('h2 button, [data-check-publication]') ?? target)?.focus({
+      preventScroll: true,
+    });
     target?.scrollIntoView({ block: 'center' });
   });
 
@@ -141,7 +144,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     setNotes(fresh);
     setBusy(false);
     setMode(next === 'review' && failed !== -1 ? 'edit' : next);
-    if (position !== undefined) focus.current = failed === -1 || next === 'read' ? position : failed;
+    if (position !== undefined) focus.current = failed !== -1 && next === 'review' ? failed : position;
   }
 
   function add(link: string, reject: (message: string) => void = setNotice) {
@@ -272,7 +275,12 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                         </button>
                       )}
                     </h2>
-                    <PublicationLine publishedAt={summary.publishedAt} request={request} peers={peers} />
+                    <PublicationLine
+                      publishedAt={summary.publishedAt}
+                      request={request}
+                      peers={peers}
+                      {...(original ? { publications } : {})}
+                    />
                     {summary.excerpt && (
                       <p className="text-sm leading-relaxed">
                         <bdi>{summary.excerpt}</bdi>
@@ -296,6 +304,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                     variant="outline"
                     className={knowledgeControl}
                     disabled={busy}
+                    data-check-publication
                     onClick={() => {
                       setNotes(notes.map(address));
                       setChecking(index);

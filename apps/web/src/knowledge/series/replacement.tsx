@@ -1,5 +1,4 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ExternalLink } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -35,7 +34,7 @@ function Pair({ pair, live }: { pair: PublicationPair; live: boolean }) {
   }
   return (
     <>
-      {same && <p role="status">{m.knowledge_series_same()}</p>}
+      {same && <p role="status">{live ? m.knowledge_series_same() : m.knowledge_publication_unchanged()}</p>}
       {reissued && <p role="status">{m.knowledge_series_reissued()}</p>}
       {changes && (
         <div ref={tools} tabIndex={-1} className="space-y-2 text-sm focus-visible:outline-2 focus-visible:outline-ring">
@@ -83,14 +82,13 @@ function Pair({ pair, live }: { pair: PublicationPair; live: boolean }) {
                     <bdi>{summary.title}</bdi>
                     <ExternalLink aria-hidden className="size-4 shrink-0" />
                   </a>
-                  <div className="text-sm text-muted-foreground">
-                    <PublicationLine publishedAt={summary.publishedAt} request={request} peers={revisions} />
-                    <div>
-                      {m.knowledge_publication_heading()} ·{' '}
-                      <bdi dir="ltr" className="font-mono text-xs">
-                        {shortenIdentifier(request.citation!.publicationId!, publications)}
-                      </bdi>
-                    </div>
+                  <div>
+                    <PublicationLine
+                      publishedAt={summary.publishedAt}
+                      request={request}
+                      peers={revisions}
+                      publications={publications}
+                    />
                   </div>
                   {difference ? (
                     block ? (
@@ -153,21 +151,21 @@ export function Replacement({
   const panel = useRef<HTMLElement>(null);
   const live = proposal.documentId === documentId && !proposal.revisionId;
 
-  async function check(request: KnowledgeReadRequest, confirm?: PublicationPair) {
+  async function check(request: KnowledgeReadRequest, previous?: string, confirm = false) {
     const id = ++sequence.current;
     setProposal(request);
     setPair(undefined);
     setNotice('');
     const result = await inspectPair(entry, request, () => id === sequence.current);
     if (!result || id !== sequence.current) return;
-    if (confirm && result.identity === confirm.identity && result.candidate.summary) {
+    if (confirm && result.identity === previous && result.candidate.summary) {
       finish(result.candidate.request);
       return;
     }
-    if (confirm) setNotice(m.knowledge_series_stale());
+    if (previous && previous !== result.identity) setNotice(m.knowledge_series_stale());
     setPair(result);
   }
-  const refresh = useEffectEvent(() => void check(proposal));
+  const refresh = useEffectEvent(() => void check(proposal, pair?.identity));
   useLayoutEffect(() => {
     refresh();
     const recheck = () => {
@@ -180,7 +178,6 @@ export function Replacement({
     };
   }, []);
   useLayoutEffect(() => {
-    if (!pair) return;
     const heading = panel.current?.querySelector('h1');
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'center' });
@@ -217,7 +214,7 @@ export function Replacement({
           {m.knowledge_series_keep()}
         </Button>
         {allowed && (
-          <Button type="button" className={knowledgeControl} onClick={() => void check(proposal, pair)}>
+          <Button type="button" className={knowledgeControl} onClick={() => void check(proposal, pair.identity, true)}>
             {m.knowledge_series_replace({ position: index + 1 })}
           </Button>
         )}
