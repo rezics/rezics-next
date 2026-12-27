@@ -4,6 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
+import { readCopyDetailCurrent } from '../copies-actions';
+import { copiesAddress, sameCopiesAddress } from '../copies-query';
 import type { CopiesOrigin } from '../copies-page';
 import type { CopyItem } from '../copies-read';
 import { InventoryLoan, useInventoryLoans } from '../copy-inventory-loans';
@@ -15,15 +17,22 @@ function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peer
   const [location, setLocation] = useState<string>();
   const [busy, setBusy] = useState(false);
   async function check() {
-    if (!origin.isCurrent('copy.get') || busy) return;
+    if (!origin.viewer || !origin.isCurrent('copy.get') || busy) return;
     setBusy(true);
-    const result = await origin.readDetail(id).catch(() => null);
+    setLocation(undefined);
+    // The walk can include other Subjects than the one selected on the originating Copies page.
+    const address = copiesAddress({}, getLocale());
+    const current = await readCopyDetailCurrent({ data: { id } }).catch(() => null);
     if (!origin.isCurrent('copy.get')) return;
-    setLocation(
-      result?.ok && result.copy.id === id
-        ? result.copy.location || m.library_walk_unassigned()
-        : m.library_subject_unavailable(),
-    );
+    const copy =
+      current?.sessionSubject === origin.viewer &&
+      current.id === id &&
+      sameCopiesAddress(current.requested, address) &&
+      current.result.ok &&
+      current.result.copy.id === id
+        ? current.result.copy
+        : null;
+    setLocation(copy ? (copy.location ?? m.library_walk_unassigned()) : m.library_subject_unavailable());
     setBusy(false);
   }
   return (
@@ -34,9 +43,9 @@ function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peer
           {m.library_walk_locate()}
         </Button>
       )}
-      {location && (
+      {location !== undefined && (
         <bdi className="whitespace-pre-wrap" role="status">
-          {location}
+          {location === '' ? '“”' : location}
         </bdi>
       )}
     </li>
@@ -126,7 +135,7 @@ export function Checklist({
           </p>
           <ul>
             {changed.map((id) => (
-              <Changed key={id} id={id} peers={changed} />
+              <Changed key={id} origin={origin} id={id} peers={changed} />
             ))}
           </ul>
         </div>
@@ -172,10 +181,11 @@ export function Checklist({
               <InventoryLoan loan={loan} />
             </div>
             <div className="space-y-1 text-sm sm:text-end">
-              {(review || state === 'unknown' || state === 'conflict') && (
+              {review && state === 'loan' && mark && <p className="font-medium">{labels[mark]}</p>}
+              {((review && state !== 'loan') || state === 'unknown' || state === 'conflict') && (
                 <p className="font-medium">
                   {labels[state]}
-                  {mark && mark !== state && <> · {labels[mark]}</>}
+                  {review && mark && mark !== state && <> · {labels[mark]}</>}
                 </p>
               )}
               {!review && (
