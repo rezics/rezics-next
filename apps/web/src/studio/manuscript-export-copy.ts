@@ -1,4 +1,7 @@
+import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { manuscriptCopy } from './manuscript-editor-copy';
+import { englishManuscriptFormat, type ManuscriptFormat } from './manuscript-export-text';
 
 const en = {
   entry: 'Export manuscript',
@@ -7,7 +10,7 @@ const en = {
   scope:
     'Includes the saved opening and the versions in your draft outline. Save edits and update the outline first. Unplaced drafts stay in Studio.',
   byline: 'Author or pen name (optional)',
-  whole: 'Full draft outline',
+  whole: englishManuscriptFormat.whole,
   choose: 'Choose a chapter range',
   first: 'First chapter',
   last: 'Last chapter',
@@ -15,7 +18,7 @@ const en = {
   defaults: 'Each chapter’s default',
   exact: 'Enter a code such as fr to require that language for every chapter.',
   prepare: 'Choose chapters',
-  selected: 'Selected chapters',
+  selected: englishManuscriptFormat.selected,
   settings: 'File settings',
   shortest: 'Shortest first',
   preview: 'Preview file',
@@ -33,8 +36,8 @@ const en = {
   format:
     'Plain text keeps the words, including spoilers. Styling, link targets and Subject references are omitted. Mentions become @.',
   media: 'Media files are marked in the text. Send the files separately.',
-  attachment: 'Media omitted',
-  credits: 'Versions and licences',
+  attachment: englishManuscriptFormat.attachment,
+  credits: englishManuscriptFormat.credits,
   unavailable: 'Reading stopped. Retry here to continue from the same place. Closing clears this copy.',
   missing: 'This entry is unavailable. Check the outline or leave it out of the file.',
   post: 'This chapter reuses a discussion and cannot be included.',
@@ -349,3 +352,21 @@ export const exportCopy: Record<Locale, typeof en> = {
       'Esta sección carece de texto utilizable o incluye un bloque interactivo. Revísala en Studio o cambia el intervalo.',
   },
 };
+
+export function webManuscriptFormat(locale: Locale): ManuscriptFormat {
+  const { whole, selected, attachment, credits } = exportCopy[locale];
+  return {
+    locale,
+    whole,
+    selected,
+    attachment,
+    credits,
+    opening: manuscriptCopy[locale].opening,
+    chapter: m.book_reader_chapter({}, { locale }),
+    chapters: m.book_contents_chapters({}, { locale }),
+    part: m.book_reader_part({}, { locale }),
+    missingChapter: m.studio_book_history_chapter_unavailable({}, { locale }),
+    structure: m.studio_book_structure_version({}, { locale }),
+    unknownLanguage: m.book_reader_language_unknown({}, { locale }),
+  };
+}

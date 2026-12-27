@@ -1,28 +1,56 @@
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { readWithin } from '../kernel/read-deadline';
 import type { StudioResult } from './contract';
-import { hostedBookNative, hostedOutlineWindowNative, readHostedDraftLanguages } from './hosted-actions';
-import { readPointVersion } from './hosted-draft-point-version';
 import {
-  type HostedOwnedBook,
+  hostedChapterFor,
+  sameHostedTarget,
   sameHostedViewer,
+  type HostedDocumentTarget,
+  type HostedDraftLanguageRequest,
+  type HostedDraftLanguages,
+  type HostedOwnedBook,
   type HostedOutlineWindowPage,
+  type HostedOutlineWindowRequest,
   type HostedOwnerBook,
+  type HostedOwnerViewer,
 } from './hosted-contract';
-import { manuscriptNative } from './manuscript-actions';
-import type { ManuscriptBinding } from './manuscript-editor-visit';
 import {
   copyBytes,
+  englishManuscriptFormat,
   exportSection,
   ExportStopped,
+  manuscriptFile,
+  selectManuscript,
   type BlockedChapter,
+  type ExportDocument,
+  type ExportIssue,
   type ExportOptions,
-  type ReviewRow,
+  type ManuscriptFormat,
 } from './manuscript-export-text';
+
+type DocumentRequest = HostedDocumentTarget | Pick<HostedDocumentTarget, 'catalogueId' | 'documentId' | 'revisionId'>;
+type LanguageRequest = Pick<
+  HostedDraftLanguageRequest,
+  'expectedViewer' | 'catalogueId' | 'revisionId' | 'occurrenceId'
+> & {
+  query: { language: string };
+};
+
+/** Readers run under one current author. There is no way to ask for a latest chapter or a Post. */
+export type ManuscriptExportReaders = {
+  readOwn(viewer: HostedOwnerViewer, catalogueId: string, signal: AbortSignal): Promise<StudioResult<HostedOwnedBook>>;
+  readOutline(input: HostedOutlineWindowRequest, signal: AbortSignal): Promise<StudioResult<HostedOutlineWindowPage>>;
+  readLanguage(input: LanguageRequest, signal: AbortSignal): Promise<StudioResult<HostedDraftLanguages>>;
+  readDocument(input: DocumentRequest, signal: AbortSignal): Promise<StudioResult<ExportDocument>>;
+};
+export type ManuscriptPreview = ReturnType<typeof manuscriptFile>;
 
 type OriginalBook = Extract<HostedOwnerBook, { threadId: null }>;
 type Slot = HostedOutlineWindowPage['items'][number];
 type Chapter = Extract<Slot, { kind: 'chapter'; availability: 'available' }>;
 type Source = { part: string; depth: number } | { row: Chapter; number: number; depth: number } | BlockedChapter;
+type PreparedRow = Exclude<Source, { row: Chapter }> | ReturnType<typeof exportSection>;
+type ReviewedRow = Readonly<PreparedRow & { occurrenceId: string | null }>;
 type Branch = { id: string | null; next: number; part: string | null; included: boolean };
 
 export type CopyProgress = {
@@ -33,43 +61,98 @@ export type CopyProgress = {
   title?: string;
 };
 
-export type ManuscriptReview = {
+export type ManuscriptReview = Readonly<{
   title: string;
   outline: string;
-  rows: ReviewRow[];
+  rows: readonly ReviewedRow[];
   chapters: number;
-};
+}>;
 
 /** One visit, one immutable outline and one pending read. The cursor and next unread body
  * advance only after successful work. No local store or server job receives the copy. */
 export class ManuscriptExportJob {
-  private owner?: HostedOwnedBook;
-  private readonly plan: Source[] = [];
+  private owner?: OriginalBook;
+  private review?: ManuscriptReview;
+  private file: ManuscriptPreview | undefined;
+  private running = false;
+  private stopped?: ExportIssue;
+  private readonly viewer: HostedOwnerViewer;
+  readonly options: ExportOptions;
+  readonly format: ManuscriptFormat;
+  private readonly plan: (Source & { occurrenceId: string })[] = [];
   private readonly parents: Branch[] = [{ id: null, next: 0, part: null, included: true }];
   private readonly seen = new Set<string>();
   private readonly emptyCursors = new Set<string>();
   private cursor: string | null = null;
   private outlined = false;
   private chapters = 0;
-  private readonly rows: ReviewRow[] = [];
+  private readonly rows: ReviewedRow[] = [];
   private bytes = 0;
 
   constructor(
     private readonly catalogueId: string,
-    private readonly binding: Pick<ManuscriptBinding, 'locale' | 'viewer'>,
-    readonly options: ExportOptions,
+    viewer: HostedOwnerViewer,
+    options: ExportOptions,
     private readonly current: () => boolean,
-  ) {}
+    private readonly readers: ManuscriptExportReaders,
+    format: ManuscriptFormat = englishManuscriptFormat,
+  ) {
+    this.viewer = Object.freeze({ ...viewer });
+    if (!options) throw new ExportStopped('range');
+    const { byline, language, range } = options;
+    if (
+      range !== null &&
+      (!range ||
+        !Number.isSafeInteger(range.first) ||
+        !Number.isSafeInteger(range.last) ||
+        range.first < 1 ||
+        range.last < range.first)
+    )
+      throw new ExportStopped('range');
+    if (language !== null && canonicalLanguageKey(language) !== language) throw new ExportStopped('translation');
+    if (typeof byline !== 'string' || byline.length > 180 || /[\r\n\0]/u.test(byline) || !byline.isWellFormed())
+      throw new ExportStopped('unsupported');
+    this.options = Object.freeze({ byline: byline.trim(), language, range: range && Object.freeze({ ...range }) });
+    this.format = Object.freeze({ ...format });
+  }
+
+  private checkCurrent() {
+    try {
+      if (this.current() !== true) this.stopped = 'denied';
+    } catch {
+      this.stopped = 'denied';
+    }
+    if (this.stopped) throw new ExportStopped(this.stopped);
+  }
+
+  private async run<T>(signal: AbortSignal, operation: () => Promise<T>): Promise<T> {
+    if (this.running) throw new ExportStopped('unavailable');
+    this.running = true;
+    try {
+      this.checkCurrent();
+      signal.throwIfAborted();
+      const result = await operation();
+      this.checkCurrent();
+      signal.throwIfAborted();
+      return result;
+    } catch (error) {
+      const issue = error instanceof ExportStopped ? error.issue : 'unavailable';
+      if (issue !== 'unavailable') this.stopped = issue;
+      throw new ExportStopped(issue);
+    } finally {
+      this.running = false;
+    }
+  }
 
   private async read<T>(
     signal: AbortSignal,
     request: (signal: AbortSignal) => Promise<StudioResult<T>>,
     missing: 'missing' | 'translation' | 'denied' = 'missing',
   ): Promise<T> {
-    if (!this.current()) throw new ExportStopped('denied');
+    this.checkCurrent();
     const result = await readWithin(request, signal, 20_000);
     signal.throwIfAborted();
-    if (!this.current()) throw new ExportStopped('denied');
+    this.checkCurrent();
     if (result.ok) return result.value;
     const { kind, notFound } = result.error;
     if (kind === 'denied' || kind === 'withdrawn') throw new ExportStopped('denied');
@@ -77,32 +160,32 @@ export class ManuscriptExportJob {
     throw new ExportStopped(notFound ? missing : 'unavailable');
   }
 
-  async verify(signal: AbortSignal) {
-    const { viewer } = this.binding;
+  private async verify(signal: AbortSignal) {
+    const { viewer } = this;
     const owner = await this.read(
       signal,
-      (request) => hostedBookNative.readOwn(viewer.accountId, this.catalogueId, request, viewer),
+      (request) => this.readers.readOwn(viewer, this.catalogueId, request),
       'denied',
     );
     const { item, viewer: observed } = owner;
     if (!sameHostedViewer(observed, viewer) || item.catalogueId !== this.catalogueId || item.threadId !== null)
       throw new ExportStopped('denied');
-    const book = this.owner?.item;
+    const book = this.owner;
     if (
-      book?.threadId === null &&
+      book &&
       (item.headRevisionId !== book.headRevisionId ||
         item.documentRevisionId !== book.documentRevisionId ||
         item.title !== book.title)
     )
       throw new ExportStopped('stale');
-    this.owner = owner;
+    this.owner = item;
     return item;
   }
 
   private include(id: string, source: Source) {
     if (this.plan.length >= 8192) throw new ExportStopped('limit');
     this.seen.add(id);
-    this.plan.push(source);
+    this.plan.push({ ...source, occurrenceId: id });
   }
 
   /** The native preorder includes withheld slots. Never renumber around one or
@@ -153,7 +236,7 @@ export class ManuscriptExportJob {
       sourceRevisionId: null,
     };
     const page = await this.read(signal, (request) =>
-      hostedOutlineWindowNative.readOutlineWindow({ revision, cursor: this.cursor }, request),
+      this.readers.readOutline({ revision, cursor: this.cursor }, request),
     );
     if (
       page.revisionId !== revision.revisionId ||
@@ -176,22 +259,20 @@ export class ManuscriptExportJob {
   }
 
   private async chapter(book: OriginalBook, source: Chapter, number: number, depth: number, signal: AbortSignal) {
-    const { locale, viewer: expectedViewer } = this.binding;
+    const { viewer: expectedViewer, format } = this;
     const { catalogueId } = this;
     const { language } = this.options;
     let row = source;
     if (language && source.selectedLanguage !== language) {
       const data = {
-        locale,
         catalogueId,
         expectedViewer,
         revisionId: book.headRevisionId,
         occurrenceId: source.occurrenceId,
         query: { language },
       };
-      const result = await this.read(signal, (signal) => readHostedDraftLanguages({ data, signal }), 'translation');
-      if (!('occurrence' in result) || result.occurrence.selectedLanguage !== language)
-        throw new ExportStopped('translation');
+      const result = await this.read(signal, (signal) => this.readers.readLanguage(data, signal), 'translation');
+      if (!('occurrence' in result)) throw new ExportStopped('stale');
       row = result.occurrence;
       if (
         result.revisionId !== book.headRevisionId ||
@@ -201,28 +282,33 @@ export class ManuscriptExportJob {
         row.parentId !== source.parentId
       )
         throw new ExportStopped('stale');
+      if (row.selectedLanguage !== language) throw new ExportStopped('translation');
     }
     const { target } = row;
     if (!('documentId' in target)) throw new ExportStopped('post');
-    const version = await this.read(signal, (request) =>
-      readPointVersion({ owner: this.owner!, locale, manuscripts: manuscriptNative }, target, undefined, request),
-    );
-    if (!('view' in version)) throw new ExportStopped('missing');
-    const { view } = version;
-    return exportSection(view, row.title, number, depth, row.selectedLanguage ?? null, locale);
+    if (!hostedChapterFor(catalogueId, target)) throw new ExportStopped('stale');
+    const view = await this.read(signal, (request) => this.readers.readDocument(target, request));
+    if (view.authorId !== expectedViewer.accountId) throw new ExportStopped('denied');
+    if (!sameHostedTarget(view, target)) throw new ExportStopped('stale');
+    return exportSection(view, row.title, number, depth, row.selectedLanguage ?? null, format);
   }
 
-  private append(row: ReviewRow) {
+  private append(row: PreparedRow, occurrenceId: string | null) {
     const content = 'part' in row ? row.part : 'issue' in row ? row.title : row.text;
     this.bytes += new TextEncoder().encode(content).byteLength;
     if (this.bytes > copyBytes) throw new ExportStopped('limit');
-    this.rows.push(row);
+    this.rows.push(Object.freeze({ ...row, occurrenceId }));
   }
 
   /** Yield to an explicit continuation even for an indefinitely sparse outline. */
-  async prepare(signal: AbortSignal, update: (status: CopyProgress) => void): Promise<ManuscriptReview | null> {
-    const { locale, viewer: expectedViewer } = this.binding;
+  prepare(signal: AbortSignal, update: (status: CopyProgress) => void = () => {}): Promise<ManuscriptReview | null> {
+    return this.run(signal, () => this.advance(signal, update));
+  }
+
+  private async advance(signal: AbortSignal, update: (status: CopyProgress) => void): Promise<ManuscriptReview | null> {
+    const { viewer: expectedViewer, format } = this;
     const book = await this.verify(signal);
+    if (this.review) return this.review;
     const { catalogueId, headRevisionId: outline, documentRevisionId: revisionId, title } = book;
     let steps = 200;
     while (!this.outlined) {
@@ -238,10 +324,7 @@ export class ManuscriptExportJob {
     if (!this.rows.length) {
       update({ phase: 'text', count: 0, total: chapters });
       const view = await this.read(signal, (request) =>
-        manuscriptNative.readDocument(
-          { locale, expectedViewer, catalogueId, documentId: catalogueId, revisionId },
-          request,
-        ),
+        this.readers.readDocument({ catalogueId, documentId: catalogueId, revisionId }, request),
       );
       if (
         view.authorId !== expectedViewer.accountId ||
@@ -253,12 +336,12 @@ export class ManuscriptExportJob {
       )
         throw new ExportStopped('stale');
       const language = view.body.doc.attrs?.lang;
-      this.append(exportSection(view, title, 0, 0, typeof language === 'string' ? language : null, locale));
+      this.append(exportSection(view, title, 0, 0, typeof language === 'string' ? language : null, format), null);
     }
     while (this.rows.length <= this.plan.length) {
       const source = this.plan[this.rows.length - 1]!;
       if (!('row' in source)) {
-        this.append(source);
+        this.append(source, source.occurrenceId);
         continue;
       }
       const { number, row } = source;
@@ -271,24 +354,50 @@ export class ManuscriptExportJob {
       });
       if (steps-- === 0) return null;
       try {
-        this.append(await this.chapter(book, row, number, source.depth, signal));
+        this.append(await this.chapter(book, row, number, source.depth, signal), source.occurrenceId);
       } catch (error) {
         // A known format or language conflict can be explicitly excluded. A failed read,
         // lost admission or changed identity still stops the entire operation.
         if (!(error instanceof ExportStopped)) throw error;
         const { issue } = error;
         if (issue !== 'post' && issue !== 'translation' && issue !== 'unsupported') throw error;
-        this.append({ number, title: row.title, issue });
+        this.append({ number, title: row.title, issue }, row.occurrenceId);
       }
     }
 
     update({ phase: 'verify', count: chapters });
     await this.verify(signal);
-    return {
-      title,
-      outline,
-      chapters,
-      rows: this.rows,
-    };
+    this.review = Object.freeze({ title, outline, chapters, rows: Object.freeze(this.rows) });
+    return this.review;
+  }
+
+  /** Compile only from this job's completed, immutable review. Earlier previews expire. */
+  preview(excluded: ReadonlySet<number>): ManuscriptPreview {
+    this.checkCurrent();
+    if (this.running || !this.review) throw new ExportStopped('unavailable');
+    this.file = undefined;
+    const { title, outline, chapters, rows } = this.review;
+    const first = this.options.range?.first ?? 1;
+    for (const number of excluded) {
+      if (!Number.isSafeInteger(number) || number < first || number - first >= chapters)
+        throw new ExportStopped('range');
+    }
+    this.file = manuscriptFile(selectManuscript(rows, excluded), title, outline, this.options, this.format);
+    return this.file;
+  }
+
+  /** No write or transfer. Authorize just the file whose immutable preview the host approved. */
+  deliver(preview: ManuscriptPreview, signal: AbortSignal) {
+    return this.run(signal, async () => {
+      if (!this.file || this.file !== preview) throw new ExportStopped('stale');
+      await this.verify(signal);
+      return {
+        filename: preview.filename,
+        blob: preview.blob,
+        get text() {
+          return preview.pages.join('');
+        },
+      };
+    });
   }
 }

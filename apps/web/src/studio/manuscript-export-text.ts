@@ -1,9 +1,30 @@
 import { countDocumentText, documentText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
-import { m } from '../paraglide/messages.js';
-import type { Locale } from '../paraglide/runtime.js';
-import type { ManuscriptView } from './manuscript-contract';
-import { manuscriptCopy } from './manuscript-editor-copy';
-import { exportCopy } from './manuscript-export-copy';
+import type { HostedDocumentTarget } from './hosted-contract';
+
+// The file format has an English default. Studio supplies its active translations at the edge.
+export const englishManuscriptFormat = {
+  locale: 'en',
+  opening: 'Book opening',
+  whole: 'Full draft outline',
+  selected: 'Selected chapters',
+  chapter: 'Chapter',
+  chapters: 'Chapters',
+  part: 'Part',
+  missingChapter: 'Chapter unavailable',
+  attachment: 'Media omitted',
+  credits: 'Versions and licences',
+  structure: 'Structure version',
+  unknownLanguage: 'Language unspecified',
+};
+export type ManuscriptFormat = Readonly<typeof englishManuscriptFormat>;
+
+export type ExportDocument = HostedDocumentTarget & {
+  title: string;
+  authorId: string;
+  headRevisionId: string;
+  body: DocumentSnapshot;
+  licence: string;
+};
 
 export type ExportOptions = {
   byline: string;
@@ -50,7 +71,7 @@ export class ExportStopped extends Error {
 
 // Keep the document package's visible-text rules, including inert mentions. Mark scene breaks,
 // readings and note definitions which are not themselves paragraphs in its search projection.
-function manuscriptText(body: DocumentSnapshot, locale: Locale) {
+function manuscriptText(body: DocumentSnapshot, format: ManuscriptFormat) {
   let media = false;
   function project(node: DocumentNode): DocumentNode {
     const { attrs, type } = node;
@@ -66,7 +87,7 @@ function manuscriptText(body: DocumentSnapshot, locale: Locale) {
       case 'image': {
         media = true;
         const label = attrs?.alt || attrs?.caption || attrs?.title;
-        return paragraph('[' + exportCopy[locale].attachment + ']' + (label ? ' ' + label : ''));
+        return paragraph('[' + format.attachment + ']' + (label ? ' ' + label : ''));
       }
       case 'extensionBlock':
       case 'extensionInline':
@@ -98,7 +119,7 @@ function manuscriptText(body: DocumentSnapshot, locale: Locale) {
     let words = counts.runs;
     if (counts.needsSegmentation && typeof Intl.Segmenter === 'function') {
       words = 0;
-      for (const item of new Intl.Segmenter(locale, { granularity: 'word' }).segment(text))
+      for (const item of new Intl.Segmenter(format.locale, { granularity: 'word' }).segment(text))
         if (item.isWordLike) words++;
     }
     return { text, media, words };
@@ -108,43 +129,43 @@ function manuscriptText(body: DocumentSnapshot, locale: Locale) {
 }
 
 export function exportSection(
-  view: ManuscriptView,
+  view: ExportDocument,
   title: string,
   number: number,
   depth: number,
   language: string | null,
-  locale: Locale,
-): ExportSection {
+  format: ManuscriptFormat,
+): ExportSection & Pick<HostedDocumentTarget, 'documentId' | 'sha256'> {
   if (!title.trim() || !title.isWellFormed() || !view.licence.isWellFormed()) throw new ExportStopped('missing');
   return {
     title,
     number,
     depth,
     language,
+    documentId: view.documentId,
+    sha256: view.sha256,
     licence: view.licence,
     revision: view.revisionId,
     older: view.headRevisionId !== view.revisionId,
-    ...manuscriptText(view.body, locale),
+    ...manuscriptText(view.body, format),
   };
 }
 
-export function copyScope(options: ExportOptions, locale: Locale) {
+export function copyScope(options: ExportOptions, format: ManuscriptFormat) {
   const { range } = options;
-  if (!range) return exportCopy[locale].whole;
-  if (range.first === range.last) return m.book_reader_chapter({}, { locale }) + ' ' + range.first;
-  return m.book_contents_chapters({}, { locale }) + ' ' + range.first + '–' + range.last;
+  if (!range) return format.whole;
+  if (range.first === range.last) return format.chapter + ' ' + range.first;
+  return format.chapters + ' ' + range.first + '–' + range.last;
 }
 
-export function sectionName(row: ReviewRow, locale: Locale) {
-  if ('part' in row) return m.book_reader_part({}, { locale }) + ' · ' + row.part;
-  return row.number
-    ? row.number + '. ' + (row.title || m.studio_book_history_chapter_unavailable({}, { locale }))
-    : manuscriptCopy[locale].opening;
+export function sectionName(row: ReviewRow, format: ManuscriptFormat) {
+  if ('part' in row) return format.part + ' · ' + row.part;
+  return row.number ? row.number + '. ' + (row.title || format.missingChapter) : format.opening;
 }
 
 /** Numbers are positions in this one verified outline. Repeated titles and pins stay independent.
  * For a subset, emit each ancestor once, only when its first included descendant is reached. */
-export function selectManuscript(rows: ReviewRow[], excluded: ReadonlySet<number>) {
+export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlySet<number>) {
   const selected: ExportRow[] = [];
   const parents: Extract<ExportRow, { part: string }>[] = [];
   let emitted = 0;
@@ -196,25 +217,22 @@ export function manuscriptFile(
   title: string,
   outline: string,
   options: ExportOptions,
-  locale: Locale,
+  labels: ManuscriptFormat = englishManuscriptFormat,
 ) {
-  const labels = exportCopy[locale];
   const { selected: rows, blocked, subset, chapters: count } = selection;
   if (blocked) throw new ExportStopped(blocked.issue);
   if (subset && !count) throw new ExportStopped('range');
-  const scope = subset ? labels.selected + ' · ' + selection.ranges.join(', ') : copyScope(options, locale);
+  const scope = subset ? labels.selected + ' · ' + selection.ranges.join(', ') : copyScope(options, labels);
   const contents = [[title, options.byline, scope].filter(Boolean).join('\n') + '\n'];
-  const notes = [labels.credits, m.studio_book_structure_version({}, { locale }) + ' · ' + outline];
+  const notes = [labels.credits, labels.structure + ' · ' + outline];
   for (const row of rows) {
-    const name = sectionName(row, locale);
+    const name = sectionName(row, labels);
     if ('part' in row) {
       contents.push('\n\n' + '  '.repeat(row.depth) + name + '\n');
       continue;
     }
     contents.push('\n\n' + name + '\n\n', row.text, '\n');
-    notes.push(
-      [name, row.language ?? m.book_reader_language_unknown({}, { locale }), row.licence, row.revision].join(' · '),
-    );
+    notes.push([name, row.language ?? labels.unknownLanguage, row.licence, row.revision].join(' · '));
   }
   contents.push('\n\n' + notes.join('\n') + '\n');
   if (contents.some((part) => !part.isWellFormed() || part.includes('\0'))) throw new ExportStopped('unsupported');
@@ -248,5 +266,9 @@ export function manuscriptFile(
     page += chunk.slice(start);
   }
   if (page) pages.push(page);
-  return { blob, pages, filename: 'Studio-' + name + chapters + language + '-' + outline.slice(-8) + '.txt' };
+  return Object.freeze({
+    blob,
+    pages: Object.freeze(pages),
+    filename: 'Studio-' + name + chapters + language + '-' + outline.slice(-8) + '.txt',
+  });
 }
