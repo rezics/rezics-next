@@ -42,7 +42,7 @@ import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './pub
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import checkLinkDate from './link-date-check.sql';
-import { installedDate, readLinkDate, type DateCopy } from './link-date.ts';
+import { installedDate, readLinkDate, readLinkDates, type DateCopy } from './link-date.ts';
 import { holderFacts, holderKeys, labelOrderKey, positionKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
 import { contextLinkChanges, contextRelationMembership, linkChanges, relationRepairPayload } from './link-changes.ts';
@@ -441,15 +441,16 @@ async function applyChangesAtHome(
     const page = changes.slice(offset, offset + 100);
     const pageKey = `in:${partition}:${offset}`;
     if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
-    const dates = new Map<string, LinkDate>();
-    for (const change of page) {
-      if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') continue;
-      const date = dates.get(change.sourceSubjectId) ?? await readLinkDate(pool, change.sourceSubjectId);
-      dates.set(change.sourceSubjectId, date);
-      change.sourceDateVersion = date.version;
-      change.sourceKeyRevision = date.revision;
-      change.sourceType = date.type;
-      change.orderKey = date.date;
+    const dated = page.filter((change) => change.present && !change.refreshKeys && change.outboundOrder === 'date');
+    if (dated.length) {
+      const dates = await readLinkDates(pool, dated.map((change) => change.sourceSubjectId));
+      for (const change of dated) {
+        const date = dates.get(change.sourceSubjectId)!;
+        change.sourceDateVersion = date.version;
+        change.sourceKeyRevision = date.revision;
+        change.sourceType = date.type;
+        change.orderKey = date.date;
+      }
     }
     const quotations = new Map<string, string>();
     const quotationIds = [
@@ -596,16 +597,15 @@ async function applyOutboundChanges(
       const page = routeChanges.slice(offset, offset + 100);
       const pageKey = `out:${route}:${offset}`;
       if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
-      const dates = new Map<string, LinkDate>();
-      for (const change of page) {
-        if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') continue;
-        const holder = dates.get(change.subjectId) ?? await readLinkDate(pool, change.subjectId);
-        dates.set(change.subjectId, holder);
-        setHolderDate(change, holder);
-        if (change.target) {
-          const target = dates.get(change.target) ?? await readLinkDate(pool, change.target);
-          dates.set(change.target, target);
-          setTargetDate(change, target);
+      const dated = page.filter((change) => change.present && !change.refreshKeys && change.outboundOrder === 'date');
+      if (dated.length) {
+        const dates = await readLinkDates(
+          pool,
+          dated.flatMap(({ subjectId, target }) => (target ? [subjectId, target] : [subjectId])),
+        );
+        for (const change of dated) {
+          setHolderDate(change, dates.get(change.subjectId)!);
+          if (change.target) setTargetDate(change, dates.get(change.target)!);
         }
       }
       const typeTargets = page.flatMap((change) =>

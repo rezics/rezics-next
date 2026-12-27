@@ -9,6 +9,9 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
+import { readLinkDate, readLinkDates } from '../../src/semantic/link-date.ts';
+import readDateHead from '../../src/semantic/link-date-head.sql';
+import readDatePoints from '../../src/semantic/link-date-points.sql';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
 import { moderateStatement, moderateSubject } from '../../src/semantic/moderation.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
@@ -380,6 +383,23 @@ test('a disclosed date can move an edition into page one from outside the reques
     await first(action === 'hide' ? later.id : early.id);
     expect(await membership()).toEqual(original);
   }
+
+  // Moderating the early date expanded its slot. Its restored winner must
+  // survive alongside the later native assertion and the Work's empty slot.
+  const missing = newId(32144);
+  const mixed = [later.id, early.id, work.id, early.id, missing, later.id];
+  const observer = observeSql(db.pool);
+  const dates = await readLinkDates(db.pool, mixed).finally(() => observer.close());
+  const points = observer.records.filter(({ statement }) => statement === readDatePoints['~standard'].query.text);
+  expect(points).toHaveLength(1);
+  const exceptions = observer.records
+    .filter(({ statement }) => statement === readDateHead['~standard'].query.text)
+    .map(({ parameters }) => parameters[readDateHead.params.indexOf('subject_id')]);
+  expect(exceptions).toEqual([early.id, missing]);
+  expect(dates.size).toBe(4);
+  for (const id of dates.keys()) expect(dates.get(id)).toEqual(await readLinkDate(db.pool, id));
+  expect(dates.get(work.id)).toMatchObject({ date: '1', version: '0', revision: 1 });
+  expect(dates.get(missing)).toEqual({ date: '1', version: '-1', revision: 0, type: '' });
 });
 
 test('software history keeps same-name releases distinct and drops withdrawn evidence', async () => {
