@@ -42,9 +42,11 @@ and keep the other alerts. Posting a reply never starts a watch.
 - **Status** opens the report. A Realm manager can designate one controlled field
   as its discussion status. Choosing or clearing a status sends an alert. Moving the
   report between ordinary sections does not.
-- **Saved views** opens a new discussion matching a view you subscribed to. Saving a view
-  alone sends nothing. Overlapping subscriptions and place watches send one notice for
-  the same opening.
+- **Saved views** opens a matching discussion published after you subscribed. A first
+  reply, an accepted answer or a manager's approval can complete the match later.
+  Saving a view alone sends nothing. Overlapping subscriptions and place watches send
+  one notice for the same opening. [Which changes qualify](../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+  explains the time limit and what happens if the discussion changes.
 
 Choose **Back to inbox** to resume your filter. Only the current decision can appear.
 An earlier answer or status disappears when replaced or cleared. The discussion and
@@ -56,7 +58,7 @@ Open **Settings** and select **Notifications**. Replies and mentions are optiona
 by default. Changes save automatically unless you are asked to confirm. Moderation decisions remain
 on so you can check the outcome and any appeal deadline.
 
-Where available, [watch new discussions in a Realm](realms.md#combine-a-section-and-a-subject)
+Where available, [watch new discussions in a Realm](realms.md#find-a-phrase-and-return-to-a-list)
 from its list or choose individual options such as **Bugs** and **Releases**. A new discussion
 filed under both can send one notice. Removing one option leaves the others in place. A watch
 on an individual discussion covers replies separately.

@@ -108,7 +108,8 @@ report with a new reply. For a conversation you have already started reading, fo
 ### Find a phrase and return to a list
 
 To find an error message in the report itself, use **Search titles and opening posts**.
-To find a workaround in the responses, use **Search replies**. The search follows the
+To find a workaround in the responses, use **Search replies**. If you chose **No visible
+replies**, search titles and opening posts instead. The search follows the
 selection across pages. Keep going if the first page has no matches but offers another
 page. Open a result to read that version in context. **Back** returns to the list.
 **Copy link** shares the selection and submitted opening search. A reply search phrase
@@ -116,9 +117,9 @@ stays private. Recipients start at the first page they can read.
 
 Use **Saved views** to name a selection such as “Translation bugs for this release”.
 It is private to your account. Reopening the view runs the filters again. Choose a
-subscription separately to hear about matches. Changing a saved selection requires
-a fresh subscription. [Saved views and delivery](../../../services/kernel/src/content/discussion-views.md)
-explains what qualifies.
+subscription separately to hear about matching discussions published after you subscribe.
+An approval or reply can make a new discussion qualify later. When you replace the
+selection, subscribe again if you still want alerts. See [Saved views and delivery](../../../services/kernel/src/content/discussion-views.md).
 
 With private classification access and notifications enabled, select a single direct
 option, open **Discussion notifications** and start watching. Public browsing alone

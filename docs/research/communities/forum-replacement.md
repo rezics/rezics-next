@@ -68,7 +68,7 @@ leave answers off. A Realm needs no fields to use this feature.
 
 Order by activity to find an old report with a new visible reply. Distinguish **no visible
 replies**, **replies without a visible answer** and an **accepted answer**. Choosing questions
-only is a separate decision. In the [discussion list](../../../apps/web/src/threads/navigation.md#read-a-question-and-its-status),
+only is a separate decision. In the [discussion list](../../../apps/web/src/threads/navigation.md#filter-by-replies-and-questions),
 a missing marker cannot prove silence. A reader can resume a conversation independently of
 when it last received a reply.
 
