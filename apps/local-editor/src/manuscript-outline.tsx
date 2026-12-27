@@ -1,16 +1,7 @@
+import { useManuscriptList } from './manuscript-list.ts';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import {
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type Ref,
-} from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import type { Heading, OutlineIndex } from './outline-index.ts';
 import { fullPreview } from './markdown-buffer.ts';
 
@@ -44,38 +35,14 @@ export function ManuscriptOutline({
 }) {
   const doc = view.state.doc;
   const help = useId();
-  const search = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLOListElement>(null);
   const [result, setResult] = useState<{ doc: Text; index: OutlineIndex | null }>();
   const [query, setQuery] = useState('');
   const [depth, setDepth] = useState(6);
   const [line, setLine] = useState(1);
   const [chosen, setChosen] = useState<number>();
-  const pendingFocus = useRef(false);
   const indexing = useRef(false);
   const updating = result?.doc !== doc;
   const index = result?.index;
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      focus: () => search.current?.select(),
-      follow: (next) => {
-        if (open) {
-          setLine(next);
-          setChosen(undefined);
-        }
-      },
-    }),
-    [open],
-  );
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    setLine(view.state.doc.lineAt(view.state.selection.main.head).number);
-    setChosen(undefined);
-    search.current?.select();
-  }, [open, view]);
 
   useEffect(() => {
     if (!updating) return;
@@ -120,52 +87,42 @@ export function ManuscriptOutline({
   const start = Math.floor(Math.max(active, 0) / pageSize) * pageSize;
   const end = Math.min(matches.length, start + pageSize);
 
+  const { search, list, move, navigate } = useManuscriptList({
+    active,
+    total: updating ? 0 : matches.length,
+    pageSize,
+    results: matches,
+    choose: setChosen,
+    onClose,
+    onEnter: () => jump(matches[active]!),
+  });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => search.current?.select(),
+      follow: (next) => {
+        if (open) {
+          setLine(next);
+          setChosen(undefined);
+        }
+      },
+    }),
+    [open],
+  );
+
   useLayoutEffect(() => {
-    const item = list.current?.querySelector('button[tabindex="0"]');
-    if (!(item instanceof HTMLButtonElement)) return;
-    if (pendingFocus.current) item.focus({ preventScroll: true });
-    pendingFocus.current = false;
-    item.scrollIntoView({ block: 'nearest' });
-  }, [active, matches]);
+    if (!open) return;
+    setLine(view.state.doc.lineAt(view.state.selection.main.head).number);
+    setChosen(undefined);
+    search.current?.select();
+  }, [open, view]);
 
   if (!open) return null;
-
-  function move(next: number) {
-    if (updating || !matches.length) return;
-    const position = Math.max(0, Math.min(next, matches.length - 1));
-    if (position === active) list.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-    else {
-      pendingFocus.current = true;
-      setChosen(position);
-    }
-  }
 
   function jump(heading: Heading) {
     if (!index || updating || view.state.doc !== doc || view.composing || view.state.readOnly) return;
     onJump(heading, index.previewLevels);
-  }
-
-  function navigate(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.target === search.current) {
-      if (event.key === 'Enter' && matches[active]) jump(matches[active]!);
-      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') move(active);
-      else return;
-    } else if (list.current?.contains(event.target as Node)) {
-      if (event.key === 'ArrowDown') move(active + 1);
-      else if (event.key === 'ArrowUp') move(active - 1);
-      else if (event.key === 'Home') move(0);
-      else if (event.key === 'End') move(matches.length - 1);
-      else if (event.key === 'PageDown') move(active + pageSize);
-      else if (event.key === 'PageUp') move(active - pageSize);
-      else return;
-    } else return;
-    event.preventDefault();
   }
 
   return (
