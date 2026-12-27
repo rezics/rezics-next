@@ -79,7 +79,8 @@ signed-out reader can sign in and return to the same address without learning th
 ## Public directory
 
 [Web site entries](../apps/web/src/zones/site-entry.ts) bind an application shortcut to an
-existing public Zone. A shortcut is a way in. The Zone keeps its own UUID, name, avatar,
+existing public Zone. A [dedicated address](product-entries.md#roll-out-addresses-separately)
+can also lead directly to an admitted public Home. The Zone keeps its own UUID, name, avatar,
 navigation and access checks. A starter, translated title or Subject type cannot claim a site address.
 
 | Shortcut | Optional Web setting | When the setting is absent | On an admitted Zone Home |

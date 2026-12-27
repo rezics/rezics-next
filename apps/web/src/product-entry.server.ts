@@ -5,7 +5,7 @@ import { routedIdPattern } from './paths/address';
 import { limitRead, type ReadRateLimitEnv } from './rate-limit/read';
 import { shellZonePath } from './shell/community-navigation';
 import { validatePublicOrigin } from './shell/origin';
-import { anonymousZoneFetch, readCurrentPublicZone } from './zones/public-zone-read';
+import { anonymousZoneFetch, readPublicZoneHome } from './zones/public-zone-read';
 
 const products = {
   notes: '/knowledge',
@@ -93,12 +93,12 @@ export async function productEntryResponse(
     const refused = await limitRead(request, env, 'ip:' + (request.headers.get('CF-Connecting-IP') ?? ''));
     if (refused) return refused;
     if (!env.KERNEL_ORIGIN) return new Response(null, { status: 503, headers });
-    const zone = await readCurrentPublicZone(
+    const zone = await readPublicZoneHome(
       client(locale ?? baseLocale, undefined, anonymousZoneFetch),
       selected.zoneId,
       request.signal,
     );
-    if (!zone?.navigation.some(({ route }) => route === '')) return new Response(null, { status: 404, headers });
+    if (!zone) return new Response(null, { status: 404, headers });
     path = shellZonePath(zone.id);
   }
   // An explicit empty fragment prevents the browser from inheriting a private fragment from the alias.
