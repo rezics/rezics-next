@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Copy, NotebookPen } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { privateDocumentHref, type KnowledgePrivateHead } from './private-knowledge';
@@ -44,6 +44,13 @@ export function NotebookHandover({
   const [text, setText] = useState('');
   const [error, setError] = useState(false);
   const [link, setLink] = useState<string | true | null>(null);
+  const manualLink = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (!open || typeof link !== 'string') return;
+    manualLink.current?.focus();
+    manualLink.current?.scrollIntoView({ block: 'nearest' });
+  }, [link, open]);
+
   const title = m.knowledge_handover_open({}, options);
   function append() {
     if (disabled || !text.trim()) return;
@@ -102,14 +109,30 @@ export function NotebookHandover({
         <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
           <div className="space-y-1 text-sm">
             <p className="text-base font-medium">
+              {head.placement && (
+                <>
+                  <bdi>{head.placement.notebookTitle}</bdi> /{' '}
+                </>
+              )}
               <bdi>{head.title}</bdi>
+              {head.placement && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <ResourceIdentifier
+                    value={head.placement.placementId}
+                    label={m.knowledge_private_placement_id({}, options)}
+                    locale={locale}
+                  />
+                </>
+              )}
             </p>
-            <p>
-              {m.knowledge_private_notebook_id({}, options)} ·{' '}
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              {m.knowledge_private_notebook_id({}, options)}
               <ResourceIdentifier value={head.notebookId} locale={locale} full />
             </p>
-            <p>
-              {m.knowledge_private_document_id({}, options)} ·{' '}
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              {m.knowledge_private_document_id({}, options)}
               <ResourceIdentifier value={head.documentId} locale={locale} full />
             </p>
           </div>
@@ -146,7 +169,13 @@ export function NotebookHandover({
             {typeof link === 'string' && (
               <Field>
                 <FieldLabel htmlFor={id + '-link'}>{m.link_copy_manual({}, options)}</FieldLabel>
-                <Input id={id + '-link'} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+                <Input
+                  ref={manualLink}
+                  id={id + '-link'}
+                  readOnly
+                  value={link}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
               </Field>
             )}
           </div>

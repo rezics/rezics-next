@@ -6549,6 +6549,7 @@
   "knowledge_handover_before": "Antes de retirar los permisos de edición, pide a quien te releve que guarde una revisión y vuelva a abrirla.",
   "knowledge_handover_check": "Comprueba aparte la pertenencia al Realm. Pide a quien te releve que abra el enlace privado y confirme que puede editar.",
   "knowledge_handover_continue": "Aún no hay coincidencias. Revisa las páginas restantes antes de asignar un rol directo.",
+  "knowledge_handover_denied": "Accès refusé. Rouvrez la liste pour vérifier vos droits actuels.",
   "knowledge_handover_editor_scope": "Los editores pueden modificar todos los borradores del cuaderno. Conservas la propiedad y la facultad de publicar.",
   "knowledge_handover_editors": "Revisar editores",
   "knowledge_handover_instructions": "¿Qué debe retomar el próximo editor?",

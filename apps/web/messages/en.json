@@ -6549,6 +6549,7 @@
   "knowledge_handover_before": "Before removing editing rights, ask the next editor to save a revision and reopen it.",
   "knowledge_handover_check": "Check Realm membership separately. Ask the next editor to open the private link and confirm they can edit.",
   "knowledge_handover_continue": "No match yet. Check the remaining pages before setting a direct role.",
+  "knowledge_handover_denied": "Access denied. Reopen the list to check your current permissions.",
   "knowledge_handover_editor_scope": "Editors can revise every draft in this notebook. Ownership and publishing stay with you.",
   "knowledge_handover_editors": "Review editors",
   "knowledge_handover_instructions": "What should the next editor pick up?",
