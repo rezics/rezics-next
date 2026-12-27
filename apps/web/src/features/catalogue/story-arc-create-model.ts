@@ -153,7 +153,7 @@ export function storyArcCreateControl(
   locale: string,
   rows: readonly StoryArcFactDraft[],
   identity: StoryArcPreparedIdentity | undefined,
-): { id: string; label: string } | undefined {
+): { id: string; withdrawnId?: string; label: string } | undefined {
   const segments = pointerSegments(pointer);
   const [kind, property, ordinal, ...nested] = segments ?? [];
   if (kind !== 'statements' || !property) return;
@@ -188,7 +188,7 @@ export function storyArcCreateControl(
     part = citation;
     address = `reference-${nested[1]}-part-${nested[3]}`;
   } else if (nested[0] === 'references' && nested.length === 1) {
-    return { id: `${id}-references`, label };
+    return { id: `${id}-references`, withdrawnId: `${id}-fact`, label };
   }
   const suffix = nested.length
     ? `/${nested.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')}`
@@ -216,7 +216,11 @@ export function storyArcCreateControl(
   }
   if (!field) {
     if ([`${id}-references`, `${id}-qualifiers`, `${id}-fact`].includes(presented.target))
-      return { id: presented.target, label: [label, presented.label].filter(Boolean).join(' · ') };
+      return {
+        id: presented.target,
+        withdrawnId: `${id}-fact`,
+        label: [label, presented.label].filter(Boolean).join(' · '),
+      };
     return;
   }
   if (part !== statement) {
@@ -224,5 +228,5 @@ export function storyArcCreateControl(
     if (key === undefined) return;
     target = controlId(id, `part-${key}`, field);
   }
-  return { id: target, label: [label, presented.label].filter(Boolean).join(' · ') };
+  return { id: target, withdrawnId: `${id}-fact`, label: [label, presented.label].filter(Boolean).join(' · ') };
 }
