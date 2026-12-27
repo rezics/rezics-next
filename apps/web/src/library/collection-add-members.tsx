@@ -247,6 +247,7 @@ function CollectionAddMembersForm({
       <EntityPicker
         className="[&_input]:min-w-0"
         label={m.library_collection_find_subject()}
+        placeholder={m.subject_lookup_hint()}
         search={searchSubjectChoices}
         src={coverSrc}
         value={selected}

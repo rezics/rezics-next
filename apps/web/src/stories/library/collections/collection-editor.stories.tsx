@@ -287,6 +287,20 @@ export const RepeatedItemReturn: Story = {
     const moves = main.querySelectorAll('[data-operation-kind="move"]');
     await expect(moves).toHaveLength(1);
     await expect(moves[0]).toHaveAttribute('data-member-id', second);
+    const preview = canvas.getByRole('button', { name: m.collection_lists_preview() });
+    await userEvent.click(preview);
+    const draft = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.collection_lists_preview(),
+    });
+    const draftRows = draft.querySelectorAll('[data-member]');
+    await expect(draftRows[0]).toHaveAttribute('data-member', first);
+    await expect(draftRows[0]).not.toHaveTextContent(text);
+    await expect(draftRows[4]).toHaveAttribute('data-member', second);
+    await expect(draftRows[4]).toHaveTextContent(text);
+    await expect(within(draft).queryByRole('link')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(preview).toHaveFocus());
+    await expect(note).toHaveValue(text);
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
     await waitFor(() => expect(rows()[4]).toHaveFocus());
     await expect(rows()[4]).toHaveAttribute('data-collection-member-id', second);
@@ -295,6 +309,7 @@ export const RepeatedItemReturn: Story = {
     await expect(rows()[0]).not.toHaveTextContent(text);
     await expect(rows()[4]).toHaveTextContent(text);
     await expect(canvas.queryByRole('button', { name: m.library_collection_edit() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.collection_lists_copy() })).toBeVisible();
     const visitor = await readCollectionPage({ data: { id, credentialMode: 'anonymous' } });
     if ('preparing' in visitor) throw new Error('Expected a curated reading list');
     await expect(visitor.members[0]).toMatchObject({ id: first, note: null });

@@ -9,12 +9,18 @@ import { PageHeading } from '../shell/page-heading';
 import type { MineCollectionsSearch } from './mine-collections-address';
 
 /** GET recovery requires an explicit submission; no private reader is mounted here. */
-export function MineCollectionsAddressRecovery({ address }: { address: MineCollectionsSearch }) {
+export function MineCollectionsAddressRecovery({
+  address,
+  path = '/library/collections',
+}: {
+  address: MineCollectionsSearch;
+  path?: '/library/collections' | '/collections/mine';
+}) {
   const layoutSelectId = useId();
   const cursorId = useId();
   const errors = address.addressError!;
   const badLayout = errors.layout !== undefined;
-  const action = `/${getLocale()}/library/collections`;
+  const action = `/${getLocale()}${path}`;
   const restart = `${action}?${new URLSearchParams({ layout: badLayout ? 'rows' : address.layout })}`;
   const layoutOptions = [
     { value: 'rows', label: m.library_owned_collections_address_rows() },
@@ -22,7 +28,9 @@ export function MineCollectionsAddressRecovery({ address }: { address: MineColle
   ];
   return (
     <article className="space-y-5 text-foreground" data-collections-state="invalid-address">
-      <PageHeading>{m.library_collections_heading()}</PageHeading>
+      <PageHeading>
+        {path === '/collections/mine' ? m.collection_lists_mine() : m.library_collections_heading()}
+      </PageHeading>
       <p role="alert">{m.library_owned_collections_address_invalid()}</p>
       <dl className="break-all">
         {errors.title !== undefined ? (

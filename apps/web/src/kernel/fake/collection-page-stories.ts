@@ -21,6 +21,7 @@ import type { CollectionPresentationData } from '../../library/collection-presen
 export type CollectionStoryMode =
   | 'many'
   | 'none'
+  | 'first-guide'
   | 'one'
   | 'private'
   | 'settings'
@@ -132,6 +133,7 @@ const receipts = new Map<string, KernelRecording>();
 let finishPendingSave: (() => void) | undefined;
 const itemIds = members.map((member) => member.id);
 let editorNavigation = false;
+let createdGuide = false;
 let boundaryUnknownSent = false;
 let boundaryReadFails = false;
 
@@ -151,6 +153,7 @@ export function collectionStoryEditorOperations(id: string) {
 export function setCollectionStoryMode(next: CollectionStoryMode, editor = false): void {
   mode = next;
   editorNavigation = editor;
+  createdGuide = false;
   destinationRevision = 3;
   destinationMembers = [];
   destinationMembersUnavailable = false;
@@ -162,7 +165,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   }
   boundaryUnknownSent = false;
   boundaryReadFails = false;
-  if (next === 'empty') {
+  if (next === 'empty' || next === 'first-guide') {
     editedMembers = [];
     editedCollection.memberCount = 0;
   }
@@ -432,6 +435,8 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/collections',
     story: ({ request }) => {
+      if (mode === 'first-guide' && new URL(request.url).searchParams.get('curatorAccountId') === curatorId())
+        return { status: 200, collections: createdGuide ? [collectionResponse(request).collection] : [], next: null };
       if (editorNavigation && new URL(request.url).searchParams.get('curatorAccountId') === curatorId())
         return {
           status: 200,
@@ -473,7 +478,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects:suggest',
     story: ({ request }) => {
-      if (mode !== 'distance') return;
+      if (mode !== 'distance' && mode !== 'first-guide') return;
       const q = new URL(request.url).searchParams.get('q')?.trim().toLowerCase();
       if (!q) return;
       return {
@@ -494,7 +499,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'POST',
     path: new RegExp(`^/v1/collections/${baseCollection.id}/members$`),
-    story: ({ request }) => (mode === 'distance' ? writeStory(request) : undefined),
+    story: ({ request }) => (mode === 'distance' || mode === 'first-guide' ? writeStory(request) : undefined),
   },
   ...[baseCollection.id, collectionStoryPaths.readerPublicMany].flatMap((id) =>
     ['GET', 'PUT', 'DELETE', 'PATCH'].map((method): FakeRoute => ({
@@ -523,6 +528,22 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/collections',
     story: async ({ request }) => {
+      if (mode === 'first-guide') {
+        const { title, description, visibility, presentationKind } = (await request.json()) as Record<string, unknown>;
+        if (
+          !request.headers.has('authorization') ||
+          typeof title !== 'string' ||
+          !title.trim() ||
+          (visibility !== 'private' && visibility !== 'unlisted' && visibility !== 'public')
+        )
+          return { status: 400, code: 'invalid_request' };
+        editedCollection.title = title;
+        editedCollection.description = typeof description === 'string' ? description : '';
+        editedCollection.visibility = visibility;
+        editedCollection.presentationKind = typeof presentationKind === 'string' ? presentationKind : null;
+        createdGuide = true;
+        return { status: 201, collection: { id: baseCollection.id } };
+      }
       const created = await createSubjectCollectionFixture(request);
       if (created) return created;
       if (mode === 'pending-create')
@@ -660,7 +681,7 @@ async function writeStory(request: Request) {
   const path = new URL(request.url).pathname;
   const match = /\/members\/([^/:]+)(?::(?:move|restore)|\/\$(?:move|restore))?$/.exec(path);
   let response: KernelRecording;
-  if (mode === 'distance' && request.method === 'POST' && !match) {
+  if ((mode === 'distance' || mode === 'first-guide') && request.method === 'POST' && !match) {
     if (body.expectedVisibility !== editedCollection.visibility) return { status: 409, code: 'conflict' };
     const { target } = body;
     const book =

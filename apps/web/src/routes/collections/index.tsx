@@ -18,6 +18,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
+import { ListsStart } from '../../library/collection-lists-start';
 import { PublicCollectionDiscoveryPage } from '../../library/public-collection-discovery/page';
 import { publicCollectionDiscoveryQueryOptions } from '../../library/public-collection-discovery/query';
 import {
@@ -160,7 +161,7 @@ export const Route = createFileRoute('/collections/')({
         locale={locale}
         selection={selection}
         onSelect={(next) => router.history.push(publicCollectionDirectoryHref(locale, next))}
-        headingRef={heading}
+        start={<ListsStart headingRef={heading} introductory={!address.cursor && !Object.keys(selection).length} />}
         {...(address.cursor ? { cursor: address.cursor } : {})}
         continuation={invalidCursor || address.cursor !== undefined}
         retrying={query.isFetching}
