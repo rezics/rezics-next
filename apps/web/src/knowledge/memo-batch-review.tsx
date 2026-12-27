@@ -57,6 +57,7 @@ export function BatchReview({
   from,
   to,
   busy,
+  issue,
   update,
   read,
   replay,
@@ -66,6 +67,7 @@ export function BatchReview({
   from: string;
   to: string;
   busy: boolean;
+  issue: BatchRow | undefined;
   update: (row: BatchRow, next?: BatchRow) => void;
   read: (row: BatchRow) => void;
   replay: (row: BatchRow) => void;
@@ -85,7 +87,12 @@ export function BatchReview({
         const done = state === 'saved';
         const editable = !state || state === 'fresh';
         return (
-          <li key={memo.memoId} className="space-y-2 py-3">
+          <li
+            key={memo.memoId}
+            data-tag-issue={issue === row || undefined}
+            tabIndex={-1}
+            className="space-y-2 py-3 focus-visible:outline-2 focus-visible:outline-ring"
+          >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <span className="text-muted-foreground">{index + 1}. </span>
