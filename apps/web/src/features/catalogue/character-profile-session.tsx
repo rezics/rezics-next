@@ -21,12 +21,14 @@ function CharacterProfileSessionLive({
   label,
   classificationHandoffToken,
   returnAfterSignIn,
+  via,
   ...address
 }: CharacterAddress & {
   locale: string;
   label?: string;
   classificationHandoffToken?: string;
   returnAfterSignIn?: string;
+  via?: string | undefined;
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
@@ -41,6 +43,7 @@ function CharacterProfileSessionLive({
   };
   return (
     <CharacterProfile
+      via={via}
       {...(address.id !== undefined ? { id: address.id } : {})}
       {...(address.work !== undefined ? { work: address.work } : {})}
       {...(address.context !== undefined ? { context: address.context } : {})}

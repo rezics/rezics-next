@@ -1,3 +1,4 @@
+import type { SelectedContext } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { PageLink } from '../../pages/shared';
 import type { Reader } from '../../../subject/reader';
@@ -7,6 +8,7 @@ export const personReaderAnchor = 'person-biography';
 
 export type ProfileReading = {
   public: SubjectRead;
+  selection?: SelectedContext | undefined;
   documents?: unknown;
   locale: string;
   release: PersonDefinitions;

@@ -1,4 +1,4 @@
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { useContext, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { characterGroups } from '../../catalogue/character-profile';
@@ -21,8 +21,10 @@ import { ProfileDetailsLink } from './presentation';
 import { SubjectDetailContext } from '../reading-overview';
 import { OverviewSection } from '../overview-section';
 
+type CharacterOrigin = { realm?: string | undefined; previous?: string | undefined };
+
 /** Supplied facts and the existing bounded associations share one native fact visit. */
-export function CharacterReader(input: ProfileReading & { associations?: CharacterAssociations }) {
+export function CharacterReader(input: ProfileReading & CharacterOrigin & { associations?: CharacterAssociations }) {
   const lead = useContext(SubjectDetailContext);
   const reading = { ...input, documents: input.documents ?? input.public.documents };
   const groups = characterGroups(reading.release);
@@ -40,6 +42,7 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
     : identity;
   const label = pickText(reading.public.subject.labels, reading.locale);
   const Link = reading.link ?? PlainLink;
+  const realm = reading.selection?.population.kind === 'realm' ? reading.selection.population.id : reading.realm;
   const o = { locale: reading.locale as never };
   return (
     <CharacterReadingBinding>
@@ -60,12 +63,14 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
               data-slot="character-reader-destinations"
             >
               <ProfileDetailsLink locale={reading.locale} />
-              <CharacterRelationshipsEntry
-                id={reading.public.subject.id}
-                label={label.text}
-                locale={reading.locale}
-                link={Link}
-              />
+              {!realm && reading.public.subject.context === PAGE_GLOBAL_CONTEXT && (
+                <CharacterRelationshipsEntry
+                  id={reading.public.subject.id}
+                  label={label.text}
+                  locale={reading.locale}
+                  link={Link}
+                />
+              )}
               <a
                 className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
                 href="#connections"
@@ -98,8 +103,11 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
             <CharacterProfileEntry
               id={reading.public.subject.id}
               label={label.text}
+              context={reading.public.subject.context}
+              realm={realm}
+              via={reading.previous}
               locale={reading.locale}
-              link={Link}
+              link={reading.selection ? PlainLink : Link}
             />
           </ProfileFactDetails>
         </div>
@@ -155,12 +163,13 @@ export function CharacterOverview({
   load,
   release,
   ...reading
-}: Omit<ProfileReading, 'release'> & {
-  source: object;
-  viewer: string | null;
-  release?: PersonDefinitions | undefined;
-  load?: PersonDefinitionsLoader;
-}) {
+}: Omit<ProfileReading, 'release'> &
+  CharacterOrigin & {
+    source: object;
+    viewer: string | null;
+    release?: PersonDefinitions | undefined;
+    load?: PersonDefinitionsLoader;
+  }) {
   const overview = useContext(OverviewContext);
   const lead = useContext(SubjectDetailContext);
   const lifetime = useSubjectCommunityReading({

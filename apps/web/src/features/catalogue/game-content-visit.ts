@@ -46,6 +46,9 @@ export function gameItemReturn(fragment: string): GameItemAddress | undefined {
 }
 
 const appearance = new RegExp('^#vn-character-(' + uuid + ')-(' + uuid + ')(?:-voice-(' + uuid + '))?$');
+export function characterFragment(character: string, statement: string) {
+  return '#vn-character-' + character + '-' + statement;
+}
 export function characterReturn(fragment: string) {
   const match = appearance.exec(fragment);
   return match ? { character: match[1]!, statement: match[2]!, voice: match[3] } : undefined;

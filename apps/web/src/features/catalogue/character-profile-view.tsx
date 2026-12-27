@@ -64,6 +64,7 @@ export type CharacterProfileProps = CharacterAddress & {
   relations: (id: string) => RelationTransport;
   classificationHandoffToken?: string;
   returnAfterSignIn?: string;
+  via?: string | undefined;
   handoffReader?: string;
   handoffReaderLive?: () => boolean;
 };
@@ -85,6 +86,7 @@ function CharacterProfileLive({
   relations,
   classificationHandoffToken,
   returnAfterSignIn,
+  via,
   handoffReader,
   handoffReaderLive,
 }: CharacterProfileProps) {
@@ -212,12 +214,25 @@ function CharacterProfileLive({
     currentRead && character
       ? characterPublicReturnHref({
           id: character.subject.id,
+          via: initialId === character.subject.id ? via : undefined,
           label: correctionLabel,
           locale,
           context: current.context,
           ...(current.realm ? { realm: current.realm } : {}),
         })
       : undefined;
+  const returnHref =
+    publicHref ??
+    (id && id === initialId && !query.isFetching && (query.data || query.isError)
+      ? characterPublicReturnHref({
+          id,
+          label: initialLabel ?? '',
+          locale,
+          via,
+          ...(realm ? { realm } : {}),
+          ...(context ? { context } : {}),
+        })
+      : undefined);
   const globalMutation = currentRead && current?.context === candidateContext && !realm;
   const groups = current ? characterGroups(current.release) : undefined;
   const canCorrect = session === 'signed-in' && globalMutation;
@@ -307,9 +322,8 @@ function CharacterProfileLive({
             }
             headingClassName="text-2xl sm:text-3xl"
             actions={
-              currentRead &&
-              publicHref && (
-                <a href={publicHref} className={buttonVariants({ className: 'ui-control', variant: 'outline' })}>
+              returnHref && (
+                <a href={returnHref} className={buttonVariants({ className: 'ui-control', variant: 'outline' })}>
                   {m.candidate_view_public({}, o)}
                 </a>
               )
@@ -457,12 +471,14 @@ function CharacterProfileLive({
                       </dl>
                     )}
                   </details>
-                  <CharacterRelationshipsEntry
-                    id={character.subject.id}
-                    label={label.text}
-                    locale={locale}
-                    {...(work ? { work } : {})}
-                  />
+                  {globalMutation && (
+                    <CharacterRelationshipsEntry
+                      id={character.subject.id}
+                      label={label.text}
+                      locale={locale}
+                      {...(work ? { work } : {})}
+                    />
+                  )}
                 </>
               )
             ) : created ? (
@@ -710,7 +726,7 @@ function CharacterProfileLive({
                 {canCorrect && publicHref && (
                   <DefinitionGuideLink
                     locale={locale}
-                    address={{ type: characterType, returnTo: publicHref + '/edit' }}
+                    address={{ type: characterType, returnTo: publicHref.split('?', 1)[0] + '/edit' }}
                   />
                 )}
                 {advice !== 'allowed' && (

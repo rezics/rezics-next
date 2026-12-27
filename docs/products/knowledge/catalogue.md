@@ -13,7 +13,8 @@ look up a [game](../guides/games.md) or inspect a [benchmark method](benchmarks.
 
 ## Choose the right entry
 
-Open **Books** and enter a title or ISBN. For a title, choose the kind of result you want.
+Open a Subject directly or find it through Search. In the **Books** Zone you can also
+enter a title or ISBN. For a title, choose the kind of result you want.
 
 | Choose | When you want to |
 | --- | --- |
@@ -35,6 +36,22 @@ A chapter title in a table of contents can open its own entry even when the text
 The same chapter can appear in two editions at different positions. For a quotation, keep the
 edition and page number with the passage. To add a missing part, start from the parent entry
 and use the [Wiki](wiki.md).
+
+## Check a character’s details
+
+Open **Characters** from the work. On a novel, look under **More** beside the tabs.
+When two characters have the same name, compare their descriptions or short identifiers.
+Open the character and check its profile before using a fact.
+
+Under **Details**, choose **Why this value** next to a fact to inspect its citations.
+Choose **Return to this profile fact** or press Escape to return to the same row.
+For a [Wiki correction](wiki.md), open **Character identity and credit editor**.
+A community reading keeps its own facts. Editing the shared catalogue requires a
+separate Global visit.
+
+Use the character name or **View public subject** to return from the editor.
+**Return to the source page** opens the work’s character list. If the original
+appearance has changed, choose again from the current list.
 
 ## What the first release covers
 

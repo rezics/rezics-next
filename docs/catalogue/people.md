@@ -173,10 +173,12 @@ and picker results use exact released `skos:Concept` targets.
 Person and Character fact visits filter only displayed text in the active local window (20 rows), with
 explicit previous/next controls over the supplied native current selection; the whole added projection must
 fit 1 MiB of UTF-8 and 64 fields/4096 facts. This is not catalogue, candidate or source completeness. One
-embedded existing ValueExplanationSession retains the original Subject/property/assertion/Context and
-retires with its profile reading. Modified clicks retain the existing value URL. Close returns to the
-original row, or its field with a changed-reading notice; existing correction and Sources destinations
-cannot restore detailed local state after navigation.
+embedded ValueExplanationSession retains the original Subject, property, assertion and Context.
+For a selected Realm, both the embedded read and the ordinary link use that population’s ID
+with the [existing scoped value reader](sources.md). Reject mismatched Contexts. Compare only the
+selected document and the related labels the Realm actually discloses. The session retires with
+its profile reading. Close returns to the original row or its field with a changed-reading notice.
+A separate correction or Sources page does not restore the profile’s local filter or fact window.
 
 ## Person correction current visit
 
@@ -373,9 +375,18 @@ reference groups within its existing response bound. A receiving exact-evidence 
 property, and statement identity from that current response, then reread the same Subject Context before
 restoring focus.
 
-The mounted current Character visit and exact evidence return are still required. Public Character
-association reads, their windows, disclosure gates, and native growth acceptance remain with the Subject
-pages owner.
+Both Details and Contribute retain the selected Context on entry. When a reader arrived from
+[a Work’s Characters](connections.md#return-to-a-works-characters), keep that same-locale
+`via` on the way back through the public Character. Match the exact target and Realm at both
+ends. Only retain the return if the encoded correction query fits 2,048 characters and UTF-8
+bytes. This adds no Work read or edit selection. An unavailable correction can still link back
+to the initial public address. A separate Global correction drops the scoped visit. The public
+profile and the Work list each read their own current data.
+
+The [routed example](../../apps/web/src/stories/subjects/characters/work-characters.stories.tsx)
+covers namesakes, fact inspection, the correction entry, a changed appearance and an unavailable
+editor. A correction does not reopen a prior evidence row. Public Character association reads,
+their windows, disclosure gates and native growth acceptance remain with the Subject pages owner.
 
 Scalar corrections reuse the multi-field workspace, with unchanged fields excluded and independent per-field
 results. Classification targets use the existing subject picker and the same statement, qualifier, grouped-reference,

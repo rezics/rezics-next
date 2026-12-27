@@ -69,9 +69,12 @@ function CharacterRoute() {
   const location = useLocation();
   const { work, context, realm, classificationHandoff } = Route.useSearch();
   const { id, label } = Route.useLoaderData();
+  // Navigation only. Do not send the Work window to the profile or command readers.
+  const previous = new URLSearchParams(location.searchStr).getAll('via');
   return (
     <CharacterProfileSession
       id={id}
+      via={previous.length === 1 ? previous[0] : undefined}
       returnAfterSignIn={keepSearch(location.pathname, location.searchStr, location.hash)}
       label={label}
       locale={getLocale()}

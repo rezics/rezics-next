@@ -1,3 +1,4 @@
+import { characterAppearanceOrigin, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { subjectHref } from '../../subject/subject-href';
 import { candidateContext } from '../pages/visit-host-port';
 import { characterUuid } from './character-profile';
@@ -61,12 +62,14 @@ export function globalCharacterCorrectionHref(
 
 /** A context selection without its Realm has no compatible public return route. */
 export function characterPublicReturnHref(
-  address: CharacterCorrectionSearch & { id: string; label: string; locale: string },
+  address: CharacterCorrectionSearch & { id: string; label: string; locale: string; via?: string | undefined },
 ): string | undefined {
   const context = address.context ?? candidateContext;
   if (context !== candidateContext && !address.realm) return;
   const base = subjectHref({ id: address.id, label: address.label }, address.locale).href;
-  return address.realm ? `${base}?${new URLSearchParams({ realm: address.realm })}` : base;
+  const href = address.realm ? `${base}?${new URLSearchParams({ realm: address.realm })}` : base;
+  const previous = characterAppearanceOrigin(address.via, address.id, address.locale, address.realm);
+  return previous ? withSubjectVisitReturn(href, previous, address.locale) : href;
 }
 
 /** A full route search is bounded before canonical redirects preserve it byte-for-byte. */

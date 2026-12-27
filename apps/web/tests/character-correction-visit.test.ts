@@ -8,6 +8,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { characterAddress } = await import('../src/features/catalogue/character-profile-actions');
 
 import type { KernelClient } from '@rezics/client';
+import { characterFragment } from '../src/features/catalogue/game-content-visit';
 import { candidateContext } from '../src/subject/candidates';
 import {
   characterPublicReturnHref,
@@ -128,4 +129,32 @@ test('Character correction address and native read retain exact Context and Real
     realm: realmA,
   });
   expect(publicReturn?.endsWith(`?realm=${realmA}`)).toBe(true);
+});
+
+test('Character correction carries one matching public appearance without selecting a Work to edit', () => {
+  const work = characterProfileFixture().work.id;
+  const list = `/en/subjects/${work}/harbour/characters?realm=${realmA}`;
+  const via = list + characterFragment(characterProfileId, handoff);
+  const address = { id: characterProfileId, label: 'Sora', locale: 'en', context: contextA, realm: realmA };
+  const entry = (value: string) =>
+    new URL(catalogueEntries.character({ ...address, via: value }).href, 'https://site.test');
+  const returned = (value: string) =>
+    new URL(characterPublicReturnHref({ ...address, via: value })!, 'https://site.test').searchParams;
+  expect(entry(via).searchParams.get('via')).toBe(via);
+  expect(entry(via).searchParams.has('work')).toBe(false);
+  expect(returned(via).get('via')).toBe(via);
+  expect(returned(via).get('realm')).toBe(realmA);
+  for (const foreign of [
+    list + characterFragment(realmB, handoff),
+    via.replace(realmA, realmB),
+    via.replace('/en/', '/de/'),
+    via + '-voice-' + realmB,
+    'https://example.org' + via,
+  ]) {
+    expect(entry(foreign).searchParams.has('via')).toBe(false);
+    expect(returned(foreign).has('via')).toBe(false);
+  }
+  const oversized = via.replace('#', '&node=characters&cursor=' + 'x'.repeat(2000) + '#');
+  expect(entry(oversized).searchParams.has('via')).toBe(false);
+  expect(entry(oversized).searchParams.get('context')).toBe(contextA);
 });

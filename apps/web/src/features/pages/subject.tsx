@@ -1240,6 +1240,7 @@ export function SubjectPage({
         {read.subject.type === 'wd:Q95074' && (
           <>
             <CharacterProfileEntry
+              via={visitReturn}
               id={read.subject.id}
               label={subjectPageTitle(page, locale)}
               context={page.context?.id ?? read.subject.context}
@@ -2059,6 +2060,9 @@ export function SubjectPage({
       ) : null}
       {overview && read && profilePublic && !page.account && read.subject.type === 'wd:Q95074' ? (
         <CharacterOverview
+          selection={page.context}
+          realm={realm}
+          previous={visitReturn}
           source={page}
           viewer={page.requestedReader ?? null}
           locale={locale}
@@ -2071,6 +2075,7 @@ export function SubjectPage({
       ) : null}
       {overview && read && profilePublic && !page.account && read.subject.type === 'schema:Person' ? (
         <PersonOverview
+          selection={page.context}
           source={page}
           viewer={page.requestedReader ?? null}
           locale={locale}

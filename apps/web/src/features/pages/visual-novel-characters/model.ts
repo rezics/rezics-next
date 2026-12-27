@@ -1,5 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
 import { pageDocumentReferences, pickText } from '@rezics/composition';
+import { characterFragment } from '../../catalogue/game-content-visit';
 import { coverOf } from '../../../media/summary';
 import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../../subject/cast';
 import { LANGUAGE_PROPERTY, languageName } from '../../../subject/language';
@@ -257,7 +258,7 @@ export function visualNovelCharacterRows(
     const statement = item.statement ? statements.get(item.statement) : undefined;
     if (!statement || spoilerLevel(statement) > level) return [];
     const name = item.label.text || value.unlabelled;
-    const appearance = returnTo ? returnTo.split('#')[0] + '#vn-character-' + item.id + '-' + statement.id : '';
+    const appearance = returnTo ? returnTo.split('#')[0] + characterFragment(item.id, statement.id) : '';
     const destination = (id: string, label: string, voice?: string) =>
       withSubjectVisitReturn(
         relationTargetHref({ id, label }, value.locale, value.context),
