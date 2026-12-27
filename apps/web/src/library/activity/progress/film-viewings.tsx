@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,6 +24,7 @@ export function ViewingFilters({ page }: { page: ProgressIndex }) {
           <Link
             key={state}
             to="/library/progress"
+            activeOptions={{ exact: true }}
             search={{ subjectId: page.subjectId, ...(state ? { state } : {}) }}
             state={{} as never}
             preload={false}
@@ -51,6 +53,13 @@ export function ViewingVersions({
   disabled: boolean;
   choose: (value: ProgressPickerSubject[]) => void;
 }) {
+  const selection = useRef<HTMLDivElement>(null);
+  const previous = useRef(selected);
+  useLayoutEffect(() => {
+    if (previous.current === selected) return;
+    previous.current = selected;
+    if (document.activeElement === document.body) selection.current?.focus();
+  }, [selected]);
   const versions = new Map<string, ProgressPickerSubject>();
   for (const row of sessions) {
     if (row.subjectId !== subjectId || row.subject?.id !== subjectId || row.state !== 'completed') continue;
@@ -66,7 +75,11 @@ export function ViewingVersions({
   );
   if (selected)
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+      <div
+        ref={selection}
+        tabIndex={-1}
+        className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-ring"
+      >
         <bdi className="font-medium">{selected.title}</bdi>
         <ResourceIdentifier label={selected.title} value={selected.id} peers={peers.get(selected.id)} />
         <Button className="ui-control" variant="ghost" type="button" disabled={disabled} onClick={() => choose([])}>
@@ -76,7 +89,11 @@ export function ViewingVersions({
     );
   if (!items.length) return null;
   return (
-    <div className="space-y-1 text-sm">
+    <div
+      ref={selection}
+      tabIndex={-1}
+      className="space-y-1 rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <p className="text-muted-foreground">{m.library_film_previous_versions()}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => (

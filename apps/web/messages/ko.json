@@ -8762,6 +8762,7 @@
   "library_film_new": "새 관람 기록",
   "library_film_planned": "볼 영화",
   "library_film_previous_versions": "이 관람 기록에서 버전 선택",
+  "library_film_publish": "영화 관람 기록 공개",
   "library_film_reaction": "비공개 감상 편집",
   "library_film_scope": "시작 전에 편집본을 확인하세요. 연결은 검증되지 않았으며 변경할 수 없습니다. 관람을 따로 완료한 다음 비공개 날짜나 감상을 추가하세요. 이전 관람 기록과 서재 상태는 유지됩니다.",
   "library_film_start": "관람 시작",
