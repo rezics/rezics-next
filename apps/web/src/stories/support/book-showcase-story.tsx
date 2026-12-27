@@ -59,6 +59,7 @@ export function BookStory({
   subject = 'book',
   realm = false,
   reviewQuery,
+  ratingQuestionId,
   relatedCursor,
   fragment = '',
 }: {
@@ -68,6 +69,7 @@ export function BookStory({
   subject?: 'book' | 'edition' | 'serial' | 'series';
   realm?: boolean;
   reviewQuery?: string;
+  ratingQuestionId?: string;
   relatedCursor?: string;
   fragment?: string;
 }) {
@@ -89,6 +91,7 @@ export function BookStory({
     search.set('cursor', relatedCursor);
   }
   if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
+  if (view === 'reviews' && ratingQuestionId) search.set('ratingQuestionId', ratingQuestionId);
   const page = (
     <PageStory
       previewNewTabs
