@@ -281,6 +281,17 @@ The [dispatch window](../discovery-book-dispatch.ts) starts immediately from idl
 While busy it seals at capacity or 50 ms after the last group sealed.
 The 100 ms refresh clock is independent. Every item retains its own winner check.
 
+For `n` [eligible Discovery Book births](book-publication.md#pending-book-publications-and-fresh-ranks)
+with an indexed keyword and word count that settle on the first attempt,
+intent and settlement advance the repair revision `2n` times under the same
+lane locks. Settlement alone records the `n` rank transitions.
+This saves one history entry and one update
+of the 135-integer term frontier per copy. Four such copies fit the detailed history
+of one lane when no other transitions intervene. Copy writes, SQL submissions,
+physical receipts and checkpoint work are unchanged. A
+[lost readback](../../../test/search/discovery-book-birth-publication.test.ts)
+requires the ordinary retry work.
+
 Dispatch compares the writer token, transaction and admission cut, then retains the
 original external version and document digest. Settlement revalidates the compact
 native acknowledgement against that action. Store and consume those same bytes
