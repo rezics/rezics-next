@@ -5,7 +5,7 @@ import {
   studioWorkbenchFixture,
   type StudioWorkbenchProfile,
   type StudioWorkbenchScenario,
-} from '../../../kernel/fake/studio-workbench';
+} from './studio-workbench-fixture';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';

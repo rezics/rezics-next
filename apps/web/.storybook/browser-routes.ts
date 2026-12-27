@@ -1,15 +1,16 @@
 import { tanStackRouterCodeSplitter } from '@tanstack/router-plugin/vite';
+import { browserRouteGroups } from '../scripts/browser-chunks.ts';
 import { generateRoutes } from './route-generation.ts';
 
-export async function browserRoutes(app: string) {
+export async function browserRoutes(app: string, splitRoutes: boolean) {
   // Start uses this public client-route transform to remove native HTTP handlers and their imports.
-  // Keep UI components/loaders eager and the existing recorded server-function adapter in charge.
+  // A published page story shares the entire route tree. Load the visited route's code on demand.
   return tanStackRouterCodeSplitter(
     {
       target: 'react',
       codeSplittingOptions: {
         deleteNodes: ['ssr', 'server', 'headers'],
-        defaultBehavior: [],
+        defaultBehavior: splitRoutes ? browserRouteGroups : [],
         addHmr: false,
       },
       plugin: { vite: { environmentName: 'client' } },

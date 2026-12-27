@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
+import { browserRouteGroups } from '../scripts/browser-chunks.ts';
 
 function runNodeProbe(timeout: number, script: string) {
   const result = Bun.spawnSync({
@@ -271,9 +272,7 @@ const routeSplitOptions = {
   routesDirectory: 'src/routes',
   generatedRouteTree: 'src/routeTree.gen.ts',
   target: 'react',
-  codeSplittingOptions: {
-    defaultBehavior: [['loader'], ['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
-  },
+  codeSplittingOptions: { defaultBehavior: browserRouteGroups },
 };
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [

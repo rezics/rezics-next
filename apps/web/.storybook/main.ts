@@ -5,7 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mergeConfig, type UserConfig } from 'vite';
 import webMessages from '../project.inlang/paraglide.config.ts';
+import { browserChunkName } from '../scripts/browser-chunks.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
 import { messageImports } from '../scripts/message-imports.ts';
 import { appMessagePlugin, catalogueParaglideImports } from '../scripts/paraglide-vite.ts';
@@ -336,6 +338,27 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const development = configType === 'DEVELOPMENT';
+    if (!development) {
+      // Keep the preview runtime separate from the router shared by page stories. Otherwise
+      // thousands of concurrent module preloads can starve styles and other catalogue indexes.
+      config = mergeConfig(config, {
+        build: {
+          rolldownOptions: {
+            output: {
+              sanitizeFileName: browserChunkName,
+              codeSplitting: {
+                maxSize: 2 * 1024 * 1024,
+                groups: [
+                  { name: 'iframe-runtime', tags: ['$initial'] },
+                  { name: 'page-story', test: /[/\\]src[/\\]stories[/\\]page\.tsx$/ },
+                  { name: 'recorded-routes', test: /[/\\]src[/\\]kernel[/\\]fake-routes\.vite\.ts$/ },
+                ],
+              },
+            },
+          },
+        },
+      } satisfies UserConfig);
+    }
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -346,7 +369,7 @@ const config: StorybookConfig = {
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
-    config.plugins.unshift(brandAssets('web'), await browserRoutes(app));
+    config.plugins.unshift(brandAssets('web'), await browserRoutes(app, !development));
     if (!scopedReview && componentRefs.account) config.plugins.push(privacyContactPreview(componentRefs.account.url));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
