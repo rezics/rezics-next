@@ -30,6 +30,11 @@ private statuses and leaves history and copies behind. Choose **Save progress**,
 JSON. Row 1 is now row 160 and the printing choices have reversed. Which
 printing did you choose before? Check again before approving it.
 
+For a spreadsheet inventory, [export selected shelf entries](../product-visits/shelfexport.md).
+Three rows say *Port of Glass*. One names the work and two name editions.
+Check the IDs. If a description changes during review, which rows would
+you still send? Open the CSV as text to keep the zeros in `000073`.
+
 For a [Letterboxd diary](../product-visits/filmreview.md), sign in with access
 to History and the private journal. Keep the two cuts of *Brazil* as separate
 drafts. Save one screening. Try the private progress file with a reordered CSV.
@@ -52,8 +57,12 @@ the import gives both copies today’s date. Keep the photos separately.
 A [memo tag](../product-visits/tagdesk.md) can identify a survey even if
 the label never appears in the text. [Replace an exact tag](../product-visits/tagbatch.md)
 on selected reports across pages. If a reply goes missing, retry that save.
-If someone edited the report, review its latest version first. What happens
-to the reports already saved?
+If someone edited the report, review its latest version first.
+
+While writing, [set a new memo aside](../product-visits/memoreturn.md)
+to check a detail in the pilot’s drawing. Edit the pilot memo and choose
+**Switch drafts**. Which text needs a new memo? Which should become a
+revision? Save both before leaving.
 
 Try both signed-in starts in **Products**. A fresh visit to Journal at
 `/knowledge?view=journal` opens today. Choose a day and [review up to ten memos](../product-visits/journal.md)
@@ -78,25 +87,29 @@ words still need editing before you save?
 
 Now [export selected pages](../product-visits/notebookout.md) as Markdown.
 Choose *North / Quay* and both its children called *Index*. Leave the crew
-ledger unchecked. Open the link to the second *Index* in the downloaded
-folder. Which words remain for the ledger link? Reopen the ZIP in **Import
-folder**. Compare the proposed parent pages with the paths in the ZIP.
+ledger unchecked. Does the link to the second *Index* open the right file?
+If the ZIP never arrives, choose **View Markdown** and copy each file. Keep the
+numbered paths. Which folders become pages in **Import folder**?
 
-In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
-the reading order. Send the passage link to share the whole note without that order.
-After a correction, try switching to Notes before copying the new order. **Stay**
-keeps it open. Choosing **Leave** and then Back reopens the original link.
+In a [public notebook](../product-visits/sitenav.md), find the lower of two
+identical gauge readings. Choose **Include notebook order**, check the
+revisions and [copy the link with the notebook](../product-visits/seriesreader.md).
+Does **Next note** open September’s correction? Does **Previous note**
+return to the lower gauge? After revising the order, try leaving before
+copying it. **Stay** keeps it open. After **Leave**, Back opens the old link.
 
 For a [guide site](../product-visits/zoneanchors.md), change a bus stop heading
 and save. Choose **Check all pages as a guest**, then **Review guide links**.
-The page opens. Can a guest see the grid with the link, use its old path and
-reach that exact heading? Try two links to different sections on one page.
-Repair only the broken one and repeat the check.
+Can a guest see the grid and follow its old path to the right heading?
+[Change one link](../product-visits/guidewords.md) from *Bus shelter* to
+*Market square*. Should *Where to catch the last bus* change too?
 
-Try leaving [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim) with an unfinished selection.
-As a guest, add a third passage and copy just two sources. **Stay** keeps the
-omitted passage available. As a member, copy all three and try leaving with
-a private comment. What still needs saving?
+In [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim), check three
+sources and copy a public link to two. Try leaving. **Stay** keeps the third.
+With writing access, [preview a report](../product-visits/evidencefile.md)
+for the two sources with one observation. Why is the conclusion unavailable?
+Select all three and check again. Import the report as a memo. Which words
+would a reader miss with just the public link?
 
 In **Research table**, choose a log on page one and another on page two
 of **Board**. [Mark both Cited](../product-visits/boardbatch.md). Which filter
@@ -115,8 +128,13 @@ On a Work, [choose a translation](../product-visits/editionfind.md) by filtering
 the current page of Editions to Japanese. **Apply filters to next page** keeps it
 selected. Check the translator on each candidate. If the assigned translation
 has no confirmed chapter but another opens immediately, which one meets the
-assignment? Check the ISBN too. Which of two chapters called *Departure*
-does the assignment mean?
+assignment? Check the ISBN too.
+
+In **Compare → Chapters**, select 2 in one edition and [both entries
+numbered 3](../product-visits/editiondesk.md) in the other. Hold 2 steady
+and switch between the two 3s. Which pair shares a chapter record? Which
+leads to a letter from the harbour? After **Open entry**, go Back and
+try the other placement.
 
 Follow an author’s byline to a [verified profile](../product-visits/profilevisit.md).
 Open **Book credits** and find two neighbouring volumes on a later page.
@@ -143,6 +161,10 @@ time? A saved position in another occurrence of the chapter should stay put.
   identifying a winner. Try three orders, ABC, BCA and CAB. A leads B,
   B leads C and C leads A, each by two votes to one. Uncheck the second
   file. Which pairs are now level?
+- For your own ranking, [compare an earlier editable board](../product-visits/rankhistory.md).
+  *Linen* moved from sixth to fifth. Why does **Moved** find it while
+  **Disputed** does not? Use **Find rank** to put the large-print *Hollow*
+  back in fifth. Which book now outranks it?
 - [Apache Answer and Discourse](../communities/accepted-answers.md) distinguish
   a visible reply from a selected one. Open the [accepted version](../product-visits/editionanswer.md)
   from the hardback’s Questions. The answer mentions a map. A later edit
@@ -206,12 +228,15 @@ three ways of returning to one passage.
   comment. Include both comments and import the text file in Notes as one
   private memo. Which words still require access to the original chapter?
 
-In [Author updates](../product-visits/issuequeue.md), choose **Reading queue**,
-star a letter and try **Select page** in Unread. Which posts start checked?
-Choose **Mark read** on that letter and find it under
-[Starred](../product-visits/authorqueue.md) after 200 newer posts.
-In a second browser, you can resume the series at your saved place while
-the letter appears unread and unstarred.
+In [Author updates](../product-visits/issuequeue.md), open **Reading queue**.
+Star a letter, try **Select page** in Unread, then mark the letter read
+separately. Find it in [Starred](../product-visits/authorqueue.md) after 200
+newer posts. A second browser keeps the saved place but lacks those marks.
+
+To [find a phrase](../product-visits/feedsearch.md) beyond the preview, search
+**All** for *old landing*. Continue past a page with no matches to crossing
+200. Now try *garden*. Two writers named Mira Okabe used the same title.
+Who mentioned the pear tree? Check the handle after going Back.
 
 Read chapter 7 before 5. The author adds an interlude before 4. Which gaps can you
 still see on a second device? [Chapter marks](../product-visits/chapterqueue.md)
@@ -237,11 +262,14 @@ Before sending a file, ask what the recipient can reopen.
   and publish the revised link on the profile. Which report does an old bookmark
   request? Changing the profile cannot recall the file.
 
-In Connect, check a clip for export. Now search the saved copies. Find
-[the last mention of the bell](../product-visits/clipfind.md) in the oldest of
-three logs with one address. Switch to **My notes** and search for the
-keeper. Follow the highlight back to the sentence. When you return to
-**Review**, which clip is checked for export?
+In Connect, check a clip for export. Find [the last mention of the bell](../product-visits/clipfind.md)
+in the oldest of three logs with one address. Find the keeper under
+**My notes**. Back in **Review**, which clip is still checked?
+
+From June’s corrected survey, [compare saved copies](../product-visits/clipmerge.md)
+and choose May’s survey. June repeats “The lamp flashed twice” three times.
+Which occurrence belongs to the evening watch? Copy the highlight alone.
+Which copy still has the private note?
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
@@ -280,10 +308,13 @@ Clear **Only visibility changes**. Which note reveals the hiding place to
 both readers? Edit that event and check the station marker again.
 
 In [Dialogue](../product-visits/coursearchive.md), import both exports together.
-Compare two replies numbered 3. One says east, the other west. Change the search, return
-to each result and check the year in its question. Export each reviewed JSON
-separately. After reopening them together, can a student still explain the
-difference if both questions were omitted?
+Compare two replies numbered 3. One says east, the other west. Check the
+year in each question. Can a student explain the difference if you omit
+both questions and export the two replies separately?
+
+[Find *south gate*](../product-visits/conversationpick.md) on May 9, 2026 in New York.
+Use **Next match** in reply 46. Noon becomes dawn. Select the branch and
+review the excerpt. Why is the correction now in reply 45?
 
 Open a [library RIS file](../product-visits/risintake.md) in Cite. The hardback
 and paperback share an ISBN. Check the binding and publication date. Move
@@ -298,9 +329,14 @@ When two editions share the author and title, check that readers can tell
 the 2018 hardback from the 2019 paperback in the finished paper.
 
 Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and
-two versions of a tart. Combine the weighed carrots for four uses and check
-the shaved garnish separately. Increase the soup from five servings to six.
-Which purchase needs checking again? Split the total to see each contribution.
+two versions of a tart. Combine the weighed carrots and keep the shaved
+garnish separate. After increasing servings, split the total to see which
+purchase changed.
+
+Back at the soup recipe, [save the second stir](../product-visits/cookmode.md)
+just after adding lentils. Reopen in the same tab. Check servings again.
+An extra instruction moves the second stir to step five. What would happen
+if a cook resumed at step four?
 
 Compare two releases again after a change. [Track lists](../product-visits/trackorder.md)
 can show another occurrence of one recording beyond the first page. A
