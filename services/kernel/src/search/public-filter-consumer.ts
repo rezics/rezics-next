@@ -342,6 +342,7 @@ export function compilePublicFilterConsumerCapture(
     size: copied.size,
     ...(copied.pageSize === undefined ? {} : { pageSize: copied.pageSize }),
     ...(copied.bookTypeList === true ? { bookTypeList: true } : {}),
+    ...(copied.typeFacet === true ? { typeFacet: true } : {}),
     ...(copied.facetPopulation === undefined ? {} : { facetPopulation: copied.facetPopulation }),
     ...(copied.catalogueNameSort === true ? { catalogueNameSort: true } : {}),
     ...(copied.catalogueProperties && { catalogueProperties: copied.catalogueProperties }),
@@ -4420,6 +4421,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let grantedOpen = false;
     const m = page?.m ?? preparationMeter?.meter ?? meter(context);
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
+    if (
+      'typeFacet' in plan &&
+      (snapshot !== 'prepared' || publication || config.discoveryTarget || 'representation' in plan || 'purpose' in plan)
+    )
+      return m.unavailable('registration_missing');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
     let canonical: PublicCanonicalCaptureInput;
     if ('representation' in plan) {
@@ -6926,6 +6932,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const context = Object.freeze({ deadline: incoming.deadline });
     const page = newPage(context);
     const { plan, snapshot, predecessor } = request;
+    if ('typeFacet' in plan && (request.scheduleFacet || request.facetObservation))
+      return page.m.unavailable('registration_missing');
     if (predecessor) {
       if (snapshot !== 'prepared' || 'purpose' in plan || 'representation' in plan || !plan.after)
         return page.m.unavailable('incarnation_changed');
