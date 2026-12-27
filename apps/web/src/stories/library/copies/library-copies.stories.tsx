@@ -50,7 +50,7 @@ function prepareInventory(mode: CopiesStoryMode) {
     ? prepareBookShowcase(mode === 'scan-compare' ? 'isbn-comparison' : 'rich')
     : undefined;
   setCopiesStoryMode(mode);
-  setLoansStoryMode(mode === 'many' || mode.startsWith('scan') ? 'inventory' : 'copy');
+  setLoansStoryMode(mode === 'many' || mode.startsWith('scan') || mode.startsWith('walk') ? 'inventory' : 'copy');
   return () => {
     books?.();
     resetLoansStoryMode();
@@ -91,6 +91,11 @@ export const CheckIsbn: Story = { render: () => <CopiesStory mode="scan" /> };
 export const SharedIsbn: Story = { render: () => <CopiesStory mode="scan-compare" /> };
 export const InterruptedIsbn: Story = { render: () => <CopiesStory mode="scan-retry" /> };
 export const PagedIsbn: Story = { render: () => <CopiesStory mode="scan-pages" /> };
+
+export const ShelfWalk: Story = { render: () => <CopiesStory mode="walk" /> };
+// North bookcase fails the first loan batch, then the review. Retry moves the pencilled copy south.
+export const InterruptedShelfWalk: Story = { render: () => <CopiesStory mode="walk-retry" /> };
+export const PagedShelfWalk: Story = { render: () => <CopiesStory mode="walk-pages" /> };
 
 export const ManyCopies: Story = {
   name: 'Owner',

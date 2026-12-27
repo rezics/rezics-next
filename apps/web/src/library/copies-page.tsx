@@ -45,7 +45,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { cn } from '@rezics/ui/utils';
-import { ScanBarcodeIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ListChecksIcon, ScanBarcodeIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
 
 import type { CopyProfile, CopySubjectResult } from './copies-profiles';
 import { adoptCopyConflictDraft, CopyConflictReview, type ConflictReview } from './copy-conflict-review';
@@ -83,6 +83,7 @@ import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-rev
 import { CopyInventoryFilters } from './copy-inventory-filters';
 import { copiesLocationSearch, copiesSubjectId, matchesInventory } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
+const ShelfWalk = lazy(() => import('./shelf-walk/page'));
 const ShelfScan = lazy(() => import('./shelf-scan/page'));
 const controlWrap = 'ui-control';
 const locale = () => getLocale();
@@ -1403,6 +1404,8 @@ function LoadedCopiesPage({
   const root = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(page.copies);
   const [scanning, setScanning] = useState(false);
+  const [walking, setWalking] = useState(false);
+  const walker = useRef<HTMLButtonElement>(null);
   const scanner = useRef<HTMLButtonElement>(null);
   const router = useRouter({ warn: false });
   const loans = useInventoryLoans(page.inventoryState ? undefined : originating, copies);
@@ -1512,6 +1515,7 @@ function LoadedCopiesPage({
   });
   if (originating && previousPage.current !== page) {
     previousPage.current = page;
+    setWalking(false);
     setCopies(page.copies);
     setSavedId(undefined);
     setChanged(false);
@@ -1620,6 +1624,22 @@ function LoadedCopiesPage({
     }
   }
   const canScan = originating?.viewer && currentPage('copy.list') && page.inventoryState !== 'forbidden';
+  if (walking && canScan && originating) {
+    return (
+      <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+        <ShelfWalk
+          origin={originating}
+          locations={[
+            ...new Set([page.location, ...copies.map((copy) => copy.location)].filter((v): v is string => !!v?.trim())),
+          ]}
+          onDone={() => {
+            setWalking(false);
+            requestAnimationFrame(() => walker.current?.focus());
+          }}
+        />
+      </Suspense>
+    );
+  }
   if (scanning && canScan && originating) {
     return (
       <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
@@ -1796,6 +1816,20 @@ function LoadedCopiesPage({
           >
             <ScanBarcodeIcon aria-hidden="true" />
             {m.library_scan_check()}
+          </Button>
+        ) : null}
+        {canScan ? (
+          <Button
+            ref={walker}
+            variant="link"
+            className="ui-control-sm px-0"
+            size="sm"
+            onClick={() => {
+              if (currentPage('copy.list')) setWalking(true);
+            }}
+          >
+            <ListChecksIcon aria-hidden="true" />
+            {m.library_walk_check()}
           </Button>
         ) : null}
         {originating && currentPage('copy.get') ? (
