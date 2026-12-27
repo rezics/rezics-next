@@ -501,6 +501,11 @@ test('first publication and draft release keep required filing when the Realm be
     );
     const direct = directory + '?threadId=' + thread.id;
     expect((await w.checked('GET', direct, undefined, 200, writer)).thread.choices).toEqual(classification.choices);
+    const fields = structuredClone(policy.fields);
+    fields[0].options[0].description = 'Notes for our club';
+    const edit = { policyRevision: policy.policyRevision, fields };
+    const settings = base + '/discussionFields';
+    await w.checked('PUT', settings, edit, 403, writer);
     await w.checked('POST', '/v1/grants:revoke', membership, 200);
     for (const path of [form, direct, selection, directory + '?fieldsOnly=yes', base + '/discussionSubjects']) {
       await w.checked('GET', path, undefined, 404, writer);
@@ -518,6 +523,9 @@ test('first publication and draft release keep required filing when the Realm be
       expect((await w.kernel.handle(new Request('http://kernel.test' + path))).status).toBe(404);
     }
 
+    const changed = await w.checked('PUT', settings, edit, 200);
+    expect((await w.checked('GET', form, undefined, 200)).fields).toEqual(fields);
+
     await changeVisibility('public', hidden.realm.headRevisionId);
     await w.checked('POST', threads, opening, 400);
     const restored = await w.checked(
@@ -527,7 +535,7 @@ test('first publication and draft release keep required filing when the Realm be
       200,
     );
     expect(restored).toMatchObject({
-      policyRevision: policy.policyRevision,
+      policyRevision: changed.revision,
       thread: { choices: classification.choices },
     });
   } finally {

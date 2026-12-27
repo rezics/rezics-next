@@ -34,7 +34,7 @@ export function realmReturnPath(realm: Identity, locale: string) {
   return `/${locale}${realmHomePath(realm.id, realm.address)}`;
 }
 
-/** Only public reading coordinates for this exact Realm survive a workspace visit. */
+/** Only recognized reading coordinates for this exact Realm survive a workspace visit. */
 export function managementOrigin(value: unknown, realm: Identity, locale: string): string | undefined {
   if (typeof value !== 'string' || value.length > 32768 || /[\\\u0000-\u0020\u007f]/u.test(value)) return;
   const path = value.split(/[?#]/u, 1)[0]!;

@@ -378,13 +378,14 @@ function NewThreadEditor({
     !meeting &&
     board.id === placeId &&
     board.realmId === placeId &&
-    board.visibility === 'public'
+    board.visibility !== undefined
       ? openingSubjectFilter(origin.returnTo, placeId, getLocale())
       : undefined;
   const subjectSuggestion =
     subjectFilter && form.observation?.result.kind === 'ready' ? (
       <FilteredDiscussionSubject
         realmId={placeId}
+        publicRealm={board.visibility === 'public'}
         accountId={lifetime.accountId}
         filter={subjectFilter}
         inputId={subjectsInputId}
@@ -554,6 +555,7 @@ function NewThreadEditor({
                       {reference}
                     </bdi>
                   )}
+                  {board.visibility === 'protected' && <span>{m.realm_setup_protected()}</span>}
                   {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
                       writing={existing ? undefined : reviewWriting}

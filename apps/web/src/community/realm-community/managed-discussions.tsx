@@ -34,7 +34,7 @@ import {
   type ClassificationLabel,
 } from './classification-labels';
 import { ClassificationName } from './classification-name';
-import { useClassificationVisit } from './classification-visit';
+import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import { useDiscussionRowReturn } from './discussion-row-return';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
@@ -57,11 +57,11 @@ import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
 
-type Props = { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
+type Props = PrivateSelection & { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
 
 export function RealmClassification(props: Props) {
   const params = new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams;
-  if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} />;
+  if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} onPrivateRead={props.onPrivateRead} />;
   return <ManagedDiscussions {...props} params={params} />;
 }
 
@@ -516,7 +516,7 @@ function Results({
   );
 }
 
-function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSearchParams }) {
+function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & { params: URLSearchParams }) {
   const { id: realmId } = realm;
   const fields = params.get('source') === 'fields';
   const address = fields ? fieldsAddress(params) : undefined;
@@ -544,6 +544,8 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
     viewer,
     publicRead,
   } = useClassificationVisit(realmId, {
+    onPrivateRead,
+    publicRealm: realm.visibility === 'public',
     operation: 'realm.discussion_classifications',
     expired: !request,
     readPublic: ({ subject, locale, signal }) =>

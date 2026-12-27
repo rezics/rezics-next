@@ -15,9 +15,11 @@ import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { linkedModel, translationConcept } from './realm-discovery';
 import {
+  clubAccessDenied,
   interfaceRealmDiscussionThreads,
   interfaceRealmId,
   interfaceRealmReplies,
+  isProtectedClub,
   newestRealmDiscussions,
   prepareBugReports,
   realmDiscussionReplies,
@@ -339,7 +341,10 @@ export const routes: FakeRoute[] = [
   {
     method: 'POST',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionSearch`,
-    story: ({ request }) => (fakeAdmitted.includes('realm_discussion_directory') ? search(request) : { status: 403 }),
+    story: ({ request }) => {
+      if (isProtectedClub()) return { status: 404 };
+      return fakeAdmitted.includes('realm_discussion_directory') ? search(request) : { status: 403 };
+    },
   },
   {
     method: 'POST',
@@ -347,6 +352,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.discussion_search'))
         return { status: 403 };
+      if (clubAccessDenied(request)) return { status: 404 };
       return search(request);
     },
   },
@@ -364,6 +370,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;
       if (params.has('fieldsOnly') && !active) return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!allowed(request)) return { status: 403 };
       return discussionPage(params, true);
     },
@@ -372,6 +379,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionClassifications`,
     story: ({ request }) => {
+      if (isProtectedClub()) return { status: 404 };
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
       const page = discussionPage(new URL(request.url).searchParams, request.headers.has('authorization'));
       if (!('fields' in page)) return page;
@@ -398,6 +406,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: new RegExp(`^/v1/realms/${interfaceRealmId}/publicDiscussionLabels/([^/]+)$`),
     story: ({ request, match }) => {
+      if (isProtectedClub()) return { status: 404 };
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
       const threadId = match?.[1];
       if (!threadId) return;
@@ -430,6 +439,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       const visit = active;
       if (!visit || !match?.[1]) return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!allowed(request)) return { status: 403 };
       const key = request.headers.get('idempotency-key');
       if (!key) return { status: 400 };

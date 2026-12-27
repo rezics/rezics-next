@@ -1080,7 +1080,7 @@ test('a required Realm assignment gates a direct publication and stays frozen th
       browser.writes[1]!.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }),
     );
     await browser.settle(() => !!retry() && !retry()!.disabled);
-    expect(loadForm.mock.calls.length).toBe(observed);
+    expect(loadForm.mock.calls.length).toBeGreaterThan(observed);
     expect(browser.host.querySelector('a[target="_blank"][href*="realm-author"]')?.getAttribute('href')).toBe(
       '/en/search/realm-author?realm=' + realmWithForm + '&scope=self',
     );
@@ -1095,11 +1095,16 @@ test('a required Realm assignment gates a direct publication and stays frozen th
   }
 });
 
-test('a new required field and a later protected Realm each require fresh confirmation while keeping the Subject and prose', async () => {
+test('a protected Realm enforces a new requirement and drops old choices on access loss without losing the Subject or prose', async () => {
   const client = await queryClientWith(ownerA);
   const subject = { kind: 'discussion' as const, id: id(30), label: 'Faye Valentine' };
   const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
-  const browser = await mountCompositions(client, [{ key: 'new-field', page }]);
+  const browser = await mountCompositions(client, [
+    {
+      key: 'new-field',
+      page: { ...page, destination: { ...page.destination, visibility: 'protected' } },
+    },
+  ]);
   const { m } = await import('../src/paraglide/messages.js');
   const confirm = () =>
     Array.from(browser.host.querySelectorAll('label')).find((label) => label.textContent?.trim() === m.rfc_confirm());
@@ -1129,17 +1134,27 @@ test('a new required field and a later protected Realm each require fresh confir
       classification: { policyRevision: 7, choices: [optionId] },
     });
     expect(second.data.idempotencyKey).not.toBe(first.data.idempotencyKey);
-    loadForm.mockImplementation(async () => ({ kind: 'protected' }));
+    loadForm.mockImplementation(async () => ({ kind: 'denied' }));
     await act(async () => second.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }));
-    await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_protected()));
+    await browser.settle(() => !!browser.host.textContent?.includes(m.board_start_unavailable()));
     expect(browser.host.textContent).not.toContain('Compare editions');
+    expect(confirm()).toBeUndefined();
     await browser.submit();
     expect(browser.writes).toHaveLength(2);
+
+    loadForm.mockImplementation(readDiscussionForm);
+    const refresh = Array.from(browser.host.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === m.rfc_refresh(),
+    );
+    await act(async () => browser.user.click(refresh!));
+    await browser.settle(() => !!confirm());
+    const restored = browser.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!;
+    await act(async () => browser.user.click(restored));
     await act(async () => browser.user.click(confirm()!));
     await browser.submit();
     await browser.settle(() => browser.writes.length === 3);
     const last = browser.writes[2]!;
-    expect(last.data).not.toHaveProperty('classification');
+    expect(last.data).toMatchObject({ classification: { policyRevision: 7, choices: [optionId] } });
     expect(last.data.idempotencyKey).not.toBe(second.data.idempotencyKey);
     for (const write of [second, last]) {
       expect(write.data).toMatchObject({ subjectId: subject.id, title: first.data.title, body: first.data.body });

@@ -113,7 +113,10 @@ site visit without naming a community or asserting why access changed.
 without a Realm catalogue. [Choose one audience](realm-community/classification-visit.ts) for
 the entire visit. Prefer the private operation when admitted. Linked subjects require
 `realm.discussion_subjects` and Realm classifications require `realm.discussion_classifications`.
-A saved position belongs to the operation that read its window. The independent
+A protected Realm requires a current signed-in visitor with private admission and access to that
+Realm. Show the filters only to that visitor. A saved position belongs to the operation that read
+its window. Keep a protected selection out of the composer and management return links until
+the directory confirms the current read. In public Realms, the independent
 [public opening](../../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
 admits read-only browsing for a guest or a signed-in reader without that private operation.
 Keep that visitor's actual credential. A refused read never falls back to another audience.

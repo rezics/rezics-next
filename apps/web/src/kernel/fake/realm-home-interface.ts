@@ -535,6 +535,28 @@ export function interfaceConcepts(locale = 'en') {
   return categoryPage('concepts', [locale]);
 }
 
+let protectedVisit: { readable: boolean } | undefined;
+
+export function prepareProtectedClub() {
+  const visit = { readable: true };
+  protectedVisit = visit;
+  return () => {
+    if (protectedVisit === visit) protectedVisit = undefined;
+  };
+}
+
+export function withdrawClubAccess() {
+  if (protectedVisit) protectedVisit.readable = false;
+}
+
+export function clubAccessDenied(request: Request) {
+  return protectedVisit && (!protectedVisit.readable || !request.headers.has('authorization'));
+}
+
+export function isProtectedClub() {
+  return protectedVisit !== undefined;
+}
+
 export function interfaceRealmHome(signedIn: boolean, languages: readonly string[] = ['en']): NativeRealmHomePage {
   return {
     realm: {
@@ -542,7 +564,7 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       realmId: interfaceRealmId,
       address: interfaceRealmAddress,
       contextId: id(7),
-      visibility: 'public',
+      visibility: isProtectedClub() ? 'protected' : 'public',
       title: interfaceRealmTitle,
       summary: description,
       ownershipState: 'owned',
@@ -707,6 +729,7 @@ function homeRecovery() {
 
 function fixtureRealmHome(request: Request) {
   const signedIn = request.headers.has('authorization');
+  if (clubAccessDenied(request)) return { status: 404 };
   const recovery = homeRecovery();
   if (recovery?.failNext === (signedIn ? 'personal' : 'public')) {
     recovery.failNext = null;
@@ -1006,7 +1029,8 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}`,
-    story: () => ({ status: 200, realm: interfaceRealmHome(false).realm }),
+    story: ({ request }) =>
+      clubAccessDenied(request) ? { status: 404 } : { status: 200, realm: interfaceRealmHome(false).realm },
   },
   {
     method: 'GET',

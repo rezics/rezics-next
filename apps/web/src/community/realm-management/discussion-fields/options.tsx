@@ -73,7 +73,7 @@ function Combination({ option, other }: { option: Option; other: Reference[] }) 
   );
 }
 
-// A child keeps its own text during repair. Only a complete path can make it public.
+// A child keeps its own text during repair. Readers need a complete path to see it.
 function visibleDescription(value: Option, path: Option[] | null) {
   return !unavailable(value) && path && !path.some(unavailable) ? value.description : undefined;
 }

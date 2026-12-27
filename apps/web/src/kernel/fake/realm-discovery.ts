@@ -4,7 +4,13 @@ import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { classicBooks } from '../fixtures/classic-books';
 import { peopleReadingId, readingModel } from './people-reading';
-import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
+import {
+  clubAccessDenied,
+  interfaceRealmDiscussionThreads,
+  interfaceRealmId,
+  isProtectedClub,
+  newestRealmDiscussions,
+} from './realm-home-interface';
 
 // Illustrative native windows for the Readers Across Languages route stories.
 const concepts = [
@@ -207,6 +213,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionSubjects`,
     story: ({ request }) => {
+      if (isProtectedClub()) return { status: 404 };
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
       const page = discussionSubjects(new URL(request.url).searchParams);
       if (!('discussions' in page)) return page;
@@ -217,6 +224,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/discussionSubjects`,
     story: ({ request }) => {
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.discussion_subjects'))
         return { status: 403 };
       const params = new URL(request.url).searchParams;

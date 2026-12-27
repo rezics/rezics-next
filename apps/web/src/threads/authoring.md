@@ -81,7 +81,7 @@ Clear it there or in **Subjects** below the body. For example, a report about a 
 supplies no suggestion. A question filter stays on the return even when the author writes an
 ordinary discussion.
 
-Offer this only to the personal author of a new public Realm discussion. Read the directory
+Offer this only to the personal author of a new Realm discussion. Read the directory
 with the same viewer and filter, omitting all cursors. The linked view needs a readable opening
 for the exact ID and type. The managed view verifies the explicit Subject even if no opening
 matches every condition. Check again on selection. Discard a late result after a change of
@@ -93,7 +93,9 @@ It remains removable when the author changes the filing or saves a private draft
 fixes the primary Subject. Publication retains the optional link's original ID. Readers check
 current disclosure before showing it.
 
-The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
+The signed-in writer reads [discussionForm](discussion-form-transport.ts) for a public or protected
+Realm. A protected Realm requires current read access. Only its private directory can confirm
+a suggested Subject. A writer without directory admission can still use the posting form.
 It supplies the current policy and permitted labels under posting authority, independently of access
 to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)
 shows at most eight fields and 64 options. Before the title, summarize direct selections and call
@@ -119,17 +121,17 @@ a combination containing all its restricted values. Managers can approve only a 
 current opening supplies. When new limits are lower, permit intermediate reductions and require
 every limit at submission.
 
-Submit the reviewed public policy revision and exact option IDs, including an empty list for a
-Realm with no fields. Omit classification for a protected Realm. The Kernel rechecks current grants
-and policy on direct publication and the first publication of a saved opening.
+Submit the reviewed policy revision and exact option IDs, including an empty list for a Realm
+with no fields. The Kernel rechecks current grants and policy on direct publication and the
+first publication of a saved opening. A section never changes who can read the discussion.
 
 On a fresh classified write, [decode the native problem](opening-classification.ts). A confirmed
 `not_applied` conflict, missing resource or denial can have several causes. Read the same
 [author’s form](discussion-form.tsx) once. When the revision changed or the assignments are no
 longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
-as a whole. If a fresh member read confirms a protected Realm, clear every choice. Explain the
-change and require confirmation for the replacement before publishing. Apply the same review
-when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
+as a whole. Withdraw labels and choices on lost access. Explain the change and require confirmation
+for the replacement before publishing. Check the form again on focus and reconnect. Apply the
+same review when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
 the original refusal in place. A failed read blocks publication until the author refreshes.
 Keep a revision precondition failure and an idempotency conflict separate from a policy change.
 
