@@ -90,6 +90,13 @@ export const PrivateBook: Story = {
   render: () => <PageStory path="/studio" {...manuscriptPreview} prepareFixture={start} />,
 };
 
+const proof = prepareManuscript('export-proof');
+
+export const PaperProof: Story = {
+  name: 'Proof chapters 12 and 14 across a page break',
+  render: () => <PageStory path={bookPath + '&chapter=drafts'} {...manuscriptPreview} prepareFixture={proof} />,
+};
+
 const openingOnly = prepareManuscript('saved');
 
 export const OpeningOnly: Story = {
@@ -113,6 +120,6 @@ export const LongManuscript: Story = {
 };
 
 export const ChangedOutline: Story = {
-  name: 'Outline changes before download',
+  name: 'First two chapters trade places before delivery',
   render: () => <PageStory path={bookPath} {...manuscriptPreview} prepareFixture={changed} />,
 };

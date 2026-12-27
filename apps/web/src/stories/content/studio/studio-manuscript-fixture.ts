@@ -90,6 +90,7 @@ type Scenario =
   | 'empty'
   | 'placed'
   | 'export'
+  | 'export-proof'
   | 'export-long'
   | 'export-changed'
   | 'saved'
@@ -122,7 +123,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     audit || problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
-  const exportBook = scenario === 'export' || scenario === 'export-changed';
+  const exportBook = scenario === 'export' || scenario === 'export-proof' || scenario === 'export-changed';
   let changeAfterReview = scenario === 'export-changed';
   let readingExport = false;
   const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
@@ -286,6 +287,21 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       [20, 'Somewhere behind us a bell began to ring. The deckhand put down his rope and turned to listen.'],
       [21, 'I gave Mara the return ticket. She tucked it under the brass latch and we walked home together.'],
     ]);
+    if (scenario === 'export-proof') {
+      crossings.set(
+        12,
+        [
+          crossings.get(12)!,
+          '“渡口在哪里？” The question was printed on the back of the list. I held it up to the lamp. Below the line of type, in my mother’s handwriting, someone had added a translation. “Where is the ferry landing?”',
+          'Mara shook her head. We were already on board and the landing was a line of white posts a quarter of a mile behind us. I turned the paper over. There were two answers, one for each of the missing passengers.',
+          'The first was a careful map. A dotted line ran along the river and into a grove of trees. I counted the trees with my finger, starting at the edge of the paper and working my way inland. There were seven.',
+          'The second was just a time. It was written so hard that the point of the pencil had gone clean through the paper. I put the tip of my little finger behind the hole and saw a pink dot appear between the hours and the minutes.',
+          'For a while we sat together listening to the slow beat of the engines. The purser had gone back to his cabin and the deck was empty. Across the water the roofs of the village appeared one by one through the mist.',
+          'At the stroke of six we reached the grove. There was no landing there, only a narrow path between the trees and a boy in a red coat. He was waving a piece of paper above his head.',
+          'It was the other half of the list.',
+        ].join('\n'),
+      );
+    }
     for (const [index, title] of chapters.entries()) {
       const documentId = id((scenario === 'export-long' ? 3000 : 300) + index);
       await save(documentId, {
@@ -905,11 +921,13 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         if (previous) locator.forget(previous);
       }
       if (changeAfterReview && readingExport) {
-        // Another tab renames the part just after the closing review read.
+        // Another tab swaps the first two placements just after the closing review read.
         changeAfterReview = false;
         const part = items[0];
         if (part?.kind === 'part' && part.availability === 'available') {
-          items[0] = { ...part, title: 'The last winter crossing' };
+          const firstChapter = items[1]!;
+          items[1] = { ...items[2]!, position: 0 };
+          items[2] = { ...firstChapter, position: 1 };
           headRevisionId = id(++sequence);
           rememberStructure();
         }
