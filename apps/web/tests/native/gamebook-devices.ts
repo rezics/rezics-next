@@ -87,11 +87,11 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     await phone.getByText('Visit 11', { exact: true }).waitFor();
   };
   let moves = 0;
-  const calls: Response[] = [];
+  const web: number[] = [];
   const observe = (response: Response) => {
     if (new URL(response.url()).pathname.startsWith('/_serverFn/')) {
-      calls.push(response);
-      if (calls.length > 4) calls.shift();
+      web.push(response.status());
+      if (web.length > 4) web.shift();
     }
   };
   const watch = (request: import('playwright').Request) => {
@@ -117,6 +117,7 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
       return bottom > edge && top < innerHeight;
     });
     expect(visible).toBe(true);
+    const online = await phone.evaluate(() => navigator.onLine);
     await account();
     await bookmarks
       .locator('[data-slot="bookmark-passage"]')
@@ -135,19 +136,9 @@ async function browseUnchosenEnding(phone: Page, path: string, stack: BookShelfB
     await phone.locator('article [data-block-id="petition-proof"]:focus').waitFor();
     await returnToStory();
     expect(moves).toBe(0);
-    proof('A native account bookmark reopened an unreached ending without changing the story');
+    proof('A native account bookmark reopened an unreached ending without changing the story', { online, moves });
   } catch (cause) {
     // Distinguish a missed block from an account read failure without logging text, names or URLs.
-    const web = await Promise.all(
-      calls.map(async (response) => {
-        const body = await response.text().catch(() => '');
-        const category =
-          /ValiError|Invalid type|Invalid format|validation|forbidden|rate_limited|Server function not found|ReferenceError|TypeError|unavailable|ready/i.exec(
-            body,
-          );
-        return [response.request().method(), response.status(), category?.[0] ?? 'other'];
-      }),
-    );
     const mounted = (await stack.sampleKernelRequests())
       .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/libraryPassageBookmarks'))
       .slice(-5)
