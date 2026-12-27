@@ -401,12 +401,7 @@ export async function readHostedBook(
             }),
           );
           requireCondition(sameRevision(response, frozen));
-          const step = mapHostedBookNavigation(
-            response,
-            publication,
-            selection.occurrenceId,
-            address.languagePreference,
-          );
+          const step = mapHostedBookNavigation(response, publication, selection.occurrenceId, address.languagePreference);
           if (direction === 'previous') order = previousChapterOrder(response);
           return step;
         } catch (error) {
@@ -547,16 +542,8 @@ export async function readHostedBook(
       return value;
     };
     await describe(
-      () =>
-        confirm(
-          read(() => api.catalogue(publication.id, selectedQuery)),
-          frozen,
-        ),
-      () =>
-        confirm(
-          read(() => api.catalogue(publication.id, { kind: 'publication' })),
-          now,
-        ),
+      () => confirm(read(() => api.catalogue(publication.id, selectedQuery)), frozen),
+      () => confirm(read(() => api.catalogue(publication.id, { kind: 'publication' })), now),
     );
     live();
     return result.state === 'ready' && bookPageMatches(request, result.page) ? result : { state: 'unavailable' };

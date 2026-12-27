@@ -99,6 +99,7 @@ export type HostedBookReaderProps = {
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** A localized summary for the admitted publication's root contents. */
   contentsNote?: string | undefined;
+  /** Only online Contents with a linked Subject can offer another catalogue. */
   otherPublications?: ReactNode;
   /** An alternate reading mode for this exact release, independent of the chapter checkpoint. */
   interactiveReading?: { href: string; label: string } | undefined;

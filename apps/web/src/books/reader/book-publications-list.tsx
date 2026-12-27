@@ -78,13 +78,18 @@ export function BookPublicationsList({
   locale: Locale;
   actionFor: (item: Publication) => PublicationAction;
 }) {
+  const names = new Map<string, number>();
+  for (const item of items) {
+    const name = item.title?.trim();
+    if (name) names.set(name, (names.get(name) ?? 0) + 1);
+  }
   const mixed = items.some((item) => item.threadId) && items.some((item) => !item.threadId);
   return (
     <ol role="list" className="grid min-w-0 divide-y divide-border border-y">
       {items.map((item, index) => {
         const action = actionFor(item);
         const name = item.title?.trim();
-        const duplicate = name && items.some((other) => other !== item && other.title?.trim() === name);
+        const duplicate = name && (names.get(name) ?? 0) > 1;
         const fallback = m.book_reader_publication({ number: index + 1 }, { locale });
         const title = (
           <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
@@ -160,23 +165,24 @@ export function PublicationChoices({
   choose: (item: Publication | undefined) => void;
   more: boolean;
 }) {
-  const region = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   const previous = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     if (!moved.current) return;
     moved.current = false;
-    const target = selected ? region.current?.querySelector('button') : previous.current;
+    const target = selected ? back.current : previous.current;
     target?.focus();
     target?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   const o = { locale };
   const number = selected ? items.indexOf(selected) + 1 : 0;
   return (
-    <div ref={region} className="min-w-0">
+    <div className="min-w-0">
       {selected && (
         <div className="grid min-w-0 gap-2 border-b pb-2">
           <Button
+            ref={back}
             type="button"
             variant="ghost"
             size="sm"

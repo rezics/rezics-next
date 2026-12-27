@@ -999,7 +999,7 @@ export function HostedBookVisitView({
         otherPublications={
           subjectId && (
             <OtherPublications
-              key={readingScope}
+              key={JSON.stringify([readingScope, subjectId])}
               subjectId={subjectId}
               catalogueId={bookId}
               title={visit.admission.publicationTitle}
