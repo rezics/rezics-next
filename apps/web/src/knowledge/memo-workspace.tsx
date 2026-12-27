@@ -167,6 +167,8 @@ export function MemoWorkspace({
   const [list, setList] = useState<MemoState>(place.list);
   const [refresh, setRefresh] = useState(0);
   const [timeline, setTimeline] = useState(0);
+  // Both a list refresh and a new timeline can change tag membership. Restart only the suggestions.
+  const tagRevision = refresh + timeline;
   const workspaceHeader = useRef<HTMLElement>(null);
   const focus = useRef<HTMLDivElement>(null);
   const locked = useRef(false);
@@ -718,6 +720,7 @@ export function MemoWorkspace({
                   key={head?.versionId ?? 'new'}
                   value={organization}
                   reader={tagReader}
+                  revision={tagRevision}
                   changed={tagsChanged || pinChanged}
                   disabled={blocked}
                   update={(next) => {
@@ -1001,6 +1004,7 @@ export function MemoWorkspace({
               openId={head?.memoId}
               key={list === 'active' ? list + timeline : list}
               revision={refresh}
+              onRefresh={() => setRefresh((n) => n + 1)}
               locale={locale}
               operations={operations}
               list={{ kind: list }}
