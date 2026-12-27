@@ -1,5 +1,5 @@
 import { m } from '../../../paraglide/messages.js';
-import { baseLocale, type Locale } from '../../../paraglide/runtime.js';
+import type { Locale } from '../../../paraglide/runtime.js';
 import type { Author } from './authors';
 import type { Row } from './project';
 import { renderBibliography, renderCitation, type CitationLabels, type CitationText } from './render';
@@ -18,10 +18,7 @@ export {
   type CitationText,
 } from './render';
 
-/** Edition exports always use the same locale, independent of the reader's interface. */
-export function citationPath(id: string, locale: string = baseLocale) {
-  return `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
-}
+export { citationPath } from './address';
 
 function labels(locale: Locale): CitationLabels {
   const o = { locale };

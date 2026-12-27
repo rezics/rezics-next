@@ -1,5 +1,6 @@
 import type { Author } from './authors';
 import type { Row } from './project';
+import type { Source } from './source';
 
 export type CitationLabels = {
   authors: string;
@@ -18,44 +19,6 @@ export const fits = (text: string, limit = 8192) => text.length <= limit && enco
 
 export type CitationIdentity = { id: string; title: string; type: string; revision: number; path: string };
 export type CitationText = CitationIdentity & { details: string | null };
-
-type Credits = { literal: string }[];
-type Published = { issued?: { 'date-parts': number[][] } | undefined };
-type Book = Published & {
-  type: 'book';
-  author?: Credits | undefined;
-  translator?: Credits | undefined;
-  illustrator?: Credits | undefined;
-  editor?: Credits | undefined;
-  contributor?: Credits | undefined;
-  publisher?: string | undefined;
-  language?: string | undefined;
-  ISBN?: string | undefined;
-  'number-of-pages'?: string | undefined;
-  source?: string;
-  custom: {
-    rezics: {
-      context: string;
-      revision: number;
-      release: string;
-      catalogueRelease: string;
-      languageEvidence?: { tag: string; statement: string; rank: string }[];
-    };
-  };
-};
-
-/** Only the current, anonymous Global projection is eligible for export. */
-export type Source = CitationText & {
-  isbn?: string;
-  csl?:
-    | Book
-    | (Published & { type: 'song'; performer?: Credits | undefined })
-    | { type: 'webpage'; 'container-title': string };
-  subjectType: string;
-  sourcesHref: string;
-  missing: { name: string; label: string }[];
-  evidence: { label: string; supported: number; total: number }[];
-};
 
 export const fitsSource = (source: object) => fits(JSON.stringify(source), 32768);
 
