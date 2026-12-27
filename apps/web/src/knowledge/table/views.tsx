@@ -63,19 +63,22 @@ export function StudyViews({
                 </span>
               </h2>
               {group.map((row) => (
-                <article key={row.id} className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+                <article
+                  key={row.id}
+                  className="scroll-mt-32 scroll-mb-8 space-y-2 rounded-xl border border-border bg-card p-3 text-sm"
+                >
                   <div>{identity(row)}</div>
-                  {row.year !== null && (
-                    <p>
-                      {copy.year} {row.year}
-                    </p>
-                  )}
                   {row.finding && (
                     <p dir="auto" className="line-clamp-3 whitespace-pre-wrap">
                       {row.finding}
                     </p>
                   )}
-                  {status(row)}
+                  <div className="grid grid-cols-[1fr_minmax(7rem,46%)] items-center gap-2">
+                    <span className="text-muted-foreground">
+                      {copy.year} {row.year ?? '—'}
+                    </span>
+                    {status(row)}
+                  </div>
                 </article>
               ))}
             </section>
