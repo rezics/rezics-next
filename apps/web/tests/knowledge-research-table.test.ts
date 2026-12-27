@@ -9,6 +9,7 @@ import {
   writeTable,
   type ResearchTable,
 } from '../src/knowledge/table/records';
+import { summarizeResults, type Choice, type Measure } from '../src/knowledge/table/totals';
 
 const pilot: ResearchTable = {
   ...emptyTable,
@@ -113,4 +114,31 @@ test('a full private copy fits the byte ceiling even with six-byte escapes and a
     })),
   };
   expect(readTable(new TextEncoder().encode(writeTable(table, true))).rows).toHaveLength(200);
+});
+
+test('totals keep every tied record at the file limit, including the last one in view order', () => {
+  const count: Measure = { key: 'p1', name: 'Passengers', type: 'count' };
+  const rows = Array.from({ length: 200 }, (_, i) => ({
+    ...pilot.rows[0]!,
+    id: 200 - i,
+    answers: { p1: 999999999 },
+  }));
+  const figures = summarizeResults(rows, count, undefined)[0]!.cells;
+  expect(figures.find((c) => c.kind === 'sum')?.value).toBe(199999999800);
+  expect(figures.find((c) => c.kind === 'high')?.rows).toEqual(rows);
+});
+
+test('a literal empty label, a missing choice and a known zero lead to different records', () => {
+  const count: Measure = { key: 'p1', name: 'Passengers', type: 'count' };
+  const route: Choice = { key: 'p2', name: 'Route', type: 'choice', options: ['East', 'No value'] };
+  const blank = { ...pilot.rows[12]!, answers: { p2: 'No value' } };
+  const zero = { ...pilot.rows[13]!, answers: { p1: 0 } };
+  const rows = [blank, zero];
+  const groups = summarizeResults(rows, count, route);
+  const sum = (value: string) => groups.find((g) => g.value === value)?.cells.find((c) => c.kind === 'sum');
+  expect(sum('No value')?.value).toBeNull();
+  expect(sum('')).toMatchObject({ value: 0, rows: [zero] });
+  const byStatus = summarizeResults(rows, route, undefined).find((g) => g.value === 'queue')!.cells;
+  expect(byStatus.find((c) => c.option === 'No value')?.rows).toEqual([blank]);
+  expect(byStatus.find((c) => c.kind === 'missing')?.rows).toEqual([zero]);
 });

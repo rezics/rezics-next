@@ -98,6 +98,33 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    The view saved most recently opens first in the next copy. Browsing, changing
    filters and switching layouts leave saved settings alone until you save a view.
 
+## Reconcile totals
+
+1. Choose **Totals** on a table or board. Compare the number of matching
+   records with the file size. The figures cover every page of the current
+   search and filters. Checks for a status change have no effect here.
+2. Under **Summarize**, choose a count such as Witnesses, a single choice
+   such as Evidence, or just Records. **Group by** compares those figures
+   by Status or another choice. With no project questions, start directly
+   with records by status. When an option shares a label with an empty
+   value, its number identifies the literal option.
+3. Compare the overall figure with each group. **Blank** counts unanswered
+   records. A recorded zero contributes to **Known**. A dash means no
+   recorded counts in the group. For choices, compare the frequency of
+   each option. Select an underlined number by touch or press Enter to
+   see the records behind it. A sum opens all known counts. A maximum
+   includes every tie in the current sort order.
+4. Open a title to check the source. **Discard edits** returns without a
+   change. **Apply** recalculates the figures. A correction can move a
+   record outside the group, the new maximum or the search. Use **Undo**
+   to restore it. Return to **Totals**, then **Table** or **Board** for
+   the original view and nearest remaining page.
+5. To compare with a CSV, export **Current results** and include the
+   measured property. CSV contains individual records. Keep a JSON copy
+   to preserve edits and saved views. Reopen it and choose **Totals** to
+   calculate again. The summary settings last only while the panel is open.
+   See [the passenger survey](../research/product-visits/tabletotals.md).
+
 ## Change several statuses
 
 1. Check the records beside their numbers on the table or board. Use Space
@@ -203,6 +230,15 @@ unit, record text takes at most 2,966,400 bytes. Compact JSON reserves under
 definitions and views. The export reopens the entire
 serialized copy through the same reader before delivery.
 A 201st record or exhausted ID sequence needs another file.
+
+[Totals](../../apps/web/src/knowledge/table/totals.ts) takes the ordered
+output of `matchingRows`. The overall line and at most seven groups each
+have at most eight figures. Each figure keeps at most 200 record references
+in result order. Only six contributors mount at once. The largest possible
+sum is 200 × 999,999,999 = 199,999,999,800, within exact integer range.
+Group keys use the stored status or option, with separate markers for the
+whole result and a missing choice. Calculation reads no notebook and adds
+nothing to the file.
 
 A selection limited to mounted rows would miss the thirteenth match.
 [Status review](../../apps/web/src/knowledge/table/batch.tsx) holds up to 200

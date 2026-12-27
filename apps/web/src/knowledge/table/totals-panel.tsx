@@ -10,7 +10,7 @@ import { describeView } from './controls';
 import type { TableCopy } from './copy';
 import { RecordEditor } from './editor';
 import { propertyLabel, optionLabel } from './labels';
-import { stages, type ResearchTable, type Study, type View, type Stage } from './records';
+import type { ResearchTable, Study, View, Stage } from './records';
 import { totalsCopy } from './totals-copy';
 import { summarizeResults, type SummaryCell, type Choice, type Measure } from './totals';
 
@@ -199,11 +199,12 @@ export function TotalsPanel({
                   <div className="min-w-0">
                     <button
                       type="button"
-                      className={`${knowledgeActionLink} scroll-my-28 text-start font-medium`}
+                      className={`${knowledgeActionLink} scroll-my-28 gap-1 text-start font-medium`}
                       data-contributor={row.id}
                       onClick={() => setEditing(row)}
                     >
-                      #{row.id} · <bdi>{row.title}</bdi>
+                      <span className="shrink-0">#{row.id} ·</span>
+                      <bdi>{row.title}</bdi>
                     </button>
                     {row.source && (
                       <p dir="auto" className="text-muted-foreground">
@@ -272,7 +273,10 @@ export function TotalsPanel({
             <p role="status">{m.editor_workbench_no_matches()}</p>
           ) : (
             <>
-              <p className="text-muted-foreground">{words.hint}</p>
+              <p className="text-muted-foreground">
+                {words.hint}
+                {measure?.type === 'count' && ` ${words.dash}`}
+              </p>
               <table className="block w-full text-start @3xl:table">
                 <thead className="sr-only @3xl:not-sr-only">
                   <tr className="border-b border-border text-muted-foreground [&_th]:py-2 [&_th]:font-medium">
@@ -288,7 +292,10 @@ export function TotalsPanel({
                 </thead>
                 <tbody className="block divide-y divide-border @3xl:table-row-group">
                   {breakdown.map(({ value, cells }, g) => (
-                    <tr key={g} className="grid grid-cols-3 items-end gap-x-2 py-3 first:bg-muted/50 @3xl:table-row">
+                    <tr
+                      key={g}
+                      className="grid grid-cols-2 @min-[22rem]:grid-cols-3 items-end gap-x-2 py-3 first:bg-muted/50 @3xl:table-row"
+                    >
                       <th scope="row" className="col-span-full py-1 text-start font-semibold @3xl:max-w-48 @3xl:py-3">
                         <bdi>{groupLabel(value)}</bdi>
                       </th>
@@ -303,7 +310,7 @@ export function TotalsPanel({
                               <button
                                 type="button"
                                 data-total={`${g}-${i}`}
-                                className={`${knowledgeActionLink} scroll-my-28 font-medium`}
+                                className={`${knowledgeActionLink} scroll-my-28 min-w-11 font-medium @3xl:justify-end`}
                                 aria-label={`${groupLabel(value)} · ${columnLabel(c)} · ${display}`}
                                 onClick={() => setDetail({ group: g, column: i, page: 1 })}
                               >

@@ -35,6 +35,7 @@ import {
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
 import { SelectionBar, StatusReview, pick, type Selection } from './batch';
+import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
 
@@ -161,7 +162,9 @@ function TableVisit({ copy }: { copy: TableCopy }) {
       ? { ...table, rows: table.rows.filter((item) => item.id !== row.id) }
       : updateStudy(table, row);
     const field = view.board && properties.find((p) => p.key === view.group);
-    const outcome = field ? `${field.name} · ${row.answers?.[field.key] ?? m.subject_value_none()}` : copy[row.status];
+    const outcome = field
+      ? `${propertyLabel(field.name, copy)} · ${answerLabel(field, row.answers?.[field.key])}`
+      : copy[row.status];
     setChange({ before: table, row, removed, outcome });
     if (removed) setSelected(pick(selected, [row], false));
     show(next, row.id);
