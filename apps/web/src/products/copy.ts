@@ -13,11 +13,29 @@ type DirectoryCopy = {
   guides: string;
   example: string;
   unavailable: string;
+  imports: string;
+  shortGuides: string;
+  openFile: string;
+  pickSource: string;
+  filter: string;
+  noSource: string;
+  folder: string;
+  table: string;
+  project: string;
   tasks: Record<ProductId, string>;
 };
 
 export const directoryCopy: Record<Locale, DirectoryCopy> = {
   en: {
+    imports: 'Imports',
+    shortGuides: 'Guides',
+    openFile: 'Open an export',
+    pickSource: 'Choose a source, then select your file in the tool. Some imports need extra permissions.',
+    filter: 'Filter by source or format',
+    noSource: 'No matching source. Try a file type such as CSV or JSON.',
+    folder: 'Markdown folder',
+    table: 'Research table',
+    project: 'Cite project',
     reading: 'Reading',
     community: 'Community',
     help: 'Help & direct links',
@@ -46,6 +64,15 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hant': {
+    imports: '匯入',
+    shortGuides: '指南',
+    openFile: '開啟匯出的檔案',
+    pickSource: '先選來源，再到對應工具中選擇檔案。部分匯入需要額外權限。',
+    filter: '依來源或格式篩選',
+    noSource: '找不到相符的來源。試試 CSV 或 JSON 等檔案格式。',
+    folder: 'Markdown 資料夾',
+    table: '研究資料表',
+    project: '引用專案',
     reading: '閱讀',
     community: '社群',
     help: '說明與直接連結',
@@ -70,6 +97,15 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hans': {
+    imports: '导入',
+    shortGuides: '指南',
+    openFile: '打开导出的文件',
+    pickSource: '先选来源，再到对应工具中选择文件。部分导入需要额外权限。',
+    filter: '按来源或格式筛选',
+    noSource: '找不到相符的来源。试试 CSV 或 JSON 等文件格式。',
+    folder: 'Markdown 文件夹',
+    table: '研究表格',
+    project: '引用项目',
     reading: '阅读',
     community: '社区',
     help: '帮助与直达链接',
@@ -94,6 +130,15 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ja: {
+    imports: '取込',
+    shortGuides: 'ガイド',
+    openFile: '書き出したファイルを開く',
+    pickSource: '移行元を選び、移動先のツールでファイルを選択します。一部の取り込みには追加の権限が必要です。',
+    filter: '移行元や形式で絞り込む',
+    noSource: '一致する移行元がありません。CSV や JSON などの形式でお試しください。',
+    folder: 'Markdown フォルダ',
+    table: '調査テーブル',
+    project: '引用プロジェクト',
     reading: '読書',
     community: 'コミュニティ',
     help: 'ヘルプと直接リンク',
@@ -122,6 +167,15 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ko: {
+    imports: '가져오기',
+    shortGuides: '가이드',
+    openFile: '내보낸 파일 열기',
+    pickSource: '출처를 고른 뒤 해당 도구에서 파일을 선택하세요. 추가 권한이 필요한 경우도 있어요.',
+    filter: '출처 또는 형식으로 필터링',
+    noSource: '일치하는 출처가 없어요. CSV나 JSON 같은 파일 형식을 입력해 보세요.',
+    folder: 'Markdown 폴더',
+    table: '연구 표',
+    project: '인용 프로젝트',
     reading: '독서',
     community: '커뮤니티',
     help: '도움말 및 바로가기',
@@ -149,6 +203,16 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   de: {
+    imports: 'Import',
+    shortGuides: 'Ratgeber',
+    openFile: 'Export öffnen',
+    pickSource:
+      'Wähle die Quelle aus und öffne die Datei im passenden Tool. Einige Importe erfordern zusätzliche Rechte.',
+    filter: 'Nach Quelle oder Format filtern',
+    noSource: 'Keine passende Quelle. Versuche es mit einem Format wie CSV oder JSON.',
+    folder: 'Markdown-Ordner',
+    table: 'Recherche-Tabelle',
+    project: 'Zitationsprojekt',
     reading: 'Lesen',
     community: 'Community',
     help: 'Hilfe und Direktlinks',
@@ -177,6 +241,16 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   fr: {
+    imports: 'Importer',
+    shortGuides: 'Guides',
+    openFile: 'Ouvrir un export',
+    pickSource:
+      'Choisissez la source, puis le fichier dans l’outil. Certaines importations exigent des droits supplémentaires.',
+    filter: 'Filtrer par source ou format',
+    noSource: 'Aucune source ne correspond. Essayez un format comme CSV ou JSON.',
+    folder: 'Dossier Markdown',
+    table: 'Table de recherche',
+    project: 'Projet de citations',
     reading: 'Lecture',
     community: 'Communauté',
     help: 'Aide et liens directs',
@@ -205,6 +279,16 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   es: {
+    imports: 'Importar',
+    shortGuides: 'Guías',
+    openFile: 'Abrir una exportación',
+    pickSource:
+      'Elige el origen y selecciona el archivo en la herramienta. Algunas importaciones requieren permisos adicionales.',
+    filter: 'Filtrar por origen o formato',
+    noSource: 'No hay coincidencias. Prueba con un formato como CSV o JSON.',
+    folder: 'Carpeta Markdown',
+    table: 'Tabla de investigación',
+    project: 'Proyecto de citas',
     reading: 'Lectura',
     community: 'Comunidad',
     help: 'Ayuda y enlaces directos',

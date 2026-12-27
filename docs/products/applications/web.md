@@ -26,8 +26,9 @@ To show someone your own work, use its sharing controls.
 | Explore a story map at a particular time | [Worlds](../knowledge/atlas.md) at `/atlases` |
 
 You can try Notes and review a conversation in Dialogue before signing in. Keep a copy
-before leaving the page. Download the note as text or export just the reviewed messages
-as JSON. To continue in your account, sign in and import the file.
+before leaving the page. Choose Notes JSON to keep the formatting or text for a plain copy.
+Dialogue can export the messages you reviewed. To continue in your account,
+sign in and import the file.
 
 Choose the product name to stay on the main website. When a separate site is available,
 its address appears under the product. Open or copy that address to return directly to
@@ -37,6 +38,18 @@ If your browser offers installation, open the product in your preferred language
 The shortcut returns to its start. Sign in to open private work. A separate product address
 may ask you to sign in again. Files you download and boards saved in one browser stay on
 that device unless you move them.
+
+## Open a file from another app
+
+Under **Products → Imports**, enter a source such as Zotero or a format such as
+CSV. Choose by what the file contains. For example, open a Goodreads list in
+Library and a Letterboxd diary in History. In [Notes](../personal/knowledge.md)
+choose **Import & export** for a Memos ZIP. For a folder of Markdown pages,
+choose a notebook under **Your notebooks** first.
+
+The receiving tool asks for the file. A lock means you need to sign in.
+Some accounts can read a list or notebook without permission to import into it.
+Keep the original until you have opened the result and checked what came across.
 
 ## Explore the rest of REZICS
 

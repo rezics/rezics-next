@@ -4,14 +4,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { createContext, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
-
-const sources = [
-  { id: 'goodreads', name: 'Goodreads', format: 'CSV' },
-  { id: 'anilist', name: 'AniList', format: 'JSON' },
-  { id: 'bangumi', name: 'Bangumi', format: 'JSON' },
-  { id: 'mal', name: 'MyAnimeList', format: 'XML' },
-  { id: 'vndb', name: 'VNDB', format: 'XML' },
-] as const;
+import { listImportFormats as sources } from './formats';
 
 export type ImportSource = (typeof sources)[number]['id'];
 export const ImportSourceContext = createContext<ReactNode>(null);

@@ -16,6 +16,7 @@ import { productIcons } from '../shell/product-icons';
 import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
 import { TaskLinks, taskAddresses, taskGroups } from './tasks';
+import { ImportLinks } from './imports';
 import { TopicGuides } from './guides';
 import type { ProductSites } from './sites';
 
@@ -199,8 +200,8 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       ref={root}
     >
       <DirectoryHeader locale={locale} title={title} />
-      <div className="flex flex-wrap items-center gap-x-5 text-sm font-medium">
-        {[...taskGroups, 'guides' as const].map((group) => (
+      <div className="grid grid-cols-2 items-center justify-items-start gap-x-3 text-sm font-medium @min-[22rem]:flex @min-[22rem]:flex-wrap @min-[30rem]:gap-x-5">
+        {[...taskGroups, 'imports' as const, 'guides' as const].map((group) => (
           <a
             key={group}
             href={`#${group}`}
@@ -223,7 +224,8 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
             }}
             className="ui-touch-target inline-flex items-center gap-1 underline-offset-4 hover:underline"
           >
-            {directoryCopy[locale][group]} <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+            {group === 'guides' ? directoryCopy[locale].shortGuides : directoryCopy[locale][group]}{' '}
+            <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
           </a>
         ))}
       </div>
@@ -244,6 +246,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
         </ul>
       </nav>
       <TaskLinks locale={locale} guest={session.state === 'signed-out'} />
+      <ImportLinks locale={locale} guest={session.state === 'signed-out'} />
       <TopicGuides locale={locale} />
     </div>
   );

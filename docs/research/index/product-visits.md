@@ -22,6 +22,8 @@ looking for a loan should see a route to Loans before the first read of their co
 There is no universal completion order here. Progress belongs to a reading session,
 publication or other actual task. A guest opening a direct link must see which actions
 need an account. The link itself cannot carry the sender's private selection.
+For an exported file, [choose the source and the intended action](../product-visits/openfile.md)
+before opening a picker. Compare a Goodreads list and a Letterboxd diary.
 
 | Existing product | Evidence to inspect | What could go wrong on the next visit? |
 | --- | --- | --- |
