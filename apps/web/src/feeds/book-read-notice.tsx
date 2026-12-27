@@ -32,6 +32,7 @@ export function BookReadNotice({
   busy,
   retry,
   retryKey,
+  preparingText,
 }: {
   failure: BookReadFailure;
   surface: Surface | 'facets';
@@ -39,6 +40,7 @@ export function BookReadNotice({
   busy: boolean;
   retry: (keyboard: boolean) => void;
   retryKey?: string;
+  preparingText?: string | undefined;
 }) {
   const id = useId();
   const { state, retryAt } = failure;
@@ -51,7 +53,11 @@ export function BookReadNotice({
     <div role="status" className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
       <div id={id} className="min-w-0 wrap-anywhere">
         {label && !preparingTopics && <bdi className="block font-medium text-foreground">{label}</bdi>}
-        {busy ? m.candidate_loading() : preparingTopics ? m.books_discovery_topics_preparing() : message(state, owner)}
+        {busy
+          ? m.candidate_loading()
+          : preparingTopics
+            ? (preparingText ?? m.books_discovery_topics_preparing())
+            : message(state, owner)}
         {waiting && !busy && <> {m.search_recovery_wait()}</>}
       </div>
       {(!busy || keepRetry) && state !== 'denied' && state !== 'unsupported' && (

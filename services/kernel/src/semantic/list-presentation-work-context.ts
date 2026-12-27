@@ -8,6 +8,7 @@ import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
+import { BOOK_TOPIC_PROPERTIES } from './book-topics.ts';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
   CopyWorkListPresentationOptions,
@@ -120,6 +121,22 @@ export function createListWorkPlanner(
   const plans = new Map<string, ListPlan>();
   const plan = (type: string): ListPlan => {
     const definition = release.types[type]!;
+    if (options.bookTopics) {
+      if (type !== 'schema:Book') return { properties: [], bookFacts: [] };
+      const properties = BOOK_TOPIC_PROPERTIES.filter((id) => {
+        const property = release.properties[id];
+        return (
+          definition.properties.includes(id) &&
+          definition.facets.includes(id) &&
+          property?.datatype === 'wikibase-item' &&
+          property.relation?.group === 'classification' &&
+          property.targets?.length === 1 &&
+          property.targets[0] === 'skos:Concept' &&
+          !property.disclosure
+        );
+      });
+      return { properties, bookFacts: properties };
+    }
     if (recommendation === 'introductions') {
       const about = release.properties[ABOUT_POST];
       const properties =
@@ -142,10 +159,11 @@ export function createListWorkPlanner(
       ...(bookFacts && { bookFacts }),
     };
   };
-  return (type: string): ListPlan => {
+  function lookup(type: string): ListPlan {
     if (!plans.has(type)) plans.set(type, plan(type));
     return plans.get(type)!;
-  };
+  }
+  return Object.assign(lookup, { bookTopics: Boolean(options.bookTopics) });
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */

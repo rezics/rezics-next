@@ -1,33 +1,21 @@
-import { ImportChoice, ImportDetails, ImportTarget } from './presentation';
+import { ImportDetails, ImportTarget } from './presentation';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useState } from 'react';
-import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { readVndbTargetStates } from './server';
 import type { VndbScoreNotice } from './controller';
-import type { VndbBaseline, VndbReviewInput, VndbRow, VndbState } from './contract';
+import type { VndbBaseline, VndbReviewInput, VndbRow } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { VndbEvidence } from './fields';
-import { reviewStatus } from './review-status';
+import { reviewStatus, vndbStateLabel } from './review-status';
 import { VndbScoreReview } from './score-review';
 import { VndbProgressReview } from './progress-review';
 import { VndbTargetSearch } from './target';
 import { useVndbVisit } from './visit';
 
 type StateChoice = { id: string; label: string };
-
-function labelFor(state: VndbState): string {
-  const locale = getLocale();
-  const labels = Object.entries(state.labels);
-  return (
-    labels.find(([key]) => key === locale)?.[1] ??
-    labels.find(([key]) => key === locale.split('-')[0])?.[1] ??
-    labels[0]?.[1] ??
-    state.id
-  );
-}
 
 function matchStatus(status: VndbRow['match']['status']): string {
   if (status === 'matched') return m.library_bangumi_match_matched();
@@ -86,7 +74,7 @@ export function VndbRowReview({
     setSelectedEntry(null);
     setReplace(false);
     if (nativeChosen && row.target) {
-      setStates(row.target.states.map((item) => ({ id: item.id, label: labelFor(item) })));
+      setStates(row.target.states.map((item) => ({ id: item.id, label: vndbStateLabel(item) })));
       setLoading(false);
       return () => {
         current = false;
@@ -100,7 +88,7 @@ export function VndbRowReview({
     }
     const native =
       target.id === row.target?.targetId
-        ? row.target.states.map((item) => ({ id: item.id, label: labelFor(item) }))
+        ? row.target.states.map((item) => ({ id: item.id, label: vndbStateLabel(item) }))
         : null;
     if (native) {
       setStates(native);
@@ -142,6 +130,13 @@ export function VndbRowReview({
     setReplace(false);
   }
 
+  function chooseTarget(next: EntityPickerSubject | 'native' | null) {
+    selectAction(hasMinutes ? 'progress' : 'state');
+    setTarget(next === 'native' ? null : next);
+    setNativeChosen(next === 'native');
+    setStateId('');
+  }
+
   function save() {
     if (action === 'state') {
       if (!targetId || !stateId || !states.some((item) => item.id === stateId)) return;
@@ -161,7 +156,7 @@ export function VndbRowReview({
       data-vndb-row={row.ordinal}
       data-vndb-match={row.match.status}
     >
-      <header className="grid min-w-0 items-center gap-3 sm:grid-cols-2">
+      <header className={displayedTarget ? 'grid min-w-0 items-center gap-3 sm:grid-cols-2' : 'min-w-0'}>
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">
             VNDB {row.identifier?.value} · {matchStatus(row.match.status)}
@@ -178,14 +173,42 @@ export function VndbRowReview({
             </p>
           ) : null}
         </div>
-        <ImportTarget target={displayedTarget} candidate={!targetId && !row.decision?.targetId} />
+        {displayedTarget ? (
+          <ImportTarget target={displayedTarget} candidate={!targetId && !row.decision?.targetId} />
+        ) : null}
       </header>
-      <ImportChoice title={m.library_import_state()}>
+      <div className="min-w-0 space-y-3">
         {row.kind === 'retained' ? <p>{m.library_vndb_metadata_row()}</p> : null}
+        {!notMappable ? (
+          <div className="space-y-3">
+            {row.target ? (
+              <div className="min-w-0 space-y-2">
+                {displayedTarget && displayedTarget !== row.target.targetId ? (
+                  <ImportTarget target={row.target.targetId} candidate />
+                ) : null}
+                <ImportAction
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  aria-pressed={nativeChosen}
+                  onClick={() => chooseTarget('native')}
+                >
+                  {row.match.status === 'matched' ? m.library_vndb_use_match() : m.library_vndb_use_reviewed_target()}
+                </ImportAction>
+              </div>
+            ) : null}
+            <VndbTargetSearch
+              needsMatch={!displayedTarget && !hasMinutes}
+              disabled={busy}
+              value={target}
+              onChange={chooseTarget}
+            />
+          </div>
+        ) : null}
         <fieldset className="space-y-3">
-          <legend className="font-medium">{m.library_vndb_review_action()}</legend>
+          <legend className="sr-only">{m.library_vndb_review_action()}</legend>
           <div className="flex flex-wrap gap-2">
-            {(notMappable
+            {(notMappable || (!hasMinutes && !targetId)
               ? (['skip', 'retain'] as const)
               : hasMinutes
                 ? (['progress', 'skip', 'retain'] as const)
@@ -202,7 +225,7 @@ export function VndbRowReview({
                 {choice === 'progress'
                   ? m.library_vndb_progress_title()
                   : choice === 'state'
-                    ? m.library_vndb_action_state()
+                    ? m.library_import_state()
                     : choice === 'skip'
                       ? m.library_vndb_action_skip()
                       : m.library_vndb_action_retain()}
@@ -210,40 +233,9 @@ export function VndbRowReview({
             ))}
           </div>
         </fieldset>
-        {(action === 'state' || action === 'progress') && !notMappable ? (
+        {(action === 'state' || action === 'progress') && !notMappable && targetId ? (
           <div className="space-y-3">
-            {row.target ? (
-              <div className="min-w-0 space-y-2">
-                {displayedTarget && displayedTarget !== row.target.targetId ? (
-                  <ImportTarget target={row.target.targetId} candidate />
-                ) : null}
-                <ImportAction
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  aria-pressed={nativeChosen}
-                  onClick={() => {
-                    setTarget(null);
-                    setNativeChosen(true);
-                    setStateId('');
-                    setReplace(false);
-                  }}
-                >
-                  {row.match.status === 'matched' ? m.library_vndb_use_match() : m.library_vndb_use_reviewed_target()}
-                </ImportAction>
-              </div>
-            ) : null}
-            <VndbTargetSearch
-              disabled={busy}
-              value={target}
-              onChange={(next) => {
-                setTarget(next);
-                setNativeChosen(false);
-                setStateId('');
-                setReplace(false);
-              }}
-            />
-            {targetId && action === 'state' ? (
+            {action === 'state' ? (
               <Field>
                 <FieldLabel id={`${id}-state-label`} htmlFor={`${id}-state`} className="items-center">
                   {m.library_vndb_state_label()}
@@ -271,7 +263,9 @@ export function VndbRowReview({
                 {!loading && states.length === 0 ? <p role="status">{m.library_vndb_states_unavailable()}</p> : null}
               </Field>
             ) : null}
-            {row.suggestedRole ? <p>{m.library_vndb_role_is_only_suggestion({ role: row.suggestedRole })}</p> : null}
+            {row.suggestedRole && action === 'state' ? (
+              <p>{m.library_vndb_role_is_only_suggestion({ role: row.suggestedRole })}</p>
+            ) : null}
             {baseline ? (
               <p>{m.library_bangumi_current({ state: baseline.state, revision: baseline.revision })}</p>
             ) : null}
@@ -290,16 +284,12 @@ export function VndbRowReview({
           <VndbProgressReview row={row} targetId={displayedTarget} busy={busy} onReview={onReview} />
         ) : null}
         {notMappable ? <p>{m.library_vndb_unmappable_help()}</p> : null}
-        {action !== 'progress' ? (
-          <ImportAction
-            type="button"
-            disabled={busy || (action === 'state' && (!targetId || !stateId || loading))}
-            onClick={save}
-          >
+        {action !== 'progress' && (action !== 'state' || targetId) ? (
+          <ImportAction type="button" disabled={busy || (action === 'state' && (!stateId || loading))} onClick={save}>
             {m.library_bangumi_save_review()}
           </ImportAction>
         ) : null}
-      </ImportChoice>
+      </div>
       {row.kind === 'vn' ? (
         <VndbScoreReview
           row={row}

@@ -37,6 +37,7 @@ export type FeedEntry = {
   at: string;
   detail?: string;
   chapter?: { language: string | null; publication: string; book: string };
+  bookRelease?: { kind: 'book' | 'series' } | { kind: 'edition'; format?: string };
   credits?: Credit[];
 };
 

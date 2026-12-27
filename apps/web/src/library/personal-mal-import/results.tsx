@@ -18,6 +18,7 @@ import {
   malOriginalScoreLabel,
   malOutcomeLabel,
   malScoreOutcomeLabel,
+  malTargetFallback,
   malVoteReadKey,
 } from './meaning';
 import { malSourcePreview } from './source';
@@ -70,7 +71,7 @@ function Outcome({
       data-mal-row={outcome.row}
       title={titles.get(outcome.row) ?? `#${outcome.row + 1}`}
     >
-      <ImportTarget target={targetId} />
+      <ImportTarget target={targetId} titleFallback={malTargetFallback()} />
       <p>{m.library_mal_row_outcome({ status: malOutcomeLabel(outcome.status) })}</p>
       <p className="text-sm">
         {m.library_mal_state_effect({

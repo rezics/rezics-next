@@ -81,13 +81,16 @@ export function requestParams(data: SearchRequestParams): SearchLoaderDeps {
 }
 
 function selectedFacetValueLabels(
-  facets: Record<string, string[]>,
+  page: SearchPageData,
   result: FacetState | undefined,
   locale: string,
 ): SearchPageData['selectedFacetLabels'] {
+  const selected: Record<string, string[]> = Object.assign(Object.create(null), page.selectedFacets);
+  for (const { property, value } of conditionFacets(page.condition))
+    selected[property] = [...(selected[property] ?? []), value];
   const admitted = result?.status === 'ready' ? result.page.facets : [];
   return Object.fromEntries(
-    Object.entries(facets).map(([property, values]) => {
+    Object.entries(selected).map(([property, values]) => {
       const nativeFacet = admitted.find((facet) => facet.property === property);
       return [
         property,
@@ -114,15 +117,41 @@ function selectedFacetValueLabels(
   );
 }
 
+export type SearchFacetRetry =
+  | { initial: Extract<FacetState, { status: 'ready' }> }
+  | { labels: SearchPageData['selectedFacetLabels'] };
+
+/** A smaller panel can name its own selected values without replacing the failed page of options. */
+export function searchFacetRetry(
+  page: SearchPageData,
+  request: RequestedFacet[],
+  response: Extract<FacetState, { status: 'ready' }>,
+  locale: string,
+): SearchFacetRetry | undefined {
+  const initial = page.refinement?.initial;
+  const expected = page.refinement?.deferred ?? page.refinement?.failedRequest;
+  if (!initial || initial.status === 'ready' || !expected || request.some((entry) => entry.cursor !== undefined))
+    return;
+  if (
+    expected.length === request.length &&
+    expected.every(
+      ({ property, size }, index) => property === request[index]?.property && size === request[index]?.size,
+    )
+  )
+    return { initial: response };
+  const labels = selectedFacetValueLabels(page, response, locale);
+  for (const property of Object.keys(labels)) {
+    if (!response.page.facets.some((facet) => facet.property === property)) delete labels[property];
+  }
+  if (Object.keys(labels).length) return { labels };
+}
+
 /** The initial options have the same presentation whether Search awaited them or the page received them later. */
 export function applySearchFacetState(
   page: SearchPageData,
   result: FacetState | undefined,
   locale: string,
 ): SearchPageData {
-  const selected: Record<string, string[]> = Object.assign(Object.create(null), page.selectedFacets);
-  for (const { property, value } of conditionFacets(page.condition))
-    selected[property] = [...(selected[property] ?? []), value];
   return {
     ...page,
     ...(page.refinement && result ? { refinement: { ...page.refinement, initial: result } } : {}),
@@ -133,7 +162,7 @@ export function applySearchFacetState(
       page.facetsAvailable,
       page.refinementApplicability?.statement,
     ),
-    selectedFacetLabels: selectedFacetValueLabels(selected, result, locale),
+    selectedFacetLabels: selectedFacetValueLabels(page, result, locale),
     facetIndexNotReady: result?.status === 'preparing',
   };
 }
@@ -380,6 +409,7 @@ async function assemblePage(
     .map(({ property }) => ({ property, size: 10 }));
   let facetResult: FacetState | undefined;
   let deferred: RequestedFacet[] | undefined;
+  let failedRequest: RequestedFacet[] | undefined;
   const canDefer =
     data.deferBookFacets === true &&
     reader === undefined &&
@@ -434,6 +464,7 @@ async function assemblePage(
       if (signal.aborted) throw error;
       facetResult = { status: 'invalid', code: error instanceof Error ? error.name : 'invalid_facet_request' };
     }
+    if (facetResult && facetResult.status !== 'ready') failedRequest = options;
   }
   const recovery = !outcome
     ? undefined
@@ -479,6 +510,7 @@ async function assemblePage(
             }),
             properties: roster,
             ...(deferred ? { deferred } : {}),
+            ...(failedRequest ? { failedRequest } : {}),
           },
         }
       : {}),

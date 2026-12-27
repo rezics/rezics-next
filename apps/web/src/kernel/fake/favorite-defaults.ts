@@ -6,6 +6,12 @@ import { storyAccountId } from './identities';
 type Bookmark = { audience: 'private' | 'public'; id: string };
 let entries: Map<string, Bookmark> | undefined;
 const notes = new WeakMap<Bookmark, string | null>();
+let statusReads: { singles: number; batches: number; writes: number; failures: number } | undefined;
+
+export function interruptFavoriteStatus() {
+  statusReads = { singles: 0, batches: 0, writes: 0, failures: 1 };
+  return statusReads;
+}
 
 let discussion: string | undefined;
 export const readingGroupTitle =
@@ -25,6 +31,7 @@ const book = { id: subject.id, family: 'subject' };
 let page = book;
 export function prepareFavoriteChoices(threadId?: string, existing = false, resource = book) {
   placements.clear();
+  statusReads = undefined;
   loseReceipt = false;
   page = resource;
   discussion = threadId;
@@ -34,6 +41,7 @@ export function prepareFavoriteChoices(threadId?: string, existing = false, reso
   return () => {
     if (entries === current) {
       entries = undefined;
+      statusReads = undefined;
       discussion = undefined;
     }
   };
@@ -111,6 +119,14 @@ export const routes: FakeRoute[] = [
         id = query.get('id');
       if (!id || (discussion ? family !== 'post' && id !== discussion : id !== page.id || family !== page.family))
         return;
+      if (statusReads) {
+        if (query.has('postIds')) statusReads.batches++;
+        else statusReads.singles++;
+        if (statusReads.failures > 0) {
+          statusReads.failures--;
+          return { status: 503 };
+        }
+      }
       const rows = entries;
       return {
         status: 200,
@@ -137,6 +153,7 @@ export const routes: FakeRoute[] = [
       )
         return;
       const key = discussion && target.family === 'post' ? target.id : '';
+      if (statusReads) statusReads.writes++;
       const entry = active.get(key) ?? { id: crypto.randomUUID(), audience: 'private' as const };
       active.set(key, entry);
       return { status: 200, id: entry.id };
