@@ -10,6 +10,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, Bookmark, BookOpen, Check as Saved, LocateFixed, Save, Trash2 } from 'lucide-react';
 import { useCapture } from './services';
 import type { SavedClip } from './saved';
+import { CompareCopies } from './compare-copies';
 import { ClipSource, Reader } from './reader';
 import { queuePlace } from './reading';
 import { Check } from '../controls';
@@ -35,6 +36,8 @@ export function Editor({
   close: (saved?: SavedClip, deleted?: boolean) => void;
 }) {
   const { updateClip, locate, getClip } = useCapture();
+  const [comparing, compare] = useState(false);
+  const comparison = useRef<HTMLButtonElement>(null);
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
   const [reading, read] = useState(highlight !== undefined || !!(fromQueue && initial.revision && initial.reading));
@@ -132,6 +135,30 @@ export function Editor({
           : value.revision
             ? 'Saved clips'
             : 'Back';
+
+  if (comparing)
+    return (
+      <CompareCopies
+        target={saved}
+        close={() => {
+          compare(false);
+          requestAnimationFrame(() => comparison.current?.focus());
+        }}
+        done={(next, at) => {
+          set(next);
+          remember(next);
+          compare(false);
+          setInclude(defaultInclusion(next));
+          if (at !== undefined) {
+            setStart(at);
+            read(true);
+          } else {
+            report('Private annotation copied. Both clips are saved.');
+            window.scrollTo(0, 0);
+          }
+        }}
+      />
+    );
 
   if (reading)
     return (
@@ -302,6 +329,23 @@ export function Editor({
                 onClick={() => void move(queuePlace())}
               >
                 <Bookmark aria-hidden /> Add to Read later
+              </Button>
+            )}
+            {!!value.revision && (
+              <Button
+                ref={comparison}
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={dirty}
+                onClick={() => {
+                  fail('');
+                  report('');
+                  ask(undefined);
+                  compare(true);
+                }}
+              >
+                Compare copies
               </Button>
             )}
             {value.revision > 0 && value.reading && <small>In Read later</small>}

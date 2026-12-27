@@ -16,11 +16,13 @@ import {
   sets,
   interrupted,
 } from './fixtures';
+import { correctedCopies } from './corrected';
 import { createCapture } from './runtime';
 import { createConversations } from '../conversations/runtime';
 
 const views = [
   'saved',
+  'corrected',
   'annotation',
   'article',
   'empty',
@@ -35,6 +37,7 @@ const views = [
 ] as const;
 
 const sampleClips = new Map<string, typeof readLater>([
+  ['corrected', correctedCopies],
   ['empty', []],
   ['journal', fieldJournal],
   ['later', readLater],
@@ -49,7 +52,14 @@ function Clipper({ view }: { view: (typeof views)[number] }) {
     createCapture(record, {
       clips: sampleClips.get(view),
       tab: view === 'resume' ? createTab({ ...wiki, passage: 'Water levels vary from port to port.' }) : undefined,
-      sets: view === 'find' ? searchSets : view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
+      sets:
+        view === 'find'
+          ? searchSets
+          : view === 'empty' || view === 'corrected'
+            ? []
+            : view === 'interrupted'
+              ? interrupted
+              : sets,
       failReadOnce: view === 'interrupted',
     }),
   );
@@ -94,6 +104,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SavedResearch: Story = { name: 'Saved research' };
+export const CorrectedPage: Story = {
+  args: { view: 'corrected' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the June Harbor survey. Compare copies and choose the marked May copy on page two. Check the evening occurrence, the revised ferry time and the missing signal.',
+      },
+    },
+  },
+};
 export const FindText: Story = {
   args: { view: 'find' },
   parameters: {

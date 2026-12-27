@@ -12,6 +12,7 @@ import type { CaptureServices } from '../../capture/services';
 import { createBackup, libraryVersion } from '../../capture/backup';
 import { annotated, highlighted, discussions, realms, saved, subjects, template } from './fixtures';
 import { passageFile, queuePlace } from '../../capture/reading';
+import { carry } from '../../capture/snapshots';
 import { createTab } from './tab';
 
 interface Options {
@@ -91,6 +92,11 @@ export function createCapture(record: (message: string) => void, options: Option
         .sort((a, b) => time(b).localeCompare(time(a)) || (a.id < b.id ? 1 : -1))
         .flatMap((clip) => matchingEntries(clip, term, filters, after));
       return clipPage(results, filters?.later);
+    },
+    async copyAnnotation(request) {
+      const next = carry(request, clips.get(request.source.id), clips.get(request.target.id));
+      clips.set(next.id, next);
+      return next;
     },
     async getClip(id) {
       const item = clips.get(id);

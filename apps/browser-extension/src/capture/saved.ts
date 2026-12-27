@@ -1,6 +1,7 @@
 import type { Clipping } from '@rezics/web-clipper';
+import { carry, type Transfer } from './snapshots';
 import { setLimit, validSelection } from './selection';
-import { excerpt, highlightError, location, savedText, type Highlight } from './highlights';
+import { readingParts, excerpt, highlightError, location, savedText, type Highlight } from './highlights';
 import { placeLabel, progress, type ReadingPlace } from './position';
 
 export interface SavedClip extends Clipping {
@@ -152,6 +153,22 @@ export function readSelection(selection: string[] | ResearchSet) {
   });
 }
 
+export function copyAnnotation(request: Transfer) {
+  return transaction<SavedClip>('clips', 'readwrite', (store, done, fail) => {
+    const source = store.get(request.source.id);
+    const target = store.get(request.target.id);
+    target.onsuccess = () => {
+      try {
+        const next = carry(request, source.result, target.result);
+        store.put(next);
+        done(next);
+      } catch (error) {
+        fail(error instanceof Error ? error.message : 'Could not update the saved copy.');
+      }
+    };
+  });
+}
+
 export type Duplicate = { duplicate: SavedClip };
 
 export function sameCapture(a: SavedClip, b: SavedClip) {
@@ -182,23 +199,7 @@ export function updateClip(clip: SavedClip, action: 'save' | 'delete' | 'duplica
   });
 }
 
-// Split the saved string, independent of font and panel width. Every character belongs to one part.
-export function readingParts(text: string) {
-  const parts: string[] = [];
-  let start = 0;
-  while (text.length - start > 1200) {
-    const chunk = text.slice(start, start + 1200);
-    let end = chunk.lastIndexOf('\n\n');
-    if (end < 600) end = chunk.lastIndexOf('. ') + 1;
-    if (end < 600) end = chunk.lastIndexOf(' ');
-    if (end < 600) end = /[\uD800-\uDBFF]$/.test(chunk) ? 1199 : 1200;
-    else end += chunk[end] === '\n' ? 2 : 1;
-    parts.push(chunk.slice(0, end));
-    start += end;
-  }
-  parts.push(text.slice(start));
-  return parts;
-}
+export { readingParts } from './highlights';
 
 export type ClipFilters = {
   highlights?: boolean;
