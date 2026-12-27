@@ -105,9 +105,9 @@ export function CollectionGuideStart({
         onCopy={copyCollectionMemberReference}
       />
       {point && target && currentHref && (
-        <div className="space-y-3 border-t pt-3">
+        <div key={currentHref} className="space-y-3 border-t pt-3">
           <ReadingDownload
-            key={point.id}
+            collectionId={page.collection.id}
             memberId={point.id}
             href={currentHref}
             title={memberTitle(point)}
