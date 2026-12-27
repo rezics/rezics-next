@@ -726,14 +726,15 @@ export function SearchPage({
     [assetData, committedState, assetPage, locale],
   );
   const pageValues = assets?.pageValues;
+  const draftTypes = draftFacets.type;
   const offerPageValues =
     pageValues &&
     assetTypes &&
     !draft.type &&
     !draft.kinds?.length &&
     !editingResource &&
-    draftFacets.type?.length === assetTypes.length &&
-    draftFacets.type.every((type) => assetTypes.includes(type)) &&
+    draftTypes?.length === assetTypes.length &&
+    assetTypes.every((type) => draftTypes.includes(type)) &&
     draftFacets['rezics:assetKind']?.length === 1 &&
     draftFacets['rezics:assetKind'][0] === assets?.kind;
   const showBookTags =
