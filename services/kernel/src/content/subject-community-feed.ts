@@ -1,5 +1,5 @@
 import { orderedDiscussions } from './discussion-order.ts';
-import { discussionActivity, visibleReplies } from './discussion-activity.ts';
+import { discussionActivity, visibleReplies, type ReplyResume } from './discussion-activity.ts';
 import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readRealm } from '../community/realm.ts';
@@ -30,6 +30,7 @@ type ThreadSource = 'direct' | 'realm' | 'both';
 export type SubjectCommunityRequest = Readonly<{
   kind: 'all' | SubjectCommunityKind | 'quotation';
   sort?: 'newest' | 'oldest' | 'active';
+  replyStatus?: Exclude<DiscussionActivity['replyStatus'], 'unknown'>;
   cursor?: string;
   limit: number;
 }>;
@@ -48,7 +49,7 @@ type CommunityEntry =
 type ThreadCandidate = SubjectCommunityKey & Readonly<{ source: 'thread'; placeId: string }>;
 type QuotationCandidate = SubjectCommunityKey & Readonly<{ source: 'quotation' }>;
 type Candidate = ThreadCandidate | QuotationCandidate;
-type Position = Pick<Candidate, 'source' | 'id' | 'publishedAt'>;
+type Position = Pick<Candidate, 'source' | 'id' | 'publishedAt'> & { resume?: ReplyResume };
 
 const rawPageFactor = 4;
 const minimumId = '00000000-0000-0000-0000-000000000000';
@@ -72,16 +73,22 @@ function sources(kind: SubjectCommunityRequest['kind'], realms: readonly string[
   ]);
 }
 
+// When a page ends inside a reply scan, repeat that exact publication key
+// inclusively. Search renews this same boundary while inspecting a long Thread.
+function positionKeys({ publishedAt, id, source, resume }: Position) {
+  return [publishedAt, id, source, ...(resume ? [resume.at, resume.postId, resume.source] : [])];
+}
+
 async function cursorAfter(
   dependencies: SubjectThreadDependencies,
   query: Readonly<{ scope: ListCursorBinding; cursor: string; epoch: number; now: Date }>,
 ): Promise<Position> {
   const decoded = await decodeListCursor(dependencies.tokens, query.scope, query.cursor, query.now);
-  const [publishedAt, id, source] = decoded.ok ? decoded.after : [];
+  const [publishedAt, id, source, at, postId, home] = decoded.ok ? decoded.after : [];
   if (
     !decoded.ok ||
     decoded.epoch !== query.epoch ||
-    decoded.after.length !== 3 ||
+    (decoded.after.length !== 3 && decoded.after.length !== 6) ||
     typeof publishedAt !== 'string' ||
     !preciseUtc.test(publishedAt) ||
     !Number.isFinite(Date.parse(publishedAt)) ||
@@ -90,7 +97,19 @@ async function cursorAfter(
     (source !== 'thread' && source !== 'quotation')
   )
     throw new ProblemError('invalid_cursor');
-  return { id, publishedAt, source };
+  if (decoded.after.length === 3) return { id, publishedAt, source };
+  if (
+    source !== 'thread' ||
+    typeof at !== 'string' ||
+    !preciseUtc.test(at) ||
+    !Number.isFinite(Date.parse(at)) ||
+    typeof postId !== 'string' ||
+    routeOf(postId) !== routeOf(id) ||
+    typeof home !== 'string' ||
+    !/^\d{1,10}\.\d{1,19}$/.test(home)
+  )
+    throw new ProblemError('invalid_cursor');
+  return { id, publishedAt, source, resume: { threadId: id, postId, at, source: home } };
 }
 
 function kindOf(thread: ThreadView): SubjectCommunityKind {
@@ -178,6 +197,7 @@ async function readThreadKeys(
         subjectId,
         kind: input.kind,
         sort: input.sort ?? 'newest',
+        replyStatus: input.replyStatus ?? null,
         limit: input.limit,
         realms: realms.join(','),
         epochs: [...anchors].map(([partition, value]) => `${partition}:${value.epoch}`).join(','),
@@ -191,13 +211,14 @@ async function readThreadKeys(
       return { anchors: [...anchors.values()], anchor, scope, candidates: [], after };
     // Quotation precedes thread at equal time and ID only in newest order.
     const oldest = input.sort === 'oldest';
+    const inclusive = !!after?.resume || (!oldest && after?.source === 'quotation');
     const direction = oldest ? pg`ASC` : pg`DESC`;
     const seek = oldest ? pg`>=` : pg`<=`;
     const statement = pg`
 WITH input AS NOT MATERIALIZED (
   SELECT ${subjectRoute}::integer AS subject_route, ${subjectId}::uuid AS subject_id,
-         ${after?.publishedAt ?? (oldest ? '-infinity' : 'infinity')}::timestamptz AS after_at, ${after?.id ?? minimumId}::uuid AS after_id, ${!oldest && after?.source === 'quotation'}::boolean AS inclusive,
-         ${rawLimit + 1}::integer AS page_limit
+         ${after?.publishedAt ?? (oldest ? '-infinity' : 'infinity')}::timestamptz AS after_at, ${after?.id ?? minimumId}::uuid AS after_id, ${inclusive}::boolean AS inclusive,
+         ${after?.resume ? 2 : rawLimit + 1}::integer AS page_limit
 ), sources AS NOT MATERIALIZED (
   SELECT * FROM jsonb_to_recordset(${JSON.stringify(sources(input.kind, realms))}::text::jsonb)
     AS source(realm_id uuid, realm_route integer, kind text, question boolean)
@@ -246,6 +267,8 @@ LIMIT (SELECT page_limit FROM input)`.compile();
       placeId: row.place_id,
       publishedAt: row.published_at,
     }));
+    if (after?.resume && (candidates[0]?.id !== after.id || candidates[0].publishedAt !== after.publishedAt))
+      throw new ProblemError('invalid_cursor');
     return { anchors: [...anchors.values()], anchor, scope, candidates, after };
   });
 }
@@ -263,7 +286,7 @@ export async function listSubjectCommunity(
   if (subjectRoute === null) throw new ContentNotFoundError();
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 20) throw new ProblemError('invalid_request');
 
-  if (input.sort === 'active' && input.kind !== 'discussion' && input.kind !== 'question')
+  if ((input.sort === 'active' || input.replyStatus) && input.kind !== 'discussion' && input.kind !== 'question')
     throw new ProblemError('invalid_request');
   const subjectContext = await prepareSubjectThreadContext(
     dependencies,
@@ -295,14 +318,14 @@ export async function listSubjectCommunity(
         )
       : null;
   const { after } = selected;
-  if (start && after)
-    start.renew = () =>
-      encodeListCursor(
-        dependencies.tokens,
-        selected.scope,
-        { epoch: selected.anchor.epoch, after: [after.publishedAt, after.id, after.source] },
-        now,
-      );
+  const encode = (position: Position) =>
+    encodeListCursor(
+      dependencies.tokens,
+      selected.scope,
+      { epoch: selected.anchor.epoch, after: positionKeys(position) },
+      now,
+    );
+  if (start && after) start.renew = () => encode(after);
   const quoteKeys =
     input.kind === 'all' || input.kind === 'quotation'
       ? await readSubjectCommunityQuotationKeys(
@@ -333,7 +356,7 @@ export async function listSubjectCommunity(
       return { ...observation, value: null };
     });
   }
-  const scanCount = Math.min(candidates.length, rawLimit);
+  const scanCount = Math.min(candidates.length, after?.resume ? 1 : rawLimit);
   while (processed < scanCount && visible.size + visibleQuotes.length < input.limit) {
     const size = Math.min(input.limit - visible.size - visibleQuotes.length, scanCount - processed);
     const batch = candidates.slice(processed, processed + size);
@@ -396,10 +419,14 @@ export async function listSubjectCommunity(
     (await visibleReplies(
       dependencies,
       context,
-      projected.entries.filter((thread) => includeActivity && thread.kind === 'discussion').map((thread) => thread.id),
+      projected.entries
+        .filter((thread) => (includeActivity || input.replyStatus) && thread.kind === 'discussion')
+        .map((thread) => thread.id),
+      after?.resume,
     ));
   await ordered?.confirm();
   const entries: CommunityEntry[] = [];
+  let paused: Position | undefined;
   for (const candidate of candidates.slice(0, processed)) {
     if (candidate.source === 'quotation') {
       const quote = quotes?.get(candidate.id);
@@ -410,16 +437,20 @@ export async function listSubjectCommunity(
     if (!thread) continue;
     const source = threadSource(thread, subjectId, includedRealms);
     if (!source) continue;
+    const evidence = replies.get(thread.id);
+    const state = evidence && discussionActivity(evidence, !!thread.card.acceptedAnswer);
+    if (input.replyStatus) {
+      // The exact accepted revision is already known from the card. Only
+      // the other predicates may need to look past a denied reply prefix.
+      if (input.replyStatus !== 'answered' && state?.replyStatus === 'unknown' && evidence?.resume) {
+        paused = { ...candidate, resume: evidence.resume };
+        break;
+      }
+      if (state?.replyStatus !== input.replyStatus) continue;
+    }
     entries.push({
       kind: kindOf(thread),
-      ...(includeActivity && thread.kind === 'discussion'
-        ? {
-            activity: discussionActivity(
-              replies.get(thread.id)!,
-              'acceptedAnswer' in thread.card && !!thread.card.acceptedAnswer,
-            ),
-          }
-        : {}),
+      ...(includeActivity && state ? { activity: state } : {}),
       source,
       thread,
       context: { subject: current.subject, place: positions.get(thread.placeId)!, kind: thread.kind },
@@ -428,19 +459,11 @@ export async function listSubjectCommunity(
     cards.delete(candidate.id);
   }
   const last = candidates[processed - 1];
+  const continuation = paused ?? (processed < candidates.length ? last : undefined);
   return {
     anchors,
     entry: entry.entry,
     entries,
-    next: ordered
-      ? ordered.next
-      : last && processed < candidates.length
-        ? await encodeListCursor(
-            dependencies.tokens,
-            selected.scope,
-            { epoch: selected.anchor.epoch, after: [last.publishedAt, last.id, last.source] },
-            now,
-          )
-        : null,
+    next: ordered ? ordered.next : continuation ? await encode(continuation) : null,
   };
 }
