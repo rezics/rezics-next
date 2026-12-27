@@ -391,7 +391,7 @@ function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 
     },
   };
 }
-function statusResponses(loseConfirmation = false) {
+function statusResponses(loseConfirmation = false, count = 4) {
   const id = selectionId(500);
   const outcomes = (
     [
@@ -399,6 +399,7 @@ function statusResponses(loseConfirmation = false) {
       ['conflict', 'revision_mismatch'],
       ['denied', 'target_denied'],
       ['no_effect', null],
+      ...Array.from({ length: count - 4 }, () => ['applied', null] as const),
     ] as const
   ).map(([state, reason], index) => ({
     ordinal: String(index),
@@ -427,14 +428,14 @@ function statusResponses(loseConfirmation = false) {
       occurrencesComplete: true,
       cancelRequested: false,
       counts: {
-        scannedCandidates: 4,
-        selectedSubjects: 4,
+        scannedCandidates: count,
+        selectedSubjects: count,
         scannedOccurrences: 0,
         capturedOccurrences: 0,
-        targets: 4,
-        pending: landed ? 0 : 4,
+        targets: count,
+        pending: landed ? 0 : count,
         reconciling: 0,
-        applied: landed,
+        applied: landed ? count - 3 : 0,
         no_effect: landed,
         conflict: landed,
         denied: landed,
@@ -544,6 +545,52 @@ export const SelectedAmbiguousTitles: Story = {
     await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
     await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
     await expect(review.getByText('Min Park')).toBeVisible();
+  },
+};
+
+export const SelectedStatusAcrossPages: Story = {
+  ...selectionExample('ambiguous'),
+  name: 'Selected entries, confirm across review pages',
+  globals: { viewport: { value: 'phone390' } },
+  parameters: {
+    ...selectionExample('ambiguous').parameters,
+    docs: {
+      description: {
+        story:
+          'Review all seven entries, including the two authors of Winter Light. One entry already has the requested status. Confirm to see simulated results for four changes, one conflict, one denial and one unchanged entry.',
+      },
+    },
+  },
+  beforeEach: () => statusResponses(false, 7),
+  play: async ({ canvasElement }) => {
+    const review = await reviewSelection(canvasElement);
+    const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
+    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await expect(review.getByText('Elena Costa')).toBeVisible();
+    await userEvent.click(review.getByRole('combobox', { name: m.library_selection_state() }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));
+    const estimate = m.library_bulk_status_estimate({ changes: 6, already: 1 });
+    await expect(review.getByText(estimate)).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_bulk_status_review() }));
+    const preview = within(await within(canvasElement).findByRole('region', { name: m.library_bulk_status_journey() }));
+    await expect(await preview.findByText(estimate)).toBeVisible();
+    await expect(preview.getByText('Min Park')).toBeVisible();
+    await expect(preview.getByRole('button', { name: m.library_bulk_status_confirm() })).toBeEnabled();
+  },
+};
+
+export const SelectedOneEdition: Story = {
+  ...selectionExample('editions'),
+  name: 'Selected entries, one of two editions',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(canvas.getAllByRole('checkbox', { name: /Kokoro/ })[0]!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_review() }));
+    const review = within(await within(document.body).findByRole('dialog', { name: m.library_selection_review() }));
+    await expect(await review.findByText('1997')).toBeVisible();
+    await expect(review.queryByText('2018')).toBeNull();
+    await expect(review.getByRole('combobox', { name: m.library_selection_state_single() })).toBeEnabled();
   },
 };
 
