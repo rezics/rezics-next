@@ -171,6 +171,8 @@ test('managed windows preserve publication order and paginate the reader’s vis
     const { post: added } = await respond();
     await invalid(noReplies + more(sparse.nextCursor));
     await invalid(active + more(denied.firstCursor!));
+    // The smaller Board batch had already set the report aside as reply-free.
+    await invalid(recent + more(displaced.next));
     await seedResourceDenial(admin, routeOf(added.id)!, added.id, reader.accountId, ['post:read']);
 
     // Twelve displaced openings exceed the sealed carry. The remaining oldest

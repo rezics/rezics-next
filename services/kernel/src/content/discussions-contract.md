@@ -54,14 +54,23 @@ The managed Realm and Subject community readers accept `sort=active`. Subject co
 `sort=recent` for the same operation. Their existing `active` and `hot` remain weighted ranks.
 The latest reply the current visitor can read sets the key, with the first publication of the opening as
 fallback. Break equal times by descending thread ID and equal reply times by descending post ID. A draft
-first contributes on publication. Edits do not move a discussion.
+first contributes on publication. The Board and Subject projections skip draft reply creation and edits,
+including delayed replay. A retained public reply can still count after account erasure. A readable child
+of an erased public parent needs an exact metadata decision on its current revision.
 
 Each visit seeks at most twelve candidate keys plus a lookahead per indexed source. Indexed activity is an
 upper bound only. The reply reader seeks at most 96 post keys per batch and reuses native position disclosure
 for the actual visitor. The list emits rows only above all unseen bounds. Its sealed continuation retains
 up to eight displaced winners and an unfinished reply seek. Overflow searches again below the last emitted
 key after making progress. Follow the continuation even on an empty page. Current disclosure is required
-again before returning a carried reply. Start over to include changes above a previously consumed frontier.
+again before returning a carried reply. Paused reply seeks and displaced results bind the epoch and position
+of each contributing Thread home. A change there can require a fresh visit.
+
+A change to an existing published upper bound rotates one generation on its Board or direct Subject home.
+The reader checks each included source in the same snapshot as the indexed seek. On a change it can
+revisit the prefix in bounded steps, keeping the visitor’s last emitted key and discarding old candidates.
+A second change before progress or a change during a paused reply seek invalidates the cursor. Start over
+to include new visible activity above a previously consumed position.
 
 Managed `replyStatus` accepts `no-replies`, `unaccepted` or `answered`. It is independent of
 `questionsOnly=yes` and mutually exclusive with `answerStatus`. A visible accepted revision establishes

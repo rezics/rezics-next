@@ -21,9 +21,10 @@ expectTypeOf<Published>().toEqualTypeOf<{
   subjectIds: string[];
   activityAt: string;
 }>();
-expectTypeOf<
-  Static<ReturnType<typeof CONTENT_EVENTS>['com.rezics.content.post.created.v1']>
->().toEqualTypeOf<Published>();
+type PostCreated = Static<ReturnType<typeof CONTENT_EVENTS>['com.rezics.content.post.created.v1']>;
+expectTypeOf<Omit<PostCreated, 'draftReply'>>().toEqualTypeOf<Published>();
+expectTypeOf<PostCreated['draftReply']>().toEqualTypeOf<true | undefined>();
 type RevisionCreated = Static<ReturnType<typeof CONTENT_EVENTS>['com.rezics.content.revision.created.v1']>;
-expectTypeOf<Omit<RevisionCreated, 'previousSubjectIds'>>().toEqualTypeOf<Published>();
+expectTypeOf<Omit<RevisionCreated, 'previousSubjectIds' | 'draftReply'>>().toEqualTypeOf<Published>();
+expectTypeOf<RevisionCreated['draftReply']>().toEqualTypeOf<true | undefined>();
 expectTypeOf<RevisionCreated['previousSubjectIds']>().toEqualTypeOf<string[] | undefined>();

@@ -142,6 +142,8 @@ export function createBoardEffect(pool: Pool): Effect {
         !/^[0-9a-f-]{36}$/.test(event.id)
       )
         throw new TypeError('Invalid content source envelope');
+      // A delayed replay must respect visibility when the event was written.
+      if ('draftReply' in data && data.draftReply) return;
       const position = BigInt(event.sequence);
       const thread = await snapshot(pool, partitionOf(sourceRoute), async (client, anchor) => {
         if (epoch > anchor.epoch || (epoch === anchor.epoch && position > anchor.position))

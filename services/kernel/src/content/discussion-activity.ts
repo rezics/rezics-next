@@ -32,6 +32,7 @@ export async function visibleReplies(
   context: ReadContext,
   ids: readonly string[],
   resume?: ReplyResume,
+  openings?: ReadonlyMap<string, { source: string }>,
 ) {
   const result = new Map<string, ReplyEvidence>();
   for (let offset = 0; offset < ids.length; offset += 12) {
@@ -54,6 +55,8 @@ export async function visibleReplies(
     // A skipped prefix proves absence only at the Thread home that admitted it.
     if (resume && (!batch.includes(resume.threadId) || source(resume.threadId) !== resume.source))
       throw new ProblemError('invalid_cursor');
+    if (openings && batch.some((id) => openings.has(id) && openings.get(id)!.source !== source(id)))
+      throw new ProblemError('dependency_unavailable');
     const groups = Map.groupBy(rows, (row) => row.thread_id);
     const targets = batch.flatMap((threadId) =>
       (groups.get(threadId) ?? []).slice(0, size).map(({ post_id: postId }) => ({ threadId, postId })),

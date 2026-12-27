@@ -163,7 +163,14 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.post.created.v1': Type.Object(
-          { threadId: UUID, itemId: UUID, revisionId: UUID, actorId: UUID, ...threadIndexFields },
+          {
+            threadId: UUID,
+            itemId: UUID,
+            revisionId: UUID,
+            actorId: UUID,
+            ...threadIndexFields,
+            draftReply: Type.Optional(Type.Literal(true)),
+          },
           { additionalProperties: false },
         ),
         'com.rezics.content.post.published.v1': Type.Object(
@@ -178,6 +185,7 @@ export function CONTENT_EVENTS() {
             actorId: UUID,
             ...threadIndexFields,
             previousSubjectIds: Type.Optional(subjectIds),
+            draftReply: Type.Optional(Type.Literal(true)),
           },
           { additionalProperties: false },
         ),

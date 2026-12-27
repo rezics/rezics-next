@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import orderGeneration from './discussion-order-generation.sql';
 import { jsonParameter } from '../database/json.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import activityOpenings from './discussion-activity-openings.sql';
@@ -9,7 +11,7 @@ import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import type { ReadContext } from './model.ts';
 import { type ContentReadDependencies, readThreadPositionTargets } from './reads.ts';
-import { visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
+import { replySource, visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
 
 type Source =
   | { boardId: string }
@@ -21,6 +23,9 @@ type Scan = {
   after?: Key;
   before?: Key;
   pending: Winner[];
+  pendingProof?: string;
+  generation?: string;
+  repair?: true;
   resume?: ReplyResume;
   overflow?: boolean;
 };
@@ -32,15 +37,13 @@ function compare(a: Key, b: Key) {
   return a.at !== b.at ? (a.at > b.at ? -1 : 1) : a.id === b.id ? 0 : a.id > b.id ? -1 : 1;
 }
 
-// Each source provides only an upper bound. In particular an edit, a draft and a
-// withheld reply can raise one. None can supply the sort key of a disclosed row.
-async function readUpperBounds(
-  deps: ContentReadDependencies,
-  context: ReadContext,
-  source: Source,
-  after: Key,
-  limit: number,
-) {
+function witness(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('base64url');
+}
+
+// An edit or withheld reply can raise an upper bound. Only visitor disclosure
+// can supply the sort key of a returned row.
+function upperStatement(source: Source, after: Key, limit: number) {
   const seek = pg`(last_activity_at, thread_id) < (${after.at}::timestamptz, ${after.id}::uuid)
     ORDER BY last_activity_at DESC, thread_id DESC LIMIT ${limit + 1}`;
   const board = (boardId: string) => pg`(SELECT thread_id, last_activity_at
@@ -65,25 +68,58 @@ async function readUpperBounds(
               )
             : []),
         ];
-  const statement = pg`WITH candidates AS MATERIALIZED (${join(lanes, pg` UNION ALL `)})
+  return pg`WITH candidates AS MATERIALIZED (${join(lanes, pg` UNION ALL `)})
     SELECT thread_id AS id, to_char(max(last_activity_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
     FROM candidates GROUP BY thread_id ORDER BY max(last_activity_at) DESC, thread_id DESC LIMIT ${limit + 1}`.compile();
+}
+
+async function readUpperBounds(
+  deps: ContentReadDependencies,
+  context: ReadContext,
+  source: Source,
+  scan: Scan,
+  limit: number,
+) {
   return withBoardReadSnapshot(deps.pool, context.deadline, async (client) => {
-    const ids =
-      'boardId' in source ? [source.boardId] : [source.subjectId, ...('realms' in source ? source.realms : [])];
-    await readContentAnchors(client, [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))]);
-    return (await client.query<Key>(statement.text, statement.values)).rows;
+    const lane = (kind: 'board' | 'subject' | 'realm', id: string) => ({ kind, id, route: routeOf(id)! });
+    const keys =
+      'boardId' in source
+        ? [lane('board', source.boardId)]
+        : [
+            lane('subject', source.subjectId),
+            ...('realms' in source ? source.realms.map((id) => lane('realm', id)) : []),
+          ];
+    const homes = await readContentAnchors(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
+    const generations = await nativeSourceQuery(client, orderGeneration, { keys: jsonParameter(keys) });
+    const generation = witness([generations, keys.map(({ route }) => homes.get(partitionOf(route))!.epoch)]);
+    // A formerly unseen row may now be above the raw seek. Revisit the
+    // indexed prefix, keeping only the last emitted visitor position. Do not
+    // loop on repeated updates or reuse a partially established absence.
+    if (scan.generation !== undefined && scan.generation !== generation) {
+      if (scan.repair || scan.resume) throw new ProblemError('invalid_cursor');
+      scan = { pending: [], ...(scan.before ? { before: scan.before } : {}), repair: true };
+    }
+    const statement = upperStatement(source, scan.after ?? first, limit);
+    const raw = (await client.query<Key>(statement.text, statement.values)).rows;
+    return { scan, generation, raw };
   });
 }
 
 async function openings(deps: ContentReadDependencies, context: ReadContext, ids: readonly string[]) {
-  if (!ids.length) return new Map<string, { placeId: string; publishedAt: string }>();
+  if (!ids.length) return new Map<string, { placeId: string; publishedAt: string; source: string }>();
   return withBoardReadSnapshot(deps.pool, context.deadline, async (client) => {
     const keys = ids.map((id) => ({ route: routeOf(id)!, id }));
-    await readContentAnchors(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
+    const homes = await readContentAnchors(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
     const rows = await nativeSourceQuery(client, activityOpenings, { keys: jsonParameter(keys) });
     return new Map(
-      rows.map((row) => [row.thread_id, { placeId: row.publication_place_id, publishedAt: row.published_at! }]),
+      rows.map((row) => [
+        row.thread_id,
+        {
+          placeId: row.publication_place_id,
+          publishedAt: row.published_at!,
+          source: replySource(homes.get(partitionOf(routeOf(row.thread_id)!))!),
+        },
+      ]),
     );
   });
 }
@@ -101,18 +137,21 @@ export async function orderedDiscussions(
   limit: number,
   cursor?: string,
 ) {
-  let scan: Scan = { pending: [] };
+  let prior: Scan = { pending: [] };
   if (cursor) {
     const decoded = await decodeListCursor(deps.tokens, scope, cursor, now);
     if (!decoded.ok || decoded.epoch !== epoch) throw new ProblemError('invalid_cursor');
-    scan = JSON.parse(decoded.after.join('')) as Scan;
+    prior = JSON.parse(decoded.after.join('')) as Scan;
+    if (!prior.generation) throw new ProblemError('invalid_cursor');
   }
-  const take = scan.resume ? 1 : Math.min(limit, 12);
-  const raw = await readUpperBounds(deps, context, source, scan.after ?? first, take);
+  const take = prior.resume ? 1 : Math.min(limit, 12);
+  const { scan, generation, raw } = await readUpperBounds(deps, context, source, prior, take);
   if (scan.resume && raw[0]?.id !== scan.resume.threadId) throw new ProblemError('invalid_cursor');
   const ids = raw.slice(0, take).map((key) => key.id);
   const roots = await openings(deps, context, [...new Set([...ids, ...scan.pending.map(({ id }) => id)])]);
-  const observations = await visibleReplies(deps, context, ids, scan.resume);
+  const proof = (pending: Winner[]) => witness(pending.map(({ id }) => roots.get(id)?.source));
+  if (scan.pending.length && scan.pendingProof !== proof(scan.pending)) throw new ProblemError('invalid_cursor');
+  const observations = await visibleReplies(deps, context, ids, scan.resume, roots);
   const queue = new Map(scan.pending.map((row) => [row.id, row]));
   let index = 0;
   let after = scan.after;
@@ -157,6 +196,11 @@ export async function orderedDiscussions(
             ...(overflow ? { overflow: true } : {}),
           }
         : null;
+  if (state) {
+    state.generation = generation;
+    if (state.pending.length) state.pendingProof = proof(state.pending);
+    if (scan.repair && !winners.length) state.repair = true;
+  }
   const next = state
     ? await encodeListCursor(
         deps.tokens,
